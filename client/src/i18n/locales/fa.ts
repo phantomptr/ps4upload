@@ -3344,6 +3344,19 @@ const fa: Translations = {
   ps4_join_title_body: "روی PS4 ‏{host} بازی کنید. هر بار یک دوست بازی می‌کند و بقیه تماشا می‌کنند تا میزبان دسته را بدهد.",
   page_home_screen_tip: "مرورگر شما نمی‌تواند نوارهای خودش را پنهان کند. برای تمام صفحه، این صفحه را به صفحه‌ی اصلی اضافه کنید (اشتراک‌گذاری، سپس افزودن به صفحه‌ی اصلی) و از آنجا بازش کنید.",
   page_home_screen_tip_close: "متوجه شدم",
+  notif_new: "جدید",
+  notif_open: "باز کردن",
+  notif_report: "گزارش اشکال",
+  notif_remove: "حذف",
+  notif_see_all_count: "دیدن همه ({count})",
+  notif_helper_newer_title: "دستیار PS4 از این برنامه جدیدتر است",
+  notif_keep_days: "نگه‌داشتن اعلان‌ها (روز)",
+  notif_keep_days_hint: "از 0 تا {max}. قدیمی‌ترها هنگام باز شدن برنامه و هر 6 ساعت حذف می‌شوند. 0 همه را نگه می‌دارد.",
+  engine_restart: "راه‌اندازی دوبارهٔ موتور",
+  engine_restart_failed: "موتور اجرا نشد: {error}",
+  engine_down_body_restart: "تا وقتی پاسخ ندهد هیچ چیز به PS4 نمی‌رسد. «راه‌اندازی دوبارهٔ موتور» را بزنید. اگر باز هم پاسخ نداد، PS4Upload را ببندید و دوباره باز کنید و اگر تکرار شد در GitHub یا Discord به ما بگویید.",
+  update_skipped_line: "نسخهٔ v{version} را رد کردید.",
+  update_unskip: "دوباره پیشنهاد شود",
 };
 
 export default fa;

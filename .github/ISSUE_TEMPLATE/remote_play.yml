@@ -1,0 +1,102 @@
+name: Remote Play problem
+description: Pairing, picture, sound, controller, stutter, disconnects or Go live
+labels: ["bug", "remote-play"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remote Play is new and not tried on many PS4s yet, so every report helps.
+
+        Please add **the bug report zip** (best), or **a screenshot or log lines**, and your **PS4Upload version**, so we can look into it. A report without these is **closed automatically** with a note on what to add, and **reopens by itself** once you add them in a comment. Make the zip right after the problem, on the computer or phone that was playing.
+
+        **How to get the bug report zip** (it has the app's and the PS4's logs, with IP addresses and user names hidden):
+        1. Open PS4Upload on the computer or phone where the problem happened, right after it happened.
+        2. Open **Bug Report**, describe what happened and press **Create report**.
+        3. Drag the zip into the **Bug report zip or screenshots** box below.
+
+        If the problem is on the PS4's own screen, a phone photo of the error works too.
+  - type: checkboxes
+    id: symptoms
+    attributes:
+      label: What goes wrong?
+      options:
+        - label: Can't pair or can't start (please put the error below)
+        - label: No picture, or a black or frozen picture
+        - label: No sound, or crackling sound
+        - label: Stutter, freezes or skips
+        - label: Input lag
+        - label: Controller or keyboard buttons wrong, or a button doesn't work
+        - label: Disconnects
+        - label: Go live (streaming the picture to a site)
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Error messages and codes exactly as shown. A short video helps with stutter.
+    validations:
+      required: true
+  - type: textarea
+    id: report-zip
+    attributes:
+      label: Bug report zip or screenshots
+      description: "Required: an issue without the zip, log lines or a screenshot is closed automatically until you add one, and then reopens by itself. Drag the zip from the app's Bug Report page here (the app can't attach it for you). Can't make the zip? Drop screenshots or a phone photo of the error, or paste lines from the app's Logs screen."
+      placeholder: "Drag the zip or the screenshots here"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PS4Upload version
+      placeholder: "e.g. 0.0.6 (bottom of the sidebar, or Settings › About)"
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: The device playing
+      placeholder: "e.g. MacBook Air M2, macOS 15 / Windows 11 PC / Pixel 8 / Chrome on the Docker web UI"
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Controller
+      placeholder: "e.g. DualShock 4 over USB / Xbox controller over Bluetooth / keyboard"
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      multiple: true
+      options:
+        - PS4 on a cable
+        - PS4 on Wi-Fi
+        - Player on a cable
+        - Player on Wi-Fi
+  - type: dropdown
+    id: settings
+    attributes:
+      label: Stream quality
+      options:
+        - 720p, 30 fps
+        - 720p, 60 fps
+        - 1080p, 60 fps (PS4 Pro)
+        - Not sure
+  - type: dropdown
+    id: model
+    attributes:
+      label: PS4 model
+      options:
+        - PS4 (original)
+        - PS4 Slim
+        - PS4 Pro
+        - Not sure
+  - type: input
+    id: firmware
+    attributes:
+      label: PS4 firmware
+      placeholder: "e.g. 9.00"
+  - type: textarea
+    id: payloads
+    attributes:
+      label: Jailbreak and other payloads
+      description: How you jailbroke and what else is loaded, with versions if you know them.

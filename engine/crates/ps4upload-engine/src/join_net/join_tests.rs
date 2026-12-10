@@ -2,7 +2,7 @@
 // session over a WebRTC data channel, the hub room's life, the settings.
 
 use super::*;
-use crate::join_net::tests::FakeHub;
+use crate::join_net::tests::{connect_guest, connect_guest_with, FakeHub, GIn, GOut};
 
 async fn internet_invite(console: &str) -> serde_json::Value {
     let (ci, h) = local();
@@ -1062,4 +1062,790 @@ async fn a_guest_that_could_not_connect_leaves_a_reason_and_no_address() {
     net.cmd.send(Cmd::RoomClose(room.into())).unwrap();
     netcheck::set_last(None);
     *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_internet_guest_joins_over_webrtc_plays_and_gets_the_picture() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = crate::room_rp::LIVE_TEST_LOCK.lock().await;
+    let _router_turn = crate::join_net::rtc::ROUTER_TURN.lock().await;
+    let hub = FakeHub::start().await;
+    let igd = crate::join_net::nat::tests::FakeIgd::start("198.51.100.7").await;
+    *crate::join_net::rtc::TEST_NAT.lock().unwrap() = Some(crate::join_net::nat::Search {
+        ssdp: igd.ssdp,
+        pmp: false,
+    });
+    let stun = fake_stun("203.0.113.5:40000".parse().unwrap()).await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+        hub_url: hub.url.clone(),
+        stun: vec![stun.to_string()],
+        ..Settings::default()
+    });
+    let console = "10.77.0.41";
+    let f = Arc::new(FakeHelper::default());
+    set_helper(console, f.clone());
+    set_live(console, 1);
+    let live = crate::room_rp::test_live::Session::start(console);
+    let s = open_party(console).await;
+    let key = s["invite"]["key"].as_str().unwrap().to_string();
+    assert!(
+        s["invite"]["internet"].is_null(),
+        "no internet invite until asked"
+    );
+
+    // The internet invite: a room on the hub, a link with the key and the fingerprint.
+    let inv = internet_invite(console).await;
+    let net = &inv["internet"];
+    let room = net["room"].as_str().unwrap().to_string();
+    let fp = crate::join_net::fingerprint().unwrap();
+    let hub_host = crate::join_net::hub_host(&hub.url).unwrap();
+    let url = net["url"].as_str().unwrap();
+    let (link, lan) = url.split_once("&lan=").unwrap_or((url, ""));
+    // A computer on Tailscale adds its tailnet page after the home one (`&ts=`): not this test's.
+    let lan = lan.split_once("&ts=").map_or(lan, |(home, _)| home);
+    assert_eq!(
+        link,
+        format!(
+            "https://ps4upload.phantomptr.com/join/#room={room}&k={key}&fp={fp}&hub={hub_host}"
+        )
+    );
+    // The hint for a guest who can't reach the hub: the home network's page (no key of its own;
+    // the page adds the link's). None when this computer has no address a guest could use.
+    if let Some(home) = inv["url"].as_str() {
+        let page = home.split('#').next().unwrap();
+        assert_eq!(lan, crate::join_net::pct(page), "{url}");
+    }
+    // The one link to share: the internet one.
+    assert_eq!(inv["share"]["works"], "anywhere", "{inv}");
+    assert_eq!(inv["share"]["url"], url);
+    assert_eq!(
+        inv["key"],
+        key.as_str(),
+        "one invite, one key for both links"
+    );
+    until("hosted", || hub.has_host(&room)).await;
+    // The router mapped the ICE port (UPnP, the fake router).
+    let st = until_state(console, "the router mapping", |s| {
+        s["invite"]["internet"]["router"]["via"] == "upnp"
+            && s["invite"]["internet"]["state"] == "hosted"
+    })
+    .await;
+    let port = st["invite"]["internet"]["router"]["port"].as_u64().unwrap();
+    // The host's page says the port is open, and which one to forward by hand (#822).
+    assert_eq!(st["invite"]["internet"]["router"]["state"], "open", "{st}");
+    assert!(st["invite"]["internet"]["router"]["local_port"].as_u64().is_some(), "{st}");
+    assert!(igd
+        .calls()
+        .iter()
+        .any(|c| c.starts_with(&format!("add UDP {port} 127.0.0.1:{port}"))));
+
+    // A guest anywhere: ICE over loopback, the data channel open.
+    let mut g = connect_guest(&hub.url, &room).await;
+    assert!(
+        g.answer.contains(&format!("a=fingerprint:sha-256 {fp}")),
+        "the answer carries the link's fingerprint"
+    );
+    assert!(g.answer.contains("198.51.100.7"), "the router's candidate");
+    assert!(g.answer.contains("203.0.113.5"), "the STUN candidate");
+
+    // The LAN socket's protocol, on the channel.
+    g.text(serde_json::json!({"hello": {"invite": key, "name": "Far"}}));
+    assert_eq!(g.next_with("stage").await["stage"], "asking");
+    allow_next(console, true).await;
+    let j = g.next_with("stage").await;
+    assert_eq!(j["stage"], "joined", "{j}");
+    assert_eq!(j["player"], STREAM_SEAT, "the PS4's one controller: {j}");
+    // A page that offered no video track (an older one): the pictures on the channel, as before.
+    assert_eq!(j["track"], false, "{j}");
+
+    // A keyframe bigger than a data-channel message comes whole (in pieces on the wire).
+    let big: Vec<u8> = (0..50_000u32).map(|i| (i % 251) as u8).collect();
+    live.picture(&big, true);
+    live.picture(&[9, 9, 9], false);
+    let mut got = Vec::new();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while got.len() < 2 {
+        match tokio::time::timeout_at(deadline, g.rx.recv()).await {
+            Ok(Some(GIn::Binary(b))) if b.first() == Some(&1) => got.push(b),
+            Ok(Some(_)) => {}
+            other => panic!("pictures: {other:?}"),
+        }
+    }
+    assert_eq!(got[0].len(), big.len() + 1);
+    assert_eq!(&got[0][1..], &big[..]);
+    assert_eq!(got[1], vec![1, 9, 9, 9]);
+
+    // Their controller reaches the PS4's (nothing to pick on a PS4: a plain ✕ goes).
+    use vpad::app_button as app;
+    let _ = g.tx.send(GOut::Binary(frame(1, app::RIGHT, &[], None)));
+    let _ = g.tx.send(GOut::Binary(frame(2, 0, &[], None)));
+    let _ = g.tx.send(GOut::Binary(frame(3, app::CROSS, &[], None)));
+    until("the pad", || {
+        live.sent()
+            .iter()
+            .any(|s| s.buttons & ps4upload_rp::button::CROSS != 0)
+    })
+    .await;
+    assert!(live
+        .sent()
+        .iter()
+        .any(|s| s.buttons & ps4upload_rp::button::DPAD_RIGHT != 0));
+    let _ = f;
+
+    // Play Rooms voice on the page's own unordered `voice` channel (join_comms.rs): the host hears
+    // the guest's frames, and the host's bundles come back on that channel.
+    g.text(serde_json::json!({"notice": 1}));
+    g.text(serde_json::json!({"mic": "on"}));
+    let _ = g.tx.send(GOut::OpenVoice);
+    let mut host = crate::join_comms::attach(console, crate::join_comms::HOST_PID, "H", None, true);
+    host.on_text(r#"{"notice": 1}"#);
+    host.on_text(r#"{"room_mic": "on"}"#);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut seq = 0u16;
+    'heard: loop {
+        assert!(Instant::now() < deadline, "the host never heard the guest");
+        seq += 1;
+        let _ = g.tx.send(GOut::Voice(crate::join_voice::up_frame(seq, 90, &[1; 40])));
+        while let Ok(m) = tokio::time::timeout(Duration::from_millis(40), host.next(false)).await {
+            if let Message::Binary(b) = m {
+                let f = crate::join_voice::parse_bundle(&b).unwrap();
+                assert_eq!(f[0].2.len(), 40);
+                break 'heard;
+            }
+        }
+    }
+    'back: loop {
+        assert!(Instant::now() < deadline, "the guest never heard the host");
+        seq += 1;
+        host.on_binary(&crate::join_voice::up_frame(seq, 90, &[2; 30]));
+        while let Ok(Some(m)) = tokio::time::timeout(Duration::from_millis(40), g.rx.recv()).await {
+            match m {
+                GIn::Voice(b) => {
+                    let f = crate::join_voice::parse_bundle(&b).unwrap();
+                    assert_eq!((f[0].0, f[0].2.len()), (0, 30), "the host's sid 0");
+                    break 'back;
+                }
+                GIn::Binary(b) => {
+                    assert_ne!(b.first(), Some(&crate::join_voice::KIND_VOICE_DOWN), "voice on the reliable channel")
+                }
+                _ => {}
+            }
+        }
+    }
+    drop(host);
+
+    // The host's panel: an internet guest, direct, with round trips (the channel's ping).
+    let st = until_state(console, "a direct guest with a round trip", |s| {
+        let g = &s["guests"][0];
+        g["via"] == "internet"
+            && g["path"] == "direct"
+            && g["rtt_ms"].as_u64().is_some()
+            && s["invite"]["internet"]["peers"][0]["path"] == "direct"
+    })
+    .await;
+    assert_eq!(st["internet"]["room"], room.as_str());
+
+    // How they are connected, from ICE's selected pair: this test's loopback is the home network.
+    let st = until_state(console, "the selected pair", |s| {
+        s["guests"][0]["link"]["path"].is_string()
+    })
+    .await;
+    assert_eq!(st["guests"][0]["link"]["path"], "lan");
+    assert!(st["guests"][0]["link"]["rtt_ms"].as_u64().is_some());
+
+    // The link's numbers, read on demand: the big picture went through the channel's buffer.
+    let link = &st["guests"][0]["link"];
+    assert_eq!(link["video"], "channel", "{link}");
+    assert!(link["track"].is_null(), "{link}");
+    assert!(link["backlog_peak_bytes"].as_u64().unwrap() >= big.len() as u64, "{link}");
+    assert_eq!(link["high_water_bytes"], crate::join_net::HIGH_WATER);
+    for k in ["queued_bytes", "buffered_bytes", "send_waits"] {
+        assert!(link[k].as_u64().is_some(), "{k}: {link}");
+    }
+    assert!(st["invite"]["internet"]["peers"][0]["link"].is_object());
+    // The page's report on its picture: the panel's word for it.
+    g.text(serde_json::json!({"stats": {"frames": 120, "stalls": 3, "stall_ms": 900}}));
+    let st = until_state(console, "the page's report", |s| {
+        s["guests"][0]["page"]["frames"] == 120
+    })
+    .await;
+    assert_eq!(st["guests"][0]["quality"], "poor");
+    // Once a stats second passed, the rate out is known.
+    until_state(console, "the rate out", |s| {
+        s["guests"][0]["link"]["sent_kbps"].as_u64().is_some()
+    })
+    .await;
+
+    // They leave; Play Together closes: the room goes, and the router mapping with it.
+    g.text(serde_json::json!({"leave": 1}));
+    until_state(console, "left", |s| s["guests"][0]["state"] == "left").await;
+    close_party(console).await;
+    until("the room closed", || !hub.has_host(&room)).await;
+    until("the mapping removed", || {
+        igd.calls()
+            .iter()
+            .any(|c| c == &format!("delete UDP {port}"))
+    })
+    .await;
+    assert_eq!(
+        hub.st.lock().unwrap().host_frames.last().unwrap()["t"],
+        "leave"
+    );
+    *crate::join_net::rtc::TEST_NAT.lock().unwrap() = None;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_live(console, 0);
+}
+
+/// A guest whose only address is IPv6 (a home behind its provider's shared IPv4, CGNAT, where no
+/// port can be forwarded) joins an internet invite directly: the engine offers its IPv6 addresses,
+/// takes the guest's IPv6 candidates, and the panel says the connection is IPv6. Before, both were
+/// IPv4 only and this guest never connected.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_internet_guest_with_only_ipv6_joins_directly() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = crate::room_rp::LIVE_TEST_LOCK.lock().await;
+    let hub = FakeHub::start().await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+        hub_url: hub.url.clone(),
+        stun: Vec::new(),
+        upnp: false,
+        ..Settings::default()
+    });
+    let console = "10.77.0.46";
+    set_helper(console, Arc::new(FakeHelper::default()));
+    set_live(console, 1);
+    let _live = crate::room_rp::test_live::Session::start(console);
+    let s = open_party(console).await;
+    let key = s["invite"]["key"].as_str().unwrap().to_string();
+    let inv = internet_invite(console).await;
+    let room = inv["internet"]["room"].as_str().unwrap().to_string();
+    until("hosted", || hub.has_host(&room)).await;
+
+    let Some(mut g) = crate::join_net::tests::connect_guest_v6(&hub.url, &room).await else {
+        eprintln!("no IPv6 loopback here: skipped");
+        close_party(console).await;
+        *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        set_live(console, 0);
+        return;
+    };
+    assert!(
+        g.answer.contains("::1 "),
+        "the answer offers the engine's IPv6 address: {}",
+        g.answer
+    );
+    g.text(serde_json::json!({"hello": {"invite": key, "name": "Six"}}));
+    assert_eq!(g.next_with("stage").await["stage"], "asking");
+    allow_next(console, true).await;
+    assert_eq!(g.next_with("stage").await["stage"], "joined");
+
+    let st = until_state(console, "the selected pair", |s| {
+        s["guests"][0]["link"]["path"].is_string()
+    })
+    .await;
+    assert_eq!(st["guests"][0]["link"]["ipv6"], true, "{st}");
+
+    g.text(serde_json::json!({"leave": 1}));
+    until_state(console, "left", |s| s["guests"][0]["state"] == "left").await;
+    close_party(console).await;
+    until("the room closed", || !hub.has_host(&room)).await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_live(console, 0);
+}
+
+/// An internet invite's room takes no hello without the invite. A hello with no key and no code
+/// asks the host on the home network (a "Playing nearby" join); in a hub room it used to as well,
+/// so a link the host had replaced with New link still put its holder in front of the host,
+/// under any name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_internet_room_takes_no_hello_without_the_current_invite() {
+    let _turn = PARTY_TESTS.lock().await;
+    let hub = FakeHub::start().await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+        hub_url: hub.url.clone(),
+        stun: Vec::new(),
+        upnp: false,
+        ..Settings::default()
+    });
+    let console = "10.77.0.53";
+    set_helper(console, Arc::new(FakeHelper::default()));
+    set_live(console, 1);
+    open_party(console).await;
+    let inv = internet_invite(console).await;
+    let room = inv["internet"]["room"].as_str().unwrap().to_string();
+    let old = inv["key"].as_str().unwrap().to_string();
+    until("hosted", || hub.has_host(&room)).await;
+
+    let mut g = connect_guest(&hub.url, &room).await;
+    g.text(serde_json::json!({"hello": {"name": "Someone"}}));
+    let v = g.next_with("stage").await;
+    assert_eq!((&v["stage"], &v["why"]), (&"refused".into(), &"key".into()), "{v}");
+
+    // New link: the old link's key is no way in either (its room is still the invite's).
+    let (ci, h) = local();
+    let new = body(
+        invite(
+            ci,
+            h,
+            Json(InviteBody {
+                addr: console.into(),
+                new: true,
+                internet: true,
+                share: false,
+            }),
+        )
+        .await,
+    )
+    .await;
+    assert_ne!(new["key"], old.as_str());
+    let mut g = connect_guest(&hub.url, &room).await;
+    g.text(serde_json::json!({"hello": {"invite": old, "name": "Old link"}}));
+    let v = g.next_with("stage").await;
+    assert_eq!((&v["stage"], &v["why"]), (&"refused".into(), &"expired".into()), "{v}");
+    assert_eq!(
+        host_state(console).await["pending"],
+        serde_json::json!([]),
+        "nobody was put in front of the host"
+    );
+
+    // The home network's own join with nothing: not in a Private room (13.1.10: "Show on this
+    // network" is for Public rooms only), and nobody is put in front of the host.
+    let signal = serve().await.replace("/api/join/ws", "/api/join/signal");
+    let mut near = crate::join_net::tests::connect_guest_lan(&signal, false).await;
+    near.text(serde_json::json!({"hello": {"name": "Near"}}));
+    let v = near.next_with("stage").await;
+    assert_eq!((&v["stage"], &v["why"]), (&"refused".into(), &"not_listed".into()), "{v}");
+    assert_eq!(host_state(console).await["pending"], serde_json::json!([]));
+
+    close_party(console).await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_live(console, 0);
+}
+
+/// A guest on the home network with the Wi-Fi's own link (no internet invite, no hub at all)
+/// joins over WebRTC signalled on the engine's socket: the link carries the engine's
+/// certificate, the answer has it, the invite key goes in the hello on the channel, the picture
+/// comes on the video track. A home-network join is refused while no Play Together is open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_home_network_guest_joins_over_webrtc_without_any_hub() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = crate::room_rp::LIVE_TEST_LOCK.lock().await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+        internet_invites: false,
+        stun: Vec::new(),
+        upnp: false,
+        ..Settings::default()
+    });
+    let signal = serve().await.replace("/api/join/ws", "/api/join/signal");
+    {
+        // Nothing open: refused.
+        use futures_util::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message as TMsg;
+        let (mut ws, _) = tokio_tungstenite::connect_async(&signal).await.unwrap();
+        ws.send(TMsg::Text(r#"{"v":1,"t":"join","lan":true}"#.into()))
+            .await
+            .unwrap();
+        let m = tokio::time::timeout(Duration::from_secs(5), ws.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(m.to_text().unwrap(), r#"{"t":"error","why":"no_room"}"#);
+    }
+    let console = "10.77.0.48";
+    set_helper(console, Arc::new(FakeHelper::default()));
+    set_live(console, 1);
+    let live = crate::room_rp::test_live::Session::start(console);
+    let s = open_party(console).await;
+    let key = s["invite"]["key"].as_str().unwrap().to_string();
+    assert!(s["invite"]["internet"].is_null(), "no hub, no room: {s}");
+    let fp = crate::join_net::fingerprint().unwrap();
+    for u in s["invite"]["urls"].as_array().unwrap() {
+        assert!(
+            u.as_str().unwrap().ends_with(&format!("#i={key}&fp={fp}")),
+            "the Wi-Fi's link names the certificate: {u}"
+        );
+    }
+
+    let mut g = crate::join_net::tests::connect_guest_lan(&signal, true).await;
+    assert!(g.answer.contains(&format!("a=fingerprint:sha-256 {fp}")));
+    g.text(serde_json::json!({"hello": {"invite": key, "name": "Near"}}));
+    assert_eq!(g.next_with("stage").await["stage"], "asking");
+    allow_next(console, true).await;
+    let j = g.next_with("stage").await;
+    assert_eq!(j["stage"], "joined", "{j}");
+    assert_eq!(j["track"], true, "the picture on the video track: {j}");
+    let (header, key_au, _) = h264();
+    live.send(0, &header, false);
+    live.picture(&key_au, true);
+    let (got, _) = next_track_picture(&mut g).await;
+    assert!(got.ends_with(&key_au[key_au.len() - 64..]), "the keyframe on the track");
+    // The sound on the Opus audio track beside it (#720), not on the channel: the header (2
+    // channels, 16 bits, 48 kHz, 480 samples a frame), then frames [index u16 BE][Opus packet].
+    assert_eq!(j["audio"], true, "{j}");
+    live.send(3, &[2, 16, 0, 0, 0xbb, 0x80, 0, 0, 0x01, 0xe0], false);
+    for i in 0u16..3 {
+        let mut f = i.to_be_bytes().to_vec();
+        f.extend_from_slice(&[0xfc, 0xff, 0xfe, i as u8]);
+        live.send(4, &f, false);
+    }
+    let mut sound = Vec::new();
+    let until = tokio::time::Instant::now() + Duration::from_secs(10);
+    while sound.len() < 3 {
+        match tokio::time::timeout_at(until, g.rx.recv()).await {
+            Ok(Some(GIn::Audio(p))) => sound.push(p),
+            Ok(Some(GIn::Binary(b))) if matches!(b.first(), Some(3 | 4)) => {
+                panic!("sound on the channel with the audio track on")
+            }
+            Ok(Some(_)) => {}
+            other => panic!("no sound on the track: {other:?} after {}", sound.len()),
+        }
+    }
+    assert_eq!(sound[0], vec![0xfc, 0xff, 0xfe, 0], "the Opus packet as it came");
+    assert_eq!(sound[2], vec![0xfc, 0xff, 0xfe, 2]);
+    let st = until_state(console, "the guest's path", |s| {
+        s["guests"][0]["link"]["path"].is_string()
+    })
+    .await;
+    assert_eq!(st["guests"][0]["link"]["path"], "lan");
+
+    g.text(serde_json::json!({"leave": 1}));
+    until_state(console, "left", |s| s["guests"][0]["state"] == "left").await;
+    close_party(console).await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_live(console, 0);
+}
+
+#[tokio::test]
+async fn the_settings_check_the_hub_and_stun_addresses() {
+    let _turn = PARTY_TESTS.lock().await;
+    async fn set(hub: Option<&str>, stun: Option<Vec<&str>>) -> Response {
+        let (ci, h) = local();
+        set_settings(
+            ci,
+            h,
+            Json(SettingsBody {
+                hub_url: hub.map(String::from),
+                stun: stun.map(|v| v.into_iter().map(String::from).collect()),
+                ..settings_body()
+            }),
+        )
+        .await
+    }
+    let d = Settings::default();
+    assert_eq!(d.hub_url, "wss://ps4hub.phantomptr.com/ws");
+    assert_eq!(
+        d.stun,
+        ["stun.cloudflare.com:3478", "stun.l.google.com:19302"]
+    );
+    assert!(d.internet_invites && d.upnp);
+    assert_eq!(
+        set(Some("http://x/ws"), None).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        set(None, Some(vec!["no port"])).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    let r = body(
+        set(
+            Some("wss://hub.example.net/ws"),
+            Some(vec!["stun:ps4hub.phantomptr.com:3478", "[2001:db8::1]:3478"]),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(r["settings"]["hub_url"], "wss://hub.example.net/ws");
+    assert_eq!(
+        r["settings"]["stun"],
+        serde_json::json!(["ps4hub.phantomptr.com:3478", "[2001:db8::1]:3478"])
+    );
+    // Settings saved before these fields read as the defaults.
+    let old: Settings =
+        serde_json::from_str(r#"{"block_system_buttons":true,"max_players":3}"#).unwrap();
+    assert_eq!(old, Settings::default());
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// An H.264 stream as the console's would be: the codec header (SPS, PPS), a keyframe without
+/// them, a picture after it. No two zero bytes in a row inside a unit (no start code there).
+fn h264() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let mut header = vec![0, 0, 0, 1, 0x67, 0x64, 0x00, 0x2a, 0xac, 0x2b, 0x40, 0x3c, 0x01];
+    header.extend_from_slice(&[0, 0, 0, 1, 0x68, 0xee, 0x3c, 0xb0]);
+    let mut key = vec![0, 0, 0, 1, 0x65, 0x88];
+    key.extend((0..30_000u32).map(|i| (i % 200 + 17) as u8));
+    let mut p = vec![0, 0, 0, 1, 0x41, 0x9a];
+    p.extend((0..900u32).map(|i| (i % 100 + 9) as u8));
+    (header, key, p)
+}
+
+/// The next picture off the guest's video track (10 s), skipping the channel's messages but
+/// failing on a picture there.
+async fn next_track_picture(g: &mut crate::join_net::tests::TestGuest) -> (Vec<u8>, bool) {
+    let until = tokio::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        match tokio::time::timeout_at(until, g.rx.recv()).await {
+            Ok(Some(GIn::Media(au, contiguous))) => return (au, contiguous),
+            Ok(Some(GIn::Binary(b))) if b.first() == Some(&1) => {
+                panic!("a picture on the channel with the track on")
+            }
+            Ok(Some(_)) => {}
+            other => panic!("no picture on the track: {other:?}"),
+        }
+    }
+}
+
+/// The picture as an RTP video track (#762's design): a page that offers one gets the pictures
+/// there (the codec header in front of each keyframe), the sound stays on the channel, the
+/// browser's PLI asks the console for a keyframe, and the host's panel reads the track's numbers.
+/// The host's setting off answers that same page with the channel (as an engine without the track
+/// would), and the page shows the channel's pictures.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_page_that_offers_a_video_track_gets_the_pictures_on_it_unless_the_host_turned_it_off() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = crate::room_rp::LIVE_TEST_LOCK.lock().await;
+    let hub = FakeHub::start().await;
+    let console = "10.77.0.43";
+    let f = Arc::new(FakeHelper::default());
+    set_helper(console, f.clone());
+    set_live(console, 1);
+    let live = crate::room_rp::test_live::Session::start(console);
+    let (header, key, p) = h264();
+    for track_on in [true, false] {
+        *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+            hub_url: hub.url.clone(),
+            stun: Vec::new(),
+            upnp: false,
+            video_track: track_on,
+            ..Settings::default()
+        });
+        let s = open_party(console).await;
+        let invite = s["invite"]["key"].as_str().unwrap().to_string();
+        let room = internet_invite(console).await["internet"]["room"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        until("hosted", || hub.has_host(&room)).await;
+        let mut g = connect_guest_with(&hub.url, &room, "join", true).await;
+        assert!(g.answer.contains("m=video"), "the video section is answered");
+        g.text(serde_json::json!({"hello": {"invite": invite, "name": "Far"}}));
+        assert_eq!(g.next_with("stage").await["stage"], "asking");
+        allow_next(console, true).await;
+        let j = g.next_with("stage").await;
+        assert_eq!((&j["stage"], &j["track"]), (&"joined".into(), &track_on.into()), "{j}");
+
+        live.send(0, &header, false);
+        live.picture(&key, true);
+        live.picture(&p, false);
+        if !track_on {
+            live.send(4, &[0, 1, 0xfc, 0xff], false);
+            // Off: everything on the channel, the page's own player shows it.
+            let mut kinds = Vec::new();
+            let until = tokio::time::Instant::now() + Duration::from_secs(10);
+            // (A header the room already had may come again ahead of the new one.)
+            let done = |k: &Vec<u8>| {
+                k.contains(&0) && k.contains(&4) && k.iter().filter(|x| **x == 1).count() >= 2
+            };
+            while !done(&kinds) {
+                match tokio::time::timeout_at(until, g.rx.recv()).await {
+                    Ok(Some(GIn::Binary(b))) => kinds.push(b[0]),
+                    Ok(Some(GIn::Media(..))) => panic!("a picture on the track with it off"),
+                    Ok(Some(_)) => {}
+                    other => panic!("the channel's messages: {other:?} after {kinds:?}"),
+                }
+            }
+            // Sound may come first (it goes before the pictures).
+            kinds.sort();
+            kinds.dedup();
+            assert_eq!(kinds, vec![0, 1, 4]);
+            let st = until_state(console, "the channel's numbers", |s| {
+                s["guests"][0]["link"]["video"] == "channel"
+            })
+            .await;
+            assert!(st["guests"][0]["link"]["track"].is_null());
+        } else {
+            // The keyframe with the codec header in front (it came without), then the picture.
+            let (au, contiguous) = next_track_picture(&mut g).await;
+            assert!(contiguous);
+            let types: Vec<u8> = au
+                .windows(4)
+                .filter(|w| w[..3] == [0, 0, 1])
+                .map(|w| w[3] & 0x1f)
+                .collect();
+            assert_eq!(types, vec![7, 8, 5], "SPS, PPS, IDR");
+            assert!(au.ends_with(&key[key.len() - 64..]));
+            let (au, _) = next_track_picture(&mut g).await;
+            assert!(au.ends_with(&p[4..]), "the picture after it, whole");
+            // The sound stays on the channel.
+            live.send(4, &[0, 1, 0xfc, 0xff], false);
+            let until = tokio::time::Instant::now() + Duration::from_secs(10);
+            loop {
+                match tokio::time::timeout_at(until, g.rx.recv()).await {
+                    Ok(Some(GIn::Binary(b))) if b.first() == Some(&4) => break,
+                    Ok(Some(GIn::Binary(b))) if b.first() == Some(&1) => panic!("a picture on the channel"),
+                    Ok(Some(_)) => {}
+                    other => panic!("no sound on the channel: {other:?}"),
+                }
+            }
+            // The browser's PLI: the session's keyframe ask (its gates), counted on both sides.
+            let _ = g.tx.send(GOut::Pli);
+            let st = until_state(console, "the PLI and the track's numbers", |s| {
+                let gst = &s["guests"][0];
+                gst["key_asks"].as_u64() >= Some(1) && gst["link"]["track"]["plis"].as_u64() >= Some(1)
+            })
+            .await;
+            let link = &st["guests"][0]["link"];
+            assert_eq!(link["video"], "track", "{link}");
+            let t = &link["track"];
+            assert_eq!(t["frames_sent"], 2, "{t}");
+            let rate = ps4upload_rp::rp_stream::StreamConfig::default().bitrate_kbps;
+            assert_eq!(t["stream_kbps"], rate, "the session's bitrate: {t}");
+            assert_eq!(t["slow"], false, "{t}");
+            for k in ["rtp_packets", "nacks", "firs"] {
+                assert!(t[k].as_u64().is_some(), "{k}: {t}");
+            }
+            // The estimate arrives with the transport-cc feedback.
+            until_state(console, "the bandwidth estimate", |s| {
+                s["guests"][0]["link"]["track"]["bwe_kbps"].as_u64().is_some()
+            })
+            .await;
+        }
+        g.text(serde_json::json!({"leave": 1}));
+        until_state(console, "left", |s| s["guests"][0]["state"] == "left").await;
+        close_party(console).await;
+        until("the room closed", || !hub.has_host(&room)).await;
+    }
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_live(console, 0);
+}
+
+async fn set_invites(word: &str) -> Response {
+    let (ci, h) = local();
+    set_settings(
+        ci,
+        h,
+        Json(SettingsBody {
+            invites: Some(word.into()),
+            ..settings_body()
+        }),
+    )
+    .await
+}
+
+/// Invites work: Only on my Wi-Fi. The one link is the home network's (no room on the hub, no
+/// refusal), `invites` and `internet_invites` say the same, and a word it doesn't know is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn invites_work_only_on_the_wifi_keeps_to_the_home_networks_link() {
+    let _turn = PARTY_TESTS.lock().await;
+    let hub = FakeHub::start().await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings {
+        hub_url: hub.url.clone(),
+        stun: Vec::new(),
+        upnp: false,
+        ..Settings::default()
+    });
+    let console = "10.77.0.46";
+    set_helper(console, Arc::new(FakeHelper::default()));
+    set_live(console, 1);
+    let s = open_party(console).await;
+    assert_eq!(s["settings"]["invites"], "anywhere");
+    // Before anything is asked: the home network's link, none asked for.
+    assert_eq!(s["invite"]["share"]["works"], "wifi");
+    assert_eq!(s["invite"]["share"]["why"], "local");
+
+    let r = body(set_invites("wifi").await).await;
+    assert_eq!(
+        (&r["settings"]["invites"], &r["settings"]["internet_invites"]),
+        (&serde_json::json!("wifi"), &serde_json::json!(false))
+    );
+    let inv = share_invite(console).await;
+    assert!(inv["internet"].is_null(), "{inv}");
+    assert_eq!(inv["share"]["works"], "wifi");
+    assert_eq!(inv["share"]["why"], "setting");
+    assert_eq!(inv["share"]["url"], inv["url"]);
+    assert!(hub.hosts().is_empty(), "nothing on the hub");
+    assert_eq!(
+        set_invites("everywhere").await.status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // Anywhere again (by the older name): the one link is the internet one.
+    let (ci, h) = local();
+    let r = body(
+        set_settings(
+            ci,
+            h,
+            Json(SettingsBody {
+                internet_invites: Some(true),
+                ..settings_body()
+            }),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(r["settings"]["invites"], "anywhere");
+    let inv = share_invite(console).await;
+    assert_eq!(inv["share"]["works"], "anywhere", "{inv}");
+    close_party(console).await;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_live(console, 0);
+}
+
+/// The host's switches (Block PS & Create, Play as me, the most players, Ask the router, Picture
+/// as video) are kept for the next Play Together and the next run: a round trip, defaults leave
+/// nothing in the file, and a missing, broken or out-of-range file gives the defaults.
+#[test]
+fn host_switches_survive_a_save_and_load() {
+    let dir = std::env::temp_dir().join(format!("ps4u-host-switches-{}", std::process::id()));
+    let p = dir.join(INVITES_FILE);
+    let d = crate::room_env::defaults();
+    let load = |p: &std::path::Path| {
+        let mut s = Settings::default();
+        apply_saved(&mut s, read_invites(p));
+        s
+    };
+    // Nothing saved: the defaults (Block PS & Share on, a friend may have the controller).
+    assert_eq!(load(&p), Settings::default());
+
+    let chosen = Settings {
+        block_system_buttons: false,
+        stream_seat: false,
+        upnp: false,
+        video_track: false,
+        play_discovery: false,
+        ..Settings::default()
+    };
+    write_invites(&p, &chosen, d).unwrap();
+    assert_eq!(load(&p), chosen);
+    assert_eq!(
+        std::fs::read_dir(&dir).unwrap().count(),
+        1,
+        "written aside and renamed"
+    );
+
+    // Back to the defaults: none of the switches stays in the file.
+    write_invites(&p, &Settings::default(), d).unwrap();
+    let text = std::fs::read_to_string(&p).unwrap();
+    for k in [
+        "block_system_buttons",
+        "stream_seat",
+        "max_players",
+        "upnp",
+        "video_track",
+        "play_discovery",
+    ] {
+        assert!(!text.contains(k), "{k} left in {text}");
+    }
+    assert_eq!(load(&p), Settings::default());
+
+    // A broken file, or a number of players the settings would refuse: the defaults.
+    std::fs::write(&p, "{\"stream_seat\": tru").unwrap();
+    assert_eq!(load(&p), Settings::default());
+    std::fs::write(&p, r#"{"max_players": 9, "stream_seat": false}"#).unwrap();
+    let s = load(&p);
+    assert_eq!((s.max_players, s.stream_seat), (MAX_GUESTS, false));
+    // Two players is kept: a room holds it to what the PS4 gives (one controller without the
+    // helper's guest controllers, `Party::player_cap`).
+    std::fs::write(&p, r#"{"max_players": 2}"#).unwrap();
+    assert_eq!(load(&p).max_players, 2);
+    let _ = std::fs::remove_dir_all(&dir);
 }

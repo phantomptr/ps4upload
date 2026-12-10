@@ -3344,6 +3344,19 @@ const ru: Translations = {
   ps4_join_title_body: "Играйте на PS4 {host}. Одновременно играет один друг; остальные смотрят, пока хозяин не передаст контроллер.",
   page_home_screen_tip: "Браузер не может скрыть свои панели. Чтобы занять весь экран, добавьте эту страницу на экран «Домой» («Поделиться», затем «На экран „Домой“») и открывайте её оттуда.",
   page_home_screen_tip_close: "Понятно",
+  notif_new: "Новое",
+  notif_open: "Открыть",
+  notif_report: "Сообщить об ошибке",
+  notif_remove: "Убрать",
+  notif_see_all_count: "Показать все ({count})",
+  notif_helper_newer_title: "Помощник на PS4 новее этого приложения",
+  notif_keep_days: "Хранить уведомления (дней)",
+  notif_keep_days_hint: "От 0 до {max}. Более старые удаляются при запуске приложения и каждые 6 часов. 0 — хранить все.",
+  engine_restart: "Перезапустить движок",
+  engine_restart_failed: "Движок не запустился: {error}",
+  engine_down_body_restart: "Пока он не ответит, до PS4 ничего не дойдёт. Нажмите «Перезапустить движок». Если ответа всё нет, закройте PS4Upload и откройте снова, а если это повторяется, напишите нам на GitHub или в Discord.",
+  update_skipped_line: "Вы пропустили v{version}.",
+  update_unskip: "Предлагать снова",
 };
 
 export default ru;

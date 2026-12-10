@@ -15,7 +15,7 @@
 import { invoke } from "./invokeLogged";
 import { linuxGraphicsPossible } from "./linuxGraphics";
 import { trStatic } from "./trStatic";
-import { pushNotification } from "../state/notifications";
+import { pushNotification } from "../state/streamNotices";
 
 let primed = false;
 

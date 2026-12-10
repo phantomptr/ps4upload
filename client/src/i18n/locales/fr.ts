@@ -3344,6 +3344,19 @@ const fr: Translations = {
   ps4_join_title_body: "Joue sur la PS4 de {host}. Un ami joue à la fois ; les autres regardent jusqu'à ce que l'hôte passe la manette.",
   page_home_screen_tip: "Ton navigateur ne peut pas masquer ses barres. Pour tout l'écran, ajoute cette page à l'écran d'accueil (Partager, puis Sur l'écran d'accueil) et ouvre-la depuis là.",
   page_home_screen_tip_close: "Compris",
+  notif_new: "Nouveau",
+  notif_open: "Ouvrir",
+  notif_report: "Signaler un bug",
+  notif_remove: "Retirer",
+  notif_see_all_count: "Tout voir ({count})",
+  notif_helper_newer_title: "L'assistant de la PS4 est plus récent que cette app",
+  notif_keep_days: "Garder les notifications (jours)",
+  notif_keep_days_hint: "De 0 à {max}. Les plus anciennes sont retirées au démarrage de l'app et toutes les 6 heures. 0 les garde toutes.",
+  engine_restart: "Redémarrer le moteur",
+  engine_restart_failed: "Le moteur n'a pas démarré : {error}",
+  engine_down_body_restart: "Rien ne peut joindre la PS4 tant qu'il ne répond pas. Appuie sur Redémarrer le moteur. S'il ne répond toujours pas, ferme PS4Upload et rouvre-le, et dis-le-nous sur GitHub ou Discord si cela se reproduit.",
+  update_skipped_line: "Tu as ignoré la v{version}.",
+  update_unskip: "La proposer à nouveau",
 };
 
 export default fr;

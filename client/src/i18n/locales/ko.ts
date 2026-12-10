@@ -3344,6 +3344,19 @@ const ko: Translations = {
   ps4_join_title_body: "{host} 님의 PS4에서 플레이합니다. 한 번에 한 친구만 플레이하고, 호스트가 컨트롤러를 넘길 때까지 다른 사람은 시청합니다.",
   page_home_screen_tip: "이 브라우저는 자체 막대를 숨길 수 없습니다. 전체 화면으로 쓰려면 이 페이지를 홈 화면에 추가하고(공유 → 홈 화면에 추가) 거기서 여세요.",
   page_home_screen_tip_close: "확인",
+  notif_new: "새 알림",
+  notif_open: "열기",
+  notif_report: "버그 신고",
+  notif_remove: "삭제",
+  notif_see_all_count: "모두 보기 ({count})",
+  notif_helper_newer_title: "PS4 헬퍼가 이 앱보다 새 버전입니다",
+  notif_keep_days: "알림 보관 기간(일)",
+  notif_keep_days_hint: "0~{max}. 오래된 알림은 앱을 시작할 때와 6시간마다 삭제됩니다. 0이면 모두 보관합니다.",
+  engine_restart: "엔진 다시 시작",
+  engine_restart_failed: "엔진이 시작되지 않았습니다: {error}",
+  engine_down_body_restart: "응답할 때까지 PS4에 아무것도 닿지 않습니다. 엔진 다시 시작을 누르세요. 그래도 응답하지 않으면 PS4Upload를 닫았다가 다시 열고, 계속 그러면 GitHub나 Discord로 알려 주세요.",
+  update_skipped_line: "v{version}을(를) 건너뛰었습니다.",
+  update_unskip: "다시 알려 주기",
 };
 
 export default ko;

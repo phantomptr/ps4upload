@@ -3344,6 +3344,19 @@ const hi: Translations = {
   ps4_join_title_body: "{host} के PS4 पर खेलें। एक समय में एक दोस्त खेलता है; बाकी तब तक देखते हैं जब तक होस्ट कंट्रोलर न दे।",
   page_home_screen_tip: "आपका ब्राउज़र अपनी पट्टियाँ छिपा नहीं सकता। पूरी स्क्रीन के लिए इस पेज को होम स्क्रीन पर जोड़ें (शेयर, फिर होम स्क्रीन पर जोड़ें) और वहीं से खोलें।",
   page_home_screen_tip_close: "समझ गया",
+  notif_new: "नया",
+  notif_open: "खोलें",
+  notif_report: "बग रिपोर्ट करें",
+  notif_remove: "हटाएँ",
+  notif_see_all_count: "सभी {count} देखें",
+  notif_helper_newer_title: "PS4 हेल्पर इस ऐप से नया है",
+  notif_keep_days: "सूचनाएँ इतने दिन रखें",
+  notif_keep_days_hint: "0 से {max} तक। पुरानी सूचनाएँ ऐप शुरू होने पर और हर 6 घंटे में हटती हैं। 0 सब रखता है।",
+  engine_restart: "इंजन फिर से शुरू करें",
+  engine_restart_failed: "इंजन शुरू नहीं हुआ: {error}",
+  engine_down_body_restart: "जब तक यह जवाब न दे, कुछ भी PS4 तक नहीं पहुँच सकता। इंजन फिर से शुरू करें दबाएँ। फिर भी जवाब न दे तो PS4Upload बंद करके फिर खोलें, और बार-बार हो तो GitHub या Discord पर हमें बताएँ।",
+  update_skipped_line: "आपने v{version} छोड़ दिया है।",
+  update_unskip: "फिर से दिखाएँ",
 };
 
 export default hi;

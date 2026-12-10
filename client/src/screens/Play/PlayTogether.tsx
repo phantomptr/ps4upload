@@ -106,7 +106,7 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
   const act = useCallback(
     async (r: Promise<{ ok: true } | { ok: false; error: RoomRefusal }>): Promise<boolean> => {
       const a = await r;
-      if (!a.ok) pushNotice("bad", refusalText(tr, a.error));
+      if (!a.ok) pushNotice("error", refusalText(tr, a.error));
       await reread();
       return a.ok;
     },
@@ -159,7 +159,7 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
     const anywhere = state.settings.internetInvites !== null && state.settings.invites !== "wifi";
     const s = anywhere ? await joinApi.inviteShare(addr, true) : await joinApi.invite(addr, true);
     if (s) setState(s);
-    else pushNotice("bad", tr("room_err_engine", undefined, "That didn't work. Try again."));
+    else pushNotice("error", tr("room_err_engine", undefined, "That didn't work. Try again."));
   };
 
   // The invite lapses after a while: ask for the next one while the room is open.

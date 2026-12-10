@@ -1006,7 +1006,7 @@ const id: Translations = {
   more_no_match: "Tidak ada layar yang cocok dengan pencarian Anda.",
   page_help: "Bantuan",
   engine_down_title: "Mesin aplikasi tidak menjawab",
-  engine_down_body_app: "Tidak ada yang bisa menjangkau PS4 sampai mesin menjawab. Tutup PS4Upload lalu buka lagi. Jika ini terus terjadi, beri tahu kami di GitHub atau Discord.",
+  engine_down_body_app: "Tidak ada yang bisa menjangkau PS4 sampai engine menjawab. Tutup PS4Upload lalu buka lagi. Jika ini terus terjadi, beri tahu kami di GitHub atau Discord.",
   engine_down_body_web: "Halaman ini memerlukan mesin PS4Upload di komputer asal halaman ini. Pastikan mesin (atau kontainer Docker-nya) berjalan, lalu periksa lagi.",
   update_banner_title: "PS4Upload {version} sudah rilis.",
   helper_update_title: "Helper PS4 sudah usang",
@@ -3344,6 +3344,19 @@ const id: Translations = {
   ps4_join_title_body: "Main di PS4 milik {host}. Satu teman bermain dalam satu waktu; yang lain menonton sampai tuan rumah memberikan controller.",
   page_home_screen_tip: "Browser-mu tidak bisa menyembunyikan bilahnya sendiri. Untuk layar penuh, tambahkan halaman ini ke Layar Utama (Bagikan, lalu Tambah ke Layar Utama) dan buka dari sana.",
   page_home_screen_tip_close: "Mengerti",
+  notif_new: "Baru",
+  notif_open: "Buka",
+  notif_report: "Laporkan bug",
+  notif_remove: "Hapus",
+  notif_see_all_count: "Lihat semua {count}",
+  notif_helper_newer_title: "Helper PS4 lebih baru dari aplikasi ini",
+  notif_keep_days: "Simpan notifikasi selama (hari)",
+  notif_keep_days_hint: "Dari 0 sampai {max}. Yang lebih lama dihapus saat aplikasi dibuka dan setiap 6 jam. 0 menyimpan semuanya.",
+  engine_restart: "Mulai ulang engine",
+  engine_restart_failed: "Engine tidak berjalan: {error}",
+  engine_down_body_restart: "Tidak ada yang bisa menjangkau PS4 sampai engine menjawab. Tekan Mulai ulang engine. Jika masih tidak menjawab, tutup PS4Upload lalu buka lagi, dan beri tahu kami di GitHub atau Discord jika terus terjadi.",
+  update_skipped_line: "Kamu melewati v{version}.",
+  update_unskip: "Tawarkan lagi",
 };
 
 export default id;

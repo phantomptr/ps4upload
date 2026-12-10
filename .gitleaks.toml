@@ -11,3 +11,7 @@ regexes = [
   '''^31613262000000000000000000000000$''',
   '''^dGhlIHNhbXBsZSBub25jZQ==$''',
 ]
+
+[[allowlists]]
+description = "Vendored BearSSL's own test vectors (RFC and NIST test keys), used by the console app"
+paths = ['''^third_party/bearssl/test/''']

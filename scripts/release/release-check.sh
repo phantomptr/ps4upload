@@ -33,7 +33,7 @@ shellcheck_all() {
     echo "shellcheck not installed: skipped"
     return 0
   fi
-  shellcheck scripts/release/*.sh && shellcheck -S warning scripts/*.sh
+  shellcheck scripts/release/*.sh && shellcheck -S warning scripts/*.sh scripts/stats/*.sh
 }
 
 declare -a names=() codes=() secs=()
@@ -53,7 +53,7 @@ run_part() { # name, command...
 run_part version-sync node scripts/update-version.js --check
 run_part tauri-versions node scripts/check-tauri-versions.mjs
 run_part i18n node scripts/i18n-coverage.mjs
-run_part script-tests node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+run_part script-tests node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
 run_part shellcheck shellcheck_all
 run_part linux-launcher sh scripts/release/linux-launcher-selftest.sh
 run_part security bash scripts/security-scan.sh

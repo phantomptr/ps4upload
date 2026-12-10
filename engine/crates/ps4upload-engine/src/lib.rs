@@ -42,6 +42,7 @@ pub mod cleanup;
 pub mod collection;
 pub mod console_backup;
 pub mod console_logs;
+mod console_pad;
 pub mod console_tools;
 pub mod disk_usage;
 pub mod experimental;
@@ -539,6 +540,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/frame", get(rp_auto::frame))
         .route("/api/ps4/rp/input", post(rp_auto::input))
         .route("/api/ps4/rp/input/release", post(rp_auto::release))
+        .route("/api/ps4/pad/press", post(console_pad::press))
+        .route("/api/ps4/pad/release", post(console_pad::release))
         .route("/api/ps4/rp/live.ts", get(rp_live::live_ts))
         .route("/api/ps4/rp/live/status", get(rp_live::status))
         .route("/api/stream/status", get(rp_golive::status))

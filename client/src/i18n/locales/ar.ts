@@ -3344,6 +3344,19 @@ const ar: Translations = {
   ps4_join_title_body: "العب على PS4 الخاص بـ {host}. يلعب صديق واحد في كل مرة، ويشاهد الآخرون حتى يمرّر المضيف ذراع التحكم.",
   page_home_screen_tip: "لا يستطيع متصفحك إخفاء أشرطته. لملء الشاشة كلها، أضف هذه الصفحة إلى الشاشة الرئيسية (مشاركة، ثم إضافة إلى الشاشة الرئيسية) وافتحها من هناك.",
   page_home_screen_tip_close: "فهمت",
+  notif_new: "جديد",
+  notif_open: "فتح",
+  notif_report: "الإبلاغ عن خطأ",
+  notif_remove: "إزالة",
+  notif_see_all_count: "عرض الكل ({count})",
+  notif_helper_newer_title: "مساعد PS4 أحدث من هذا التطبيق",
+  notif_keep_days: "الاحتفاظ بالإشعارات لمدة (أيام)",
+  notif_keep_days_hint: "من 0 إلى {max}. تُزال الأقدم عند بدء التطبيق وكل 6 ساعات. القيمة 0 تحتفظ بها كلها.",
+  engine_restart: "إعادة تشغيل المحرك",
+  engine_restart_failed: "لم يبدأ المحرك: {error}",
+  engine_down_body_restart: "لا يمكن الوصول إلى PS4 حتى يستجيب. اضغط إعادة تشغيل المحرك. إن لم يستجب بعد، أغلق PS4Upload وافتحه مجددًا، وأخبرنا على GitHub أو Discord إن تكرر ذلك.",
+  update_skipped_line: "لقد تخطيت الإصدار v{version}.",
+  update_unskip: "اعرضه مجددًا",
 };
 
 export default ar;

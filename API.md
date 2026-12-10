@@ -323,6 +323,8 @@ for; with no session running they answer 404 `no_session`.
 | `GET /api/ps4/rp/frame?addr=&session=&format=png\|jpeg&max_width=&after=&json=1` | The picture now, from the app's Remote Play screen that attached last (it is asked over the WebSocket, below): the image with `X-Frame-Session`, `X-Frame-Width`, `X-Frame-Height`, `X-Frame-Id`, `X-Frame-Age-Ms` headers, or with `json=1` `{"addr","session","format","width","height","captured_at_ms","frame_at_ms","frame_age_ms","frame_id","engine_at_ms","image_base64"}`. `max_width` 16-7680 (0: the stream's size); `after`: a `frame_id`, wait up to 1.5 s for a newer one. With no page attached, the engine decodes the next keyframe itself when Go live's ffmpeg is installed; otherwise 409 `no_viewer`. One at a time (429 `busy`), five a second (429 `rate_limited`, `retry_ms`); no picture yet: 503 `no_picture`; nothing newer: 504 `no_newer_frame` |
 | `POST /api/ps4/rp/input` `{"addr","session","buttons":[names],"left":[x,y],"right":[x,y],"l2","r2","duration_ms"}` | `{"ok":true,"addr","session","hold","sent_at_ms","release_at_ms"}`: hold that controller state for `duration_ms` (1-5000, default 100), then let go. Names: `cross`, `circle`, `square`, `triangle`, `up`, `down`, `left`, `right`, `l1`, `r1`, `l3`, `r3`, `options`, `share`, `touchpad`, `ps`; sticks -1 to 1 (right and down positive), triggers 0 to 1. It is one more controller, merged with the app's (buttons add up, the stick pushed further and the harder trigger win), never in its place. A newer input replaces the held one. `session` is required |
 | `POST /api/ps4/rp/input/release` `{"addr"?,"session"?}` | `{"ok":true,"session"}`: let go of the held input at once (the app's controller is not touched) |
+| `POST /api/ps4/pad/press` `{"addr","buttons","left","right","l2","r2","duration_ms"}` or `{"addr","steps":[...],"gap_ms"?}`, `"user"?`, `"bind"?`, `"keep_s"?` | `{"ok":true,"slot","player","user","bound","new_pad","steps","took_ms","kept_s"}`: press on a virtual controller of the PS4's own (Players 4, 3, then 2), with no Remote Play session; the pad stays `keep_s` (default 15, at most 90) for the next press. Needs a helper with guest controllers: 501 `unsupported` otherwise; 409 `no_free_pad` when guests hold all three. `user` (an id) with `bind` asks the helper to seat it in that user; the console otherwise asks who uses it at the first PS press. Not tested on a PS4 yet |
+| `POST /api/ps4/pad/release` `{"addr"}` | `{"ok":true,"removed","slot"?}`: remove that controller at once |
 | `GET /api/ps4/rp/ws?addr=` | WebSocket to the running session (below). A browser page only from the app's own origins (403 `not_allowed` otherwise) |
 
 Why a session ended, as `code` (status, session, `start_failed`): `passcode_cancelled`,
@@ -368,9 +370,17 @@ take turns on the controller. Not tried on a PS4 yet.
 PS4 helper makes no extra controllers. So one guest plays at a time (as Player 1, the session's
 user) and everyone else watches as a viewer until the host passes them the controller. A guest
 gets it when no app page of the host's shows the session, or when the host passes it (`POST
-/api/join/seat {"to":"pass"}`); while a guest has it the host's own page input is dropped, and a
-host page that comes back takes it back unless it was passed. A room's `max_players` is 1;
-viewers (`room.viewers`, up to 16) count on their own.
+/api/join/seat {"to":"pass"}`, or `"seat"`); while a guest has it the host's own page input is
+dropped, and a host page that comes back takes it back unless it was passed. Such a room takes
+one player (`max_guests` 1 in the state, `room.size` 2); viewers (`room.viewers`, up to 16)
+count on their own.
+
+**Guest controllers.** A helper that has virtual controllers (`vpad.*`, methods 188-194; the
+engine asks with `vpad.status` when a room opens and when someone asks to play, at most once a
+minute) gives guests Players 2-4 of their own, as on a PS5: the state says `max_guests` 3, the
+host keeps the session's controller, each guest picks a user on the TV ("Who's using this
+controller?"), and `{"to":"seat"}` gives a viewer a controller of their own. No helper has them
+yet: not tested on a PS4.
 
 Guests reach this engine two ways: an internet invite (WebRTC, signalled through the rooms hub,
 `wss://ps4hub.phantomptr.com/ws` unless the settings or `PS4UPLOAD_HUB_URL` say otherwise; the

@@ -3344,6 +3344,19 @@ const ptBR: Translations = {
   ps4_join_title_body: "Jogue no PS4 de {host}. Um amigo joga por vez; os outros assistem até o anfitrião passar o controle.",
   page_home_screen_tip: "Seu navegador não consegue esconder as próprias barras. Para a tela inteira, adicione esta página à Tela de Início (Compartilhar e depois Adicionar à Tela de Início) e abra por lá.",
   page_home_screen_tip_close: "Entendi",
+  notif_new: "Novo",
+  notif_open: "Abrir",
+  notif_report: "Relatar um bug",
+  notif_remove: "Remover",
+  notif_see_all_count: "Ver todas as {count}",
+  notif_helper_newer_title: "O auxiliar do PS4 é mais novo que este app",
+  notif_keep_days: "Manter notificações por (dias)",
+  notif_keep_days_hint: "De 0 a {max}. As mais antigas são removidas quando o app abre e a cada 6 horas. 0 mantém todas.",
+  engine_restart: "Reiniciar engine",
+  engine_restart_failed: "O engine não iniciou: {error}",
+  engine_down_body_restart: "Nada chega ao PS4 até ele responder. Toque em Reiniciar engine. Se ainda não responder, feche o PS4Upload e abra de novo, e avise a gente no GitHub ou no Discord se continuar acontecendo.",
+  update_skipped_line: "Você pulou a v{version}.",
+  update_unskip: "Oferecer de novo",
 };
 
 export default ptBR;

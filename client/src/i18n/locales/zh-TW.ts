@@ -3344,6 +3344,19 @@ const zhTW: Translations = {
   ps4_join_title_body: "在 {host} 的 PS4 上遊玩。每次只有一位朋友遊玩；其他人觀看，直到房主交出手把。",
   page_home_screen_tip: "你的瀏覽器無法隱藏自己的工具列。要全螢幕使用，請把此頁面加入主畫面（分享 → 加入主畫面），然後從那裡開啟。",
   page_home_screen_tip_close: "知道了",
+  notif_new: "新",
+  notif_open: "開啟",
+  notif_report: "回報問題",
+  notif_remove: "移除",
+  notif_see_all_count: "查看全部 {count} 則",
+  notif_helper_newer_title: "PS4 上的輔助程式比本應用程式新",
+  notif_keep_days: "通知保留天數",
+  notif_keep_days_hint: "0 到 {max}。較舊的通知會在應用程式啟動時及每 6 小時刪除。0 表示全部保留。",
+  engine_restart: "重新啟動引擎",
+  engine_restart_failed: "引擎未能啟動：{error}",
+  engine_down_body_restart: "在它回應之前，什麼都連不到 PS4。請按「重新啟動引擎」。如果仍無回應，請關閉 PS4Upload 再重新開啟；如果反覆發生，請在 GitHub 或 Discord 告訴我們。",
+  update_skipped_line: "你已略過 v{version}。",
+  update_unskip: "重新提示",
 };
 
 export default zhTW;

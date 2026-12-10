@@ -3344,6 +3344,19 @@ const pl: Translations = {
   ps4_join_title_body: "Graj na PS4 użytkownika {host}. Naraz gra jeden znajomy; pozostali oglądają, aż gospodarz przekaże kontroler.",
   page_home_screen_tip: "Twoja przeglądarka nie potrafi ukryć swoich pasków. Aby mieć cały ekran, dodaj tę stronę do ekranu początkowego (Udostępnij, potem Do ekranu początk.) i otwieraj ją stamtąd.",
   page_home_screen_tip_close: "Rozumiem",
+  notif_new: "Nowe",
+  notif_open: "Otwórz",
+  notif_report: "Zgłoś błąd",
+  notif_remove: "Usuń",
+  notif_see_all_count: "Pokaż wszystkie ({count})",
+  notif_helper_newer_title: "Pomocnik na PS4 jest nowszy niż ta aplikacja",
+  notif_keep_days: "Przechowuj powiadomienia (dni)",
+  notif_keep_days_hint: "Od 0 do {max}. Starsze są usuwane przy starcie aplikacji i co 6 godzin. 0 zachowuje wszystkie.",
+  engine_restart: "Uruchom silnik ponownie",
+  engine_restart_failed: "Silnik się nie uruchomił: {error}",
+  engine_down_body_restart: "Dopóki nie odpowie, nic nie dotrze do PS4. Naciśnij Uruchom silnik ponownie. Jeśli nadal nie odpowiada, zamknij PS4Upload i otwórz go ponownie, a jeśli to się powtarza, daj nam znać na GitHubie lub Discordzie.",
+  update_skipped_line: "Pominięto v{version}.",
+  update_unskip: "Proponuj ponownie",
 };
 
 export default pl;

@@ -2,6 +2,7 @@
 //! hub. The whole "play again" ask runs in join.rs's tests (`friends_play_again`).
 
 use super::*;
+use axum::http::StatusCode;
 
 fn temp_dir(tag: &str) -> PathBuf {
     let mut b = [0u8; 6];
@@ -179,4 +180,70 @@ fn only_a_bound_room_on_our_own_hub_is_kept() {
     }
     assert_eq!(inbox_on(None, Some("hub.example")), None);
     assert_eq!(inbox_on(Some(&ok), None), None);
+}
+
+fn peer(ip: &str) -> ConnectInfo<std::net::SocketAddr> {
+    ConnectInfo(format!("{ip}:5555").parse().unwrap())
+}
+
+/// What this computer's own page sends.
+fn here() -> HeaderMap {
+    let mut h = HeaderMap::new();
+    h.insert("host", "127.0.0.1:19113".parse().unwrap());
+    h
+}
+
+async fn body(r: Response) -> (StatusCode, Value) {
+    let st = r.status();
+    let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+    (st, serde_json::from_slice(&b).unwrap_or(Value::Null))
+}
+
+/// The host's own routes (Recent players): this computer only, and a pass never shows.
+#[tokio::test]
+async fn the_routes_are_the_hosts_only_and_never_show_a_pass() {
+    let (id, pass) = issue("192.168.1.77", "Robin", None).unwrap();
+    assert_eq!(pass.len(), 43);
+    assert_eq!(id.len(), 8);
+    // A peer on the LAN is refused.
+    let r = list(peer("192.168.1.30"), HeaderMap::new()).await;
+    assert_eq!(r.status(), StatusCode::FORBIDDEN);
+    let r = forget_route(
+        peer("192.168.1.30"),
+        HeaderMap::new(),
+        Json(IdBody { id: "x".into() }),
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::FORBIDDEN);
+    let (st, v) = body(list(peer("127.0.0.1"), here()).await).await;
+    assert_eq!(st, StatusCode::OK);
+    let text = v.to_string();
+    assert!(!text.contains(&pass));
+    assert!(!text.contains(&sha256_hex(&pass)));
+    let me = v["friends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["name"] == "Robin")
+        .unwrap()
+        .clone();
+    // No waiting room to send an invite to (and no invite sending on a PS4 yet).
+    assert_eq!(me["can_invite"], false);
+    let (_, v) = body(
+        forget_route(
+            peer("127.0.0.1"),
+            here(),
+            Json(IdBody {
+                id: me["id"].as_str().unwrap().into(),
+            }),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(v["ok"], true);
+    assert_eq!(
+        again(&pass, None, Instant::now()),
+        Err(AgainErr::Unknown),
+        "a forgotten pass stops working"
+    );
 }

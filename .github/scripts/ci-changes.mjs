@@ -52,6 +52,7 @@ export const RULES = [
   // Metadata that no ci job reads (security-scan and version-sync run on every change anyway).
   { pattern: ".github/ISSUE_TEMPLATE/**", lanes: [] },
   { pattern: ".github/PULL_REQUEST_TEMPLATE.md", lanes: [] },
+  { pattern: ".github/CODE_REVIEW_CHECKLIST.md", lanes: [] },
   { pattern: ".github/CODEOWNERS", lanes: [] },
   { pattern: ".github/FUNDING.yml", lanes: [] },
   { pattern: ".github/dependabot.yml", lanes: [] },
@@ -65,6 +66,9 @@ export const RULES = [
   // The hardware smoke test: run by hand against a PS4, never in ci.
   { pattern: "tests/**", lanes: [] },
 
+  // The helper's sources are also built and tested by the engine's ps4upload-ctest crate.
+  { pattern: "payload/src/**", lanes: ["payload", "engine"] },
+  { pattern: "payload/gen/**", lanes: ["payload", "engine"] },
   { pattern: "payload/**", lanes: ["payload"] },
   // The Play Together hub: its own program. It depends on no other crate of the workspace and none
   // depends on it (the desktop app does not link it), so its own job is the whole check.

@@ -48,10 +48,15 @@ test("the Tauri shell: desktop only", () => {
   assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/tauri.conf.json"]), ["desktop"]);
 });
 
-test("engine: engine and desktop (the Tauri app links the engine crates); payload stands alone", () => {
+test("engine: engine and desktop (the Tauri app links the engine crates); payload tests stand alone", () => {
   assert.deepEqual(on(["engine/crates/ps4upload-engine/src/lib.rs"]), ["desktop", "engine"]);
   assert.deepEqual(on(["engine/crates/ps4upload-core/src/lib.rs"]), ["desktop", "engine"]);
-  assert.deepEqual(on(["payload/src/main.c", "payload/tests/test_paths.c"]), ["payload"]);
+  assert.deepEqual(on(["payload/tests/test_paths.c", "payload/Makefile"]), ["payload"]);
+});
+
+test("the helper's sources: payload and engine (ps4upload-ctest builds them)", () => {
+  assert.deepEqual(on(["payload/src/main.c"]), ["engine", "payload"]);
+  assert.deepEqual(on(["payload/gen/ava1_app_gen.c"]), ["engine", "payload"]);
 });
 
 test("the Play Together hub: its own lane only (nothing else links it)", () => {

@@ -84,6 +84,25 @@ fn rp() -> Option<Arc<RpState>> {
     APP.lock().ok()?.as_ref().map(|(s, _)| s.rp.clone())
 }
 
+/// One helper call from a thread that is not the runtime's (vpad.rs, the guest controllers'
+/// link thread), waited for at most `timeout` and a little. None: the engine has no helper
+/// connection (no data folder, or no router built yet).
+pub(crate) fn helper_call(
+    console: &str,
+    method: u16,
+    body: Vec<u8>,
+    timeout: Duration,
+) -> Option<Result<Vec<u8>, ava1::Ava1Error>> {
+    let (st, rt) = APP.lock().ok().and_then(|g| g.clone())?;
+    let (client, rt) = (st.client.clone()?, rt?);
+    let addr = console.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    rt.spawn(async move {
+        let _ = tx.send(client.call(&addr, method, &body, timeout).await);
+    });
+    rx.recv_timeout(timeout + Duration::from_secs(1)).ok()
+}
+
 /// A notification on `console`'s screen (a guest asks to join while the host is in a game).
 /// Best effort, never waited for.
 pub(crate) fn toast(console: &str, text: &str) {
@@ -983,6 +1002,11 @@ pub(crate) mod test_live {
         sent: Mutex<Vec<ControllerState>>,
     }
 
+    /// A stand-in session runs for `host`.
+    pub(crate) fn running_for(host: &str) -> bool {
+        test_fan().is_some_and(|f| same_console(&f.host, host))
+    }
+
     impl Session {
         pub(crate) fn start(host: &str) -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -1028,6 +1052,11 @@ pub(crate) mod test_live {
         /// A picture (`kind` 1, an access unit) as the stream hands it to guests.
         pub(crate) fn picture(&self, au: &[u8], key: bool) {
             self.fan.deliver(1, au, key, Instant::now());
+        }
+
+        /// Whether a keyframe was asked of the PS4 since the last look (and forgets it).
+        pub(crate) fn took_key_ask(&self) -> bool {
+            self.fan.want_key.swap(false, Ordering::Relaxed)
         }
 
         /// Any kind of the stream's messages (0: the codec header, 1: a picture).
