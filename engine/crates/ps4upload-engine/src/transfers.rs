@@ -299,7 +299,16 @@ impl Transfers {
         dest: String,
         job_id: Option<[u8; 16]>,
     ) -> std::io::Result<String> {
-        self.push(client, addr, archive, dest, job_id, Some(format), opts, None)
+        self.push(
+            client,
+            addr,
+            archive,
+            dest,
+            job_id,
+            Some(format),
+            opts,
+            None,
+        )
     }
 
     /// Adds a copy: `src` on the PS4 `from` goes into the folder `dest` of the PS4 `addr`.
