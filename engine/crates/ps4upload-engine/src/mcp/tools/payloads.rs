@@ -22,9 +22,9 @@ pub(super) fn tools() -> Vec<ToolDef> {
             name: "payloads_catalog",
             title: "Known PS4 payloads",
             description: "A short list of known PS4 payloads, each with its project and release \
-                          pages. A list of links: nothing in it is downloaded. One with an \
-                          `asset_hint` can be added as a source (POST /api/payloads/sources \
-                          {catalog_id}, in the app or with api_request).",
+                          pages. A list of links: nothing in it is downloaded by itself. One \
+                          with an `asset_hint` can be downloaded with \
+                          payloads_source_download (its `id`).",
             kind: Kind::Read,
             schema: object(json!({}), &[]),
             run: route!(path: "/api/payloads/catalog", done: "The known PS4 payloads."),
@@ -44,14 +44,15 @@ pub(super) fn tools() -> Vec<ToolDef> {
             title: "Download a payload source's release",
             description:
                 "Downloads the newest release's .elf or .bin of a payload source the user \
-                          added (or the release `tag`) to the engine's computer; it becomes the \
+                          added, or of a payload in payloads_catalog (or the release `tag`), to the engine's computer; it becomes the \
                           current version and the copy before it is kept for a rollback. Sends \
                           nothing to a PS4.",
             kind: Kind::Destructive { idempotent: true },
             schema: object(
                 json!({
-                    "id": text("The source's id, from payloads_sources."),
+                    "id": text("The id, from payloads_sources or payloads_catalog."),
                     "tag": text("A release's tag; left out, the newest."),
+                    "file": text("One of that release's files; left out, the usual one."),
                 }),
                 &["id"],
             ),
