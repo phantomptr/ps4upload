@@ -1,0 +1,107 @@
+# cargo-fuzz targets for every parser PS4Upload has: package headers and param.sfo, AVA1 frames
+# and PS4Upload's own AVA1 messages, archive indexes, Remote Play packets, the engine's settings
+# files, the Play Together hub's messages, and the helper's own C parsers. Its own workspace, not
+# a member of ../Cargo.toml: it builds with sanitizer flags on a nightly toolchain, and the
+# engine's builds, tests and PR CI never look at it. See README.md.
+#
+#   cargo +nightly fuzz run sfo -- -max_total_time=30
+#   make fuzz-smoke                      # every target, briefly (from the repository root)
+[package]
+name = "ps4upload-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[dependencies]
+libfuzzer-sys = "0.4"
+ava1 = "=1.0.15"
+ps4upload-ava1 = { path = "../crates/ps4upload-ava1" }
+ps4upload-engine = { path = "../crates/ps4upload-engine" }
+ps4upload-fpkg = { path = "../crates/ps4upload-fpkg" }
+ps4upload-hub = { path = "../crates/ps4upload-hub" }
+ps4upload-rp = { path = "../crates/ps4upload-rp" }
+serde_json = "1"
+
+[build-dependencies]
+cc = "1"
+
+[lib]
+path = "src/lib.rs"
+
+# The same patch as ../Cargo.toml (the UnRAR one is not needed: nothing here links it).
+[patch.crates-io]
+sevenz-rust2 = { path = "../../third_party/sevenz-rust2" }
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "pkg_header"
+path = "fuzz_targets/pkg_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sfo"
+path = "fuzz_targets/sfo.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ava1_frames"
+path = "fuzz_targets/ava1_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "archive_index"
+path = "fuzz_targets/archive_index.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rp_packets"
+path = "fuzz_targets/rp_packets.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "settings_files"
+path = "fuzz_targets/settings_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hub_messages"
+path = "fuzz_targets/hub_messages.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "engine_text"
+path = "fuzz_targets/engine_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "helper_c"
+path = "fuzz_targets/helper_c.rs"
+test = false
+doc = false
+bench = false
