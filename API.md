@@ -256,7 +256,7 @@ Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
 |---|---|
 | `GET /api/ps4/users?addr=` | `{"ok":true,"users":[{"slot","user_id","name","state":{"account_id":"<16 hex>"\|null,"np_env","login_flag"},"activated":bool}]}`: the local users in registry slots 1-16 (read only) |
 | `POST /api/ps4/users/activate` `{"addr","slot","account_id"?,"replace"?}` | `{"ok":true,"slot","user_id","before","after","backup"}`: offline activation of one user. Three registry keys of that slot are written, as the public PS4 offline activators write them (charlyzard's PS4OfflineAccountActivator, for 9.00; apollo-ps4 `offline_act.c`; ps4-web-activator; p5-manager's offact-ps4): `0x07800500` account id (8 bytes; random unless given), `0x0780B007` NP/env `"np"`, `0x07800800` login_flag `6` (each + `(slot-1)*0x10000`). Before any write the engine saves what the slot holds to `account-backups/` in its data folder (no data folder: 503, nothing changed); the helper reads each write back and puts the old values back when one does not stick (409 `refused`). A user that already has an account id (maybe a real PSN account): 409 `already_activated` unless `replace`. No user there: 404 `not_found`. The PS4 may need a restart. Not tried on a PS4 yet |
-| `POST /api/ps4/users/restore` `{"addr","backup"}` | the helper's `{"ok":true,"slot","before","after"}`: puts back what the backup recorded (only the values the PS4 had then; a key it did not have stays: 409 `nothing_to_restore` when there is nothing) |
+| `POST /api/ps4/users/restore` `{"addr","backup"}` | the helper's `{"ok":true,"slot","before","after"}`: puts back what the backup recorded (only the values the PS4 had then; a key it did not have stays, and a user who had no account id has none again: 409 `nothing_to_restore` when there is nothing). Another user is in that slot now than the one the backup was taken of: 409 `changed`, nothing written. `"account_id_kept":true`: an older helper could not clear the account id (send the helper again and repeat) |
 | `GET /api/ps4/users/backups?addr=` | `{"backups":[{"name","slot","user","taken_unix_ms","account_id_written","before"}]}`, newest first |
 | `POST /api/ps4/users/rename` `{"addr","slot","user_id","name"}` | `{"ok","slot","user_id","before","after"}`: 1 to 16 printable ASCII characters (no `"` or `\`), read back after; one that did not stick: 409 `refused`, the old name put back. The slot holds someone else now: 409 `changed`. A PS4 without the call: 501 `not_available` |
 | `POST /api/ps4/users/delete` `{"addr","slot","user_id"}` | `{"ok","slot","user_id","slot_now_empty"}`: removes the user and their saves. 403 `experimental_off` unless Settings › Experimental turned it on; never the user in front or one signed in (409 `user_signed_in`), nor when the PS4 cannot say who is (409 `user_state_unknown`); 501 `not_available` without the call |
@@ -953,7 +953,7 @@ Copying from one PS4 to another directly is not in this version.
 | `POST /api/sources/{id}/host-key` `{"fingerprint":"SHA256:..."}` | `{"ok":true}`: the server key the user accepted |
 | `GET /api/sources/{id}/shares`, `POST /api/sources/shares` (the add body) | `{"shares":[{"name","comment"}]}` (SMB) |
 | `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page |
-| `POST /api/sources/fetch` `{"path":"remote://<id>/<file or folder>","dest_dir"?}` | `{"id","dest","local_path"}`: copies it to this computer in the background; already there: 409 `exists` |
+| `POST /api/sources/fetch` `{"path":"remote://<id>/<file or folder>","dest_dir"?}` | `{"id","dest","local_path"}`: copies it to this computer in the background; already there: 409 `exists`; two names in the folder that differ only in capital letters, on a disk that keeps just one of them: 409 `name_clash`, nothing copied |
 | `GET /api/sources/fetch/{id}` | `{"id","src","dest","local_path","state":"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","error"}` |
 | `POST /api/sources/fetch/{id}/cancel` | `{"ok":true}`; a cut-off file is removed |
 
@@ -1026,7 +1026,7 @@ memory (the last 2000) and in `<data>/audit.jsonl`.
 
 | Route | Answer |
 |---|---|
-| `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule","status","ms"}]}`, newest first |
+| `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule"\|"minion","status","ms"}]}`, newest first (`minion`: asked from the page in the PS4's browser) |
 
 ## Settings files, and their backup
 
@@ -1102,7 +1102,7 @@ a week are removed when the next one starts.
 | Route | Answer |
 |---|---|
 | `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one |
-| `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it) |
+| `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it, and the listing stops when the request is dropped). Into a USB drive (`/mnt/usbN`), two names that differ only in capital letters: 409 `name_clash` with both names, as the upload itself answers before sending anything |
 | `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}`. The 500 newest that ended are kept; one that waits, runs or is paused always |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |

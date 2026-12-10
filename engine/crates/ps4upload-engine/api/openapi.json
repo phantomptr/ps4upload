@@ -24195,7 +24195,7 @@
     },
     "/api/ps4/users/restore": {
       "post": {
-        "description": "`POST /api/ps4/users/restore {addr, backup}` → the helper's `{ok:true, slot, before, after}`:\nputs back what the three keys held when the backup was taken (only those that could be read\nthen: a key the PS4 did not have stays as it is now). No such backup: 404 `not_found`.",
+        "description": "`POST /api/ps4/users/restore {addr, backup}` → the helper's `{ok:true, slot, before, after}`:\nputs back what the three keys held when the backup was taken (only those that could be read\nthen: a key the PS4 did not have stays as it is now; a user who had no account id has none\nagain). No such backup: 404 `not_found`. Another user is in that slot now than the one the\nbackup was taken of: 409 `changed`, nothing written. `account_id_kept: true`: an older\nhelper could not clear the account id; send the helper again and repeat.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24221,15 +24221,45 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -27482,6 +27512,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
@@ -27551,6 +27585,10 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "501": {
             "$ref": "#/components/responses/Error",
