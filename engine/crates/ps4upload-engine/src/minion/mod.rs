@@ -623,7 +623,9 @@ pub(crate) async fn call(api: &Router, method: Method, uri: &str, body: Option<&
     let mut b = axum::http::Request::builder()
         .method(method)
         .uri(uri)
-        .header(header::HOST, "127.0.0.1");
+        .header(header::HOST, "127.0.0.1")
+        // The audit log says who asked: the PS4's browser page, not the app.
+        .header(crate::audit::VIA_HEADER, "minion");
     let body = match body {
         Some(v) => {
             b = b.header(header::CONTENT_TYPE, "application/json");

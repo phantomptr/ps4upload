@@ -41,6 +41,7 @@ describe("engine reasons", () => {
     ["not_found", "err_not_found"],
     ["unreachable", "err_console_unreachable"],
     ["exists", "err_exists"],
+    ["name_clash", "err_name_clash"],
     ["cross_device", "err_cross_device"],
     ["not_allowed", "err_not_allowed"],
     ["not_a_package", "install_err_not_a_package"],

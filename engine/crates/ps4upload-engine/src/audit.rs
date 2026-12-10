@@ -28,7 +28,7 @@ pub const KEEP: usize = 2000;
 pub const FILE_MAX: u64 = 4 << 20;
 /// A JSON body larger than this is not read for its `addr`.
 const BODY_PEEK: usize = 64 << 10;
-/// The header an internal caller names itself with: "mcp", "queue", "schedule".
+/// The header an internal caller names itself with: "mcp", "queue", "schedule", "minion".
 pub const VIA_HEADER: &str = "x-ps4upload-via";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -120,6 +120,11 @@ fn push(e: Entry) {
     }
 }
 
+/// Who may name itself as the asker: the engine's own callers.
+fn is_via(v: &str) -> bool {
+    matches!(v, "mcp" | "queue" | "schedule" | "minion")
+}
+
 fn addr_in_query(q: Option<&str>) -> Option<String> {
     q?.split('&').find_map(|kv| {
         let (k, v) = kv.split_once('=')?;
@@ -149,7 +154,7 @@ pub async fn record(req: Request, next: Next) -> Response {
         .headers()
         .get(VIA_HEADER)
         .and_then(|v| v.to_str().ok())
-        .filter(|v| matches!(*v, "mcp" | "queue" | "schedule"))
+        .filter(|v| is_via(v))
         .unwrap_or(if path == "/mcp" { "mcp" } else { "app" })
         .to_string();
     let mut addr = addr_in_query(req.uri().query());
@@ -212,6 +217,14 @@ pub async fn list(Query(q): Query<ListQuery>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_engines_own_callers_are_named() {
+        for v in ["mcp", "queue", "schedule", "minion"] {
+            assert!(is_via(v), "{v}");
+        }
+        assert!(!is_via("app") && !is_via("") && !is_via("someone"));
+    }
 
     #[test]
     fn only_changes_are_kept_and_not_the_controller_stream() {
