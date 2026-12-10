@@ -169,6 +169,9 @@ jobs:
   # and the release ships without the two packages (expected-assets.sh --optional).
   build-play:
     name: build-play
+    # Read by retry-failed: continue-on-error makes a failed job look like a success in `needs`.
+    outputs:
+      failed: ${{ steps.failed.outputs.failed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     continue-on-error: true
@@ -217,6 +220,15 @@ jobs:
           path: payload/play/*.pkg
           if-no-files-found: error
           retention-days: 14
+
+      # Last on purpose: `if: failure()` looks at the steps before it.
+      - name: Warn if the PS4Upload Play build fails
+        id: failed
+        if: failure()
+        run: |
+          echo "failed=true" >> "$GITHUB_OUTPUT"
+          echo "::warning::PS4Upload Play build failed: the release will ship without the two PS4Upload Play packages. Check the build-play job's log."
+          echo "- **build-play failed**: the release has no PS4Upload Play packages (.pkg) until a later attempt builds them" >> "$GITHUB_STEP_SUMMARY"
 
   # No `needs: build-payload`: setup runs beside the helper build, and the "Wait for the helper
   # ELF" step below ends at once if build-payload failed. 100 minutes: a build may take 75, plus
@@ -644,6 +656,9 @@ jobs:
   # signed with a throwaway key could not update the installed app.
   build-android:
     name: build-android
+    # Read by retry-failed: continue-on-error makes a failed job look like a success in `needs`.
+    outputs:
+      failed: ${{ steps.failed.outputs.failed }}
     runs-on: ubuntu-24.04
     # Above the helper wait plus the timed steps below (5 + 45) and ~10 of setup, so neither a long
     # runner queue nor a hang cancels the job.
@@ -738,6 +753,12 @@ jobs:
       # Gradle's configuration cache once failed a one-shot build while saving itself (a Gradle
       # flake, not our code): it is off for this build, and a failed build is tried again, since
       # the compile is done by then.
+      # Maven Central turns GitHub's machines away at times (HTTP 429 or 403 for one .pom, which
+      # fails the whole build), and this job keeps no Gradle cache to fall back on. So everything
+      # that would come from Maven Central is taken from Google's copy of it from the first try;
+      # the last try asks Maven Central itself, in case that copy is the one in trouble. The init
+      # script is written here and not kept in scripts/: a rebuild of an older tag checks that
+      # tag out.
       - name: Build release APKs (arm64, armv7)
         working-directory: client
         timeout-minutes: 45
@@ -746,7 +767,24 @@ jobs:
         run: |
           mkdir -p "$HOME/.gradle"
           echo "org.gradle.configuration-cache=false" >> "$HOME/.gradle/gradle.properties"
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-mirror.init.gradle" <<'EOF'
+          def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          def useMirror = { repos ->
+              repos.withType(MavenArtifactRepository).configureEach { r ->
+                  if (r.url.toString().startsWith("https://repo.maven.apache.org/maven2")) r.url = uri(mirror)
+              }
+          }
+          beforeSettings { s -> useMirror(s.pluginManagement.repositories) }
+          beforeSettings { s -> useMirror(s.buildscript.repositories) }
+          settingsEvaluated { s -> useMirror(s.dependencyResolutionManagement.repositories) }
+          allprojects { p ->
+              useMirror(p.buildscript.repositories)
+              useMirror(p.repositories)
+          }
+          EOF
           for try in 1 2 3; do
+            if [ "$try" = 3 ]; then rm -f "$HOME/.gradle/init.d/maven-mirror.init.gradle"; fi
             if npx tauri android build --apk --split-per-abi --target aarch64 --target armv7; then exit 0; fi
             [ "$try" = 3 ] && break
             echo "::warning::Android build failed (try $try of 3), trying again"
@@ -782,15 +820,21 @@ jobs:
 
       # Last on purpose: `if: failure()` looks at the steps before it.
       - name: Warn if the Android build fails
+        id: failed
         if: failure()
         run: |
+          echo "failed=true" >> "$GITHUB_OUTPUT"
           echo "::warning::Android APK build failed: the release will ship without an Android app. Check the build-android job's log."
+          echo "- **build-android failed**: the release has no Android app (.apk) until a later attempt builds it" >> "$GITHUB_STEP_SUMMARY"
 
   # The iPhone app, unsigned, for sideloading: the sideloading app signs it with the user's own
   # Apple ID, so no Apple developer account is needed here. The engine runs inside the app, as on
   # Android. Not a release gate, like the APK: a failure warns and the release ships.
   build-ios:
     name: build-ios
+    # Read by retry-failed: continue-on-error makes a failed job look like a success in `needs`.
+    outputs:
+      failed: ${{ steps.failed.outputs.failed }}
     # After the desktop builds: macOS runners are the scarce ones (the Mac legs of run 48145387868
     # started 12 and 27 minutes after they were queued, one at a time), and the two Mac desktop
     # builds are release gates while this is not, so they get the runners first. Runs whatever
@@ -889,9 +933,12 @@ jobs:
 
       # Last on purpose: `if: failure()` looks at the steps before it.
       - name: Warn if the iOS build fails
+        id: failed
         if: failure()
         run: |
+          echo "failed=true" >> "$GITHUB_OUTPUT"
           echo "::warning::iOS IPA build failed: the release will ship without an iPhone app. Check the build-ios job's log."
+          echo "- **build-ios failed**: the release has no iPhone app (.ipa) until a later attempt builds it" >> "$GITHUB_STEP_SUMMARY"
 
   # Scans every build's files with ClamAV as they are uploaded, beside the builds, so the scan is
   # done when the last build is. Not a gate by itself (continue-on-error): create-release scans
@@ -899,6 +946,9 @@ jobs:
   # dry run too.
   virus-scan:
     name: virus-scan
+    # Read by retry-failed: continue-on-error makes a failed job look like a success in `needs`.
+    outputs:
+      failed: ${{ steps.failed.outputs.failed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     continue-on-error: true
@@ -965,6 +1015,16 @@ jobs:
           name: clamav-scanned
           path: ${{ runner.temp }}/clamav-scanned/scanned.sha256
           if-no-files-found: error
+
+      # Last on purpose: `if: failure()` looks at the steps before it. Nothing is missing from
+      # the release for this: create-release scans what this job did not.
+      - name: Warn if the virus scan fails
+        id: failed
+        if: failure()
+        run: |
+          echo "failed=true" >> "$GITHUB_OUTPUT"
+          echo "::warning::virus-scan failed: create-release scans the release files itself (slower). Check the virus-scan job's log."
+          echo "- **virus-scan failed**: nothing is missing from the release; create-release scanned the files itself" >> "$GITHUB_STEP_SUMMARY"
 
   create-release:
     name: create-release
@@ -1421,8 +1481,22 @@ jobs:
   # dispatch for the same tag, or a person), and not for a dry run (its failure is the answer).
   retry-failed:
     name: retry-failed
-    needs: create-release
-    if: ${{ !cancelled() && !inputs.dry_run && github.run_attempt < 3 && needs.create-release.result != 'success' }}
+    # Also when only a phone or PS4Upload Play build failed. Those jobs are continue-on-error, so
+    # the run ends green and `needs.<job>.result` says success for them (run 48247016673 shipped
+    # without the iPhone app and nothing tried again): each says so itself in its `failed`
+    # output. The release is out by then; the next attempt builds the missing file and
+    # create-release, which depends on that job, runs again and adds it. Only for a pre-release:
+    # create-release refuses to publish over a release that is already the full one, so for
+    # `prerelease=false` the missing file is a warning for a person. virus-scan is not retried
+    # (nothing is missing for it), only named.
+    needs: [create-release, build-android, build-ios, build-play, virus-scan]
+    if: >-
+      ${{ !cancelled() && !inputs.dry_run
+          && (needs.create-release.result != 'success'
+              || needs.build-android.outputs.failed == 'true'
+              || needs.build-ios.outputs.failed == 'true'
+              || needs.build-play.outputs.failed == 'true'
+              || needs.virus-scan.outputs.failed == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1432,9 +1506,43 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CREATE_RELEASE: ${{ needs.create-release.result }}
+          ANDROID_FAILED: ${{ needs.build-android.outputs.failed }}
+          IOS_FAILED: ${{ needs.build-ios.outputs.failed }}
+          PLAY_FAILED: ${{ needs.build-play.outputs.failed }}
+          SCAN_FAILED: ${{ needs.virus-scan.outputs.failed }}
+          FULL_RELEASE: ${{ github.event.inputs.prerelease == 'false' }}
         run: |
           set -euo pipefail
           echo "create-release: $CREATE_RELEASE (attempt $GITHUB_RUN_ATTEMPT of 3)"
+          jobs=""
+          missing=""
+          if [ "$ANDROID_FAILED" = true ]; then jobs="$jobs build-android"; missing="$missing the Android app (.apk),"; fi
+          if [ "$IOS_FAILED" = true ]; then jobs="$jobs build-ios"; missing="$missing the iPhone app (.ipa),"; fi
+          if [ "$PLAY_FAILED" = true ]; then jobs="$jobs build-play"; missing="$missing the PS4Upload Play packages (.pkg),"; fi
+          jobs="${jobs# }"
+          missing="${missing# }"
+          missing="${missing%,}"
+          if [ -n "$missing" ]; then
+            echo "::warning::not in this release: $missing ($jobs failed; not a release gate)"
+            echo "- **Not in this release:** $missing ($jobs failed on attempt $GITHUB_RUN_ATTEMPT)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$SCAN_FAILED" = true ]; then
+            echo "- virus-scan failed on attempt $GITHUB_RUN_ATTEMPT; create-release scans the files itself, nothing is missing for it" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$CREATE_RELEASE" = success ]; then
+            if [ -z "$jobs" ]; then
+              exit 0
+            fi
+            if [ "$FULL_RELEASE" = true ]; then
+              echo "::warning::not tried again: this release was published as the full one, and a second attempt would refuse to publish over it. Cut the next version to ship $missing."
+              echo "- not tried again (published as the full release)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" -ge 3 ]; then
+            echo "- attempt $GITHUB_RUN_ATTEMPT: not trying again. This one is for a person to read." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/rerun-failed.yml/dispatches" \
-            -f ref=main -f "inputs[run_id]=$GITHUB_RUN_ID"
-          echo "- attempt $GITHUB_RUN_ATTEMPT failed; rerun-failed.yml will re-run the failed jobs" >> "$GITHUB_STEP_SUMMARY"
+            -f ref=main -f "inputs[run_id]=$GITHUB_RUN_ID" -f "inputs[jobs]=$jobs"
+          echo "- attempt $GITHUB_RUN_ATTEMPT: rerun-failed.yml will re-run the failed jobs${jobs:+ ($jobs)}" >> "$GITHUB_STEP_SUMMARY"
