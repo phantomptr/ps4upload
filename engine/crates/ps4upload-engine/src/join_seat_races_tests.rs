@@ -112,3 +112,37 @@ async fn a_block_removes_every_controller_of_that_device() {
     assert_eq!(active(), vec![other], "a block takes the device");
     test_close_party(console);
 }
+
+/// The helper says who sits in a controller on the controllers' own thread, which is no part of
+/// the engine's runtime. A controller closed there to undo a pick (the host's user, or another
+/// player's) is made again all the same: the picker shows again, and the turn moves on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_controller_closed_on_the_controllers_thread_is_made_again() {
+    let _turn = PARTY_TESTS.lock().await;
+    let console = "10.77.0.95";
+    let f = Arc::new(FakeHelper::default());
+    set_helper(console, f.clone());
+    let mut p = Party::new(console, 1, "Desk".into(), Settings::default());
+    let id = p.admit("a", 2, Instant::now()).unwrap().id;
+    // As an undone pick leaves them: no controller, and one being made.
+    p.guest_mut(id).unwrap().qp.remaking = true;
+    with_parties(|m| m.insert(host_key(console), p));
+    keep_runtime(); // as opening the room does
+    let c = console.to_string();
+    std::thread::spawn(move || apply(&c, vec![Effect::Remake(id, None)]))
+        .join()
+        .unwrap();
+    until("the controller is made again", || {
+        with_party(&host_key(console), |p| {
+            p.guests
+                .iter()
+                .any(|g| g.id == id && g.slot_open && !g.qp.remaking)
+        })
+        .unwrap_or(false)
+    })
+    .await;
+    assert!(f.log().contains(&"open2".to_string()), "{:?}", f.log());
+    let fx = with_party(&host_key(console), |p| p.close(Instant::now())).unwrap_or_default();
+    apply(console, fx);
+    test_close_party(console);
+}

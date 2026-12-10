@@ -3725,6 +3725,31 @@ pub(crate) fn release_unconnected(token: &str) -> bool {
     }
 }
 
+/// The engine's runtime, kept when a room opens ([`open_party`]).
+static RUNTIME: Mutex<Option<tokio::runtime::Handle>> = Mutex::new(None);
+
+/// A room opened on this runtime: what the room decides on a thread of its own is started here.
+pub(crate) fn keep_runtime() {
+    if let Ok(h) = tokio::runtime::Handle::try_current() {
+        *RUNTIME.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    }
+}
+
+/// The runtime the room's own tasks start on: this thread's, else the one the room opened on.
+/// What the helper says of a guest's controller (a user picked that is the host's or another
+/// player's, [`on_link_event`]) arrives on the controllers' own thread, which has none: the
+/// controller closed there to undo the pick was then never made again, its player stayed
+/// "picking" with no controller and no end, and nobody behind them got a turn.
+fn runtime() -> Option<tokio::runtime::Handle> {
+    tokio::runtime::Handle::try_current().ok().or_else(|| {
+        RUNTIME
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .cloned()
+    })
+}
+
 /// The session's controller is guest `id`'s, as the room said a moment ago. What the room says is
 /// decided under its lock and done after it, so by now the guest may be out (removed, the room
 /// closed): then the controller is let go again, unless a later guest already has it. Without
@@ -3752,13 +3777,22 @@ fn apply(console: &str, fx: Vec<Effect>) {
             Effect::SeatPad(id, state) => crate::room_rp::push_guest_pad(console, id, state),
             Effect::Seat(None) => crate::room_rp::guest_seat(console, None),
             Effect::Seat(Some(id)) => claim_seat(console, id),
-            Effect::Remake(id, seat) => {
-                if let Ok(h) = tokio::runtime::Handle::try_current() {
+            Effect::Remake(id, seat) => match runtime() {
+                Some(h) => {
                     h.spawn(quickplay::remake_pad(console.to_string(), id, seat));
                 }
-            }
+                None => {
+                    // Nothing can make it: not left "being made" (that keeps the picking turn
+                    // theirs, with no end, and everyone behind them waiting).
+                    with_party(&host_key(console), |p| {
+                        if let Some(g) = p.guest_mut(id) {
+                            g.qp.remaking = false;
+                        }
+                    });
+                }
+            },
             Effect::AutoPick(id) => {
-                if let Ok(h) = tokio::runtime::Handle::try_current() {
+                if let Some(h) = runtime() {
                     h.spawn(quickplay::run_script(console.to_string(), id));
                 }
             }
@@ -3783,11 +3817,11 @@ fn apply(console: &str, fx: Vec<Effect>) {
                     .saturating_sub(played_s);
                 crate::join_history::played(&name, tag.as_deref(), came, at, played_s);
             }
-            Effect::MoveOff(id) => match tokio::runtime::Handle::try_current() {
-                Ok(h) => {
+            Effect::MoveOff(id) => match runtime() {
+                Some(h) => {
                     h.spawn(move_off_seat(console.to_string(), id));
                 }
-                Err(_) => {
+                None => {
                     // No runtime here: the guest waits for their next resume to be moved.
                     with_party(&host_key(console), |p| {
                         if let Some(g) = p.guest_mut(id) {
@@ -8088,6 +8122,7 @@ pub(crate) async fn open_party(addr: &str) -> Result<(), OpenErr> {
     ask_pads(addr).await;
     // The host's name in rooms: theirs, never the machine's (join_room.rs `host_player`).
     let host_name = crate::join_room::host_player_now(&settings().room);
+    keep_runtime();
     let created = with_parties(|m| {
         if m.contains_key(&key) {
             return false;
