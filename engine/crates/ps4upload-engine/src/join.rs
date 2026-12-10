@@ -5084,13 +5084,15 @@ fn code_tries_left(ip: IpAddr, now: Instant) -> bool {
         recent(q, now);
         !q.is_empty()
     });
-    m.get(&ip).is_none_or(|q| q.len() < WRONG_CODES_PER_MIN)
+    // One home's IPv6 addresses count as one, as for the sockets' own limit.
+    m.get(&limit_key(ip))
+        .is_none_or(|q| q.len() < WRONG_CODES_PER_MIN)
 }
 
 fn code_wrong(ip: IpAddr, now: Instant) {
     let mut g = WRONG_CODES.lock().unwrap_or_else(|e| e.into_inner());
     g.get_or_insert_with(HashMap::new)
-        .entry(ip)
+        .entry(limit_key(ip))
         .or_default()
         .push_back(now);
 }

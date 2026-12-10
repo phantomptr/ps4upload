@@ -125,7 +125,8 @@ fn addr_in_query(q: Option<&str>) -> Option<String> {
         let (k, v) = kv.split_once('=')?;
         matches!(k, "addr" | "console" | "host")
             .then(|| v.replace("%3A", ":").replace("%3a", ":"))
-            .filter(|v| !v.is_empty())
+            // An address, as in a body: never a long text kept 2,000 times over.
+            .filter(|v| !v.is_empty() && v.len() <= 64)
     })
 }
 
