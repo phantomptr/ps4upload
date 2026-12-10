@@ -12,7 +12,7 @@
 //! until the owner turns it on, as for every game).
 //!
 //! The installed version is the games list's (`GET /api/ps4/games`, app.db: `APP_VER`); the
-//! package's is VERSION in its PS4 form, `NN.NN`: the major, then minor x 10 + patch (`0.0.3` is
+//! package's is VERSION in its PS4 form, `NN.NN`: the major, then minor x 30 + patch (`0.0.3` is
 //! `00.03`, as `apps/play/tools/ps4-build.sh` writes it). Both are compared as text.
 //!
 //! Routes (host only, as the rest of the host API):
@@ -54,8 +54,8 @@ pub(crate) fn app_ver(version: &str) -> Option<String> {
     else {
         return None;
     };
-    let m = minor * 10 + patch;
-    (major <= 99 && patch <= 9 && m <= 99).then(|| format!("{major:02}.{m:02}"))
+    let m = minor * 30 + patch;
+    (major <= 99 && patch <= 29 && m <= 99).then(|| format!("{major:02}.{m:02}"))
 }
 
 /// The release's package of `version`.
@@ -298,14 +298,15 @@ mod tests {
 
     #[test]
     fn the_ps4_version_is_the_build_scripts() {
-        // The same as apps/play/tools/ps4-build.sh: major, then minor x 10 + patch.
+        // The same as apps/play/tools/ps4-build.sh: major, then minor x 30 + patch.
         assert_eq!(app_ver("0.0.3").as_deref(), Some("00.03"));
-        assert_eq!(app_ver("0.1.2").as_deref(), Some("00.12"));
+        assert_eq!(app_ver("0.0.10").as_deref(), Some("00.10"));
+        assert_eq!(app_ver("0.1.2").as_deref(), Some("00.32"));
         assert_eq!(app_ver("1.0.0").as_deref(), Some("01.00"));
-        assert_eq!(app_ver("2.9.9").as_deref(), Some("02.99"));
+        assert_eq!(app_ver("2.3.9").as_deref(), Some("02.99"));
         assert_eq!(app_ver("0.0.3-beta.1").as_deref(), Some("00.03"));
-        // No PS4 form: a patch over 9, a minor over 9, a major over 99, not X.Y.Z.
-        for v in ["0.0.10", "0.10.0", "100.0.0", "1.2", "1.2.3.4", "a.b.c", ""] {
+        // No PS4 form: a patch over 29, a minor over 3, a major over 99, not X.Y.Z.
+        for v in ["0.0.30", "0.4.0", "100.0.0", "1.2", "1.2.3.4", "a.b.c", ""] {
             assert_eq!(app_ver(v), None, "{v}");
         }
         assert!(app_ver(crate::VERSION).is_some(), "VERSION has no PS4 form");
