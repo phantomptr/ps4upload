@@ -28,9 +28,9 @@ ifeq ($(TARGET),ps4)
   OPT ?= -O2
   # No /dev/urandom or getentropy assumptions on the console: we inject entropy
   # from kern.arandom into every TLS engine (src/net.c).
-  # No x86 AES code: the compilers that build the helper do not all take its intrinsics, and the
+  # No x86 intrinsics: the compilers that build the helper do not all take them, and the
   # portable code is plenty for the little TLS there is.
-  BR_DEFS := -DBR_USE_URANDOM=0 -DBR_USE_GETENTROPY=0 -DBR_AES_X86NI=0
+  BR_DEFS := -DBR_USE_URANDOM=0 -DBR_USE_GETENTROPY=0 -DBR_AES_X86NI=0 -DBR_SSE2=0 -DBR_RDRAND=0
   # lwIP's asserts abort(); on the console a bad assert must not kill the helper.
   LWIP_DEFS := -DLWIP_NOASSERT -DLWIP_NO_CTYPE_H=1 $(HEAP_RENAMES)
   SIZE ?= $(firstword $(wildcard /opt/homebrew/opt/llvm/bin/llvm-size) llvm-size)
