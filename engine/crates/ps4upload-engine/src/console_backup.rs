@@ -61,6 +61,19 @@ fn jobs() -> &'static Jobs {
     J.get_or_init(Mutex::default)
 }
 
+/// Whether a backup of the PS4 `addr` runs now.
+pub fn running_on(addr: &str) -> bool {
+    let host = ps4upload_ava1::client::host_of(addr);
+    jobs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .any(|(j, _)| {
+            j.state == "running"
+                && ps4upload_ava1::client::host_of(&j.addr).eq_ignore_ascii_case(&host)
+        })
+}
+
 fn view(id: &str, j: &Job) -> Value {
     json!({
         "id": id,

@@ -820,8 +820,8 @@ async fn methods_answer_concurrently_without_mixing_replies() {
     let c = std::sync::Arc::new(h.client());
     c.node_status(CONSOLE).await.unwrap(); // one session for all of them
                                            // Each reply must be its own call's: time.get has "unix", hw.temps "cpu", app.lifecycle
-                                           // "running". The AVA1 server runs at most 8 calls of one session at once (RPC_WORKERS):
-                                           // more answer ERR_BUSY, which is a refusal, never someone else's reply.
+                                           // "running". The helper runs at most 8 calls of one session at once and answers "busy"
+                                           // to more: the client keeps under that and asks again, so all of them are answered.
     let round = |n: usize| {
         let c = c.clone();
         async move {
@@ -838,28 +838,17 @@ async fn methods_answer_concurrently_without_mixing_replies() {
                             "running",
                         ),
                     };
-                    match text(&c, m, body).await {
-                        Ok(v) => {
-                            assert!(v.get(field).is_some(), "method {m} got another reply: {v}");
-                            true
-                        }
-                        Err(ava1::Ava1Error::Refused { code, .. })
-                            if code == ava1::gen::ERR_BUSY =>
-                        {
-                            false
-                        }
-                        Err(e) => panic!("method {m}: {e}"),
-                    }
+                    let v = text(&c, m, body)
+                        .await
+                        .unwrap_or_else(|e| panic!("method {m}: {e}"));
+                    assert!(v.get(field).is_some(), "method {m} got another reply: {v}");
                 }));
             }
-            let mut ok = 0;
             for t in tasks {
-                ok += t.await.unwrap() as usize;
+                t.await.unwrap();
             }
-            ok
         }
     };
-    // A worker slot frees a moment after its reply goes out: even 8 at once may meet a BUSY.
-    assert!(round(8).await >= 1, "8 at once: none answered");
-    assert!(round(40).await >= 1, "a burst: none answered");
+    round(8).await;
+    round(40).await;
 }

@@ -562,6 +562,9 @@ pub fn installed_dir(kind: Option<&str>, patch: bool, title_id: &str) -> String 
     format!("{base}/{title_id}")
 }
 
+/// What [`installed_dir`] is below: the PS4's own storage, or an extended storage drive.
+const ROOTS: [&str; 3] = ["", "/mnt/ext0", "/mnt/ext1"];
+
 /// Follows a started install on the PS4 to its end (the install step), then looks for its folder
 /// (the verify step). Runs on its own task.
 pub fn follow(st: AppState, run: RunHandle) {
@@ -646,13 +649,20 @@ pub fn follow(st: AppState, run: RunHandle) {
             return;
         };
         let dir = installed_dir(snap.kind.as_deref(), snap.patch, &tid);
-        let found = match &st.client {
-            Some(c) => c.fs_stat(&addr, &dir).await.is_ok(),
-            None => false,
-        };
-        if found {
-            run.update(|r| r.verified = Some(dir.clone()));
-            run.finish(&format!("installed: {dir} is there"));
+        let mut unsure = st.client.is_none();
+        for (c, root) in st.client.iter().flat_map(|c| ROOTS.map(|r| (c, r))) {
+            let at = format!("{root}{dir}");
+            match c.fs_stat(&addr, &at).await {
+                Ok(_) => {
+                    run.update(|r| r.verified = Some(at.clone()));
+                    run.finish(&format!("installed: {at} is there"));
+                    return;
+                }
+                Err(e) => unsure |= !crate::is_missing(&e),
+            }
+        }
+        if unsure {
+            run.finish("installed (the PS4 did not say where its folder is)");
         } else {
             run.fail(
                 "not_verified",

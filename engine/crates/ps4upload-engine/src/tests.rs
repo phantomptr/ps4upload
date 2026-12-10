@@ -2504,6 +2504,10 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
     Router::new()
         .route("/api/ps4/install/stream", post(start))
         .route("/api/ps4/install/status", get(status))
+        .route(
+            "/api/ps4/install/reach",
+            get(|| async { Json(json!({"ok": true})) }),
+        )
         .route("/api/ps4/uninstall", post(uninstall))
 }
 
@@ -2519,7 +2523,9 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let (code, v) = req(a, "POST", "/api/queue", &add("/pc/new.pkg")).await;
     assert_eq!(code, 201, "{v}");
     let new_id = v["id"].as_str().unwrap().to_string();
-    let (_, v) = req(a, "POST", "/api/queue", &add("/pc/old.pkg")).await;
+    let dir = crate::library::fixture::temp_dir("reinstall");
+    let pkg = crate::library::fixture::write(&dir, "old.pkg", &Default::default());
+    let (_, v) = req(a, "POST", "/api/queue", &add(pkg.to_str().unwrap())).await;
     let old_id = v["id"].as_str().unwrap().to_string();
 
     let v = queue_wait(a, &new_id, |v| v["status"] == "done").await;
@@ -2541,7 +2547,9 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     )
     .await;
     assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
-    // Uninstall and install again.
+    // Uninstall and install again: not while the package is not there to install.
+    let away = dir.join("away");
+    std::fs::rename(&pkg, &away).unwrap();
     let (code, v) = req(
         a,
         "POST",
@@ -2550,11 +2558,22 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     )
     .await;
     assert_eq!(code, 200, "{v}");
+    let v = queue_wait(a, &old_id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "not_a_package", "{v}");
+    assert!(v["error"]
+        .as_str()
+        .unwrap()
+        .contains("Nothing was uninstalled"));
+    assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    std::fs::rename(&away, &pkg).unwrap();
+    let (code, v) = req(a, "POST", &format!("/api/queue/{old_id}/resume"), b"").await;
+    assert_eq!(code, 200, "{v}");
     let v = queue_wait(a, &old_id, |v| v["status"] == "done").await;
     assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert!(v["uninstall_first"].is_null(), "{v}");
     let (code, _) = req(a, "POST", &format!("/api/queue/{new_id}/remove"), b"").await;
     assert_eq!(code, 200);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -2588,6 +2607,132 @@ fn the_queue_comes_back_after_a_restart() {
     let _ = queue::Queue::from_data_dir(Some(&dir));
     assert!(dir.join("engine-queue.json.corrupt").exists());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An upload interrupted by a restart goes on as its own upload job, never as another upload that
+/// got its old transfer's id (they start again at `t1` with each engine).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queued_upload_resumes_as_itself_after_a_restart() {
+    let node = TestNode::start().await;
+    let big = data(8 << 20);
+    let mine = node.local_file("mine.bin", &big);
+    let other = node.local_file("other.bin", &data(8 << 20));
+    let slow = || {
+        Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+            bandwidth_cap: Some(4 << 20),
+            backoff: Some(Duration::from_millis(20)),
+        }))
+    };
+    let from_file = |file: std::path::PathBuf| {
+        Arc::new(queue::Queue::build(
+            Some(file),
+            Arc::new(|_| Box::pin(async { true })),
+            queue::Timing {
+                tick: Duration::from_millis(20),
+                settle: Duration::ZERO,
+                install_poll: Duration::from_millis(20),
+            },
+        ))
+    };
+    let (one, two) = (
+        node.scratch().join("q1.json"),
+        node.scratch().join("q2.json"),
+    );
+    let mut st = state(Some(node.client.clone()));
+    (st.transfers, st.queue) = (slow(), from_file(one.clone()));
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"addr": "127.0.0.1", "kind": "upload",
+                     "request": {"src": mine, "dest": "/data"}})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let job = v["request"]["job_id"].as_str().unwrap().to_string();
+    queue_wait(a, &id, |v| {
+        v["progress"]["bytes_done"].as_u64().unwrap_or(0) >= 1 << 20
+    })
+    .await;
+    // The engine stops here: what it had on disk is all the next one knows.
+    std::fs::copy(&one, &two).unwrap();
+    req(
+        a,
+        "POST",
+        &format!("/api/queue/{id}/remove"),
+        &body(json!({"cancel": true})),
+    )
+    .await;
+    wait_for(a, "t1", |t| t["state"] == "cancelled").await;
+
+    let mut st = state(Some(node.client.clone()));
+    (st.transfers, st.queue) = (slow(), from_file(two));
+    let a = start(st).await;
+    assert_eq!(queue_item(a, &id).await["status"], "interrupted");
+    // Someone's own upload is the new engine's t1.
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": other, "dest": "/data"})),
+    )
+    .await;
+    assert_eq!(v["id"], "t1");
+    req(a, "POST", "/api/transfers/t1/pause", b"").await;
+    wait_for(a, "t1", |t| t["state"] == "paused").await;
+    req(a, "POST", &format!("/api/queue/{id}/resume"), b"").await;
+    let v = queue_wait(a, &id, |v| v["status"] == "done").await;
+    assert_ne!(v["job"], "t1", "{v}");
+    let (_, list) = req(a, "GET", "/api/transfers", b"").await;
+    assert_eq!(list["transfers"][0]["state"], "paused", "{list}");
+    assert_eq!(list["transfers"][1]["job_id"], job, "{list}");
+    assert_eq!(node.file("/data/mine.bin"), Some(big));
+}
+
+/// A queue upload paused for one sent now stays the running item and ends with its upload.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queued_upload_waits_out_one_sent_now() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = node.local_file("qnow-big.bin", &data(8 << 20));
+    let small = node.local_file("qnow-small.bin", &data(2 << 20));
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"addr": "127.0.0.1", "kind": "upload",
+                     "request": {"src": big, "dest": "/data"}})),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    queue_wait(a, &id, |v| {
+        v["progress"]["bytes_done"].as_u64().unwrap_or(0) > 0
+    })
+    .await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": small, "dest": "/data"})),
+    )
+    .await;
+    let now = v["id"].as_str().unwrap().to_string();
+    let (code, v) = req(a, "POST", &format!("/api/transfers/{now}/send-now"), b"").await;
+    assert_eq!(code, 200, "{v}");
+    wait_for(a, "t1", |t| t["state"] == "paused").await;
+    wait_for(a, &now, |t| t["state"] == "done").await;
+    let v = queue_wait(a, &id, |v| v["status"] != "running").await;
+    assert_eq!(
+        (v["status"].as_str(), &v["runs"]),
+        (Some("done"), &json!(1))
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2736,6 +2881,38 @@ async fn a_save_backup_keeps_only_what_it_read_and_restores_only_its_own_game() 
     )
     .await;
     assert_eq!((code, v["reason"].as_str()), (400, Some("wrong_title")));
+}
+
+/// A user whose saves cannot be listed fails the backup, rather than being left out of one that
+/// says it went well; a user with no saves at all is fine.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_never_leaves_a_user_out_quietly() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    node.put("/user/home/10c8cf6f/nothing.txt", b"x".to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+    let backup = || {
+        let dest = node.scratch().join("b");
+        body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": dest}))
+    };
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup()).await;
+    assert_eq!(code, 200, "{v}");
+    // A list that fails (here: it is not a folder).
+    node.put("/user/home/10c8cf6a/savedata", b"x".to_vec());
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup()).await;
+    assert_eq!(code, 422, "{v}");
+    req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"dir": node.scratch().join("b"), "add_console": "127.0.0.1"})),
+    )
+    .await;
+    let last = auto_pass(a).await;
+    assert!(last["error"].is_string(), "{last}");
+    assert_eq!(last["backed_up"], json!([]));
 }
 
 /// A backup counts its files and bytes as it goes, for the Saves screen's progress line; the
@@ -2911,6 +3088,128 @@ async fn saves_are_backed_up_when_they_change_keeping_a_few_versions() {
     assert_eq!(code, 400);
     let (code, _) = req(a, "POST", "/api/ps4/saves/auto/run", &body(json!({}))).await;
     assert_eq!(code, 400);
+}
+
+/// A pass by hand, a second after the last (the folders are named by the second).
+async fn auto_pass(a: SocketAddr) -> serde_json::Value {
+    let after = auto_state(a).await["consoles"][0]["last_pass_ms"]
+        .as_u64()
+        .unwrap_or(0);
+    if after > 0 {
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+    }
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto/run",
+        &body(json!({"addr": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    auto_pass_after(a, after).await
+}
+
+/// A game is unchanged only while its backup is where backups go now, and a copy of saves that
+/// are kept already never pushes out an older version.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_automatic_backup_is_made_again_in_another_folder_and_never_twice_in_one() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let a = start(state(Some(node.client.clone()))).await;
+    let (one, two) = (node.scratch().join("one"), node.scratch().join("two"));
+    let set =
+        |dir: &std::path::Path| body(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1"}));
+    req(a, "POST", "/api/ps4/saves/auto", &set(&one)).await;
+    for size in [3001, 3002] {
+        node.put(&format!("{save}/sdimg_SAVE0"), data(size));
+        let last = auto_pass(a).await;
+        assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+    }
+    // Another folder: backed up there too.
+    req(a, "POST", "/api/ps4/saves/auto", &set(&two)).await;
+    let last = auto_pass(a).await;
+    assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+    // Back to the first, which holds these saves already: its two versions are left as they are.
+    req(a, "POST", "/api/ps4/saves/auto", &set(&one)).await;
+    let last = auto_pass(a).await;
+    assert_eq!((last["unchanged"].as_u64()), Some(1), "{last}");
+    let mut sizes: Vec<u64> = saves_auto::versions(&one, Some("CUSA00001"))
+        .iter()
+        .map(|v| v.bytes)
+        .collect();
+    sizes.sort();
+    assert_eq!(sizes, [3001 + 96, 3002 + 96]);
+    // Its folder removed by hand: backed up again.
+    std::fs::remove_dir_all(&one).unwrap();
+    let last = auto_pass(a).await;
+    assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+}
+
+/// A server added later gets the versions kept here, and one that is down gets them when it is
+/// back, without the local versions being made again (and the older ones pruned) meanwhile.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_gets_the_backups_it_does_not_have_yet() {
+    use crate::sources::store::{conn, Protocol, Secret};
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let r = crate::sources::pool::testing::install_global(&[("/saves-test/x", b"x")]);
+    let server = || {
+        r.store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id
+    };
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("backups");
+    let set = |v: serde_json::Value| body(v);
+    req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &set(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1"})),
+    )
+    .await;
+    for size in [3001, 3002] {
+        node.put(&format!("{save}/sdimg_SAVE0"), data(size));
+        auto_pass(a).await;
+    }
+    let kept = || saves_auto::versions(&dir, Some("CUSA00001"));
+    let before = kept();
+    assert_eq!(before.len(), 2);
+
+    // The server is gone: each pass says so, and the versions here stay the same two.
+    let down = server();
+    let to = |id: &str| json!({"server": {"source": id, "folder": "saves-test"}});
+    let (code, v) = req(a, "POST", "/api/ps4/saves/auto", &set(to(&down))).await;
+    assert_eq!(code, 200, "{v}");
+    r.store.remove(&down).unwrap();
+    for _ in 0..2 {
+        let last = auto_pass(a).await;
+        assert_eq!(last["unchanged"], 1, "{last}");
+        assert_eq!(last["waiting"][0]["why"], "server", "{last}");
+        assert_eq!(kept(), before);
+    }
+    // One that answers: both versions get there, saves and all, and only once.
+    let up = server();
+    let (code, v) = req(a, "POST", "/api/ps4/saves/auto", &set(to(&up))).await;
+    assert_eq!(code, 200, "{v}");
+    let last = auto_pass(a).await;
+    assert_eq!(last["waiting"], json!([]), "{last}");
+    let sent = |version: &saves_auto::Version| {
+        let name = std::path::Path::new(&version.folder).file_name().unwrap();
+        format!(
+            "remote://{up}/saves-test/127.0.0.1/CUSA00001/{}/10c8cf6e/sdimg_SAVE0",
+            name.to_string_lossy()
+        )
+    };
+    for v in &before {
+        let got = crate::sources::api::stat(&sent(v)).await.unwrap();
+        assert_eq!(got.size, v.bytes - 96);
+    }
+    assert_eq!(kept(), before);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -3109,6 +3408,28 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
     }
     let (code, _) = req(a, "POST", "/api/schedules/s-none/run", b"").await;
     assert_eq!(code, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rest_mode_waits_for_an_install_started_outside_the_queue() {
+    let st = state(None);
+    let power = Arc::new(std::sync::Mutex::new(Vec::new()));
+    st.schedules.attach(fake_task_api(power.clone()));
+    let a = start(st.clone()).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/schedules",
+        &body(json!({"action": "rest", "addr": "192.0.2.77", "repeat": "daily", "time": "02:00"})),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let run = crate::install_runs::RunHandle::begin(&st, "192.0.2.77", "stream", "/pc/a.pkg");
+    req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
+    let t = schedule_ran(a, &id).await;
+    assert_eq!(t["last"]["reason"], "busy", "{t}");
+    assert!(power.lock().unwrap().is_empty());
+    run.fail("cancelled", "stopped", None);
 }
 
 #[tokio::test(flavor = "multi_thread")]

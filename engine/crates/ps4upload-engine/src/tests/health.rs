@@ -35,6 +35,14 @@ async fn health_finds_what_is_broken_and_fixes_what_it_can() {
         assert!(ids.contains(&want), "{want} not in {ids:?}");
     }
     assert!(!ids.iter().any(|i| i.ends_with("CUSA07211")), "{ids:?}");
+    // The PS4 says CUSA11111 is on an external drive: unplugged is no reason to uninstall it.
+    let broken = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "broken_entry:CUSA11111")
+        .unwrap();
+    assert!(broken["fix"].is_null(), "{broken}");
 
     let (code, v) = req(a, "GET", "/api/ps4/health/junk?addr=127.0.0.1", b"").await;
     assert_eq!(code, 200, "{v}");
@@ -58,6 +66,43 @@ async fn health_finds_what_is_broken_and_fixes_what_it_can() {
     );
     assert_eq!(r[1]["error"], "no_fix");
     assert_eq!(r[2]["error"], "not_found");
+}
+
+/// A list that did not come back is a failed scan, not "no game is installed"; and an upload that
+/// is only paused is no leftover.
+#[tokio::test(flavor = "multi_thread")]
+async fn health_never_offers_to_remove_what_it_could_not_see_or_is_in_use() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("health-unsure");
+    let (app_db, ac) = crate::games::tests::fixture(&dir.0);
+    node.put(crate::games::APP_DB, std::fs::read(app_db).unwrap());
+    node.put(crate::games::ADDCONT_DB, std::fs::read(ac).unwrap());
+    // A folder that cannot be listed (here: it is not one).
+    node.put("/user/app", b"x".to_vec());
+    node.put("/data/mine.bin.ava-part", data(100));
+    let mut st = state(Some(node.client.clone()));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(1 << 20),
+        ..Default::default()
+    }));
+    let a = start(st.clone()).await;
+    let (code, v) = req(a, "GET", "/api/ps4/health/scan?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 422, "{v}");
+
+    let file = node.local_file("mine.bin", &data(8 << 20));
+    let id = st
+        .transfers
+        .add(
+            node.client.clone(),
+            "127.0.0.1".into(),
+            file,
+            "/data".into(),
+        )
+        .unwrap();
+    st.transfers.pause(&id);
+    wait_for(a, &id, |t| t["state"] == "paused").await;
+    let (code, v) = req(a, "GET", "/api/ps4/health/junk?addr=127.0.0.1", b"").await;
+    assert_eq!((code, &v["findings"]), (200, &json!([])), "{v}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -270,6 +270,8 @@ impl Transfers {
     }
 
     /// Adds an archive transfer: `archive` is extracted on the way into the PS4 folder `dest`.
+    /// `job_id` resumes an earlier one, as for [`Self::add_job`].
+    #[allow(clippy::too_many_arguments)]
     pub fn add_archive(
         self: &Arc<Self>,
         client: Arc<Client>,
@@ -278,8 +280,9 @@ impl Transfers {
         format: Format,
         opts: OpenOptions,
         dest: String,
+        job_id: Option<[u8; 16]>,
     ) -> std::io::Result<String> {
-        self.push(client, addr, archive, dest, None, Some(format), opts)
+        self.push(client, addr, archive, dest, job_id, Some(format), opts)
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -426,13 +426,17 @@ impl Schedules {
                 ..RunResult::default()
             },
             Action::Rest => {
-                let busy = st.transfers.busy_on(&addr) || st.queue.running_on(&addr);
-                if busy {
+                let mut running = crate::helper_send::running_on(st, &addr);
+                if st.saves_auto.running_for(&addr) || crate::console_backup::running_on(&addr) {
+                    running.push("backup");
+                }
+                if !running.is_empty() {
                     return RunResult {
                         ok: false,
-                        message: "something was uploading or installing on the PS4, so it was \
-                                  left on"
-                            .into(),
+                        message: format!(
+                            "the PS4 was busy ({}), so it was left on",
+                            running.join(", ")
+                        ),
                         reason: Some("busy".into()),
                         ..RunResult::default()
                     };

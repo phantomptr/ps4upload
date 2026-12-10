@@ -379,9 +379,15 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     };
     let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim());
     let r = if source == "link" {
-        install_link(&st, addr, src.trim(), &run).await
+        match open_link(src.trim()).await {
+            Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg).await,
+            Err(r) => *r,
+        }
     } else {
-        stream_steps(&st, addr, src, &run).await
+        match open_source(&src).await {
+            Ok(pkg) => stream_steps(&st, addr, &run, pkg).await,
+            Err(r) => *r,
+        }
     };
     if r.status() != StatusCode::OK {
         return run.fail_from(r).await;
@@ -397,46 +403,58 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     Json(v).into_response()
 }
 
-/// A stream install from this computer or a saved source: resolve, deliver (with the reach
-/// check), then the PS4's installer.
-async fn stream_steps(
-    st: &AppState,
-    addr: String,
-    src: String,
-    run: &crate::install_runs::RunHandle,
-) -> Response {
+type SourcePkg = (Src, PkgInfo, u64, &'static str);
+type LinkPkg = (PkgInfo, crate::link::Probe, &'static str);
+
+/// The package at `src` (on this computer or a saved source): opened, and its header found to be a
+/// whole package's of a kind the PS4 installs (the last of the answer).
+async fn open_source(src: &str) -> Result<SourcePkg, Box<Response>> {
     let (source, info, size) = if crate::sources::path::is_remote(src.trim()) {
-        match read_remote_info(src.trim()).await {
-            Ok(v) => v,
-            Err(r) => return *r,
-        }
+        read_remote_info(src.trim()).await?
     } else {
-        let path = PathBuf::from(&src);
+        let path = PathBuf::from(src);
         match read_info(&path) {
             Ok((info, size)) => (Src::Local(path), info, size),
-            Err(e) => return api_err(StatusCode::BAD_REQUEST, "not_a_package", e),
+            Err(e) => {
+                return Err(Box::new(api_err(
+                    StatusCode::BAD_REQUEST,
+                    "not_a_package",
+                    e,
+                )))
+            }
         }
     };
     let Some(ty) = info.bgft_type else {
-        return api_err(
+        return Err(Box::new(api_err(
             StatusCode::BAD_REQUEST,
             "unsupported",
             format!(
                 "this kind of package (type 0x{:x}) cannot be installed",
                 info.content_type
             ),
-        );
+        )));
     };
     if info.size != size {
-        return api_err(
+        return Err(Box::new(api_err(
             StatusCode::BAD_REQUEST,
             "not_a_package",
             format!(
                 "the file is {size} bytes but its header says {}: an incomplete copy?",
                 info.size
             ),
-        );
+        )));
     }
+    Ok((source, info, size, ty))
+}
+
+/// A stream install from this computer or a saved source: resolve, deliver (with the reach
+/// check), then the PS4's installer.
+async fn stream_steps(
+    st: &AppState,
+    addr: String,
+    run: &crate::install_runs::RunHandle,
+    (source, info, size, ty): SourcePkg,
+) -> Response {
     run.update(|r| {
         r.content_id = Some(info.content_id.clone());
         r.title_id = Some(info.title_id.clone());
@@ -522,6 +540,59 @@ async fn stream_steps(
     Json(v).into_response()
 }
 
+/// The package behind a link, as [`open_source`] reads one.
+async fn open_link(url: &str) -> Result<LinkPkg, Box<Response>> {
+    let (file, probe) = match crate::link::open(url).await {
+        Ok(v) => v,
+        Err(e) => return Err(Box::new(crate::link::link_err(&e))),
+    };
+    let head = match file.read_at(0, HEADER_NEED as u64).await {
+        Ok(h) => h,
+        Err(e) => return Err(Box::new(crate::link::link_err(&e))),
+    };
+    let Some(info) = (head.len() >= HEADER_NEED)
+        .then(|| parse_header(&head))
+        .flatten()
+    else {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_package",
+            "the link is not a PS4 package",
+        )));
+    };
+    let Some(ty) = info.bgft_type else {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_REQUEST,
+            "unsupported",
+            format!(
+                "this kind of package (type 0x{:x}) cannot be installed",
+                info.content_type
+            ),
+        )));
+    };
+    if info.size != probe.size {
+        return Err(Box::new(api_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_package",
+            format!(
+                "the link serves {} bytes but the package's header says {}: an incomplete file?",
+                probe.size, info.size
+            ),
+        )));
+    }
+    Ok((info, probe, ty))
+}
+
+/// Whether `src` (what an install route takes) is there and can be installed now: the answer the
+/// install would give when not.
+pub(crate) async fn check_source(src: &str) -> Result<(), Box<Response>> {
+    if crate::link::is_link(src) {
+        open_link(src.trim()).await.map(|_| ())
+    } else {
+        open_source(src).await.map(|_| ())
+    }
+}
+
 /// Install from a link: the PS4 downloads the package straight from `url`. The engine reads
 /// its size (HEAD) and header (a ranged read) first, to refuse what is not a whole PS4 package.
 async fn install_link(
@@ -529,45 +600,8 @@ async fn install_link(
     addr: String,
     url: &str,
     run: &crate::install_runs::RunHandle,
+    (info, probe, ty): LinkPkg,
 ) -> Response {
-    let (file, probe) = match crate::link::open(url).await {
-        Ok(v) => v,
-        Err(e) => return crate::link::link_err(&e),
-    };
-    let head = match file.read_at(0, HEADER_NEED as u64).await {
-        Ok(h) => h,
-        Err(e) => return crate::link::link_err(&e),
-    };
-    let Some(info) = (head.len() >= HEADER_NEED)
-        .then(|| parse_header(&head))
-        .flatten()
-    else {
-        return api_err(
-            StatusCode::BAD_REQUEST,
-            "not_a_package",
-            "the link is not a PS4 package",
-        );
-    };
-    let Some(ty) = info.bgft_type else {
-        return api_err(
-            StatusCode::BAD_REQUEST,
-            "unsupported",
-            format!(
-                "this kind of package (type 0x{:x}) cannot be installed",
-                info.content_type
-            ),
-        );
-    };
-    if info.size != probe.size {
-        return api_err(
-            StatusCode::BAD_REQUEST,
-            "not_a_package",
-            format!(
-                "the link serves {} bytes but the package's header says {}: an incomplete file?",
-                probe.size, info.size
-            ),
-        );
-    }
     run.update(|r| {
         r.content_id = Some(info.content_id.clone());
         r.title_id = Some(info.title_id.clone());

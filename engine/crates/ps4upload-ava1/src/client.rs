@@ -20,7 +20,7 @@ use std::time::Duration;
 use ava1::keys::Identity;
 use ava1::launch::LaunchTokens;
 use ava1::peers::PeerStore;
-use ava1::session::{connect_expecting, Session, Timing};
+use ava1::session::{connect_expecting, RpcReply, Session, Timing};
 use ava1::wire::Message;
 use ava1::Ava1Error;
 
@@ -36,6 +36,12 @@ pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 pub const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 /// `node.shutdown`'s bound (the payload send gives the whole ask 5 s).
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
+/// Calls to one console at once. The helper runs 8 per session and answers "busy" beyond that:
+/// the other two are for the calls that must not wait ([`is_urgent`]).
+const CALLS_AT_ONCE: usize = 6;
+/// The first and longest waits before a busy console is asked again.
+const BUSY_WAIT: Duration = Duration::from_millis(25);
+const BUSY_WAIT_MAX: Duration = Duration::from_millis(400);
 /// How long the console may take to check a typed pairing code.
 pub const PAIR_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -141,6 +147,13 @@ pub fn host_of(console: &str) -> String {
     }
 }
 
+/// One console's turn-taking.
+struct Console {
+    /// Held while a session is opened: one handshake at a time, and no other console waits for it.
+    opening: tokio::sync::Mutex<()>,
+    calls: tokio::sync::Semaphore,
+}
+
 /// This engine's AVA1 side: identity, trust and one session per console.
 pub struct Client {
     dir: PathBuf,
@@ -150,6 +163,7 @@ pub struct Client {
     port: u16,
     timing: Timing,
     sessions: tokio::sync::Mutex<HashMap<String, Arc<Session>>>,
+    consoles: Mutex<HashMap<String, Arc<Console>>>,
     /// Handshakes waiting for the code the console shows (one per console): kept so the code on
     /// the TV stays the one the next `pair` is checked against.
     pending: tokio::sync::Mutex<HashMap<String, Session>>,
@@ -174,6 +188,7 @@ impl Client {
                 ..Timing::default()
             },
             sessions: tokio::sync::Mutex::default(),
+            consoles: Mutex::default(),
             pending: tokio::sync::Mutex::default(),
         })
     }
@@ -266,9 +281,35 @@ impl Client {
 
     /// Keeps a handshake that waits for the code on the TV (closing an older one).
     async fn hold_pending(&self, host: &str, s: Session) {
-        if let Some(old) = self.pending.lock().await.insert(host.to_string(), s) {
+        let old = self.pending.lock().await.insert(host.to_string(), s);
+        if let Some(old) = old {
             old.close().await;
         }
+    }
+
+    fn console(&self, host: &str) -> Arc<Console> {
+        self.consoles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(host.to_string())
+            .or_insert_with(|| {
+                Arc::new(Console {
+                    opening: tokio::sync::Mutex::default(),
+                    calls: tokio::sync::Semaphore::new(CALLS_AT_ONCE),
+                })
+            })
+            .clone()
+    }
+
+    /// The open session with `host`, if there is one.
+    async fn open_session(&self, host: &str) -> Option<Arc<Session>> {
+        let mut sessions = self.sessions.lock().await;
+        let s = sessions.get(host)?.clone();
+        if s.is_closed() {
+            sessions.remove(host);
+            return None;
+        }
+        Some(s)
     }
 
     /// The session with `console`, opening one when there is none or it ended. A console that
@@ -276,12 +317,14 @@ impl Client {
     /// code for it) until [`Client::pair`] or the next attempt.
     pub async fn session(&self, console: &str) -> Result<Arc<Session>, Ava1Error> {
         let host = host_of(console);
-        let mut sessions = self.sessions.lock().await;
-        if let Some(s) = sessions.get(&host) {
-            if !s.is_closed() {
-                return Ok(s.clone());
-            }
-            sessions.remove(&host);
+        if let Some(s) = self.open_session(&host).await {
+            return Ok(s);
+        }
+        let console = self.console(&host);
+        let _opening = console.opening.lock().await;
+        // Someone else may have opened it meanwhile.
+        if let Some(s) = self.open_session(&host).await {
+            return Ok(s);
         }
         // A code is already on the TV: no new handshake (it would replace that code).
         if let Some(p) = self.pending.lock().await.get(&host) {
@@ -298,7 +341,7 @@ impl Client {
             self.pin(&host, s.peer_key());
         }
         let s = Arc::new(s);
-        sessions.insert(host, s.clone());
+        self.sessions.lock().await.insert(host, s.clone());
         Ok(s)
     }
 
@@ -353,7 +396,7 @@ impl Client {
         loop {
             tries -= 1;
             let s = self.session(console).await?;
-            match s.rpc_within(method, body, timeout).await {
+            match self.call_on(&s, console, method, body, timeout).await {
                 Ok(r) if r.status == gen::STATUS_OK => return Ok(r.body),
                 Ok(r) => {
                     return Err(Ava1Error::Refused {
@@ -371,6 +414,46 @@ impl Client {
                     }
                 }
             }
+        }
+    }
+
+    /// One call on `s`, in its turn among this console's. A console that is busy with other calls
+    /// has not started this one (it answers so with no text: a method's own "busy" says why), so
+    /// any method is asked again until `timeout` is over.
+    async fn call_on(
+        &self,
+        s: &Session,
+        console: &str,
+        method: u16,
+        body: &[u8],
+        timeout: Duration,
+    ) -> Result<RpcReply, Ava1Error> {
+        use tokio::time::{timeout_at, Instant};
+        let until = Instant::now() + timeout;
+        let turns = self.console(&host_of(console));
+        let mut wait = BUSY_WAIT;
+        loop {
+            let turn = if is_urgent(method) {
+                None
+            } else {
+                Some(
+                    timeout_at(until, turns.calls.acquire())
+                        .await
+                        .map_err(|_| Ava1Error::Timeout)?
+                        .map_err(|_| Ava1Error::Closed)?,
+                )
+            };
+            let left = until.saturating_duration_since(Instant::now());
+            let r = s.rpc_within(method, body, left).await?;
+            let busy = r.status == gen::ERR_BUSY && r.body.is_empty();
+            if !busy || is_pad(method) || Instant::now() + wait >= until {
+                return Ok(r);
+            }
+            drop(turn);
+            // Up to 16 ms more, so calls refused together do not come back together.
+            let [more] = ava1::keys::random_bytes::<1>().unwrap_or_default();
+            tokio::time::sleep(wait + Duration::from_millis(u64::from(more % 16))).await;
+            wait = (wait * 2).min(BUSY_WAIT_MAX);
         }
     }
 
@@ -685,6 +768,24 @@ fn is_read_only(method: u16) -> bool {
     )
 }
 
+/// A guest controller's calls: a button press that comes late is worse than one that is lost, so
+/// they never wait.
+fn is_pad(method: u16) -> bool {
+    (gen::METHOD_VPAD_OPEN..=gen::METHOD_VPAD_STATUS).contains(&method)
+}
+
+/// Calls that do not wait behind this console's others.
+fn is_urgent(method: u16) -> bool {
+    is_pad(method)
+        || matches!(
+            method,
+            gen::METHOD_NODE_STATUS
+                | gen::METHOD_NODE_SHUTDOWN
+                | gen::METHOD_JOB_STATUS
+                | gen::METHOD_JOB_CANCEL
+        )
+}
+
 /// A refusal's body as text: the helper sends a short reason (`MgmtText` JSON or plain text).
 fn refusal_text(body: &[u8]) -> String {
     if let Ok(t) = gen::MgmtText::decode(body) {
@@ -752,6 +853,143 @@ mod tests {
 
         c.node_shutdown(&node.console()).await.unwrap();
         assert_eq!(node.shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    fn list_body() -> Vec<u8> {
+        gen::FsList {
+            path: "/data".into(),
+            offset: 0,
+            limit: 0,
+        }
+        .to_bytes()
+        .unwrap()
+    }
+
+    /// Polls until `ok`, for at most 10 s.
+    async fn until<F: std::future::Future<Output = bool>>(ok: impl Fn() -> F) {
+        for _ in 0..1000 {
+            if ok().await {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("it never got there");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_busy_console_is_asked_again_but_not_for_a_controller() {
+        let node = crate::test_node::TestNode::start().await;
+        let (c, con) = (node.client.clone(), node.console());
+        // Every one of the console's 8 slots taken, past this side's own limit (as calls this
+        // side gave up on leave them).
+        let hold = node.hold_lists();
+        let s = c.session(&con).await.unwrap();
+        for _ in 0..8 {
+            let s = s.clone();
+            tokio::spawn(async move {
+                // Until it holds a slot (the check below may have had it).
+                while s
+                    .rpc_within(gen::METHOD_FS_LIST, &list_body(), CALL_TIMEOUT)
+                    .await
+                    .is_ok_and(|r| r.status == gen::ERR_BUSY)
+                {}
+            });
+        }
+        until(|| async {
+            s.rpc_within(gen::METHOD_NODE_STATUS, &[], CALL_TIMEOUT)
+                .await
+                .is_ok_and(|r| r.status == gen::ERR_BUSY)
+        })
+        .await;
+        // A controller's call hears so at once, whatever time it was given.
+        let long = Duration::from_secs(60);
+        for method in gen::METHOD_VPAD_OPEN..=gen::METHOD_VPAD_STATUS {
+            let e = tokio::time::timeout(CALL_TIMEOUT, c.call(&con, method, b"{}", long))
+                .await
+                .expect("a controller's call waited")
+                .unwrap_err();
+            assert!(
+                matches!(e, Ava1Error::Refused { code, .. } if code == gen::ERR_BUSY),
+                "{e}"
+            );
+        }
+        // Still busy when the time is up: the call fails, in that time.
+        let short = Duration::from_millis(60);
+        let status = c.call(&con, gen::METHOD_NODE_STATUS, &[], short);
+        assert!(tokio::time::timeout(CALL_TIMEOUT, status)
+            .await
+            .unwrap()
+            .is_err());
+        // Another call goes through once a slot frees, a change included.
+        let (c2, con2) = (c.clone(), con.clone());
+        let waiting = tokio::spawn(async move { c2.fs_mkdir(&con2, "/data/made").await });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!waiting.is_finished());
+        drop(hold);
+        waiting.await.unwrap().unwrap();
+        assert!(node.local_path("/data/made").is_dir());
+        // A method's own "busy" (it ran, and says why) is not asked again.
+        let e = tokio::time::timeout(
+            CALL_TIMEOUT,
+            c.call(&con, gen::METHOD_LOG_KLOG, b"{}", long),
+        )
+        .await
+        .unwrap()
+        .unwrap_err();
+        assert!(e.to_string().contains("klog_busy"), "{e}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn many_calls_leave_room_for_the_ones_that_must_not_wait() {
+        let node = crate::test_node::TestNode::start().await;
+        let (c, con) = (node.client.clone(), node.console());
+        c.node_status(&con).await.unwrap();
+        let hold = node.hold_lists();
+        let lists: Vec<_> = (0..20)
+            .map(|_| {
+                let (c, con) = (c.clone(), con.clone());
+                tokio::spawn(async move { c.fs_list(&con, "/data", 0, 0).await })
+            })
+            .collect();
+        let turns = c.console(&host_of(&con));
+        until(|| async { turns.calls.available_permits() == 0 }).await;
+        // Long enough for more than 8 to have reached the console, if they were let.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        for _ in 0..20 {
+            c.node_status(&con).await.unwrap();
+            // The stand-in has no controllers: "unknown method", not "busy".
+            let e = c
+                .call(&con, gen::METHOD_VPAD_STATE, b"{}", CALL_TIMEOUT)
+                .await
+                .unwrap_err();
+            assert_eq!(classify(&e).reason, UNSUPPORTED, "{e}");
+        }
+        drop(hold);
+        for l in lists {
+            l.await.unwrap().unwrap();
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_console_that_does_not_answer_holds_up_no_other() {
+        let node = crate::test_node::TestNode::start().await;
+        // Another address on the node's port, where a connection opens and nothing answers.
+        let Ok(dead) = tokio::net::TcpListener::bind(("::1", node.port)).await else {
+            eprintln!("skipped: no IPv6 on this computer");
+            return;
+        };
+        let c = node.client.clone();
+        let call = tokio::spawn(async move { c.node_status("[::1]").await.map(|_| ()) });
+        let _open = dead.accept().await.unwrap();
+        tokio::time::timeout(
+            HANDSHAKE_TIMEOUT / 2,
+            node.client.node_status(&node.console()),
+        )
+        .await
+        .expect("it waited for the other console")
+        .unwrap();
+        assert!(!call.is_finished());
+        call.abort();
     }
 
     #[tokio::test(flavor = "multi_thread")]
