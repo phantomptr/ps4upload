@@ -8,7 +8,6 @@ import {
   helperPromptShows,
   type EngineView,
 } from "./shellBanners";
-import { updateWaiting, useAppUpdates } from "../state/appUpdates";
 
 const store = new Map<string, string>();
 vi.stubGlobal("window", {
@@ -33,21 +32,6 @@ describe("the helper prompt's close", () => {
     expect(helperPromptShows({ ...input, helperVersion: "0.0.1" })).toBe(true);
     store.set("ps4upload.helperPrompt.dismissed.v1", "not json");
     expect(helperDismissedFor("192.0.2.10")).toBeNull();
-  });
-});
-
-describe("unskip", () => {
-  it("offers a skipped release again", () => {
-    store.clear();
-    const result = { current: "0.0.3", latest: "0.0.4", newer: true, url: "", prerelease: false };
-    useAppUpdates.setState({ check: { state: "done", result } as never, skipped: null });
-    useAppUpdates.getState().skipVersion();
-    expect(updateWaiting(useAppUpdates.getState())).toBeNull();
-    expect(store.get("ps4upload.update.skipped")).toBe("0.0.4");
-    useAppUpdates.getState().unskipVersion();
-    expect(useAppUpdates.getState().skipped).toBeNull();
-    expect(store.get("ps4upload.update.skipped")).toBe("");
-    expect(updateWaiting(useAppUpdates.getState())).toBe("0.0.4");
   });
 });
 

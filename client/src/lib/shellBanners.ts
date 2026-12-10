@@ -2,15 +2,8 @@
  * The pure parts of the banners above every screen (layout/ShellBanners): when each one shows.
  * lib/shellBanners.test.ts covers them.
  */
-import type { UpdateCheck } from "../api/engine";
 import { safeGetItem, safeSetItem } from "./safeStorage";
 import { compareVersions } from "./version";
-
-/** The newer version to tell about, or null: none is out, or the person closed its banner. */
-export function updateToShow(check: UpdateCheck | null, dismissed: string | null): string | null {
-  if (!check || !check.newer || !check.latest) return null;
-  return check.latest === dismissed ? null : check.latest;
-}
 
 /** Screens that already say the helper is old, with their own Update button. */
 const HELPER_PROMPT_HIDDEN_ON = ["/home", "/connection", "/first-run"];

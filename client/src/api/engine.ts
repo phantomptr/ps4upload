@@ -447,40 +447,35 @@ export async function sendPayloadBytes(
   return { bytes: num(json.bytes) || bytes.length, port };
 }
 
-export interface UpdateCheck {
+/** What the engine says about a newer release (the web UI; the app itself asks api/update.ts). */
+export interface EngineUpdate {
   current: string;
   /** The newest release's version; null when nothing is published. */
   latest: string | null;
   newer: boolean;
-  /** Its release page (always under the project's GitHub releases). */
-  url: string;
-  prerelease?: boolean;
-  assets?: string[];
+  /** Its notes (markdown). */
+  notes: string;
+  /** The engine runs in a container: updated by pulling the new image. */
+  docker: boolean;
+  /** Friends in a Play Room now: updating ends their game. */
+  friends: string[];
 }
-
-export type UpdateChannel = "stable" | "prerelease";
 
 /** Whether a newer PS4Upload release is out (the engine asks GitHub and keeps the answer for an
  *  hour; `refresh` asks again unless it asked in the last 30 s). */
-export async function checkForUpdate(
-  refresh = false,
-  opts?: RequestOptions,
-  channel: UpdateChannel = "stable",
-): Promise<UpdateCheck> {
-  const query = new URLSearchParams({ channel });
+export async function checkForUpdate(refresh = false, opts?: RequestOptions): Promise<EngineUpdate> {
+  const query = new URLSearchParams({ channel: "stable" });
   if (refresh) query.set("refresh", "1");
-  const json = obj(
-    await request(`/api/update/check?${query}`, { timeoutMs: 20000, ...opts }),
-  );
-  const prerelease = json.prerelease === true;
-  const allowed = channel === "prerelease" || !prerelease;
+  const json = obj(await request(`/api/update/check?${query}`, { timeoutMs: 20000, ...opts }));
+  const ok = json.prerelease !== true;
+  const friends = Array.isArray(json.friends_playing) ? json.friends_playing.map(obj) : [];
   return {
     current: typeof json.current === "string" ? json.current : "",
-    latest: allowed && typeof json.latest === "string" && json.latest ? json.latest : null,
-    newer: allowed && json.newer === true,
-    url: typeof json.url === "string" ? json.url : "",
-    prerelease,
-    assets: Array.isArray(json.assets) ? json.assets.filter((name): name is string => typeof name === "string") : [],
+    latest: ok && typeof json.latest === "string" && json.latest ? json.latest : null,
+    newer: ok && json.newer === true,
+    notes: typeof json.notes === "string" ? json.notes : "",
+    docker: json.docker === true,
+    friends: friends.flatMap((f) => (Array.isArray(f.friends) ? f.friends.filter((n): n is string => typeof n === "string") : [])),
   };
 }
 

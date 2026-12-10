@@ -775,7 +775,15 @@ jobs:
                   if (r.url.toString().startsWith("https://repo.maven.apache.org/maven2")) r.url = uri(mirror)
               }
           }
-          beforeSettings { s -> useMirror(s.pluginManagement.repositories) }
+          // First for plugins too: the plugin site sends most files on to Maven Central itself, and
+          // buildSrc asks nothing but the plugin site unless told otherwise.
+          beforeSettings { s ->
+              s.pluginManagement.repositories {
+                  maven { url = uri(mirror) }
+                  gradlePluginPortal()
+              }
+              useMirror(s.pluginManagement.repositories)
+          }
           beforeSettings { s -> useMirror(s.buildscript.repositories) }
           settingsEvaluated { s -> useMirror(s.dependencyResolutionManagement.repositories) }
           allprojects { p ->

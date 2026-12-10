@@ -15,7 +15,7 @@ import {
   unreadOf,
   useNotifications,
 } from "./notifications";
-import { helperSkew, jobNotification, noteHelperVersion, noteUpdateWaiting, takeInOldBell } from "./notificationFeeds";
+import { helperSkew, jobNotification, noteHelperVersion, takeInOldBell } from "./notificationFeeds";
 
 const entry = (over: Partial<ActivityEntry>): ActivityEntry => ({
   id: "1",
@@ -144,14 +144,6 @@ describe("what feeds the bell", () => {
     ]);
     takeInOldBell(old);
     expect(useNotifications.getState().entries).toHaveLength(2);
-  });
-
-  it("a newer version once per version", () => {
-    noteUpdateWaiting("1.2.0");
-    noteUpdateWaiting("1.2.0");
-    noteUpdateWaiting(null);
-    noteUpdateWaiting("1.3.0");
-    expect(useNotifications.getState().entries.map((e) => e.vars?.version)).toEqual(["1.3.0", "1.2.0"]);
   });
 
   it("a helper older or newer than the app, once per PS4 and version", () => {
