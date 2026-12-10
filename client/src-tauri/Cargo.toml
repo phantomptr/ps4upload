@@ -71,6 +71,10 @@ ps4upload-core = { path = "../../engine/crates/ps4upload-core" }
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 
+# Linux: controllers, read from the kernel for a web view that sees none (pad_native.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.13"
+
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 # One app at a time: a second launch focuses the first and hands it its .pkg file or
 # ps4upload:// link (`deep-link`: on Windows and Linux a link arrives as a second launch).

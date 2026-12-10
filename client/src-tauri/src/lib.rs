@@ -39,6 +39,9 @@ mod opened_files;
 // Keep the computer awake while a job runs (desktop only).
 #[cfg(desktop)]
 mod keep_awake;
+// Controllers on Linux, where the web view may see none.
+#[cfg(desktop)]
+mod pad_native;
 mod picked_files;
 #[cfg(target_os = "linux")]
 mod quit_signals;
@@ -238,6 +241,7 @@ pub fn run() {
         agent_mcp::agent_mcp_remove,
         agent_mcp::agent_mcp_bridge_path,
         keep_awake::keep_awake,
+        pad_native::pad_native_start,
         keep_awake::keep_awake_supported
     ]);
     #[cfg(mobile)]
@@ -376,6 +380,7 @@ pub fn run() {
             {
                 window_state::flush();
                 keep_awake::release_on_exit();
+                pad_native::pad_native_stop_on_exit();
                 // Bounded: a stop that waits for an engine still starting must not hold the quit,
                 // and an update waiting for it. An engine left then ends with this process, whose
                 // end closes its input.

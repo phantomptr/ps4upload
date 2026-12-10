@@ -5,7 +5,7 @@
 // controller the WebView does deliver is never read twice.
 //
 // The Linux desktop app does the same for a WebKitGTK without libmanette, whose Gamepad API sees
-// no controller at all (lib/nativePadDesktop.ts, src-tauri commands/pad_native.rs). It forwards
+// no controller at all (lib/nativePadDesktop.ts, src-tauri/src/pad_native.rs). It forwards
 // each controller under its own `slot`, and `connected: false` when one is unplugged.
 //
 // A WebKitGTK with libmanette does see the controller, but cannot always read it (#668).

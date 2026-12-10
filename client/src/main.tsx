@@ -20,6 +20,7 @@ import { startInstallQueue } from "./state/installQueue";
 import { startKeepPs4Awake } from "./state/keepPs4Awake";
 import { startKeepAwake } from "./state/keepAwake";
 import { installNativePad } from "./lib/nativePad";
+import { startNativePads } from "./lib/nativePadDesktop";
 import { installPadTouch } from "./lib/androidPadTouch";
 import { installKeyboardScroll } from "./lib/keyboardScroll";
 import { startNotificationFeeds } from "./state/notificationFeeds";
@@ -47,6 +48,7 @@ installTvNav();
 installAccidentalReloadGuard();
 // A controller the Android app reads itself, and its touchpad.
 installNativePad();
+void startNativePads();
 installPadTouch();
 // A phone's keyboard never covers the field being typed in.
 installKeyboardScroll();
