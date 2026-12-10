@@ -1056,7 +1056,7 @@ a week are removed when the next one starts.
 
 | Route | Answer |
 |---|---|
-| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..]}` | `{"id"}`; it does not fit: 507 `no_room` |
+| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it) |
 | `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}` |
@@ -1125,9 +1125,8 @@ that waits, else the first one added that waits.
 
 An item is `{"id","console","addr","kind","label","status","request","added_at_ms","started_at_ms"?,
 "finished_at_ms"?,"phase"?,"job"?,"runs","error"?,"code"?,"ps4_code"?,"title_id"?,"info"?,"progress"?,
-"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}` (it
-gets its own `job_id`), an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}`
-(`POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
+"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}`, an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}` (each
+gets its own `job_id`; `POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
 said they leave out, kept to show; the password stays in memory only, so after a restart such an item comes back `interrupted` with
 `code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
 a saved network source, or an http(s) link: `POST /api/ps4/install/stream`) or `{"path"}` (a .pkg

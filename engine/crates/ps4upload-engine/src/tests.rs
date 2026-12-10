@@ -2590,6 +2590,132 @@ fn the_queue_comes_back_after_a_restart() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// An upload interrupted by a restart goes on as its own upload job, never as another upload that
+/// got its old transfer's id (they start again at `t1` with each engine).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queued_upload_resumes_as_itself_after_a_restart() {
+    let node = TestNode::start().await;
+    let big = data(8 << 20);
+    let mine = node.local_file("mine.bin", &big);
+    let other = node.local_file("other.bin", &data(8 << 20));
+    let slow = || {
+        Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+            bandwidth_cap: Some(4 << 20),
+            backoff: Some(Duration::from_millis(20)),
+        }))
+    };
+    let from_file = |file: std::path::PathBuf| {
+        Arc::new(queue::Queue::build(
+            Some(file),
+            Arc::new(|_| Box::pin(async { true })),
+            queue::Timing {
+                tick: Duration::from_millis(20),
+                settle: Duration::ZERO,
+                install_poll: Duration::from_millis(20),
+            },
+        ))
+    };
+    let (one, two) = (
+        node.scratch().join("q1.json"),
+        node.scratch().join("q2.json"),
+    );
+    let mut st = state(Some(node.client.clone()));
+    (st.transfers, st.queue) = (slow(), from_file(one.clone()));
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"addr": "127.0.0.1", "kind": "upload",
+                     "request": {"src": mine, "dest": "/data"}})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let job = v["request"]["job_id"].as_str().unwrap().to_string();
+    queue_wait(a, &id, |v| {
+        v["progress"]["bytes_done"].as_u64().unwrap_or(0) >= 1 << 20
+    })
+    .await;
+    // The engine stops here: what it had on disk is all the next one knows.
+    std::fs::copy(&one, &two).unwrap();
+    req(
+        a,
+        "POST",
+        &format!("/api/queue/{id}/remove"),
+        &body(json!({"cancel": true})),
+    )
+    .await;
+    wait_for(a, "t1", |t| t["state"] == "cancelled").await;
+
+    let mut st = state(Some(node.client.clone()));
+    (st.transfers, st.queue) = (slow(), from_file(two));
+    let a = start(st).await;
+    assert_eq!(queue_item(a, &id).await["status"], "interrupted");
+    // Someone's own upload is the new engine's t1.
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": other, "dest": "/data"})),
+    )
+    .await;
+    assert_eq!(v["id"], "t1");
+    req(a, "POST", "/api/transfers/t1/pause", b"").await;
+    wait_for(a, "t1", |t| t["state"] == "paused").await;
+    req(a, "POST", &format!("/api/queue/{id}/resume"), b"").await;
+    let v = queue_wait(a, &id, |v| v["status"] == "done").await;
+    assert_ne!(v["job"], "t1", "{v}");
+    let (_, list) = req(a, "GET", "/api/transfers", b"").await;
+    assert_eq!(list["transfers"][0]["state"], "paused", "{list}");
+    assert_eq!(list["transfers"][1]["job_id"], job, "{list}");
+    assert_eq!(node.file("/data/mine.bin"), Some(big));
+}
+
+/// A queue upload paused for one sent now stays the running item and ends with its upload.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queued_upload_waits_out_one_sent_now() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
+        bandwidth_cap: Some(4 << 20),
+        backoff: Some(Duration::from_millis(20)),
+    }));
+    let a = start(st).await;
+    let big = node.local_file("qnow-big.bin", &data(8 << 20));
+    let small = node.local_file("qnow-small.bin", &data(2 << 20));
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"addr": "127.0.0.1", "kind": "upload",
+                     "request": {"src": big, "dest": "/data"}})),
+    )
+    .await;
+    let id = v["id"].as_str().unwrap().to_string();
+    queue_wait(a, &id, |v| {
+        v["progress"]["bytes_done"].as_u64().unwrap_or(0) > 0
+    })
+    .await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": small, "dest": "/data"})),
+    )
+    .await;
+    let now = v["id"].as_str().unwrap().to_string();
+    let (code, v) = req(a, "POST", &format!("/api/transfers/{now}/send-now"), b"").await;
+    assert_eq!(code, 200, "{v}");
+    wait_for(a, "t1", |t| t["state"] == "paused").await;
+    wait_for(a, &now, |t| t["state"] == "done").await;
+    let v = queue_wait(a, &id, |v| v["status"] != "running").await;
+    assert_eq!(
+        (v["status"].as_str(), &v["runs"]),
+        (Some("done"), &json!(1))
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_queue_takes_an_archive_and_a_link_install() {
     let node = TestNode::start().await;

@@ -403,6 +403,10 @@ fn read_stored(path: &std::path::Path) -> Vec<Item> {
 fn after_restart(book: &mut Book) -> bool {
     let mut changed = false;
     for i in &mut book.items {
+        // Transfer ids start again with each engine: an old one would name someone else's upload.
+        if i.kind != Kind::Install && i.job.take().is_some() {
+            changed = true;
+        }
         if i.status == Status::Running {
             i.status = Status::Interrupted;
             i.code = Some("interrupted".into());
@@ -756,7 +760,13 @@ impl Queue {
         let earlier = item
             .job
             .as_ref()
-            .and_then(|t| self.transfers.get().and_then(|tr| tr.get(t)));
+            .and_then(|t| self.transfers.get().and_then(|tr| tr.get(t)))
+            // Only this item's own upload, whatever its id says.
+            .filter(|t| {
+                let job = item.request.get("job_id").and_then(Value::as_str);
+                ps4upload_ava1::client::host_of(&t.addr).eq_ignore_ascii_case(&item.console)
+                    && job.is_none_or(|j| j.trim().eq_ignore_ascii_case(&t.job_id))
+            });
         let transfer = match earlier {
             Some(t) if t.state != crate::transfers::State::Done => {
                 let press = match t.state {
@@ -852,6 +862,8 @@ impl Queue {
                         ..End::with_status(Status::Cancelled)
                     }
                 }
+                // Paused for an upload sent now: it goes on by itself, and so does the item.
+                T::Paused if t.paused_by == Some(crate::transfers::PausedBy::SendNow) => {}
                 // Paused here or on Transfers: the item waits for a resume, the line goes on.
                 T::Paused => {
                     if self.intent_of(&item.id) == Some(Intent::Remove) {
@@ -1212,6 +1224,19 @@ fn last_part(p: &str) -> String {
         .to_string()
 }
 
+/// An item's own upload job from the start (32 hex digits): a pause, a retry or a restarted
+/// engine picks up what already landed.
+fn own_job(fields: &serde_json::Map<String, Value>) -> Result<String, String> {
+    match fields.get("job_id").and_then(Value::as_str).map(str::trim) {
+        Some(j) if crate::transfers::parse_job_id(j).is_some() => Ok(j.to_string()),
+        Some(j) if !j.is_empty() => Err("job_id is 32 hex digits".into()),
+        _ => {
+            let id: [u8; 16] = ava1::keys::random_bytes().map_err(|e| e.to_string())?;
+            Ok(ava1::hex::encode(&id))
+        }
+    }
+}
+
 /// Checks an item's request before it goes on the line, so a mistake is refused now and not
 /// when its turn comes. The request as kept, and the label it gets by default.
 fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> {
@@ -1242,16 +1267,7 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
             if !dest.starts_with('/') {
                 return Err("dest must be an absolute PS4 folder".into());
             }
-            // The item's own upload job from the start: a pause, a retry or a restarted engine
-            // picks up what already landed.
-            let job = match text(&fields, "job_id") {
-                Some(j) if crate::transfers::parse_job_id(&j).is_some() => j,
-                Some(_) => return Err("job_id is 32 hex digits".into()),
-                None => {
-                    let id: [u8; 16] = ava1::keys::random_bytes().map_err(|e| e.to_string())?;
-                    ava1::hex::encode(&id)
-                }
-            };
+            let job = own_job(&fields)?;
             let label = last_part(&src);
             Ok((json!({ "src": src, "dest": dest, "job_id": job }), label))
         }
@@ -1292,7 +1308,7 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
             if !dest.starts_with('/') {
                 return Err("dest must be an absolute PS4 folder".into());
             }
-            let mut kept = json!({ "archive": archive, "dest": dest });
+            let mut kept = json!({ "archive": archive, "dest": dest, "job_id": own_job(&fields)? });
             if let Some(pw) = fields.get("password").and_then(Value::as_str) {
                 if !pw.is_empty() {
                     kept["password"] = json!(pw);
@@ -1718,7 +1734,9 @@ mod tests {
             ],
             ..Book::default()
         };
+        book.items[0].job = Some("t1".into());
         assert!(after_restart(&mut book));
+        assert_eq!(book.items[0].job, None);
         assert_eq!(book.items[0].status, Status::Interrupted);
         assert_eq!(book.items[0].code.as_deref(), Some("interrupted"));
         assert_eq!(book.items[1].status, Status::Queued);
@@ -1798,6 +1816,7 @@ mod tests {
         .unwrap();
         assert_eq!(r["excludes"], json!([".DS_Store", "!*.pkg"]));
         assert_eq!(r["left_out"], 3);
+        assert_eq!(r["job_id"].as_str().unwrap().len(), 32);
         assert!(check_request(
             Kind::Archive,
             json!({"archive": zip, "dest": "/data", "excludes": ".DS_Store"})
