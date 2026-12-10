@@ -59,7 +59,9 @@ Both are on the [Releases](https://github.com/phantomptr/ps4upload/releases) pag
 come without a phone file when that build failed; take the one from the release before it.
 
 On iPhone, AltStore and SideStore can also keep the app up to date: in **Sources**, press **+** and
-add `https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json`.
+add `https://ps4upload.phantomptr.com/altstore.json` (the same file as
+`https://github.com/phantomptr/ps4upload/releases/latest/download/altstore.json`, from the newest
+full release).
 
 If the app doesn't find your PS4 by itself, type the PS4's address on the Connection screen.
 

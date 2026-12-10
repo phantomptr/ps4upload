@@ -1,5 +1,21 @@
 name: pages
 
+# The website (site/) on GitHub Pages: https://ps4upload.phantomptr.com/
+#
+# The page reads GitHub's releases API live in the visitor's browser, so a new release shows up
+# without a deploy. site/releases.json is the copy the page falls back on when the API can't be
+# reached (offline, or GitHub's anonymous rate limit): a snapshot is committed (for previews and
+# pull requests) and each deploy writes a fresh one. Each deploy also writes site/altstore.json,
+# the iPhone source of the newest full release (scripts/site-altstore.mjs), and site/faq/index.html
+# from FAQ.md (scripts/site-faq.mjs); neither is committed.
+#
+# When it deploys:
+# - a change to site/, FAQ.md or the site scripts on main;
+# - after a release: publish.yml's `refresh-site` job dispatches this;
+# - once a day, so the copies never drift far (this picks up a pre-release promoted by hand);
+# - by hand (Actions -> pages -> Run workflow).
+# Pull requests that touch the site only run the checks.
+
 on:
   pull_request:
     paths:
@@ -35,10 +51,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-      - name: Check translations and platform detection
+      - name: Check translations, platform detection and the site's links
         run: |
           node scripts/site-i18n.mjs
-          node --test scripts/site-platform.test.mjs
+          node --test scripts/site-platform.test.mjs scripts/site-links.test.mjs
       - name: Generate the FAQ page
         run: node scripts/site-faq.mjs
       - name: Snapshot releases for when the live feed is unavailable
@@ -47,6 +63,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
+      - name: The iPhone source at the site's own address
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: node scripts/site-altstore.mjs
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

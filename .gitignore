@@ -267,3 +267,8 @@ client/src-tauri/binaries/
 client/src-tauri/resources/
 payload/hello.elf
 engine/crates/ps4upload-engine/payload/
+
+# The website's FAQ page, made from FAQ.md on every deploy (scripts/site-faq.mjs).
+site/faq/index.html
+# Written by scripts/site-altstore.mjs on each website deploy.
+site/altstore.json
