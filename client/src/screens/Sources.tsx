@@ -271,7 +271,7 @@ function SourceRow({
   return (
     <li className="surface-panel flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_12rem]">
           <p className="truncate text-sm font-medium" dir="auto">
             {source.name}
           </p>

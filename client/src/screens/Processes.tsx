@@ -204,7 +204,7 @@ function ProcessRow({ p, onStop }: { p: Ps4Process; onStop: () => void }) {
   const guard = guardKey(p);
   return (
     <li className="flex flex-wrap items-center gap-3 py-2">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_12rem]">
         <p className="truncate text-sm font-medium" dir="ltr">
           <span>{p.name || "?"}</span>
           {p.titleId && <span className="ms-2 text-xs text-[var(--color-muted)]">{p.titleId}</span>}

@@ -20,3 +20,14 @@ test("the Rooms page lists the hub's public rooms, or says there are none", asyn
   expect(asked).toContain("/rooms");
   expect(errors).toEqual([]);
 });
+
+test("the website's news shows a release's notes as words, not its table of files as a run of bars", async ({ page }) => {
+  // Nothing outside this computer is asked: the page falls back to the releases.json beside it.
+  await page.route((url) => url.hostname !== "127.0.0.1", (route) => route.abort());
+  await page.goto("/site/");
+  const post = page.locator(".post-body").first();
+  await expect(post).toBeVisible();
+  await expect(post).not.toContainText("|---");
+  await expect(post).not.toContainText("| Windows |");
+  await expect(post.locator("li").first()).toBeVisible();
+});

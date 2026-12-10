@@ -85,3 +85,54 @@ test("manual update checks still work with automatic checks turned off", async (
   ]);
   expect(asked.filter((path) => path === "/api/update/check")).toHaveLength(1);
 });
+
+test("a narrow window with the sidebar open still shows file names, and a full row of PS4 tabs fades at its end", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await page.addInitScript(() => {
+    localStorage.setItem("ps4upload.sidebar.collapsed.v1", "0");
+    localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({
+        consoles: [1, 2, 3, 4].map((n) => ({ addr: `192.0.2.1${n}`, name: `Living room number ${n}` })),
+        selected: "192.0.2.11",
+      }),
+    );
+  });
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/fs/list"
+      ? { body: { path: "/data", entries: [{ name: "Neon Drift.pkg", kind: "file", size: 5e9, mtime: 1700000000, mode: 438 }], more: false, total_scanned: 1 } }
+      : undefined,
+  );
+  await openScreen(page, "/files?path=%2Fdata", "Files");
+  const name = page.getByText("Neon Drift.pkg", { exact: true });
+  await expect(name).toBeVisible();
+  expect((await name.boundingBox())!.width).toBeGreaterThan(90);
+  // The tabs do not all fit beside the buttons: the strip fades where it is cut.
+  const strip = page.locator("[data-top-row] [data-console-strip]");
+  await expect.poll(() => strip.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--fade-end")))).toBeGreaterThan(0);
+});
+
+test("white words on the accent keep the dark fill in the dark theme (the skip link)", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+  // #0a72e8, not the pale blue the theme uses for words and icons.
+  await expect(page.locator(".skip-link")).toHaveCSS("background-image", /rgb\(10, 114, 232\)/);
+});
+
+test("Home says Checking while the PS4 has not answered yet, not that it needs setting up", async ({ page }) => {
+  await seedConsole(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((r) => (release = r));
+  await mockEngine(page);
+  await page.route("**/api/ps4/status*", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await openScreen(page, "/home", "Home");
+  const card = page.getByTestId("home-console");
+  await expect(card.getByText("Checking…")).toBeVisible();
+  await expect(card.getByText("Connect a PS4 to get started")).toHaveCount(0);
+  release();
+  await expect(card.getByText("Your PS4 is ready")).toBeVisible();
+});

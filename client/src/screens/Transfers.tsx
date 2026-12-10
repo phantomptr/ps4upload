@@ -149,7 +149,7 @@ export default function Transfers() {
           return (
             <li key={t.id} className="surface-panel flex flex-col gap-2 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-[1_1_12rem]">
                   <p className="truncate text-sm font-medium" dir="auto" title={t.src}>
                     {localBaseName(t.src)}
                   </p>

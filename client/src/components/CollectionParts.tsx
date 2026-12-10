@@ -118,7 +118,7 @@ export function CollectionFolders({
                 </span>
                 <button
                   type="button"
-                  className="rounded-full p-1 hover:bg-[var(--color-pill)]"
+                  className="shrink-0 rounded-full p-1.5 hover:bg-[var(--color-pill)]"
                   disabled={busy}
                   onClick={() => onChange({ folders: settings.folders.filter((x) => x !== f) })}
                   aria-label={tr("library_remove_folder", { folder: f })}

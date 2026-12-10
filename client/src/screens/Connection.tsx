@@ -191,7 +191,10 @@ function AddConsole({ onAdd }: { onAdd: (addr: string, name?: string) => void })
         </Link>
       }
     >
-      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
+      {/* Side by side only when the card itself has the room (beside the sidebar on a tablet it
+          has not): by the card's width, not the window's. */}
+      <div className="@container">
+      <form onSubmit={submit} className="flex flex-col gap-3 @md:flex-row @md:items-start" noValidate>
         <label className="flex flex-1 flex-col gap-1 text-sm">
           <span className="text-[var(--color-muted)]">{tr("console_ip")}</span>
           <input
@@ -217,11 +220,12 @@ function AddConsole({ onAdd }: { onAdd: (addr: string, name?: string) => void })
             maxLength={40}
           />
         </label>
-        <Button type="submit" variant="primary" className="sm:mt-6">
+        <Button type="submit" variant="primary" className="@md:mt-6">
           <Plus className="h-4 w-4" aria-hidden />
           {tr("add")}
         </Button>
       </form>
+      </div>
       {error && (
         <p id="add-console-error" role="alert" className="mt-2 text-sm text-[var(--color-bad)]">
           {error}

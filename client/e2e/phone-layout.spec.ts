@@ -119,3 +119,89 @@ test("a dialog's buttons are not under the bottom bar", async ({ page }) => {
   await expect(bar).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// ---- rows with a name and buttons: the buttons go under the name, they do not squeeze it away
+
+const LONG_PKG = "CUSA90011-Extraordinarily_Long_Adventures_Of_Captain_Wolfeschlegelsteinhausenbergerdorff_v01.32";
+const queueItem = (p: Record<string, unknown>) => ({ console: "192.0.2.10", addr: "192.0.2.10", kind: "install", runs: 1, added_at_ms: 1, ...p });
+
+test("Saves, the queue and Screenshots keep a game's name readable beside their buttons", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/saves")
+      return { body: { titles: [{ user: "10c8cf6e", title_id: "CUSA00001", size: 100, saves: [{ name: "SAVE0", size: 100, complete: true }] }] } };
+    if (path === "/api/ps4/games")
+      return { body: { games: [{ title_id: "CUSA00001", name: "Neon Drift", version: "01.00", kind: "game", size: 1e9, location: "internal" }] } };
+    if (path === "/api/queue")
+      return {
+        body: {
+          items: [queueItem({ id: "q1", label: "Neon Drift.pkg", status: "queued", position: 0, request: { path: "/data/pkg/Neon Drift.pkg" } })],
+          consoles: [{ console: "192.0.2.10", state: "running" }],
+        },
+      };
+    if (path === "/api/ps4/captures")
+      return {
+        body: {
+          items: ["Neon Drift", "The Extraordinarily Long Adventures of Captain Wolfeschlegelsteinhausenbergerdorff: Definitive Edition"].map((game, i) => ({
+            path: `/user/av_contents/photo/${i}.jpg`, name: `${i}.jpg`, kind: "photo", game, size: 1, mtime: 1767225600, location: "internal", deletable: false,
+          })),
+          truncated: false,
+        },
+      };
+    return undefined;
+  });
+
+  await page.goto("/#/saves");
+  const save = shown(page).getByRole("listitem").filter({ hasText: "CUSA00001" }).getByText("Neon Drift", { exact: true });
+  await expect(save).toBeVisible();
+  expect((await save.boundingBox())!.width, "the save's game name").toBeGreaterThan(120);
+  await expect(shown(page).getByRole("button", { name: "Back up", exact: true })).toBeVisible();
+
+  await page.goto("/#/transfers");
+  const queued = shown(page).getByText("Neon Drift.pkg", { exact: true }).first();
+  await expect(queued).toBeVisible();
+  expect((await queued.boundingBox())!.width, "the queued package's name").toBeGreaterThan(120);
+
+  await page.goto("/#/captures");
+  const label = shown(page).getByText("Game", { exact: true }).first();
+  await expect(label).toBeVisible();
+  // One line of small text, not a letter a line.
+  expect((await label.boundingBox())!.height, 'the word "Game"').toBeLessThan(30);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+test("Games shows two covers a row, and Files gives a long name two lines", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/games")
+      return {
+        body: { games: Array.from({ length: 4 }, (_, i) => ({ title_id: `CUSA0000${i + 1}`, name: `Game ${i + 1}`, version: "01.00", kind: "game", size: 1e9, location: "internal" })) },
+      };
+    if (path === "/api/ps4/fs/list")
+      return {
+        body: {
+          path: "/data",
+          entries: [1, 2].map((n) => ({ name: `${LONG_PKG}-part${n}.pkg`, kind: "file", size: 5e9, mtime: 1700000000, mode: 438 })),
+          more: false,
+          total_scanned: 2,
+        },
+      };
+    return undefined;
+  });
+  await page.goto("/#/games");
+  const first = (await shown(page).getByRole("button", { name: /Game 1/ }).first().boundingBox())!;
+  const second = (await shown(page).getByRole("button", { name: /Game 2/ }).first().boundingBox())!;
+  expect(Math.abs(first.y - second.y), "two games side by side").toBeLessThan(4);
+
+  await page.goto("/#/files?path=%2Fdata");
+  const name = shown(page).getByText(`${LONG_PKG}-part1.pkg`, { exact: true });
+  await expect(name).toBeVisible();
+  const box = (await name.boundingBox())!;
+  expect(box.width, "the name's room").toBeGreaterThan(140);
+  expect(box.height, "two lines").toBeGreaterThan(30);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});

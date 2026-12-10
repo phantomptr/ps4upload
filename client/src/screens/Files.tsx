@@ -366,6 +366,8 @@ function Browser({ addr }: { addr: string }) {
           details: clashes.map(localBaseName),
           confirmLabel: tr("upload_replace"),
           cancelLabel: tr("upload_skip_these"),
+          // Replacing overwrites what is on the PS4: the red button, and Enter lands on Skip.
+          danger: true,
         });
         if (!replace) {
           sources = all.filter((src) => !clashes.includes(src));
@@ -1308,7 +1310,9 @@ function Browser({ addr }: { addr: string }) {
           </div>
         )}
         {listing.state === "ok" && entries.length > 0 && (
-          <ul className="flex flex-col gap-1.5">
+          // What a row shows goes by the list's own width (@container), not the window's: beside
+          // the sidebar in a narrow window the list is as narrow as a phone's.
+          <ul className="@container flex flex-col gap-1.5">
             {entries.map((e) => {
               const full = join(path, e.name);
               const Icon = e.kind === "dir" ? Folder : e.kind === "link" ? Link2 : FileIcon;
@@ -1346,36 +1350,38 @@ function Browser({ addr }: { addr: string }) {
                     )}
                     aria-hidden
                   />
+                  {/* A narrow list has room for two lines of a name, and no room to tell
+                      "CUSA12345-Long…" from the next one in one. */}
                   <div className="min-w-0 flex-1">
                     {opens ? (
                       <button
                         type="button"
                         onClick={() => setPath(full)}
-                        className="block max-w-full truncate text-start text-sm font-medium hover:underline"
+                        className="block max-w-full truncate text-start text-sm font-medium hover:underline @max-md:line-clamp-2 @max-md:whitespace-normal @max-md:[overflow-wrap:anywhere]"
                         dir="auto"
                       >
                         {e.name}
                       </button>
                     ) : (
-                      <span className="block truncate text-sm" dir="auto">
+                      <span className="block truncate text-sm @max-md:line-clamp-2 @max-md:whitespace-normal @max-md:[overflow-wrap:anywhere]" dir="auto">
                         {e.name}
                       </span>
                     )}
-                    <span className="block text-xs text-[var(--color-muted)] sm:hidden">
+                    <span className="block text-xs text-[var(--color-muted)] @md:hidden">
                       {sizeText(e)}
                     </span>
                   </div>
-                  <span className="w-24 shrink-0 text-end text-xs text-[var(--color-muted)] max-sm:hidden" dir="ltr">
+                  <span className="w-24 shrink-0 text-end text-xs text-[var(--color-muted)] @max-md:hidden" dir="ltr">
                     {sizeText(e)}
                   </span>
-                  <span className="w-44 shrink-0 truncate text-xs text-[var(--color-muted)] max-md:hidden">
+                  <span className="w-44 shrink-0 truncate text-xs text-[var(--color-muted)] @max-2xl:hidden">
                     {dateFmt(e.mtime)}
                   </span>
-                  <div className="flex w-20 shrink-0 items-center justify-end">
+                  <div className="flex w-20 shrink-0 items-center justify-end @max-md:w-auto">
                     {e.kind === "file" && /\.zip$/i.test(e.name) && (
                       <Button
                         variant="ghost"
-                        className="px-2 max-sm:hidden"
+                        className="px-2 @max-md:hidden"
                         onClick={() => setAsk({ kind: "unzip", entry: e })}
                         disabled={!!fileJob}
                         aria-label={tr("unzip_name", { name: e.name })}
@@ -1387,7 +1393,7 @@ function Browser({ addr }: { addr: string }) {
                     {e.kind === "file" && isPackagePath(e.name) && (
                       <Button
                         variant="ghost"
-                        className="px-2 max-sm:hidden"
+                        className="px-2 @max-md:hidden"
                         onClick={() => {
                           addInstall(addr, "console", [full]);
                           setNotice({ tone: "good", text: tr("install_added_name", { name: e.name }), toInstall: true });

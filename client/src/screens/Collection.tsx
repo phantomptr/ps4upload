@@ -409,7 +409,7 @@ function CollectionView({ addr }: { addr?: string }) {
                 ) : view === "table" ? (
                   <CollectionTable titles={shown} />
                 ) : (
-                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]">
                     {shown.map((t) => (
                       <TitleCard
                         key={t.titleId || t.copies[0]?.path || t.name}

@@ -66,7 +66,7 @@ export function QueueCard() {
           const why = waiting(row);
           return (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-[1_1_12rem]">
                 <p className="truncate text-sm font-medium" dir="auto">
                   {item.label}
                 </p>

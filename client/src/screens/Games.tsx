@@ -244,7 +244,7 @@ function GamesView({ addr }: { addr: string }) {
         </p>
       )}
       {shown.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
           {shown.map((g) => (
             <li key={g.titleId}>
               <button

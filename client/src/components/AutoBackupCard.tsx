@@ -201,6 +201,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
               value={dir}
               onChange={(e) => setDir(e.target.value)}
               placeholder={state.dir}
+              aria-label={tr("auto_backup_folder")}
               dir="ltr"
               spellCheck={false}
             />
