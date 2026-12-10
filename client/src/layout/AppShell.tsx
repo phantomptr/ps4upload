@@ -16,6 +16,7 @@ import { useSettings } from "../state/settings";
 import { useUpdateChecks, useUpdateWaiting } from "../state/appUpdates";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
+import { useMovedConsoleWatch } from "./MovedConsoleBanner";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
@@ -327,6 +328,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useConsoleStatusPolling();
   useUpdateChecks();
   usePlayTimeTracking();
+  // A saved PS4 that answers at a new address is offered (ShellBanners).
+  useMovedConsoleWatch();
   const tvFrame = useTvFrame();
   if (tvFrame) {
     return (

@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A PS4 at a new address.** When your PS4 stops answering because the router gave it another
+  address, a banner offers to switch to the new one (it has to have been found once on Connection).
+  Not tested on a PS4 yet.
 - **Back on Android** closes an open dialog, menu or list before it changes the screen. Lists show
   placeholder rows while they load. Not tested on a phone yet.
 - **Help is one screen** with FAQ, About and What's new as tabs. **Connection** has a Health Check

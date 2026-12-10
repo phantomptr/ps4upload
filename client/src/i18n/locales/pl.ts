@@ -2774,6 +2774,10 @@ const pl: Translations = {
   cbackup_intro: "Skopiuj zapisy, użytkowników, ustawienia i listy ekranu głównego PS4 na ten komputer przed resetem lub nowym dyskiem.",
   users_backup_moved: "Aby przed resetem zrobić kopię całego PS4, otwórz",
   ok: "OK",
+  moved_console_title: "Twoja PS4 odpowiada teraz pod adresem {to}.",
+  moved_console_body: "To ta sama konsola, ale jej adres w twojej sieci się zmienił (wcześniej {from}).",
+  moved_console_switch: "Przełącz na {to}",
+  moved_console_dismiss: "Odrzuć",
 };
 
 export default pl;

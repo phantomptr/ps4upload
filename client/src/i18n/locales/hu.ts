@@ -2774,6 +2774,10 @@ const hu: Translations = {
   cbackup_intro: "Másold a PS4 mentéseit, felhasználóit, beállításait és kezdőképernyő-listáit erre a számítógépre visszaállítás vagy új merevlemez előtt.",
   users_backup_moved: "A teljes PS4 mentéséhez visszaállítás előtt nyisd meg:",
   ok: "OK",
+  moved_console_title: "A PS4-öd most a(z) {to} címen válaszol.",
+  moved_console_body: "Ugyanaz a konzol, de megváltozott a címe a hálózatodon (korábban {from} volt).",
+  moved_console_switch: "Váltás erre: {to}",
+  moved_console_dismiss: "Elvetés",
 };
 
 export default hu;

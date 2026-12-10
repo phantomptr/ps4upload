@@ -2774,6 +2774,10 @@ const es: Translations = {
   cbackup_intro: "Copia las partidas, usuarios, ajustes y listas de la pantalla de inicio de tu PS4 a este ordenador antes de restablecerla o cambiar el disco.",
   users_backup_moved: "Para hacer una copia de toda la PS4 antes de restablecerla, abre",
   ok: "OK",
+  moved_console_title: "Tu PS4 ahora responde en {to}.",
+  moved_console_body: "Es la misma consola, pero su dirección en tu red cambió (antes era {from}).",
+  moved_console_switch: "Cambiar a {to}",
+  moved_console_dismiss: "Descartar",
 };
 
 export default es;

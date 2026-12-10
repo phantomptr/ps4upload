@@ -10,6 +10,7 @@ import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText, withDetails } from "../lib/errorText";
 import { ELF_LOADER_PORT, GOLDHEN_PORT, usePayloadsStore } from "../lib/payloads";
 import { firstRunStep, type FirstRunProgress } from "../lib/firstRun";
+import { rememberHostIds } from "../lib/movedConsole";
 import { track } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
@@ -315,7 +316,10 @@ function AddPs4({ onAdded }: { onAdded: (addr: string, name?: string) => void })
     setFinding(true);
     setError(null);
     try {
-      setFound(await discoverConsoles());
+      const found = await discoverConsoles();
+      // Which ID each saved PS4 has, so a later move to another address is recognised.
+      rememberHostIds(found, useConsolesStore.getState().consoles.map((c) => c.addr));
+      setFound(found);
     } catch (e) {
       setFound(null);
       setError(errorText(tr, e));

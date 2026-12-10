@@ -2774,6 +2774,10 @@ const de: Translations = {
   cbackup_intro: "Kopiere Spielstände, Benutzer, Einstellungen und Startbildschirm-Listen deiner PS4 vor einem Zurücksetzen oder einer neuen Festplatte auf diesen Computer.",
   users_backup_moved: "Um vor dem Zurücksetzen die ganze PS4 zu sichern, öffne",
   ok: "OK",
+  moved_console_title: "Deine PS4 antwortet jetzt unter {to}.",
+  moved_console_body: "Es ist dieselbe Konsole, aber ihre Adresse in deinem Netzwerk hat sich geändert (vorher {from}).",
+  moved_console_switch: "Zu {to} wechseln",
+  moved_console_dismiss: "Ausblenden",
 };
 
 export default de;

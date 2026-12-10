@@ -2774,6 +2774,10 @@ const fa: Translations = {
   cbackup_intro: "پیش از بازنشانی یا هارد جدید، ذخیره‌ها، کاربران، تنظیمات و فهرست‌های صفحه اصلی PS4 را روی این رایانه کپی کنید.",
   users_backup_moved: "برای پشتیبان‌گیری از کل PS4 پیش از بازنشانی، باز کنید",
   ok: "تأیید",
+  moved_console_title: "PS4 شما اکنون در {to} پاسخ می‌دهد.",
+  moved_console_body: "همان کنسول است، اما نشانی آن در شبکهٔ شما تغییر کرده است (قبلاً {from} بود).",
+  moved_console_switch: "رفتن به {to}",
+  moved_console_dismiss: "نادیده گرفتن",
 };
 
 export default fa;

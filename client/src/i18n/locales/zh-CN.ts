@@ -2774,6 +2774,10 @@ const zhCN: Translations = {
   cbackup_intro: "在重置或换新硬盘之前，把 PS4 的存档、用户、设置和主屏幕列表复制到这台电脑。",
   users_backup_moved: "要在重置前备份整台 PS4，请打开",
   ok: "确定",
+  moved_console_title: "你的 PS4 现在在 {to} 响应。",
+  moved_console_body: "是同一台主机，但它在你网络中的地址变了（原来是 {from}）。",
+  moved_console_switch: "切换到 {to}",
+  moved_console_dismiss: "忽略",
 };
 
 export default zhCN;

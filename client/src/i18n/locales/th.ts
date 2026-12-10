@@ -2774,6 +2774,10 @@ const th: Translations = {
   cbackup_intro: "คัดลอกเซฟ ผู้ใช้ การตั้งค่า และรายการหน้าหลักของ PS4 มาไว้ที่คอมพิวเตอร์นี้ก่อนรีเซ็ตหรือเปลี่ยนฮาร์ดดิสก์",
   users_backup_moved: "หากต้องการสำรองข้อมูล PS4 ทั้งเครื่องก่อนรีเซ็ต ให้เปิด",
   ok: "ตกลง",
+  moved_console_title: "PS4 ของคุณตอบกลับที่ {to} แล้ว",
+  moved_console_body: "เป็นเครื่องเดิม แต่ที่อยู่ในเครือข่ายของคุณเปลี่ยนไป (เดิมคือ {from})",
+  moved_console_switch: "สลับไปที่ {to}",
+  moved_console_dismiss: "ปิด",
 };
 
 export default th;

@@ -2774,6 +2774,10 @@ const ru: Translations = {
   cbackup_intro: "Скопируйте сохранения, пользователей, настройки и списки главного экрана PS4 на этот компьютер перед сбросом или заменой диска.",
   users_backup_moved: "Чтобы сохранить всю PS4 перед сбросом, откройте",
   ok: "OK",
+  moved_console_title: "Ваша PS4 теперь отвечает по адресу {to}.",
+  moved_console_body: "Это та же консоль, но её адрес в вашей сети изменился (был {from}).",
+  moved_console_switch: "Переключиться на {to}",
+  moved_console_dismiss: "Скрыть",
 };
 
 export default ru;

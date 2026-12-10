@@ -1,7 +1,7 @@
 // The app's frame in a real browser, against a made-up engine (fixtures/engine.ts): Help's deep
 // links, the phone's More screen, Home's cards and Bug Report's draft. No console is contacted.
 import { expect, test } from "@playwright/test";
-import { mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 
 test("a Help link opens its answer in its topic", async ({ page }) => {
   const { errors } = watchErrors(page);
@@ -179,5 +179,36 @@ test("Volumes lists the PS4's drives and ejects a USB drive after asking", async
   await page.getByRole("dialog").getByRole("button", { name: "Eject", exact: true }).click();
   await expect(page.getByText("can be pulled out now.", { exact: false })).toBeVisible();
   expect(asked).toContain("/api/ps4/usb/eject");
+  expect(errors).toEqual([]);
+});
+
+test("a saved PS4 that answers at a new address is offered, and Switch moves it there", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/Failed to load resource: the server responded with a status of 504/);
+  await seedConsole(page);
+  // Found once before at its old address, with its ID.
+  await page.addInitScript((addr) => {
+    window.localStorage.setItem("ps4upload.console_ids.v1", JSON.stringify({ [addr]: "A1B2C3D4E5F6" }));
+  }, TEST_PS4.addr);
+  let moved = false;
+  await mockEngine(page, (path, req) => {
+    const at = new URL(req.url()).searchParams.get("addr");
+    if (path === "/api/ps4/status" && at === TEST_PS4.addr && !moved)
+      return { status: 504, body: { error: "no answer", reason: "unreachable" } };
+    if (path === "/api/consoles/discover")
+      return { body: { consoles: [{ addr: "192.0.2.77", name: "PS4", host_id: "A1B2C3D4E5F6", status: "on" }] } };
+    return undefined;
+  });
+  await openScreen(page, "/home", "Home");
+  const banner = page.getByTestId("moved-console");
+  await expect(banner).toContainText("Your PS4 now answers at 192.0.2.77.", { timeout: 30_000 });
+  moved = true;
+  await banner.getByRole("button", { name: "Switch to 192.0.2.77" }).click();
+  await expect(banner).toHaveCount(0);
+  const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
+  expect(JSON.parse(saved ?? "{}")).toMatchObject({
+    consoles: [{ addr: "192.0.2.77", name: TEST_PS4.name }],
+    selected: "192.0.2.77",
+  });
   expect(errors).toEqual([]);
 });

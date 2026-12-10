@@ -2774,6 +2774,10 @@ const vi: Translations = {
   cbackup_intro: "Sao chép save, người dùng, cài đặt và danh sách màn hình chính của PS4 về máy tính này trước khi đặt lại hoặc thay ổ cứng.",
   users_backup_moved: "Để sao lưu toàn bộ PS4 trước khi đặt lại, hãy mở",
   ok: "OK",
+  moved_console_title: "PS4 của bạn hiện phản hồi tại {to}.",
+  moved_console_body: "Vẫn là máy đó, nhưng địa chỉ của nó trên mạng của bạn đã thay đổi (trước là {from}).",
+  moved_console_switch: "Chuyển sang {to}",
+  moved_console_dismiss: "Bỏ qua",
 };
 
 export default vi;

@@ -2774,6 +2774,10 @@ const ar: Translations = {
   cbackup_intro: "انسخ حفظ الألعاب والمستخدمين والإعدادات وقوائم الشاشة الرئيسية من PS4 إلى هذا الكمبيوتر قبل إعادة الضبط أو تركيب قرص جديد.",
   users_backup_moved: "لنسخ PS4 بالكامل احتياطيًا قبل إعادة الضبط، افتح",
   ok: "موافق",
+  moved_console_title: "جهاز PS4 الخاص بك يستجيب الآن على {to}.",
+  moved_console_body: "إنه الجهاز نفسه، لكن عنوانه على شبكتك تغيّر (كان {from}).",
+  moved_console_switch: "التبديل إلى {to}",
+  moved_console_dismiss: "تجاهل",
 };
 
 export default ar;

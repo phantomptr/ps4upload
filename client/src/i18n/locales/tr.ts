@@ -2774,6 +2774,10 @@ const tr: Translations = {
   cbackup_intro: "Sıfırlamadan ya da yeni sabit diskten önce PS4'ünün kayıtlarını, kullanıcılarını, ayarlarını ve ana ekran listelerini bu bilgisayara kopyala.",
   users_backup_moved: "Sıfırlamadan önce tüm PS4'ü yedeklemek için aç:",
   ok: "Tamam",
+  moved_console_title: "PS4'iniz artık {to} adresinde yanıt veriyor.",
+  moved_console_body: "Aynı konsol, ancak ağınızdaki adresi değişti (önceden {from} idi).",
+  moved_console_switch: "{to} adresine geç",
+  moved_console_dismiss: "Kapat",
 };
 
 export default tr;

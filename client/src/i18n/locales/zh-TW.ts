@@ -2774,6 +2774,10 @@ const zhTW: Translations = {
   cbackup_intro: "在重設或更換硬碟之前，把 PS4 的存檔、使用者、設定和主畫面清單複製到這台電腦。",
   users_backup_moved: "要在重設前備份整台 PS4，請開啟",
   ok: "確定",
+  moved_console_title: "你的 PS4 現在在 {to} 回應。",
+  moved_console_body: "是同一台主機，但它在你網路中的位址變了（原本是 {from}）。",
+  moved_console_switch: "切換到 {to}",
+  moved_console_dismiss: "忽略",
 };
 
 export default zhTW;

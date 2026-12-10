@@ -2774,6 +2774,10 @@ const ptBR: Translations = {
   cbackup_intro: "Copie os saves, usuários, configurações e listas da tela inicial do seu PS4 para este computador antes de um reset ou de um HD novo.",
   users_backup_moved: "Para fazer backup do PS4 inteiro antes de um reset, abra",
   ok: "OK",
+  moved_console_title: "Seu PS4 agora responde em {to}.",
+  moved_console_body: "É o mesmo console, mas o endereço dele na sua rede mudou (antes era {from}).",
+  moved_console_switch: "Mudar para {to}",
+  moved_console_dismiss: "Dispensar",
 };
 
 export default ptBR;
