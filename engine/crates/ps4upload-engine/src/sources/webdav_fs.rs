@@ -902,8 +902,21 @@ impl RemoteFs for WebdavFs {
                 if let Some(a) = auth.header("PUT", url) {
                     req = req.header("Authorization", a);
                 }
-                req.body(file)
-                    .map_err(|e| RemoteError::Io(format!("{host}: {e}")))
+                let req = req
+                    .body(file)
+                    .map_err(|e| RemoteError::Io(format!("{host}: {e}")))?;
+                // The agent's limit is for one short request (120 s for all of it): a save image
+                // of a gigabyte takes longer than that on Wi-Fi, and was cut off every time.
+                // Here the file's size sets the limit, as for FTP and SFTP, and what can hang
+                // is bounded on its own: the connection, each write, the wait for the answer.
+                Ok(agent
+                    .configure_request(req)
+                    .timeout_global(None)
+                    .timeout_connect(Some(CONNECT_TIMEOUT))
+                    .timeout_per_write(Some(REQUEST_TIMEOUT))
+                    .timeout_send_body(Some(super::write_limit(size)))
+                    .timeout_recv_response(Some(REQUEST_TIMEOUT))
+                    .build())
             })?;
             match resp.status().as_u16() {
                 200 | 201 | 204 => Ok(len.get()),
