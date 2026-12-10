@@ -612,7 +612,7 @@ mod tests {
             );
             let opts = OpenOptions::default();
             assert_eq!(list_up_to(&p, &opts, 4).unwrap().files.len(), 3);
-            let e = list_up_to(&p, &opts, 3).err().expect("refused");
+            let e = list_up_to(&p, &opts, 3).expect_err("refused");
             assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSUPPORTED), "{e}");
         }
     }

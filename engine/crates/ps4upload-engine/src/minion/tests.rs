@@ -698,10 +698,7 @@ async fn a_package_page_shows_the_checks_and_installs_through_the_engines_queue(
         assert!(!r.status.is_success(), "{uri}");
     }
     assert_eq!(calls(&t, "GET /api/library/package").len(), asked);
-    assert_eq!(
-        calls(&t, "POST /api/ps4/install/preflight").len(),
-        checked
-    );
+    assert_eq!(calls(&t, "POST /api/ps4/install/preflight").len(), checked);
     let r = get(&t, "/minion/install/pkg?src=%2Fcoll%2Fz.pkg").await;
     assert!(r.text.contains("Install on the PS4"));
 

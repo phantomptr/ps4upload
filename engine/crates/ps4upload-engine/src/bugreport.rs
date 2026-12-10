@@ -221,7 +221,8 @@ impl Redactor {
             while i < b.len() && part(b[i]) {
                 i += 1;
             }
-            let bounded = (start == 0 || !is_word(b[start - 1])) && (i == b.len() || !is_word(b[i]));
+            let bounded =
+                (start == 0 || !is_word(b[start - 1])) && (i == b.len() || !is_word(b[i]));
             // The address, and the same without the colon a sentence puts after it
             // (`from 2001:db8::7: refused`).
             let found = [&s[start..i], s[start..i].strip_suffix(':').unwrap_or("")]

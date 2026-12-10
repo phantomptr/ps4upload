@@ -3818,7 +3818,10 @@ async fn changes_are_kept_in_the_audit_log() {
 async fn the_owners_switches_are_kept_in_the_audit_log_too() {
     let a = start(state(None)).await;
     let switches = [
-        ("/api/settings/experimental", &br#"{"launch_games":false}"#[..]),
+        (
+            "/api/settings/experimental",
+            &br#"{"launch_games":false}"#[..],
+        ),
         ("/api/mcp/access", &br#"{"read_only":false}"#[..]),
         ("/api/settings/minion", &br#"{"enabled":false}"#[..]),
     ];
@@ -3846,7 +3849,10 @@ async fn the_owners_switches_are_kept_in_the_audit_log_too() {
             .iter()
             .find(|e| e["path"] == path)
             .unwrap();
-        assert_eq!((&last["status"], &last["via"]), (&200.into(), &"app".into()));
+        assert_eq!(
+            (&last["status"], &last["via"]),
+            (&200.into(), &"app".into())
+        );
     }
 }
 

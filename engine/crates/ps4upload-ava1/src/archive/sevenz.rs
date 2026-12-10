@@ -632,7 +632,7 @@ mod tests {
         assert!(asks.is_power_of_two() || (asks / 3).is_power_of_two());
         let log = 63 - asks.leading_zeros();
         assert!(check_dictionaries(&archive, log + 1).is_ok());
-        let e = check_dictionaries(&archive, log - 1).err().expect("refused");
+        let e = check_dictionaries(&archive, log - 1).expect_err("refused");
         assert_eq!(fault_of(&e).map(|f| f.reason), Some(UNSUPPORTED), "{e}");
         assert!(e.to_string().contains("dictionary"), "{e}");
     }
