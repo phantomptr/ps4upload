@@ -41,7 +41,7 @@ use ava1::seq::SeqSource;
 use ava1::source::Source;
 
 /// The archive formats an upload can extract on the way.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Format {
     Zip,
     SevenZ,

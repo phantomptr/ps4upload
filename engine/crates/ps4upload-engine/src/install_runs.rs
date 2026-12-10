@@ -9,11 +9,12 @@
 //! the engine connects to its own package server at the address it gives the PS4, then asks the
 //! helper to connect to it from the PS4 (`net.reach`). A PS4 that cannot reach it (a firewall on
 //! this computer, usually) fails the install at once with the reason, before the PS4's installer
-//! is handed a link it would wait on. A helper without `net.reach` never blocks an install.
+//! is handed a link it would wait on. A computer on the PS4's network twice (a cable and Wi-Fi)
+//! has its other addresses tried first: a firewall may block only one of them. A helper without `net.reach` never blocks an install.
 
 use std::collections::VecDeque;
 use std::io::{BufRead, Write};
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -107,6 +108,52 @@ pub struct Run {
 fn runs() -> &'static Mutex<VecDeque<Arc<Mutex<Run>>>> {
     static RUNS: OnceLock<Mutex<VecDeque<Arc<Mutex<Run>>>>> = OnceLock::new();
     RUNS.get_or_init(Default::default)
+}
+
+/// The file in the data folder that keeps the installs being followed.
+const RUNNING_FILE: &str = "install-running.json";
+
+/// Writes down the installs the PS4s have in hand, for [`go_on`].
+fn save_running(data_dir: Option<&Path>) {
+    static SAVING: Mutex<()> = Mutex::new(());
+    let Some(dir) = data_dir else { return };
+    let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
+    let rows: Vec<Run> = runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|r| r.lock().unwrap_or_else(|e| e.into_inner()).clone())
+        .filter(|r| r.state == "running" && r.task.is_some())
+        .collect();
+    let bytes = serde_json::to_vec(&rows).unwrap_or_default();
+    if let Err(e) = crate::settings_store::write_atomic(&dir.join(RUNNING_FILE), &bytes) {
+        ps4upload_core::clog!(Warn, "install", "cannot keep the running installs: {e}");
+    }
+}
+
+/// Follows again the installs an earlier engine left in a PS4's hands.
+pub fn go_on(st: &AppState) {
+    let Some(dir) = &st.data_dir else { return };
+    let rows: Vec<Run> = std::fs::read(dir.join(RUNNING_FILE))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    for r in rows.into_iter().filter(|r| r.task.is_some()) {
+        ps4upload_core::clog!(Info, "install", "{}: following it again", r.id);
+        let run = Arc::new(Mutex::new(r));
+        runs()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(run.clone());
+        follow(
+            st.clone(),
+            RunHandle {
+                run,
+                data_dir: st.data_dir.clone(),
+                turn: None,
+            },
+        );
+    }
 }
 
 /// Whether an install the engine follows runs on `host` (lower case).
@@ -322,6 +369,7 @@ impl RunHandle {
     }
 
     fn keep(&self, run: &Run) {
+        save_running(self.data_dir.as_deref());
         let Some(dir) = &self.data_dir else { return };
         let file = history_file(dir, &run.addr);
         let line = match serde_json::to_string(run) {
@@ -435,15 +483,71 @@ impl Reach {
     }
 }
 
+/// This computer's other addresses on the PS4's own network (at most two): `locals` are its
+/// addresses and their networks' prefix lengths.
+pub fn other_ips(first: IpAddr, console: &str, locals: &[(Ipv4Addr, u8)]) -> Vec<IpAddr> {
+    let Ok(console) = ps4upload_ava1::client::host_of(console).parse::<Ipv4Addr>() else {
+        return Vec::new();
+    };
+    let net = |ip: Ipv4Addr, prefix: u8| {
+        u32::from(ip)
+            & u32::MAX
+                .checked_shl(32 - u32::from(prefix.min(32)))
+                .unwrap_or(0)
+    };
+    let mut out: Vec<IpAddr> = Vec::new();
+    for (ip, prefix) in locals {
+        let new = IpAddr::V4(*ip);
+        let there = !ip.is_loopback() && net(*ip, *prefix) == net(console, *prefix);
+        if there && new != first && !out.contains(&new) {
+            out.push(new);
+        }
+    }
+    out.truncate(2);
+    out
+}
+
+/// [`check_reach`] for the address the PS4 would be given, then for this computer's others on
+/// the same network when the PS4 cannot reach that one.
+pub async fn find_reach(st: &AppState, addr: &str, ip: IpAddr, port: u16) -> Reach {
+    let first = check_reach(st, addr, ip, port).await;
+    if first.passable() || crate::pad_link::pinned_ip().is_some() {
+        return first;
+    }
+    let locals: Vec<(Ipv4Addr, u8)> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(a) => Some((a.ip, a.prefixlen)),
+            if_addrs::IfAddr::V6(_) => None,
+        })
+        .collect();
+    for other in other_ips(ip, addr, &locals) {
+        let r = check_reach(st, addr, other, port).await;
+        if r.engine_ok && r.console == "ok" {
+            ps4upload_core::clog!(
+                Info,
+                "install",
+                "{addr} cannot reach {ip} but reaches {other}: using that"
+            );
+            return r;
+        }
+    }
+    // One lost packet is no reason to fail an install.
+    check_reach(st, addr, ip, port).await
+}
+
 /// The reach check (see the module comment) for a package server on `port` at `ip`.
 pub async fn check_reach(st: &AppState, addr: &str, ip: IpAddr, port: u16) -> Reach {
     let target = SocketAddr::new(ip, port);
-    let engine_ok = tokio::time::timeout(
-        Duration::from_secs(2),
-        tokio::net::TcpStream::connect(target),
-    )
-    .await
-    .is_ok_and(|r| r.is_ok());
+    // An address someone named (a container's host) is not this engine's own to try.
+    let engine_ok = crate::pad_link::pinned_ip() == Some(ip)
+        || tokio::time::timeout(
+            Duration::from_secs(2),
+            tokio::net::TcpStream::connect(target),
+        )
+        .await
+        .is_ok_and(|r| r.is_ok());
     let mut reach = Reach {
         host: ip.to_string(),
         port,
@@ -524,7 +628,7 @@ pub async fn reach_route(State(st): State<AppState>, Query(q): Query<AddrQuery>)
             )
         }
     };
-    let r = check_reach(&st, &addr, ip, port).await;
+    let r = find_reach(&st, &addr, ip, port).await;
     let mut v = serde_json::to_value(&r).unwrap_or(Value::Null);
     v["ok"] = json!(r.passable());
     Json(v).into_response()
@@ -754,6 +858,7 @@ pub fn started(st: &AppState, run: &RunHandle, answer: &Value) {
         }
         r.url = s("url").or(r.url.take());
     });
+    save_running(st.data_dir.as_deref());
     crate::messages::install_started(&run.snapshot().addr, answer);
     follow(st.clone(), run.clone());
 }
@@ -827,6 +932,23 @@ mod tests {
         append_line(&file, "{}").unwrap();
         assert!(std::fs::metadata(&file).unwrap().len() < HISTORY_MAX);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_addresses_on_the_ps4s_network_are_tried_instead() {
+        let ip = |s: &str| s.parse::<Ipv4Addr>().unwrap();
+        let locals = [
+            (ip("127.0.0.1"), 8),
+            (ip("192.168.1.10"), 24),
+            (ip("10.8.0.2"), 24),
+            (ip("192.168.1.11"), 24),
+        ];
+        let first = IpAddr::V4(ip("192.168.1.10"));
+        assert_eq!(
+            other_ips(first, "192.168.1.50:9130", &locals),
+            [IpAddr::V4(ip("192.168.1.11"))]
+        );
+        assert!(other_ips(first, "ps4.local", &locals).is_empty());
     }
 
     #[test]

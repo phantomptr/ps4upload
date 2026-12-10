@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FilePlus, Loader2, RefreshCw, Search, Share2, Sparkles } from "lucide-react";
+import { FilePlus, Loader2, RefreshCw, Search, Share2, Sparkles, Trash2 } from "lucide-react";
 import {
   addCheatFile,
   EngineError,
   gameIconUrl,
   listCheats,
   listTransfers,
+  removeCheats,
   type CheatGame,
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
+import { useConfirm } from "../components/ConfirmDialog";
 import { CheatRepoBrowser } from "../components/CheatRepoBrowser";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
@@ -320,7 +322,7 @@ function CheatsView({ addr }: { addr: string }) {
             ) : (
               <ul className="flex flex-col divide-y divide-[var(--color-border)]">
                 {shown.map((g) => (
-                  <CheatRow key={g.titleId} addr={addr} game={g} />
+                  <CheatRow key={g.titleId} addr={addr} game={g} onRemoved={() => void load()} />
                 ))}
               </ul>
             )}
@@ -346,10 +348,34 @@ function Badge({ tone, children }: { tone: "good" | "muted" | "accent"; children
   );
 }
 
-function CheatRow({ addr, game }: { addr: string; game: CheatGame }) {
+function CheatRow({ addr, game, onRemoved }: { addr: string; game: CheatGame; onRemoved: () => void }) {
   const tr = useTr();
   const badge = cheatBadge(game);
   const [sharing, setSharing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
+  const remove = async () => {
+    const ok = await confirm({
+      title: tr("cheats_remove_title"),
+      body: tr("cheats_remove_body", { name: game.name }),
+      details: game.cheats.map((c) => c.file),
+      danger: true,
+      confirmLabel: tr("remove"),
+    });
+    if (!ok) return;
+    setRemoving(true);
+    setError(null);
+    try {
+      await removeCheats(addr, game.titleId);
+      logAction(`cheats: removed ${game.titleId}'s`);
+      onRemoved();
+    } catch (e) {
+      setError(errorText(tr, e));
+    } finally {
+      setRemoving(false);
+    }
+  };
   return (
     <li className="flex flex-col gap-2 py-3">
       {sharing && (
@@ -384,7 +410,18 @@ function CheatRow({ addr, game }: { addr: string; game: CheatGame }) {
           <Share2 className="h-4 w-4" aria-hidden />
           <span className="max-sm:sr-only">{tr("share_go")}</span>
         </Button>
+        {game.cheats.length > 0 && (
+          <Button variant="ghost" onClick={() => void remove()} disabled={removing} aria-label={`${tr("remove")}: ${game.name}`} title={tr("remove")}>
+            {removing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
+          </Button>
+        )}
       </div>
+      {error && (
+        <p role="alert" className="text-sm text-[var(--color-bad)]">
+          {error}
+        </p>
+      )}
+      {dialog}
       <details className="ms-13 text-sm">
         <summary className="cursor-pointer text-[var(--color-muted)]">{tr("cheats_files")}</summary>
         <ul className="mt-1 flex flex-col gap-0.5">

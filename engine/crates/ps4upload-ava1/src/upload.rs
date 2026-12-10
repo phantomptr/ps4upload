@@ -10,13 +10,14 @@
 //!   job succeeds, so even a restarted engine does not re-read what it already hashed.
 //! - **Read-back**: when the helper says it can (`CAP_READBACK`), large files are read back from
 //!   the drive and checked before they count as written.
-//! - A lost session is retried with a backoff while the job keeps making progress; a refusal, a
-//!   cancel or an unreadable source ends it.
+//! - A lost session is retried with a backoff while the job keeps making progress, and for
+//!   [`AWAY_LIMIT`] without any (a router starting again, a PS4 whose helper is sent again); a
+//!   refusal, a cancel or an unreadable source ends it.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ava1::manifest::{self, Manifest};
 use ava1::send::{send_job, Progress, SendError, SendOptions};
@@ -28,8 +29,14 @@ use crate::archive::{fault_of, Format, OpenOptions};
 use crate::client::{classify, Client};
 use crate::gen;
 
-/// Sessions lost in a row (with no durable progress between them) before the upload gives up.
+/// Tries at a PS4 that never answered this upload before it gives up.
 pub const MAX_LOST: u32 = 6;
+/// How long an upload that was connected once waits for its PS4 to answer again, with nothing
+/// landing on its drive meanwhile.
+pub const AWAY_LIMIT: Duration = Duration::from_secs(600);
+/// The most one try counts towards [`AWAY_LIMIT`]: a computer that slept for hours during it did
+/// not wait for the PS4 that long.
+const TRY_COUNTS: Duration = Duration::from_secs(30);
 /// "Busy" answers to the job's open in a row before it gives up.
 pub const MAX_BUSY: u32 = 8;
 
@@ -142,11 +149,49 @@ pub struct Tuning {
     pub bandwidth_cap: Option<u64>,
     /// The first wait after a lost session (doubles up to 4 s); default 250 ms.
     pub backoff: Option<Duration>,
+    /// How long a PS4 that stopped answering is waited for; default [`AWAY_LIMIT`].
+    pub away_limit: Option<Duration>,
 }
 
 /// `dir` + `/` + `name`, one slash between.
 pub fn join_remote(dir: &str, name: &str) -> String {
     format!("{}/{}", dir.trim_end_matches('/'), name)
+}
+
+/// Why an upload of names a network share made up was refused ([`names_made_up`]).
+pub const NAMES_MADE_UP: &str = "source_names_made_up";
+
+/// Whether `name` is one a Windows file share made up. Such a server shows a file whose real name
+/// Windows cannot hold (a `:`, `?`, `*`, a dot or space at its end) under an 8.3 name with a hash
+/// in it: `colon:name.txt` lists as `C69YSY~1.TXT`. The real name cannot be read back from it.
+fn looks_made_up(name: &str) -> bool {
+    let ok = |c: u8| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_';
+    let (base, ext) = name.split_once('.').unwrap_or((name, ""));
+    let b = base.as_bytes();
+    b.len() == 8
+        && b[..6].iter().all(|&c| ok(c))
+        && b[6] == b'~'
+        && ok(b[7])
+        && ext.len() <= 3
+        && ext.bytes().all(ok)
+        && !(name.contains('.') && ext.is_empty())
+}
+
+/// What to say when some of `paths` (what `folder` holds) have names a network share made up;
+/// None when none has. A share mounted by this computer looks like its own disk, so every folder
+/// is asked. Sent like this, a game gets files under the wrong names and does not start.
+pub fn names_made_up<'a>(paths: impl Iterator<Item = &'a str>, folder: &str) -> Option<String> {
+    // A path's own name: each folder above it is a path of its own.
+    let names = paths.map(|p| p.rsplit('/').next().unwrap_or(p));
+    let mut made_up = names.filter(|n| looks_made_up(n));
+    let first = made_up.next()?;
+    Some(format!(
+        "{} file name(s) in {folder} were made up by a network share (for example \"{first}\"): \
+         their real names hold characters Windows file sharing cannot, such as : ? * or a dot at \
+         the end. Sent like this the game would get wrong file names. Add the server over SFTP or \
+         FTP, or copy the game to this computer another way first",
+        made_up.count() + 1
+    ))
 }
 
 /// What a local file or folder becomes: its manifest, the folder it is read from, the job root
@@ -163,6 +208,10 @@ pub fn plan(src: &Path, dest_dir: &str) -> Result<(Manifest, PathBuf, String, u3
         let source = LocalSource::new(src.to_path_buf());
         let m = manifest::walk(&source, &|_: &str| false)
             .map_err(|e| fail("source", format!("cannot list {}: {e}", src.display())))?;
+        let paths = m.entries.iter().map(|e| e.path.as_str());
+        if let Some(why) = names_made_up(paths, &src.display().to_string()) {
+            return Err(fail(NAMES_MADE_UP, why));
+        }
         Ok((m, src.to_path_buf(), root, 0))
     } else {
         let parent = src
@@ -201,6 +250,42 @@ pub async fn upload(
         seq: None,
         root,
         flags,
+    };
+    send(client, console, job_id, job, progress, cancel, tuning).await
+}
+
+/// [`upload`] of what `source` reads, wherever that is: `(name, true)` is a folder called `name`
+/// whose root `source` is, `(name, false)` the file `name` in it.
+#[allow(clippy::too_many_arguments)]
+pub async fn upload_from(
+    client: &Client,
+    console: &str,
+    job_id: [u8; 16],
+    source: Arc<dyn Source>,
+    (name, is_dir): (&str, bool),
+    dest_dir: &str,
+    progress: Arc<Progress>,
+    cancel: Arc<AtomicBool>,
+    tuning: &Tuning,
+) -> Result<Uploaded, UploadError> {
+    let (from, file) = (source.clone(), name.to_string());
+    let listed = tokio::task::spawn_blocking(move || {
+        if is_dir {
+            manifest::walk(&*from, &|_: &str| false)
+        } else {
+            manifest::single(&*from, &file)
+        }
+    });
+    let m = listed
+        .await
+        .map_err(|e| fail("source", format!("listing {name} stopped: {e}")))?
+        .map_err(|e| fail("source", format!("cannot read {name}: {e}")))?;
+    let job = Job {
+        manifest: Arc::new(m),
+        source,
+        seq: None,
+        root: join_remote(dest_dir, name),
+        flags: if is_dir { 0 } else { gen::JF_SINGLE_FILE },
     };
     send(client, console, job_id, job, progress, cancel, tuning).await
 }
@@ -314,25 +399,40 @@ pub(crate) async fn send(
     let first_wait = tuning.backoff.unwrap_or(Duration::from_millis(250));
     let mut wait = first_wait;
     let (mut lost, mut busy) = (0u32, 0u32);
+    let away_limit = tuning.away_limit.unwrap_or(AWAY_LIMIT);
+    // A session was open once: from then on a PS4 that does not answer is waited for.
+    let mut connected = false;
+    let mut away = Duration::ZERO;
     let mut durable_seen = progress.bytes_durable.load(Ordering::Relaxed);
     loop {
         if cancel.load(Ordering::Relaxed) {
             return Err(fail("cancelled", "cancelled"));
         }
+        let tried = Instant::now();
         let session = match client.session(console).await {
             Ok(s) => s,
             Err(e) => {
                 let f = classify(&e);
-                // Only a network hiccup is worth waiting out; anything else is for the person.
-                if f.reason != crate::client::UNREACHABLE || lost >= MAX_LOST {
+                // Only a PS4 that does not answer is worth waiting for; anything else is for the
+                // person. One whose helper is gone may get it again, once it was there at all.
+                let gone = f.reason == crate::client::UNREACHABLE
+                    || (connected && f.reason == crate::client::HELPER_NOT_RUNNING);
+                let give_up = if connected {
+                    away >= away_limit
+                } else {
+                    lost >= MAX_LOST
+                };
+                if !gone || give_up {
                     return Err(fail(f.reason, f.message));
                 }
                 lost += 1;
                 tokio::time::sleep(wait).await;
                 wait = (wait * 2).min(Duration::from_secs(4));
+                away += tried.elapsed().min(TRY_COUNTS);
                 continue;
             }
         };
+        connected = true;
         let readback = session.peer_caps() & gen::CAP_READBACK != 0;
         let mut opts = SendOptions::upload(&root);
         opts.flags = if readback {
@@ -367,10 +467,12 @@ pub(crate) async fn send(
                 client.forget(console).await;
                 let durable = progress.bytes_durable.load(Ordering::Relaxed);
                 if durable > durable_seen {
-                    (durable_seen, lost, wait) = (durable, 0, first_wait);
+                    // It was working: the PS4's "busy" while it settles what the dropped session
+                    // sent is a new wait too.
+                    (durable_seen, busy, wait) = (durable, 0, first_wait);
+                    away = Duration::ZERO;
                 }
-                lost += 1;
-                if lost > MAX_LOST {
+                if away >= away_limit {
                     return Err(fail(
                         crate::client::UNREACHABLE,
                         format!("the PS4 stopped answering ({why}); retry to go on from where it stopped"),
@@ -384,6 +486,7 @@ pub(crate) async fn send(
                 );
                 tokio::time::sleep(wait).await;
                 wait = (wait * 2).min(Duration::from_secs(4));
+                away += tried.elapsed().min(TRY_COUNTS);
             }
             Err(SendError::Refused { status, message }) if status == gen::ERR_BUSY => {
                 busy += 1;
@@ -491,6 +594,35 @@ mod tests {
     }
 
     #[test]
+    fn names_a_share_made_up_are_found_and_a_games_own_are_not() {
+        for made_up in ["C69YSY~1.TXT", "TYCOL1~X", "_PTVME~B.TXT", "LPM47I~9"] {
+            assert!(looks_made_up(made_up), "{made_up}");
+        }
+        for real in [
+            "eboot.bin",
+            "param.sfo",
+            "a very long file name.bin",
+            "ABCDEFG~1.TXT",
+            "abcdef~1.txt",
+            "ABCDEF~1.",
+            "ABCDEF~1.TEXT",
+            "ABCDEF_1.TXT",
+        ] {
+            assert!(!looks_made_up(real), "{real}");
+        }
+        let d = std::env::temp_dir().join(format!("ps4u-madeup-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("S0YQZ1~A")).unwrap();
+        std::fs::write(d.join("eboot.bin"), b"x").unwrap();
+        std::fs::write(d.join("S0YQZ1~A/C69YSY~1.TXT"), b"x").unwrap();
+        let e = plan(&d, "/data").unwrap_err();
+        assert_eq!(e.reason, NAMES_MADE_UP);
+        assert!(e.message.starts_with("2 file name(s)"), "{}", e.message);
+        std::fs::remove_dir_all(d.join("S0YQZ1~A")).unwrap();
+        assert!(plan(&d, "/data").is_ok());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn remote_joins() {
         assert_eq!(join_remote("/data/", "a.bin"), "/data/a.bin");
         assert_eq!(join_remote("/data", "a.bin"), "/data/a.bin");
@@ -542,6 +674,95 @@ mod tests {
             Some(&b"one"[..])
         );
         assert_eq!(node.file("/data/Game/sub/two.bin"), Some(data(400_000)));
+    }
+
+    /// Passes connections on `at` to `to` until it is aborted, which cuts them all.
+    async fn link(at: u16, to: u16) -> (u16, tokio::task::JoinHandle<()>) {
+        let l = loop {
+            match tokio::net::TcpListener::bind(("127.0.0.1", at)).await {
+                Ok(l) => break l,
+                Err(_) => tokio::time::sleep(Duration::from_millis(20)).await,
+            }
+        };
+        let port = l.local_addr().unwrap().port();
+        let task = tokio::spawn(async move {
+            let mut open = tokio::task::JoinSet::new();
+            while let Ok((mut a, _)) = l.accept().await {
+                open.spawn(async move {
+                    if let Ok(mut b) = tokio::net::TcpStream::connect(("127.0.0.1", to)).await {
+                        let _ = tokio::io::copy_bidirectional(&mut a, &mut b).await;
+                    }
+                });
+            }
+        });
+        (port, task)
+    }
+
+    /// Cuts the link of a running upload and keeps it down for `down` (nothing listens there).
+    async fn upload_over_an_outage(
+        down: Duration,
+        away_limit: Option<Duration>,
+    ) -> (Result<Uploaded, UploadError>, TestNode, Vec<u8>) {
+        let node = TestNode::start().await;
+        let body = data(6 << 20);
+        let local = node.local_file("big.bin", &body);
+        let (port, up) = link(0, node.port()).await;
+        let client = node.client_through(port);
+        let progress: Arc<Progress> = Arc::default();
+        let p = progress.clone();
+        let cut = tokio::spawn(async move {
+            while p.bytes_sent.load(Ordering::Relaxed) == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            up.abort();
+            tokio::time::sleep(down).await;
+        });
+        let to = node.port();
+        let back = tokio::spawn(async move {
+            cut.await.unwrap();
+            link(port, to).await
+        });
+        let r = upload(
+            &client,
+            &node.console(),
+            [9; 16],
+            &local,
+            "/data",
+            progress,
+            Arc::default(),
+            &Tuning {
+                bandwidth_cap: Some(4 << 20),
+                backoff: Some(Duration::from_millis(5)),
+                away_limit,
+            },
+        )
+        .await;
+        back.await.unwrap().1.abort();
+        (r, node, body)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_upload_waits_for_a_ps4_that_comes_back() {
+        // Nothing listens for far longer than six quick tries last: the helper was sent again.
+        let (r, node, body) = upload_over_an_outage(Duration::from_millis(1500), None).await;
+        assert_eq!(r.unwrap().bytes, body.len() as u64);
+        assert_eq!(node.file("/data/big.bin"), Some(body));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_upload_gives_up_on_a_ps4_that_stays_away() {
+        let (r, node, _) =
+            upload_over_an_outage(Duration::from_secs(2), Some(Duration::from_millis(200))).await;
+        let reason = r.unwrap_err().reason;
+        assert!(
+            [
+                crate::client::HELPER_NOT_RUNNING,
+                crate::client::UNREACHABLE
+            ]
+            .contains(&reason),
+            "{reason}"
+        );
+        assert_eq!(node.file("/data/big.bin"), None);
     }
 
     #[tokio::test(flavor = "multi_thread")]

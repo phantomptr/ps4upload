@@ -24,6 +24,7 @@ pub mod rename;
 pub mod sftp_fs;
 pub mod smb_fs;
 pub mod store;
+pub mod stream;
 pub mod webdav_fs;
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! GoldHEN cheats and patches: `cheats_list`, `cheats_add`.
+//! GoldHEN cheats and patches: `cheats_list`, `cheats_add`, `cheats_remove`.
 
 use serde_json::json;
 
@@ -34,6 +34,22 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["console", "src"],
             ),
             run: route!(method: "POST", path: "/api/ps4/cheats/add", done: "Cheat file queued: transfers_wait follows it."),
+        },
+        ToolDef {
+            name: "cheats_remove",
+            title: "Remove a game's cheats",
+            description: "Deletes a game's cheat files from a PS4, or only the one named. A patch \
+                          (.xml) goes only when named. Confirm with the user first.",
+            kind: Kind::Destructive { idempotent: true },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "title_id": text("The game's title id, like CUSA12345."),
+                    "file": text("Only this file, as cheats_list names it."),
+                }),
+                &["console", "title_id"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/cheats/remove", done: "Removed."),
         },
     ]
 }

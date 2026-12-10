@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArchiveRestore, Loader2 } from "lucide-react";
-import { listSaveBackups, type SaveVersion } from "../api/engine";
+import { fetchServerSave, listSaveBackups, listServerSaves, type SaveVersion, type ServerSaveVersion } from "../api/engine";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { ErrorCard } from "./ErrorCard";
@@ -27,6 +27,17 @@ export function VersionsDialog({
   const lang = useLangStore((s) => s.lang);
   const [list, setList] = useState<SaveVersion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [onServer, setOnServer] = useState<ServerSaveVersion[]>([]);
+  const [serverError, setServerError] = useState<string | null>(null);
+  // The server's backup being copied here.
+  const [fetching, setFetching] = useState<string | null>(null);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
   // Retry: asks the list again.
   const [again, setAgain] = useState(0);
 
@@ -39,12 +50,38 @@ export function VersionsDialog({
       .catch((e) => {
         if (!gone) setError(errorText(tr, e));
       });
+    // A server that is off never holds up the ones here.
+    listServerSaves(titleId)
+      .then((r) => {
+        if (!gone) setOnServer(r);
+      })
+      .catch((e) => {
+        if (!gone) setServerError(errorText(tr, e));
+      });
     return () => {
       gone = true;
     };
   }, [titleId, tr, again]);
 
-  const when = (v: SaveVersion) => {
+  // Only what is not here as well: a copy here is named as on the server.
+  const names = new Set((list ?? []).map((v) => v.folder.split(/[\\/]/).pop()));
+  const elsewhere = list ? onServer.filter((v) => !names.has(v.version) && !names.has(`${v.version}-from-server`)) : [];
+
+  const restoreFromServer = async (v: ServerSaveVersion) => {
+    setFetching(`${v.console}/${v.version}`);
+    setServerError(null);
+    try {
+      const folder = await fetchServerSave(titleId, v);
+      // Closed meanwhile: the copy stays in the list, and nothing is asked.
+      if (!closed.current) onRestore(folder);
+    } catch (e) {
+      setServerError(errorText(tr, e));
+    } finally {
+      setFetching(null);
+    }
+  };
+
+  const when = (v: { created: string }) => {
     const d = stampToDate(v.created);
     if (!d) return v.created;
     return formatDate(d, "datetime", lang);
@@ -97,6 +134,43 @@ export function VersionsDialog({
               </li>
             ))}
           </ul>
+        )}
+        {(elsewhere.length > 0 || serverError) && (
+          <section className="flex flex-col gap-2" data-testid="versions-server">
+            <h3 className="font-semibold">{tr("versions_server_title")}</h3>
+            {elsewhere.length > 0 && <p className="text-xs text-[var(--color-muted)]">{tr("versions_server_hint")}</p>}
+            {serverError && (
+              <p role="alert" className="text-xs text-[var(--color-bad)]">
+                {serverError}
+              </p>
+            )}
+            <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+              {elsewhere.map((v) => {
+                const key = `${v.console}/${v.version}`;
+                return (
+                  <li
+                    key={key}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">{when(v)}</p>
+                      <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+                        {v.console}
+                      </p>
+                    </div>
+                    <Button onClick={() => void restoreFromServer(v)} disabled={fetching !== null}>
+                      {fetching === key ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : (
+                        <ArchiveRestore className="h-4 w-4" aria-hidden />
+                      )}
+                      {tr("versions_restore")}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         )}
         <div className="flex justify-end">
           <Button onClick={onClose}>{tr("close")}</Button>

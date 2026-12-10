@@ -41,6 +41,8 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sig
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 # The bug report's zip: the same version and features as ps5upload's engine.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# The checksums of a folder downloaded as a zip (folder_zip.rs). Already in the tree through zip.
+crc32fast = "1.5"
 # The Downloads folder for bug reports: the lookup the desktop app's own downloads use.
 dirs = "7"
 # The PS4's games list: its app.db and addcont.db are copied over and read here (bundled SQLite).

@@ -691,9 +691,9 @@ function Browser({
   const send = async (remote: string) => {
     if (!addr) return;
     setSending(null);
-    onNotice({ tone: "good", text: tr("sources_send_started", { name: remoteName(remote) }) });
     try {
       await sendFromSource(addr, remote, dest.trim() || "/data/pkg");
+      onNotice({ tone: "good", text: tr("sources_send_started", { name: remoteName(remote) }) });
     } catch (e) {
       onNotice({ tone: "bad", text: errorText(tr, e) });
     }

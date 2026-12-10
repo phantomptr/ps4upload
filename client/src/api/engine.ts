@@ -1742,7 +1742,7 @@ export interface CheatGame {
 }
 
 export interface CheatsList {
-  /** false: GoldHEN's folder is not on this PS4. */
+  /** false: neither GoldHEN's folder nor nexHEN's is on this PS4. */
   goldhen: boolean;
   games: CheatGame[];
 }
@@ -1780,7 +1780,17 @@ export async function listCheats(
       patch: o.patch === true,
     });
   }
-  return { goldhen: json.goldhen !== false, games };
+  return { goldhen: json.goldhen !== false || json.nexhen === true, games };
+}
+
+/** Deletes a game's cheat files from the PS4 (its patch stays). */
+export async function removeCheats(addr: string, titleId: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/cheats/remove", {
+    method: "POST",
+    json: { addr, title_id: titleId },
+    timeoutMs: 120000,
+    ...opts,
+  });
 }
 
 export interface CheatAdded {
@@ -2782,54 +2792,6 @@ export async function browseSource(path: string, cursor?: string, opts?: Request
   return { entries, nextCursor: str(json, "next_cursor") ?? "" };
 }
 
-export type FetchState = "running" | "done" | "failed" | "cancelled";
-
-/** A copy from a source to this computer (the first half of sending it to the PS4). */
-export interface SourceFetch {
-  id: string;
-  src: string;
-  localPath: string;
-  state: FetchState;
-  bytesDone: number;
-  bytesTotal: number;
-  filesDone: number;
-  filesTotal: number;
-  error: string;
-}
-
-function parseFetch(v: unknown): SourceFetch {
-  const o = obj(v);
-  const states: FetchState[] = ["running", "done", "failed", "cancelled"];
-  return {
-    id: str(o, "id") ?? "",
-    src: str(o, "src") ?? "",
-    localPath: str(o, "local_path") ?? "",
-    state: states.find((s) => s === o.state) ?? "running",
-    bytesDone: num(o.bytes_done),
-    bytesTotal: num(o.bytes_total),
-    filesDone: num(o.files_done),
-    filesTotal: num(o.files_total),
-    error: str(o, "error") ?? "",
-  };
-}
-
-/** Starts copying a file or folder from a source to one of the engine's folders. */
-export async function startSourceFetch(path: string, opts?: RequestOptions): Promise<SourceFetch> {
-  const f = parseFetch(
-    await request("/api/sources/fetch", { method: "POST", json: { path }, timeoutMs: 120000, ...opts }),
-  );
-  if (!f.id) throw new EngineError("bad_response", "/api/sources/fetch: no id");
-  return f;
-}
-
-export async function sourceFetchStatus(id: string, opts?: RequestOptions): Promise<SourceFetch> {
-  return parseFetch(await request(`/api/sources/fetch/${q(id)}`, { quiet: true, ...opts }));
-}
-
-export async function cancelSourceFetch(id: string, opts?: RequestOptions): Promise<void> {
-  await request(`/api/sources/fetch/${q(id)}/cancel`, { method: "POST", ...opts });
-}
-
 // ─── Cheat repositories: GoldHEN cheat files from the community repositories ─────────────────────
 
 export interface CheatRepo {
@@ -3175,12 +3137,17 @@ export async function sendTransferNow(id: string, opts?: RequestOptions): Promis
 export interface TransferSettings {
   /** MB/s for each upload; null for no limit. */
   bandwidthCapMbps: number | null;
+  /** A PS4 in rest mode is woken when an upload waits for it. */
+  wakeForUploads: boolean;
 }
 
 function parseTransferSettings(v: unknown): TransferSettings {
   const o = obj(v);
   const n = o.bandwidth_cap_mbps;
-  return { bandwidthCapMbps: typeof n === "number" && n > 0 ? n : null };
+  return {
+    bandwidthCapMbps: typeof n === "number" && n > 0 ? n : null,
+    wakeForUploads: o.wake_for_uploads !== false,
+  };
 }
 
 export async function getTransferSettings(opts?: RequestOptions): Promise<TransferSettings> {
@@ -3198,6 +3165,13 @@ export async function setTransferSettings(
       json: { bandwidth_cap_mbps: bandwidthCapMbps ?? 0 },
       ...opts,
     }),
+  );
+}
+
+/** Wake a PS4 in rest mode when an upload waits for it, or not. */
+export async function setWakeForUploads(on: boolean, opts?: RequestOptions): Promise<TransferSettings> {
+  return parseTransferSettings(
+    await request("/api/transfers/settings", { method: "POST", json: { wake_for_uploads: on }, ...opts }),
   );
 }
 
@@ -3478,6 +3452,39 @@ export async function testSaveServer(server: SaveServer, opts?: RequestOptions):
 /** A pass for this PS4 now: its changed saves are backed up. */
 export async function runAutoBackup(addr: string, opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/saves/auto/run", { method: "POST", json: { addr }, ...opts });
+}
+
+/** A save backup on the server that automatic backups also go to. */
+export interface ServerSaveVersion {
+  /** The PS4's folder there (its address then). */
+  console: string;
+  version: string;
+  /** `20261208-093000`, UTC. */
+  created: string;
+}
+
+/** One game's backups on the server, newest first; none when no server is chosen. */
+export async function listServerSaves(titleId: string, opts?: RequestOptions): Promise<ServerSaveVersion[]> {
+  const json = obj(await request(`/api/ps4/saves/server?title_id=${q(titleId)}`, { timeoutMs: 60000, quiet: true, ...opts }));
+  return (Array.isArray(json.backups) ? json.backups : []).map((b) => {
+    const o = obj(b);
+    return { console: str(o, "console") ?? "", version: str(o, "version") ?? "", created: str(o, "created") ?? "" };
+  });
+}
+
+/** Copies one of them to the engine's computer; resolves with its folder there. */
+export async function fetchServerSave(titleId: string, v: ServerSaveVersion, opts?: RequestOptions): Promise<string> {
+  const json = obj(
+    await request("/api/ps4/saves/server/fetch", {
+      method: "POST",
+      json: { title_id: titleId, console: v.console, version: v.version },
+      timeoutMs: 30 * 60000,
+      ...opts,
+    }),
+  );
+  const folder = str(json, "folder");
+  if (!folder) throw new EngineError("bad_response", "/api/ps4/saves/server/fetch: no folder");
+  return folder;
 }
 
 export interface SaveVersion {

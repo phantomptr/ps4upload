@@ -105,6 +105,7 @@ async fn a_name_that_appears_while_a_copy_waits_is_not_replaced() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st.clone()).await;
     node.put("/data/big.bin", data(8 << 20));
@@ -140,6 +141,7 @@ async fn a_cancelled_copy_goes_on_with_retry() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     let big = data(12 << 20);
@@ -281,6 +283,7 @@ async fn a_name_that_appears_while_a_copy_is_stopped_is_not_replaced() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     node.put("/data/big.bin", data(12 << 20));

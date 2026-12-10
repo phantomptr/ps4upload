@@ -15,6 +15,7 @@ import "./state/restAfterJobs";
 // A system notification when a job ends while the app is in the background.
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
+import { startConsolesShare } from "./state/consolesShare";
 import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
@@ -23,6 +24,8 @@ import { installAccidentalReloadGuard } from "./lib/preventAccidentalReload";
 import { installSystemBack } from "./lib/systemBack";
 import "./index.css";
 
+// The saved PS4s are the same in every app and browser of this engine.
+startConsolesShare();
 // The bell's notifications: jobs that ended, a newer version, a helper that does not match.
 startNotificationFeeds();
 // The install list is the engine's queue: read it while the app runs.

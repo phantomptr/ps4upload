@@ -49,6 +49,8 @@ interface ConsolesState extends Stored {
   move: (from: number, to: number) => void;
   /** The saved PS4 at `from` answers at `to` now: same name and place, the new address, picked. */
   readdress: (from: string, to: string) => void;
+  /** The list as the engine has it (state/consolesShare.ts); the selection stays if it can. */
+  replaceAll: (consoles: SavedConsole[]) => void;
 }
 
 export const useConsolesStore = create<ConsolesState>((set, get) => ({
@@ -95,5 +97,11 @@ export const useConsolesStore = create<ConsolesState>((set, get) => ({
     const next = { consoles, selected: to };
     save(next);
     set(next);
+  },
+  replaceAll: (consoles) => {
+    const was = get().selected;
+    const selected = consoles.some((c) => c.addr === was) ? was : (consoles[0]?.addr ?? null);
+    save({ consoles, selected });
+    set({ consoles, selected });
   },
 }));

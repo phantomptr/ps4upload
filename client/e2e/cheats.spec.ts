@@ -126,3 +126,40 @@ test("a list that could not be read is shown in plain words and retried", async 
   await expect(page.getByText("Games with cheats or patches: 2")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a game's cheats are removed once the question is answered, and its patch stays", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let removed: unknown = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/cheats") return removed ? { body: { goldhen: true, games: CHEATS.body.games.slice(1) } } : CHEATS;
+    if (path === "/api/ps4/cheats/remove") {
+      removed = bodyOf(req);
+      return { body: { ok: true, removed: [] } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/cheats", "Cheats");
+  // Nothing to remove for a game with only a patch.
+  await expect(page.getByRole("button", { name: "Remove: Game Two" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove: Game One" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText("CUSA07211_01.00.json")).toBeVisible();
+  expect(removed).toBeNull();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("Game One", { exact: true })).toHaveCount(0);
+  expect(removed).toMatchObject({ title_id: "CUSA07211" });
+  expect(errors).toEqual([]);
+});
+
+test("a PS4 with only nexHEN is not told that GoldHEN's folder is missing", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/cheats" ? { body: { goldhen: false, nexhen: true, games: [] } } : undefined,
+  );
+  await openScreen(page, "/cheats", "Cheats");
+  await expect(page.getByText("None of your installed games has a cheat or patch file yet.")).toBeVisible();
+  await expect(page.getByText("GoldHEN's folder was not found on this PS4.")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

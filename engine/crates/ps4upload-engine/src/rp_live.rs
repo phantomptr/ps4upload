@@ -683,6 +683,12 @@ fn info_of(s: &Session) -> SessionInfo {
     }
 }
 
+/// Whether anything reads session `id`'s feed now (a player on live.ts, Go live).
+pub(crate) fn has_readers(id: u64) -> bool {
+    let g = FEEDS.lock().unwrap_or_else(|e| e.into_inner());
+    g.iter().any(|(s, f)| *s == id && f.readers() > 0)
+}
+
 /// The running session's video, if one runs.
 pub(crate) fn session_info() -> Option<SessionInfo> {
     session_for(None).map(|s| info_of(&s))

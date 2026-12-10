@@ -81,12 +81,23 @@ const keep = {
   onKeyUp: (e: { stopPropagation(): void }) => e.stopPropagation(),
 };
 
+/** How long the stream may go on when no window shows it. */
+export const KEEP_ALIVE_CHOICES = [
+  { seconds: 60, key: "rp_keep_1m" },
+  { seconds: 300, key: "rp_keep_5m" },
+  { seconds: 600, key: "rp_keep_10m" },
+];
+export const KEEP_ALIVE_DEFAULT_S = 300;
+
 /** What the drawer shows and changes. Everything is kept on this computer by its owner. */
 export interface PlaySettingsValues {
   quality: string;
   onQuality: (id: string) => void;
   micWanted: boolean;
   onMicWanted: (on: boolean) => void;
+  /** Seconds the stream goes on when no window shows it. */
+  keepAlive: number;
+  onKeepAlive: (s: number) => void;
   volume: number;
   onVolume: (v: number) => void;
   look: PictureSettings;
@@ -485,6 +496,24 @@ function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues })
         </label>
         {running && <Hint>{tr("rp_set_applies_next")}</Hint>}
         <Hint>{tr("rp_quality_note")}</Hint>
+      </Section>
+      <Section>
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          <span>{tr("rp_keep_alive")}</span>
+          <select
+            className={selectClass}
+            value={v.keepAlive}
+            onChange={(e) => v.onKeepAlive(Number(e.target.value))}
+            data-testid="rp-keep-alive"
+          >
+            {KEEP_ALIVE_CHOICES.map((c) => (
+              <option key={c.seconds} value={c.seconds}>
+                {tr(c.key)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {running && <Hint>{tr("rp_set_applies_next")}</Hint>}
       </Section>
       <section className="flex flex-col gap-3" data-testid="rp-picture-panel">
         <div className="flex flex-col gap-1.5">

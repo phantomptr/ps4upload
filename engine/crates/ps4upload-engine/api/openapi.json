@@ -1188,6 +1188,26 @@
         },
         "type": "object"
       },
+      "Doc": {
+        "properties": {
+          "consoles": {
+            "items": {
+              "$ref": "#/components/schemas/SavedConsole"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "description": "0: never saved.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rev",
+          "consoles"
+        ],
+        "type": "object"
+      },
       "EjectBody": {
         "properties": {
           "addr": {
@@ -1292,7 +1312,7 @@
             "type": "integer"
           },
           "kind": {
-            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`, `install_cancel`, `eject`.",
+            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`, `install_cancel`, `eject`, `delete`.",
             "type": "string"
           },
           "label": {
@@ -1478,25 +1498,6 @@
             ]
           }
         },
-        "type": "object"
-      },
-      "FetchBody": {
-        "properties": {
-          "dest_dir": {
-            "description": "A folder on this computer; left out, one of the engine's own.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "description": "The file or folder on a saved source (`remote://<id>/<path>`).",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ],
         "type": "object"
       },
       "Finding": {
@@ -2916,6 +2917,26 @@
         ],
         "type": "string"
       },
+      "PutBody": {
+        "properties": {
+          "base_rev": {
+            "description": "The revision this list was made from.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "consoles": {
+            "items": {
+              "$ref": "#/components/schemas/SavedConsole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_rev",
+          "consoles"
+        ],
+        "type": "object"
+      },
       "RangeReq": {
         "properties": {
           "count": {
@@ -3140,28 +3161,6 @@
               "integer",
               "null"
             ]
-          }
-        },
-        "type": "object"
-      },
-      "RemoveBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "confirm_friends": {
-            "type": "boolean"
-          },
-          "delete_data": {
-            "description": "Also delete the app's settings on the PS4.",
-            "type": "boolean"
           }
         },
         "type": "object"
@@ -3687,6 +3686,25 @@
           "name",
           "size",
           "complete"
+        ],
+        "type": "object"
+      },
+      "SavedConsole": {
+        "description": "A saved PS4.",
+        "properties": {
+          "addr": {
+            "description": "Its address.",
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "addr"
         ],
         "type": "object"
       },
@@ -5244,6 +5262,34 @@
         },
         "type": "object"
       },
+      "engine.cheats.RemoveBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "file": {
+            "description": "Only this file; left out, every cheat file of the game.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.collection.Settings": {
         "description": "What the Collection keeps between runs.",
         "properties": {
@@ -5749,6 +5795,28 @@
         },
         "type": "object"
       },
+      "engine.play_app_install.RemoveBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "confirm_friends": {
+            "type": "boolean"
+          },
+          "delete_data": {
+            "description": "Also delete the app's settings on the PS4.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "engine.queue.AddBody": {
         "properties": {
           "addr": {
@@ -5889,7 +5957,7 @@
             "type": "boolean"
           },
           "keep_alive_s": {
-            "description": "With no page attached, end the session this long after the last call (at most 600 s).",
+            "description": "With no page attached, end the session this long after the last call (at most 600 s; left\nout, 300).",
             "minimum": 0,
             "type": [
               "integer",
@@ -6021,6 +6089,30 @@
         },
         "type": "object"
       },
+      "engine.saves_server.FetchBody": {
+        "properties": {
+          "console": {
+            "description": "The PS4's folder and the backup's own, as the list gives them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.saves_usb.CopyBody": {
         "properties": {
           "addr": {
@@ -6064,12 +6156,34 @@
         },
         "type": "object"
       },
+      "engine.sources.fetch.FetchBody": {
+        "properties": {
+          "dest_dir": {
+            "description": "A folder on this computer; left out, one of the engine's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "The file or folder on a saved source (`remote://<id>/<path>`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
       "engine.transfer_controls.SettingsBody": {
         "properties": {
           "bandwidth_cap_mbps": {
             "description": "MB/s; null or 0 for no limit.",
+            "x-rust-type": "Option<Option<f64>>"
+          },
+          "wake_for_uploads": {
             "type": [
-              "number",
+              "boolean",
               "null"
             ]
           }
@@ -6085,10 +6199,15 @@
               "number",
               "null"
             ]
+          },
+          "wake_for_uploads": {
+            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`).",
+            "type": "boolean"
           }
         },
         "required": [
-          "bandwidth_cap_mbps"
+          "bandwidth_cap_mbps",
+          "wake_for_uploads"
         ],
         "type": "object"
       },
@@ -7015,6 +7134,110 @@
           }
         },
         "summary": "Find the PS4s on the local network, and which of them run the helper",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/consoles/shared": {
+      "get": {
+        "description": "`GET /api/consoles/shared` → `{rev, consoles:[{addr, name?}]}`; `rev` 0 when never saved.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Doc"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The saved PS4s every app and browser of this engine shows",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/consoles/shared {base_rev, consoles}` → `{rev}`. Someone else saved since\n`base_rev`: 409 `changed`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "rev": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save the list of PS4s",
         "tags": [
           "consoles"
         ],
@@ -13228,7 +13451,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RemoveBody"
+                "$ref": "#/components/schemas/engine.play_app_install.RemoveBody"
               }
             }
           },
@@ -14459,6 +14682,76 @@
           }
         },
         "summary": "Download a repository's cheat file and add it to the PS4 (as cheats/add)",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/cheats/remove": {
+      "post": {
+        "description": "`POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a\ngame's cheat files (each place they are in), or only `file`. A patch goes only when named.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.cheats.RemoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "removed": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete a game's cheat files from the PS4",
         "tags": [
           "cheats"
         ],
@@ -23218,6 +23511,168 @@
         }
       }
     },
+    "/api/ps4/saves/server": {
+      "get": {
+        "description": "`GET /api/ps4/saves/server?title_id=` → `{configured, backups:[{console, title_id, version,\ncreated}]}`: one game's save backups on the server automatic backups also go to, newest\nfirst. `configured` is false when no server is chosen.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "title_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "backups": {
+                          "type": "array"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "backups": {},
+                        "configured": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One game's save backups on the server, newest first",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/server/fetch": {
+      "post": {
+        "description": "`POST /api/ps4/saves/server/fetch {title_id, console, version}` → `{ok, folder, files, bytes}`:\ncopies one backup from the server into the backup folder here, for `saves/restore`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.saves_server.FetchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "files": {},
+                    "folder": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copy a save backup from the server to this computer",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [],
+            "in": "body",
+            "name": "console",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/saves/usb": {
       "get": {
         "description": "`GET /api/ps4/saves/usb?addr=`",
@@ -27121,7 +27576,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FetchBody"
+                "$ref": "#/components/schemas/engine.sources.fetch.FetchBody"
               }
             }
           },
@@ -28205,7 +28660,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.",
+        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -28244,9 +28699,17 @@
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -28421,7 +28884,7 @@
     },
     "/api/transfers/settings": {
       "get": {
-        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps}`: the speed limit for each upload, in\nMB/s (null: none).",
+        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps, wake_for_uploads}`: the speed limit for\neach upload, in MB/s (null: none), and whether a PS4 in rest mode is woken when an upload waits\nfor it (one paired for Remote Play).",
         "responses": {
           "200": {
             "content": {
@@ -28450,7 +28913,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps}` → the settings now. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?}` → the settings now. A\nfield left out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
         "requestBody": {
           "content": {
             "application/json": {

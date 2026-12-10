@@ -677,6 +677,11 @@ impl Builds {
         all
     }
 
+    /// Whether a package is being made.
+    pub fn any_running(&self) -> bool {
+        self.running().is_some()
+    }
+
     fn running(&self) -> Option<Arc<Build>> {
         self.by_id
             .lock()
