@@ -379,18 +379,18 @@ async fn read_file(
         let done = part.is_empty() || out.len() as u64 + part.len() as u64 >= size;
         out.extend_from_slice(&part);
         if done {
-            return whole(name, out, size).map_err(Box::new);
+            return whole(name, out, size);
         }
     }
 }
 
 /// A file read for the copy kept before a change, only when all of it came: a copy cut short
 /// would be put back by Undo as if it were the picture.
-fn whole(name: &str, bytes: Vec<u8>, size: u64) -> Result<Vec<u8>, Response> {
+fn whole(name: &str, bytes: Vec<u8>, size: u64) -> Result<Vec<u8>, Box<Response>> {
     if bytes.len() as u64 == size {
         return Ok(bytes);
     }
-    Err(api_err(
+    Err(Box::new(api_err(
         StatusCode::BAD_GATEWAY,
         "io",
         format!(
@@ -398,7 +398,7 @@ fn whole(name: &str, bytes: Vec<u8>, size: u64) -> Result<Vec<u8>, Response> {
              changed",
             bytes.len()
         ),
-    ))
+    )))
 }
 
 /// Copies `files` (from the folder `from`, or given) to the helper's stage, then has it apply them
