@@ -48,6 +48,19 @@ describe("healthChecks", () => {
     });
   });
 
+  it("says nearly full where the drive's bar is red, though more than the low mark is free", () => {
+    // 11 GiB free of 803: the bar is red (99% used); "has room" beside it was wrong.
+    const tight = healthChecks({ ...base, internalFree: 11 * 1024 ** 3, internalUsedPct: 99, nearlyFullPct: 90 });
+    expect(tight.find((c) => c.id === "space")).toMatchObject({
+      tone: "warn",
+      key: "health_space_tight",
+      params: { pct: 99 },
+      fixTo: "/games",
+    });
+    const roomy = healthChecks({ ...base, internalFree: 400 * 1024 ** 3, internalUsedPct: 50, nearlyFullPct: 90 });
+    expect(roomy.find((c) => c.id === "space")).toMatchObject({ tone: "good", key: "health_space_ok" });
+  });
+
   it("gives a fix for each problem", () => {
     const checks = healthChecks({
       ...base,

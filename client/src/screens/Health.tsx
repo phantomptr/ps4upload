@@ -11,7 +11,7 @@ import { Button } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { NetworkCard } from "../components/NetworkCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
-import { LOW_SPACE_BYTES, driveRows } from "../lib/drives";
+import { LOW_SPACE_BYTES, NEARLY_FULL_PCT, driveRows } from "../lib/drives";
 import { healthChecks, type CheckTone, type HealthCheck } from "../lib/hardware";
 import { ELF_LOADER_PORT, usePayloadsStore } from "../lib/payloads";
 import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
@@ -55,6 +55,8 @@ function HealthView({ ps4 }: { ps4: SavedConsole }) {
     engineVersion,
     internalFree: internal && internal.total > 0 ? internal.free : null,
     lowSpaceBytes: LOW_SPACE_BYTES,
+    internalUsedPct: internal?.usedPct,
+    nearlyFullPct: NEARLY_FULL_PCT,
     goldhen: goldhen.value,
     savedPort,
     defaultPort: ELF_LOADER_PORT,
