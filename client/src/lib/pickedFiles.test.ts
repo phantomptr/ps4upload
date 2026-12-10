@@ -5,6 +5,7 @@ import {
   installCopiesNeeded,
   isInboxCopy,
   isPhoneCopy,
+  isPickedCopy,
   pickedKind,
   problemOf,
   releaseAfterTransfer,
@@ -173,6 +174,36 @@ describe("removing copies", () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(isPhoneCopy(p)).toBe(false);
     expect(calls.some((c) => c.cmd === "picked_release")).toBe(true);
+  });
+
+  it("still knows a copy after the app was closed and opened again, in the phone app only", () => {
+    // What the engine's queue kept over the restart; this page never made it.
+    const kept = "/data/user/0/com.phantomptr.ps4upload/cache/picked/abc-1/Game.pkg";
+    const inbox = "/private/var/mobile/tmp/com.phantomptr.ps4upload-Inbox/Game.pkg";
+    expect(isPhoneCopy(kept)).toBe(false);
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9)", maxTouchPoints: 5 });
+    try {
+      expect(isPhoneCopy(kept)).toBe(true);
+      expect(isPhoneCopy(inbox)).toBe(true);
+      // On the PS4, a link, a saved source, or elsewhere on the phone: not copies.
+      expect(isPickedCopy(kept)).toBe(true);
+      expect(isPhoneCopy("/data/pkg/Game.pkg")).toBe(false);
+      expect(isPhoneCopy("/sdcard/Download/Game.pkg")).toBe(false);
+      const { deps, calls } = fakeDeps();
+      let cb: ((s: { items: never[] }) => void) | null = null;
+      watchInstallCopies((f) => {
+        cb = f as never;
+        return () => {};
+      }, deps);
+      const push = (items: { path: string; state: string }[]) => cb?.({ items: items as never[] });
+      push([{ path: kept, state: "waiting" }]);
+      expect(calls).toEqual([]);
+      push([{ path: kept, state: "done" }]);
+      expect(calls).toEqual([{ cmd: "picked_release", args: { path: kept } }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("does not follow a computer's path", () => {

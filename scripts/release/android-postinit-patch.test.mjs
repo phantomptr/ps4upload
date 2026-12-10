@@ -98,6 +98,10 @@ test("the manifest reaches the engine on loopback, asks for the local network, a
     assert.ok(!manifest.includes('android:allowBackup="true"'));
     assert.equal(count(manifest, '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />'), 1);
     assert.equal(count(manifest, '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'), 1);
+    // The microphone and vibration: Android refuses or ignores the page's request without these.
+    for (const name of ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE"]) {
+      assert.equal(count(manifest, `<uses-permission android:name="android.permission.${name}" />`), 1, name);
+    }
     assert.equal(count(manifest, '<receiver android:name=".UpdateInstallReceiver" android:exported="false" />'), 1);
     const nsc = readFileSync(join(p.main, "res/xml/network_security_config.xml"), "utf8");
     assert.match(nsc, /cleartextTrafficPermitted="true"/);
@@ -113,7 +117,7 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 1\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 2\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork()"), 1);
@@ -123,6 +127,32 @@ test("MainActivity pins the text size and asks for the local network at launch",
     assert.equal(count(kt, "window.__ps4uBack&&window.__ps4uBack()"), 1);
     assert.match(kt, /moveTaskToBack\(true\)/);
     assert.deepEqual(readFileSync(p.updater), readFileSync(join(here, "android/AppUpdater.kt")));
+  } finally {
+    done();
+  }
+});
+
+test("a TV can install the app, lists it with its banner, and the page can ask whether it is one", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const manifest = readFileSync(p.manifest, "utf8");
+    // RECORD_AUDIO would otherwise make a microphone required, and every app a touchscreen.
+    for (const f of ["touchscreen", "faketouch", "microphone", "wifi"]) {
+      assert.equal(count(manifest, `<uses-feature android:name="android.hardware.${f}" android:required="false" />`), 1, f);
+    }
+    assert.equal(count(manifest, '<uses-feature android:name="android.software.leanback" android:required="false" />'), 1);
+    assert.equal(count(manifest, '<category android:name="android.intent.category.LEANBACK_LAUNCHER" />'), 1);
+    assert.equal(count(manifest, 'android:banner="@drawable/tv_banner"'), 1);
+    assert.ok(existsSync(join(p.main, "res/drawable-xhdpi/tv_banner.png")));
+    const kt = readFileSync(p.activity, "utf8");
+    // The names client/src/lib/tvNav.ts calls.
+    assert.equal(count(kt, '}, "PS4UploadTv")'), 1);
+    assert.match(kt, /fun isTv\(\): Boolean = tv/);
+    assert.match(kt, /fun leave\(\) \{\n {8}runOnUiThread \{ moveTaskToBack\(true\) \}/);
+    const nav = readFileSync(join(repo, "client/src/lib/tvNav.ts"), "utf8");
+    assert.match(nav, /PS4UploadTv\?\.isTv\(\)/);
+    assert.match(nav, /PS4UploadTv\?\.leave\?\.\(\)/);
   } finally {
     done();
   }
@@ -158,7 +188,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 1", "ps4upload-patch-rev: 0").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 2", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {
