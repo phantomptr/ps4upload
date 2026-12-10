@@ -249,6 +249,53 @@ pub struct ExtractBody {
     pub overwrite: bool,
 }
 
+/// An extract job this engine started on a PS4.
+struct Extract {
+    /// The PS4's host, lower case.
+    host: String,
+    job: [u8; 16],
+    /// The folder it unpacks into.
+    dest: String,
+}
+
+fn extracts() -> &'static std::sync::Mutex<Vec<Extract>> {
+    static E: std::sync::OnceLock<std::sync::Mutex<Vec<Extract>>> = std::sync::OnceLock::new();
+    E.get_or_init(Default::default)
+}
+
+/// The folders the extracts this engine started on `addr` still unpack into. The helper writes
+/// each file under a temporary `.zip-<16 hex>.ava-part` name beside it, so anything by such a
+/// name under one of these folders is in use (Cleanup leaves it). A PS4 that does not say how
+/// its jobs stand counts as still unpacking.
+pub(crate) async fn extract_dests(c: &ps4upload_ava1::Client, addr: &str) -> Vec<String> {
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    let known = |e: &Extract| e.host == host;
+    if !extracts()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(known)
+    {
+        return Vec::new();
+    }
+    // The jobs the PS4 still runs: one that ended, or that it no longer lists, is over.
+    let running: Option<Vec<[u8; 16]>> = c.job_list(addr).await.ok().map(|jobs| {
+        jobs.into_iter()
+            .filter(|j| j.state == 0)
+            .map(|j| j.job_id)
+            .collect()
+    });
+    let mut all = extracts().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(running) = &running {
+        all.retain(|e| e.host != host || running.contains(&e.job));
+    }
+    all.iter()
+        .filter(|e| known(e))
+        .map(|e| e.dest.trim_end_matches('/').to_string())
+        .filter(|d| !d.is_empty())
+        .collect()
+}
+
 /// `POST /api/ps4/fs/extract {addr, path, dest, overwrite?}` → `{job}`: the helper unpacks a .zip
 /// already on the PS4 into `dest` (stored and deflate entries), as a job (`/api/ps4/jobs`, kind
 /// `extract`). It checks every name (no absolute path, no `..`), every method, the files already
@@ -287,12 +334,20 @@ pub async fn extract(State(st): State<AppState>, Json(b): Json<ExtractBody>) -> 
         )
         .await
     {
-        Ok(id) => {
-            let id = ava1::hex::encode(&id);
+        Ok(job) => {
+            let id = ava1::hex::encode(&job);
             started_jobs()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .insert(id.clone(), "extract");
+            extracts()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(Extract {
+                    host: ps4upload_ava1::client::host_of(&addr).to_ascii_lowercase(),
+                    job,
+                    dest: dest.clone(),
+                });
             ps4upload_core::clog!(Info, "files", "extract {path} -> {dest}: job {id}");
             Json(json!({ "job": id })).into_response()
         }
@@ -303,6 +358,29 @@ pub async fn extract(State(st): State<AppState>, Json(b): Json<ExtractBody>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A PS4 that does not answer still counts as unpacking: Cleanup must not take the files an
+    /// extract writes because the PS4 could not be asked.
+    #[tokio::test]
+    async fn an_extract_counts_as_running_while_the_ps4_cannot_say() {
+        let dir = std::env::temp_dir().join(format!("ps4u-extracts-{}", std::process::id()));
+        let c = ps4upload_ava1::Client::open(&dir).unwrap();
+        // A port nothing listens on.
+        let port = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        let addr = format!("localhost:{port}");
+        assert!(extract_dests(&c, &addr).await.is_empty());
+        extracts().lock().unwrap().push(Extract {
+            host: "localhost".into(),
+            job: [7; 16],
+            dest: "/data/unpack-test/".into(),
+        });
+        assert_eq!(extract_dests(&c, &addr).await, ["/data/unpack-test"]);
+        extracts().lock().unwrap().retain(|e| e.job != [7; 16]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn modes_and_paths() {
