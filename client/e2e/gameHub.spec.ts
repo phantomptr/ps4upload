@@ -2,7 +2,7 @@
 // (fixtures/engine.ts): what the PS4 has of it, what to install next, a game only on this computer,
 // no PS4, and a page that could not load. No engine runs and no PS4 is contacted.
 import { expect, test } from "@playwright/test";
-import { FAILED_500, INTERNAL, INTERNAL_TEXT, mockEngine, seedConsole, watchErrors } from "./fixtures/engine";
+import { FAILED_500, INTERNAL, INTERNAL_TEXT, bodyOf, mockEngine, seedConsole, watchErrors } from "./fixtures/engine";
 
 const copy = (path: string, extra: Record<string, unknown> = {}) => ({
   path,
@@ -139,5 +139,97 @@ test("All games leads back to the Collection, and the captures link opens that g
   await page.goBack();
   await page.getByRole("link", { name: "All games" }).click();
   await expect(page.getByRole("tab", { name: "Collection" })).toHaveAttribute("aria-selected", "true");
+  expect(errors).toEqual([]);
+});
+
+const ADDON = copy("/games/dlc.pkg", { kind: "addon", version: "", on_ps4: "not_installed", content_id: "UP0000-CUSA07211_00-DLCTWO0000000000", title: "Costume pack" });
+/** With one add-on on the PS4 and one only here. */
+const WITH_ADDONS = {
+  ...INSTALLED,
+  copies: [...INSTALLED.copies, ADDON],
+  add_ons: [
+    { content_id: "UP0000-CUSA07211_00-DLCONE0000000000", title: "Extra map", owned: false, installed: true },
+    { content_id: ADDON.content_id, title: "Costume pack", owned: true, installed: false },
+  ],
+};
+
+test("an add-on follows its install: waiting, installing, then on the PS4 at once", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let status = "queued";
+  // The PS4's games are never seen to change here: the row moves on the install's own word.
+  const queue = () => ({
+    items: [
+      { id: "i1", kind: "install", addr: "192.0.2.10", console: "192.0.2.10", label: "dlc.pkg", status, phase: status === "running" ? "installing" : undefined, request: { src: ADDON.path }, info: {}, progress: {} },
+    ],
+    consoles: [],
+  });
+  let refreshed = false;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: WITH_ADDONS };
+    if (path === "/api/queue") return { body: queue() };
+    if (path === "/api/ps4/games" && req.url().includes("refresh")) {
+      refreshed = true;
+      // The read that follows takes its time (a busy PS4): no answer, the row must not wait for it.
+      return { status: 502, body: { error: "busy", reason: "busy" } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211?tab=addons");
+  const missing = page.getByTestId("addons-missing");
+  const there = page.getByTestId("addons-installed");
+  await expect(missing.getByText("Costume pack")).toBeVisible();
+  await expect(missing.getByText("Waiting", { exact: true })).toBeVisible();
+  await expect(missing.getByRole("button", { name: /^Install/ })).toHaveCount(0);
+  status = "running";
+  await expect(missing.getByText("Installing", { exact: true })).toBeVisible();
+  status = "done";
+  await expect(there.getByText("Costume pack")).toBeVisible();
+  await expect(missing).toHaveCount(0);
+  expect(refreshed).toBe(true);
+  expect(errors.filter((e) => !/502/.test(e))).toEqual([]);
+});
+
+test("an add-on is deleted from the PS4 after asking, only when the helper can", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let can = false;
+  let gone: Record<string, unknown> | null = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: gone ? { ...WITH_ADDONS, add_ons: WITH_ADDONS.add_ons.slice(1) } : WITH_ADDONS };
+    if (path === "/api/ps4/addon/uninstall") {
+      if (req.method() === "GET") return { body: { available: can } };
+      gone = bodyOf(req);
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211");
+  await page.getByRole("tab", { name: "Add-ons" }).click();
+  await expect(page).toHaveURL(/tab=addons/);
+  const there = page.getByTestId("addons-installed");
+  await expect(there.getByText("Extra map")).toBeVisible();
+  await expect(there.getByRole("button", { name: "More for Extra map" })).toHaveCount(0);
+  can = true;
+  await page.reload();
+  await there.getByRole("button", { name: "More for Extra map" }).click();
+  await page.getByRole("menuitem", { name: "Delete from the PS4" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Delete Extra map from the PS4?" });
+  await ask.getByRole("button", { name: "Delete from the PS4" }).click();
+  await expect(page.getByText("Extra map was deleted from the PS4.")).toBeVisible();
+  await expect(there).toHaveCount(0);
+  expect(gone).toMatchObject({ addr: "192.0.2.10", title_id: "CUSA07211", content_id: "UP0000-CUSA07211_00-DLCONE0000000000" });
+  expect(errors).toEqual([]);
+});
+
+test("the Updates tab lists the game's updates only", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/collection/games/CUSA07211" ? { body: WITH_ADDONS } : undefined));
+  await page.goto("/#/games/CUSA07211?tab=updates");
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByText("one-u5.pkg")).toBeVisible();
+  await expect(panel.getByText("one.pkg", { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: /^Install/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

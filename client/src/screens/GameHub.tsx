@@ -1,13 +1,30 @@
 /**
  * A game's page in the Collection: its cover, what the PS4 has of it, the next step (install the
  * newest of what you have, make one package of the game and its update), every copy on this
- * computer with its status and actions, its add-ons, and its extra copies.
+ * computer with its status and actions, and its extra copies. Its updates and add-ons have a tab
+ * each, which follow an install from the list to "on the PS4".
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Copy, Info, PackageCheck, PackagePlus, PencilLine, Images, Share2 } from "lucide-react";
-import { getCollectionTitle, type CollectionCopy, type CollectionTitle } from "../api/collection";
-import { Button, ErrorCard, Spinner } from "../components";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  ArrowLeft,
+  Copy,
+  Info,
+  LayoutDashboard,
+  Loader2,
+  PackageCheck,
+  PackagePlus,
+  PencilLine,
+  Images,
+  Puzzle,
+  RefreshCw,
+  Share2,
+  Trash2,
+} from "lucide-react";
+import { canUninstallAddOn, uninstallAddOn } from "../api/addonUninstall";
+import { getCollectionTitle, type CollectionAddOn, type CollectionCopy, type CollectionTitle } from "../api/collection";
+import { listGames } from "../api/engine";
+import { Button, ErrorCard, OverflowMenu, Spinner, Tabs, tabId, useConfirm } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { CollectionCover, ExtrasDialog } from "../components/CollectionParts";
@@ -17,11 +34,27 @@ import { PreflightDialog } from "../components/PreflightDialog";
 import { RenameDialog } from "../components/RenameDialog";
 import { logAction } from "../lib/appLog";
 import { extraKey, nextToInstall, stateBadge } from "../lib/collection";
+import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import {
+  addOnCopy,
+  addOnSections,
+  doneIds,
+  GAME_TABS,
+  gameTab,
+  installPhases,
+  justInstalled,
+  updateCopies,
+  withInstalled,
+  withoutAddOns,
+  type GameTab,
+  type InstallPhase,
+} from "../lib/gameTabs";
 import { gamesTabLink } from "../lib/gamesTab";
 import { isBusy } from "../lib/install";
 import { installOffer, kindKey, libraryBadge } from "../lib/library";
 import { makePackageLink, packageLinkFor } from "../lib/packageBuild";
+import { errorWords, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
@@ -33,7 +66,14 @@ const linkClass = "font-medium text-[var(--color-accent-bright)] underline-offse
 type Loaded =
   | { state: "loading" }
   | { state: "error"; err: unknown }
-  | { state: "ready"; title: CollectionTitle; ps4: boolean; ps4Error: string | null };
+  | {
+      state: "ready";
+      title: CollectionTitle;
+      ps4: boolean;
+      ps4Error: string | null;
+      /** The installs that had ended when this was read: it shows them. */
+      read: ReadonlySet<string>;
+    };
 
 export default function GameHub() {
   const tr = useTr();
@@ -44,9 +84,10 @@ export default function GameHub() {
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
 
   const load = useCallback(async () => {
+    const read = doneIds(useInstallQueue.getState().items);
     try {
       const r = await getCollectionTitle(titleId, addr);
-      setLoaded({ state: "ready", ...r });
+      setLoaded({ state: "ready", ...r, read });
     } catch (err) {
       setLoaded({ state: "error", err });
     }
@@ -88,13 +129,23 @@ export default function GameHub() {
   return (
     <div className="app-page flex flex-col gap-4">
       {back}
-      <Hub title={loaded.title} ps4={loaded.ps4} ps4Error={loaded.ps4Error} addr={addr} name={ps4?.name} reload={load} />
+      <Hub
+        key={`${addr ?? ""} ${titleId}`}
+        title={loaded.title}
+        read={loaded.read}
+        ps4={loaded.ps4}
+        ps4Error={loaded.ps4Error}
+        addr={addr}
+        name={ps4?.name}
+        reload={load}
+      />
     </div>
   );
 }
 
 function Hub({
-  title: t,
+  title: loadedTitle,
+  read,
   ps4,
   ps4Error,
   addr,
@@ -102,6 +153,7 @@ function Hub({
   reload,
 }: {
   title: CollectionTitle;
+  read: ReadonlySet<string>;
   ps4: boolean;
   ps4Error: string | null;
   addr?: string;
@@ -123,14 +175,72 @@ function Hub({
   const others = consoles.filter((c) => c.addr !== addr);
   const [alsoOn, setAlsoOn] = useState<string[]>([]);
 
-  const active = useMemo(
-    () => new Set(items.filter((i) => i.addr === addr && (i.state === "waiting" || isBusy(i))).map((i) => i.path)),
-    [items, addr],
+  const [params, setParams] = useSearchParams();
+  const tab = gameTab(params.get("tab"));
+  const setTab = (id: string) =>
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        if (id === "overview") q.delete("tab");
+        else q.set("tab", id);
+        return q;
+      },
+      { replace: true },
+    );
+
+  const phases = useMemo(() => installPhases(items, addr), [items, addr]);
+  const active = useMemo(() => new Set(phases.keys()), [phases]);
+  // The installs seen under way: one that ends says "on the PS4" at once, before the PS4's games
+  // have been read again.
+  const [followed, setFollowed] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    const now = items.filter((i) => i.addr === addr && (i.state === "waiting" || isBusy(i))).map((i) => i.id);
+    setFollowed((prev) => (now.every((id) => prev.has(id)) ? prev : new Set([...prev, ...now])));
+  }, [items, addr]);
+  // Add-ons deleted from the PS4 since `of` was read.
+  const [deleted, setDeleted] = useState<{ of: CollectionTitle; ids: Set<string> } | null>(null);
+  const t = useMemo(
+    () =>
+      withInstalled(
+        withoutAddOns(loadedTitle, deleted?.of === loadedTitle ? deleted.ids : new Set()),
+        ps4 ? justInstalled(items, addr, followed, read) : new Set(),
+      ),
+    [loadedTitle, deleted, items, addr, followed, read, ps4],
   );
+  const updates = updateCopies(t.copies);
+  const tabLabels: Record<GameTab, string> = {
+    overview: tr("game_tab_overview"),
+    updates: tr("game_tab_updates"),
+    addons: tr("collection_addons_title"),
+  };
+  const tabIcons = { overview: LayoutDashboard, updates: RefreshCw, addons: Puzzle };
+  const tabCounts: Record<GameTab, number> = { overview: 0, updates: updates.length, addons: t.addOns.length };
+  const onDeleted = (contentId: string) => {
+    setDeleted((d) => ({ of: loadedTitle, ids: new Set([...(d?.of === loadedTitle ? d.ids : []), contentId]) }));
+    if (!addr) return;
+    // The PS4's list again, for this page and the Games screen.
+    void listGames(addr, true)
+      .then(() => useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 })))
+      .catch(() => undefined);
+  };
+
   const next = nextToInstall(t, active);
   const badge = stateBadge(t);
   const byPath = new Map(t.copies.map((c) => [c.path, c]));
   const extraCount = t.copies.filter((c) => c.extra).length;
+
+  const copyRow = (c: CollectionCopy) => (
+    <CopyRow
+      key={c.path}
+      copy={c}
+      installedVersion={t.installed?.version ?? ""}
+      canInstall={!!addr && ps4}
+      phase={phases.get(c.path) ?? null}
+      makeLink={packageLinkFor(c, t.copies)}
+      onInstall={() => setPending([c.path])}
+      onDetails={() => setDetails(c.path)}
+    />
+  );
 
   const askRename = () => {
     const listed = new Set(
@@ -188,6 +298,22 @@ function Hub({
         </p>
       )}
 
+      <Tabs
+        tabs={GAME_TABS.map((id) => ({
+          id,
+          label: tabLabels[id],
+          icon: tabIcons[id],
+          badge: tabCounts[id] || undefined,
+        }))}
+        value={tab}
+        onChange={setTab}
+        ariaLabel={tr("game_tabs")}
+        idPrefix="game"
+        panelId="game-panel"
+      />
+      <div id="game-panel" role="tabpanel" aria-labelledby={tabId("game", tab)} className="flex flex-col gap-4">
+      {tab === "overview" && (
+      <>
       <Card title={tr("collection_on_ps4_title")}>
         {!addr ? (
           <p className="text-sm text-[var(--color-muted)]">
@@ -308,45 +434,33 @@ function Hub({
           <p className="text-sm text-[var(--color-muted)]">{tr("collection_no_copies")}</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {t.copies.map((c) => (
-              <CopyRow
-                key={c.path}
-                copy={c}
-                installedVersion={t.installed?.version ?? ""}
-                canInstall={!!addr && ps4}
-                queued={active.has(c.path)}
-                makeLink={packageLinkFor(c, t.copies)}
-                onInstall={() => setPending([c.path])}
-                onDetails={() => setDetails(c.path)}
-              />
-            ))}
+            {t.copies.map(copyRow)}
           </ul>
         )}
       </Card>
 
-      {t.addOns.length > 0 && (
-        <Card title={tr("collection_addons_title")}>
-          <ul className="flex flex-col gap-1 text-sm">
-            {t.addOns.map((a) => (
-              <li key={a.contentId} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0">
-                  <span className="block truncate" dir="auto">
-                    {a.title || a.contentId}
-                  </span>
-                  <span className="block truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr">
-                    {a.contentId}
-                  </span>
-                </span>
-                <span className="flex gap-1">
-                  {a.owned && <Badge tone="muted">{tr("collection_addon_here")}</Badge>}
-                  {a.installed === true && <Badge tone="muted">{tr("library_badge_on_ps4")}</Badge>}
-                  {a.installed === false && <Badge tone="accent">{tr("library_badge_not_on_ps4")}</Badge>}
-                </span>
-              </li>
-            ))}
-          </ul>
+      </>
+      )}
+      {tab === "updates" && (
+        <Card title={tr("game_tab_updates")}>
+          {updates.length === 0 ? (
+            <p className="text-sm text-[var(--color-muted)]">{tr("game_updates_none")}</p>
+          ) : (
+            <ul className="flex flex-col gap-2">{updates.map(copyRow)}</ul>
+          )}
         </Card>
       )}
+      {tab === "addons" && (
+        <AddOnsTab
+          title={t}
+          addr={addr}
+          ps4={ps4}
+          phases={phases}
+          onInstall={(path) => setPending([path])}
+          onDeleted={onDeleted}
+        />
+      )}
+      </div>
 
       {sharing && addr && (
         <SharePanel target={{ titleId: t.titleId, title: t.name, addr, start: null }} onClose={() => setSharing(false)} />
@@ -381,11 +495,166 @@ function Hub({
   );
 }
 
+/** A package's install on its way: waiting for its turn, or installing. */
+function PhaseLabel({ phase }: { phase: "waiting" | "installing" }) {
+  const tr = useTr();
+  return (
+    <span role="status" className="inline-flex items-center gap-1.5 self-center text-xs text-[var(--color-muted)]">
+      {phase === "installing" && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+      {tr(phase === "installing" ? "install_state_installing" : "install_state_waiting")}
+    </span>
+  );
+}
+
+/** Every add-on of the game: those on the PS4 (with Delete, when the helper can), then those that
+ *  are not, with Install for the ones with a package here. */
+function AddOnsTab({
+  title: t,
+  addr,
+  ps4,
+  phases,
+  onInstall,
+  onDeleted,
+}: {
+  title: CollectionTitle;
+  addr?: string;
+  ps4: boolean;
+  phases: ReadonlyMap<string, InstallPhase>;
+  onInstall: (path: string) => void;
+  onDeleted: (contentId: string) => void;
+}) {
+  const tr = useTr();
+  const { confirm, dialog } = useConfirm();
+  const [canDelete, setCanDelete] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const { installed, missing, unknown } = addOnSections(t.addOns);
+  const ask = !!addr && ps4 && installed.length > 0;
+  useEffect(() => {
+    if (!ask || !addr) return;
+    let gone = false;
+    void canUninstallAddOn(addr).then((ok) => !gone && setCanDelete(ok));
+    return () => {
+      gone = true;
+    };
+  }, [addr, ask]);
+
+  const remove = async (a: CollectionAddOn) => {
+    if (!addr || busy) return;
+    const name = a.title || a.contentId;
+    const yes = await confirm({
+      title: tr("game_addon_delete_title", { name }),
+      body: tr("game_addon_delete_body"),
+      danger: true,
+      confirmLabel: tr("game_addon_delete"),
+    });
+    if (!yes) return;
+    setBusy(a.contentId);
+    setNotice(null);
+    logAction(`game: delete add-on ${a.contentId}`);
+    const { start, finish } = useActivity.getState();
+    const act = start("uninstall", name, { addr, detail: a.contentId });
+    try {
+      await uninstallAddOn(addr, t.titleId, a.contentId);
+      finish(act, "done");
+      setNotice({ ok: true, text: tr("game_addon_deleted", { name }) });
+      onDeleted(a.contentId);
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      setNotice({ ok: false, text: errorText(tr, e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const row = (a: CollectionAddOn) => {
+    const copy = addOnCopy(t.copies, a.contentId);
+    const phase = copy ? (phases.get(copy.path) ?? null) : null;
+    return (
+      <li
+        key={a.contentId}
+        className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm" dir="auto">
+            {a.title || a.contentId}
+          </span>
+          <span className="block truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+            {a.contentId}
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          {a.owned && <Badge tone="muted">{tr("collection_addon_here")}</Badge>}
+          {busy === a.contentId ? (
+            <Spinner />
+          ) : phase ? (
+            <PhaseLabel phase={phase} />
+          ) : a.installed ? (
+            canDelete && (
+              <OverflowMenu
+                align="right"
+                ariaLabel={tr("fileops_more_name", { name: a.title || a.contentId })}
+                buttonTitle={tr("fileops_more")}
+                items={[
+                  {
+                    label: tr("game_addon_delete"),
+                    icon: <Trash2 className="h-3.5 w-3.5" />,
+                    onSelect: () => void remove(a),
+                    destructive: true,
+                    disabled: busy !== null,
+                  },
+                ]}
+              />
+            )
+          ) : (
+            copy &&
+            addr &&
+            ps4 &&
+            installOffer(copy) === "yes" && (
+              <Button onClick={() => onInstall(copy.path)} aria-label={tr("library_install_name", { name: copy.file })}>
+                <PackagePlus className="h-4 w-4" aria-hidden />
+                {tr("library_install")}
+              </Button>
+            )
+          )}
+        </span>
+      </li>
+    );
+  };
+  const section = (key: string, title: string, list: CollectionAddOn[]) =>
+    list.length > 0 && (
+      <section aria-label={title} className="flex flex-col gap-2" data-testid={`addons-${key}`}>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <ul className="flex flex-col gap-2">{list.map(row)}</ul>
+      </section>
+    );
+
+  return (
+    <Card title={tr("collection_addons_title")}>
+      {dialog}
+      <div className="flex flex-col gap-4">
+        {notice && (
+          <p
+            role={notice.ok ? "status" : "alert"}
+            className={`error-text text-sm ${notice.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`}
+          >
+            {notice.text}
+          </p>
+        )}
+        {t.addOns.length === 0 && <p className="text-sm text-[var(--color-muted)]">{tr("game_addons_none")}</p>}
+        {section("installed", tr("library_badge_on_ps4"), installed)}
+        {section("missing", tr("library_badge_not_on_ps4"), missing)}
+        {section("unknown", tr("collection_addon_here"), unknown)}
+      </div>
+    </Card>
+  );
+}
+
 function CopyRow({
   copy: c,
   installedVersion,
   canInstall,
-  queued,
+  phase,
   makeLink,
   onInstall,
   onDetails,
@@ -393,7 +662,7 @@ function CopyRow({
   copy: CollectionCopy;
   installedVersion: string;
   canInstall: boolean;
-  queued: boolean;
+  phase: InstallPhase;
   makeLink: string | null;
   onInstall: () => void;
   onDetails: () => void;
@@ -437,8 +706,8 @@ function CopyRow({
         )}
         {canInstall &&
           offer === "yes" &&
-          (queued ? (
-            <span className="self-center text-xs text-[var(--color-muted)]">{tr("library_in_list")}</span>
+          (phase ? (
+            <PhaseLabel phase={phase} />
           ) : (
             <Button onClick={onInstall} aria-label={tr("library_install_name", { name: c.file })}>
               <PackagePlus className="h-4 w-4" aria-hidden />
