@@ -2660,6 +2660,17 @@
         },
         "type": "object"
       },
+      "TestBody": {
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "TestView": {
         "properties": {
           "addr": {
@@ -3654,6 +3665,10 @@
               "string",
               "null"
             ]
+          },
+          "server": {
+            "description": "Also send each backup to a saved server: `{source, folder}`; `null` (or an empty\n`source`): to this computer only.",
+            "x-rust-type": "Option<Option<crate::saves_server::ServerTarget>>"
           },
           "when_seen": {
             "type": [
@@ -13924,6 +13939,75 @@
             "name": "addr",
             "required": true
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/auto/server-test": {
+      "post": {
+        "description": "`POST /api/ps4/saves/auto/server-test {source, folder}` → `{ok, folder}`: whether backups can\nbe written there (the folder made, a small file written, read back and removed).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {},
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether save backups can be written to a folder on a saved server (a small test file written, read back and removed)",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }

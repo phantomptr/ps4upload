@@ -2782,6 +2782,14 @@ const fr: Translations = {
   power_wake_login_passcode_title: "Saisis le code d'accès de l'utilisateur",
   power_wake_login_passcode_body: "La PS4 le demande pour connecter l'utilisateur. Il est envoyé à la PS4 et n'est pas enregistré.",
   power_wake_login_failed: "Réveiller et connecter n'a pas abouti. {error}",
+  auto_backup_server: "Envoyer aussi vers un serveur réseau",
+  auto_backup_server_hint: "Chaque sauvegarde est aussi copiée dans un dossier d'un de tes serveurs enregistrés (SMB, FTP, SFTP ou WebDAV), un dossier par PS4 et par jeu. Si le serveur est injoignable, la sauvegarde sur cet ordinateur est faite quand même. Pas encore essayé sur une PS4.",
+  auto_backup_server_none: "Ajoute d'abord un serveur dans Sources réseau (SMB, FTP, SFTP ou WebDAV).",
+  auto_backup_server_off: "Pas de serveur (cet ordinateur seulement)",
+  auto_backup_server_folder: "Dossier sur le serveur",
+  auto_backup_server_test: "Tester",
+  auto_backup_server_test_ok: "Les sauvegardes peuvent y être écrites.",
+  auto_backup_server_failed: "Sauvegardes non envoyées au serveur : {n}. Elles sont sur cet ordinateur, et le serveur sera réessayé la prochaine fois.",
 };
 
 export default fr;

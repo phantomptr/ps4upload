@@ -2782,6 +2782,14 @@ const ko: Translations = {
   power_wake_login_passcode_title: "사용자 비밀번호 입력",
   power_wake_login_passcode_body: "사용자 로그인을 위해 PS4가 요청합니다. PS4로 전송되며 저장되지 않습니다.",
   power_wake_login_failed: "깨우고 로그인하기를 마치지 못했습니다. {error}",
+  auto_backup_server: "네트워크 서버에도 보내기",
+  auto_backup_server_hint: "각 백업은 저장된 서버(SMB, FTP, SFTP 또는 WebDAV)의 폴더에도 복사됩니다. PS4와 게임마다 폴더가 하나씩 생깁니다. 서버에 연결할 수 없어도 이 컴퓨터의 백업은 만들어집니다. 아직 PS4에서 시험해 보지 않았습니다.",
+  auto_backup_server_none: "먼저 네트워크 소스에서 서버를 추가하세요(SMB, FTP, SFTP 또는 WebDAV).",
+  auto_backup_server_off: "서버 없음(이 컴퓨터만)",
+  auto_backup_server_folder: "서버의 폴더",
+  auto_backup_server_test: "테스트",
+  auto_backup_server_test_ok: "그곳에 백업을 쓸 수 있습니다.",
+  auto_backup_server_failed: "서버로 보내지 못한 백업: {n}. 이 컴퓨터에는 있으며 다음에 다시 서버로 시도합니다.",
 };
 
 export default ko;

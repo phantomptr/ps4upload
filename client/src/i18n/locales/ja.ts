@@ -2782,6 +2782,14 @@ const ja: Translations = {
   power_wake_login_passcode_title: "ユーザーのパスコードを入力",
   power_wake_login_passcode_body: "ユーザーをサインインさせるために PS4 が求めています。PS4 に送られ、保存はされません。",
   power_wake_login_failed: "起動してサインインが完了しませんでした。{error}",
+  auto_backup_server: "ネットワークサーバーにも送る",
+  auto_backup_server_hint: "各バックアップは保存済みサーバー（SMB、FTP、SFTP、WebDAV）のフォルダーにもコピーされます（PS4 とゲームごとに 1 フォルダー）。サーバーにつながらなくても、このコンピューターのバックアップは作られます。PS4 ではまだ試していません。",
+  auto_backup_server_none: "先に「ネットワークソース」でサーバーを追加してください（SMB、FTP、SFTP、WebDAV）。",
+  auto_backup_server_off: "サーバーなし（このコンピューターのみ）",
+  auto_backup_server_folder: "サーバー上のフォルダー",
+  auto_backup_server_test: "テスト",
+  auto_backup_server_test_ok: "そこにバックアップを書き込めます。",
+  auto_backup_server_failed: "サーバーに送れなかったバックアップ: {n}。このコンピューターにはあり、次回またサーバーへ送ります。",
 };
 
 export default ja;

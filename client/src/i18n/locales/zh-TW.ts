@@ -2782,6 +2782,14 @@ const zhTW: Translations = {
   power_wake_login_passcode_title: "輸入使用者的密碼",
   power_wake_login_passcode_body: "PS4 需要它來登入使用者。它會傳送到 PS4，不會被儲存。",
   power_wake_login_failed: "喚醒並登入未完成。{error}",
+  auto_backup_server: "同時傳送到網路伺服器",
+  auto_backup_server_hint: "每份備份也會複製到你已儲存的某台伺服器（SMB、FTP、SFTP 或 WebDAV）上的資料夾，每台 PS4、每個遊戲一個資料夾。連不上伺服器時，這台電腦上的備份照樣會做。尚未在 PS4 上試過。",
+  auto_backup_server_none: "請先在「網路來源」中新增伺服器（SMB、FTP、SFTP 或 WebDAV）。",
+  auto_backup_server_off: "不用伺服器（僅這台電腦）",
+  auto_backup_server_folder: "伺服器上的資料夾",
+  auto_backup_server_test: "測試",
+  auto_backup_server_test_ok: "可以把備份寫到那裡。",
+  auto_backup_server_failed: "未傳送到伺服器的備份：{n} 個。它們在這台電腦上，下次會再試傳送到伺服器。",
 };
 
 export default zhTW;

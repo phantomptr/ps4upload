@@ -2782,6 +2782,14 @@ const hu: Translations = {
   power_wake_login_passcode_title: "Add meg a felhasználó jelkódját",
   power_wake_login_passcode_body: "A PS4 a felhasználó bejelentkeztetéséhez kéri. A PS4-nek megy el, és nem mentjük.",
   power_wake_login_failed: "Az ébresztés és bejelentkezés nem fejeződött be. {error}",
+  auto_backup_server: "Küldés hálózati kiszolgálóra is",
+  auto_backup_server_hint: "Minden mentés egy mentett kiszolgálód (SMB, FTP, SFTP vagy WebDAV) mappájába is átmásolódik, PS4-enként és játékonként külön mappába. Ha a kiszolgáló nem érhető el, a mentés ezen a számítógépen akkor is elkészül. PS4-en még nincs kipróbálva.",
+  auto_backup_server_none: "Előbb adj hozzá egy kiszolgálót itt: Hálózati források (SMB, FTP, SFTP vagy WebDAV).",
+  auto_backup_server_off: "Nincs kiszolgáló (csak ez a számítógép)",
+  auto_backup_server_folder: "Mappa a kiszolgálón",
+  auto_backup_server_test: "Teszt",
+  auto_backup_server_test_ok: "Oda lehet menteni.",
+  auto_backup_server_failed: "Kiszolgálóra el nem küldött mentések: {n}. Ezen a számítógépen megvannak, és legközelebb újra próbáljuk.",
 };
 
 export default hu;

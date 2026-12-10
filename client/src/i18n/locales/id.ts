@@ -2782,6 +2782,14 @@ const id: Translations = {
   power_wake_login_passcode_title: "Masukkan kode sandi pengguna",
   power_wake_login_passcode_body: "PS4 memintanya untuk memasukkan pengguna. Dikirim ke PS4 dan tidak disimpan.",
   power_wake_login_failed: "Bangunkan & masuk tidak selesai. {error}",
+  auto_backup_server: "Kirim juga ke server jaringan",
+  auto_backup_server_hint: "Setiap cadangan juga disalin ke folder di salah satu server tersimpanmu (SMB, FTP, SFTP, atau WebDAV), satu folder per PS4 dan game. Jika server tidak bisa dijangkau, cadangan di komputer ini tetap dibuat. Belum dicoba di PS4.",
+  auto_backup_server_none: "Tambahkan server dulu di Sumber jaringan (SMB, FTP, SFTP, atau WebDAV).",
+  auto_backup_server_off: "Tanpa server (hanya komputer ini)",
+  auto_backup_server_folder: "Folder di server",
+  auto_backup_server_test: "Uji",
+  auto_backup_server_test_ok: "Cadangan bisa ditulis di sana.",
+  auto_backup_server_failed: "Cadangan yang tidak terkirim ke server: {n}. Ada di komputer ini, dan server dicoba lagi lain kali.",
 };
 
 export default id;

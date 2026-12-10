@@ -2782,6 +2782,14 @@ const hi: Translations = {
   power_wake_login_passcode_title: "यूज़र का पासकोड डालें",
   power_wake_login_passcode_body: "यूज़र को साइन इन करने के लिए PS4 इसे माँगता है। यह PS4 को भेजा जाता है और सेव नहीं होता।",
   power_wake_login_failed: "जगाना और साइन इन पूरा नहीं हुआ। {error}",
+  auto_backup_server: "नेटवर्क सर्वर पर भी भेजें",
+  auto_backup_server_hint: "हर बैकअप आपके सहेजे गए किसी सर्वर (SMB, FTP, SFTP या WebDAV) के फ़ोल्डर में भी कॉपी होता है, हर PS4 और गेम का अलग फ़ोल्डर। सर्वर तक न पहुँच पाने पर भी इस कंप्यूटर पर बैकअप बनता है। अभी PS4 पर आज़माया नहीं गया।",
+  auto_backup_server_none: "पहले नेटवर्क स्रोत में एक सर्वर जोड़ें (SMB, FTP, SFTP या WebDAV)।",
+  auto_backup_server_off: "कोई सर्वर नहीं (सिर्फ़ यह कंप्यूटर)",
+  auto_backup_server_folder: "सर्वर पर फ़ोल्डर",
+  auto_backup_server_test: "जाँचें",
+  auto_backup_server_test_ok: "वहाँ बैकअप लिखे जा सकते हैं।",
+  auto_backup_server_failed: "सर्वर पर न भेजे गए बैकअप: {n}। वे इस कंप्यूटर पर हैं, और अगली बार सर्वर पर फिर कोशिश होगी।",
 };
 
 export default hi;

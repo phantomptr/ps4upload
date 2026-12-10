@@ -14,6 +14,10 @@ What's new in PS4Upload, written for humans.
 - **Wake & sign in.** Home's power card wakes the PS4 from rest mode and signs in the user you
   paired for Remote Play, without starting a stream; if that user has a passcode, the app asks
   for it. Not tried on a PS4 yet.
+- **Save backups on a network server.** Automatic save backups (also the ones a schedule runs)
+  can be copied to a folder on one of your saved servers (SMB, FTP, SFTP or WebDAV), with a Test
+  button. If the server can't be reached, the backup on this computer is still made and the
+  server is tried again next time. Not tried on a PS4 yet.
 - **Rest mode, restart and turn off** no longer say "connection lost" when they worked: the PS4
   closes the connection as it goes.
 - **Windows and messages like PS5Upload's.** Every window has a close button in its title bar,

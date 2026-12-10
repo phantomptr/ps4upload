@@ -58,6 +58,13 @@ export function passWords(pass: AutoBackupPass): PlainError[] {
   else out.push({ key: "auto_backup_nothing_new", details: "" });
   const open = pass.waiting.filter((w) => w.why === "game_open").length;
   if (open > 0) out.push({ key: "auto_backup_waiting_game", params: { n: open }, details: "" });
+  const notSent = pass.backedUp.filter((b) => b.server && !b.server.ok);
+  if (notSent.length > 0)
+    out.push({
+      key: "auto_backup_server_failed",
+      params: { n: notSent.length },
+      details: notSent.map((b) => `${b.titleId}: ${b.server?.error ?? ""}`).join(", "),
+    });
   const failed = pass.waiting.filter((w) => w.why !== "game_open");
   if (failed.length > 0)
     out.push({

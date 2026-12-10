@@ -65,6 +65,7 @@ pub mod rp_replay;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
+pub mod saves_server;
 pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
@@ -585,6 +586,7 @@ pub fn router(state: AppState) -> Router {
             get(saves_auto::get_state).post(saves_auto::set_settings),
         )
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
+        .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
         // The network check and the speed test.
         .route("/api/net/doctor", get(net_doctor::doctor))

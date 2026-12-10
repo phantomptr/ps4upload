@@ -270,6 +270,7 @@
   "POST /api/ps4/rp/wake": { "summary": "Wake a paired PS4 from rest mode" },
   "POST /api/ps4/saves/auto": { "summary": "Set up the automatic save backups" },
   "POST /api/ps4/saves/auto/run": { "summary": "Back up a PS4's changed saves now" },
+  "POST /api/ps4/saves/auto/server-test": { "summary": "Whether save backups can be written to a folder on a saved server (a small test file written, read back and removed)" },
   "POST /api/ps4/saves/backup": { "summary": "Back up a title's saves to this computer" },
   "POST /api/ps4/saves/restore": { "summary": "Restore a title's saves from a backup" },
   "POST /api/ps4/search": { "summary": "Start a search for files and folders on the PS4 by name" },

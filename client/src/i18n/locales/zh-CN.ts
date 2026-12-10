@@ -2782,6 +2782,14 @@ const zhCN: Translations = {
   power_wake_login_passcode_title: "输入用户的密码",
   power_wake_login_passcode_body: "PS4 需要它来登录用户。它会发送到 PS4，不会被保存。",
   power_wake_login_failed: "唤醒并登录未完成。{error}",
+  auto_backup_server: "同时发送到网络服务器",
+  auto_backup_server_hint: "每份备份还会复制到你已保存的某台服务器（SMB、FTP、SFTP 或 WebDAV）上的文件夹中，每台 PS4、每个游戏一个文件夹。服务器连不上时，这台电脑上的备份照样会做。尚未在 PS4 上试过。",
+  auto_backup_server_none: "请先在“网络来源”中添加服务器（SMB、FTP、SFTP 或 WebDAV）。",
+  auto_backup_server_off: "不用服务器（仅这台电脑）",
+  auto_backup_server_folder: "服务器上的文件夹",
+  auto_backup_server_test: "测试",
+  auto_backup_server_test_ok: "可以把备份写到那里。",
+  auto_backup_server_failed: "未发送到服务器的备份：{n} 个。它们在这台电脑上，下次会再试发送到服务器。",
 };
 
 export default zhCN;

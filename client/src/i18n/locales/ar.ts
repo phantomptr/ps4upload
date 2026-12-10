@@ -2782,6 +2782,14 @@ const ar: Translations = {
   power_wake_login_passcode_title: "أدخل رمز مرور المستخدم",
   power_wake_login_passcode_body: "يطلبه PS4 لتسجيل دخول المستخدم. يُرسل إلى PS4 ولا يُحفظ.",
   power_wake_login_failed: "لم يكتمل الإيقاظ وتسجيل الدخول. {error}",
+  auto_backup_server: "إرسال أيضًا إلى خادم على الشبكة",
+  auto_backup_server_hint: "تُنسخ كل نسخة احتياطية أيضًا إلى مجلد على أحد خوادمك المحفوظة (SMB أو FTP أو SFTP أو WebDAV)، بمجلد لكل PS4 ولعبة. إن تعذّر الوصول إلى الخادم، تُنشأ النسخة على هذا الكمبيوتر كالمعتاد. لم يُجرَّب على PS4 بعد.",
+  auto_backup_server_none: "أضف خادمًا أولًا في مصادر الشبكة (SMB أو FTP أو SFTP أو WebDAV).",
+  auto_backup_server_off: "بلا خادم (هذا الكمبيوتر فقط)",
+  auto_backup_server_folder: "المجلد على الخادم",
+  auto_backup_server_test: "اختبار",
+  auto_backup_server_test_ok: "يمكن كتابة النسخ الاحتياطية هناك.",
+  auto_backup_server_failed: "نسخ احتياطية لم تُرسل إلى الخادم: {n}. إنها على هذا الكمبيوتر، وسيُعاد المحاولة مع الخادم في المرة القادمة.",
 };
 
 export default ar;

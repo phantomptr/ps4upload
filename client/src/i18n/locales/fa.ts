@@ -2782,6 +2782,14 @@ const fa: Translations = {
   power_wake_login_passcode_title: "رمز ورود کاربر را وارد کنید",
   power_wake_login_passcode_body: "PS4 برای ورود کاربر آن را می‌خواهد. به PS4 فرستاده می‌شود و ذخیره نمی‌شود.",
   power_wake_login_failed: "بیدار کردن و ورود کامل نشد. {error}",
+  auto_backup_server: "ارسال به سرور شبکه هم",
+  auto_backup_server_hint: "هر پشتیبان در پوشه‌ای روی یکی از سرورهای ذخیره‌شدهٔ شما (SMB، FTP، SFTP یا WebDAV) هم کپی می‌شود، یک پوشه برای هر PS4 و بازی. اگر سرور در دسترس نباشد، پشتیبان روی این رایانه باز هم ساخته می‌شود. هنوز روی PS4 امتحان نشده است.",
+  auto_backup_server_none: "اول در منبع‌های شبکه یک سرور اضافه کنید (SMB، FTP، SFTP یا WebDAV).",
+  auto_backup_server_off: "بدون سرور (فقط این رایانه)",
+  auto_backup_server_folder: "پوشه روی سرور",
+  auto_backup_server_test: "آزمایش",
+  auto_backup_server_test_ok: "پشتیبان‌ها را می‌توان آنجا نوشت.",
+  auto_backup_server_failed: "پشتیبان‌هایی که به سرور نرفتند: {n}. روی این رایانه هستند و دفعهٔ بعد دوباره امتحان می‌شود.",
 };
 
 export default fa;

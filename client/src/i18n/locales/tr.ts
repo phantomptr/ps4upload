@@ -2782,6 +2782,14 @@ const tr: Translations = {
   power_wake_login_passcode_title: "Kullanıcının parolasını gir",
   power_wake_login_passcode_body: "PS4 kullanıcının oturumunu açmak için bunu istiyor. PS4'e gönderilir ve kaydedilmez.",
   power_wake_login_failed: "Uyandırma ve oturum açma tamamlanmadı. {error}",
+  auto_backup_server: "Bir ağ sunucusuna da gönder",
+  auto_backup_server_hint: "Her yedek, kayıtlı sunucularından birinde (SMB, FTP, SFTP veya WebDAV) bir klasöre de kopyalanır; her PS4 ve oyun için bir klasör. Sunucuya ulaşılamazsa bu bilgisayardaki yedek yine de alınır. Henüz bir PS4'te denenmedi.",
+  auto_backup_server_none: "Önce Ağ kaynakları bölümünden bir sunucu ekle (SMB, FTP, SFTP veya WebDAV).",
+  auto_backup_server_off: "Sunucu yok (yalnızca bu bilgisayar)",
+  auto_backup_server_folder: "Sunucudaki klasör",
+  auto_backup_server_test: "Dene",
+  auto_backup_server_test_ok: "Yedekler oraya yazılabilir.",
+  auto_backup_server_failed: "Sunucuya gönderilemeyen yedekler: {n}. Bu bilgisayardalar; sunucu bir dahaki sefere yeniden denenecek.",
 };
 
 export default tr;

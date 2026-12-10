@@ -2782,6 +2782,14 @@ const ru: Translations = {
   power_wake_login_passcode_title: "Введите код доступа пользователя",
   power_wake_login_passcode_body: "PS4 запрашивает его для входа пользователя. Он отправляется на PS4 и не сохраняется.",
   power_wake_login_failed: "Пробуждение и вход не завершились. {error}",
+  auto_backup_server: "Также отправлять на сетевой сервер",
+  auto_backup_server_hint: "Каждая копия также копируется в папку на одном из сохранённых серверов (SMB, FTP, SFTP или WebDAV), по папке на каждую PS4 и игру. Если сервер недоступен, копия на этом компьютере всё равно создаётся. Ещё не проверено на PS4.",
+  auto_backup_server_none: "Сначала добавьте сервер в разделе «Сетевые источники» (SMB, FTP, SFTP или WebDAV).",
+  auto_backup_server_off: "Без сервера (только этот компьютер)",
+  auto_backup_server_folder: "Папка на сервере",
+  auto_backup_server_test: "Проверить",
+  auto_backup_server_test_ok: "Туда можно записывать копии.",
+  auto_backup_server_failed: "Копии, не отправленные на сервер: {n}. Они есть на этом компьютере, в следующий раз сервер будет повторён.",
 };
 
 export default ru;

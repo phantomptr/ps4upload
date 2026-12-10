@@ -2782,6 +2782,14 @@ const ptBR: Translations = {
   power_wake_login_passcode_title: "Digite a senha do usuário",
   power_wake_login_passcode_body: "O PS4 pede para entrar com o usuário. Ela é enviada ao PS4 e não é salva.",
   power_wake_login_failed: "Acordar e entrar não terminou. {error}",
+  auto_backup_server: "Enviar também para um servidor de rede",
+  auto_backup_server_hint: "Cada backup também é copiado para uma pasta em um dos seus servidores salvos (SMB, FTP, SFTP ou WebDAV), uma pasta por PS4 e jogo. Se o servidor não responder, o backup neste computador é feito mesmo assim. Ainda não testado em um PS4.",
+  auto_backup_server_none: "Adicione primeiro um servidor em Fontes de rede (SMB, FTP, SFTP ou WebDAV).",
+  auto_backup_server_off: "Sem servidor (só este computador)",
+  auto_backup_server_folder: "Pasta no servidor",
+  auto_backup_server_test: "Testar",
+  auto_backup_server_test_ok: "Os backups podem ser gravados lá.",
+  auto_backup_server_failed: "Backups não enviados ao servidor: {n}. Estão neste computador, e o servidor será tentado de novo na próxima vez.",
 };
 
 export default ptBR;

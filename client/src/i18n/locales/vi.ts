@@ -2782,6 +2782,14 @@ const vi: Translations = {
   power_wake_login_passcode_title: "Nhập mật mã của người dùng",
   power_wake_login_passcode_body: "PS4 yêu cầu mật mã để đăng nhập người dùng. Mật mã được gửi tới PS4 và không được lưu.",
   power_wake_login_failed: "Đánh thức và đăng nhập chưa hoàn tất. {error}",
+  auto_backup_server: "Gửi cả lên máy chủ mạng",
+  auto_backup_server_hint: "Mỗi bản sao lưu cũng được chép vào một thư mục trên một máy chủ đã lưu của bạn (SMB, FTP, SFTP hoặc WebDAV), mỗi PS4 và game một thư mục. Nếu không kết nối được máy chủ, bản sao lưu trên máy tính này vẫn được tạo. Chưa thử trên PS4.",
+  auto_backup_server_none: "Hãy thêm một máy chủ trong Nguồn mạng trước (SMB, FTP, SFTP hoặc WebDAV).",
+  auto_backup_server_off: "Không dùng máy chủ (chỉ máy tính này)",
+  auto_backup_server_folder: "Thư mục trên máy chủ",
+  auto_backup_server_test: "Kiểm tra",
+  auto_backup_server_test_ok: "Có thể ghi bản sao lưu vào đó.",
+  auto_backup_server_failed: "Bản sao lưu chưa gửi lên máy chủ: {n}. Chúng vẫn có trên máy tính này và lần sau sẽ thử lại.",
 };
 
 export default vi;

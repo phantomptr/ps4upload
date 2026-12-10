@@ -292,7 +292,7 @@ impl WebdavFs {
                 let mut req = ureq::http::Request::builder()
                     .method(method)
                     .uri(url)
-                    .header("User-Agent", "ps5upload");
+                    .header("User-Agent", "ps4upload");
                 for (k, v) in &headers {
                     req = req.header(*k, v);
                 }
@@ -816,6 +816,69 @@ impl RemoteFs for WebdavFs {
             409 => Err(RemoteError::NotFound(format!("no folder for {to}"))),
             s => Err(RemoteError::Io(format!(
                 "{}: MOVE {from} returned HTTP {s}",
+                self.host
+            ))),
+        }
+    }
+
+    /// MKCOL; 405 (something is there already) is fine when it is a folder.
+    async fn create_dir(&self, path: &str) -> Result<(), RemoteError> {
+        let dir = format!("{}/", normal(path).trim_end_matches('/'));
+        match self.send("MKCOL", &dir, Vec::new()).await? {
+            200 | 201 | 204 => Ok(()),
+            405 | 301 => match self.stat(path).await {
+                Ok(st) if st.is_dir => Ok(()),
+                _ => Err(RemoteError::Exists(format!("{path} is a file"))),
+            },
+            409 => Err(RemoteError::NotFound(format!("no folder for {path}"))),
+            s => Err(RemoteError::Io(format!(
+                "{}: MKCOL {path} returned HTTP {s}",
+                self.host
+            ))),
+        }
+    }
+
+    async fn put_bytes(&self, path: &str, data: &[u8]) -> Result<(), RemoteError> {
+        let agent = self.dav.clone();
+        let base = self.base.clone();
+        let url = self.url(&normal(path));
+        let auth = self.auth.clone();
+        let host = self.host.clone();
+        let data = data.to_vec();
+        let shown = path.to_string();
+        tokio::task::spawn_blocking(move || {
+            let resp = run_dav(&agent, &base, &url, &host, &auth, |url| {
+                let mut req = ureq::http::Request::builder()
+                    .method("PUT")
+                    .uri(url)
+                    .header("Content-Type", "application/octet-stream")
+                    .header("User-Agent", "ps4upload");
+                if let Some(a) = auth.header("PUT", url) {
+                    req = req.header("Authorization", a);
+                }
+                req.body(data.clone())
+                    .map_err(|e| RemoteError::Io(format!("{host}: {e}")))
+            })?;
+            match resp.status().as_u16() {
+                200 | 201 | 204 => Ok(()),
+                s @ (401 | 403) => Err(RemoteError::Auth(auth_reason(s))),
+                409 => Err(RemoteError::NotFound(format!("no folder for {shown}"))),
+                507 => Err(RemoteError::Io(format!("{host}: the server is full"))),
+                s => Err(RemoteError::Io(format!(
+                    "{host}: PUT {shown} returned HTTP {s}"
+                ))),
+            }
+        })
+        .await
+        .map_err(|e| RemoteError::Io(format!("{e}")))?
+    }
+
+    async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
+        match self.send("DELETE", &normal(path), Vec::new()).await? {
+            200 | 202 | 204 => Ok(()),
+            404 => Err(RemoteError::NotFound(format!("{path} not found"))),
+            s => Err(RemoteError::Io(format!(
+                "{}: DELETE {path} returned HTTP {s}",
                 self.host
             ))),
         }

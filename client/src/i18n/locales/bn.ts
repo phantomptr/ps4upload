@@ -2782,6 +2782,14 @@ const bn: Translations = {
   power_wake_login_passcode_title: "ব্যবহারকারীর পাসকোড লিখুন",
   power_wake_login_passcode_body: "ব্যবহারকারীকে সাইন ইন করাতে PS4 এটি চায়। এটি PS4-এ পাঠানো হয় এবং সংরক্ষিত হয় না।",
   power_wake_login_failed: "জাগানো ও সাইন ইন শেষ হয়নি। {error}",
+  auto_backup_server: "নেটওয়ার্ক সার্ভারেও পাঠান",
+  auto_backup_server_hint: "প্রতিটি ব্যাকআপ আপনার সংরক্ষিত কোনো সার্ভারের (SMB, FTP, SFTP বা WebDAV) একটি ফোল্ডারেও কপি হয়, প্রতিটি PS4 ও গেমের জন্য আলাদা ফোল্ডার। সার্ভারে পৌঁছানো না গেলেও এই কম্পিউটারে ব্যাকআপ তৈরি হয়। এখনও PS4-এ পরীক্ষা করা হয়নি।",
+  auto_backup_server_none: "আগে নেটওয়ার্ক উৎস-এ একটি সার্ভার যোগ করুন (SMB, FTP, SFTP বা WebDAV)।",
+  auto_backup_server_off: "কোনো সার্ভার নয় (শুধু এই কম্পিউটার)",
+  auto_backup_server_folder: "সার্ভারের ফোল্ডার",
+  auto_backup_server_test: "পরীক্ষা",
+  auto_backup_server_test_ok: "সেখানে ব্যাকআপ লেখা যায়।",
+  auto_backup_server_failed: "সার্ভারে পাঠানো যায়নি এমন ব্যাকআপ: {n}। এগুলো এই কম্পিউটারে আছে, আর পরের বার সার্ভারে আবার চেষ্টা হবে।",
 };
 
 export default bn;

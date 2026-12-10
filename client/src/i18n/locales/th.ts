@@ -2782,6 +2782,14 @@ const th: Translations = {
   power_wake_login_passcode_title: "ใส่รหัสผ่านของผู้ใช้",
   power_wake_login_passcode_body: "PS4 ขอรหัสนี้เพื่อให้ผู้ใช้ลงชื่อเข้าใช้ รหัสจะส่งไปยัง PS4 และไม่ถูกบันทึก",
   power_wake_login_failed: "การปลุกและลงชื่อเข้าใช้ไม่สำเร็จ {error}",
+  auto_backup_server: "ส่งไปยังเซิร์ฟเวอร์เครือข่ายด้วย",
+  auto_backup_server_hint: "แต่ละการสำรองจะถูกคัดลอกไปยังโฟลเดอร์บนเซิร์ฟเวอร์ที่บันทึกไว้ด้วย (SMB, FTP, SFTP หรือ WebDAV) หนึ่งโฟลเดอร์ต่อ PS4 และเกม หากเข้าถึงเซิร์ฟเวอร์ไม่ได้ การสำรองบนคอมพิวเตอร์นี้ก็ยังทำตามปกติ ยังไม่ได้ลองบน PS4",
+  auto_backup_server_none: "เพิ่มเซิร์ฟเวอร์ใน แหล่งในเครือข่าย ก่อน (SMB, FTP, SFTP หรือ WebDAV)",
+  auto_backup_server_off: "ไม่ใช้เซิร์ฟเวอร์ (เฉพาะคอมพิวเตอร์นี้)",
+  auto_backup_server_folder: "โฟลเดอร์บนเซิร์ฟเวอร์",
+  auto_backup_server_test: "ทดสอบ",
+  auto_backup_server_test_ok: "เขียนการสำรองไว้ที่นั่นได้",
+  auto_backup_server_failed: "การสำรองที่ส่งไปเซิร์ฟเวอร์ไม่ได้: {n} รายการ ยังอยู่บนคอมพิวเตอร์นี้ และจะลองส่งอีกครั้งในรอบหน้า",
 };
 
 export default th;

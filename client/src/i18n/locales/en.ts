@@ -2789,6 +2789,14 @@ const en: Translations = {
   power_wake_login_passcode_title: "Enter the user's passcode",
   power_wake_login_passcode_body: "The PS4 asks for it to sign the user in. It is sent to the PS4 and not saved.",
   power_wake_login_failed: "Wake & sign in did not finish. {error}",
+  auto_backup_server: "Also send to a network server",
+  auto_backup_server_hint: "Each backup is also copied to a folder on one of your saved servers (SMB, FTP, SFTP or WebDAV), one folder per PS4 and game. If the server can't be reached, the backup on this computer is still made. Not tried on a PS4 yet.",
+  auto_backup_server_none: "Add a server under Network sources first (SMB, FTP, SFTP or WebDAV).",
+  auto_backup_server_off: "No server (this computer only)",
+  auto_backup_server_folder: "Folder on the server",
+  auto_backup_server_test: "Test",
+  auto_backup_server_test_ok: "Backups can be written there.",
+  auto_backup_server_failed: "Backups not sent to the server: {n}. They are on this computer, and the server is tried again next time.",
 };
 
 export default en;
