@@ -202,8 +202,10 @@ static void test_full_list(void) {
         CHECK(admit(i, "x", HOME) == 1);
     }
     CHECK(g_nforgot == 0);
-    CHECK(admit(100, "new", HOME) == 1); /* the one unseen longest makes room */
-    CHECK(g_nforgot == 1 && g_forgot[0][0] == 1);
+    online(1, HOME);
+    CHECK(admit(100, "new", HOME) == 1); /* the one unseen longest that is not connected makes room */
+    CHECK(g_nforgot == 1 && g_forgot[0][0] == 2);
+    g_non = 0;
     for (i = 1; i <= MESH_MAX_DEVICES + 1; i++) device(1, "block", i);
     device(1, "block", 100);
     CHECK(admit(120, "new", HOME) == 0); /* only blocked devices: nobody gets in by itself */
