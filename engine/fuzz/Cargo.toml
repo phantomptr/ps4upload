@@ -22,7 +22,7 @@ resolver = "2"
 
 [dependencies]
 libfuzzer-sys = "0.4"
-ava1 = "=1.0.15"
+ava1 = "=1.0.17"
 ps4upload-ava1 = { path = "../crates/ps4upload-ava1" }
 ps4upload-engine = { path = "../crates/ps4upload-engine" }
 ps4upload-fpkg = { path = "../crates/ps4upload-fpkg" }

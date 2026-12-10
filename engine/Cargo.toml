@@ -26,7 +26,7 @@ version = "0.0.3"
 # AVA1 (github.com/phantomptr/ava1): the Rust crate from crates.io; the payload builds the C side
 # from the third_party/ava1 submodule. Move both together: this version is the submodule's tag.
 # Same pin as ps5upload's engine.
-ava1 = "=1.0.15"
+ava1 = "=1.0.17"
 anyhow = "1.0"
 axum = "0.8"
 tower-http = { version = "0.7", features = ["cors"] }
