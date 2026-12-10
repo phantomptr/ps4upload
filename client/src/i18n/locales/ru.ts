@@ -276,9 +276,11 @@ const ru: Translations = {
   files_copied_count: "Скопировано: {count}.",
   files_moved_count: "Перемещено: {count}.",
   files_paste_failed_name: "Не удалось вставить {name}.",
+  files_paste_left: "Вы ушли с экрана «Файлы», поэтому вставка остановилась после {name}: готово {done} из {count}. Вставьте ещё раз, чтобы продолжить с остальными.",
   files_delete_count: "Удалить элементов: {count}?",
   files_delete_many_confirm: "Они будут удалены с PS4 навсегда вместе со всем содержимым папок.",
   files_deleted_count: "Удалено: {count}.",
+  files_delete_left: "Вы ушли с экрана «Файлы», поэтому удаление остановилось после {name}: удалено {done} из {count}. Остальное осталось на PS4.",
   time_left: "Осталось {time}",
   retry_resumes: "Повтор продолжит с того, что уже есть на PS4.",
   // Games

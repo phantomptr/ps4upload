@@ -276,9 +276,11 @@ const bn: Translations = {
   files_copied_count: "{count}টি কপি হয়েছে।",
   files_moved_count: "{count}টি সরানো হয়েছে।",
   files_paste_failed_name: "{name} পেস্ট করা যায়নি।",
+  files_paste_left: "আপনি ফাইল থেকে বেরিয়ে গেছেন, তাই {name}-এর পরে পেস্ট থেমে গেছে: {count}টির মধ্যে {done}টি হয়েছে। বাকিগুলোর জন্য আবার পেস্ট করুন।",
   files_delete_count: "{count}টি আইটেম মুছবেন?",
   files_delete_many_confirm: "এগুলো PS4 থেকে চিরতরে মুছে যাবে, ফোল্ডারের ভেতরের সবকিছুসহ।",
   files_deleted_count: "{count}টি মুছে ফেলা হয়েছে।",
+  files_delete_left: "আপনি ফাইল থেকে বেরিয়ে গেছেন, তাই {name}-এর পরে মোছা থেমে গেছে: {count}টির মধ্যে {done}টি মোছা হয়েছে। বাকিগুলো এখনও PS4-এ আছে।",
   time_left: "{time} বাকি",
   retry_resumes: "আবার চেষ্টা করলে PS4-এ যা আগে থেকেই আছে সেখান থেকে চলবে।",
   // Games

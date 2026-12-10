@@ -159,6 +159,41 @@ test("several picked files are deleted one after another, after one question", a
   expect(errors).toEqual([]);
 });
 
+test("leaving Files ends a delete of several items: the rest are never deleted later", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const deleted: string[] = [];
+  let running = true;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/jobs" && running) return { body: { jobs: [{ id: "del1", kind: "delete", state: "running", done: 1, total: 9 }] } };
+    if (path === "/api/ps4/fs/delete") {
+      deleted.push(String(bodyOf(req).path));
+      return { body: { job: `del${deleted.length}` } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata%2Fpkg");
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await page.getByTestId("files-selection-bar").getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog", { name: "Delete 2 items?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Deleting one.pkg")).toBeVisible();
+  // To another screen while the first one is being deleted.
+  await page.evaluate(() => (window.location.hash = "#/search"));
+  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  const said = /deleting stopped after one\.pkg: 1 of 2 deleted/;
+  await expect(page.getByText(said).filter({ visible: true })).toBeVisible();
+  running = false;
+  // Back again: the first one is seen to its end, the second is left alone.
+  await page.evaluate(() => (window.location.hash = "#/files"));
+  await expect(files(page)).toBeVisible();
+  await expect(page.getByText("Deleting one.pkg")).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  expect(deleted).toEqual(["/data/pkg/one.pkg"]);
+  await expect(page.getByRole("main").getByText(said).filter({ visible: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a folder that could not be read is shown in plain words and retried", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   allow(FAILED_500);

@@ -276,9 +276,11 @@ const ja: Translations = {
   files_copied_count: "{count} 件をコピーしました。",
   files_moved_count: "{count} 件を移動しました。",
   files_paste_failed_name: "{name} を貼り付けできませんでした。",
+  files_paste_left: "「ファイル」を離れたため、{name} で貼り付けを止めました: {count} 件中 {done} 件が完了。残りを続けるには、もう一度貼り付けてください。",
   files_delete_count: "{count} 件を削除しますか?",
   files_delete_many_confirm: "PS4 から完全に削除されます。フォルダーの中身もすべて消えます。",
   files_deleted_count: "{count} 件を削除しました。",
+  files_delete_left: "「ファイル」を離れたため、{name} で削除を止めました: {count} 件中 {done} 件を削除。残りは PS4 に残っています。",
   time_left: "残り {time}",
   retry_resumes: "再試行すると、PS4 にすでにある分の続きから再開します。",
   // Games

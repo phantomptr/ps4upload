@@ -276,9 +276,11 @@ const ko: Translations = {
   files_copied_count: "{count}개를 복사했습니다.",
   files_moved_count: "{count}개를 이동했습니다.",
   files_paste_failed_name: "{name}을(를) 붙여넣지 못했습니다.",
+  files_paste_left: "파일 화면을 벗어나 {name} 다음에서 붙여넣기를 멈췄습니다: {count}개 중 {done}개 완료. 나머지를 계속하려면 다시 붙여넣으세요.",
   files_delete_count: "{count}개 항목을 삭제할까요?",
   files_delete_many_confirm: "PS4에서 완전히 삭제되며, 폴더 안의 내용도 모두 사라집니다.",
   files_deleted_count: "{count}개를 삭제했습니다.",
+  files_delete_left: "파일 화면을 벗어나 {name} 다음에서 삭제를 멈췄습니다: {count}개 중 {done}개 삭제. 나머지는 아직 PS4에 있습니다.",
   time_left: "{time} 남음",
   retry_resumes: "다시 시도하면 PS4에 이미 있는 부분부터 이어서 진행합니다.",
   // Games

@@ -276,9 +276,11 @@ const de: Translations = {
   files_copied_count: "{count} kopiert.",
   files_moved_count: "{count} verschoben.",
   files_paste_failed_name: "{name} konnte nicht eingefügt werden.",
+  files_paste_left: "Du hast „Dateien“ verlassen, daher endete das Einfügen nach {name}: {done} von {count} fertig. Füge erneut ein, um mit dem Rest weiterzumachen.",
   files_delete_count: "{count} Elemente löschen?",
   files_delete_many_confirm: "Sie werden endgültig von der PS4 gelöscht, samt allem in den Ordnern.",
   files_deleted_count: "{count} gelöscht.",
+  files_delete_left: "Du hast „Dateien“ verlassen, daher endete das Löschen nach {name}: {done} von {count} gelöscht. Der Rest ist noch auf der PS4.",
   time_left: "Noch {time}",
   retry_resumes: "Ein erneuter Versuch macht mit dem weiter, was schon auf der PS4 ist.",
   // Games

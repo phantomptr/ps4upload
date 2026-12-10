@@ -276,9 +276,11 @@ const ptBR: Translations = {
   files_copied_count: "{count} copiados.",
   files_moved_count: "{count} movidos.",
   files_paste_failed_name: "Não foi possível colar {name}.",
+  files_paste_left: "Você saiu de Arquivos, então a colagem parou depois de {name}: {done} de {count} concluídos. Cole de novo para continuar com o resto.",
   files_delete_count: "Excluir {count} itens?",
   files_delete_many_confirm: "Eles são excluídos do PS4 para sempre, com tudo o que há dentro das pastas.",
   files_deleted_count: "{count} excluídos.",
+  files_delete_left: "Você saiu de Arquivos, então a exclusão parou depois de {name}: {done} de {count} excluídos. O resto continua no PS4.",
   time_left: "Faltam {time}",
   retry_resumes: "Tentar de novo continua a partir do que já está no PS4.",
   // Games

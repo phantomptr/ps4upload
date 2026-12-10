@@ -276,9 +276,11 @@ const it: Translations = {
   files_copied_count: "Copiati {count}.",
   files_moved_count: "Spostati {count}.",
   files_paste_failed_name: "Impossibile incollare {name}.",
+  files_paste_left: "Hai lasciato File, quindi l'incolla si è fermato dopo {name}: {done} di {count} completati. Incolla di nuovo per continuare con il resto.",
   files_delete_count: "Eliminare {count} elementi?",
   files_delete_many_confirm: "Vengono eliminati dalla PS4 per sempre, insieme a tutto ciò che c'è nelle cartelle.",
   files_deleted_count: "Eliminati {count}.",
+  files_delete_left: "Hai lasciato File, quindi l'eliminazione si è fermata dopo {name}: {done} di {count} eliminati. Il resto è ancora sulla PS4.",
   time_left: "{time} rimanenti",
   retry_resumes: "Riprovando si continua da ciò che è già sulla PS4.",
   // Games

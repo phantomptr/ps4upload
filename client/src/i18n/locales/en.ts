@@ -277,9 +277,11 @@ const en: Translations = {
   files_copied_count: "Copied {count}.",
   files_moved_count: "Moved {count}.",
   files_paste_failed_name: "{name} could not be pasted.",
+  files_paste_left: "You left Files, so pasting stopped after {name}: {done} of {count} done. Paste again to go on with the rest.",
   files_delete_count: "Delete {count} items?",
   files_delete_many_confirm: "They are deleted from the PS4 for good, with everything inside the folders.",
   files_deleted_count: "Deleted {count}.",
+  files_delete_left: "You left Files, so deleting stopped after {name}: {done} of {count} deleted. The rest are still on the PS4.",
   time_left: "{time} left",
   retry_resumes: "Retry continues from what is already on the PS4.",
   // Games

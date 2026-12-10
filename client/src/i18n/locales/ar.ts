@@ -276,9 +276,11 @@ const ar: Translations = {
   files_copied_count: "تم نسخ {count}.",
   files_moved_count: "تم نقل {count}.",
   files_paste_failed_name: "تعذّر لصق {name}.",
+  files_paste_left: "غادرت شاشة الملفات، فتوقف اللصق بعد {name}: اكتمل {done} من {count}. الصق مرة أخرى لمتابعة الباقي.",
   files_delete_count: "حذف {count} عناصر؟",
   files_delete_many_confirm: "سيتم حذفها من PS4 نهائيًا مع كل ما داخل المجلدات.",
   files_deleted_count: "تم حذف {count}.",
+  files_delete_left: "غادرت شاشة الملفات، فتوقف الحذف بعد {name}: حُذف {done} من {count}. الباقي ما زال على PS4.",
   time_left: "متبقٍ {time}",
   retry_resumes: "إعادة المحاولة تكمل من حيث ما هو موجود بالفعل على جهاز PS4.",
   // Games

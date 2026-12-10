@@ -276,9 +276,11 @@ const vi: Translations = {
   files_copied_count: "Đã sao chép {count}.",
   files_moved_count: "Đã di chuyển {count}.",
   files_paste_failed_name: "Không dán được {name}.",
+  files_paste_left: "Bạn đã rời Tệp nên việc dán dừng sau {name}: xong {done} trên {count}. Dán lại để tiếp tục phần còn lại.",
   files_delete_count: "Xóa {count} mục?",
   files_delete_many_confirm: "Chúng bị xóa vĩnh viễn khỏi PS4, kể cả mọi thứ trong các thư mục.",
   files_deleted_count: "Đã xóa {count}.",
+  files_delete_left: "Bạn đã rời Tệp nên việc xóa dừng sau {name}: đã xóa {done} trên {count}. Phần còn lại vẫn ở trên PS4.",
   time_left: "Còn {time}",
   retry_resumes: "Thử lại sẽ tiếp tục từ phần đã có trên PS4.",
   // Games

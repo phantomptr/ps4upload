@@ -276,9 +276,11 @@ const th: Translations = {
   files_copied_count: "คัดลอก {count} รายการแล้ว",
   files_moved_count: "ย้าย {count} รายการแล้ว",
   files_paste_failed_name: "วาง {name} ไม่ได้",
+  files_paste_left: "คุณออกจากหน้าไฟล์ การวางจึงหยุดหลังจาก {name}: เสร็จแล้ว {done} จาก {count} รายการ วางอีกครั้งเพื่อทำส่วนที่เหลือต่อ",
   files_delete_count: "ลบ {count} รายการ?",
   files_delete_many_confirm: "จะถูกลบออกจาก PS4 อย่างถาวร พร้อมทุกอย่างในโฟลเดอร์",
   files_deleted_count: "ลบ {count} รายการแล้ว",
+  files_delete_left: "คุณออกจากหน้าไฟล์ การลบจึงหยุดหลังจาก {name}: ลบแล้ว {done} จาก {count} รายการ ที่เหลือยังอยู่บน PS4",
   time_left: "เหลืออีก {time}",
   retry_resumes: "การลองอีกครั้งจะทำต่อจากส่วนที่อยู่บน PS4 แล้ว",
   // Games

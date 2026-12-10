@@ -276,9 +276,11 @@ const tr: Translations = {
   files_copied_count: "{count} öğe kopyalandı.",
   files_moved_count: "{count} öğe taşındı.",
   files_paste_failed_name: "{name} yapıştırılamadı.",
+  files_paste_left: "Dosyalar'dan çıktığın için yapıştırma {name} sonrasında durdu: {count} öğeden {done} tanesi tamam. Kalanlar için yeniden yapıştır.",
   files_delete_count: "{count} öğe silinsin mi?",
   files_delete_many_confirm: "PS4'ten kalıcı olarak silinir, klasörlerin içindekilerle birlikte.",
   files_deleted_count: "{count} öğe silindi.",
+  files_delete_left: "Dosyalar'dan çıktığın için silme {name} sonrasında durdu: {count} öğeden {done} tanesi silindi. Kalanlar hâlâ PS4'te.",
   time_left: "{time} kaldı",
   retry_resumes: "Yeniden deneme, PS4'te zaten olanın devamından sürer.",
   // Games

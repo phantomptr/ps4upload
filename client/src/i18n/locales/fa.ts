@@ -276,9 +276,11 @@ const fa: Translations = {
   files_copied_count: "{count} مورد کپی شد.",
   files_moved_count: "{count} مورد منتقل شد.",
   files_paste_failed_name: "چسباندن {name} انجام نشد.",
+  files_paste_left: "از «فایل‌ها» خارج شدید، پس چسباندن پس از {name} متوقف شد: {done} از {count} انجام شد. برای ادامهٔ بقیه دوباره بچسبانید.",
   files_delete_count: "{count} مورد حذف شود؟",
   files_delete_many_confirm: "برای همیشه از PS4 حذف می‌شوند، همراه با همهٔ محتوای پوشه‌ها.",
   files_deleted_count: "{count} مورد حذف شد.",
+  files_delete_left: "از «فایل‌ها» خارج شدید، پس حذف پس از {name} متوقف شد: {done} از {count} حذف شد. بقیه هنوز روی PS4 هستند.",
   time_left: "{time} مانده",
   retry_resumes: "تلاش دوباره از آنچه اکنون روی PS4 است ادامه می‌دهد.",
   // Games

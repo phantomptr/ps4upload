@@ -276,9 +276,11 @@ const es: Translations = {
   files_copied_count: "Copiados: {count}.",
   files_moved_count: "Movidos: {count}.",
   files_paste_failed_name: "No se pudo pegar {name}.",
+  files_paste_left: "Saliste de Archivos, así que el pegado se detuvo después de {name}: {done} de {count} listos. Pega otra vez para seguir con el resto.",
   files_delete_count: "¿Eliminar {count} elementos?",
   files_delete_many_confirm: "Se eliminan de la PS4 para siempre, con todo lo que hay dentro de las carpetas.",
   files_deleted_count: "Eliminados: {count}.",
+  files_delete_left: "Saliste de Archivos, así que el borrado se detuvo después de {name}: {done} de {count} eliminados. El resto sigue en la PS4.",
   time_left: "Quedan {time}",
   retry_resumes: "Reintentar continúa a partir de lo que ya está en la PS4.",
   // Games

@@ -276,9 +276,11 @@ const id: Translations = {
   files_copied_count: "{count} disalin.",
   files_moved_count: "{count} dipindah.",
   files_paste_failed_name: "{name} gagal ditempel.",
+  files_paste_left: "Anda meninggalkan File, jadi penempelan berhenti setelah {name}: {done} dari {count} selesai. Tempel lagi untuk melanjutkan sisanya.",
   files_delete_count: "Hapus {count} item?",
   files_delete_many_confirm: "Dihapus permanen dari PS4, beserta semua isi folder.",
   files_deleted_count: "{count} dihapus.",
+  files_delete_left: "Anda meninggalkan File, jadi penghapusan berhenti setelah {name}: {done} dari {count} dihapus. Sisanya masih ada di PS4.",
   time_left: "Sisa {time}",
   retry_resumes: "Coba lagi akan melanjutkan dari yang sudah ada di PS4.",
   // Games

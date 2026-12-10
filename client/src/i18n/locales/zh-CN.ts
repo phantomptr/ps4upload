@@ -276,9 +276,11 @@ const zhCN: Translations = {
   files_copied_count: "已复制 {count} 项。",
   files_moved_count: "已移动 {count} 项。",
   files_paste_failed_name: "无法粘贴 {name}。",
+  files_paste_left: "你离开了“文件”，粘贴在 {name} 之后停止：已完成 {done}/{count} 项。再次粘贴即可继续其余的。",
   files_delete_count: "删除 {count} 项？",
   files_delete_many_confirm: "将从 PS4 上永久删除，文件夹里的所有内容也会一并删除。",
   files_deleted_count: "已删除 {count} 项。",
+  files_delete_left: "你离开了“文件”，删除在 {name} 之后停止：已删除 {done}/{count} 项。其余的仍在 PS4 上。",
   time_left: "剩余 {time}",
   retry_resumes: "重试会从 PS4 上已有的部分继续。",
   // Games

@@ -276,9 +276,11 @@ const hi: Translations = {
   files_copied_count: "{count} कॉपी हुईं।",
   files_moved_count: "{count} ले जाई गईं।",
   files_paste_failed_name: "{name} चिपकाया नहीं जा सका।",
+  files_paste_left: "आप फ़ाइलें स्क्रीन से चले गए, इसलिए {name} के बाद चिपकाना रुक गया: {count} में से {done} पूरे हुए। बाकी के लिए फिर से चिपकाएँ।",
   files_delete_count: "{count} आइटम हटाएँ?",
   files_delete_many_confirm: "ये PS4 से हमेशा के लिए हट जाएँगे, फ़ोल्डरों के अंदर की हर चीज़ समेत।",
   files_deleted_count: "{count} हटाई गईं।",
+  files_delete_left: "आप फ़ाइलें स्क्रीन से चले गए, इसलिए {name} के बाद हटाना रुक गया: {count} में से {done} हटाई गईं। बाकी अभी भी PS4 पर हैं।",
   time_left: "{time} बाकी",
   retry_resumes: "फिर से कोशिश करने पर वहीं से आगे चलता है जो PS4 पर पहले से है।",
   // Games

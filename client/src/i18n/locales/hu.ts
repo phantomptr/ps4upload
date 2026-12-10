@@ -276,9 +276,11 @@ const hu: Translations = {
   files_copied_count: "{count} lemásolva.",
   files_moved_count: "{count} áthelyezve.",
   files_paste_failed_name: "A(z) {name} beillesztése nem sikerült.",
+  files_paste_left: "Elhagytad a Fájlokat, ezért a beillesztés leállt a(z) {name} után: {count} elemből {done} kész. A többihez illeszd be újra.",
   files_delete_count: "Törlöd ezt a(z) {count} elemet?",
   files_delete_many_confirm: "Véglegesen törlődnek a PS4-ről, a mappák teljes tartalmával együtt.",
   files_deleted_count: "{count} törölve.",
+  files_delete_left: "Elhagytad a Fájlokat, ezért a törlés leállt a(z) {name} után: {count} elemből {done} törölve. A többi még a PS4-en van.",
   time_left: "Hátralévő idő: {time}",
   retry_resumes: "Az Újra onnan folytatja, ami már a PS4-en van.",
   // Games
