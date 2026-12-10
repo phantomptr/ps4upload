@@ -41,7 +41,7 @@ import { GoLivePanel } from "./GoLive";
 import { JoinAFriend } from "./Play/JoinAFriend";
 import { PlayTogetherPanel } from "./Play/PlayTogether";
 import { RoomsTab } from "./Play/RoomsTab";
-import { QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
+import { KEEP_ALIVE_CHOICES, KEEP_ALIVE_DEFAULT_S, QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
 import { KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
 import { StreamEndedCard } from "./StreamEndedCard";
 import { PsButton } from "./PsButton";
@@ -57,6 +57,9 @@ const RP_MIC_KEY = "ps4upload.rp.mic.v1";
 const RP_QUALITY_KEY = "ps4upload.rp.quality.v1";
 /** Play's sound level, 0 to 1, kept between sessions. */
 const RP_VOLUME_KEY = "ps4upload.rp.volume.v1";
+
+/** How long the stream goes on when no window shows it, in seconds. */
+const RP_KEEP_KEY = "ps4upload.rp.keepAlive.v1";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -279,6 +282,14 @@ function RemotePlayView({ addr }: { addr: string }) {
     setMicWantedState(on);
     safeSetItem(RP_MIC_KEY, on ? "1" : "0");
   };
+  const [keepAlive, setKeepAliveState] = useState(() => {
+    const s = Number(safeGetItem(RP_KEEP_KEY));
+    return KEEP_ALIVE_CHOICES.some((c) => c.seconds === s) ? s : KEEP_ALIVE_DEFAULT_S;
+  });
+  const setKeepAlive = (s: number) => {
+    setKeepAliveState(s);
+    safeSetItem(RP_KEEP_KEY, String(s));
+  };
   const [confirmForget, setConfirmForget] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -383,7 +394,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     return run("start", async () => {
       const q = QUALITIES.find((x) => x.id === quality)?.q ?? QUALITIES[0].q;
       logAction(`remote play: start ${q.height}p${q.fps}`);
-      await rpStart(addr, q, { mic: micWanted && canUseMic(), replayS: loadReplayWindow() });
+      await rpStart(addr, q, { mic: micWanted && canUseMic(), replayS: loadReplayWindow(), keepAliveS: keepAlive });
       setPlaying(true);
       await load();
     });
@@ -512,6 +523,8 @@ function RemotePlayView({ addr }: { addr: string }) {
     onQuality: setQuality,
     micWanted,
     onMicWanted: setMicWanted,
+    keepAlive,
+    onKeepAlive: setKeepAlive,
     volume,
     onVolume: setVolume,
     look,

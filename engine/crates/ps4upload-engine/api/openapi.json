@@ -5957,7 +5957,7 @@
             "type": "boolean"
           },
           "keep_alive_s": {
-            "description": "With no page attached, end the session this long after the last call (at most 600 s).",
+            "description": "With no page attached, end the session this long after the last call (at most 600 s; left\nout, 300).",
             "minimum": 0,
             "type": [
               "integer",

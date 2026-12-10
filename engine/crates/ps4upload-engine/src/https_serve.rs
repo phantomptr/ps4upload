@@ -81,7 +81,11 @@ pub fn local_names() -> Vec<String> {
         "127.0.0.1".to_string(),
         "::1".to_string(),
     ];
-    if let Ok(h) = std::env::var("HOSTNAME").or_else(|_| std::env::var("COMPUTERNAME")) {
+    // Not a container's name or address: they are its own, new with each container, and each
+    // would make a new certificate that every browser asks about again.
+    let container = crate::room_env::in_container();
+    let host = std::env::var("HOSTNAME").or_else(|_| std::env::var("COMPUTERNAME"));
+    if let Some(h) = host.ok().filter(|_| !container) {
         let h = h.trim().to_ascii_lowercase();
         if !h.is_empty() && !names.contains(&h) {
             names.push(h);
@@ -93,14 +97,40 @@ pub fn local_names() -> Vec<String> {
             if s.connect(probe).is_ok() {
                 if let Ok(a) = s.local_addr() {
                     let ip = a.ip().to_string();
-                    if !a.ip().is_unspecified() && !names.contains(&ip) {
+                    let own = container && crate::room_env::is_container_bridge_ip(a.ip());
+                    if !a.ip().is_unspecified() && !own && !names.contains(&ip) {
                         names.push(ip);
                     }
                 }
             }
         }
     }
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    for n in given_names(
+        &env(crate::net::ALLOW_HOST_ENV),
+        &env("PS4UPLOAD_PKG_HOST_IP"),
+    ) {
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
     names
+}
+
+/// The names and the address the owner gave the engine: those it answers to
+/// (`PS4UPLOAD_ALLOW_HOST`, `*` left out), and the one PS4s are given (`PS4UPLOAD_PKG_HOST_IP`,
+/// often the only one a container knows of its computer).
+fn given_names(allow_host: &str, pkg_host_ip: &str) -> Vec<String> {
+    allow_host
+        .split(',')
+        .map(|n| crate::net::name_of(n.trim()))
+        .filter(|n| !n.is_empty() && n != "*")
+        .chain(
+            Some(pkg_host_ip.trim())
+                .filter(|ip| ip.parse::<IpAddr>().is_ok())
+                .map(str::to_string),
+        )
+        .collect()
 }
 
 fn now_s() -> i64 {
@@ -332,6 +362,17 @@ mod tests {
         assert_eq!(wanted_from(Some("on"), Some("8443"), 19310), Some(8443));
         assert_eq!(wanted_from(None, Some("8443"), 19310), Some(8443));
         assert_eq!(wanted_from(Some("off"), Some("8443"), 19310), None);
+    }
+
+    #[test]
+    fn the_certificate_covers_the_names_the_owner_gave() {
+        assert_eq!(
+            given_names("ps4.example.com, *.home.example, *", " 192.168.1.20 "),
+            ["ps4.example.com", "*.home.example", "192.168.1.20"]
+        );
+        assert!(given_names("", "nas").is_empty());
+        let (_, _, info) = make_cert(&given_names("*.home.example", "192.168.1.20")).unwrap();
+        assert_eq!(info.names.len(), 2);
     }
 
     /// The key is never readable by another user, not even while it is being written: a file

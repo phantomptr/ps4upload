@@ -169,12 +169,12 @@ export async function wakeLoginPasscode(
 export async function rpStart(
   addr: string,
   quality: RpQuality,
-  opts?: RequestOptions & { mic?: boolean; replayS?: number },
+  opts?: RequestOptions & { mic?: boolean; replayS?: number; keepAliveS?: number },
 ): Promise<RpStarted> {
   const j = obj(
     await request("/api/ps4/rp/start", {
       method: "POST",
-      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}), ...(opts?.replayS ? { replay_s: opts.replayS } : {}) },
+      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}), ...(opts?.replayS ? { replay_s: opts.replayS } : {}), ...(opts?.keepAliveS ? { keep_alive_s: opts.keepAliveS } : {}) },
       ...opts,
     }),
   );
