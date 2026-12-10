@@ -141,6 +141,28 @@ pub fn is_helper_image(image: &[u8]) -> bool {
     helper_image_version(image).is_some() || contains(image, AVA1_TRUST_MAGIC)
 }
 
+/// What the helper's own banner starts with (`PS4Upload helper 0.0.9`, config.h).
+const HELPER_BANNER: &[u8] = b"PS4Upload helper ";
+
+/// The version the PS4Upload helper in `image` has, from its banner (or the marker).
+pub fn helper_version_in(image: &[u8]) -> Option<String> {
+    helper_image_version(image).or_else(|| {
+        let n = HELPER_BANNER.len();
+        image.windows(n).enumerate().find_map(|(at, w)| {
+            if w != HELPER_BANNER || !image.get(at + n)?.is_ascii_digit() {
+                return None;
+            }
+            let v: Vec<u8> = image[at + n..]
+                .iter()
+                .take(32)
+                .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+'))
+                .copied()
+                .collect();
+            String::from_utf8(v).ok()
+        })
+    })
+}
+
 /// The version a helper image says it is, from [`HELPER_VERSION_MARKER`].
 pub fn helper_image_version(image: &[u8]) -> Option<String> {
     let m = HELPER_VERSION_MARKER;
@@ -569,6 +591,17 @@ mod tests {
         assert!(e.contains("too large"), "{e}");
         assert!(send_raw_with("127.0.0.1", closed_port(), b"", &fast()).is_err());
         assert!(is_elf(&elf(&[])) && !is_elf(b"MZ"));
+    }
+
+    #[test]
+    fn the_helpers_version_is_read_from_its_banner() {
+        let image = elf(b"PS4Upload helper is already running\0PS4Upload helper 0.0.9\0x");
+        assert_eq!(helper_version_in(&image).as_deref(), Some("0.0.9"));
+        assert_eq!(
+            helper_version_in(&elf(b"PS4UPLOAD_HELPER_VERSION=1.2.3;")).as_deref(),
+            Some("1.2.3")
+        );
+        assert_eq!(helper_version_in(&elf(b"PS4Upload helper")), None);
     }
 
     #[test]

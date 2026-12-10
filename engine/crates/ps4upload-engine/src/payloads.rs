@@ -60,6 +60,9 @@ pub struct SendBody {
     /// Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).
     #[serde(default)]
     pub(crate) force: bool,
+    /// A person said yes to what the send cuts off: only the helper's cooldown is still checked.
+    #[serde(default)]
+    pub(crate) confirm: bool,
 }
 
 /// `POST /api/ps4/payloads/send {addr, path, port?}` → `{ok, bytes, port, helper, status}`.
@@ -131,9 +134,11 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     let Some(_slot) = st.sending.take(&addr) else {
         return busy();
     };
-    if let Err(r) = crate::helper_send::check(&st, &addr, &image, b.force).await {
+    let pass = crate::helper_send::Pass::new(b.confirm, b.force);
+    if let Err(r) = crate::helper_send::check(&st, &addr, &image, pass).await {
         return *r;
     }
+    crate::helper_send::announce(&st, &addr, &image).await;
     crate::nexhen::before_send(&st, &addr);
     let lc = st.lifecycle.clone();
     let addr2 = addr.clone();

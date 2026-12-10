@@ -119,7 +119,8 @@ pub struct Item {
     pub started_at_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_at_ms: Option<u64>,
-    /// What the current or last run is: `uploading`, `uninstalling`, `starting`, `installing`.
+    /// What the current or last run is: `uploading`, `uninstalling`, `waiting` (another device
+    /// installs on that PS4), `starting`, `installing`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<String>,
     /// The upload's transfer id (`/api/transfers`) or the install's task on the PS4.
@@ -962,7 +963,28 @@ impl Queue {
             ("/api/ps4/install", "path")
         };
         let body = json!({ "addr": item.addr, field: item.request.get(field) });
-        let (status, reply) = self.call(Method::POST, route, Some(&body)).await;
+        let (status, reply) = loop {
+            let r = self.call(Method::POST, route, Some(&body)).await;
+            // Another device installs there now: wait for it, unless someone stops this one.
+            if r.1.get("reason") != Some(&json!(crate::mesh_api::INSTALL_IN_USE)) {
+                break r;
+            }
+            if self.intent_of(&item.id).is_some() {
+                return End::with_status(Status::Cancelled);
+            }
+            self.set(&item.id, |i| {
+                i.phase = Some("waiting".into());
+                i.progress = Some(json!({
+                    "waiting_for": r.1.get("by_name"),
+                    "label": r.1.get("label"),
+                }));
+            });
+            tokio::time::sleep(self.timing.install_poll * 2).await;
+        };
+        self.set(&item.id, |i| {
+            i.phase = Some("starting".into());
+            i.progress = None;
+        });
         if !status.is_success() {
             let code = reply.get("code").and_then(Value::as_str).unwrap_or("");
             let title = reply

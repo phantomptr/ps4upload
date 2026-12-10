@@ -18,12 +18,22 @@ static int g_pairing_window = -1;
 /* The pairing window the next start gets (-1: the helper's own, 300 s). */
 void ctest_set_pairing_window(int seconds) { g_pairing_window = seconds; }
 
+/* The address new devices seem to connect from (network order; 0: their own, 127.0.0.1). */
+static uint32_t g_admit_ip;
+static int (*g_admit)(const uint8_t key[32], const char *peer_name, uint32_t ip);
+void ctest_set_admit_ip(uint32_t ip) { g_admit_ip = ip; }
+static int admit(const uint8_t key[32], const char *peer_name, uint32_t ip) {
+    return g_admit(key, peer_name, g_admit_ip ? g_admit_ip : ip);
+}
+
 int ctest_ava1_server_start(const ava1_server_cfg_t *cfg) {
     ava1_server_cfg_t c = *cfg;
     int rc;
     c.port = 0;
     c.bind_loopback = 1;
     if (g_pairing_window >= 0) c.pairing_window_s = (uint32_t)g_pairing_window;
+    g_admit = c.admit_new;
+    if (g_admit) c.admit_new = admit;
     rc = ava1_server_start(&c);
     crypto_wipe(&c, sizeof c);
     return rc;

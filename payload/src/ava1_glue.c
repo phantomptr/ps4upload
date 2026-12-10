@@ -2,15 +2,16 @@
  *
  * Trust: the identity and paired devices live in /data/ps4upload/ava. The engine that sent this
  * ELF stamps its key (and a launch token) into the ELF's AVA1TRUST slot; that key is added to the
- * peers file, so the launching computer needs no pairing code. Any other device pairs with the
- * code shown as a notification, and pairing opens by itself for 5 minutes only while nothing is
- * paired yet. (PS5Upload's mesh, where any device that reaches the helper is trusted, is not
- * carried over: TODO when multi-device comes to PS4Upload.)
+ * peers file, so the launching computer needs no pairing code. Any other device is answered by
+ * mesh.c: one on the home network is trusted on first contact, unless the owner turned on "Ask
+ * before a new device connects", removed it or blocked it. While nothing is paired yet, pairing by
+ * the code shown as a notification also opens by itself for 5 minutes.
  *
  * Methods: the AVA1 core (node.info, pairing.open, the data plane: uploads, downloads, job.copy,
  * job.status/cancel/list/parked/discard, job.run), node.status, node.shutdown, fs.list, fs.stat,
  * fs.mkdir, fs.rename, fs.read, fs.freespace, job.run DELETE, the text methods (apps.h, install.h,
- * proc_list.h, ...), and mesh.hello / play.grant for PS4Upload Play (play_mesh.h). Everything
+ * proc_list.h, ...), the devices (mesh.h), and play.grant for PS4Upload Play (play_mesh.h, which
+ * also reads mesh.hello). Everything
  * else answers ERR_UNKNOWN_METHOD with the cause "unsupported". */
 #include "ava1_glue.h"
 #include "accounts.h"
@@ -19,6 +20,7 @@
 #include "apps.h"
 #include "heap.h"
 #include "install.h"
+#include "mesh.h"
 #include "plog.h"
 #include "proc_list.h"
 #include "reg_scan.h"
@@ -135,7 +137,7 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     st.ucred_elevated = (uint8_t)(G.elevated ? 1 : 0);
     st.max_transfer_streams = 4;
     /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
-    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\"}", G.firmware,
+    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1}", G.firmware,
              g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4");
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
@@ -222,6 +224,29 @@ static int online_hook(play_mesh_online_t *out, int max) {
     return n;
 }
 
+/* The same for mesh.h. */
+static int mesh_online_hook(mesh_online_t *out, int max) {
+    ava1_online_t on[16];
+    int n, i;
+    if (max > 16) max = 16;
+    n = ava1_server_online(on, max);
+    for (i = 0; i < n; i++) {
+        memcpy(out[i].key, on[i].key, 32);
+        out[i].ip = on[i].ip;
+        memcpy(out[i].name, on[i].name, sizeof out[i].name);
+        out[i].name[sizeof out[i].name - 1] = 0;
+    }
+    return n;
+}
+
+/* A device asks to connect: said on the TV too (while pairing is open the TV shows its code). */
+static void mesh_asked_hook(const char *name) {
+    if (ava1_server_pairing_open()) return;
+    notifyf("PS4Upload: %s wants to connect. Allow it in PS4Upload on a device already connected.", name);
+}
+
+static const mesh_hooks_t MESH_HOOKS = { mesh_online_hook, ava1_server_forget, mesh_wall_ms, NULL, mesh_asked_hook };
+
 /* Where the calling device's session comes from (network order), 0 when not found. */
 static uint32_t caller_ip(const uint8_t key[32]) {
     ava1_online_t on[16];
@@ -231,16 +256,36 @@ static uint32_t caller_ip(const uint8_t key[32]) {
     return 0;
 }
 
-/* mesh.hello (173) and play.grant (204), MgmtText: a JSON body in, a JSON answer out. */
-static int play_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
+/* play.grant (204), MgmtText: a JSON body in, a JSON answer out. */
+static int play_rpc(const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     const uint8_t *peer = ava1_server_rpc_peer();
     int n;
     if (!peer) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "no caller");
     if (body_len > PLAY_MESH_REQ_MAX) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad_request");
-    if (method == AVA1_METHOD_MESH_HELLO)
-        n = play_mesh_hello_json(peer, (const char *)body, body_len, mono_ms_u(), PS4UPLOAD_VERSION, (char *)out, cap);
-    else
-        n = play_mesh_grant_json(peer, caller_ip(peer), (const char *)body, body_len, mono_ms_u(), (char *)out, cap);
+    n = play_mesh_grant_json(peer, caller_ip(peer), (const char *)body, body_len, mono_ms_u(), (char *)out, cap);
+    if (n < 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+    *out_len = (size_t)n;
+    return AVA1_STATUS_OK;
+}
+
+/* mesh.hello .. mesh.settings (173..178) and mesh.announce (181), MgmtText (mesh.h). */
+static int mesh_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
+    const uint8_t *peer = ava1_server_rpc_peer();
+    int which, n;
+    if (!peer) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "no caller");
+    switch (method) {
+    case AVA1_METHOD_MESH_HELLO: which = MESH_HELLO; break;
+    case AVA1_METHOD_MESH_STATE: which = MESH_STATE; break;
+    case AVA1_METHOD_MESH_ACTIVITY: which = MESH_ACTIVITY; break;
+    case AVA1_METHOD_MESH_LOCK: which = MESH_LOCK; break;
+    case AVA1_METHOD_MESH_DEVICE: which = MESH_DEVICE; break;
+    case AVA1_METHOD_MESH_SETTINGS: which = MESH_SETTINGS; break;
+    default: which = MESH_ANNOUNCE; break;
+    }
+    /* PS4Upload Play's part of the hello (where the app reaches this engine); the answer is mesh.c's. */
+    if (which == MESH_HELLO && body_len <= PLAY_MESH_REQ_MAX)
+        (void)play_mesh_hello_json(peer, (const char *)body, body_len, mono_ms_u(), PS4UPLOAD_VERSION, (char *)out, cap);
+    n = mesh_call(which, peer, (const char *)body, body_len, (char *)out, cap);
     if (n < 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
     *out_len = (size_t)n;
     return AVA1_STATUS_OK;
@@ -317,7 +362,13 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_HW_FAN_THRESHOLD:
         return text_rc(fan_threshold_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_MESH_HELLO:
-    case AVA1_METHOD_PLAY_GRANT: return play_rpc(method, body, body_len, out, cap, out_len);
+    case AVA1_METHOD_MESH_STATE:
+    case AVA1_METHOD_MESH_ACTIVITY:
+    case AVA1_METHOD_MESH_LOCK:
+    case AVA1_METHOD_MESH_DEVICE:
+    case AVA1_METHOD_MESH_SETTINGS:
+    case AVA1_METHOD_MESH_ANNOUNCE: return mesh_rpc(method, body, body_len, out, cap, out_len);
+    case AVA1_METHOD_PLAY_GRANT: return play_rpc(body, body_len, out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_VPAD_OPEN:
     case AVA1_METHOD_VPAD_STATE:
@@ -419,6 +470,11 @@ int ava1_payload_start(const glue_cfg_t *gc) {
     cfg.handshake_ms = 10000;
     cfg.pairing_window_s = 300; /* only while nothing is paired (the library's rule) */
     cfg.on_pair_request = on_pair_request;
+    /* Who may connect (mesh.h). The launcher stays trusted through its slot below. */
+    if (mesh_start(PS4UPLOAD_MESH_DIR, &MESH_HOOKS, PS4UPLOAD_VERSION) != 0)
+        start_trace("MESH no folder: the device list is kept in memory only");
+    cfg.admit_new = mesh_admit;
+    cfg.refused = mesh_refused;
     cfg.rpc = rpc;
     cfg.log = on_log;
     cfg.on_end = on_end;

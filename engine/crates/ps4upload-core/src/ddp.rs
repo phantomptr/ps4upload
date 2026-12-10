@@ -241,7 +241,7 @@ pub fn parse_subnet(raw: &str) -> std::result::Result<[u8; 3], String> {
 }
 
 /// This device's private IPv4 addresses, all interfaces.
-fn local_private_ipv4s() -> Vec<Ipv4Addr> {
+pub fn local_private_ipv4s() -> Vec<Ipv4Addr> {
     let Ok(ifs) = if_addrs::get_if_addrs() else {
         return Vec::new();
     };

@@ -96,7 +96,7 @@ static void *life_port_main(void *arg) {
     if (fd >= 0) start_tracef("LIFE_PORT_OPEN port=%d", LIFE_PORT);
     wakes = wake_count();
     looked = now_ms();
-    /* Accept and drop at once, so a full queue never looks like a closed port. */
+    /* Accept, say the line and drop at once, so a full queue never looks like a closed port. */
     while (fd >= 0 && !stopping()) {
         struct pollfd p;
         unsigned w;
@@ -134,6 +134,8 @@ static void *life_port_main(void *arg) {
         }
         c = accept(fd, NULL, NULL);
         if (c >= 0) {
+            /* a fresh connection always has room for it: never waits */
+            (void)send(c, LIFE_PORT_LINE, sizeof LIFE_PORT_LINE - 1, MSG_DONTWAIT);
             close(c);
             failing_ms = 0;
             continue;

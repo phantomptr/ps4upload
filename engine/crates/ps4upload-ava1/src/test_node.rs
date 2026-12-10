@@ -61,6 +61,12 @@ struct NodeState {
     /// Users `user.delete` removed, and avatar applies.
     deleted_users: u64,
     avatar_applies: u64,
+    /// The device another install's lock belongs to (`mesh.lock`): its name.
+    installing: Option<String>,
+    /// It keeps a list of devices (a helper from 0.0.9).
+    devices: bool,
+    /// The `mesh.device` and `mesh.settings` bodies it took.
+    mesh_calls: Vec<serde_json::Value>,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -626,6 +632,31 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
         gen::METHOD_RP_READINESS => text(
             json!({ "ok": true, "foreground": 268_435_456, "slot": 1, "account_id": "", "slots": [{ "slot": 1, "user_id": 268_435_456 }] }),
         ),
+        // The list of devices (`TestNode::with_devices`).
+        gen::METHOD_MESH_HELLO..=gen::METHOD_MESH_SETTINGS if state.lock().unwrap().devices => {
+            let mut st = state.lock().unwrap();
+            match method {
+                gen::METHOD_MESH_STATE => text(json!({"ok": true, "rev": 7, "you": "aa",
+                    "devices": [{"id": "bb", "name": "Mac", "online": true,
+                                 "activity": [{"kind": "Upload", "title": "A"}]}]})),
+                gen::METHOD_MESH_LOCK => match &st.installing {
+                    Some(by) if b["op"] == "take" && b["force"] != true => text(json!({"ok": true,
+                        "got": false, "same_device": false, "by": "bb", "by_name": by,
+                        "label": "Installing x.pkg", "until": 5})),
+                    _ => text(json!({"ok": true, "got": b["op"] == "take", "until": 5})),
+                },
+                gen::METHOD_MESH_DEVICE if b["id"] == "gone" => {
+                    text(json!({"ok": false, "err": "not_found"}))
+                }
+                _ => {
+                    st.mesh_calls.push(b.clone());
+                    text(
+                        json!({"ok": true, "rev": 8, "settings": {"require_approval": true,
+                        "prune_days": 90}}),
+                    )
+                }
+            }
+        }
         gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
             Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
             Some(_) => text(json!({ "ok": false, "err": "no_task" })),
@@ -1158,6 +1189,19 @@ impl TestNode {
     pub fn hold_lists(&self) -> ListHold {
         self.lists.set(true);
         ListHold(self.lists.clone())
+    }
+
+    /// From now on it keeps a list of devices (a helper from before 0.0.9 does not); `installing`
+    /// names the one that holds the install lock.
+    pub fn with_devices(&self, installing: Option<&str>) {
+        let mut st = self.state.lock().unwrap();
+        st.devices = true;
+        st.installing = installing.map(String::from);
+    }
+
+    /// The changes to the list (and presence) it was asked for.
+    pub fn mesh_calls(&self) -> Vec<serde_json::Value> {
+        self.state.lock().unwrap().mesh_calls.clone()
     }
 
     /// How many fan threshold sets the stand-in took.

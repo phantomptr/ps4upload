@@ -51,6 +51,7 @@ pub(crate) async fn start(st: &AppState, console: &str, loader: u16) -> bool {
         host: Some(console.to_string()),
         port: Some(loader),
         force: None,
+        confirm: None,
     };
     let r = crate::payload_send(State(st.clone()), Query(q), Bytes::new()).await;
     if !r.status().is_success() {
