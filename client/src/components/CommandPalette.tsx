@@ -31,8 +31,6 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/files": ["browse", "folders", "archive", "zip", "7z", "rar", "extract", "unpack"],
   "/workshop": ["make package", "fpkg", "pkg", "package", "build", "merge", "update", "fake", "dump"],
   "/play": ["remote play", "stream", "controller", "go live", "twitch", "youtube"],
-  "/collection": ["games", "library", "folder", "computer"],
-  "/library": ["games", "packages", "computer"],
   "/go-live": ["stream", "twitch", "youtube", "broadcast"],
   "/more": ["menu", "all screens"],
   "/faq": ["faq", "help", "questions"],
@@ -73,17 +71,14 @@ function useCommands(close: () => void): PaletteCommand[] {
       navigate(to);
       close();
     };
-    // Every sidebar screen, Help's own screens, and the old addresses that still open a screen
-    // of their own (until it is folded into the one that holds it now).
+    // Every sidebar screen, Help's own screens, and parts of a screen found by their own name.
     const others = [
-      { to: "/collection", key: "nav_collection" },
-      { to: "/library", key: "nav_library" },
       { to: "/go-live", key: "nav_go_live" },
       { to: "/more", key: "nav_more" },
       { to: "/connection?tab=health", key: "connect_tab_health" },
       { to: "/settings?tab=app", key: "update_title" },
     ];
-    const screens = [...ALL_NAV_ITEMS, ...HELP_ITEMS.filter((i) => i.to !== "/faq"), ...others].map(
+    const screens = [...ALL_NAV_ITEMS, ...HELP_ITEMS.filter((i) => !ALL_NAV_ITEMS.some((n) => n.to === i.to)), ...others].map(
       (i): PaletteCommand => ({
         id: `nav:${i.to}`,
         label: tr(i.key),
@@ -104,14 +99,14 @@ function useCommands(close: () => void): PaletteCommand[] {
       {
         id: "nav:/games?tab=collection",
         label: tr("nav_collection"),
-        keywords: ["games", "covers", "extra copies", "duplicates", "export", "csv"],
+        keywords: ["games", "library", "folder", "computer", "covers", "extra copies", "duplicates", "export", "csv"],
         group: "screens",
         run: go("/games?tab=collection"),
       },
       {
         id: "nav:/games?tab=library",
         label: tr("nav_library"),
-        keywords: ["games", "pkg", "folders", "packages"],
+        keywords: ["games", "pkg", "folders", "packages", "computer"],
         group: "screens",
         run: go("/games?tab=library"),
       },
