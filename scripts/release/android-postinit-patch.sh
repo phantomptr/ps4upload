@@ -33,6 +33,11 @@
 # 7) System Back asks the page first (window.__ps4uBack, client/src/lib/systemBack.ts): an open
 #    dialog, menu or panel closes instead of the screen changing behind it. When the page has
 #    nothing open, Back goes back through the screens, then puts the app in the background.
+#
+# 8) The microphone and vibration. The page's microphone (Remote Play's Mic, voice in a Play
+#    room) reaches Android as a request for RECORD_AUDIO and MODIFY_AUDIO_SETTINGS, which Android
+#    refuses without asking when the manifest does not declare them; the page's vibration (touch
+#    controls, rumble) does nothing, without an error, without VIBRATE. Declared in the manifest.
 
 set -euo pipefail
 
@@ -71,7 +76,7 @@ cat >"$xmldir/network_security_config.xml" <<'XML'
 XML
 echo "wrote $xmldir/network_security_config.xml"
 
-# --- (1, 2, 4) the manifest ---------------------------------------------
+# --- (1, 2, 4, 8) the manifest ------------------------------------------
 python3 - "$manifest" <<'PY'
 import re, sys
 path = sys.argv[1]
@@ -99,15 +104,18 @@ if new_tag != tag:
 else:
     print("<application> already patched, skipping")
 
-perm = '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />'
-if "android.permission.ACCESS_LOCAL_NETWORK" in src:
-    print("ACCESS_LOCAL_NETWORK already declared, skipping")
-else:
-    new = re.sub(r"(<manifest\b[^>]*>)", r"\1\n    " + perm, src, count=1)
+# ACCESS_LOCAL_NETWORK: step 4. RECORD_AUDIO and MODIFY_AUDIO_SETTINGS: step 8 (asked for only
+# when the microphone is turned on). VIBRATE: step 8 (a normal permission, never asked for).
+for name in ("ACCESS_LOCAL_NETWORK", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE"):
+    if f'android:name="android.permission.{name}"' in src:
+        print(f"{name} already declared, skipping")
+        continue
+    perm = f'<uses-permission android:name="android.permission.{name}" />'
+    new = re.sub(r"(<manifest\b[^>]*>)", lambda m: m.group(1) + "\n    " + perm, src, count=1)
     if new == src:
-        sys.exit("::error::could not find the <manifest> tag to add ACCESS_LOCAL_NETWORK")
+        sys.exit(f"::error::could not find the <manifest> tag to add {name}")
     src = new
-    print("declared ACCESS_LOCAL_NETWORK")
+    print(f"declared {name}")
 
 open(path, "w", encoding="utf-8").write(src)
 PY

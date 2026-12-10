@@ -98,6 +98,10 @@ test("the manifest reaches the engine on loopback, asks for the local network, a
     assert.ok(!manifest.includes('android:allowBackup="true"'));
     assert.equal(count(manifest, '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />'), 1);
     assert.equal(count(manifest, '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'), 1);
+    // The microphone and vibration: Android refuses or ignores the page's request without these.
+    for (const name of ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE"]) {
+      assert.equal(count(manifest, `<uses-permission android:name="android.permission.${name}" />`), 1, name);
+    }
     assert.equal(count(manifest, '<receiver android:name=".UpdateInstallReceiver" android:exported="false" />'), 1);
     const nsc = readFileSync(join(p.main, "res/xml/network_security_config.xml"), "utf8");
     assert.match(nsc, /cleartextTrafficPermitted="true"/);

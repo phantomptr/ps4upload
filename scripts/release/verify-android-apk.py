@@ -19,6 +19,12 @@ from pathlib import Path
 PERMISSIONS = {
     "android.permission.INTERNET",
     "android.permission.ACCESS_LOCAL_NETWORK",
+    # The microphone (Remote Play's Mic, voice in a Play room): Android refuses the page's request
+    # without asking when these are not declared. VIBRATE: the page's vibration does nothing
+    # without it.
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    "android.permission.VIBRATE",
 }
 # Declared in the manifest by name.
 NAMES = {
@@ -66,6 +72,9 @@ def self_test() -> None:
     # What each of these lines is there for: taking it away must be noticed.
     for needle, expected in (
         ("ACCESS_LOCAL_NETWORK", "missing permission android.permission.ACCESS_LOCAL_NETWORK"),
+        ("RECORD_AUDIO", "missing permission android.permission.RECORD_AUDIO"),
+        ("MODIFY_AUDIO_SETTINGS", "missing permission android.permission.MODIFY_AUDIO_SETTINGS"),
+        ("VIBRATE", "missing permission android.permission.VIBRATE"),
         ("android.permission.INTERNET", "missing permission android.permission.INTERNET"),
         (".MainActivity", "missing .MainActivity"),
         ("networkSecurityConfig", "no networkSecurityConfig"),
