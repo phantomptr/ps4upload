@@ -8,6 +8,7 @@ import {
   logicalCommands,
   longerLimit,
   modulePath,
+  neverFinished,
   nextestFilter,
   parseNextest,
   parseVitestJson,
@@ -210,4 +211,11 @@ test("a run killed at the time budget is told apart from one that failed", () =>
   const own = sh("exit 128", { timeoutSec: 10 });
   assert.equal(own.timedOut, false);
   assert.equal(own.code, 128);
+});
+
+// A self-test that hangs is cut off at the budget in every round, so nothing is tallied: without
+// this the result read "no new or changed tests to stress" and the job passed.
+test("a set whose runs never finish is a problem, not a pass", () => {
+  assert.equal(neverFinished("payload/tests/x_selftest.c", 3, 480), null);
+  assert.match(neverFinished("payload/tests/x_selftest.c", 0, 480), /^payload\/tests\/x_selftest\.c: not one run finished .*480s/);
 });

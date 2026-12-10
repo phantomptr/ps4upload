@@ -511,10 +511,25 @@ function niced(condition, bin, args) {
   return pre.length ? [pre[0], [...pre.slice(1), bin, ...args]] : [bin, args];
 }
 
-/** Runs `round(condition)` per phase until each phase's runs are done or its budget is spent. */
+/**
+ * What to say when not one round of a set finished: every one was cut off at the time budget, so
+ * a test in it hangs or the set is slower than the budget. Nothing was proved: a problem, not a
+ * pass (the result would otherwise read "no new or changed tests to stress"). Null when a round
+ * finished.
+ */
+export function neverFinished(label, completed, budget) {
+  if (completed > 0) return null;
+  return `${label}: not one run finished inside the time budget (${budget}s a set): a test in it hangs, or the set needs a larger --budget`;
+}
+
+/**
+ * Runs `round(condition)` per phase until each phase's runs are done or its budget is spent.
+ * Returns the notes; their `completed` is how many rounds finished over every phase.
+ */
 function rounds(label, opts, round) {
   const ps = phases(opts.load, opts.runs);
   const notes = [];
+  notes.completed = 0;
   for (const p of ps) {
     if (p.condition === "busy") startLoad(opts.loadProcs);
     const budget = opts.budget / ps.length;
@@ -533,6 +548,7 @@ function rounds(label, opts, round) {
       if (p.condition === "busy") stopLoad();
     }
     process.stdout.write("\n");
+    notes.completed += done;
     if (done < p.runs) notes.push(`${label}: ${p.condition} runs stopped at ${done} of ${p.runs} (time budget)`);
   }
   return notes;
@@ -578,8 +594,7 @@ function runC(files, opts, tally, problems, notes) {
       return `${file} [${path.basename(bin)}${args ? ` ${args}` : ""}]`;
     });
     const env = { ...process.env, ASAN_OPTIONS: process.env.ASAN_OPTIONS ?? "detect_leaks=0", UBSAN_OPTIONS: process.env.UBSAN_OPTIONS ?? "print_stacktrace=1" };
-    notes.push(
-      ...rounds(file, opts, (condition, timeoutSec) => {
+    const said = rounds(file, opts, (condition, timeoutSec) => {
         let failed = false;
         for (const [i, cmd] of runs.entries()) {
           const pre = throttle(condition);
@@ -595,8 +610,10 @@ function runC(files, opts, tally, problems, notes) {
           }
         }
         return failed ? "failed" : undefined;
-      }),
-    );
+      });
+    notes.push(...said);
+    const hung = neverFinished(file, said.completed, opts.budget);
+    if (hung) problems.push(hung);
   }
 }
 
@@ -624,10 +641,12 @@ function runRust(groups, opts, tally, problems, notes) {
     }
     const args = [...base, "--retries", "0", "--no-fail-fast", "--status-level", "all", "--final-status-level", "none", "--hide-progress-bar"];
     let empty = false;
-    notes.push(
-      ...rounds(pkg, opts, (condition, timeoutSec) => {
+    const said = rounds(pkg, opts, (condition, timeoutSec) => {
         const [bin, argv] = niced(condition, "cargo", args);
         const r = spawnSync(bin, argv, { cwd, env, encoding: "utf8", maxBuffer: 256 << 20, timeout: timeoutSec * 1000, killSignal: "SIGKILL" });
+        // Killed at the set's time budget: a round cut off. The tests that had finished say
+        // nothing about the one still running, so none of it is counted.
+        if (r.error?.code === "ETIMEDOUT") return "stop";
         const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
         const results = parseNextest(out);
         if (results.length === 0) {
@@ -644,9 +663,13 @@ function runRust(groups, opts, tally, problems, notes) {
           if (!passed) keepLog(name, out);
         }
         return results.every((x) => x.passed) ? undefined : "failed";
-      }),
-    );
+      });
+    notes.push(...said);
     if (empty) notes.push(`${pkg}: the filter matched no tests (${files.join(", ")})`);
+    else {
+      const hung = neverFinished(pkg, said.completed, opts.budget);
+      if (hung) problems.push(hung);
+    }
   }
 }
 
