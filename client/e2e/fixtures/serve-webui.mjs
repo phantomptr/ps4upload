@@ -12,6 +12,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../dist");
+/** The website's built pages (npm run build:join / build:pad / build:rooms write them there). */
+const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../site");
 const PORT = Number(process.env.PORT) || 14480;
 
 const TYPES = {
@@ -38,6 +40,23 @@ createServer(async (req, res) => {
   if (url.pathname.startsWith("/api/")) {
     res.writeHead(503, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "not mocked in this test", reason: "internal" }));
+    return;
+  }
+  // The website's pages (site/: /site/join/, /site/pad/, /site/rooms/), as GitHub Pages serves
+  // them: a folder answers with its index.html.
+  if (url.pathname.startsWith("/site/")) {
+    const rel = path.normalize(decodeURIComponent(url.pathname.slice("/site/".length))).replace(/^(\.\.[/\\])+/, "");
+    let file = path.join(SITE, rel);
+    if (!file.startsWith(SITE)) file = SITE;
+    if (url.pathname.endsWith("/")) file = path.join(file, "index.html");
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+      res.end(body);
+    } catch {
+      res.writeHead(404);
+      res.end();
+    }
     return;
   }
   const rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");

@@ -88,6 +88,13 @@ type KeyTarget = {
  *  would close both. */
 const stack: symbol[] = [];
 
+/** A surface that is not modal (a sheet, a menu) that a system Back would close first. This app
+ *  and its guest pages have no system Back of their own, so there is nothing to register: the
+ *  undo is a no-op. */
+export function registerBackDismiss(_close: () => void): () => void {
+  return () => {};
+}
+
 export type FocusTrapOptions = {
   /** Called for an Escape press while this is the topmost dialog. Skipped when something inside
    *  already handled the key (called `preventDefault`). */
