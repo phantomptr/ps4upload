@@ -2609,7 +2609,7 @@ const zhTW: Translations = {
   fileops_pick_place: "或選擇一個磁碟或最近的資料夾：",
   files_run: "執行 payload",
   files_run_title: "要在 PS4 上執行 {name} 嗎？",
-  files_run_body: "它會傳送到 PS4 連接埠 {port} 上的Payload載入器。尚未在 PS4 上測試。",
+  files_run_body: "它會傳送到 PS4 連接埠 {port} 上的 Payload 載入器。尚未在 PS4 上測試。",
   files_run_helper: "這是 PS4Upload 的小幫手。請從「連線」傳送小幫手。",
   cleanup_not_played_title: "有 {count} 個已安裝的遊戲或應用程式從未被看到執行過",
   cleanup_not_played_body: "從不玩的遊戲和自製程式往往最佔空間。檢查一下，解除安裝不需要的。",

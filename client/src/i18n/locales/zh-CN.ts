@@ -2609,7 +2609,7 @@ const zhCN: Translations = {
   fileops_pick_place: "或选择一个磁盘或最近的文件夹：",
   files_run: "运行 payload",
   files_run_title: "要在 PS4 上运行 {name} 吗？",
-  files_run_body: "它会发送到 PS4 端口 {port} 上的Payload加载器。尚未在 PS4 上测试。",
+  files_run_body: "它会发送到 PS4 端口 {port} 上的 Payload 加载器。尚未在 PS4 上测试。",
   files_run_helper: "这是 PS4Upload 的助手。请从“连接”发送助手。",
   cleanup_not_played_title: "有 {count} 个已安装的游戏或应用从未被看到运行过",
   cleanup_not_played_body: "从不玩的游戏和自制程序往往最占空间。检查一下，卸载不需要的。",
