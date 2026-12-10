@@ -17,6 +17,7 @@ import { useUpdateChecks, useUpdateWaiting } from "../state/appUpdates";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
 import { useMovedConsoleWatch } from "./MovedConsoleBanner";
+import { useOpenedWithApp } from "./OpenedWithApp";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
@@ -330,6 +331,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   usePlayTimeTracking();
   // A saved PS4 that answers at a new address is offered (ShellBanners).
   useMovedConsoleWatch();
+  // A .pkg file or a ps4upload:// link the app was opened with.
+  useOpenedWithApp();
   const tvFrame = useTvFrame();
   if (tvFrame) {
     return (

@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Open .pkg files with PS4Upload** (double-click or Open with): Install opens with the package's
+  checks. Opening the app again brings back the open window, and ps4upload:// links open a screen
+  (ps4upload://install?url=<a .pkg link> opens Install with it). Not tested on every system yet.
 - **A PS4 at a new address.** When your PS4 stops answering because the router gave it another
   address, a banner offers to switch to the new one (it has to have been found once on Connection).
   Not tested on a PS4 yet.

@@ -35,6 +35,7 @@ import { errorWords, useActivity } from "../state/activity";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { takeOpenedPackages, useOpenedPackages } from "../layout/OpenedWithApp";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -106,6 +107,14 @@ function InstallView({ addr }: { addr: string }) {
     },
     [tr],
   );
+
+  // A .pkg (or a package link) the app was opened with: into the checks, as if picked here.
+  const opened = useOpenedPackages((s) => s.packages);
+  useEffect(() => {
+    if (opened.length === 0) return;
+    const taken = takeOpenedPackages();
+    if (taken.length > 0) setPending((prev) => [...(prev ?? []), ...taken.filter((p) => !(prev ?? []).includes(p))]);
+  }, [opened]);
 
   // Files dropped on the window (desktop app).
   useEffect(() => {
