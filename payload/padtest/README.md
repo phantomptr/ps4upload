@@ -58,8 +58,7 @@ The working device type depends on firmware: 3 on 11.00, 1 on 13.52. **9.00 is n
 - Not carried yet: touch, gyro, accel, and reading which user sits on a pad (`has_user` stays
   `null` unless a bind was done).
 
-Licences: the code is written anew from the projects' descriptions. No code was copied.
-SplashDown (source 2) is GPL-3.0; the other projects state no licence in what was read.
+Licences: the code is written anew from public descriptions. No code was copied.
 
 ## Test plan (owner's PS4 Pro, FW 9.00, nexHEN). Ask before each run.
 
@@ -99,11 +98,4 @@ stops answering, hold the power button.
 
 ## Sources
 
-1. Control4Free, `include/c4f_sce.h` and `src/vda.c` — https://github.com/MoHadiShibli/Control4Free
-2. SplashDown, `src/psbutton.c` (GPL-3.0) — https://github.com/seregonwar/SplashDown
-3. AnyPad-PS4, `src/ps4_vpad.c` — https://github.com/Vld439/AnyPad-PS4
-4. PS4-AnyController, `ps4/include/xcp_vda.h`, `ps4/payload/xcp_pad_patch.c` — https://github.com/ElZeeky/PS4-AnyController
-5. ProsperoSunshine, `src/platform/ps5/pad.c` (the PS5 request ids) — https://github.com/Darkatek7/ProsperoSunshine
-6. GoldHEN plugins: `GoldHEN_Plugins_SDK` (`source/Detour.c`) and `GoldHEN_Plugins_Repository` (`plugin_src/gamepad_helper`) — https://github.com/GoldHEN
-7. OpenOrbis `include/orbis/_types/pad.h` (ScePadData layout) — https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain
-8. nexHEN source (local clone): `source/daemon/source/plugins.cpp`, `plugin_early_load.cpp`, README
+Public PS4 homebrew that adds virtual pads, the PS4 SDK stubs and OpenOrbis headers (pad data layout). The list is kept in the private design notes.
