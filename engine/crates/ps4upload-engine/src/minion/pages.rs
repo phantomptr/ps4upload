@@ -1012,10 +1012,11 @@ async fn install(
     }
 
     b.push_str(&format!(
-        "<h2>{}</h2><div class=\"card\"><p class=\"muted\">{}</p><form class=\"block\" method=\"get\" action=\"{}\"><label>{}<input type=\"url\" name=\"src\" placeholder=\"https://\"></label><button type=\"submit\">{}</button></form></div>",
+        "<h2>{}</h2><div class=\"card\"><p class=\"muted\">{}</p><form class=\"block\" method=\"get\" action=\"{}\"><input type=\"hidden\" name=\"t\" value=\"{}\"><label>{}<input type=\"url\" name=\"src\" placeholder=\"https://\"></label><button type=\"submit\">{}</button></form></div>",
         pg.t("minion_install_link"),
         pg.t("minion_install_link_hint"),
         esc(&pg.action("/install/pkg")),
+        esc(&pg.token()),
         pg.t("minion_install_link_label"),
         pg.t("minion_install_link_go"),
     ));
@@ -1291,6 +1292,13 @@ async fn package(
             "/install",
         );
     }
+    // Looking at a link makes this computer ask that address: only for the form on the Install
+    // page (which carries the session's token), never for an address another site's page put in
+    // an image or a link, which could name a device on this network.
+    let link = crate::link::is_link(&src);
+    if link {
+        checked!(pg, q);
+    }
     let (info, pre) = tokio::join!(
         pg.get(&format!(
             "/api/library/package?path={}&addr={}",
@@ -1310,9 +1318,14 @@ async fn package(
     let mut b = String::new();
     b.push_str("<div class=\"row\">");
     if p.get("has_icon").and_then(Value::as_bool).unwrap_or(false) {
+        let t = if link {
+            format!("&t={}", enc(&pg.token()))
+        } else {
+            String::new()
+        };
         b.push_str(&format!(
             "<img class=\"icon\" alt=\"\" src=\"{}\">",
-            pg.href(&format!("/icon/pkg?src={}", enc(&src)))
+            pg.href(&format!("/icon/pkg?src={}{t}", enc(&src)))
         ));
     }
     let mut facts = vec![strings::tr(pg.lang, kind_key(&s(&p, "kind")))];
@@ -2037,6 +2050,10 @@ async fn icon_pkg(
         return StatusCode::NOT_FOUND.into_response();
     };
     if !pg.src_ok(src).await {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    // A link is read only for the page that asked with the session's token ([`package`]).
+    if crate::link::is_link(src) && pg.check(&q).is_err() {
         return StatusCode::NOT_FOUND.into_response();
     }
     image(
