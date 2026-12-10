@@ -99,6 +99,7 @@ async fn a_cancelled_upload_resumes_without_resending_what_landed() {
     let slow = Tuning {
         bandwidth_cap: Some(4 * 1024 * 1024),
         backoff: None,
+        away_limit: None,
     };
     let run = {
         let (c, src, dest, progress, cancel, slow) = (
@@ -159,6 +160,7 @@ async fn a_cancel_at_the_start_then_the_same_job_again_at_once() {
     let slow = Tuning {
         bandwidth_cap: Some(2 * 1024 * 1024),
         backoff: None,
+        away_limit: None,
     };
     let run = {
         let (c, src, dest, progress, cancel) = (
