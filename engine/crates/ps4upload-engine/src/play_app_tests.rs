@@ -1121,6 +1121,45 @@ async fn hosting_from_the_couch_needs_the_engines_remote_play() {
     reset(None);
 }
 
+/// #1168: Host with no helper on the PS4 sends it once first, says so, and goes on either way; an
+/// app that did not ask, or a PS4 not known to have none, changes nothing.
+#[tokio::test]
+async fn hosting_starts_a_missing_helper_first() {
+    let _turn = TURN.lock().await;
+    reset(None);
+    let c = "192.0.2.82";
+    let sends = || test_no_helper(|m| m.get(c).copied());
+    let (tx, mut rx) = mpsc::channel(4);
+    // Not known to be absent: straight on (no engine state here, so the start is refused).
+    assert!(host(&json!({"start_helper": true}), c, None, &tx)
+        .await
+        .is_err());
+    assert_eq!(sends(), None);
+    test_no_helper(|m| m.insert(c.to_string(), 0));
+    // An app that did not ask.
+    assert!(host(&json!({}), c, None, &tx).await.is_err());
+    assert_eq!(sends(), Some(0));
+    // Asked: sent once, then on to Remote Play, whose step the app is told.
+    let r = host(&json!({"start_helper": true}), c, Some(json!(9)), &tx)
+        .await
+        .unwrap();
+    assert_eq!(r["stage"], "helper");
+    let m = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+        .await
+        .unwrap();
+    let Some(ToApp::Say(m)) = m else {
+        panic!("no step told")
+    };
+    assert_eq!(
+        m["hosting"],
+        json!({"stage": "failed", "error": "unavailable", "req": 9})
+    );
+    assert_eq!(sends(), Some(1));
+    assert!(with_hub(|h| !h.hosting.contains(&host_key(c))));
+    test_no_helper(|m| m.remove(c));
+    reset(None);
+}
+
 #[tokio::test]
 async fn behind_a_container_nobody_is_offered_its_me_for_seeming_local() {
     let _turn = TURN.lock().await;
@@ -1238,4 +1277,40 @@ async fn closing_the_room_lets_go_of_its_remote_play() {
     assert_eq!(with_hub(|h| h.couch.get(&host_key(b)).copied()), Some(8));
     // no friends in: closing needs no confirmation
     assert!(act("close", &json!({}), a).await.is_ok());
+}
+
+/// The Remote Play session the room's `host` started ends with the room, but one the host watches
+/// in PS4Upload keeps running (#1169).
+#[test]
+fn a_watched_stream_outlives_its_room() {
+    use ps4upload_rp::StreamConfig;
+    let shared = std::sync::Arc::new(crate::rp_ws::Shared::new());
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let s = crate::rp::Session::new(
+        1,
+        "192.0.2.73",
+        StreamConfig::preset(720, 30),
+        shared.clone(),
+        tx,
+        None,
+    );
+    let _page = shared.add_viewer();
+    couch::release_session(&s);
+    assert!(!shared.stop_requested(), "a page watches it");
+
+    let shared = std::sync::Arc::new(crate::rp_ws::Shared::new());
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let s = crate::rp::Session::new(
+        2,
+        "192.0.2.73",
+        StreamConfig::preset(720, 30),
+        shared.clone(),
+        tx,
+        None,
+    );
+    couch::release_session(&s);
+    assert!(
+        shared.stop_requested(),
+        "nobody watches: it ends with the room"
+    );
 }
