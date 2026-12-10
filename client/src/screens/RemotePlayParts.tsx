@@ -11,6 +11,7 @@ import { Toggle } from "../components/Toggle";
 import { PAD_CONTROLS, setMapping, type ButtonMap, type PadControl } from "../lib/rpButtonMap";
 import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import { KeyboardTyper } from "../lib/rpKeyboard";
+import { gamepadsOf } from "../lib/nativePad";
 import { IDLE_PAD, MAX_STICK_DEADZONE, padFromGamepads, type GamepadLike } from "../lib/rpPad";
 import { useTr } from "../state/lang";
 import { formatDate } from "../lib/formatDate";
@@ -185,8 +186,8 @@ interface PadInfo {
 }
 
 function connectedPads(): PadInfo[] {
-  if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return [];
-  return Array.from(navigator.getGamepads())
+  if (typeof navigator === "undefined") return [];
+  return gamepadsOf(navigator)
     .filter((g): g is Gamepad => !!g?.connected)
     .map((g) => ({ id: g.id, standard: g.mapping === "standard" }));
 }
@@ -212,7 +213,7 @@ export function ControllerSetup({ prefs, onChange }: { prefs: ControllerPrefs; o
   useEffect(() => {
     const t = window.setInterval(() => {
       setPads(connectedPads());
-      const list = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()) : [];
+      const list = gamepadsOf(navigator);
       const p = list.length ? padFromGamepads(list as ReadonlyArray<GamepadLike | null>, prefs.deadzone) : IDLE_PAD;
       setHeld(heldNames(p.buttons, p.l2, p.r2, name));
     }, 150);

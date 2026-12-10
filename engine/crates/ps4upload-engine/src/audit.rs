@@ -77,8 +77,8 @@ pub fn recorded(method: &Method, path: &str) -> bool {
         return false;
     }
     let path = path.trim_end_matches('/');
-    // What each window is doing, said again every few seconds.
-    if path == "/api/mesh/activity" {
+    // What each window is doing, said again every few seconds; keeping a PS4 awake meanwhile.
+    if path == "/api/mesh/activity" || path == "/api/ps4/power/tick" {
         return false;
     }
     // The controller's input arrives many times a second; the passcode and keyboard are typing.
@@ -237,6 +237,8 @@ mod tests {
         assert!(!recorded(&Method::GET, "/api/ps4/fs/list"));
         assert!(!recorded(&Method::POST, "/api/ps4/rp/input"));
         assert!(!recorded(&Method::POST, "/api/ps4/rp/passcode"));
+        assert!(!recorded(&Method::POST, "/api/ps4/power/tick"));
+        assert!(recorded(&Method::POST, "/api/ps4/power"));
         assert!(!recorded(&Method::POST, "/index.html"));
     }
 

@@ -2,6 +2,7 @@
 // as a controller (lib/rpStream.ts setScreenPad). Not tried on a PS4 yet.
 
 import { useEffect, useRef, useState } from "react";
+import { gamepadsOf } from "../lib/nativePad";
 import { IDLE_PAD, PadButton, type PadState } from "../lib/rpPad";
 import { TOUCH_H, TOUCH_W } from "../lib/rpTouch";
 import { controllerScale, stickDoubleTap, thumbOffset, touchOpacity, type TouchSize } from "../lib/touchLook";
@@ -14,8 +15,7 @@ export function useTouchFirst(mode: ControllerPrefs["touchControls"]): boolean {
   const coarse = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
   const padConnected = () =>
     typeof navigator !== "undefined" &&
-    typeof navigator.getGamepads === "function" &&
-    Array.from(navigator.getGamepads()).some((g) => !!g?.connected);
+    gamepadsOf(navigator).some((g) => !!g?.connected);
   const [state, setState] = useState(() => ({ coarse: coarse(), pad: padConnected() }));
   useEffect(() => {
     const update = () => setState({ coarse: coarse(), pad: padConnected() });

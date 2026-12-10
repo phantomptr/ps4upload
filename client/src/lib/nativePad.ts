@@ -1,11 +1,11 @@
 // A controller the Android app forwards from the system, for when its WebView's Gamepad API does
-// not deliver it (scripts/release/android-postinit-patch.sh, step 9). MainActivity calls
-// window.__ps5uNativePad({id, buttons, axes}) with the W3C standard layout on every change; it
+// not deliver it (scripts/release/android-postinit-patch.sh, step 12). MainActivity calls
+// window.__ps4uNativePad({id, buttons, axes}) with the W3C standard layout on every change; it
 // is offered as one more Gamepad only while the browser itself sees no controller, so a
 // controller the WebView does deliver is never read twice.
 //
 // The Linux desktop app does the same for a WebKitGTK without libmanette, whose Gamepad API sees
-// no controller at all (lib/nativePadDesktop.ts, src-tauri commands/pad_native.rs). It forwards
+// no controller at all (lib/nativePadDesktop.ts, src-tauri/src/pad_native.rs). It forwards
 // each controller under its own `slot`, and `connected: false` when one is unplugged.
 //
 // A WebKitGTK with libmanette does see the controller, but cannot always read it (#668).
@@ -49,14 +49,14 @@ export function preferNativePads(on = true): void {
 
 declare global {
   interface Window {
-    __ps5uNativePad?: (s: NativeState) => void;
+    __ps4uNativePad?: (s: NativeState) => void;
   }
 }
 
 /** Install the receiver (once, at start-up). */
 export function installNativePad(): void {
-  if (typeof window === "undefined" || window.__ps5uNativePad) return;
-  window.__ps5uNativePad = (s) => {
+  if (typeof window === "undefined" || window.__ps4uNativePad) return;
+  window.__ps4uNativePad = (s) => {
     const slot = Math.max(0, Math.floor(Number(s?.slot ?? 0)) || 0);
     // What the browser fires for a controller it sees (the on-screen controller hides on it)
     // and for one that goes away.

@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
 import { useTr } from "../state/lang";
+import { PhoneFiles } from "../components/PhoneFiles";
 import { PickedFilesBar } from "../components/PickedFilesBar";
 import { Toaster } from "../components/Toaster";
 import { CommandPalette } from "../components/CommandPalette";
@@ -20,6 +21,7 @@ import { useUpdateChecks } from "./useUpdateChecks";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
 import { DeviceDialogs } from "./DeviceDialogs";
+import { useAgentMcpNotice } from "./useAgentMcpNotice";
 import { useMeshSync } from "./useMeshSync";
 import { useMovedConsoleWatch } from "./MovedConsoleBanner";
 import { useOpenedWithApp } from "./OpenedWithApp";
@@ -336,6 +338,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useConsoleStatusPolling();
   useMeshSync();
   useUpdateChecks();
+  useAgentMcpNotice();
   usePlayTimeTracking();
   // A saved PS4 that answers at a new address is offered (ShellBanners).
   useMovedConsoleWatch();
@@ -354,6 +357,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </main>
         <Toaster />
         <LiveAnnouncer />
+        <PhoneFiles />
         <DeviceDialogs />
       </div>
     );
@@ -382,6 +386,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <ShortcutsOverlay />
       <LiveAnnouncer />
       <PickedFilesBar />
+      <PhoneFiles />
       <WhatsNewOnLaunch />
       <UpdateFinishing />
       <PhoneNav />

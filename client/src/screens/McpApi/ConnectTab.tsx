@@ -1,34 +1,33 @@
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 
 import { ENGINE_URL } from "../../api/engine";
 import { Button } from "../../components/Button";
 import { isDesktopApp } from "../../lib/desktop";
+import { isPhoneApp } from "../../lib/pickedFiles";
 import { openLink } from "../../lib/webLink";
 import { useEngineVersion } from "../../lib/useEngineVersion";
 import { useTr } from "../../state/lang";
 import { AgentAccessSwitch } from "./AgentAccessSwitch";
+import { AgentCard } from "./AgentCard";
 import { CopyBlock } from "./CopyBlock";
 import {
   AGENTS,
   ENGINE_PATH_PLACEHOLDER,
-  addCommand,
-  checkCommand,
   claudeDesktopConfig,
   curlToolsCommand,
   cursorConfig,
   geminiCommand,
   isLoopback,
   mcpUrl,
+  rememberAgentUrls,
+  type AgentStatus,
 } from "./model";
 import { Callout } from "./ui";
 
 export const MCP_DOC =
   "https://github.com/phantomptr/ps4upload/blob/main/README.md#use-with-an-ai-assistant-mcp";
-
-/** The phone app (Android, iOS) runs its own engine, for the app alone. */
-function isPhoneApp(): boolean {
-  return isDesktopApp() && typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-}
 
 export default function ConnectTab() {
   const tr = useTr();
@@ -36,9 +35,40 @@ export default function ConnectTab() {
   const engine = useEngineVersion(60000);
   const engineVersion = engine.state === "up" ? engine.version : "";
 
+  const phone = isPhoneApp();
+  const desktop = isDesktopApp() && !phone;
+
+  const [statuses, setStatuses] = useState<AgentStatus[] | null>(null);
+  const [checking, setChecking] = useState(desktop);
+  const [bridgePath, setBridgePath] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (!desktop) return;
+    setChecking(true);
+    try {
+      setStatuses(await invoke<AgentStatus[]>("agent_mcp_status"));
+    } catch {
+      setStatuses([]);
+    } finally {
+      setChecking(false);
+    }
+  }, [desktop]);
+
+  useEffect(() => {
+    void refresh();
+    if (!desktop) return;
+    void invoke<string>("agent_mcp_bridge_path")
+      .then(setBridgePath)
+      .catch(() => setBridgePath(""));
+  }, [desktop, refresh]);
+
+  useEffect(() => {
+    if (statuses?.length) rememberAgentUrls(statuses);
+  }, [statuses]);
+
   return (
     <div className="flex flex-col gap-6" data-testid="mcp-connect">
-      {isPhoneApp() && <Callout title={tr("mcp_phone_title")}>{tr("mcp_phone_body")}</Callout>}
+      {phone && <Callout title={tr("mcp_phone_title")}>{tr("mcp_phone_body")}</Callout>}
       {!isDesktopApp() && !isLoopback(ENGINE_URL) && (
         <Callout title={tr("mcp_other_computer_title")}>{tr("mcp_other_computer_body")}</Callout>
       )}
@@ -49,18 +79,31 @@ export default function ConnectTab() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">{tr("mcp_agents_title")}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">{tr("mcp_agents_title")}</h2>
+          {desktop && (
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={checking}
+              onClick={() => void refresh()}
+              leftIcon={<RefreshCw size={14} aria-hidden />}
+            >
+              {tr("mcp_check_again")}
+            </Button>
+          )}
+        </div>
         <div className="grid gap-3 lg:grid-cols-3">
           {AGENTS.map((agent) => (
-            <div
+            <AgentCard
               key={agent.id}
-              className="surface-panel flex min-w-0 flex-col gap-3 p-4"
-              data-testid={`mcp-agent-${agent.id}`}
-            >
-              <h3 className="font-semibold">{agent.name}</h3>
-              <CopyBlock label={tr("mcp_run_this")} text={addCommand(agent.id, url)} />
-              <CopyBlock label={tr("mcp_check_label")} text={checkCommand(agent.id)} />
-            </div>
+              {...agent}
+              url={url}
+              desktop={desktop}
+              checking={checking && !statuses}
+              status={statuses?.find((s) => s.agent === agent.id)}
+              onChanged={(next) => setStatuses((list) => (list ?? []).map((s) => (s.agent === next.agent ? next : s)))}
+            />
           ))}
         </div>
         <p className="text-xs text-[var(--color-muted)]">{tr("mcp_after_adding")}</p>
@@ -70,7 +113,14 @@ export default function ConnectTab() {
         <h2 className="text-base font-semibold">{tr("mcp_update_title")}</h2>
         <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-[var(--color-muted)]">
           <li>{tr("mcp_update_app")}</li>
-          <li>{tr("mcp_update_again")}</li>
+          {desktop ? (
+            <>
+              <li>{tr("mcp_update_address")}</li>
+              <li>{tr("mcp_update_by_hand")}</li>
+            </>
+          ) : (
+            <li>{tr("mcp_update_again")}</li>
+          )}
         </ul>
         {engineVersion && (
           <p className="text-xs text-[var(--color-muted)]">{tr("mcp_update_version", { version: engineVersion })}</p>
@@ -106,9 +156,9 @@ export default function ConnectTab() {
           <div className="flex flex-col gap-1">
             <CopyBlock
               label={tr("mcp_claude_desktop_label")}
-              text={claudeDesktopConfig(ENGINE_PATH_PLACEHOLDER, ENGINE_URL)}
+              text={claudeDesktopConfig(bridgePath || ENGINE_PATH_PLACEHOLDER, ENGINE_URL)}
             />
-            <p className="text-xs text-[var(--color-muted)]">{tr("mcp_desktop_path_note")}</p>
+            {!bridgePath && <p className="text-xs text-[var(--color-muted)]">{tr("mcp_desktop_path_note")}</p>}
           </div>
           <CopyBlock label={tr("mcp_curl_label")} text={curlToolsCommand(url)} />
           <div>

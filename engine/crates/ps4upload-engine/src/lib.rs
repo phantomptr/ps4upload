@@ -34,6 +34,7 @@ pub mod api;
 mod app_icon;
 pub mod archives;
 pub mod audit;
+pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;
@@ -46,6 +47,7 @@ pub mod console_copy;
 pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
+pub mod crash_reports;
 pub mod disk_usage;
 pub mod drive_names;
 pub mod event_journal;
@@ -681,6 +683,7 @@ pub fn router(state: AppState) -> Router {
             post(rp_golive::install_ffmpeg),
         )
         .route("/api/ps4/power", post(api::power))
+        .route("/api/ps4/power/tick", post(api::power_tick))
         .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
         .route(
             "/api/ps4/power/wake-login/passcode",

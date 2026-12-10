@@ -2,8 +2,45 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- The app's languages. Without this list the system tells the web view the device speaks
+	     English whatever its settings say, so the app could not open in the device's language. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ar</string>
+		<string>bn</string>
+		<string>de</string>
+		<string>en</string>
+		<string>es</string>
+		<string>fa</string>
+		<string>fr</string>
+		<string>hi</string>
+		<string>hu</string>
+		<string>id</string>
+		<string>it</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>pl</string>
+		<string>pt-BR</string>
+		<string>ru</string>
+		<string>th</string>
+		<string>tr</string>
+		<string>vi</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
 	<!-- Remote Play voice chat: the page asks for the mic when it is turned on; macOS shows this. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Talk to other players through your PS4 while you use Remote Play.</string>
+	<!-- Game Mode for Remote Play (macOS 14 and later): the system turns it on by itself while the app fills the
+	     screen. LSSupportsGameMode is the 26 systems' key; GCSupportsGameMode is what the ones
+	     before read. -->
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.games</string>
+	<key>LSSupportsGameMode</key>
+	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
 </dict>
 </plist>

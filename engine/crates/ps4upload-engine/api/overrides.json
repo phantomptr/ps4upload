@@ -315,6 +315,7 @@
   "POST /api/ps4/log-level": { "summary": "Set the helper's log levels" },
   "POST /api/ps4/pair": { "summary": "Pair with a helper this engine did not send, by the code on the TV" },
   "POST /api/ps4/payloads/send": { "summary": "Send a payload file from this computer to the PS4's loader" },
+  "POST /api/ps4/power/tick": { "summary": "Keep the PS4 from resting by itself for now" },
   "POST /api/ps4/power": { "summary": "Rest mode, reboot or power off" },
   "POST /api/ps4/power/wake-login": { "summary": "Wake the PS4 and sign its paired user in, without a stream; with ask_passcode, a login passcode is asked for (state passcode, id)" },
   "POST /api/ps4/power/wake-login/passcode": { "summary": "The user's login passcode (or cancel) for a held Wake & sign in" },

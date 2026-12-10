@@ -28,10 +28,12 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "config.h"
 #include "cpu_usage.h"
 #include "drive_ids.h"
 #include "path_policy.h"
 #include "plog.h"
+#include "power_tick.h"
 #include "start_trace.h"
 #include "wake.h"
 
@@ -268,11 +270,52 @@ done:
     return rc;
 }
 
+/* The call's module is one the helper is linked with: loading it again answers its handle. */
+int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
+int sceKernelDlsym(int handle, const char *symbol, void **addr);
+static power_tick_fn tick_find(void) {
+    power_tick_fn fn = NULL;
+    void *p = NULL;
+    int h = sceKernelLoadStartModule("/system/common/lib/libSceSystemService.sprx", 0, NULL, 0, NULL, NULL);
+    if (h < 0) {
+        start_tracef("SONY power tick: the system service library did not answer (0x%x)", (unsigned)h);
+        return NULL;
+    }
+    if (sceKernelDlsym(h, "sceSystemServicePowerTick", &p) == 0 && p) memcpy(&fn, &p, sizeof p);
+    return fn;
+}
+static int64_t tick_now_s(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec;
+}
+
+/* power.control {op:"tick"} (power_tick.h). A Sony call that takes its time is not waited for: the
+ * next ask comes soon enough. */
+static int apps_tick(uint8_t *out, size_t cap, size_t *out_len) {
+    static const power_tick_ops_t ops = { tick_find, tick_now_s, PS4UPLOAD_ROOT "/power-tick-first" };
+    static power_tick_state_t st; /* under g_sony */
+    power_tick_result_t r = TICK_SKIPPED;
+    int code = 0;
+    if (pthread_mutex_trylock(&g_sony) == 0) {
+        r = power_tick(&st, &ops, &code);
+        pthread_mutex_unlock(&g_sony);
+    }
+    switch (r) {
+    case TICK_DONE: return reply(out, cap, out_len, "{\"ok\":true,\"ticked\":true}");
+    case TICK_SKIPPED: return reply(out, cap, out_len, "{\"ok\":true,\"ticked\":false}");
+    case TICK_NOT_AVAILABLE: return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_available\"}");
+    case TICK_REFUSED: break;
+    }
+    return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)code);
+}
+
 int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char op[16];
     int rc;
     if (apps_json_str(body, len, "op", op, sizeof op) != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if (strcmp(op, "tick") == 0) return apps_tick(out, cap, out_len);
     if (strcmp(op, "rest") == 0) wake_note_rest();
     pthread_mutex_lock(&g_sony);
     start_tracef("SONY power %s begin", op);
@@ -344,7 +387,6 @@ int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len) {
 
 /* CPU usage (cpu_usage.h): the calls are looked up at run time, so a firmware without them only
  * answers "unsupported". */
-int sceKernelDlsym(int handle, const char *symbol, void **addr);
 static int (*g_thread_times)(cpuu_thread_time_t *, int *);
 static int (*g_thread_name)(uint32_t, char *);
 

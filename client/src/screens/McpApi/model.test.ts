@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   addCommand,
+  agentState,
+  agentsMayBeStale,
   checkCommand,
   claudeDesktopConfig,
   curlFor,
@@ -12,11 +14,117 @@ import {
   geminiCommand,
   isLoopback,
   mcpUrl,
+  noteOldPort,
   parseRoutes,
   parseTools,
+  portMoveToLookAt,
+  rememberAgentUrls,
+  staleAgents,
+  type AgentStatus,
 } from "./model";
 
 const URL = "http://127.0.0.1:19310/mcp";
+
+function status(over: Partial<AgentStatus>): AgentStatus {
+  return {
+    agent: "codex",
+    found: true,
+    configured: false,
+    saved_url: null,
+    expected_url: URL,
+    can_remove: true,
+    read_failed: false,
+    ...over,
+  };
+}
+
+describe("agentState", () => {
+  it("tells apart every state an agent can be in", () => {
+    expect(agentState(status({ found: false }))).toBe("no_cli");
+    expect(agentState(status({ read_failed: true }))).toBe("unknown");
+    expect(agentState(status({}))).toBe("not_added");
+    expect(agentState(status({ configured: true, saved_url: URL }))).toBe(
+      "added",
+    );
+    expect(agentState(status({ configured: true, saved_url: `${URL}/` }))).toBe(
+      "added",
+    );
+  });
+
+  it("notices an entry that points somewhere else, as after the engine moved port", () => {
+    expect(
+      agentState(
+        status({ configured: true, saved_url: "http://127.0.0.1:50000/mcp" }),
+      ),
+    ).toBe("elsewhere");
+  });
+
+  it("doesn't call a working bridge entry stale: it has no address to compare", () => {
+    expect(agentState(status({ configured: true, saved_url: null }))).toBe(
+      "bridge",
+    );
+  });
+});
+
+describe("noticing that the engine moved", () => {
+  const added = status({ configured: true, saved_url: URL });
+  const old = "http://127.0.0.1:50000/mcp";
+  const stale = status({ configured: true, saved_url: old });
+
+  beforeEach(() => {
+    const items = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+      },
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("has nothing to check until an agent was seen using it", () => {
+    expect(agentsMayBeStale(URL)).toBe(false);
+    rememberAgentUrls([status({}), status({ found: false })]);
+    expect(agentsMayBeStale(URL)).toBe(false);
+  });
+
+  it("checks only once the address differs from the one remembered", () => {
+    rememberAgentUrls([added]);
+    expect(agentsMayBeStale(URL)).toBe(false);
+    expect(agentsMayBeStale(`${URL}/`)).toBe(false);
+    expect(agentsMayBeStale(old)).toBe(true);
+  });
+
+  it("keeps the old address while an agent still has it, and forgets once none do", () => {
+    rememberAgentUrls([added]);
+    rememberAgentUrls([stale]);
+    expect(agentsMayBeStale(old)).toBe(true);
+    expect(staleAgents([added, stale, status({})])).toEqual([stale]);
+    rememberAgentUrls([status({})]);
+    expect(agentsMayBeStale(old)).toBe(false);
+  });
+
+  it("leaves a bridge entry out: it follows the engine by itself", () => {
+    expect(
+      staleAgents([status({ configured: true, saved_url: null })]),
+    ).toEqual([]);
+  });
+
+  it("looks once for the port of 0.0.8 and before, which was never remembered, and only on this computer", () => {
+    expect(portMoveToLookAt()).toBe(true);
+    const at = (saved_url: string) => status({ configured: true, saved_url });
+    expect(noteOldPort([added, at("http://192.168.1.20:19123/mcp"), at(old), status({})])).toBe(false);
+    expect(portMoveToLookAt()).toBe(false);
+    expect(agentsMayBeStale(URL)).toBe(false);
+    // Found: said again at the next launch, until it is fixed.
+    const moved = at("http://127.0.0.1:19123/mcp");
+    expect(noteOldPort([added, moved])).toBe(true);
+    expect(agentsMayBeStale(URL)).toBe(true);
+    rememberAgentUrls([added]);
+    expect(agentsMayBeStale(URL)).toBe(false);
+  });
+});
 
 describe("setup text", () => {
   it("gives each agent the command its CLI takes, under the name ps4upload", () => {

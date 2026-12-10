@@ -3,8 +3,9 @@
  * and a dot per other saved PS4, then what is running now (it opens Activity).
  */
 import { Link } from "react-router";
-import { ChevronUp, Loader2 } from "lucide-react";
+import { ChevronUp, Loader2, Zap } from "lucide-react";
 import { useTr } from "../state/lang";
+import { useSettings } from "../state/settings";
 import { useConsolesStore } from "../state/consoles";
 import { lightColor, lightKey, useConsoleRuntime, useConsoleStatusStore, UNKNOWN } from "../state/consoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
@@ -12,6 +13,20 @@ import { useRunning } from "../components/RunningJobs";
 
 function Dot({ color }: { color: string }) {
   return <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />;
+}
+
+/** Shown while a connected PS4 is kept awake all the time, so it is no mystery weeks later. */
+function KeepAwakeNote() {
+  const tr = useTr();
+  const always = useSettings((s) => s.keepPs4Awake === "always");
+  const up = useConsoleStatusStore((s) => Object.values(s.byAddr).some((rt) => rt.light === "up"));
+  if (!always || !up) return null;
+  return (
+    <span className="flex items-center gap-1 text-[var(--color-warn)]" title={tr("status_keep_awake_tooltip")}>
+      <Zap size={11} aria-hidden />
+      {tr("status_keep_awake")}
+    </span>
+  );
 }
 
 export function StatusBar() {
@@ -82,6 +97,7 @@ export function StatusBar() {
           })}
         </div>
       )}
+      <KeepAwakeNote />
       <Link
         to="/activity"
         className="ms-auto flex items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)]"

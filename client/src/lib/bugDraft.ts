@@ -46,6 +46,7 @@ export function includedParts(hasConsole: boolean, shots: number): string[] {
   return [
     "bug_part_app_log",
     "bug_part_engine_log",
+    "bug_part_crashes",
     ...(hasConsole ? ["bug_part_ps4_logs", "bug_part_ps4_status"] : []),
     "bug_part_sources",
     ...(shots > 0 ? ["bug_part_shots"] : []),

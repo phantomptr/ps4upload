@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "../components/Button";
 import { Toggle } from "../components/Toggle";
+import { androidPipAvailable, setAndroidPipWanted, useAndroidPip } from "../lib/androidPip";
 import { activateFocusTrap } from "../lib/focusTrap";
 import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { TouchSize } from "../lib/touchLook";
@@ -459,6 +460,7 @@ function TouchSetting({ prefs, onChange }: { prefs: ControllerPrefs; onChange: (
 function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues }) {
   const tr = useTr();
   const look = v.look;
+  const floats = useAndroidPip((s) => s.wanted);
   const slider = (field: "brightness" | "contrast" | "saturation", label: string, min: number, max: number) => (
     <label className="flex flex-col gap-1 text-xs font-medium">
       <span className="flex justify-between">
@@ -515,6 +517,16 @@ function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues })
         </label>
         {running && <Hint>{tr("rp_set_applies_next")}</Hint>}
       </Section>
+      {androidPipAvailable() && (
+        <Section>
+          <Toggle
+            checked={floats}
+            onChange={setAndroidPipWanted}
+            label={tr("rp_system_pip_setting")}
+            hint={tr("rp_system_pip_setting_hint")}
+          />
+        </Section>
+      )}
       <section className="flex flex-col gap-3" data-testid="rp-picture-panel">
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium">{tr("rp_fit")}</span>

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { takeOpenedArchives, useOpenedArchives } from "../layout/OpenedWithApp";
+import { canBrowsePhone } from "../lib/androidStorage";
 import clsx from "clsx";
 import {
   ArrowDown,
@@ -193,8 +195,10 @@ function Browser({ addr }: { addr: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
-  // A phone's file window picks files only, not folders.
+  // A phone's file window picks files only, not folders, and copies them into the app; the
+  // Android app's own (components/PhoneFiles) does neither.
   const phone = isPhoneApp();
+  const inPlace = !phone || canBrowsePhone();
   // A folder asked for in the link (Search's "Open in Files"), else the start folder from
   // Settings when one is set, else the folder open last time.
   const [params, setParams] = useSearchParams();
@@ -472,6 +476,15 @@ function Browser({ addr }: { addr: string }) {
     }
     setArchive({ src, dest: pathRef.current });
   };
+
+  // An archive another app shared: its question, as if picked here.
+  const shared = useOpenedArchives((s) => s.archives);
+  useEffect(() => {
+    if (shared.length === 0) return;
+    const [first, ...rest] = takeOpenedArchives();
+    rest.forEach((p) => releaseCopy(p));
+    if (first) setArchive({ src: first, dest: pathRef.current });
+  }, [shared]);
 
   const chooseArchive = async () => {
     let picked: string | null;
@@ -986,7 +999,7 @@ function Browser({ addr }: { addr: string }) {
               <FilePlus size={15} aria-hidden />
               {tr("upload_files_here")}
             </button>
-            {!phone && (
+            {inPlace && (
               <button type="button" className="chip min-h-9 gap-2 px-4 text-sm font-medium" onClick={() => void pick(true)}>
                 <FolderInput size={15} aria-hidden />
                 {tr("upload_folder_here")}
@@ -1116,7 +1129,7 @@ function Browser({ addr }: { addr: string }) {
       </div>
 
       {desktop ? (
-        <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
+        (!phone || !inPlace) && <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
       ) : (
         <Card>
           <BrowserPick folder onStaged={(st) => void upload(st.root ? [st.root] : st.paths)} />

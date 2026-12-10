@@ -35,7 +35,7 @@ function browserPad(id: string, cross: number, lx = 0, index = 0): Gamepad {
 const nav = (pads: Array<Gamepad | null>) => ({ getGamepads: () => pads }) as unknown as Navigator;
 
 function forward(slot: number, cross: number, lx = 0, id = "DualSense Wireless Controller") {
-  window.__ps5uNativePad?.({ slot, id, connected: true, ...standard(cross, lx) });
+  window.__ps4uNativePad?.({ slot, id, connected: true, ...standard(cross, lx) });
 }
 
 beforeEach(() => {

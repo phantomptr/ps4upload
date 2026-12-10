@@ -19904,6 +19904,60 @@
         }
       }
     },
+    "/api/ps4/power/tick": {
+      "post": {
+        "description": "`POST /api/ps4/power/tick {addr}`: the PS4's idle time starts again, so it does not go into\nrest mode by itself while the app works with it. The app asks every two minutes during a job;\nthe helper does it at most once in 45 seconds. `{ok, ticked}`, or `{ok:false, err}`:\n`not_available` from a PS4 without the call, `bad_request` from an older helper.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.api.AddrBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Keep the PS4 from resting by itself for now",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/power/wake-login": {
       "post": {
         "description": "`POST /api/ps4/power/wake-login {addr, ask_passcode?}`: see the module notes.",

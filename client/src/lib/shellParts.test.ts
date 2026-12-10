@@ -95,7 +95,7 @@ describe("bug report", () => {
   });
 
   it("names what the report holds", () => {
-    expect(includedParts(false, 0)).toEqual(["bug_part_app_log", "bug_part_engine_log", "bug_part_sources"]);
+    expect(includedParts(false, 0)).toEqual(["bug_part_app_log", "bug_part_engine_log", "bug_part_crashes", "bug_part_sources"]);
     expect(includedParts(true, 2)).toContain("bug_part_ps4_logs");
     expect(includedParts(true, 2)).toContain("bug_part_shots");
   });
