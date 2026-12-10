@@ -9,6 +9,8 @@
 //!
 //! - A game's saves count as changed when a save file's name, size or time differs from the last
 //!   backup (its "fingerprint", kept per PS4 and game). The first pass backs up every game.
+//!   One whose last backup is not in the folder any more (another folder chosen, or it was
+//!   removed) is backed up again; a copy that turns out the same as the newest version is dropped.
 //! - While a game or app is open on the PS4, changed saves wait for a later pass: a game may be
 //!   writing its save.
 //! - Only automatic backups count towards `keep`: a backup made by hand and the safety copy made
@@ -119,9 +121,33 @@ pub struct ConsoleState {
     pub last_pass_ms: u64,
     #[serde(default)]
     pub last: Option<Pass>,
-    /// Game → the fingerprint of the saves last backed up.
+    /// Game → its last backup. (An older engine kept only `fingerprints`, which did not say where
+    /// the backup was: those are not read, so each game is looked at once more.)
     #[serde(default)]
-    pub fingerprints: BTreeMap<String, String>,
+    pub titles: BTreeMap<String, TitleState>,
+}
+
+/// One game's last backup.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TitleState {
+    /// The fingerprint of the saves it holds.
+    pub fp: String,
+    /// The folder it is in.
+    pub folder: String,
+    /// The server `sent` is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<crate::saves_server::ServerTarget>,
+    /// The versions (folder names) known to be on that server.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sent: Vec<String>,
+}
+
+impl TitleState {
+    /// Whether it still holds saves with fingerprint `fp`, in `title_dir` on this computer.
+    fn holds(&self, fp: &str, title_dir: &Path) -> bool {
+        let folder = Path::new(&self.folder);
+        self.fp == fp && folder.parent() == Some(title_dir) && folder.join("backup.json").is_file()
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -358,7 +384,7 @@ impl AutoBackup {
             .lock()
             .consoles
             .get(&key)
-            .map(|c| c.fingerprints.clone())
+            .map(|c| c.titles.clone())
             .unwrap_or_default();
         let mut by_title: BTreeMap<String, (Vec<TitleSaves>, Vec<String>)> = BTreeMap::new();
         for (t, files) in titles {
@@ -366,56 +392,86 @@ impl AutoBackup {
             e.1.extend(files.into_iter().map(|f| format!("{}/{f}", t.user)));
             e.0.push(t);
         }
-        let mut fingerprints = known.clone();
+        let mut titles = known;
         for (tid, (saves_of, mut files)) in by_title {
             files.sort();
             let fp = fingerprint(&files);
-            if known.get(&tid) == Some(&fp) {
+            let title_dir = dir.join(&tid);
+            let mut done = None;
+            if titles.get(&tid).is_some_and(|t| t.holds(&fp, &title_dir)) {
                 out.unchanged += 1;
-                continue;
-            }
-            if game_open {
+            } else if game_open {
                 out.waiting
                     .push(json!({ "title_id": tid, "why": "game_open" }));
-                continue;
-            }
-            let stamp = saves::chrono_like_stamp();
-            let folder = dir.join(&tid).join(format!("{stamp}{AUTO_SUFFIX}"));
-            match saves::backup_titles(&c, addr, &tid, &saves_of, &folder, &stamp).await {
-                Ok((files, bytes)) => {
-                    let mut done = json!({
-                        "title_id": tid,
-                        "folder": folder.display().to_string(),
-                        "files": files,
-                        "bytes": bytes,
-                    });
-                    // The copy on the server never fails the local backup. When it did not get
-                    // there, the game's saves still count as changed, so the next pass backs
-                    // them up and sends them again.
-                    let mut sent = true;
-                    if let Some(target) = server.as_ref() {
-                        done["server"] =
-                            match crate::saves_server::send(target, &key, &tid, &folder).await {
-                                Ok((n, b)) => json!({ "ok": true, "files": n, "bytes": b }),
-                                Err(e) => {
-                                    sent = false;
-                                    json!({ "ok": false, "error": e })
-                                }
-                            };
+            } else {
+                let before = autos(&title_dir, &key).into_iter().next();
+                let stamp = saves::chrono_like_stamp();
+                let folder = title_dir.join(format!("{stamp}{AUTO_SUFFIX}"));
+                let made = saves::backup_titles(&c, addr, &tid, &saves_of, &folder, &stamp).await;
+                let (files, bytes) = match made {
+                    Ok(v) => v,
+                    Err((_, reason, msg)) => {
+                        out.waiting
+                            .push(json!({ "title_id": tid, "why": reason, "error": msg }));
+                        continue;
                     }
-                    if sent {
-                        fingerprints.insert(tid.clone(), fp);
+                };
+                // The same saves as the version before: that one stays and this copy goes, so
+                // copies of one save never push out older ones.
+                let same = match before.map(|v| PathBuf::from(v.folder)) {
+                    Some(old) => {
+                        let new = folder.clone();
+                        tokio::task::spawn_blocking(move || {
+                            (same_saves(&old, &new).unwrap_or(false)
+                                && std::fs::remove_dir_all(&new).is_ok())
+                            .then_some(old)
+                        })
+                        .await
+                        .ok()
+                        .flatten()
+                    }
+                    None => None,
+                };
+                let kept = match same {
+                    Some(old) => {
+                        out.unchanged += 1;
+                        old
+                    }
+                    None => {
+                        done = Some(json!({
+                            "title_id": tid,
+                            "folder": folder.display().to_string(),
+                            "files": files,
+                            "bytes": bytes,
+                        }));
+                        prune(&title_dir, &key, keep);
+                        folder
+                    }
+                };
+                let t = titles.entry(tid.clone()).or_default();
+                t.fp = fp;
+                t.folder = kept.display().to_string();
+            }
+            // The copy on the server never fails the local backup: a version that did not get
+            // there is sent again by the next pass.
+            let sent = match (&server, titles.get_mut(&tid)) {
+                (Some(target), Some(t)) => send_missing(target, &key, &tid, &title_dir, t).await,
+                _ => None,
+            };
+            match (done, sent) {
+                (Some(mut done), sent) => {
+                    if let Some(sent) = sent {
+                        done["server"] = sent;
                     }
                     out.backed_up.push(done);
-                    prune(&dir.join(&tid), &key, keep);
                 }
-                Err((_, reason, msg)) => {
-                    out.waiting
-                        .push(json!({ "title_id": tid, "why": reason, "error": msg }));
-                }
+                (None, Some(sent)) if sent["ok"] == json!(false) => out
+                    .waiting
+                    .push(json!({ "title_id": tid, "why": "server", "error": sent["error"] })),
+                _ => {}
             }
         }
-        self.lock().consoles.entry(key).or_default().fingerprints = fingerprints;
+        self.lock().consoles.entry(key).or_default().titles = titles;
         out.at_ms = crate::logs::now_ms();
         ps4upload_core::clog!(
             Info,
@@ -431,6 +487,95 @@ impl AutoBackup {
 
 pub fn clamp_interval(m: u32) -> u32 {
     m.clamp(*INTERVAL_MINUTES.start(), *INTERVAL_MINUTES.end())
+}
+
+/// Sends the automatic versions in `title_dir` that are not on the server yet, newest first.
+/// None when all are there.
+async fn send_missing(
+    target: &crate::saves_server::ServerTarget,
+    console_key: &str,
+    title_id: &str,
+    title_dir: &Path,
+    t: &mut TitleState,
+) -> Option<Value> {
+    if t.server.as_ref() != Some(target) {
+        t.server = Some(target.clone());
+        t.sent.clear();
+    }
+    let name = |f: &str| {
+        Path::new(f)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    let folders: Vec<String> = autos(title_dir, console_key)
+        .into_iter()
+        .map(|v| v.folder)
+        .collect();
+    t.sent.retain(|s| folders.iter().any(|f| name(f) == *s));
+    let (mut any, mut files, mut bytes) = (false, 0, 0);
+    for f in &folders {
+        if t.sent.contains(&name(f)) {
+            continue;
+        }
+        any = true;
+        match crate::saves_server::send(target, console_key, title_id, Path::new(f)).await {
+            Ok((n, b)) => {
+                t.sent.push(name(f));
+                files += n;
+                bytes += b;
+            }
+            Err(e) => return Some(json!({ "ok": false, "error": e })),
+        }
+    }
+    any.then(|| json!({ "ok": true, "files": files, "bytes": bytes }))
+}
+
+/// Whether two backup folders hold the same saves, byte for byte.
+fn same_saves(a: &Path, b: &Path) -> std::io::Result<bool> {
+    let list = |dir: &Path| -> std::io::Result<Vec<(PathBuf, u64)>> {
+        let mut out = Vec::new();
+        for u in std::fs::read_dir(dir)? {
+            let u = u?;
+            if !u.file_type()?.is_dir() || !saves::is_user_dir(&u.file_name().to_string_lossy()) {
+                continue;
+            }
+            for f in saves::restorable_files(&u.path()) {
+                let name = f.file_name().unwrap_or_default().to_os_string();
+                out.push((Path::new(&u.file_name()).join(name), f.metadata()?.len()));
+            }
+        }
+        out.sort();
+        Ok(out)
+    };
+    let files = list(a)?;
+    if files.is_empty() || files != list(b)? {
+        return Ok(false);
+    }
+    for (f, _) in files {
+        if !same_file(&a.join(&f), &b.join(&f))? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn same_file(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let (mut a, mut b) = (std::fs::File::open(a)?, std::fs::File::open(b)?);
+    let (mut x, mut y) = (Vec::new(), Vec::new());
+    loop {
+        x.clear();
+        y.clear();
+        (&mut a).take(1 << 20).read_to_end(&mut x)?;
+        (&mut b).take(1 << 20).read_to_end(&mut y)?;
+        if x != y {
+            return Ok(false);
+        }
+        if x.is_empty() {
+            return Ok(true);
+        }
+    }
 }
 
 /// FNV-1a over the sorted file lines: the same saves give the same text on every engine.
@@ -616,18 +761,21 @@ pub fn versions(dir: &Path, title: Option<&str>) -> Vec<Version> {
     out
 }
 
+/// The automatic backups this PS4 made in a game's folder, newest first.
+fn autos(title_dir: &Path, console_key: &str) -> Vec<Version> {
+    let title = title_dir.file_name().and_then(|n| n.to_str());
+    versions(title_dir.parent().unwrap_or(title_dir), title)
+        .into_iter()
+        .filter(|v| v.auto && host_key(&v.console) == console_key)
+        .collect()
+}
+
 /// Keeps the `keep` newest automatic backups this PS4 made in a game's folder.
 pub fn prune(title_dir: &Path, console_key: &str, keep: u32) {
-    let mut autos: Vec<Version> = versions(title_dir.parent().unwrap_or(title_dir), None)
+    for old in autos(title_dir, console_key)
         .into_iter()
-        .filter(|v| {
-            v.auto
-                && Path::new(&v.folder).parent() == Some(title_dir)
-                && host_key(&v.console) == console_key
-        })
-        .collect();
-    autos.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
-    for old in autos.into_iter().skip(keep as usize) {
+        .skip(keep as usize)
+    {
         if let Err(e) = std::fs::remove_dir_all(&old.folder) {
             ps4upload_core::clog!(Warn, "saves", "cannot remove {}: {e}", old.folder);
         }
@@ -655,7 +803,7 @@ fn state_json(st: &AppState) -> Value {
                 "next_pass_ms": (stored.settings.enabled && c.last_pass_ms > 0)
                     .then_some(c.last_pass_ms + interval_ms),
                 "last": c.last,
-                "games_known": c.fingerprints.len(),
+                "games_known": c.titles.len(),
             })
         })
         .collect();
@@ -957,6 +1105,13 @@ mod tests {
         assert!(s.when_seen);
         assert_eq!((s.keep, s.interval_minutes), (5, 60));
         assert_eq!(clamp_interval(1), 15);
+        // A file an older engine wrote (it kept only fingerprints) keeps its settings.
+        let old: Stored = serde_json::from_str(
+            r#"{"settings":{"keep":9},"consoles":{"x":{"last_pass_ms":7,"fingerprints":{"CUSA00001":"ab"}}}}"#,
+        )
+        .unwrap();
+        assert_eq!((old.settings.keep, old.consoles["x"].last_pass_ms), (9, 7));
+        assert!(old.consoles["x"].titles.is_empty());
         assert_eq!(clamp_interval(99_999), 10_080);
     }
 }

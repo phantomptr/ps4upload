@@ -2913,6 +2913,128 @@ async fn saves_are_backed_up_when_they_change_keeping_a_few_versions() {
     assert_eq!(code, 400);
 }
 
+/// A pass by hand, a second after the last (the folders are named by the second).
+async fn auto_pass(a: SocketAddr) -> serde_json::Value {
+    let after = auto_state(a).await["consoles"][0]["last_pass_ms"]
+        .as_u64()
+        .unwrap_or(0);
+    if after > 0 {
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+    }
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto/run",
+        &body(json!({"addr": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    auto_pass_after(a, after).await
+}
+
+/// A game is unchanged only while its backup is where backups go now, and a copy of saves that
+/// are kept already never pushes out an older version.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_automatic_backup_is_made_again_in_another_folder_and_never_twice_in_one() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let a = start(state(Some(node.client.clone()))).await;
+    let (one, two) = (node.scratch().join("one"), node.scratch().join("two"));
+    let set =
+        |dir: &std::path::Path| body(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1"}));
+    req(a, "POST", "/api/ps4/saves/auto", &set(&one)).await;
+    for size in [3001, 3002] {
+        node.put(&format!("{save}/sdimg_SAVE0"), data(size));
+        let last = auto_pass(a).await;
+        assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+    }
+    // Another folder: backed up there too.
+    req(a, "POST", "/api/ps4/saves/auto", &set(&two)).await;
+    let last = auto_pass(a).await;
+    assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+    // Back to the first, which holds these saves already: its two versions are left as they are.
+    req(a, "POST", "/api/ps4/saves/auto", &set(&one)).await;
+    let last = auto_pass(a).await;
+    assert_eq!((last["unchanged"].as_u64()), Some(1), "{last}");
+    let mut sizes: Vec<u64> = saves_auto::versions(&one, Some("CUSA00001"))
+        .iter()
+        .map(|v| v.bytes)
+        .collect();
+    sizes.sort();
+    assert_eq!(sizes, [3001 + 96, 3002 + 96]);
+    // Its folder removed by hand: backed up again.
+    std::fs::remove_dir_all(&one).unwrap();
+    let last = auto_pass(a).await;
+    assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+}
+
+/// A server added later gets the versions kept here, and one that is down gets them when it is
+/// back, without the local versions being made again (and the older ones pruned) meanwhile.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_gets_the_backups_it_does_not_have_yet() {
+    use crate::sources::store::{conn, Protocol, Secret};
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let r = crate::sources::pool::testing::install_global(&[("/saves-test/x", b"x")]);
+    let server = || {
+        r.store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id
+    };
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("backups");
+    let set = |v: serde_json::Value| body(v);
+    req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &set(json!({"dir": dir, "keep": 2, "add_console": "127.0.0.1"})),
+    )
+    .await;
+    for size in [3001, 3002] {
+        node.put(&format!("{save}/sdimg_SAVE0"), data(size));
+        auto_pass(a).await;
+    }
+    let kept = || saves_auto::versions(&dir, Some("CUSA00001"));
+    let before = kept();
+    assert_eq!(before.len(), 2);
+
+    // The server is gone: each pass says so, and the versions here stay the same two.
+    let down = server();
+    let to = |id: &str| json!({"server": {"source": id, "folder": "saves-test"}});
+    let (code, v) = req(a, "POST", "/api/ps4/saves/auto", &set(to(&down))).await;
+    assert_eq!(code, 200, "{v}");
+    r.store.remove(&down).unwrap();
+    for _ in 0..2 {
+        let last = auto_pass(a).await;
+        assert_eq!(last["unchanged"], 1, "{last}");
+        assert_eq!(last["waiting"][0]["why"], "server", "{last}");
+        assert_eq!(kept(), before);
+    }
+    // One that answers: both versions get there, saves and all, and only once.
+    let up = server();
+    let (code, v) = req(a, "POST", "/api/ps4/saves/auto", &set(to(&up))).await;
+    assert_eq!(code, 200, "{v}");
+    let last = auto_pass(a).await;
+    assert_eq!(last["waiting"], json!([]), "{last}");
+    let sent = |version: &saves_auto::Version| {
+        let name = std::path::Path::new(&version.folder).file_name().unwrap();
+        format!(
+            "remote://{up}/saves-test/127.0.0.1/CUSA00001/{}/10c8cf6e/sdimg_SAVE0",
+            name.to_string_lossy()
+        )
+    };
+    for v in &before {
+        let got = crate::sources::api::stat(&sent(v)).await.unwrap();
+        assert_eq!(got.size, v.bytes - 96);
+    }
+    assert_eq!(kept(), before);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn turned_on_the_engine_backs_up_by_itself() {
     let node = TestNode::start().await;
