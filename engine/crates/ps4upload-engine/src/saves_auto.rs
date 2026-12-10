@@ -398,6 +398,7 @@ impl AutoBackup {
             }
         };
         let game_open = game_open(&c, addr).await;
+        let being_written = titles_being_written(&st.transfers.list(), addr);
         let dir = self.dir(st.data_dir.as_deref());
         let keep = self.settings().keep.clamp(1, 50);
         let server = self.settings().server;
@@ -421,6 +422,15 @@ impl AutoBackup {
             let mut done = None;
             if titles.get(&tid).is_some_and(|t| t.holds(&fp, &title_dir)) {
                 out.unchanged += 1;
+            } else if being_written.contains(&tid) {
+                // A restore is half-way: one save's key is there and its image still on the way.
+                // A copy taken now would be of a save that never was, and would push out a
+                // version that was. The next pass takes it.
+                ps4upload_core::clog!(
+                    Info,
+                    "saves",
+                    "automatic backup of {addr}: {tid} waits, its saves are being restored"
+                );
             } else if game_open {
                 out.waiting
                     .push(json!({ "title_id": tid, "why": "game_open" }));
@@ -504,6 +514,23 @@ impl AutoBackup {
         );
         out
     }
+}
+
+/// The games whose saves an upload that has not ended writes on this PS4 (a restore: each save's
+/// two files go one after the other).
+fn titles_being_written(transfers: &[crate::transfers::View], addr: &str) -> HashSet<String> {
+    use crate::transfers::State as T;
+    let host = host_key(addr);
+    transfers
+        .iter()
+        .filter(|t| matches!(t.state, T::Queued | T::Running | T::Paused))
+        .filter(|t| host_key(&t.addr) == host)
+        .filter_map(|t| {
+            let mut parts = t.dest.strip_prefix(saves::HOME)?.split('/').skip(1);
+            let (user, savedata, tid) = (parts.next()?, parts.next()?, parts.next()?);
+            (saves::is_user_dir(user) && savedata == "savedata").then(|| tid.to_string())
+        })
+        .collect()
 }
 
 /// What the PS4 shows when a check ends. None when there is nothing to say there: the PS4 could not
@@ -800,6 +827,20 @@ pub fn versions(dir: &Path, title: Option<&str>) -> Vec<Version> {
     out
 }
 
+/// [`versions`] of several backup folders as one list, newest first.
+pub fn versions_in(dirs: &[PathBuf], title: Option<&str>) -> Vec<Version> {
+    let mut out: Vec<Version> = Vec::new();
+    for d in dirs {
+        for v in versions(d, title) {
+            if !out.iter().any(|o| o.folder == v.folder) {
+                out.push(v);
+            }
+        }
+    }
+    out.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    out
+}
+
 /// The automatic backups this PS4 made in a game's folder, newest first.
 fn autos(title_dir: &Path, console_key: &str) -> Vec<Version> {
     let title = title_dir.file_name().and_then(|n| n.to_str());
@@ -1009,7 +1050,8 @@ pub struct VersionsQuery {
 
 /// `GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,
 /// before_restore, console, users, files, bytes}]}`: the backups in the backup folder (automatic,
-/// made by hand, and the copies made before a restore), newest first. Nothing here touches a PS4.
+/// made by hand, and the copies made before a restore), newest first; with another folder chosen
+/// for backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.
 pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>) -> Response {
     let title = q.title_id.filter(|t| !t.trim().is_empty());
     if let Some(t) = &title {
@@ -1022,8 +1064,13 @@ pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>)
         }
     }
     let dir = st.saves_auto.dir(st.data_dir.as_deref());
-    let d = dir.clone();
-    let list = tokio::task::spawn_blocking(move || versions(&d, title.as_deref()))
+    // With another folder chosen for backups, the copy made before a restore (and a set read
+    // from a USB drive or a friend) is still in the engine's own: listed too, or the copy that
+    // undoes a restore could not be found in the app.
+    let own = st.data_dir.as_ref().map(|d| d.join("save-backups"));
+    let mut dirs = vec![dir.clone()];
+    dirs.extend(own.filter(|o| *o != dir));
+    let list = tokio::task::spawn_blocking(move || versions_in(&dirs, title.as_deref()))
         .await
         .unwrap_or_default();
     Json(json!({ "dir": dir.display().to_string(), "backups": list })).into_response()
@@ -1057,6 +1104,78 @@ mod tests {
             fingerprint(&["u/sdimg_A:11:5".into(), "u/A.bin:96:5".into()])
         );
         assert_eq!(a.len(), 16);
+    }
+
+    #[test]
+    fn a_game_whose_saves_are_being_restored_is_known() {
+        use crate::transfers::State as T;
+        let view = |addr: &str, dest: &str, state| crate::transfers::View {
+            id: "t1".into(),
+            addr: addr.into(),
+            src: "x".into(),
+            dest: dest.into(),
+            state,
+            bytes_done: 0,
+            bytes_total: 0,
+            files_done: 0,
+            files_total: 0,
+            speed_bps: 0,
+            error: None,
+            reason: None,
+            placed: None,
+            paused_by: None,
+            send_now: false,
+            stalled: false,
+            stalled_s: 0,
+            job_id: String::new(),
+            archive: None,
+            from_addr: None,
+        };
+        let list = [
+            view(
+                "10.0.0.2:9130",
+                "/user/home/10000001/savedata/CUSA00001",
+                T::Queued,
+            ),
+            view(
+                "10.0.0.2",
+                "/user/home/10000001/savedata/CUSA00002",
+                T::Done,
+            ),
+            view(
+                "10.0.0.3",
+                "/user/home/10000001/savedata/CUSA00003",
+                T::Running,
+            ),
+            view("10.0.0.2", "/data/pkg", T::Running),
+        ];
+        let got = titles_being_written(&list, "10.0.0.2");
+        assert_eq!(got.into_iter().collect::<Vec<_>>(), ["CUSA00001"]);
+    }
+
+    #[test]
+    fn the_copy_made_before_a_restore_is_listed_with_another_folder_chosen() {
+        let base = std::env::temp_dir().join(format!("ps4u-sv2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (chosen, own) = (base.join("chosen"), base.join("data/save-backups"));
+        write_backup(
+            &chosen,
+            "CUSA00001",
+            "20261201-000000-auto",
+            "a",
+            "20261201-000000",
+        );
+        write_backup(
+            &own,
+            "CUSA00001",
+            "20261202-000000-before-restore",
+            "a",
+            "20261202-000000",
+        );
+        let all = versions_in(&[chosen.clone(), own, chosen], Some("CUSA00001"));
+        let kinds: Vec<(bool, bool)> = all.iter().map(|v| (v.auto, v.before_restore)).collect();
+        assert_eq!(kinds, [(false, true), (true, false)]);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
