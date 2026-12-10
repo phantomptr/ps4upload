@@ -4,6 +4,47 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+Nothing here has been tried on a PS4 or a phone yet, unless it says so.
+
+- **Tailscale.** Use your PS4 away from home: PS4Upload joins your Tailscale network by itself, with
+  no Tailscale app. Sign in under Settings › Tailscale, then turn it on for the PS4 on the
+  Connection screen. Off until you do. Your home network always comes first, and the status bar says
+  when the app goes through Tailscale. You choose which of your devices may reach the PS4.
+- **Uploads hold on.** They wait up to ten minutes for a PS4 that stops answering, and unfinished
+  ones are still there after the app restarts. Installs keep going when the app restarts. An upload
+  always asks before it replaces a file; in big folders it sometimes did not.
+- **Nothing falls asleep.** Your computer or phone stays awake while something uploads, installs or
+  streams, and the PS4 no longer rests by itself meanwhile (Settings › This PS4). A PS4 in rest
+  mode is woken when an upload waits for it, if it is paired for Remote Play; you can turn that off.
+- **Android.** Uploads and installs go on when you leave the app or lock the phone, with their
+  progress in a notification. Share files to PS4Upload or open a .pkg with it. Files and folders are
+  picked where they are, without copying them first: Android asks for access to all files, and No
+  keeps the old way. Remote Play keeps playing in a small window. The bottom tabs and the keyboard
+  no longer cover things.
+- **Play on your home network.** Wi-Fi room links, a phone as a controller (scan a code on the Play
+  screen) and PS4Upload Play now reach your computer. Other devices still can't use the app itself.
+- **Play Rooms.** Friends who ask to join show on every screen, your room lists everyone and the game
+  you play, and the app asks before anything ends a friend's game. Settings › Play Room has a
+  connection check.
+- **Remote Play** runs on in a small window when you leave Play. It ends by itself when nothing
+  shows it for a few minutes; before, it could go on for good.
+- **From a network server straight to the PS4,** with no copy on your computer first. Download a
+  whole PS4 folder as a zip.
+- **Saves** are backed up when you close a game (with automatic backups on). Name a backup to keep
+  it, delete one, put back one from your server, search, and filter by user.
+- **Games check** finds broken games and leftovers. Install has a history.
+- **Web UI.** Browsers of one server share the PS4 list, the sidebar and settings, and Copy works
+  over http.
+- **The app** starts even when another program uses its port, restarts its engine if it stops, and
+  opens its window where you left it. Bug reports include crashes and never passwords or stream
+  keys. Add PS4Upload to an AI assistant with one press in MCP & API; it also repairs an entry that
+  still has the old port.
+- **Mac:** Remote Play's microphone and room voice should work now. **Linux:** controllers that the
+  app did not see, and fewer white windows. **Arabic and Persian:** names and tabs read the right way.
+- **Minion** can clean up leftovers.
+
 ## 0.0.9
 
 - **New ports.** PS4Upload now uses 19310 (the app and web UI), 19311 (packages the PS4 downloads),
