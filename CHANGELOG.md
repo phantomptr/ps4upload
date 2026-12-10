@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.10
 
 The helper ran on a PS4 Pro with firmware 9.00: several devices at once, an upload read back, rest mode
 and waking. Tailscale and the rest have not been tried on a PS4 or a phone yet, unless it says so.
