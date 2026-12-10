@@ -76,6 +76,7 @@ const vi: Translations = {
   hw_temps_title: "Nhiệt độ",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "Mức dùng CPU",
   hw_graph_label: "Nhiệt độ CPU và SoC trong {minutes} phút qua",
   hw_graph_caption: "{minutes} phút qua, đọc mỗi 5 giây khi màn hình này đang mở.",
   hw_temps_unsupported: "Trình hỗ trợ này không đọc được nhiệt độ. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
@@ -2070,6 +2071,7 @@ const vi: Translations = {
   fan_reapply_hint: "PS4 quên thiết lập này khi mất điện, nên ứng dụng đặt lại mỗi khi trình hỗ trợ khởi động.",
   fan_confirm_title: "Tăng tốc quạt ở {c} °C?",
   fan_untested: "Chưa thử trên PS4.",
+  fan_nexhen: "nexHEN cũng chỉnh quạt (Fan Target là {c} °C) và cứ vài giây lại đặt lại giá trị của nó, nên hai thiết lập ghi đè lẫn nhau. Chỉ dùng một: đặt Fan Target về 0 trong hộp công cụ của nexHEN, hoặc dùng thiết lập riêng của PS4 ở đây.",
   fan_unsupported: "Trình hỗ trợ này không đổi được quạt. Hãy gửi trình hỗ trợ mới nhất từ Trang chủ.",
   // Processes and ports
   ports_checked: "Các cổng đã kiểm tra:",

@@ -30,6 +30,8 @@ export function DriveSpace({
       {rows.map((r) => {
         const Icon = r.kind === "usb" ? Usb : HardDrive;
         const label = driveLabel(tr, r);
+        // Internal storage's parts are the PS4's own business.
+        const part = r.kind === "internal" ? "" : [r.path, r.fs, r.device].filter(Boolean).join(" · ");
         return (
           <li key={r.path} className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
@@ -50,6 +52,11 @@ export function DriveSpace({
                 </Button>
               )}
             </div>
+            {part && (
+              <span className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr" data-testid="drive-part">
+                {part}
+              </span>
+            )}
             <ProgressBar
               label={tr("drive_used", { name: label, pct: r.usedPct })}
               value={r.usedPct}

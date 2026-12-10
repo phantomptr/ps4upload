@@ -76,6 +76,7 @@ const de: Translations = {
   hw_temps_title: "Temperaturen",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU-Auslastung",
   hw_graph_label: "CPU- und SoC-Temperatur der letzten {minutes} Minuten",
   hw_graph_caption: "Die letzten {minutes} Minuten, alle 5 Sekunden gelesen, solange dieser Bildschirm offen ist.",
   hw_temps_unsupported: "Dieser Helfer kann die Temperaturen nicht lesen. Sende den neuesten Helfer über Start.",
@@ -2070,6 +2071,7 @@ const de: Translations = {
   fan_reapply_hint: "Die PS4 vergisst das, wenn sie vom Strom getrennt wird, deshalb setzt die App es bei jedem Start des Helfers erneut.",
   fan_confirm_title: "Lüfter ab {c} °C schneller drehen?",
   fan_untested: "Noch nicht auf einer PS4 ausprobiert.",
+  fan_nexhen: "nexHEN stellt den Lüfter ebenfalls ein (sein Fan Target ist {c} °C) und setzt seinen Wert alle paar Sekunden zurück, sodass sich beide überschreiben. Nutze nur eins davon: Stell Fan Target in der Toolbox von nexHEN auf 0 oder verwende hier die eigene Einstellung der PS4.",
   fan_unsupported: "Dieser Helfer kann den Lüfter nicht ändern. Sende den neuesten Helfer über Start.",
   // Processes and ports
   ports_checked: "Geprüfte Ports:",

@@ -76,6 +76,7 @@ const hu: Translations = {
   hw_temps_title: "Hőmérsékletek",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU-használat",
   hw_graph_label: "CPU- és SoC-hőmérséklet az elmúlt {minutes} percben",
   hw_graph_caption: "Az elmúlt {minutes} perc, 5 másodpercenként mérve, amíg ez a képernyő nyitva van.",
   hw_temps_unsupported: "Ez a segéd nem tudja kiolvasni a hőmérsékletet. Küldd el a legújabb segédet a Kezdőlapról.",
@@ -2070,6 +2071,7 @@ const hu: Translations = {
   fan_reapply_hint: "A PS4 elfelejti ezt, ha áramtalanítják, ezért az alkalmazás minden alkalommal újra beállítja, amikor a segéd elindul.",
   fan_confirm_title: "Felpörögjön a ventilátor {c} °C-nál?",
   fan_untested: "PS4-en még nincs kipróbálva.",
+  fan_nexhen: "A nexHEN is állítja a ventilátort (a Fan Target értéke {c} °C), és pár másodpercenként visszaírja, így a kettő felülírja egymást. Csak az egyiket használd: állítsd 0-ra a Fan Targetet a nexHEN eszköztárában, vagy használd itt a PS4 saját beállítását.",
   fan_unsupported: "Ez a segéd nem tudja módosítani a ventilátort. Küldd el a legújabb segédet a Kezdőlapról.",
   // Processes and ports
   ports_checked: "Ellenőrzött portok:",

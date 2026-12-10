@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Fan, Loader2, RotateCcw } from "lucide-react";
-import { getFanThreshold, needsNewerHelper, resetFanThreshold, setFanThreshold, type FanThreshold as FanState } from "../api/engine";
+import { Fan, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
+import { getFanThreshold, getNexhen, needsNewerHelper, resetFanThreshold, setFanThreshold, type FanThreshold as FanState } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { Dialog } from "./Dialog";
@@ -34,6 +34,20 @@ export function FanThreshold({ addr }: { addr: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // nexHEN's own fan target, when it runs with one: the two keep overwriting each other.
+  const [nexhen, setNexhen] = useState<number | null>(null);
+  useEffect(() => {
+    let gone = false;
+    setNexhen(null);
+    getNexhen(addr, { quiet: true }).then(
+      (n) => !gone && setNexhen(n.running ? (n.fanTarget ?? null) : null),
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [addr]);
 
   const run = async (what: "apply" | "default") => {
     setBusy(true);
@@ -106,6 +120,12 @@ export function FanThreshold({ addr }: { addr: string }) {
             </Button>
           </div>
           <p className="text-xs text-[var(--color-muted)]">{tr("fan_reapply_hint")}</p>
+          {nexhen !== null && (
+            <p className="flex items-start gap-2 text-xs text-[var(--color-warn)]" data-testid="fan-nexhen">
+              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              {tr("fan_nexhen", { c: nexhen })}
+            </p>
+          )}
           {notice && <p className="text-[var(--color-good)]">{notice}</p>}
           {error && (
             <p role="alert" className="error-text text-[var(--color-bad)]">

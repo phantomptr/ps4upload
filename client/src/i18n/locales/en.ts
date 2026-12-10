@@ -76,6 +76,7 @@ const en: Translations = {
   hw_temps_title: "Temperatures",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU usage",
   hw_graph_label: "CPU and SoC temperature over the last {minutes} minutes",
   hw_graph_caption: "The last {minutes} minutes, read every 5 seconds while this screen is open.",
   hw_temps_unsupported: "This helper can't read the temperatures. Send the newest helper from Home.",
@@ -1990,6 +1991,7 @@ const en: Translations = {
   fan_reapply_hint: "The PS4 forgets this when it loses power, so the app sets it again whenever the helper starts.",
   fan_confirm_title: "Speed up the fan at {c} °C?",
   fan_untested: "Not tried on a PS4 yet.",
+  fan_nexhen: "nexHEN also sets the fan (its Fan Target is {c} °C) and puts its target back every few seconds, so it and this setting overwrite each other. Use only one: set Fan Target to 0 in nexHEN's toolbox, or use the PS4's own setting here.",
   fan_unsupported: "This helper can't change the fan. Send the newest helper from Home.",
   ports_checked: "Ports checked:",
   // Minion (the PS4 browser page the engine serves)

@@ -356,10 +356,18 @@ export interface NexhenState {
   installed: boolean;
   running: boolean;
   autoload: boolean;
+  /** The fan target nexHEN holds, in °C; left out when it holds none or the engine does not say. */
+  fanTarget?: number;
 }
 
-function parseNexhen(json: Record<string, unknown>): NexhenState {
-  return { installed: json.installed === true, running: json.running === true, autoload: json.autoload === true };
+export function parseNexhen(json: Record<string, unknown>): NexhenState {
+  const fan = temp(json.fan_target);
+  return {
+    installed: json.installed === true,
+    running: json.running === true,
+    autoload: json.autoload === true,
+    ...(fan !== null && fan > 0 ? { fanTarget: fan } : {}),
+  };
 }
 
 export async function getNexhen(addr: string, opts?: RequestOptions): Promise<NexhenState> {
@@ -1620,6 +1628,9 @@ function parseRestore(json: Record<string, unknown>, titleId: string): SaveResto
 export interface Temps {
   cpu: number | null;
   soc: number | null;
+  /** How busy the processor is, in whole percent; left out when the engine or helper does not
+   *  say. */
+  cpuUsage?: number;
 }
 
 function temp(v: unknown): number | null {
@@ -1629,7 +1640,12 @@ function temp(v: unknown): number | null {
 /** The PS4's CPU and SoC temperatures. An older helper: 501 `unsupported` (`needsNewerHelper`). */
 export async function getTemps(addr: string, opts?: RequestOptions): Promise<Temps> {
   const json = obj(await request(`/api/ps4/temps?addr=${q(addr)}`, opts));
-  return { cpu: temp(json.cpu), soc: temp(json.soc) };
+  const usage = temp(json.cpu_usage_pct);
+  return {
+    cpu: temp(json.cpu),
+    soc: temp(json.soc),
+    ...(usage !== null && usage >= 0 && usage <= 100 ? { cpuUsage: usage } : {}),
+  };
 }
 
 // ---------------------------------------------------------------- Cheats and patches (GoldHEN)

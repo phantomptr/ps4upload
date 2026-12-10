@@ -76,11 +76,14 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
   const [unsupported, setUnsupported] = useState(false);
   // The helper answered, but with no temperature at all (this PS4 doesn't report them).
   const [noTemps, setNoTemps] = useState(false);
+  // How busy the processor is, with a helper that says.
+  const [usage, setUsage] = useState<number | null>(null);
 
   useEffect(() => {
     setHistory([]);
     setUnsupported(false);
     setNoTemps(false);
+    setUsage(null);
     if (!enabled) return;
     let stopped = false;
     let busy = false;
@@ -92,6 +95,7 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
         if (stopped) return;
         const any = t.cpu !== null || t.soc !== null;
         setNoTemps(!any);
+        setUsage(t.cpuUsage ?? null);
         if (any) setHistory((h) => pushSample(h, Date.now(), t));
       } catch (e) {
         if (!stopped && needsNewerHelper(e)) {
@@ -135,6 +139,14 @@ function Temperatures({ addr, enabled }: { addr: string; enabled: boolean }) {
             <Reading label={tr("hw_cpu")} value={last.cpu} swatch="var(--color-accent-bright)" />
             <Reading label={tr("hw_soc")} value={last.soc} swatch="var(--color-warn)" />
           </div>
+          {usage !== null && (
+            <p className="flex items-center gap-2 text-sm" data-testid="hw-cpu-usage">
+              <span className="text-[var(--color-muted)]">{tr("hw_cpu_usage")}</span>
+              <span className="font-semibold tabular-nums" dir="ltr">
+                {usage}%
+              </span>
+            </p>
+          )}
           {range && history.length > 1 && (
             <figure className="flex flex-col gap-1">
               <div className="flex gap-2">

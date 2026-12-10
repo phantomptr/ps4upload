@@ -76,6 +76,7 @@ const fa: Translations = {
   hw_temps_title: "دما",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "مصرف پردازنده",
   hw_graph_label: "دمای CPU و SoC در {minutes} دقیقه گذشته",
   hw_graph_caption: "{minutes} دقیقه گذشته، هر ۵ ثانیه تا وقتی این صفحه باز است خوانده می‌شود.",
   hw_temps_unsupported: "این دستیار نمی‌تواند دما را بخواند. جدیدترین دستیار را از خانه ارسال کنید.",
@@ -2070,6 +2071,7 @@ const fa: Translations = {
   fan_reapply_hint: "PS4 با قطع برق این را فراموش می‌کند، پس برنامه هر بار که دستیار شروع به کار کند دوباره آن را تنظیم می‌کند.",
   fan_confirm_title: "فن در {c} °C تندتر شود؟",
   fan_untested: "هنوز روی PS4 آزمایش نشده است.",
+  fan_nexhen: "nexHEN هم فن را تنظیم می‌کند (Fan Target آن {c} °C است) و هر چند ثانیه مقدار خود را برمی‌گرداند، پس این دو همدیگر را بازنویسی می‌کنند. فقط یکی را به کار ببرید: در ابزار nexHEN مقدار Fan Target را 0 کنید یا اینجا تنظیم خود PS4 را به کار ببرید.",
   fan_unsupported: "این دستیار نمی‌تواند فن را تغییر دهد. جدیدترین دستیار را از خانه ارسال کنید.",
   // Processes and ports
   ports_checked: "پورت‌های بررسی‌شده:",

@@ -76,6 +76,7 @@ const id: Translations = {
   hw_temps_title: "Suhu",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "Pemakaian CPU",
   hw_graph_label: "Suhu CPU dan SoC selama {minutes} menit terakhir",
   hw_graph_caption: "{minutes} menit terakhir, dibaca tiap 5 detik selama layar ini terbuka.",
   hw_temps_unsupported: "Helper ini tidak bisa membaca suhu. Kirim helper terbaru dari Beranda.",
@@ -2070,6 +2071,7 @@ const id: Translations = {
   fan_reapply_hint: "PS4 melupakan ini saat listriknya terputus, jadi aplikasi mengaturnya lagi setiap kali helper mulai berjalan.",
   fan_confirm_title: "Percepat kipas pada {c} °C?",
   fan_untested: "Belum dicoba di PS4.",
+  fan_nexhen: "nexHEN juga mengatur kipas (Fan Target-nya {c} °C) dan mengembalikan nilainya setiap beberapa detik, jadi keduanya saling menimpa. Pakai satu saja: setel Fan Target ke 0 di toolbox nexHEN, atau pakai setelan PS4 sendiri di sini.",
   fan_unsupported: "Helper ini tidak bisa mengubah kipas. Kirim helper terbaru dari Beranda.",
   // Processes and ports
   ports_checked: "Port yang diperiksa:",

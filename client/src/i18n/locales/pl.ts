@@ -76,6 +76,7 @@ const pl: Translations = {
   hw_temps_title: "Temperatury",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "Użycie procesora",
   hw_graph_label: "Temperatura CPU i SoC z ostatnich {minutes} min",
   hw_graph_caption: "Ostatnie {minutes} min, odczyt co 5 sekund, gdy ten ekran jest otwarty.",
   hw_temps_unsupported: "Ten pomocnik nie umie odczytać temperatur. Wyślij najnowszego pomocnika z ekranu Start.",
@@ -2070,6 +2071,7 @@ const pl: Translations = {
   fan_reapply_hint: "PS4 zapomina to ustawienie po odłączeniu zasilania, więc aplikacja ustawia je ponownie przy każdym starcie pomocnika.",
   fan_confirm_title: "Przyspieszać wentylator przy {c} °C?",
   fan_untested: "Jeszcze nie wypróbowane na PS4.",
+  fan_nexhen: "nexHEN też ustawia wentylator (jego Fan Target to {c} °C) i co kilka sekund przywraca swoją wartość, więc oba ustawienia się nadpisują. Używaj tylko jednego: ustaw Fan Target na 0 w narzędziach nexHEN albo użyj tutaj własnego ustawienia PS4.",
   fan_unsupported: "Ten pomocnik nie umie zmienić ustawień wentylatora. Wyślij najnowszego pomocnika z ekranu Start.",
   // Processes and ports
   ports_checked: "Sprawdzone porty:",

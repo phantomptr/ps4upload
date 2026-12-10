@@ -76,6 +76,7 @@ const th: Translations = {
   hw_temps_title: "อุณหภูมิ",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "การใช้งาน CPU",
   hw_graph_label: "อุณหภูมิ CPU และ SoC ในช่วง {minutes} นาทีที่ผ่านมา",
   hw_graph_caption: "{minutes} นาทีล่าสุด อ่านค่าทุก 5 วินาทีขณะที่หน้านี้เปิดอยู่",
   hw_temps_unsupported: "ตัวช่วยนี้อ่านอุณหภูมิไม่ได้ ส่งตัวช่วยเวอร์ชันล่าสุดจากหน้าแรก",
@@ -2070,6 +2071,7 @@ const th: Translations = {
   fan_reapply_hint: "PS4 จะลืมค่านี้เมื่อไฟดับ แอปจึงตั้งค่าใหม่ทุกครั้งที่ตัวช่วยเริ่มทำงาน",
   fan_confirm_title: "ให้พัดลมหมุนเร็วขึ้นที่ {c} °C ใช่ไหม",
   fan_untested: "ยังไม่ได้ลองกับ PS4",
+  fan_nexhen: "nexHEN ก็ตั้งพัดลมด้วย (Fan Target ของมันคือ {c} °C) และคืนค่าของตัวเองทุกไม่กี่วินาที สองค่านี้จึงเขียนทับกัน ใช้แค่อย่างเดียว: ตั้ง Fan Target เป็น 0 ในกล่องเครื่องมือของ nexHEN หรือใช้ค่าของ PS4 เองที่นี่",
   fan_unsupported: "ตัวช่วยนี้เปลี่ยนการตั้งค่าพัดลมไม่ได้ ส่งตัวช่วยเวอร์ชันล่าสุดจากหน้าแรก",
   // Processes and ports
   ports_checked: "พอร์ตที่ตรวจ:",

@@ -76,6 +76,7 @@ const ko: Translations = {
   hw_temps_title: "온도",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU 사용량",
   hw_graph_label: "최근 {minutes}분 동안의 CPU 및 SoC 온도",
   hw_graph_caption: "최근 {minutes}분. 이 화면이 열려 있는 동안 5초마다 읽습니다.",
   hw_temps_unsupported: "이 헬퍼는 온도를 읽을 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
@@ -2070,6 +2071,7 @@ const ko: Translations = {
   fan_reapply_hint: "PS4는 전원이 끊기면 이 설정을 잊어버리므로, 헬퍼가 시작될 때마다 앱이 다시 설정합니다.",
   fan_confirm_title: "{c} °C에서 팬을 빠르게 할까요?",
   fan_untested: "아직 PS4에서 시험하지 않았습니다.",
+  fan_nexhen: "nexHEN도 팬을 설정하며(Fan Target {c} °C) 몇 초마다 자기 값으로 되돌려서 이 설정과 서로 덮어씁니다. 하나만 사용하세요. nexHEN 도구에서 Fan Target을 0으로 하거나, 여기서 PS4 자체 설정을 사용하세요.",
   fan_unsupported: "이 헬퍼는 팬을 바꿀 수 없습니다. 홈에서 최신 헬퍼를 보내세요.",
   // Processes and ports
   ports_checked: "확인한 포트:",

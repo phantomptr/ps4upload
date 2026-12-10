@@ -76,6 +76,7 @@ const bn: Translations = {
   hw_temps_title: "তাপমাত্রা",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU ব্যবহার",
   hw_graph_label: "শেষ {minutes} মিনিটে CPU ও SoC-এর তাপমাত্রা",
   hw_graph_caption: "শেষ {minutes} মিনিট, এই স্ক্রিন খোলা থাকলে প্রতি 5 সেকেন্ডে পড়া হয়।",
   hw_temps_unsupported: "এই হেল্পার তাপমাত্রা পড়তে পারে না। হোম থেকে নতুন হেল্পার পাঠান।",
@@ -2070,6 +2071,7 @@ const bn: Translations = {
   fan_reapply_hint: "বিদ্যুৎ চলে গেলে PS4 এটি ভুলে যায়, তাই হেল্পার চালু হলেই অ্যাপ এটি আবার সেট করে।",
   fan_confirm_title: "{c} °C-এ ফ্যান জোরে চালাবেন?",
   fan_untested: "এখনও PS4-এ চেষ্টা করা হয়নি।",
+  fan_nexhen: "nexHEN-ও ফ্যান নিয়ন্ত্রণ করে (এর Fan Target {c} °C) এবং কয়েক সেকেন্ড পরপর নিজের মান ফিরিয়ে আনে, তাই এটি আর এই সেটিং একে অন্যকে বদলে দেয়। একটিই ব্যবহার করুন: nexHEN-এর টুলবক্সে Fan Target 0 করুন, অথবা এখানে PS4-এর নিজের সেটিং ব্যবহার করুন।",
   fan_unsupported: "এই হেল্পার ফ্যান বদলাতে পারে না। হোম থেকে নতুন হেল্পার পাঠান।",
   // Processes and ports
   ports_checked: "পরীক্ষা করা পোর্ট:",

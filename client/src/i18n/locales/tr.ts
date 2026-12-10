@@ -76,6 +76,7 @@ const tr: Translations = {
   hw_temps_title: "Sıcaklıklar",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU kullanımı",
   hw_graph_label: "Son {minutes} dakikadaki CPU ve SoC sıcaklığı",
   hw_graph_caption: "Son {minutes} dakika, bu ekran açıkken her 5 saniyede bir okunur.",
   hw_temps_unsupported: "Bu yardımcı sıcaklıkları okuyamıyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
@@ -2070,6 +2071,7 @@ const tr: Translations = {
   fan_reapply_hint: "PS4 elektriği kesilince bunu unutur, bu yüzden uygulama yardımcı her başladığında bunu yeniden ayarlar.",
   fan_confirm_title: "Fan {c} °C'de hızlansın mı?",
   fan_untested: "Henüz bir PS4'te denenmedi.",
+  fan_nexhen: "nexHEN de fanı ayarlıyor (Fan Target değeri {c} °C) ve birkaç saniyede bir kendi değerini geri koyuyor; bu yüzden ikisi birbirini eziyor. Yalnızca birini kullan: nexHEN araç kutusunda Fan Target'ı 0 yap ya da burada PS4'ün kendi ayarını kullan.",
   fan_unsupported: "Bu yardımcı fanı değiştiremiyor. En yeni yardımcıyı Ana sayfa'dan gönder.",
   // Processes and ports
   ports_checked: "Kontrol edilen bağlantı noktaları:",

@@ -76,6 +76,7 @@ const it: Translations = {
   hw_temps_title: "Temperature",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "Uso della CPU",
   hw_graph_label: "Temperatura di CPU e SoC negli ultimi {minutes} minuti",
   hw_graph_caption: "Gli ultimi {minutes} minuti, letti ogni 5 secondi mentre questa schermata è aperta.",
   hw_temps_unsupported: "Questo assistente non riesce a leggere le temperature. Invia l'assistente più recente da Home.",
@@ -2070,6 +2071,7 @@ const it: Translations = {
   fan_reapply_hint: "La PS4 la dimentica quando resta senza corrente, quindi l'app la reimposta ogni volta che l'assistente si avvia.",
   fan_confirm_title: "Accelerare la ventola a {c} °C?",
   fan_untested: "Non ancora provato su una PS4.",
+  fan_nexhen: "Anche nexHEN regola la ventola (il suo Fan Target è {c} °C) e lo reimposta ogni pochi secondi, quindi le due impostazioni si sovrascrivono. Usane una sola: metti Fan Target a 0 negli strumenti di nexHEN, oppure usa qui l'impostazione della PS4.",
   fan_unsupported: "Questo assistente non può cambiare la ventola. Invia l'assistente più recente da Home.",
   // Processes and ports
   ports_checked: "Porte controllate:",

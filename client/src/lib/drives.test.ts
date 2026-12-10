@@ -28,6 +28,18 @@ describe("driveRows", () => {
     ]);
   });
 
+  it("gives each partition of a drive its own row, with its format and device", () => {
+    const rows = driveRows([
+      { ...vol("/mnt/usb0", 90, 100), fs: "msdosfs", device: "/dev/da0s1" },
+      { ...vol("/mnt/usb1", 500, 2000), fs: "exfatfs", device: "/dev/da0s2" },
+    ]);
+    expect(rows.map((r) => [r.path, r.fs, r.device, r.free, r.total, r.usedPct])).toEqual([
+      ["/mnt/usb0", "msdosfs", "da0s1", 90, 100, 10],
+      ["/mnt/usb1", "exfatfs", "da0s2", 500, 2000, 75],
+    ]);
+    expect(driveRows([vol("/mnt/usb0", 1, 2)])[0].device).toBe("");
+  });
+
   it("copes with no total", () => {
     expect(driveRows([vol("/data", 0, 0)])[0].usedPct).toBe(0);
     expect(driveRows([])).toEqual([]);

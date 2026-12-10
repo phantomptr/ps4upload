@@ -76,6 +76,7 @@ const fr: Translations = {
   hw_temps_title: "Températures",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "Utilisation du processeur",
   hw_graph_label: "Température du CPU et du SoC sur les {minutes} dernières minutes",
   hw_graph_caption: "Les {minutes} dernières minutes, relevées toutes les 5 secondes tant que cet écran est ouvert.",
   hw_temps_unsupported: "Cet assistant ne peut pas lire les températures. Envoyez le dernier assistant depuis Accueil.",
@@ -2070,6 +2071,7 @@ const fr: Translations = {
   fan_reapply_hint: "La PS4 l'oublie quand elle perd l'alimentation, donc l'application le règle de nouveau à chaque démarrage de l'assistant.",
   fan_confirm_title: "Accélérer le ventilateur à {c} °C ?",
   fan_untested: "Pas encore essayé sur une PS4.",
+  fan_nexhen: "nexHEN règle aussi le ventilateur (son Fan Target est à {c} °C) et remet sa valeur toutes les quelques secondes : les deux réglages s'écrasent. N'en gardez qu'un : mettez Fan Target à 0 dans la boîte à outils de nexHEN, ou utilisez ici le réglage de la PS4.",
   fan_unsupported: "Cet assistant ne peut pas modifier le ventilateur. Envoyez le dernier assistant depuis Accueil.",
   // Processes and ports
   ports_checked: "Ports vérifiés :",

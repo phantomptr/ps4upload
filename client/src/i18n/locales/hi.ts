@@ -76,6 +76,7 @@ const hi: Translations = {
   hw_temps_title: "तापमान",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU उपयोग",
   hw_graph_label: "पिछले {minutes} मिनट में CPU और SoC का तापमान",
   hw_graph_caption: "पिछले {minutes} मिनट, यह स्क्रीन खुली रहने तक हर 5 सेकंड में पढ़ा गया।",
   hw_temps_unsupported: "यह हेल्पर तापमान नहीं पढ़ सकता। होम से नया हेल्पर भेजें।",
@@ -2070,6 +2071,7 @@ const hi: Translations = {
   fan_reapply_hint: "बिजली जाने पर PS4 इसे भूल जाता है, इसलिए हेल्पर शुरू होने पर ऐप इसे हर बार फिर से सेट करता है।",
   fan_confirm_title: "{c} °C पर फ़ैन तेज़ करें?",
   fan_untested: "अभी PS4 पर आज़माया नहीं गया।",
+  fan_nexhen: "nexHEN भी फ़ैन सेट करता है (उसका Fan Target {c} °C है) और हर कुछ सेकंड में अपना मान वापस रख देता है, इसलिए दोनों सेटिंग एक-दूसरे को बदलती रहती हैं। सिर्फ़ एक इस्तेमाल करें: nexHEN के टूलबॉक्स में Fan Target 0 करें, या यहाँ PS4 की अपनी सेटिंग चुनें।",
   fan_unsupported: "यह हेल्पर फ़ैन नहीं बदल सकता। होम से नया हेल्पर भेजें।",
   // Processes and ports
   ports_checked: "जाँचे गए पोर्ट:",

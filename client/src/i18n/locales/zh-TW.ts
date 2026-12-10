@@ -76,6 +76,7 @@ const zhTW: Translations = {
   hw_temps_title: "溫度",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU 使用率",
   hw_graph_label: "最近 {minutes} 分鐘的 CPU 與 SoC 溫度",
   hw_graph_caption: "最近 {minutes} 分鐘，在此畫面開啟時每 5 秒讀取一次。",
   hw_temps_unsupported: "這個小幫手無法讀取溫度。請在首頁傳送最新的小幫手。",
@@ -2070,6 +2071,7 @@ const zhTW: Translations = {
   fan_reapply_hint: "PS4 斷電後會忘記這個設定，所以每次小幫手啟動時應用程式都會重新設定。",
   fan_confirm_title: "在 {c} °C 時加速風扇？",
   fan_untested: "尚未在 PS4 上試過。",
+  fan_nexhen: "nexHEN 也在控制風扇（它的 Fan Target 是 {c} °C），而且每隔幾秒就恢復自己的值，所以兩者會互相覆蓋。只用一個：在 nexHEN 工具箱中把 Fan Target 設為 0，或在這裡使用 PS4 自己的設定。",
   fan_unsupported: "這個小幫手無法變更風扇。請在首頁傳送最新的小幫手。",
   // Processes and ports
   ports_checked: "已檢查的連接埠：",

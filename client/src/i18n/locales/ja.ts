@@ -76,6 +76,7 @@ const ja: Translations = {
   hw_temps_title: "温度",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "CPU 使用率",
   hw_graph_label: "過去 {minutes} 分間の CPU と SoC の温度",
   hw_graph_caption: "過去 {minutes} 分間。この画面を開いている間、5 秒ごとに読み取ります。",
   hw_temps_unsupported: "このヘルパーは温度を読み取れません。ホームから最新のヘルパーを送ってください。",
@@ -2070,6 +2071,7 @@ const ja: Translations = {
   fan_reapply_hint: "PS4 は電源が切れるとこの設定を忘れるため、ヘルパーが起動するたびにアプリがもう一度設定します。",
   fan_confirm_title: "{c} °C でファンの回転を上げますか？",
   fan_untested: "まだ PS4 では試していません。",
+  fan_nexhen: "nexHEN もファンを設定していて（Fan Target は {c} °C）、数秒ごとに自分の値に戻すため、この設定と上書きし合います。どちらか一方だけにしてください。nexHEN のツールボックスで Fan Target を 0 にするか、ここで PS4 自身の設定を使います。",
   fan_unsupported: "このヘルパーはファンを変更できません。ホームから最新のヘルパーを送ってください。",
   // Processes and ports
   ports_checked: "確認したポート:",

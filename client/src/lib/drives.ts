@@ -1,6 +1,7 @@
 /**
- * The PS4's drives as Home and Hardware show them: internal storage, each USB drive and extended
- * storage, with how full each one is. Pure (lib/drives.test.ts).
+ * The PS4's drives as Home and Hardware show them, one row per mounted partition: internal
+ * storage, each USB drive and extended storage, with how full each one is. Pure
+ * (lib/drives.test.ts).
  */
 import { storageSummary, type Volume } from "../api/engine";
 
@@ -17,6 +18,10 @@ export interface DriveRow {
   usedPct: number;
   /** The name the person gave it. */
   name?: string;
+  /** The partition: its format as the PS4 names it ("exfatfs"), and its device ("da0s1"); ""
+   *  when not known. */
+  fs: string;
+  device: string;
 }
 
 /** Below this much free space on the internal drive, games and updates may not fit. */
@@ -41,6 +46,8 @@ export function driveRows(volumes: Volume[]): DriveRow[] {
     total: v.total,
     usedPct: usedPct(v),
     ...(v.driveName ? { name: v.driveName } : {}),
+    fs: v.fs,
+    device: (v.device ?? "").replace(/^\/dev\//, ""),
   });
   return [
     ...(internal ? [row(internal, "internal", 0)] : []),

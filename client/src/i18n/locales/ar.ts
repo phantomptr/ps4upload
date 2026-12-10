@@ -76,6 +76,7 @@ const ar: Translations = {
   hw_temps_title: "درجات الحرارة",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "استخدام المعالج",
   hw_graph_label: "درجة حرارة CPU وSoC خلال آخر {minutes} دقيقة",
   hw_graph_caption: "آخر {minutes} دقيقة، تُقرأ كل 5 ثوانٍ ما دامت هذه الشاشة مفتوحة.",
   hw_temps_unsupported: "لا يستطيع هذا المساعد قراءة درجات الحرارة. أرسل أحدث مساعد من الرئيسية.",
@@ -2070,6 +2071,7 @@ const ar: Translations = {
   fan_reapply_hint: "ينسى PS4 هذا الإعداد عند انقطاع الكهرباء، لذا يضبطه التطبيق مجددًا كلما بدأ المساعد.",
   fan_confirm_title: "تسريع المروحة عند {c} °C؟",
   fan_untested: "لم تُجرَّب على PS4 بعد.",
+  fan_nexhen: "يضبط nexHEN المروحة أيضًا (قيمة Fan Target فيه {c} °C) ويعيد قيمته كل بضع ثوانٍ، فيلغي كل منهما الآخر. استخدم واحدًا فقط: اجعل Fan Target في أدوات nexHEN صفرًا، أو استخدم إعداد PS4 نفسه هنا.",
   fan_unsupported: "لا يستطيع هذا المساعد تغيير المروحة. أرسل أحدث مساعد من الرئيسية.",
   // Processes and ports
   ports_checked: "المنافذ التي فُحصت:",

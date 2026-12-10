@@ -76,6 +76,7 @@ const ptBR: Translations = {
   hw_temps_title: "Temperaturas",
   hw_cpu: "CPU",
   hw_soc: "SoC",
+  hw_cpu_usage: "Uso da CPU",
   hw_graph_label: "Temperatura da CPU e do SoC nos últimos {minutes} minutos",
   hw_graph_caption: "Os últimos {minutes} minutos, lidos a cada 5 segundos enquanto esta tela está aberta.",
   hw_temps_unsupported: "Este assistente não consegue ler as temperaturas. Envie o assistente mais novo pelo Início.",
@@ -2070,6 +2071,7 @@ const ptBR: Translations = {
   fan_reapply_hint: "O PS4 esquece isso quando fica sem energia, então o app aplica de novo sempre que o assistente inicia.",
   fan_confirm_title: "Acelerar a ventoinha a {c} °C?",
   fan_untested: "Ainda não testado em um PS4.",
+  fan_nexhen: "O nexHEN também ajusta a ventoinha (o Fan Target dele é {c} °C) e repõe o valor a cada poucos segundos, então os dois ajustes se sobrescrevem. Use só um: coloque Fan Target em 0 nas ferramentas do nexHEN ou use aqui o ajuste do próprio PS4.",
   fan_unsupported: "Este assistente não consegue mudar a ventoinha. Envie o assistente mais novo pelo Início.",
   // Processes and ports
   ports_checked: "Portas verificadas:",
