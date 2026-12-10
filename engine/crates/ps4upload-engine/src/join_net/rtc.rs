@@ -3551,7 +3551,14 @@ mod home_tests {
     #[test]
     fn a_guest_names_only_addresses_a_device_can_have() {
         let ip = |s: &str| s.parse::<IpAddr>().unwrap();
-        for ok in ["203.0.113.9", "192.168.1.20", "10.0.0.7", "100.101.1.2", "2001:db8::7", "fd00::7"] {
+        for ok in [
+            "203.0.113.9",
+            "192.168.1.20",
+            "10.0.0.7",
+            "100.101.1.2",
+            "2001:db8::7",
+            "fd00::7",
+        ] {
             assert!(guest_address_ok(ip(ok), false), "{ok}");
         }
         for no in [
@@ -3574,7 +3581,9 @@ mod home_tests {
         assert!(guest_address_ok(ip("::1"), true));
         assert!(!guest_address_ok(ip("239.255.255.250"), true));
 
-        let line = |a: &str, n: usize| format!("a=candidate:{n} 1 udp 2113937151 {a} 5{n:04} typ host\r\n");
+        let line = |a: &str, n: usize| {
+            format!("a=candidate:{n} 1 udp 2113937151 {a} 5{n:04} typ host\r\n")
+        };
         let mut sdp = String::from("v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n");
         sdp += &line("192.168.1.20", 1);
         sdp += &line("127.0.0.1", 2);
@@ -3583,13 +3592,24 @@ mod home_tests {
         sdp += "a=mid:0\r\n";
         let (out, kept) = offer_without_refused_candidates(&sdp, false);
         assert_eq!(kept, 2, "{out}");
-        assert!(out.contains("192.168.1.20") && out.contains("abcd-1234.local"), "{out}");
-        assert!(!out.contains("127.0.0.1") && !out.contains("239.255"), "{out}");
-        assert!(out.starts_with("v=0\r\nm=application") && out.ends_with("a=mid:0\r\n"), "{out}");
+        assert!(
+            out.contains("192.168.1.20") && out.contains("abcd-1234.local"),
+            "{out}"
+        );
+        assert!(
+            !out.contains("127.0.0.1") && !out.contains("239.255"),
+            "{out}"
+        );
+        assert!(
+            out.starts_with("v=0\r\nm=application") && out.ends_with("a=mid:0\r\n"),
+            "{out}"
+        );
         // On loopback the loopback one stays.
         assert_eq!(offer_without_refused_candidates(&sdp, true).1, 3);
         // An offer naming hundreds of addresses keeps a device's worth.
-        let many: String = (0..300).map(|n| line(&format!("203.0.113.{}", n % 250 + 1), n)).collect();
+        let many: String = (0..300)
+            .map(|n| line(&format!("203.0.113.{}", n % 250 + 1), n))
+            .collect();
         let (out, kept) = offer_without_refused_candidates(&many, false);
         assert_eq!(kept, MAX_REMOTE_CANDIDATES);
         assert_eq!(out.lines().count(), MAX_REMOTE_CANDIDATES);

@@ -1510,7 +1510,10 @@ mod tests {
         let read = |r: Response| async move {
             let code = r.status().as_u16();
             let b = axum::body::to_bytes(r.into_body(), 1 << 16).await.unwrap();
-            (code, serde_json::from_slice::<Value>(&b).unwrap_or_default())
+            (
+                code,
+                serde_json::from_slice::<Value>(&b).unwrap_or_default(),
+            )
         };
 
         let old = session_with(&st.rp, "127.0.0.1");
@@ -1519,7 +1522,10 @@ mod tests {
         let t = Instant::now();
         let (code, v) = read(start(State(st.clone()), body()).await).await;
         assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
-        assert!(v["error"].as_str().unwrap().contains("already running"), "{v}");
+        assert!(
+            v["error"].as_str().unwrap().contains("already running"),
+            "{v}"
+        );
         assert!(t.elapsed() < Duration::from_secs(2));
 
         // Stopped and still ending: the start waits, then starts a new session.
