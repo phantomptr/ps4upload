@@ -456,9 +456,9 @@ export function TouchControls({
         {/* Sticks: lower and toward the middle, where the thumbs rest. */}
         <div style={at("bottom left", stickPos("left"))}>{stick("l")}</div>
         <div style={at("bottom right", stickPos("right"))}>{stick("r")}</div>
-        {/* Create and Options: small pills in the bottom corners. */}
-        <div style={at("bottom left", { bottom: B, left: L })}>{pill("Create", PadButton.SHARE)}</div>
-        <div style={at("bottom right", { bottom: B, right: R })}>{pill("Options", PadButton.OPTIONS)}</div>
+        {/* SHARE and OPTIONS (a DualShock 4's names): small pills in the bottom corners. */}
+        <div style={at("bottom left", { bottom: B, left: L })}>{pill("SHARE", PadButton.SHARE)}</div>
+        <div style={at("bottom right", { bottom: B, right: R })}>{pill("OPTIONS", PadButton.OPTIONS)}</div>
         {/* PS: bottom middle, above the menu button when there is one. */}
         <div style={at("bottom center", {
             // With the sticks on the bottom row, PS sits above them, between the D-pad and the face
