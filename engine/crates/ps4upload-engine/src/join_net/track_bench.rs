@@ -757,9 +757,9 @@ pub(crate) async fn run(shape: Shape, link: Link, secs: f64, guests: usize) -> V
 /// (each had waited over 400 ms) on a link with nothing wrong.
 ///
 /// Real time on a shared machine: a run that was starved of the processor is tried again, and
-/// only three in a row fail (the old driver failed every one, within its first second). The
-/// guest here decrypts as slowly as an unoptimized build does, so nine pictures in ten in its
-/// hands by the end is all that is asked of it.
+/// only three that had the processor fail (the old driver failed every one, within its first
+/// second). The guest here decrypts as slowly as an unoptimized build does, so nine pictures in
+/// ten in its hands by the end is all that is asked of it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_15_mbit_track_on_loopback_drops_no_picture() {
     // A CI runner (two shared cores, an unoptimized build) cannot encrypt and decrypt 1,800
@@ -769,18 +769,70 @@ async fn a_15_mbit_track_on_loopback_drops_no_picture() {
     if std::env::var_os("CI").is_some() {
         return;
     }
-    let mut runs = Vec::new();
-    for _ in 0..3 {
+    // On a developer's machine too, the rest of the suite runs beside it. Whether a run had the
+    // processor is measured ([`Lag`]) instead of guessed: one that did not says nothing about
+    // the driver and is run again, and three that did and still dropped pictures fail.
+    let (mut fair, mut starved) = (Vec::new(), Vec::new());
+    for _ in 0..10 {
+        let lag = Lag::start();
         let r = run(Shape::steady(15_000), Link::WIRE, 3.0, 1)
             .await
             .remove(0);
+        let late = lag.worst();
         let sent = r.fed >= 170 && r.written == r.fed;
         if sent && r.dropped == 0 && r.jumps == 0 && r.lost == 0 && r.got * 10 >= r.fed * 9 {
             return;
         }
-        runs.push(r);
+        if late > STARVED {
+            starved.push(late);
+            continue;
+        }
+        fair.push(r);
+        if fair.len() == 3 {
+            panic!("pictures were dropped in three runs out of three: {fair:#?}");
+        }
     }
-    panic!("pictures were dropped in three runs out of three: {runs:#?}");
+    eprintln!(
+        "track_bench: no verdict: {} of 10 runs did not have the processor (a thread asking \
+         for 5 ms was woken up to {:?} late); {} that had it dropped pictures",
+        starved.len(),
+        starved.iter().max().copied().unwrap_or_default(),
+        fair.len()
+    );
+}
+
+/// A thread woken this much later than it asked: the machine is busy with something else, and a
+/// real-time run beside it measures that, not the driver.
+const STARVED: Duration = Duration::from_millis(25);
+
+/// How late this machine wakes a thread of its own that sleeps 5 ms at a time: the worst while it
+/// lived. A plain thread, so that nothing the runtime or the driver does shows in it.
+struct Lag {
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    thread: std::thread::JoinHandle<Duration>,
+}
+
+impl Lag {
+    fn start() -> Lag {
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let s = stop.clone();
+        let thread = std::thread::spawn(move || {
+            let step = Duration::from_millis(5);
+            let mut worst = Duration::ZERO;
+            while !s.load(Ordering::Relaxed) {
+                let t = Instant::now();
+                std::thread::sleep(step);
+                worst = worst.max(t.elapsed().saturating_sub(step));
+            }
+            worst
+        });
+        Lag { stop, thread }
+    }
+
+    fn worst(self) -> Duration {
+        self.stop.store(true, Ordering::Relaxed);
+        self.thread.join().unwrap_or(Duration::MAX)
+    }
 }
 
 /// The table: `cargo test -p ps5upload-engine --release track_bench -- --ignored --nocapture`.
