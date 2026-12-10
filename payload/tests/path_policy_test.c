@@ -37,6 +37,40 @@ int main(void) {
     CHECK(!path_may_read("/data/ps4upload/ava/identity", 1));
     CHECK(!path_may_write("/data/ps4upload/ava/peers"));
 
+    /* the PlayStation Network sign-in backup (account ids, the sign-in files) and PS4Upload Play's
+     * folder (its room key): never read, listed, written, renamed or uploaded into either */
+    {
+        static const char *const keys[] = {
+            "/data/ps4upload/np-backup",          "/data/ps4upload/np-backup/0x10000001.txt",
+            "/user/data/ps4upload/np-backup",     "/user/data/ps4upload/np-backup/0x10000001.txt.restored",
+            "/data/ps4upload-play",               "/data/ps4upload-play/room.txt",
+            "/user/data/ps4upload-play/app_id",   "/data/ps4upload-play/resume.txt",
+        };
+        size_t i;
+        for (i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+            CHECK(path_in_protected(keys[i]));
+            CHECK(!path_may_read(keys[i], 0));
+            CHECK(!path_may_read(keys[i], 1));
+            CHECK(!path_may_write(keys[i]));
+            CHECK(path_tree_op_refused(keys[i]));
+        }
+    }
+    /* a delete takes those two only as a whole; the trust store never */
+    CHECK(path_whole_delete_ok("/data/ps4upload/np-backup"));
+    CHECK(path_whole_delete_ok("/user/data/ps4upload-play"));
+    CHECK(!path_whole_delete_ok("/data/ps4upload/np-backup/0x10000001.txt"));
+    CHECK(!path_whole_delete_ok("/data/ps4upload-play/room.txt"));
+    CHECK(!path_whole_delete_ok("/data/ps4upload/ava"));
+    CHECK(!path_whole_delete_ok("/data/ps4upload"));
+    CHECK(!path_whole_delete_ok("/data/games"));
+    CHECK(!path_whole_delete_ok(NULL));
+    /* names beside them stay as they were */
+    CHECK(!path_in_protected("/data/ps4upload/np-backup2"));
+    CHECK(!path_in_protected("/data/ps4upload-player"));
+    CHECK(path_may_write("/data/ps4upload/avatar-stage/0x10000001/avatar.png"));
+    CHECK(path_may_read("/data/ps4upload/stderr.log", 0));
+    CHECK(path_may_write("/data/ps4upload/speedtest/ps4upload-speedtest.bin"));
+
     /* writes: inside a writable root, never the root itself */
     CHECK(path_may_write("/data/games/a.pkg"));
     CHECK(path_may_write("/user/data/x"));
@@ -115,6 +149,14 @@ int main(void) {
         CHECK(path_tree_op_refused(p));
         snprintf(p, sizeof p, "%s/sub", root);
         CHECK(!path_tree_op_refused(p));
+        /* a link that leads into a key folder: not read through, not written through */
+        snprintf(p, sizeof p, "%s/keys", root);
+        CHECK(symlink("/data/ps4upload/np-backup", p) == 0);
+        snprintf(p, sizeof p, "%s/keys/0x10000001.txt", root);
+        CHECK(!path_may_write(p));
+        CHECK(path_tree_op_refused(p));
+        snprintf(p, sizeof p, "%s/keys", root);
+        CHECK(!path_whole_delete_ok(p));
 
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
         if (system(cmd) != 0) fprintf(stderr, "cleanup failed: %s\n", root);

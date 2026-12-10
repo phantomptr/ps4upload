@@ -13,6 +13,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Whether title `title_id` (CUSA12345) runs now: 1 yes, 0 no, -1 when the process table cannot
+ * be read. */
+int proc_title_running(const char *title_id);
 int proc_list_rpc(uint8_t *out, size_t cap, size_t *out_len);
 int proc_kill_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int net_ports_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);

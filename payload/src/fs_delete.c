@@ -1,7 +1,8 @@
 /* job.run DELETE: see fs_delete.h.
  *
- * Refused: anything path_may_write refuses (outside the writable roots, a root itself, the trust
- * store), any folder holding the trust store, and a mount point (a drive's own folder). The walk
+ * Refused: anything path_may_write refuses (outside the writable roots, a root itself, the key
+ * folders), any folder holding one, and a mount point (a drive's own folder). The sign-in backup
+ * and PS4Upload Play's folder go only as a whole (path_whole_delete_ok). The walk
  * never follows a link and never enters another device. A partial failure names its first path. */
 #include "fs_delete.h"
 
@@ -142,7 +143,8 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     }
     len = strlen(d->path);
     while (len > 1 && d->path[len - 1] == '/') d->path[--len] = 0;
-    if (!path_may_write(d->path) || path_tree_op_refused(d->path) || path_in_saves(d->path)) {
+    if (!path_whole_delete_ok(d->path) &&
+        (!path_may_write(d->path) || path_tree_op_refused(d->path) || path_in_saves(d->path))) {
         ava1_op_message(c, "fs_delete_path_not_allowed");
         rc = AVA1_ERR_PATH;
         goto out;

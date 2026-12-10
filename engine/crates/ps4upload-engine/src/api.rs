@@ -161,8 +161,27 @@ pub async fn fs_rename(State(st): State<AppState>, Json(b): Json<RenameBody>) ->
     }
 }
 
-/// `POST /api/ps4/fs/delete {addr, path}`: a job on the PS4 (`job.run` DELETE).
-pub async fn fs_delete(State(st): State<AppState>, Json(b): Json<PathBody>) -> Response {
+/// `POST /api/ps4/fs/delete {addr, path}`: a job on the PS4 (`job.run` DELETE). Never a key
+/// folder (the pairing keys, the sign-in backup, PS4Upload Play's folder): the two the helper
+/// deletes as a whole go only through "Remove PS4Upload from this PS4" and PS4Upload Play's
+/// uninstall.
+pub async fn fs_delete(st: State<AppState>, Json(b): Json<PathBody>) -> Response {
+    if b.path
+        .as_deref()
+        .is_some_and(|p| crate::path_policy::in_protected(p.trim().trim_end_matches('/')))
+    {
+        return api_err(
+            StatusCode::FORBIDDEN,
+            "not_allowed",
+            "the helper does not change that path (its own keys, the sign-in backup or PS4Upload \
+             Play's folder)",
+        );
+    }
+    fs_delete_job(st, Json(b)).await
+}
+
+/// [`fs_delete`] without the key-folder refusal, for the engine's own deletes.
+pub(crate) async fn fs_delete_job(State(st): State<AppState>, Json(b): Json<PathBody>) -> Response {
     let (c, addr) = match client_and_addr(&st, b.addr) {
         Ok(v) => v,
         Err(r) => return *r,
@@ -673,6 +692,11 @@ pub(crate) async fn text_call_value(
             "bad_request",
             "the helper did not take that request",
         ),
+        "game_running" => api_err(
+            StatusCode::CONFLICT,
+            "game_running",
+            "that game is running on the PS4: close it first",
+        ),
         "not_installed" => api_err(
             StatusCode::NOT_FOUND,
             "not_found",
@@ -1059,7 +1083,8 @@ pub struct UninstallBody {
 }
 
 /// `POST /api/ps4/uninstall {addr, title_id, what?}` → `{ok:true, title_id}`; 409 `refused`
-/// with the PS4's code; not installed: 404 `not_found`.
+/// with the PS4's code; not installed: 404 `not_found`; while that game runs: 409
+/// `game_running` (close it first).
 pub async fn uninstall(State(st): State<AppState>, Json(b): Json<UninstallBody>) -> Response {
     let tid = b.title_id.unwrap_or_default();
     if !crate::games::title_id_ok(&tid) {

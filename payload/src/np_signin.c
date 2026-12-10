@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "apps.h"
+#include "config.h"
 
 typedef struct {
     uint32_t base; /* slot 1's key; slot n adds (n - 1) * 0x10000 */
@@ -587,7 +588,7 @@ static const np_env_t *console_env(void) {
     env.foreground = apps_foreground_user;
     env.sys_home = "/system_data/priv/home";
     env.user_home = "/user/home";
-    env.backup_dir = "/data/ps4upload/np-backup";
+    env.backup_dir = PS4UPLOAD_NP_BACKUP_DIR;
     return &env;
 }
 

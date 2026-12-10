@@ -1168,6 +1168,108 @@ async fn files_on_the_ps4() {
     assert_eq!(code, 400);
 }
 
+/// The sign-in backup (account ids, the sign-in files) and PS4Upload Play's folder (its room key)
+/// are not read, listed, written or deleted through the file routes; "Remove PS4Upload from this
+/// PS4" still takes the backup when asked to.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_file_routes_stay_out_of_the_key_folders() {
+    let node = TestNode::start().await;
+    node.put("/data/ps4upload/np-backup/0x10000001.txt", data(64));
+    node.put("/data/ps4upload-play/room.txt", data(32));
+    let a = start(state(Some(node.client.clone()))).await;
+    for path in [
+        "/data/ps4upload/np-backup/0x10000001.txt",
+        "/data/ps4upload-play/room.txt",
+    ] {
+        let (code, _, bytes) = raw(
+            a,
+            "GET",
+            &format!("/api/ps4/fs/download?addr=127.0.0.1&path={path}"),
+            b"",
+        )
+        .await;
+        assert_eq!(code, 403, "{path}");
+        assert!(!bytes.windows(8).any(|w| w == &data(64)[..8]), "{path}");
+    }
+    for path in [
+        "/data/ps4upload/np-backup",
+        "/data/ps4upload/np-backup/",
+        "/data/ps4upload/np-backup/0x10000001.txt",
+        "/data/ps4upload-play",
+        "/data/ps4upload-play/room.txt",
+    ] {
+        let (code, v) = req(
+            a,
+            "POST",
+            "/api/ps4/fs/delete",
+            &body(json!({"addr": "127.0.0.1", "path": path})),
+        )
+        .await;
+        assert_eq!(
+            (code, v["reason"].as_str()),
+            (403, Some("not_allowed")),
+            "{path}: {v}"
+        );
+    }
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/fs/rename",
+        &body(json!({"addr": "127.0.0.1", "from": "/data/ps4upload/np-backup", "to": "/data/k"})),
+    )
+    .await;
+    assert_eq!(code, 403, "{v}");
+    assert!(node
+        .local_path("/data/ps4upload/np-backup/0x10000001.txt")
+        .exists());
+    assert!(node.local_path("/data/ps4upload-play/room.txt").exists());
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/remove-helper",
+        &body(json!({"addr": "127.0.0.1", "keep_np_backup": false})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(
+        v["removed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p == "/data/ps4upload/np-backup"),
+        "{v}"
+    );
+    assert!(!node.local_path("/data/ps4upload/np-backup").exists());
+}
+
+/// The helper refuses to uninstall the game that runs; the API says so in its own reason.
+#[tokio::test(flavor = "multi_thread")]
+async fn uninstall_of_the_running_game_is_refused_with_its_reason() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/uninstall",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00009"})),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("game_running")),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/uninstall",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001"})),
+    )
+    .await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_console_job_can_be_cancelled() {
     let node = TestNode::start().await;

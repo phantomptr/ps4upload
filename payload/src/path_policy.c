@@ -9,8 +9,22 @@
 
 #include "config.h"
 
-/* The store as written and as the kernel spells it (/data is /user/data on a PS4). */
-static const char *const STORE[] = { PS4UPLOAD_AVA1_DIR, "/user" PS4UPLOAD_AVA1_DIR };
+/* The folders no path-taking method reads, lists or changes, each as written and as the kernel
+ * spells it (/data is /user/data on a PS4): the trust store (identity and paired devices), the
+ * PlayStation Network sign-in backup (np_signin.c: account ids and the sign-in files as they
+ * were), and PS4Upload Play's own folder (its room key, device id, friends and resume token).
+ * The helper's own code opens these itself; it never asks here. */
+static const char *const STORE[] = {
+    PS4UPLOAD_AVA1_DIR, ("/user" PS4UPLOAD_AVA1_DIR),
+    PS4UPLOAD_NP_BACKUP_DIR, ("/user" PS4UPLOAD_NP_BACKUP_DIR),
+    PS4UPLOAD_PLAY_DIR, ("/user" PS4UPLOAD_PLAY_DIR),
+};
+/* Of those, the ones a delete may take as a whole (never a name inside): "Remove PS4Upload from
+ * this PS4" and PS4Upload Play's uninstall. The trust store is not one of them. */
+static const char *const WHOLE[] = {
+    PS4UPLOAD_NP_BACKUP_DIR, ("/user" PS4UPLOAD_NP_BACKUP_DIR),
+    PS4UPLOAD_PLAY_DIR, ("/user" PS4UPLOAD_PLAY_DIR),
+};
 
 static const char *const WRITE_ROOTS[] = {
     "/data", "/user/data",
@@ -138,6 +152,19 @@ static int tree_refused_raw(const char *p) {
     for (i = 0; i < COUNT(STORE); i++)
         if (strncmp(STORE[i], p, n) == 0 && STORE[i][n] == '/') return 1;
     return 0;
+}
+
+static int is_whole(const char *p) {
+    size_t i;
+    for (i = 0; i < COUNT(WHOLE); i++)
+        if (strcmp(p, WHOLE[i]) == 0) return 1;
+    return 0;
+}
+
+int path_whole_delete_ok(const char *p) {
+    char real[PATH_MAX];
+    /* by its own name, and really that folder (not a link put in its place) */
+    return p && is_whole(p) && canonical_of(p, real, sizeof real) == 0 && is_whole(real);
 }
 
 int path_tree_op_refused(const char *p) {

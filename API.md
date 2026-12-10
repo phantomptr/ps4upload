@@ -169,6 +169,13 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 
 | `POST /api/ps4/usb/eject` `{"addr","mount_point":"/mnt/usb0"}` | `{"ok":true}`: unmounts a USB drive (`/mnt/usb0` to `/mnt/usb7` only, never forced) so it can be pulled out; the PS4 says so on its screen. Something still uses it: 409 `busy`; not connected: 404 `not_found` |
 
+The helper keeps three folders out of every route here (403 `not_allowed`): its pairing keys (`/data/ps4upload/ava`), the PlayStation Network
+sign-in backup (`/data/ps4upload/np-backup`: account ids and the sign-in files) and PS4Upload Play's
+folder (`/data/ps4upload-play`: its room key). Nothing inside them is read, listed, written,
+renamed, copied, unpacked into or deleted. The last two go only as a whole, through
+`POST /api/ps4/remove-helper` (`keep_np_backup: false`) and `POST /api/play/app/remove`
+(`delete_data`). Not tried on a PS4 yet.
+
 Copy, move, permissions, writing and ejecting are not tried on a PS4 yet.
 
 ## Search on the PS4
@@ -725,7 +732,7 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
 | `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
 | `GET /api/ps4/install/history?addr=&limit=50` | `{"addr","runs":[{"id","addr","source","src","state","phase","phases":[{"name","state","started_at_ms","ended_at_ms"?,"message"?}],"content_id","title_id","kind","size","patch","task","url"?,"reach"?,"verified"?,"reason"?,"error"?,"ps4_code"?,"started_at_ms","finished_at_ms"?}]}`: this PS4's installs, running ones first, then the ended ones kept, newest first |
-| `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
+| `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found`; that game is running: 409 `game_running` (close it first) |
 | `POST /api/ps4/install/cancel` `{"addr","task"}` | `{"ok":true,"task","unregistered":bool}`: stops an install the PS4 accepted and takes it off its download list (`unregistered` false: stopped but maybe still listed). The helper knows only the installs it started since it last started: 404 `not_found`; a PS4 without the call: 501 `unsupported`; the PS4 says no: 409 `refused`. The calls (`sceBgftServiceDownloadStopTask`, then `sceBgftServiceIntDownloadUnregisterTask`, each taking the 32-bit task id) are as the OpenOrbis toolchain's `include/orbis/Bgft.h` declares them and PS4 package installers call them. Not tried on a PS4 yet |
 
 **Install from a link**: `install/stream` (and `install/preflight`, `library/package`) also
