@@ -3812,6 +3812,44 @@ async fn changes_are_kept_in_the_audit_log() {
     assert_eq!(mine[0]["via"], "app");
 }
 
+/// The owner's switches are mounted beside the API (an agent's tools cannot reach them): a change
+/// of one is in the audit log all the same. Reading one is not.
+#[tokio::test]
+async fn the_owners_switches_are_kept_in_the_audit_log_too() {
+    let a = start(state(None)).await;
+    let switches = [
+        ("/api/settings/experimental", &br#"{"launch_games":false}"#[..]),
+        ("/api/mcp/access", &br#"{"read_only":false}"#[..]),
+        ("/api/settings/minion", &br#"{"enabled":false}"#[..]),
+    ];
+    let seen = |v: &serde_json::Value, path: &str| {
+        v["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["path"] == path && e["method"] == "PUT")
+            .count()
+    };
+    let (_, before) = req(a, "GET", "/api/audit?limit=2000", b"").await;
+    for (path, body) in switches {
+        let (code, v) = req(a, "PUT", path, body).await;
+        assert_eq!(code, 200, "{path}: {v}");
+        let (code, _) = req(a, "GET", path, b"").await;
+        assert_eq!(code, 200, "{path}");
+    }
+    let (_, after) = req(a, "GET", "/api/audit?limit=2000", b"").await;
+    for (path, _) in switches {
+        assert_eq!(seen(&after, path), seen(&before, path) + 1, "{path}");
+        let last = after["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["path"] == path)
+            .unwrap();
+        assert_eq!((&last["status"], &last["via"]), (&200.into(), &"app".into()));
+    }
+}
+
 /// While friends play through Play Together, the routes that would end their play on a PS4
 /// (stopping Remote Play, closing the room) ask first, through the real router; a confirm lets
 /// them through, another console and an empty room are never asked.

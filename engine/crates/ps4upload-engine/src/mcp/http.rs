@@ -50,7 +50,14 @@ pub(crate) fn router(state: McpState) -> Router {
     Router::new()
         .route("/mcp", post(post_mcp).get(get_mcp).delete(delete_mcp))
         .route_layer(middleware::from_fn(origin_guard))
-        .route("/api/mcp/access", get(access::get).put(access::put))
+        // Mounted beside the API, so outside its audit log: whether agents can change things
+        // goes in it too (the `/mcp` calls themselves are there as the routes their tools call).
+        .route(
+            "/api/mcp/access",
+            get(access::get)
+                .put(access::put)
+                .layer(middleware::from_fn(crate::audit::record)),
+        )
         .with_state(state)
 }
 

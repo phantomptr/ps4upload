@@ -457,6 +457,9 @@ pub fn router(m: Arc<Minion>) -> Router {
             axum::routing::get(get_settings).put(put_settings),
         )
         .route("/api/minion/activity", axum::routing::get(get_activity))
+        // Mounted beside the API, so outside its audit log: turning Minion on, and for which
+        // device, goes in it too.
+        .layer(axum::middleware::from_fn(crate::audit::record))
         .with_state(m)
 }
 

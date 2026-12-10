@@ -136,6 +136,8 @@ pub fn router(exp: Arc<Experimental>) -> axum::Router {
             "/api/settings/experimental",
             axum::routing::get(get).put(put),
         )
+        // Mounted beside the API, so outside its audit log: the owner's switch goes in it too.
+        .layer(axum::middleware::from_fn(crate::audit::record))
         .with_state(exp)
 }
 
