@@ -211,7 +211,7 @@ pub(crate) fn parse_range(h: Option<&str>, size: u64) -> Result<Option<(u64, u64
         if n == 0 {
             return Err(());
         }
-        (size.saturating_sub(n), size - 1)
+        (size.saturating_sub(n), size.saturating_sub(1))
     } else {
         let s: u64 = a.parse().map_err(|_| ())?;
         let e = if b.is_empty() {
@@ -317,7 +317,9 @@ async fn serve(
         if left == 0 {
             return None;
         }
-        let mut buf = vec![0u8; CHUNK.min(left as usize)];
+        // More left than a usize holds (over 4 GiB on a 32-bit phone) is a whole piece, never
+        // its low 32 bits: those being zero ended the answer early.
+        let mut buf = vec![0u8; CHUNK.min(usize::try_from(left).unwrap_or(usize::MAX))];
         match f.read(&mut buf).await {
             Ok(0) => None,
             Ok(n) => {
@@ -744,6 +746,8 @@ mod tests {
         assert_eq!(parse_range(Some("bytes=100-"), 100), Err(()));
         assert_eq!(parse_range(Some("bytes=9-3"), 100), Err(()));
         assert_eq!(parse_range(Some("bytes=0-1,5-6"), 100), Ok(None));
+        // An empty file has no last bytes (this once took one from zero).
+        assert_eq!(parse_range(Some("bytes=-5"), 0), Err(()));
     }
 
     #[tokio::test]
