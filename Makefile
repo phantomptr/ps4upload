@@ -172,7 +172,7 @@ release-check:
 	scripts/release/release-check.sh $(if $(FULL),--full,)
 
 test-scripts:
-	node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs
+	node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
 
 # Each test this branch added or changed, 20 runs (scripts/stress-new-tests.mjs; ci's
 # stress-new-tests job). STRESS_ARGS="--files payload/tests/x.c --runs 5" and the like.
