@@ -165,6 +165,8 @@ pub type Probe = Arc<dyn Fn(String) -> BoxFuture<'static, bool> + Send + Sync>;
 pub struct AutoBackup {
     file: Option<PathBuf>,
     stored: Mutex<Stored>,
+    /// Held while the file is written, so an older state never lands after a newer one.
+    saving: Mutex<()>,
     /// PS4s with a pass running now.
     running: Mutex<HashSet<String>>,
     /// Whether each PS4 answered at the last look (for "when it comes back").
@@ -199,6 +201,7 @@ impl AutoBackup {
         AutoBackup {
             file,
             stored: Mutex::new(stored),
+            saving: Mutex::default(),
             running: Mutex::default(),
             seen: Mutex::default(),
             started: AtomicBool::new(false),
@@ -234,10 +237,19 @@ impl AutoBackup {
 
     fn save(&self) {
         let Some(f) = &self.file else { return };
+        let _saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         let bytes = serde_json::to_vec(&*self.lock()).unwrap_or_default();
         if let Err(e) = crate::settings_store::write(f, &crate::settings_store::SAVES_AUTO, &bytes)
         {
             ps4upload_core::clog!(Warn, "saves", "cannot save {}: {e}", f.display());
+        }
+    }
+
+    /// Takes the settings of a restored file. What was backed up stays what this engine knows.
+    pub fn restored(&self, file: &[u8]) {
+        if let Ok(s) = serde_json::from_slice::<Stored>(file) {
+            self.lock().settings = s.settings;
+            self.save();
         }
     }
 
