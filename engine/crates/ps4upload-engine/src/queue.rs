@@ -886,8 +886,53 @@ impl Queue {
         }
     }
 
+    /// Whether an install's package is there to install now, and the PS4 can get it.
+    async fn can_install(&self, item: &Item) -> Result<(), End> {
+        let text = |k: &str| item.request.get(k).and_then(Value::as_str);
+        let addr = crate::mcp::encode_component(&item.addr);
+        let Some(src) = text("src") else {
+            let path = crate::mcp::encode_component(text("path").unwrap_or_default());
+            let route = format!("/api/ps4/fs/stat?addr={addr}&path={path}");
+            return match self.call(Method::GET, &route, None).await {
+                (s, _) if s.is_success() => Ok(()),
+                (s, reply) => Err(End::refused(s, &reply)),
+            };
+        };
+        if let Err(r) = crate::pkg_host::check_source(src).await {
+            let status = r.status();
+            let bytes = to_bytes(r.into_body(), MAX_REPLY_BYTES)
+                .await
+                .unwrap_or_default();
+            let reply = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+            return Err(End::refused(status, &reply));
+        }
+        // The PS4 fetches a link itself; anything else comes from this computer.
+        if crate::link::is_link(src) {
+            return Ok(());
+        }
+        let route = format!("/api/ps4/install/reach?addr={addr}");
+        match self.call(Method::GET, &route, None).await {
+            (s, reply) if !s.is_success() => Err(End::refused(s, &reply)),
+            (_, reply) if reply["ok"] == json!(false) => Err(End::failed(
+                reply["error"]
+                    .as_str()
+                    .unwrap_or("the PS4 cannot reach this computer"),
+                "console_cannot_reach",
+            )),
+            _ => Ok(()),
+        }
+    }
+
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {
         if let Some(title) = item.uninstall_first.clone() {
+            // What cannot be installed is no reason to lose the game that is there.
+            if let Err(mut end) = self.can_install(item).await {
+                end.error = Some(format!(
+                    "Nothing was uninstalled: {}",
+                    end.error.unwrap_or_default()
+                ));
+                return end;
+            }
             self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
             let body = json!({ "addr": item.addr, "title_id": title, "what": "game" });
             let (status, reply) = self

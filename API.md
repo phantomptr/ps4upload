@@ -1143,7 +1143,9 @@ PS4's helper does not answer (`waiting_for`); it never sends the helper or wakes
 running when the engine stopped comes back `interrupted`: resume an upload and it goes on from
 what the PS4 holds; for an install, look at the PS4 first. Nothing is retried by itself. An install
 of a package the PS4 already has ends `failed` with `code` `already_installed` and its `title_id`;
-`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again.
+`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again;
+when the package cannot be installed now (it is gone, or the PS4 cannot reach this computer),
+nothing is uninstalled and the item fails with that reason.
 Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`.

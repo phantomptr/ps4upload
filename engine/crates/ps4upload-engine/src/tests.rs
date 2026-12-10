@@ -2504,6 +2504,10 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
     Router::new()
         .route("/api/ps4/install/stream", post(start))
         .route("/api/ps4/install/status", get(status))
+        .route(
+            "/api/ps4/install/reach",
+            get(|| async { Json(json!({"ok": true})) }),
+        )
         .route("/api/ps4/uninstall", post(uninstall))
 }
 
@@ -2519,7 +2523,9 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let (code, v) = req(a, "POST", "/api/queue", &add("/pc/new.pkg")).await;
     assert_eq!(code, 201, "{v}");
     let new_id = v["id"].as_str().unwrap().to_string();
-    let (_, v) = req(a, "POST", "/api/queue", &add("/pc/old.pkg")).await;
+    let dir = crate::library::fixture::temp_dir("reinstall");
+    let pkg = crate::library::fixture::write(&dir, "old.pkg", &Default::default());
+    let (_, v) = req(a, "POST", "/api/queue", &add(pkg.to_str().unwrap())).await;
     let old_id = v["id"].as_str().unwrap().to_string();
 
     let v = queue_wait(a, &new_id, |v| v["status"] == "done").await;
@@ -2541,7 +2547,9 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     )
     .await;
     assert_eq!((code, v["reason"].as_str()), (409, Some("busy")));
-    // Uninstall and install again.
+    // Uninstall and install again: not while the package is not there to install.
+    let away = dir.join("away");
+    std::fs::rename(&pkg, &away).unwrap();
     let (code, v) = req(
         a,
         "POST",
@@ -2550,11 +2558,22 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     )
     .await;
     assert_eq!(code, 200, "{v}");
+    let v = queue_wait(a, &old_id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "not_a_package", "{v}");
+    assert!(v["error"]
+        .as_str()
+        .unwrap()
+        .contains("Nothing was uninstalled"));
+    assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    std::fs::rename(&away, &pkg).unwrap();
+    let (code, v) = req(a, "POST", &format!("/api/queue/{old_id}/resume"), b"").await;
+    assert_eq!(code, 200, "{v}");
     let v = queue_wait(a, &old_id, |v| v["status"] == "done").await;
     assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 1);
     assert!(v["uninstall_first"].is_null(), "{v}");
     let (code, _) = req(a, "POST", &format!("/api/queue/{new_id}/remove"), b"").await;
     assert_eq!(code, 200);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
