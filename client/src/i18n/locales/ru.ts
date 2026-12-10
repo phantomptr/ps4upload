@@ -1067,6 +1067,7 @@ const ru: Translations = {
   bug_included_title: "Что входит в отчёт",
   bug_part_app_log: "Журнал приложения",
   bug_part_engine_log: "Журнал движка",
+  bug_part_crashes: "Отчёты о сбоях",
   bug_part_ps4_logs: "Журналы помощника PS4",
   bug_part_ps4_status: "Состояние и прошивка PS4",
   bug_part_sources: "Сетевые источники (только серверы)",

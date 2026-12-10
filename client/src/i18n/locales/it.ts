@@ -1067,6 +1067,7 @@ const it: Translations = {
   bug_included_title: "Cosa c'è nella segnalazione",
   bug_part_app_log: "Registro dell'app",
   bug_part_engine_log: "Registro del motore",
+  bug_part_crashes: "Rapporti sugli arresti anomali",
   bug_part_ps4_logs: "Registri dell'assistente della PS4",
   bug_part_ps4_status: "Stato e firmware della PS4",
   bug_part_sources: "Sorgenti di rete (solo i server)",

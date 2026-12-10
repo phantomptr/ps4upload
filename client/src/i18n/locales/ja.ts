@@ -1067,6 +1067,7 @@ const ja: Translations = {
   bug_included_title: "報告に含まれるもの",
   bug_part_app_log: "アプリのログ",
   bug_part_engine_log: "エンジンのログ",
+  bug_part_crashes: "クラッシュレポート",
   bug_part_ps4_logs: "PS4 ヘルパーのログ",
   bug_part_ps4_status: "PS4 の状態とファームウェア",
   bug_part_sources: "ネットワークソース（サーバーのみ）",

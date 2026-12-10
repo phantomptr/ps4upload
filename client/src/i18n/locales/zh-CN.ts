@@ -1067,6 +1067,7 @@ const zhCN: Translations = {
   bug_included_title: "报告包含的内容",
   bug_part_app_log: "应用日志",
   bug_part_engine_log: "引擎日志",
+  bug_part_crashes: "崩溃报告",
   bug_part_ps4_logs: "PS4 助手日志",
   bug_part_ps4_status: "PS4 状态和固件",
   bug_part_sources: "网络来源（仅服务器）",

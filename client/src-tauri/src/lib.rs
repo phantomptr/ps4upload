@@ -26,6 +26,9 @@ mod bg_activity;
 // Adding the engine to the coding agents on this computer (desktop only).
 #[cfg(desktop)]
 mod agent_mcp;
+// What the app leaves behind when it dies, and the message when it cannot start.
+#[cfg_attr(mobile, allow(dead_code))]
+mod crash_hook;
 #[cfg(desktop)]
 mod engine;
 #[cfg(mobile)]
@@ -41,6 +44,12 @@ mod picked_files;
 mod quit_signals;
 mod self_install;
 mod shell_error;
+// The engine's own file: where its data folder is, for the crash reports that go beside it. (The
+// app on a computer does not link the engine.)
+#[cfg(desktop)]
+#[path = "../../../engine/crates/ps4upload-core/src/state_dir.rs"]
+#[allow(dead_code)]
+mod state_dir;
 #[cfg(test)]
 mod test_tmp;
 mod update_android;
@@ -95,6 +104,7 @@ macro_rules! commands {
             $($own,)*
             open_links::open_links_take,
             opened_files::opened_files_take,
+            engine_probe::engine_start_error,
             picked_files::picked_stage,
             picked_files::picked_cancel,
             picked_files::picked_release,
@@ -169,6 +179,7 @@ fn center_main(app: &tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    crash_hook::install();
     // A white window on several Linux graphics stacks: WebKitGTK's DMABUF renderer. The zip's
     // PS4Upload.sh turns it off; this covers the AppImage, .deb and .rpm started without it. A
     // value set by hand wins. Before anything else starts a thread or the web view.
@@ -235,7 +246,7 @@ pub fn run() {
         bg_activity::bg_work_hold,
         bg_activity::bg_strings
     ]);
-    let app = builder
+    let built = builder
         .on_window_event(|_window, _event| {
             #[cfg(desktop)]
             tray::on_window_event(_window, _event);
@@ -243,6 +254,13 @@ pub fn run() {
             window_state::on_window_event(_window, _event);
         })
         .setup(|_app| {
+            // Tauri turns an error from setup into a panic with no explanation, and the app is
+            // nothing without this window: end here and say why.
+            #[cfg(desktop)]
+            if let Err(e) = build_main(_app.handle()) {
+                crash_hook::fatal(crash_hook::Stage::Window, &e.to_string());
+            }
+            #[cfg(mobile)]
             build_main(_app.handle())?;
             #[cfg(desktop)]
             window_state::place_main(_app.handle(), center_main);
@@ -309,14 +327,24 @@ pub fn run() {
                             engine::ENGINE_HOST,
                             engine::port()
                         ),
-                        Err(e) => eprintln!("[tauri] engine not started: {e}"),
+                        Err(e) => {
+                            let _ = crash_hook::stderr_line(&format!(
+                                "[tauri] engine not started: {e}"
+                            ));
+                        }
                     }
                 });
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
-        .expect("error while building the PS4Upload app");
+        .build(tauri::generate_context!());
+    let app = match built {
+        Ok(app) => app,
+        #[cfg(desktop)]
+        Err(e) => crash_hook::fatal(crash_hook::Stage::Start, &e.to_string()),
+        #[cfg(mobile)]
+        Err(e) => panic!("the app could not be built: {e}"),
+    };
 
     // `RunEvent::Exit` fires once, when the run loop ends however the windows closed: the engine
     // is stopped before the process leaves. Its stdin parent watch covers a crash. On a phone the

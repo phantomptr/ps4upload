@@ -16,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager};
 
-use crate::engine_probe::{version_on, ENGINE_HOST, ENGINE_PORT};
+use crate::engine_probe::{note_start, version_on, ENGINE_HOST, ENGINE_PORT};
 
 /// The engine's state, made once per process: a second start (Android can run setup again when
 /// its Activity is recreated) reuses it.
@@ -30,6 +30,9 @@ pub fn start(app: &AppHandle) {
     let state = STATE
         .get_or_init(|| {
             point_engine_at_app_data(app);
+            if let Some(dir) = data_dir() {
+                crate::crash_hook::set_base_dir(&dir);
+            }
             ps4upload_engine::AppState::from_env()
         })
         .clone();
@@ -66,10 +69,13 @@ fn spawn_server(state: ps4upload_engine::AppState) -> JoinHandle<()> {
         let listener = match tokio::net::TcpListener::bind(addr).await {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("[engine] cannot listen on {ENGINE_HOST}:{ENGINE_PORT}: {e}");
+                let why = format!("cannot listen on {ENGINE_HOST}:{ENGINE_PORT}: {e}");
+                eprintln!("[engine] {why}");
+                note_start(Some(&why));
                 return;
             }
         };
+        note_start(None);
         eprintln!(
             "[engine] {} in the app, listening on http://{addr}",
             ps4upload_engine::VERSION

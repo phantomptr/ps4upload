@@ -1067,6 +1067,7 @@ const vi: Translations = {
   bug_included_title: "Báo cáo gồm những gì",
   bug_part_app_log: "Nhật ký ứng dụng",
   bug_part_engine_log: "Nhật ký bộ máy",
+  bug_part_crashes: "Báo cáo sự cố",
   bug_part_ps4_logs: "Nhật ký trình hỗ trợ PS4",
   bug_part_ps4_status: "Trạng thái và firmware PS4",
   bug_part_sources: "Nguồn mạng (chỉ máy chủ)",

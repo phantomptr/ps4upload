@@ -1067,6 +1067,7 @@ const hi: Translations = {
   bug_included_title: "रिपोर्ट में क्या है",
   bug_part_app_log: "ऐप लॉग",
   bug_part_engine_log: "इंजन लॉग",
+  bug_part_crashes: "क्रैश रिपोर्ट",
   bug_part_ps4_logs: "PS4 हेल्पर लॉग",
   bug_part_ps4_status: "PS4 की स्थिति और फ़र्मवेयर",
   bug_part_sources: "नेटवर्क सोर्स (सिर्फ़ सर्वर)",

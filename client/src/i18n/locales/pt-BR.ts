@@ -1067,6 +1067,7 @@ const ptBR: Translations = {
   bug_included_title: "O que vai no relatório",
   bug_part_app_log: "Log do app",
   bug_part_engine_log: "Log do motor",
+  bug_part_crashes: "Relatórios de falhas",
   bug_part_ps4_logs: "Logs do assistente do PS4",
   bug_part_ps4_status: "Status e firmware do PS4",
   bug_part_sources: "Fontes de rede (só os servidores)",

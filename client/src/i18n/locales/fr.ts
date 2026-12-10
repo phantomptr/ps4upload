@@ -1067,6 +1067,7 @@ const fr: Translations = {
   bug_included_title: "Ce que contient le rapport",
   bug_part_app_log: "Journal de l'app",
   bug_part_engine_log: "Journal du moteur",
+  bug_part_crashes: "Rapports de plantage",
   bug_part_ps4_logs: "Journaux de l'assistant de la PS4",
   bug_part_ps4_status: "État et firmware de la PS4",
   bug_part_sources: "Sources réseau (serveurs uniquement)",

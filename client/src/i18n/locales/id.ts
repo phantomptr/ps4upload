@@ -1067,6 +1067,7 @@ const id: Translations = {
   bug_included_title: "Isi laporan",
   bug_part_app_log: "Log aplikasi",
   bug_part_engine_log: "Log mesin",
+  bug_part_crashes: "Laporan kerusakan",
   bug_part_ps4_logs: "Log helper PS4",
   bug_part_ps4_status: "Status dan firmware PS4",
   bug_part_sources: "Sumber jaringan (hanya server)",

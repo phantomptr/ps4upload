@@ -47,6 +47,7 @@ pub mod console_copy;
 pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
+pub mod crash_reports;
 pub mod disk_usage;
 pub mod drive_names;
 pub mod event_journal;

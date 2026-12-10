@@ -1067,6 +1067,7 @@ const zhTW: Translations = {
   bug_included_title: "回報包含的內容",
   bug_part_app_log: "應用程式記錄",
   bug_part_engine_log: "引擎記錄",
+  bug_part_crashes: "當機報告",
   bug_part_ps4_logs: "PS4 小幫手記錄",
   bug_part_ps4_status: "PS4 狀態與韌體",
   bug_part_sources: "網路來源（僅伺服器）",

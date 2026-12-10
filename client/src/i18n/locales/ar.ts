@@ -1067,6 +1067,7 @@ const ar: Translations = {
   bug_included_title: "محتوى التقرير",
   bug_part_app_log: "سجل التطبيق",
   bug_part_engine_log: "سجل المحرك",
+  bug_part_crashes: "تقارير الأعطال",
   bug_part_ps4_logs: "سجلات مساعد PS4",
   bug_part_ps4_status: "حالة PS4 والبرنامج الثابت",
   bug_part_sources: "مصادر الشبكة (الخوادم فقط)",

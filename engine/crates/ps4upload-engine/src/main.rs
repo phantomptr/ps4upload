@@ -20,6 +20,7 @@ fn main() {
 }
 
 fn serve() -> i32 {
+    ps4upload_engine::crash_reports::install();
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -38,7 +39,16 @@ fn serve() -> i32 {
             let mut sink = [0u8; 256];
             let mut stdin = std::io::stdin();
             while matches!(std::io::Read::read(&mut stdin, &mut sink), Ok(n) if n > 0) {}
-            eprintln!("[ps4upload-engine] the app closed our input: exiting");
+            // Whatever goes wrong from here, the engine ends: the app that could stop it is gone.
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                std::process::exit(0);
+            });
+            // Not eprintln!, which panics when the app that read it is gone.
+            let _ = std::io::Write::write_all(
+                &mut std::io::stderr(),
+                b"[ps4upload-engine] the app closed our input: exiting\n",
+            );
             // Closing the app with a room open: its port on the router is closed first (the app
             // waits two seconds for this exit; what does not make it is closed at the next start).
             handle.block_on(ps4upload_engine::stopping());

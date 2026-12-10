@@ -1303,7 +1303,15 @@ pub async fn bugreport(
             "no folder to write the report to",
         );
     };
-    match crate::bugreport::build(st.client.as_deref(), req, &dir, status).await {
+    match crate::bugreport::build(
+        st.client.as_deref(),
+        req,
+        &dir,
+        status,
+        st.data_dir.as_deref(),
+    )
+    .await
+    {
         Ok(w) => {
             ps4upload_core::clog!(
                 Info,

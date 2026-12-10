@@ -74,6 +74,7 @@ test("in the app on a computer, Restart engine asks the app to start it again", 
       unregisterCallback: () => {},
       convertFileSrc: (p: string) => p,
       invoke: async (cmd: string) => {
+        if (cmd === "engine_start_error") return "the engine exited before answering (exit status: 1):\ncannot listen on 127.0.0.1:19310";
         if (cmd === "engine_restart") await (w.__e2eEngineRestart as () => Promise<void>)();
         return null;
       },
@@ -85,6 +86,8 @@ test("in the app on a computer, Restart engine asks the app to start it again", 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await pass(page, 40_000);
   await expect(page.getByText(BANNER)).toBeVisible();
+  // Why it did not start, in its own words.
+  await expect(page.getByTestId("engine-start-error")).toContainText("cannot listen on 127.0.0.1:19310");
   await page.getByTestId("engine-restart").click();
   await expect(page.getByText(BANNER)).toHaveCount(0);
   expect(state.restarts).toBe(1);

@@ -1067,6 +1067,7 @@ const pl: Translations = {
   bug_included_title: "Co jest w zgłoszeniu",
   bug_part_app_log: "Dziennik aplikacji",
   bug_part_engine_log: "Dziennik silnika",
+  bug_part_crashes: "Raporty o awariach",
   bug_part_ps4_logs: "Dzienniki pomocnika na PS4",
   bug_part_ps4_status: "Stan i firmware PS4",
   bug_part_sources: "Źródła sieciowe (tylko serwery)",

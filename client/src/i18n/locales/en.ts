@@ -985,6 +985,7 @@ const en: Translations = {
   bug_included_title: "What's in the report",
   bug_part_app_log: "App log",
   bug_part_engine_log: "Engine log",
+  bug_part_crashes: "Crash reports",
   bug_part_ps4_logs: "PS4 helper logs",
   bug_part_ps4_status: "PS4 status and firmware",
   bug_part_sources: "Network sources (servers only)",

@@ -1067,6 +1067,7 @@ const ko: Translations = {
   bug_included_title: "신고에 포함되는 내용",
   bug_part_app_log: "앱 로그",
   bug_part_engine_log: "엔진 로그",
+  bug_part_crashes: "비정상 종료 보고서",
   bug_part_ps4_logs: "PS4 헬퍼 로그",
   bug_part_ps4_status: "PS4 상태 및 펌웨어",
   bug_part_sources: "네트워크 소스(서버만)",

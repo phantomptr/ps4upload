@@ -1067,6 +1067,7 @@ const bn: Translations = {
   bug_included_title: "রিপোর্টে যা আছে",
   bug_part_app_log: "অ্যাপ লগ",
   bug_part_engine_log: "ইঞ্জিন লগ",
+  bug_part_crashes: "ক্র্যাশ রিপোর্ট",
   bug_part_ps4_logs: "PS4 হেল্পার লগ",
   bug_part_ps4_status: "PS4-এর অবস্থা ও ফার্মওয়্যার",
   bug_part_sources: "নেটওয়ার্ক সোর্স (শুধু সার্ভার)",

@@ -1067,6 +1067,7 @@ const tr: Translations = {
   bug_included_title: "Raporda neler var",
   bug_part_app_log: "Uygulama günlüğü",
   bug_part_engine_log: "Motor günlüğü",
+  bug_part_crashes: "Çökme raporları",
   bug_part_ps4_logs: "PS4 yardımcısı günlükleri",
   bug_part_ps4_status: "PS4 durumu ve yazılımı",
   bug_part_sources: "Ağ kaynakları (yalnızca sunucular)",

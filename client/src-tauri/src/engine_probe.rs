@@ -15,6 +15,22 @@ const PROBE_TIMEOUT: Duration = Duration::from_millis(800);
 /// More than the answer ever is.
 const MAX_ANSWER: u64 = 16 * 1024;
 
+/// Why the engine did not start the last time it was tried; none once it answers.
+static START_ERROR: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn note_start(error: Option<&str>) {
+    *START_ERROR.lock().unwrap_or_else(|e| e.into_inner()) = error.map(str::to_string);
+}
+
+/// For the page, which otherwise only sees an engine that does not answer.
+#[tauri::command]
+pub fn engine_start_error() -> Option<String> {
+    START_ERROR
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
 /// The version of the PS4Upload engine answering `GET /api/version` on `port`; `None` when
 /// nothing answers, or something else does. A plain HTTP/1.0 request over TCP: the shell needs
 /// no HTTP client for one loopback probe.

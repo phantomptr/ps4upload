@@ -1778,6 +1778,14 @@ async fn a_bug_report_zip_with_masked_addresses() {
     let mut st = state(Some(node.client.clone()));
     let out = node.scratch().join("reports");
     st.report_dir = Some(out.clone());
+    let data = node.scratch().join("report-data");
+    std::fs::create_dir_all(data.join("crash-reports")).unwrap();
+    std::fs::write(
+        data.join("crash-reports/ps4upload-report-1-1-0.txt"),
+        "panicked at /Users/bob/x.rs: 10.0.0.7 refused\n",
+    )
+    .unwrap();
+    st.data_dir = Some(data);
     let a = start(st).await;
     let req_body = body(json!({
         "addr": "127.0.0.1",
@@ -1809,6 +1817,9 @@ async fn a_bug_report_zip_with_masked_addresses() {
     assert_eq!(events, "job upload from <ip-1> done\n");
     let old = read("console/stderr.log.old");
     assert_eq!(old, "old run, peer <ip-2>\n");
+    // What failed before, masked as everything else is.
+    let crash = read("crash-reports/ps4upload-report-1-1-0.txt");
+    assert_eq!(crash, "panicked at ~/x.rs: <ip-2> refused\n");
     let md = read("report.md");
     assert!(
         md.contains("it stopped at <ip-2>") && md.contains("Firmware: 9.00"),

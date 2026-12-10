@@ -18,7 +18,7 @@ use tokio::sync::Mutex;
 use tokio::time::{sleep, timeout, Instant};
 
 pub use crate::engine_probe::ENGINE_HOST;
-use crate::engine_probe::{version_on, ENGINE_PORT, READINESS_PROBE};
+use crate::engine_probe::{note_start, version_on, ENGINE_PORT, READINESS_PROBE};
 
 const READINESS_TIMEOUT: Duration = Duration::from_secs(30);
 const READINESS_POLL: Duration = Duration::from_millis(200);
@@ -136,6 +136,20 @@ pub fn page_script() -> String {
 /// passed as `PS4UPLOAD_HELPER_ELF` for "Send helper". None (a dev build without it) leaves the
 /// engine to its own lookup.
 pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
+    let res = start_engine(helper_elf).await;
+    note_start(res.as_ref().err().map(String::as_str));
+    if let Err(e) = &res {
+        let _ = crate::crash_hook::write_report(&format!(
+            "PS4Upload {VERSION}: the engine did not start\nos: {} {}\nport: {}\nerror: {e}\n",
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            port(),
+        ));
+    }
+    res
+}
+
+async fn start_engine(helper_elf: Option<PathBuf>) -> Result<(), String> {
     let _ = HELPER_ELF.set(helper_elf.clone());
     let mut guard = CHILD.lock().await;
     if version_on(port()).await.as_deref() == Some(VERSION) {
@@ -158,7 +172,7 @@ pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
     })?;
     let mut cmd = Command::new(&binary);
     cmd.stdout(std::process::Stdio::inherit())
-        .stderr(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::piped())
         // Piped stdin: the engine's parent watch (PS4UPLOAD_PARENT_WATCH) exits on EOF, which the
         // OS delivers however this process ends (a crash, a forced quit), so no engine is left
         // holding the port.
@@ -185,6 +199,11 @@ pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
         child.id()
     );
 
+    let last_lines = LastLines::default();
+    if let Some(err) = child.stderr.take() {
+        tauri::async_runtime::spawn(pass_on(err, last_lines.clone()));
+    }
+
     let deadline = Instant::now() + READINESS_TIMEOUT;
     loop {
         // Our own, whatever version it says (a developer's build beside an older app).
@@ -194,17 +213,72 @@ pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
             return Ok(());
         }
         if let Ok(Some(status)) = child.try_wait() {
-            return Err(format!("the engine exited before answering ({status})"));
+            // Its last words may still be on their way through the pipe.
+            sleep(READINESS_POLL).await;
+            return Err(format!(
+                "the engine exited before answering ({status}){}",
+                last_lines.after_colon()
+            ));
         }
         if Instant::now() >= deadline {
             let _ = child.kill().await;
             let _ = child.wait().await;
             return Err(format!(
-                "the engine did not answer {READINESS_PROBE} within {} s",
-                READINESS_TIMEOUT.as_secs()
+                "the engine did not answer {READINESS_PROBE} within {} s{}",
+                READINESS_TIMEOUT.as_secs(),
+                last_lines.after_colon()
             ));
         }
         sleep(READINESS_POLL).await;
+    }
+}
+
+/// The engine's latest lines: what it said before it ended says why.
+#[derive(Clone, Default)]
+struct LastLines(std::sync::Arc<std::sync::Mutex<std::collections::VecDeque<String>>>);
+
+impl LastLines {
+    const KEPT: usize = 8;
+    const LONGEST: usize = 400;
+
+    fn push(&self, line: &str) {
+        let line: String = line.trim().chars().take(Self::LONGEST).collect();
+        if line.is_empty() {
+            return;
+        }
+        let mut lines = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if lines.len() >= Self::KEPT {
+            lines.pop_front();
+        }
+        lines.push_back(line);
+    }
+
+    /// `:` and the lines, or nothing when it said nothing.
+    fn after_colon(&self) -> String {
+        let lines = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if lines.is_empty() {
+            return String::new();
+        }
+        format!(":\n{}", Vec::from_iter(lines.iter().cloned()).join("\n"))
+    }
+}
+
+/// The engine's stderr on to this app's, read to its end whatever happens: an engine whose pipe
+/// is full stops at its next line.
+async fn pass_on(mut from: tokio::process::ChildStderr, last: LastLines) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let mut reader = BufReader::new(&mut from);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        match reader.read_until(b'\n', &mut line).await {
+            Ok(0) | Err(_) => return,
+            Ok(_) => {
+                let text = String::from_utf8_lossy(&line);
+                last.push(&text);
+                let _ = crate::crash_hook::stderr_line(text.trim_end());
+            }
+        }
     }
 }
 
@@ -338,6 +412,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_engines_last_words_are_kept() {
+        let last = LastLines::default();
+        assert_eq!(last.after_colon(), "");
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", "for i in 1 2 3 4 5 6 7 8 9; do echo line $i >&2; done; printf 'cannot listen' >&2; exit 1"])
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        pass_on(child.stderr.take().unwrap(), last.clone()).await;
+        let _ = child.wait().await;
+        let said = last.after_colon();
+        assert!(said.starts_with(":\nline 3\n"), "{said}");
+        assert!(said.ends_with("\nline 9\ncannot listen"), "{said}");
     }
 
     #[tokio::test]

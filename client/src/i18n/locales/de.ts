@@ -1067,6 +1067,7 @@ const de: Translations = {
   bug_included_title: "Was im Bericht steht",
   bug_part_app_log: "App-Protokoll",
   bug_part_engine_log: "Engine-Protokoll",
+  bug_part_crashes: "Absturzberichte",
   bug_part_ps4_logs: "Protokolle des PS4-Helfers",
   bug_part_ps4_status: "PS4-Status und Firmware",
   bug_part_sources: "Netzwerkquellen (nur Server)",

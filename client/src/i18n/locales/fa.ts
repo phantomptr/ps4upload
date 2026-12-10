@@ -1067,6 +1067,7 @@ const fa: Translations = {
   bug_included_title: "چه چیزهایی در گزارش هست",
   bug_part_app_log: "گزارش رویداد برنامه",
   bug_part_engine_log: "گزارش رویداد موتور",
+  bug_part_crashes: "گزارش‌های خرابی",
   bug_part_ps4_logs: "گزارش‌های رویداد دستیار PS4",
   bug_part_ps4_status: "وضعیت و فریم‌ور PS4",
   bug_part_sources: "منبع‌های شبکه (فقط سرورها)",

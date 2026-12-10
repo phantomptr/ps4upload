@@ -1067,6 +1067,7 @@ const th: Translations = {
   bug_included_title: "สิ่งที่อยู่ในรายงาน",
   bug_part_app_log: "บันทึกของแอป",
   bug_part_engine_log: "บันทึกของเอนจิน",
+  bug_part_crashes: "รายงานการขัดข้อง",
   bug_part_ps4_logs: "บันทึกของตัวช่วยบน PS4",
   bug_part_ps4_status: "สถานะและเฟิร์มแวร์ของ PS4",
   bug_part_sources: "แหล่งในเครือข่าย (เฉพาะเซิร์ฟเวอร์)",

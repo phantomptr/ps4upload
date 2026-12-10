@@ -1067,6 +1067,7 @@ const hu: Translations = {
   bug_included_title: "Mi kerül a jelentésbe",
   bug_part_app_log: "Alkalmazásnapló",
   bug_part_engine_log: "Motornapló",
+  bug_part_crashes: "Összeomlási jelentések",
   bug_part_ps4_logs: "A PS4 segédjének naplói",
   bug_part_ps4_status: "PS4-állapot és firmware",
   bug_part_sources: "Hálózati források (csak szerverek)",
