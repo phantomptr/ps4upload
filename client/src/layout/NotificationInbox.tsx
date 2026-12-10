@@ -1,58 +1,39 @@
 /**
- * The bell in the top bar: the jobs that ended lately (uploads, installs, sends, saves), newest
- * first, with a count of the ones that ended since the bell was last opened. The whole history
- * is on the Activity screen.
+ * The bell in the top bar: the newest few notifications (state/notifications.ts), with a count of
+ * the unread ones. Opening it marks only the ones it shows read. Each row can be removed; Clear
+ * all removes them all; See all opens the Notifications screen, which lists every one.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
-import { Bell, CircleAlert, CircleCheck, CircleSlash, Loader2, Sparkles } from "lucide-react";
-import { useUpdateWaiting } from "../state/appUpdates";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { Bell, Trash2, X } from "lucide-react";
 import { useTr } from "../state/lang";
-import { useActivity } from "../state/activity";
-import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import type { ActivityEntry } from "../lib/activity";
+import { unreadOf, useNotifications, type AppNotification } from "../state/notifications";
+import { NotificationItem, useSeenWhileOpen } from "./notificationList";
 
-const SEEN_KEY = "ps4upload.inbox.seen.v1";
-const SHOWN = 20;
+/** How many of the newest the bell shows; the rest are on the Notifications screen. */
+export const PEEK_COUNT = 8;
 
-/** The entries the bell lists: running ones first, then the last ended ones. */
-export function inboxEntries(entries: readonly ActivityEntry[]): ActivityEntry[] {
-  const running = entries.filter((e) => e.outcome === "running");
-  const ended = entries
-    .filter((e) => e.outcome !== "running")
-    .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
-  return [...running, ...ended].slice(0, SHOWN);
-}
-
-/** How many entries ended after `seenAt`. */
-export function unreadCount(entries: readonly ActivityEntry[], seenAt: number): number {
-  return entries.filter((e) => e.outcome !== "running" && (e.endedAt ?? 0) > seenAt).length;
-}
-
-export function OutcomeIcon({ e }: { e: ActivityEntry }) {
-  if (e.outcome === "running")
-    return <Loader2 size={16} className="shrink-0 animate-spin text-[var(--color-accent-bright)]" aria-hidden />;
-  if (e.outcome === "done") return <CircleCheck size={16} className="shrink-0 text-[var(--color-good)]" aria-hidden />;
-  if (e.outcome === "failed") return <CircleAlert size={16} className="shrink-0 text-[var(--color-bad)]" aria-hidden />;
-  return <CircleSlash size={16} className="shrink-0 text-[var(--color-muted)]" aria-hidden />;
+/** The unread ids among the ones the bell shows. */
+export function peekUnreadIds(entries: readonly Pick<AppNotification, "id" | "read">[]): string[] {
+  return entries
+    .slice(0, PEEK_COUNT)
+    .filter((e) => !e.read)
+    .map((e) => e.id);
 }
 
 export function NotificationInbox() {
   const tr = useTr();
-  const entries = useActivity((s) => s.entries);
+  const navigate = useNavigate();
+  const entries = useNotifications((s) => s.entries);
+  const markRead = useNotifications((s) => s.markRead);
+  const remove = useNotifications((s) => s.remove);
+  const clear = useNotifications((s) => s.clear);
   const [open, setOpen] = useState(false);
-  const [seenAt, setSeenAt] = useState(() => Number(safeGetItem(SEEN_KEY)) || 0);
   const wrapper = useRef<HTMLDivElement | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
-  const shown = useMemo(() => inboxEntries(entries), [entries]);
-  const waiting = useUpdateWaiting();
-  const unread = unreadCount(entries, seenAt) + (waiting ? 1 : 0);
-
-  const markSeen = () => {
-    const now = Date.now();
-    setSeenAt(now);
-    safeSetItem(SEEN_KEY, String(now));
-  };
+  const unread = unreadOf(entries);
+  const peek = entries.slice(0, PEEK_COUNT);
+  const seen = useSeenWhileOpen(open, peekUnreadIds(entries), markRead);
 
   useEffect(() => {
     if (!open) return;
@@ -74,13 +55,9 @@ export function NotificationInbox() {
     };
   }, [open]);
 
-  const time = (ms: number | null) => {
-    if (!ms) return "";
-    try {
-      return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-    } catch {
-      return "";
-    }
+  const go = (to: string) => {
+    setOpen(false);
+    navigate(to);
   };
 
   const label = unread > 0 ? tr("inbox_title_unread", { count: unread }) : tr("inbox_title");
@@ -94,16 +71,14 @@ export function NotificationInbox() {
         aria-expanded={open}
         aria-haspopup="dialog"
         data-testid="inbox-bell"
-        onClick={() => {
-          setOpen((v) => !v);
-          if (!open) markSeen();
-        }}
+        onClick={() => setOpen((v) => !v)}
         className="icon-orb-button relative"
       >
         <Bell size={18} aria-hidden />
         {unread > 0 && (
           <span
             aria-hidden
+            data-testid="inbox-badge"
             className="absolute -end-0.5 -top-0.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[var(--color-accent)] px-1 text-[0.625rem] font-semibold text-[var(--color-accent-contrast)]"
           >
             {unread > 9 ? "9+" : unread}
@@ -114,59 +89,62 @@ export function NotificationInbox() {
         <div
           role="dialog"
           aria-label={tr("inbox_title")}
-          className="glass-float elev-2 anim-pop fixed inset-x-3 top-[calc(var(--safe-top)_+_3.75rem)] z-50 max-h-[70vh] overflow-y-auto rounded-[var(--radius-card)] p-2 md:absolute md:inset-x-auto md:end-0 md:top-[calc(100%+0.5rem)] md:w-[22rem]"
+          className="glass-float elev-2 anim-pop fixed inset-x-3 top-[calc(var(--safe-top)_+_3.75rem)] z-50 flex max-h-[70vh] flex-col overflow-hidden rounded-[var(--radius-card)] md:absolute md:inset-x-auto md:end-0 md:top-[calc(100%+0.5rem)] md:w-[22rem]"
         >
-          <div className="flex items-center justify-between px-2 pb-2 pt-1">
-            <h2 className="text-sm font-semibold">{tr("inbox_title")}</h2>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-3 py-2">
+            <h2 className="min-w-0 truncate text-sm font-semibold">{tr("inbox_title")}</h2>
+            <div className="flex shrink-0 items-center gap-1">
+              {entries.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs text-[var(--color-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)] max-md:min-h-11"
+                >
+                  <Trash2 size={12} aria-hidden />
+                  {tr("notifications_clear")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  button.current?.focus();
+                }}
+                aria-label={tr("close")}
+                title={tr("close")}
+                className="rounded-full p-1.5 text-[var(--color-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)] max-md:p-2.5"
+              >
+                <X size={14} aria-hidden />
+              </button>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+            {peek.length === 0 ? (
+              <p className="px-2 py-6 text-center text-sm text-[var(--color-muted)]">{tr("inbox_empty")}</p>
+            ) : (
+              <ul className="space-y-0.5" data-testid="inbox-list">
+                {peek.map((n) => (
+                  <NotificationItem
+                    key={n.id}
+                    compact
+                    n={n}
+                    isNew={seen.has(n.id)}
+                    onJump={go}
+                    onRemove={() => remove(n.id)}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="shrink-0 border-t border-[var(--color-border)] px-3 py-2">
             <Link
               to="/notifications"
               onClick={() => setOpen(false)}
-              className="text-xs font-medium text-[var(--color-accent-bright)] hover:underline"
+              className="inline-flex min-h-8 items-center text-xs font-medium text-[var(--color-accent-bright)] hover:underline max-md:min-h-11"
             >
-              {tr("home_see_all")}
+              {entries.length > PEEK_COUNT ? tr("notif_see_all_count", { count: entries.length }) : tr("home_see_all")}
             </Link>
           </div>
-          {waiting && (
-            <Link
-              to="/settings"
-              onClick={() => setOpen(false)}
-              data-testid="inbox-update"
-              className="mb-1 flex items-center gap-2.5 rounded-[var(--radius-field)] bg-[var(--color-accent-soft)] px-2 py-2 text-sm hover:bg-[var(--color-surface-3)]"
-            >
-              <Sparkles size={16} aria-hidden className="shrink-0 text-[var(--color-accent)]" />
-              <span className="min-w-0 flex-1 truncate">{tr("update_available_button", { version: waiting })}</span>
-            </Link>
-          )}
-          {shown.length === 0 && !waiting ? (
-            <p className="px-2 py-6 text-center text-sm text-[var(--color-muted)]">{tr("inbox_empty")}</p>
-          ) : (
-            <ul className="space-y-0.5">
-              {shown.map((e) => (
-                <li
-                  key={e.id}
-                  className="flex items-start gap-2.5 rounded-[var(--radius-field)] px-2 py-2 hover:bg-[var(--color-surface-3)]"
-                >
-                  <span className="mt-0.5">
-                    <OutcomeIcon e={e} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm" dir="auto">
-                      {e.label || tr(`activity_kind_${e.kind}`)}
-                    </span>
-                    <span className="block truncate text-xs text-[var(--color-muted)]">
-                      {tr(`activity_kind_${e.kind}`)}
-                      {e.endedAt ? ` · ${time(e.endedAt)}` : ""}
-                    </span>
-                    {e.outcome === "failed" && (e.errorKey || e.error) && (
-                      <span className="mt-0.5 block text-xs text-[var(--color-bad)]">
-                        {e.errorKey ? tr(e.errorKey) : e.error}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       )}
     </div>

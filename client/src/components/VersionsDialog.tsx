@@ -7,6 +7,7 @@ import { stampToDate } from "../lib/autoBackup";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { useLangStore, useTr } from "../state/lang";
+import { formatDate } from "../lib/formatDate";
 
 /** The backups of one game in the engine's backup folder, newest first; one can be put back. */
 export function VersionsDialog({
@@ -43,11 +44,7 @@ export function VersionsDialog({
   const when = (v: SaveVersion) => {
     const d = stampToDate(v.created);
     if (!d) return v.created;
-    try {
-      return d.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-    } catch {
-      return d.toLocaleString();
-    }
+    return formatDate(d, "datetime", lang);
   };
 
   return (

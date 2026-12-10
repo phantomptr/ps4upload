@@ -201,6 +201,10 @@ int path_may_read(const char *p, int unsafe_read) {
     size_t i;
     if (!path_is_clean(p) || path_in_protected(p) || real_inside_store(p)) return 0;
     if (unsafe_read) return 1;
+#ifdef PATH_POLICY_HOST_TEST
+    /* The host test's root stands for a writable root: readable like one. */
+    if (g_test_root && under(p, g_test_root, 0)) return 1;
+#endif
     for (i = 0; i < COUNT(WRITE_ROOTS); i++)
         if (under(p, WRITE_ROOTS[i], 0)) return 1;
     return 0;

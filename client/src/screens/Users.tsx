@@ -27,6 +27,7 @@ import { userInfoFileName, userInfoText } from "../lib/userInfo";
 import { saveTextFile } from "../lib/desktop";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { formatDate } from "../lib/formatDate";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -196,7 +197,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                 <div className="min-w-0 flex-1">
                   <p>
                     {b.user || tr("users_slot", { slot: b.slot })} ·{" "}
-                    {b.takenUnixMs > 0 ? new Date(b.takenUnixMs).toLocaleString() : ""}
+                    {b.takenUnixMs > 0 ? formatDate(b.takenUnixMs) : ""}
                   </p>
                   <p className="font-mono text-xs text-[var(--color-muted)]" dir="ltr">
                     {b.before.accountId ?? "—"} → {b.accountIdWritten}

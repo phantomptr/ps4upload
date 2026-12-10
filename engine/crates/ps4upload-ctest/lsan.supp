@@ -1,0 +1,9 @@
+# LeakSanitizer suppressions for the weekly soak (.github/workflows/ava1-soak.yml). The helper
+# lives as long as the test process: what the server and data layer hold until exit is not a
+# leak. Each line names the place that allocates such state; a leak anywhere else still fails.
+# The AVA1 server's sessions, workers and config, held until the process ends.
+leak:ava1_server_start
+# The data layer's job table, pools and workers.
+leak:ava1_data_start
+# The background installer's heap, which the installer keeps (install.c).
+leak:bgft_ready

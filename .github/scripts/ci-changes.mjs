@@ -66,6 +66,9 @@ export const RULES = [
   // The hardware smoke test: run by hand against a PS4, never in ci.
   { pattern: "tests/**", lanes: [] },
 
+  // The helper's sources are also built and tested by the engine's ps4upload-ctest crate.
+  { pattern: "payload/src/**", lanes: ["payload", "engine"] },
+  { pattern: "payload/gen/**", lanes: ["payload", "engine"] },
   { pattern: "payload/**", lanes: ["payload"] },
   // The Play Together hub: its own program. It depends on no other crate of the workspace and none
   // depends on it (the desktop app does not link it), so its own job is the whole check.
