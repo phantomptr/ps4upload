@@ -28,4 +28,4 @@ tokio = { version = "1", features = ["rt", "macros", "signal", "net", "time", "s
 [dev-dependencies]
 # The perf harness (tests/perf.rs) drives the hub from several threads.
 tokio = { version = "1", features = ["rt-multi-thread"] }
-tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "handshake"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake"] }
