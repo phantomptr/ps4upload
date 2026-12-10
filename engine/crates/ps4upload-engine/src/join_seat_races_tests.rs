@@ -70,9 +70,15 @@ async fn a_claim_for_a_guest_who_is_out_lets_the_controller_go() {
     with_parties(|m| m.insert(host_key(console), p));
     claim_seat(console, id);
     assert_eq!(live.seat(), id);
+    // "Nobody has it", decided before they were let in and done after: still theirs.
+    apply(console, vec![Effect::Seat(None)]);
+    assert_eq!(live.seat(), id);
     with_party(&host_key(console), |p| p.leave(id, "kicked", Instant::now()));
     claim_seat(console, id);
     assert_eq!(live.seat(), 0);
+    crate::room_rp::guest_seat(console, Some(id));
+    apply(console, vec![Effect::Seat(None)]);
+    assert_eq!(live.seat(), 0, "let go for one who is out");
     test_close_party(console);
 }
 

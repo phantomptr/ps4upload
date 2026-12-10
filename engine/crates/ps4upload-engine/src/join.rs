@@ -3766,6 +3766,20 @@ pub(crate) fn claim_seat(console: &str, id: u64) {
     }
 }
 
+/// Nobody has the session's controller, as the room said a moment ago: let go, unless a guest
+/// got it since (a friend let in between the room's look and this): then it is theirs, now, and
+/// not only at the room's next look.
+fn free_seat(console: &str) {
+    crate::room_rp::guest_seat(console, None);
+    let on = with_party(&host_key(console), |p| {
+        p.guests.iter().find(|g| g.on_seat()).map(|g| g.id)
+    })
+    .flatten();
+    if let Some(id) = on {
+        claim_seat(console, id);
+    }
+}
+
 fn apply(console: &str, fx: Vec<Effect>) {
     for e in fx {
         match e {
@@ -3775,7 +3789,7 @@ fn apply(console: &str, fx: Vec<Effect>) {
             Effect::Link(c) => link::send(console, c),
             Effect::Log(s) => crate::log_at!(Info, "together", "{s}"),
             Effect::SeatPad(id, state) => crate::room_rp::push_guest_pad(console, id, state),
-            Effect::Seat(None) => crate::room_rp::guest_seat(console, None),
+            Effect::Seat(None) => free_seat(console),
             Effect::Seat(Some(id)) => claim_seat(console, id),
             Effect::Remake(id, seat) => match runtime() {
                 Some(h) => {
