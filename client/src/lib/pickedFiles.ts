@@ -9,7 +9,8 @@
  *   address of the copy, which only needs turning into a path.
  *
  * A copy goes once its job no longer needs it ({@link releaseCopy}, {@link releaseAfterTransfer},
- * {@link watchInstallCopies}); the app removes any left at its next start.
+ * {@link watchInstallCopies}); the app removes any left at its next start, except those the
+ * engine's queue still has to read.
  */
 import { create } from "zustand";
 import { listTransfers, type Transfer } from "../api/engine";
@@ -94,9 +95,19 @@ export async function cancelPreparing(deps: Deps = defaultDeps): Promise<void> {
 /** Paths that are copies this app made of a picked file. */
 const copies = new Set<string>();
 
-/** True when `path` is a copy of a picked file (it goes once its job is over). */
+/** A copy the Android app made (`<app cache>/picked/<job>/<name>`, picked_files.rs). */
+export function isPickedCopy(path: string): boolean {
+  return /\/cache\/picked\/[A-Za-z0-9-]{1,64}\/[^/]+$/.test(path);
+}
+
+/**
+ * True when `path` is a copy of a picked file (it goes once its job is over). In the phone app
+ * a copy is also known by where it is: the engine's queue is kept over a restart, so a package
+ * that waited in it is still a copy after the app was closed and opened again, when this page
+ * no longer remembers making it. (The app removes a file only if it really is one of its copies.)
+ */
 export function isPhoneCopy(path: string): boolean {
-  return copies.has(path);
+  return copies.has(path) || ((isPickedCopy(path) || isInboxCopy(path)) && isPhoneApp());
 }
 
 /** What the app gives this module; tests pass their own. */
@@ -213,7 +224,8 @@ export async function toLocalPaths(
 
 /** Remove the copy `path` (nothing happens for a path that is not one). */
 export function releaseCopy(path: string, deps: Deps = defaultDeps): void {
-  if (!copies.delete(path)) return;
+  if (!isPhoneCopy(path)) return;
+  copies.delete(path);
   void deps.invoke("picked_release", { path }).catch(() => {});
 }
 

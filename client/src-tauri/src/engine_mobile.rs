@@ -78,6 +78,13 @@ fn spawn_server(state: ps4upload_engine::AppState) -> JoinHandle<()> {
     })
 }
 
+/// The engine's data folder, once [`start`] has named it.
+pub fn data_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os(ps4upload_core::state_dir::DATA_DIR_ENV)
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+}
+
 /// Point the engine's data folder at this app's private data folder before the engine reads it.
 /// An explicit `PS4UPLOAD_DATA_DIR` wins.
 fn point_engine_at_app_data(app: &AppHandle) {
