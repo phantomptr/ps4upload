@@ -715,7 +715,7 @@ function report(tally, problems, notes) {
     say(`first failure of ${name}: ${file}`);
     // In CI the file goes with the runner: its end is the only word on what went wrong.
     try {
-      for (const line of readFileSync(file, "utf8").trimEnd().split("\n").slice(-40)) say(`    ${line}`);
+      for (const line of fs.readFileSync(file, "utf8").trimEnd().split("\n").slice(-40)) say(`    ${line}`);
     } catch {
       say("    (that log could not be read)");
     }
