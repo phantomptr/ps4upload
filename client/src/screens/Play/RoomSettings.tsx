@@ -350,7 +350,8 @@ function NameField({
             return;
           }
           // Shown as typed until the engine has it (or refuses: then its own name shows again).
-          void onSave(v).finally(() => setTyped(null));
+          // Anything typed while it saved stays.
+          void onSave(v).finally(() => setTyped((now) => (now === typed ? null : now)));
         }}
         data-testid={testId}
       />

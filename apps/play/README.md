@@ -66,7 +66,7 @@ PS4 Toolchain v0.5.4 (`tools/fetch-openorbis.sh`; or set `OO_PS4_TOOLCHAIN` to a
 
 The version is VERSION (`0.0.3`); the PS5 build carries it as `contentVersion` `00.000.003`
 (`node scripts/update-version.js` keeps it in step) and the PS4 build as APP_VER `00.03` (major,
-then minor x 10 + patch).
+then minor x 30 + patch).
 
 **Never launch the PS4 package on a PS5.** On the owner's PS5s (FW 13.60) launching any PS4 fake
 package powers the console off.
