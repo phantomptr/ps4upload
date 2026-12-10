@@ -1,4 +1,5 @@
 import type { Game } from "../api/engine";
+import { formatDate } from "./formatDate";
 
 export type GameKindFilter = "all" | "game" | "app";
 export type GameSort = "newest" | "name" | "size";
@@ -56,9 +57,5 @@ export function formatInstalled(s: string, locale?: string): string {
   if (!m) return s;
   const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
   if (Number.isNaN(d.getTime())) return s;
-  try {
-    return d.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
-  } catch {
-    return s;
-  }
+  return formatDate(d, "datetime", locale) || s;
 }

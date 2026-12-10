@@ -24,7 +24,7 @@ export function systemNoticeFor(
   if (inFront) return null;
   const toast = toastFor(entry, enabled);
   if (!toast || !toast.kind) return null;
-  const good = toast.tone === "good";
+  const good = toast.tone === "success";
   const title = t(good ? "toast_job_done" : "toast_job_failed", { what: t(`activity_kind_${toast.kind}`) });
   const error = toast.errorKey ? t(toast.errorKey) : toast.error;
   const body = !good && error ? `${toast.label}\n${error}` : toast.label;

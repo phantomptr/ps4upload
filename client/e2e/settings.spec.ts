@@ -1,0 +1,96 @@
+// Settings in a real browser, against the made-up engine (fixtures/engine.ts): the theme, the
+// language, the sections by address, the start folder and the settings backup. No engine runs and
+// no PS4 is contacted.
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+
+const settings = (page: Page) =>
+  page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.settings.v1") ?? "{}") as Record<string, unknown>);
+
+test("the Dark theme is picked and kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/settings", "Settings");
+  await page.getByTestId("theme-dark").click();
+  await expect(page.getByTestId("theme-dark")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await settings(page)).theme).toBe("dark");
+  await page.reload();
+  await expect(page.getByTestId("theme-dark")).toHaveAttribute("aria-pressed", "true");
+  expect(errors).toEqual([]);
+});
+
+test("another language changes the whole app and is kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await openScreen(page, "/settings", "Settings");
+  await page.getByRole("combobox", { name: /Language|language/ }).first().selectOption("de");
+  await expect(page.getByRole("heading", { level: 1, name: "Einstellungen", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.localStorage.getItem("ps4upload.lang"))).toBe("de");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Einstellungen", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("each section opens from its address, and a search with no match says so", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await page.goto("/#/settings?tab=experimental");
+  await expect(page.getByRole("tab", { name: "Experimental" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Backup & Minion" }).click();
+  await expect(page).toHaveURL(/tab=backup/);
+  await expect(page.getByRole("button", { name: "Save to a file…" })).toBeVisible();
+  await page.getByPlaceholder("Search settings").fill("zzzz no such setting");
+  await expect(page.getByText("No setting matches your search.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the start folder refuses a path without / and keeps a full one", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await page.goto("/#/settings?tab=ps4");
+  const field = page.getByRole("textbox", { name: /^Files opens in this folder/ });
+  await field.fill("data/pkg");
+  await expect(page.getByRole("alert")).toHaveText("Type a full path on the PS4 that starts with /, for example /data/pkg.");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await field.fill("/data/pkg");
+  await field.press("Enter");
+  await expect(page.getByText("Files opens in /data/pkg.")).toBeVisible();
+  await expect.poll(async () => (await settings(page)).startFolder).toBe("/data/pkg");
+  expect(errors).toEqual([]);
+});
+
+test("the settings backup is saved as a file and restored from it after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await page.goto("/#/settings?tab=backup");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save to a file…" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^ps4upload-settings-\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(page.getByText("Settings saved to your downloads.")).toBeVisible();
+  const text = readFileSync(await file.path(), "utf8");
+  const backup = JSON.parse(text) as { app: string; items: Record<string, string> };
+  expect(backup.app).toBe("ps4upload-settings");
+  expect(backup.items["ps4upload.consoles.v1"]).toContain("192.0.2.10");
+
+  await page.getByTestId("backup-file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(text) });
+  const dialog = page.getByRole("dialog", { name: "Replace your settings?" });
+  await dialog.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText("Settings restored. The app reloads to use them.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a file that isn't a settings backup is refused", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await page.goto("/#/settings?tab=backup");
+  await page.getByTestId("backup-file").setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from("not json") });
+  await expect(page.getByText("This file can't be read as a settings backup.")).toBeVisible();
+  await page.getByTestId("backup-file").setInputFiles({ name: "other.json", mimeType: "application/json", buffer: Buffer.from('{"app":"other"}') });
+  await expect(page.getByText("This file isn't a PS4Upload settings backup.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
