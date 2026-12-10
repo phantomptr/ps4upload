@@ -705,9 +705,11 @@ function StreamView({
   const [micError, setMicError] = useState("");
   const toggleMic = async () => {
     setMicError("");
+    const s = stream.current;
     try {
-      await stream.current?.setMic(!micOn);
-      setMicOn(!micOn);
+      await s?.setMic(!micOn);
+      // A stream that went meanwhile took its microphone with it.
+      if (s && s === stream.current) setMicOn(!micOn);
     } catch (e) {
       setMicError(e instanceof Error && e.name === "NotAllowedError" ? tr("rp_mic_denied") : tr("rp_mic_failed"));
     }
@@ -754,6 +756,8 @@ function StreamView({
     return () => {
       s.close();
       stream.current = null;
+      // The next stream starts with the microphone off.
+      setMicOn(false);
     };
   }, [addr]);
 
