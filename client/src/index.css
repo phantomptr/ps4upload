@@ -1197,7 +1197,9 @@ body {
   left: 0;
   z-index: 100;
   padding: 0.5rem 1rem;
-  background: var(--color-accent);
+  /* The fill a main button has: in the dark themes --color-accent is the light blue for words
+   * and icons, too pale behind white text. */
+  background: var(--accent-fill);
   color: var(--color-accent-contrast);
   font-size: 0.875rem;
   font-weight: 500;

@@ -54,7 +54,7 @@ export default function Cheats() {
           <ol className="grid gap-2 sm:grid-cols-3" data-testid="cheats-steps">
             {(["cheats_step1", "cheats_step2", "cheats_step3"] as const).map((k, i) => (
               <li key={k} className="flex items-start gap-2.5 rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 py-2.5 text-xs text-[var(--color-muted)]">
-                <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[var(--color-accent)] text-[0.6875rem] font-semibold text-[var(--color-accent-contrast)]">
+                <span aria-hidden className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[image:var(--accent-fill)] text-[0.6875rem] font-semibold text-[var(--color-accent-contrast)]">
                   {i + 1}
                 </span>
                 <span>{tr(k)}</span>

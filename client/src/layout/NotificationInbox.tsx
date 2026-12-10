@@ -82,7 +82,7 @@ export function NotificationInbox() {
           <span
             aria-hidden
             data-testid="inbox-badge"
-            className="absolute -end-0.5 -top-0.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[var(--color-accent)] px-1 text-[0.625rem] font-semibold text-[var(--color-accent-contrast)]"
+            className="absolute -end-0.5 -top-0.5 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-[image:var(--accent-fill)] px-1 text-[0.625rem] font-semibold text-[var(--color-accent-contrast)]"
           >
             {unread > 9 ? "9+" : unread}
           </span>
