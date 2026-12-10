@@ -6,6 +6,8 @@ pub mod ddp;
 pub mod log;
 pub mod nexhen;
 pub mod payload;
+pub mod route;
+pub mod secret_text;
 pub mod state_dir;
 
 /// The PS4 helper's AVA1 port.

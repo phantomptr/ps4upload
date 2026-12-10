@@ -1,7 +1,8 @@
 /**
  * What was done from Minion (the PS4 browser pages) goes into Activity while the app runs, like
  * the app's own actions: uninstalls, payloads sent and downloaded, cheats added, save backups and
- * restores, the helper sent, installs stopped, USB drives ejected. Installs and uploads are the engine's queue, which Activity already
+ * restores, the helper sent, installs stopped, USB drives ejected, leftovers
+ * deleted. Installs and uploads are the engine's queue, which Activity already
  * follows (state/installQueue.ts). The engine keeps the last 100 in memory
  * (`GET /api/minion/activity`); an event from before the app opened is not repeated.
  */
@@ -35,6 +36,7 @@ const KINDS: readonly ActivityKind[] = [
   "helper",
   "install_cancel",
   "eject",
+  "delete",
 ];
 
 export function parseMinionEvents(v: unknown): MinionEvent[] {

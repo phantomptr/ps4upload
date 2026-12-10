@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
-import { ArchiveRestore, Loader2 } from "lucide-react";
-import { listSaveBackups, type SaveVersion } from "../api/engine";
+import { useEffect, useRef, useState } from "react";
+import { ArchiveRestore, Loader2, Pencil, Trash2 } from "lucide-react";
+import { deleteSaveBackup, fetchServerSave, listSaveBackups, listServerSaves, nameSaveBackup, type SaveVersion, type ServerSaveVersion } from "../api/engine";
 import { Button } from "./Button";
+import { useConfirm, usePrompt } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { ErrorCard } from "./ErrorCard";
 import { stampToDate } from "../lib/autoBackup";
+import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { useLangStore, useTr } from "../state/lang";
@@ -27,6 +29,17 @@ export function VersionsDialog({
   const lang = useLangStore((s) => s.lang);
   const [list, setList] = useState<SaveVersion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [onServer, setOnServer] = useState<ServerSaveVersion[]>([]);
+  const [serverError, setServerError] = useState<string | null>(null);
+  // The server's backup being copied here.
+  const [fetching, setFetching] = useState<string | null>(null);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
   // Retry: asks the list again.
   const [again, setAgain] = useState(0);
 
@@ -39,15 +52,81 @@ export function VersionsDialog({
       .catch((e) => {
         if (!gone) setError(errorText(tr, e));
       });
+    // A server that is off never holds up the ones here.
+    listServerSaves(titleId)
+      .then((r) => {
+        if (!gone) setOnServer(r);
+      })
+      .catch((e) => {
+        if (!gone) setServerError(errorText(tr, e));
+      });
     return () => {
       gone = true;
     };
   }, [titleId, tr, again]);
 
-  const when = (v: SaveVersion) => {
+  // Only what is not here as well: a copy here is named as on the server.
+  const names = new Set((list ?? []).map((v) => v.folder.split(/[\\/]/).pop()));
+  const elsewhere = list ? onServer.filter((v) => !names.has(v.version) && !names.has(`${v.version}-from-server`)) : [];
+
+  const restoreFromServer = async (v: ServerSaveVersion) => {
+    setFetching(`${v.console}/${v.version}`);
+    setServerError(null);
+    try {
+      const folder = await fetchServerSave(titleId, v);
+      // Closed meanwhile: the copy stays in the list, and nothing is asked.
+      if (!closed.current) onRestore(folder);
+    } catch (e) {
+      setServerError(errorText(tr, e));
+    } finally {
+      setFetching(null);
+    }
+  };
+
+  const when = (v: { created: string }) => {
     const d = stampToDate(v.created);
     if (!d) return v.created;
     return formatDate(d, "datetime", lang);
+  };
+
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const { prompt, dialog: promptDialog } = usePrompt();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [changeError, setChangeError] = useState<string | null>(null);
+  /** Does something to one backup here, then reads the list again. */
+  const change = async (v: SaveVersion, what: () => Promise<void>) => {
+    setBusy(v.folder);
+    setChangeError(null);
+    try {
+      await what();
+    } catch (e) {
+      setChangeError(errorText(tr, e));
+    } finally {
+      setBusy(null);
+      setAgain((n) => n + 1);
+    }
+  };
+  const giveName = async (v: SaveVersion) => {
+    const name = await prompt({
+      title: tr("versions_name"),
+      body: tr("versions_name_hint"),
+      defaultValue: v.name ?? "",
+      label: tr("name"),
+      valid: () => true,
+    });
+    if (name === null || name.trim() === (v.name ?? "")) return;
+    await change(v, () => nameSaveBackup(v.folder, name.trim()));
+  };
+  const remove = async (v: SaveVersion) => {
+    const ok = await confirm({
+      title: tr("versions_delete_title"),
+      body: tr("versions_delete_body", { when: v.name ? `${when(v)} (${v.name})` : when(v) }),
+      danger: true,
+      confirmLabel: tr("delete"),
+    });
+    if (!ok) return;
+    logAction("saves: delete a backup");
+    await change(v, () => deleteSaveBackup(v.folder));
   };
 
   return (
@@ -69,6 +148,7 @@ export function VersionsDialog({
             {tr("loading")}
           </p>
         )}
+        {changeError && <ErrorCard words={changeError} onDismiss={() => setChangeError(null)} />}
         {list && list.length === 0 && <p className="text-[var(--color-muted)]">{tr("versions_none")}</p>}
         {list && list.length > 0 && (
           <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto">
@@ -78,7 +158,12 @@ export function VersionsDialog({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{when(v)}</p>
+                  {v.name && (
+                    <p className="font-medium break-words" dir="auto">
+                      {v.name}
+                    </p>
+                  )}
+                  <p className={v.name ? undefined : "font-medium"}>{when(v)}</p>
                   <p className="text-xs text-[var(--color-muted)]">
                     {[
                       tr(v.auto ? "versions_kind_auto" : v.beforeRestore ? "versions_kind_before_restore" : "versions_kind_manual"),
@@ -90,17 +175,76 @@ export function VersionsDialog({
                     {v.folder}
                   </p>
                 </div>
-                <Button onClick={() => onRestore(v.folder)}>
-                  <ArchiveRestore className="h-4 w-4" aria-hidden />
-                  {tr("versions_restore")}
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    onClick={() => void giveName(v)}
+                    disabled={busy !== null}
+                    aria-label={tr("versions_name")}
+                    title={tr("versions_name")}
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => void remove(v)}
+                    disabled={busy !== null}
+                    aria-label={tr("delete")}
+                    title={tr("delete")}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </Button>
+                  <Button onClick={() => onRestore(v.folder)} disabled={busy === v.folder}>
+                    <ArchiveRestore className="h-4 w-4" aria-hidden />
+                    {tr("versions_restore")}
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
         )}
+        {(elsewhere.length > 0 || serverError) && (
+          <section className="flex flex-col gap-2" data-testid="versions-server">
+            <h3 className="font-semibold">{tr("versions_server_title")}</h3>
+            {elsewhere.length > 0 && <p className="text-xs text-[var(--color-muted)]">{tr("versions_server_hint")}</p>}
+            {serverError && (
+              <p role="alert" className="text-xs text-[var(--color-bad)]">
+                {serverError}
+              </p>
+            )}
+            <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+              {elsewhere.map((v) => {
+                const key = `${v.console}/${v.version}`;
+                return (
+                  <li
+                    key={key}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">{when(v)}</p>
+                      <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr">
+                        {v.console}
+                      </p>
+                    </div>
+                    <Button onClick={() => void restoreFromServer(v)} disabled={fetching !== null}>
+                      {fetching === key ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : (
+                        <ArchiveRestore className="h-4 w-4" aria-hidden />
+                      )}
+                      {tr("versions_restore")}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         <div className="flex justify-end">
           <Button onClick={onClose}>{tr("close")}</Button>
         </div>
+        {confirmDialog}
+        {promptDialog}
       </div>
     </Dialog>
   );

@@ -3,15 +3,31 @@
  * and a dot per other saved PS4, then what is running now (it opens Activity).
  */
 import { Link } from "react-router";
-import { ChevronUp, Loader2 } from "lucide-react";
+import { ChevronUp, Loader2, Zap } from "lucide-react";
 import { useTr } from "../state/lang";
+import { useSettings } from "../state/settings";
 import { useConsolesStore } from "../state/consoles";
 import { lightColor, lightKey, useConsoleRuntime, useConsoleStatusStore, UNKNOWN } from "../state/consoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { useRunning } from "../components/RunningJobs";
+import { consoleOnTailnet, useTailnet, viaText } from "../state/tailnet";
 
 function Dot({ color }: { color: string }) {
   return <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />;
+}
+
+/** Shown while a connected PS4 is kept awake all the time, so it is no mystery weeks later. */
+function KeepAwakeNote() {
+  const tr = useTr();
+  const always = useSettings((s) => s.keepPs4Awake === "always");
+  const up = useConsoleStatusStore((s) => Object.values(s.byAddr).some((rt) => rt.light === "up"));
+  if (!always || !up) return null;
+  return (
+    <span className="flex items-center gap-1 text-[var(--color-warn)]" title={tr("status_keep_awake_tooltip")}>
+      <Zap size={11} aria-hidden />
+      {tr("status_keep_awake")}
+    </span>
+  );
 }
 
 export function StatusBar() {
@@ -23,6 +39,7 @@ export function StatusBar() {
   const active = consoles.find((c) => c.addr === selected);
   const rt = useConsoleRuntime(active?.addr);
   const running = useRunning();
+  const via = viaText(tr, consoleOnTailnet(useTailnet(), active?.addr));
   const others = consoles.filter((c) => c.addr !== selected);
 
   const engineColor =
@@ -67,6 +84,11 @@ export function StatusBar() {
             {tr("status_fw", { version: rt.status.firmware })}
           </span>
         )}
+        {via && (
+          <Link to="/settings?tab=ps4#tailscale" className="rounded-full border border-[var(--color-accent)] px-2 text-[0.625rem]" data-testid="tailnet-chip">
+            {via}
+          </Link>
+        )}
       </div>
       {others.length > 0 && (
         <div className="flex items-center gap-1.5">
@@ -82,6 +104,7 @@ export function StatusBar() {
           })}
         </div>
       )}
+      <KeepAwakeNote />
       <Link
         to="/activity"
         className="ms-auto flex items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)]"

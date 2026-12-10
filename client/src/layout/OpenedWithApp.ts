@@ -3,7 +3,11 @@ import { useNavigate } from "react-router";
 import { create } from "zustand";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp } from "../lib/desktop";
+import { SHARE_EVENT, sharedFile, takeShared } from "../lib/incomingShare";
 import { linkTarget } from "../lib/openLinks";
+import { toLocalPaths } from "../lib/pickedFiles";
+import { tr } from "../state/lang";
+import { pushNotice } from "../state/toasts";
 
 /** Packages the app was opened with (.pkg files on this computer, or package links from a
  *  ps4upload:// link), waiting for Install to take them into its checks. */
@@ -14,6 +18,15 @@ export function takeOpenedPackages(): string[] {
   const { packages } = useOpenedPackages.getState();
   if (packages.length > 0) useOpenedPackages.setState({ packages: [] });
   return packages;
+}
+
+/** Archives another app shared, waiting for Files to ask about them. */
+export const useOpenedArchives = create<{ archives: string[] }>(() => ({ archives: [] }));
+
+export function takeOpenedArchives(): string[] {
+  const { archives } = useOpenedArchives.getState();
+  if (archives.length > 0) useOpenedArchives.setState({ archives: [] });
+  return archives;
 }
 
 /** The app's events and commands (src-tauri open_links.rs, opened_files.rs). */
@@ -56,11 +69,38 @@ export function useOpenedWithApp(): void {
             open(target.packages, target.route);
           }
         };
+        // Android: what other apps share with this one, or opened with it.
+        const takeSharing = async () => {
+          for (const s of takeShared()) {
+            if (s.kind === "text") {
+              if (s.link) open([s.link], "/install");
+              else pushNotice("warn", tr("share_in_no_link"));
+              continue;
+            }
+            const kind = sharedFile(s.name);
+            logAction(`shared with the app: ${kind}`);
+            if (kind === "unsupported") {
+              pushNotice("warn", tr("share_in_unsupported"));
+              continue;
+            }
+            const paths = s.kind === "path" ? [s.path] : await toLocalPaths([s.uri]);
+            // Taken from the app's queue already: it lands even when the screen changed meanwhile.
+            if (paths.length > 0 && kind === "package") open(paths, "/install");
+            else if (paths.length > 0) {
+              useOpenedArchives.setState((st) => ({ archives: [...st.archives, ...paths] }));
+              navigate("/files");
+            }
+          }
+        };
+        const onShare = () => void takeSharing();
+        window.addEventListener(SHARE_EVENT, onShare);
+        offs.push(() => window.removeEventListener(SHARE_EVENT, onShare));
         offs.push(await listen(FILES_EVENT, () => void takeFiles()));
         offs.push(await listen(LINK_EVENT, () => void takeLinks()));
         if (gone) return;
         await takeFiles();
         await takeLinks();
+        await takeSharing();
       } catch {
         // Not the app, or an app without these commands: nothing to take.
       }

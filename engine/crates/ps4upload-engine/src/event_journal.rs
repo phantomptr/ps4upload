@@ -65,7 +65,7 @@ impl JournalLine {
             level: level.into(),
             code: code.into(),
             console: console.map(str::to_string),
-            msg: msg.into(),
+            msg: ps4upload_core::secret_text::without_secrets(msg).into_owned(),
             id: None,
         }
     }

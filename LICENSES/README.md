@@ -19,7 +19,9 @@ License texts kept next to the code:
 | `third_party/ava1/LICENSE-MIT`, `LICENSE-APACHE` | MIT or Apache-2.0 |
 | `third_party/ava1/c/third_party/monocypher/LICENCE.md` | CC0-1.0 or BSD-2-Clause |
 | `third_party/ava1/c/third_party/blake3/LICENSE_*` | CC0-1.0 or Apache-2.0 (with or without LLVM exception) |
-| `third_party/bearssl/LICENSE.txt` | MIT (BearSSL, TLS in the PS4Upload Play console app) |
+| `third_party/bearssl/LICENSE.txt` | MIT (BearSSL, TLS in the PS4Upload Play console app and in `tailnet/`) |
+| `third_party/lwip/COPYING` | BSD-3-Clause (lwIP, used by `tailnet/`) |
+| `tailnet/NOTICE` | Credits for `tailnet/`: Tailscale (BSD-3-Clause) protocol code it ports, wireguard-go (MIT), Go x/crypto and x/net (BSD-3-Clause) |
 | `apps/play/third_party/qrcodegen/` (in each file) | MIT (QR codes in PS4Upload Play) |
 | `apps/play/third_party/jetbrains-mono/OFL.txt`, `apps/play/third_party/noto/*-OFL.txt` | SIL Open Font License 1.1 (PS4Upload Play's fonts) |
 

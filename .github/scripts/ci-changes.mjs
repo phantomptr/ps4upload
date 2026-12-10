@@ -67,6 +67,8 @@ export const RULES = [
   // The hardware smoke test: run by hand against a PS4, never in ci.
   { pattern: "tests/**", lanes: [] },
 
+  // The Tailscale core: the helper's job tests it, and the engine (and so the app) links it.
+  { pattern: "tailnet/**", lanes: ["payload", "engine", "desktop"] },
   // The helper's sources are also built and tested by the engine's ps4upload-ctest crate.
   { pattern: "payload/src/**", lanes: ["payload", "engine"] },
   { pattern: "payload/gen/**", lanes: ["payload", "engine"] },

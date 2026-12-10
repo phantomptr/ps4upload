@@ -7,6 +7,8 @@
 // script that asks (lib/rpSnapshot.ts). The screen only drives it. Not tried on a PS4 yet.
 
 import { remotePlayWsUrl } from "../api/remotePlay";
+import { padTouch } from "./androidPadTouch";
+import { gamepadsOf } from "./nativePad";
 import { remapPad } from "./rpButtonMap";
 import { DEFAULT_CONTROLLER_PREFS, type ControllerPrefs } from "./rpControllerPrefs";
 import { parseSnapshotRequest, takeSnapshot } from "./rpSnapshot";
@@ -665,7 +667,7 @@ export class RpStream {
       this.sendPad(IDLE_PAD, false);
       return;
     }
-    const pads = typeof navigator.getGamepads === "function" ? Array.from(navigator.getGamepads()) : [];
+    const pads = gamepadsOf(navigator);
     const fromPads = remapPad(padFromGamepads(pads, this.prefs.deadzone), this.prefs.buttonMap);
     const p = mergePads(mergePads(fromPads, padFromKeys(this.held, this.keymap)), this.screenPad);
     if (this.psHeld) p.buttons |= PadButton.PS;
@@ -680,6 +682,10 @@ export class RpStream {
       p.touch = p.touch ?? this.touch;
       if (this.touchPress) p.buttons |= PadButton.TOUCHPAD;
     }
+    // A DualShock 4's own touchpad on Android.
+    const pad = padTouch();
+    if (pad.touch) p.touch = p.touch ?? pad.touch;
+    if (pad.click) p.buttons |= PadButton.TOUCHPAD;
     if (this.prefs.motion) p.motion = currentMotion();
     this.sendPad(p, false);
   }

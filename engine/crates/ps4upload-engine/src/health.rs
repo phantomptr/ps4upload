@@ -183,7 +183,7 @@ async fn folder_names(
 
 /// The leftovers in [`LEFTOVER_DIRS`], without those this engine's uploads still need.
 pub async fn leftovers(st: &AppState, c: &Client, addr: &str) -> Vec<(String, u64)> {
-    let dests = crate::cleanup::upload_dests(&st.transfers, addr);
+    let dests = crate::cleanup::upload_dests(st, addr);
     let mut out = Vec::new();
     for dir in LEFTOVER_DIRS {
         if let Ok(list) = list_all(c, addr, dir).await {

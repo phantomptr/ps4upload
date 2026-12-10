@@ -909,35 +909,6 @@
         ],
         "type": "object"
       },
-      "DeleteBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "slot": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "user_id": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "Destination": {
         "description": "A saved destination as the API shows it (never the key).",
         "properties": {
@@ -1188,6 +1159,26 @@
         },
         "type": "object"
       },
+      "Doc": {
+        "properties": {
+          "consoles": {
+            "items": {
+              "$ref": "#/components/schemas/SavedConsole"
+            },
+            "type": "array"
+          },
+          "rev": {
+            "description": "0: never saved.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rev",
+          "consoles"
+        ],
+        "type": "object"
+      },
       "EjectBody": {
         "properties": {
           "addr": {
@@ -1208,6 +1199,47 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "EngineOpBody": {
+        "properties": {
+          "authkey": {
+            "type": "string"
+          },
+          "choice": {
+            "description": "op `system_choice`: \"system\" or \"own\".",
+            "type": "string"
+          },
+          "control_url": {
+            "type": "string"
+          },
+          "host": {
+            "description": "op `remember`, `forget`, `test_path`: the console's address as the app knows it.",
+            "type": "string"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "ip": {
+            "description": "op `remember`: the console's tailnet address.",
+            "type": "string"
+          },
+          "name": {
+            "description": "op `remember`: the console's name on the tailnet (optional).",
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "secs": {
+            "description": "op `test_path`: how long, 0 to end it.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "op"
+        ],
         "type": "object"
       },
       "Entry": {
@@ -1292,7 +1324,7 @@
             "type": "integer"
           },
           "kind": {
-            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`, `install_cancel`, `eject`.",
+            "description": "The app's Activity kind: `uninstall`, `payload`, `payload_download`, `cheat_download`,\n`save_backup`, `save_restore`, `helper`, `install_cancel`, `eject`, `delete`.",
             "type": "string"
           },
           "label": {
@@ -1478,25 +1510,6 @@
             ]
           }
         },
-        "type": "object"
-      },
-      "FetchBody": {
-        "properties": {
-          "dest_dir": {
-            "description": "A folder on this computer; left out, one of the engine's own.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "description": "The file or folder on a saved source (`remote://<id>/<path>`).",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ],
         "type": "object"
       },
       "Finding": {
@@ -2135,6 +2148,17 @@
         },
         "type": "object"
       },
+      "LevelBody": {
+        "properties": {
+          "detailed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "detailed"
+        ],
+        "type": "object"
+      },
       "Line": {
         "properties": {
           "level": {
@@ -2421,36 +2445,6 @@
         ],
         "type": "object"
       },
-      "NameBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "drive_id": {
-            "description": "The drive's `drive_id`; empty for one without an id, with its `path`.",
-            "type": "string"
-          },
-          "name": {
-            "description": "The name (at most 40 characters); empty: forget it.",
-            "type": "string"
-          },
-          "path": {
-            "description": "Where it is mounted (`/mnt/usb0`), for a drive without an id.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "NewTransfer": {
         "properties": {
           "addr": {
@@ -2483,6 +2477,69 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "OpBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "all_ports": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "allow": {
+            "type": "string"
+          },
+          "allow_mode": {
+            "type": "string"
+          },
+          "authkey": {
+            "type": "string"
+          },
+          "control_url": {
+            "type": "string"
+          },
+          "extra_endpoints": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extra_ports": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ftp_pasv": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
         "type": "object"
       },
       "OpenBody": {
@@ -2916,6 +2973,26 @@
         ],
         "type": "string"
       },
+      "PutBody": {
+        "properties": {
+          "base_rev": {
+            "description": "The revision this list was made from.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "consoles": {
+            "items": {
+              "$ref": "#/components/schemas/SavedConsole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_rev",
+          "consoles"
+        ],
+        "type": "object"
+      },
       "RangeReq": {
         "properties": {
           "count": {
@@ -3140,28 +3217,6 @@
               "integer",
               "null"
             ]
-          }
-        },
-        "type": "object"
-      },
-      "RemoveBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "confirm_friends": {
-            "type": "boolean"
-          },
-          "delete_data": {
-            "description": "Also delete the app's settings on the PS4.",
-            "type": "boolean"
           }
         },
         "type": "object"
@@ -3690,6 +3745,25 @@
         ],
         "type": "object"
       },
+      "SavedConsole": {
+        "description": "A saved PS4.",
+        "properties": {
+          "addr": {
+            "description": "Its address.",
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "addr"
+        ],
+        "type": "object"
+      },
       "Screenshot": {
         "description": "One picture for the report.",
         "properties": {
@@ -4141,6 +4215,90 @@
         "required": [
           "user",
           "item"
+        ],
+        "type": "object"
+      },
+      "SharedPref.request": {
+        "description": "One setting.",
+        "properties": {
+          "at": {
+            "description": "When it was changed, in milliseconds since 1970 by the browser's clock.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "v": {
+            "description": "Its value; null when it was taken away.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "type": "object"
+      },
+      "SharedPref.response": {
+        "description": "One setting.",
+        "properties": {
+          "at": {
+            "description": "When it was changed, in milliseconds since 1970 by the browser's clock.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "v": {
+            "description": "Its value; null when it was taken away.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "v",
+          "at"
+        ],
+        "type": "object"
+      },
+      "SharedPrefs": {
+        "properties": {
+          "keys": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SharedPref.response"
+            },
+            "type": "object"
+          },
+          "rev": {
+            "description": "0: never saved.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rev",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "SharedPrefsPut": {
+        "properties": {
+          "base_rev": {
+            "description": "The revision these were made from.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keys": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SharedPref.request"
+            },
+            "description": "Every setting kept, not only the changed ones.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "base_rev",
+          "keys"
         ],
         "type": "object"
       },
@@ -4848,6 +5006,13 @@
           "folder": {
             "type": "string"
           },
+          "name": {
+            "description": "The name someone gave it (it then stays until someone removes it).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "title_id": {
             "type": "string"
           },
@@ -5244,6 +5409,34 @@
         },
         "type": "object"
       },
+      "engine.cheats.RemoveBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "file": {
+            "description": "Only this file; left out, every cheat file of the game.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.collection.Settings": {
         "description": "What the Collection keeps between runs.",
         "properties": {
@@ -5323,6 +5516,36 @@
             "description": "The install's number (the `task` its start answered).",
             "type": [
               "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.drive_names.NameBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "drive_id": {
+            "description": "The drive's `drive_id`; empty for one without an id, with its `path`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name (at most 40 characters); empty: forget it.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Where it is mounted (`/mnt/usb0`), for a drive without an id.",
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -5749,6 +5972,28 @@
         },
         "type": "object"
       },
+      "engine.play_app_install.RemoveBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "confirm_friends": {
+            "type": "boolean"
+          },
+          "delete_data": {
+            "description": "Also delete the app's settings on the PS4.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "engine.queue.AddBody": {
         "properties": {
           "addr": {
@@ -5889,7 +6134,7 @@
             "type": "boolean"
           },
           "keep_alive_s": {
-            "description": "With no page attached, end the session this long after the last call (at most 600 s).",
+            "description": "With no page attached, end the session this long after the last call (at most 600 s; left\nout, 300).",
             "minimum": 0,
             "type": [
               "integer",
@@ -5943,6 +6188,37 @@
             ]
           },
           "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.saves_auto.DeleteBody": {
+        "properties": {
+          "folder": {
+            "description": "The backup's `folder`, as `GET /api/ps4/saves/backups` gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.saves_auto.NameBody": {
+        "properties": {
+          "folder": {
+            "description": "The backup's `folder`, as `GET /api/ps4/saves/backups` gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name; empty or left out: none.",
             "type": [
               "string",
               "null"
@@ -6012,9 +6288,39 @@
             "description": "Also send each backup to a saved server: `{source, folder}`; `null` (or an empty\n`source`): to this computer only.",
             "x-rust-type": "Option<Option<crate::saves_server::ServerTarget>>"
           },
+          "when_closed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "when_seen": {
             "type": [
               "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.saves_server.FetchBody": {
+        "properties": {
+          "console": {
+            "description": "The PS4's folder and the backup's own, as the list gives them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -6064,12 +6370,34 @@
         },
         "type": "object"
       },
+      "engine.sources.fetch.FetchBody": {
+        "properties": {
+          "dest_dir": {
+            "description": "A folder on this computer; left out, one of the engine's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "The file or folder on a saved source (`remote://<id>/<path>`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
       "engine.transfer_controls.SettingsBody": {
         "properties": {
           "bandwidth_cap_mbps": {
             "description": "MB/s; null or 0 for no limit.",
+            "x-rust-type": "Option<Option<f64>>"
+          },
+          "wake_for_uploads": {
             "type": [
-              "number",
+              "boolean",
               "null"
             ]
           }
@@ -6085,11 +6413,45 @@
               "number",
               "null"
             ]
+          },
+          "wake_for_uploads": {
+            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`).",
+            "type": "boolean"
           }
         },
         "required": [
-          "bandwidth_cap_mbps"
+          "bandwidth_cap_mbps",
+          "wake_for_uploads"
         ],
+        "type": "object"
+      },
+      "engine.users_manage.DeleteBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "slot": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user_id": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "engine.users_manage.RenameBody": {
@@ -7015,6 +7377,110 @@
           }
         },
         "summary": "Find the PS4s on the local network, and which of them run the helper",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/consoles/shared": {
+      "get": {
+        "description": "`GET /api/consoles/shared` → `{rev, consoles:[{addr, name?}]}`; `rev` 0 when never saved.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Doc"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The saved PS4s every app and browser of this engine shows",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/consoles/shared {base_rev, consoles}` → `{rev}`. Someone else saved since\n`base_rev`: 409 `changed`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "rev": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save the list of PS4s",
         "tags": [
           "consoles"
         ],
@@ -10546,6 +11012,88 @@
         }
       }
     },
+    "/api/logs/level": {
+      "get": {
+        "description": "`GET /api/logs/level` → `{detailed, until_ms}`: whether the engine writes detailed logs, and\nwhen it stops by itself (Unix ms, or null).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detailed": {},
+                    "until_ms": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the engine writes detailed logs",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/logs/level {detailed}` → the same as `GET`: turns the engine's detailed logs on\n(they turn off by themselves after a day) or off.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LevelBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detailed": {},
+                    "until_ms": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Turn the engine's detailed logs on (for a day) or off",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/logs/recent": {
       "get": {
         "description": "`GET /api/logs/recent?limit=200`",
@@ -13228,7 +13776,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RemoveBody"
+                "$ref": "#/components/schemas/engine.play_app_install.RemoveBody"
               }
             }
           },
@@ -14477,6 +15025,76 @@
         }
       }
     },
+    "/api/ps4/cheats/remove": {
+      "post": {
+        "description": "`POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a\ngame's cheat files (each place they are in), or only `file`. A patch goes only when named.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.cheats.RemoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "removed": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete a game's cheat files from the PS4",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/cleanup/delete": {
       "post": {
         "description": "`POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the\ncleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`\n(`changed`: a folder that is not empty any more).",
@@ -14798,7 +15416,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NameBody"
+                "$ref": "#/components/schemas/engine.drive_names.NameBody"
               }
             }
           },
@@ -19611,6 +20229,60 @@
         }
       }
     },
+    "/api/ps4/power/tick": {
+      "post": {
+        "description": "`POST /api/ps4/power/tick {addr}`: the PS4's idle time starts again, so it does not go into\nrest mode by itself while the app works with it. The app asks every two minutes during a job;\nthe helper does it at most once in 45 seconds. `{ok, ticked}`, or `{ok:false, err}`:\n`not_available` from a PS4 without the call, `bad_request` from an older helper.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.api.AddrBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Keep the PS4 from resting by itself for now",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/power/wake-login": {
       "post": {
         "description": "`POST /api/ps4/power/wake-login {addr, ask_passcode?}`: see the module notes.",
@@ -22446,7 +23118,8 @@
                   "properties": {
                     "ok": {
                       "type": "boolean"
-                    }
+                    },
+                    "tailnet_note": {}
                   },
                   "type": "object"
                 }
@@ -22620,7 +23293,7 @@
     },
     "/api/ps4/saves/auto": {
       "get": {
-        "description": "`GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,\nnotice, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,\nunchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the\nlast pass for each PS4 went.",
+        "description": "`GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,\nwhen_closed, notice, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,\nunchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the\nlast pass for each PS4 went.",
         "responses": {
           "200": {
             "content": {
@@ -22649,7 +23322,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,\nnotice?, consoles?, add_console?, remove_console?, server?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
+        "description": "`POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,\nwhen_closed?, notice?, consoles?, add_console?, remove_console?, server?}` → the same as `GET`. Fields left out stay as they are. `keep` is\n1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22998,7 +23671,7 @@
     },
     "/api/ps4/saves/backups": {
       "get": {
-        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, console, console_id?, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
+        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, name?, console, console_id?, users, files, bytes}]}`: the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
         "parameters": [
           {
             "in": "query",
@@ -23048,6 +23721,125 @@
           }
         },
         "summary": "The save backups on this computer, newest first",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/backups/delete": {
+      "post": {
+        "description": "`POST /api/ps4/saves/backups/delete {folder}` → `{ok, folder}`: removes one save backup from\nthis computer (nothing on the PS4, and not its copy on a server). 404 `not_found`: not one of\nthe backups; 409 `busy`: it is being put back.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.saves_auto.DeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {},
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove one save backup from this computer",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/backups/name": {
+      "post": {
+        "description": "`POST /api/ps4/saves/backups/name {folder, name?}` → `{ok, folder, name}`: gives a save backup\na name, or takes it away (`name` empty). An automatic backup with a name is not removed when\nnewer ones come. 404 `not_found`: not one of the backups.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.saves_auto.NameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {},
+                    "name": {},
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Name a save backup, or take its name away",
         "tags": [
           "saves"
         ],
@@ -23213,6 +24005,168 @@
             "in": "body",
             "name": "addr",
             "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/server": {
+      "get": {
+        "description": "`GET /api/ps4/saves/server?title_id=` → `{configured, backups:[{console, title_id, version,\ncreated}]}`: one game's save backups on the server automatic backups also go to, newest\nfirst. `configured` is false when no server is chosen.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "title_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "backups": {
+                          "type": "array"
+                        },
+                        "configured": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "backups": {},
+                        "configured": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One game's save backups on the server, newest first",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/server/fetch": {
+      "post": {
+        "description": "`POST /api/ps4/saves/server/fetch {title_id, console, version}` → `{ok, folder, files, bytes}`:\ncopies one backup from the server into the backup folder here, for `saves/restore`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.saves_server.FetchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "files": {},
+                    "folder": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copy a save backup from the server to this computer",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [],
+            "in": "body",
+            "name": "console",
+            "required": false
           },
           "response_schema": "literal"
         }
@@ -23793,6 +24747,119 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/tailnet": {
+      "get": {
+        "description": "`GET /api/ps4/tailnet?addr=` — the PS4's own Tailscale.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's own Tailscale: its state, and which devices may reach it",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/tailnet {addr, op, ...}` — \"Put this PS4 on Tailscale\": turns it on or off, signs\nit out, renames it, or says which devices may reach it; answers the status.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a PS4 on Tailscale, pause it, sign it out, or say which devices may reach it",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -24891,7 +25958,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteBody"
+                "$ref": "#/components/schemas/engine.users_manage.DeleteBody"
               }
             }
           },
@@ -26988,6 +28055,110 @@
         }
       }
     },
+    "/api/shared/prefs": {
+      "get": {
+        "description": "`GET /api/shared/prefs` — `{rev, keys:{name:{v, at}}}`; `rev` 0 when never saved.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedPrefs"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The web UI's settings every browser of this engine shares",
+        "tags": [
+          "shared"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/shared/prefs {base_rev, keys}` — `{rev}`. Another browser saved since `base_rev`:\n409 `changed`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedPrefsPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "rev": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save the settings browsers share",
+        "tags": [
+          "shared"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/sources": {
       "get": {
         "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret}]}`. Never a password.",
@@ -27121,7 +28292,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FetchBody"
+                "$ref": "#/components/schemas/engine.sources.fetch.FetchBody"
               }
             }
           },
@@ -27166,6 +28337,10 @@
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not enough space"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -28168,6 +29343,431 @@
         }
       }
     },
+    "/api/tailnet": {
+      "get": {
+        "description": "`GET /api/tailnet` — this device's Tailscale: its state, the sign-in link while one is needed,\nits peers, and the PS4s it knows there.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "This device's Tailscale: its state, its name and address, the other devices, and the PS4s it knows there",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/tailnet {op, ...}` — turns this device's Tailscale on or off, signs it out, renames\nit, or says how to use the Tailscale app on this device; answers the status.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineOpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Turn this device's Tailscale on or off, sign it out, or rename it",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/tailnet/check": {
+      "get": {
+        "description": "`GET /api/tailnet/check?addr=` — the Connection check by path: the home network first (the\nloader, the helper, Remote Play), then the same over Tailscale when nothing answered there.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether a PS4 answers at home, and over Tailscale when it does not",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/tailnet/consoles": {
+      "get": {
+        "description": "`GET /api/tailnet/consoles[?refresh=1&all=1&addr=]` — the PS4Upload consoles on this device's\nTailscale network: `{ok, backend, can_list, cached, age_ms, consoles: [{name, tailnet_name,\ntailnet_ip, lan_host, id, reachable, via, online, paired, hosts, error, kind, os}]}`.\n\n* `kind` ([`peer_kind`]): `ps4` when its helper answered as the PS4 (or its Tailscale says\n  its OS is the PS4's), `device` for a phone or computer, `unknown` otherwise. Only `ps4` is\n  offered as a console: every PS4Upload device's node is named `…-ps4u`. `os`: what its\n  Tailscale reports, when this device's list carries it.\n\n* `backend`: how this device is on Tailscale (`builtin`, `system`, `none`). `can_list`: whether\n  a peer list could be read (false on a phone with only the system Tailscale app: type the\n  address instead, `addr=`).\n* Each console was asked on TCP 9130 through Tailscale: `reachable` when its helper answered,\n  `id` its AVA1 key (hex, the same at every address), `via` `builtin` or `system`, `error`\n  why not. Nothing is paired or pinned by asking, and no code shows on the PS4.\n* `lan_host`: its home address when this engine knows one; `hosts` every address it was met\n  at; `paired`: this engine met it before.\n* `addr=` probes that one address now (a 100.x address or a MagicDNS name) and answers\n  `{ok, console: {...}}`; 400 `not_tailnet` when it is neither.\n\nAnswered from the last minute's look unless `refresh=1`; nothing is looked for in the\nbackground.",
+        "parameters": [
+          {
+            "description": "One address to probe: a tailnet IPv4 or a MagicDNS name.",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "Look again instead of answering from the last minute's list.",
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Probe every online peer, not only the ones named like a console.",
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "console": {},
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "properties": {
+                        "age_ms": {},
+                        "backend": {},
+                        "cached": {
+                          "type": "boolean"
+                        },
+                        "can_list": {},
+                        "consoles": {},
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "age_ms": {
+                          "type": "integer"
+                        },
+                        "backend": {},
+                        "cached": {
+                          "type": "boolean"
+                        },
+                        "can_list": {},
+                        "consoles": {
+                          "items": {},
+                          "type": "array"
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Find the PS4s on this device's Tailscale network",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "mixed"
+        }
+      }
+    },
+    "/api/tailnet/route": {
+      "get": {
+        "description": "`GET /api/tailnet/route?addr=` — why the engine reaches that console the way it does now: the\nlast home probe and its age, the tailnet address, the way this device has, the last switch.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How the engine reaches a PS4 now (home or Tailscale), and why",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/tailnet/via": {
+      "get": {
+        "description": "`GET /api/tailnet/via?addr=` — the way that console is reached now.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "latency_ms": {},
+                    "via": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether a PS4 is reached at home or through Tailscale",
+        "tags": [
+          "tailnet"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/transfers": {
       "get": {
         "description": "`GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer (of those that ended,\nthe 500 newest), and the speed limit uploads use (null: none).",
@@ -28205,7 +29805,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.",
+        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -28244,9 +29844,17 @@
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -28421,7 +30029,7 @@
     },
     "/api/transfers/settings": {
       "get": {
-        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps}`: the speed limit for each upload, in\nMB/s (null: none).",
+        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps, wake_for_uploads}`: the speed limit for\neach upload, in MB/s (null: none), and whether a PS4 in rest mode is woken when an upload waits\nfor it (one paired for Remote Play).",
         "responses": {
           "200": {
             "content": {
@@ -28450,7 +30058,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps}` → the settings now. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?}` → the settings now. A\nfield left out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -29473,6 +31081,9 @@
       "name": "share"
     },
     {
+      "name": "shared"
+    },
+    {
       "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
       "name": "sources"
     },
@@ -29482,6 +31093,9 @@
     },
     {
       "name": "strict-local"
+    },
+    {
+      "name": "tailnet"
     },
     {
       "description": "Uploads from this computer to the PS4.",

@@ -20,6 +20,11 @@ AVA1 := ../third_party/ava1/c
 BLAKE3_DIR := $(AVA1)/third_party/blake3
 MONO_DIR := $(AVA1)/third_party/monocypher
 
+# The Tailscale core (src/tailnet_node.c, ../tailnet): its own Makefile builds it for the PS4, with
+# BearSSL and lwIP (../third_party).
+TAILNET_DIR := ../tailnet
+TAILNET_LIBS := $(addprefix $(TAILNET_DIR)/build/ps4/,libtailnet.a liblwip.a libbearssl.a)
+
 AVA1_LIB := ava1_wire.c ava1_frame.c ava1_keys.c ava1_noise.c ava1_conn.c \
             ava1_store.c ava1_pairlimit.c ava1_server.c ava1_trust.c \
             ava1_aead.c ava1_chacha_avx2.c ava1_b3.c ava1_ranges.c \
@@ -34,9 +39,9 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/vpad_ps4.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/ava1_glue.c
 
-INCLUDES := -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
+INCLUDES := -Isrc -Igen -I$(TAILNET_DIR)/include -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 # NDEBUG: a release build. An assert (AVA1's, BLAKE3's) that fired would abort the whole process,
 # and in GoldHEN's shared process that ends every other payload too.
 CFLAGS := -Wall -Wextra -Werror -g -DNDEBUG $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
@@ -64,8 +69,19 @@ HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wil
 
 all: $(ELF)
 
-$(ELF): $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) Makefile
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(LIBS)
+$(ELF): $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(TAILNET_LIBS) Makefile
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
+
+# Always asks the core's Makefile (it knows its sources); the archives change only when they did.
+.PHONY: FORCE
+$(TAILNET_LIBS): FORCE
+	@$(MAKE) --no-print-directory -s -C $(TAILNET_DIR) TARGET=ps4 "HEAP_RENAMES=$(HEAP_RENAMES)" lib
+
+# The server accepts through tailnet_node_accept: a connection the Tailscale forwarder made has its
+# device's address, not 127.0.0.1 (src/tailnet_node.h).
+build/ava1/ava1_server.o: $(AVA1)/ava1_server.c $(HEADERS) Makefile ../VERSION
+	@mkdir -p $(dir $@)
+	$(CC) $(AVA1_CFLAGS) -Daccept=tailnet_node_accept -c -o $@ $<
 
 # ../VERSION is baked into every object (PS4UPLOAD_VERSION): a bump rebuilds them all.
 build/%.o: src/%.c $(HEADERS) Makefile ../VERSION
@@ -147,6 +163,8 @@ host-test:
 	./build/host/klog_relay_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/wake_selftest tests/wake_selftest.c src/wake.c
 	./build/host/wake_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/power_tick_selftest tests/power_tick_selftest.c src/power_tick.c
+	./build/host/power_tick_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/life_port_selftest tests/life_port_selftest.c
 	./build/host/life_port_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/drive_id_selftest tests/drive_id_selftest.c
@@ -171,6 +189,9 @@ host-test:
 	./build/host/app_api_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/mesh_selftest tests/mesh_selftest.c src/mesh.c -lpthread
 	./build/host/mesh_selftest
+	$(MAKE) -s -C ../tailnet SAN=1 lib
+	$(HOST_CC) -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Isrc -I../tailnet/include -DTAILNET_NODE_HOST_TEST -o build/host/tailnet_node_selftest tests/tailnet_node_selftest.c src/tailnet_node.c ../tailnet/build/asan/libtailnet.a ../tailnet/build/asan/liblwip.a ../tailnet/build/asan/libbearssl.a -lpthread
+	./build/host/tailnet_node_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DVPAD_HOST_TEST -o build/host/vpad_ps4_selftest tests/vpad_ps4_selftest.c src/vpad_ps4.c src/apps_json.c
 	./build/host/vpad_ps4_selftest
 

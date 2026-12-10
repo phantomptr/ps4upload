@@ -35,6 +35,15 @@
 	<!-- The name under the home-screen icon, as on Android. -->
 	<key>CFBundleDisplayName</key>
 	<string>PS4Upload</string>
+	<!-- Game Mode for Remote Play (iOS and iPadOS 18 and later): the system turns it on by itself while the app fills the
+	     screen. LSSupportsGameMode is the 26 systems' key; GCSupportsGameMode is what the ones
+	     before read. -->
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.games</string>
+	<key>LSSupportsGameMode</key>
+	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
 	<!-- The app's Documents folder shows in the Files app. -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>

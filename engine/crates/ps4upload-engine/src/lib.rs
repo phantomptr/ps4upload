@@ -1,8 +1,9 @@
-//! PS4Upload's engine: a small HTTP API on 127.0.0.1:19310 (`PS4UPLOAD_ENGINE_PORT`) that the app
+//! PS4Upload's engine: a small HTTP API on port 19310 (`PS4UPLOAD_ENGINE_PORT`) that the app
 //! talks to, and that talks to the PS4 (DDP discovery, the payload loader, the helper over AVA1).
 //!
-//! No authentication (the owner's choice): it listens on loopback only, unless a self-hosted
-//! engine is told otherwise (`net` module: `PS4UPLOAD_BIND`, `PS4UPLOAD_ALLOW_IP`).
+//! No authentication (the owner's choice): only this computer may use it (and who
+//! `PS4UPLOAD_ALLOW_IP` names); a device on the network reaches the pages for friends, phones and
+//! PS4Upload Play, nothing else (`net` module).
 //!
 //! The routes are docs/API.md (the v0.1 contract). Errors are JSON: `{"error": "<message>",
 //! "reason": "<token>"}` (`helper_not_running`, `not_paired`, `unsupported`, `busy`,
@@ -34,6 +35,7 @@ pub mod api;
 mod app_icon;
 pub mod archives;
 pub mod audit;
+pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;
@@ -46,6 +48,7 @@ pub mod console_copy;
 pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
+pub mod crash_reports;
 pub mod disk_usage;
 pub mod drive_names;
 pub mod event_journal;
@@ -56,6 +59,7 @@ pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
 pub mod find_helper;
 pub mod folder_sizes;
+mod folder_zip;
 pub mod fpkg;
 pub mod frame_decode;
 pub mod ftp_fetch;
@@ -81,6 +85,7 @@ mod join_room;
 mod join_route;
 mod join_test_guest;
 mod join_voice;
+pub mod keep_awake;
 pub mod library;
 pub mod link;
 pub mod local_fs;
@@ -130,8 +135,16 @@ pub mod schedules;
 pub mod search;
 pub mod settings_store;
 mod share;
+pub mod shared_consoles;
+pub mod shared_prefs;
 pub mod sources;
 mod support_api;
+mod tailnet_api;
+mod tailnet_discover;
+pub(crate) mod tailnet_engine;
+mod tailnet_guest;
+mod tailnet_op;
+pub(crate) mod tailnet_system;
 mod together_guard;
 pub mod transfer_controls;
 pub mod transfers;
@@ -140,6 +153,7 @@ pub mod update;
 pub mod users_manage;
 mod vpad;
 pub mod wake_login;
+pub mod wake_waiting;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
@@ -259,20 +273,29 @@ impl AppState {
         let minion = Arc::new(minion::Minion::load(data_dir.as_deref()));
         AppState {
             minion,
-            client,
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
             helper_elf: helper_elf_path(),
             transfers: Arc::new(match &data_dir {
-                Some(d) => transfers::Transfers::default()
-                    .with_settings_file(d.join(transfers::SETTINGS_FILE)),
+                Some(d) => {
+                    let t = transfers::Transfers::default()
+                        .with_settings_file(d.join(transfers::SETTINGS_FILE));
+                    match &client {
+                        Some(c) => t.with_kept_file(d.join(transfers::KEPT_FILE), c),
+                        None => t,
+                    }
+                }
                 None => transfers::Transfers::default(),
             }),
             experimental,
             data_dir,
+            client,
             report_dir: None,
             games: Arc::default(),
-            pkg_host: Arc::default(),
+            pkg_host: Arc::new(match &data_dir_for_queue {
+                Some(d) => pkg_host::PkgHost::with_file(d.join(pkg_host::FILE)),
+                None => pkg_host::PkgHost::default(),
+            }),
             library: Arc::default(),
             rp: Arc::default(),
             sending: Arc::default(),
@@ -431,7 +454,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/openapi.json", get(openapi::serve))
         .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
+        .route(
+            "/api/logs/level",
+            get(logs::level_get).post(logs::level_set),
+        )
         .route("/api/consoles/discover", get(discover))
+        .route(
+            "/api/consoles/shared",
+            get(shared_consoles::get).put(shared_consoles::put),
+        )
         .route("/api/ps4/status", get(ps4_status))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/remove-helper", post(remove_helper::remove))
@@ -664,6 +695,7 @@ pub fn router(state: AppState) -> Router {
             post(rp_golive::install_ffmpeg),
         )
         .route("/api/ps4/power", post(api::power))
+        .route("/api/ps4/power/tick", post(api::power_tick))
         .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
         .route(
             "/api/ps4/power/wake-login/passcode",
@@ -727,6 +759,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
+        .route("/api/ps4/cheats/remove", post(cheats::remove))
         .route("/api/ps4/saves/backup", post(saves::backup))
         .route(
             "/api/ps4/saves/backup/progress",
@@ -808,6 +841,13 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
         .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
+        .route("/api/ps4/saves/backups/name", post(saves_auto::name_backup))
+        .route(
+            "/api/ps4/saves/backups/delete",
+            post(saves_auto::delete_backup),
+        )
+        .route("/api/ps4/saves/server", get(saves_server::list))
+        .route("/api/ps4/saves/server/fetch", post(saves_server::fetch))
         // The network check and the speed test.
         .route("/api/net/doctor", get(net_doctor::doctor))
         .route("/api/net/speed-test", post(net_doctor::speed_start))
@@ -990,6 +1030,39 @@ pub fn router(state: AppState) -> Router {
                 move |b| unfinished::diff_route(State(st), b)
             }),
         );
+    // Tailscale: this device's own node, the way to each PS4, and the PS4's node (tailnet_*.rs).
+    let api = api
+        .route(
+            "/api/tailnet",
+            get(tailnet_api::engine_status).post(tailnet_api::engine_op),
+        )
+        .route("/api/tailnet/route", get(tailnet_api::route))
+        .route("/api/tailnet/via", get(tailnet_api::via))
+        .route(
+            "/api/tailnet/check",
+            get({
+                let st = later_state.clone();
+                move |q| tailnet_api::check(State(st), q)
+            }),
+        )
+        .route(
+            "/api/tailnet/consoles",
+            get({
+                let st = later_state.clone();
+                move |q| tailnet_discover::consoles(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/tailnet",
+            get({
+                let st = later_state.clone();
+                move |q| tailnet_api::status(State(st), q)
+            })
+            .post({
+                let st = later_state.clone();
+                move |b| tailnet_api::op(State(st), b)
+            }),
+        );
     // The settings files in one document, and back (settings_store.rs).
     let api = api
         .route(
@@ -1000,12 +1073,25 @@ pub fn router(state: AppState) -> Router {
             }),
         )
         .route(
+            "/api/shared/prefs",
+            get({
+                let st = later_state.clone();
+                move || shared_prefs::get(State(st))
+            })
+            .put({
+                let st = later_state.clone();
+                move |b| shared_prefs::put(State(st), b)
+            }),
+        )
+        .route(
             "/api/settings/restore",
             post({
                 let st = later_state.clone();
                 move |b| settings_store::restore(State(st), b)
             }),
         );
+    // What would end friends' game in a Play Room asks first (together_guard.rs).
+    let api = api.layer(axum::middleware::from_fn(together_guard::ends_play));
     // Every change through the API goes in the audit log, whoever asked (audit.rs).
     audit::install(data_dir.as_deref());
     let api = api.layer(axum::middleware::from_fn(audit::record));
@@ -1072,11 +1158,25 @@ pub async fn serve_with(
     state: AppState,
     cfg: net::NetConfig,
 ) -> std::io::Result<()> {
+    logs::restore_detailed(state.data_dir.as_deref());
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
-    // The event feed's watcher: transfers, the queue and folder scans (events.rs).
-    events::start_watcher(state.clone());
+    // Uploads that have not ended are kept on the disk, and go on when their PS4 is back.
+    let first = state
+        .transfers
+        .tend(Arc::new(|a| Box::pin(queue::helper_answers(a))));
+    // Once only: a phone serves again when the system took the listener away meanwhile.
+    if first {
+        // The event feed's watcher: transfers, the queue and folder scans (events.rs).
+        events::start_watcher(state.clone());
+        // Installs an earlier engine was in the middle of go on.
+        state.pkg_host.go_on().await;
+        install_runs::go_on(&state);
+        keep_awake::start(state.clone());
+        // A PS4 in rest mode is woken for an upload that waits for it.
+        wake_waiting::start(state.clone());
+    }
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);
@@ -1101,6 +1201,13 @@ pub async fn serve_with(
         play_app::set_listen(at);
         play_discovery::start(at, cfg.allow.to_vec());
     }
+    // Friends' consoles over this device's own Tailscale: a listener of their own on 127.0.0.1
+    // that serves only their sockets (tailnet_guest.rs), which the node serves on this engine's
+    // port of its tailnet address. Before the node, which takes the rule when it starts.
+    let _guest = tailnet_guest::boot(listener.local_addr().map_or(0, |a| a.port())).await;
+    // Off the async threads: starting the node reads and writes its keys.
+    let (client, dir) = (state.client.clone(), state.data_dir.clone());
+    let _ = tokio::task::spawn_blocking(move || tailnet_api::boot(client, dir.as_deref())).await;
     let data_dir = state.data_dir.clone();
     let app = app(state, &cfg);
     // The same app over HTTPS too, when turned on (https_serve.rs).
@@ -1250,7 +1357,15 @@ async fn discover(State(st): State<AppState>, Query(q): Query<DiscoverQuery>) ->
                 .collect(),
         ),
         None => {
-            let nets = ps4upload_core::ddp::sweep_nets(&extra);
+            let nets = if room_env::in_container() {
+                room_env::container_nets(
+                    &ps4upload_core::ddp::local_private_ipv4s(),
+                    &extra,
+                    |name| std::env::var(name).ok(),
+                )
+            } else {
+                ps4upload_core::ddp::sweep_nets(&extra)
+            };
             let hosts = find_helper::hosts_of(&nets);
             (nets, hosts)
         }
@@ -1590,6 +1705,9 @@ async fn payload_send(
     let Some(host) = need_addr(q.host) else {
         return missing_addr();
     };
+    if let Some(r) = tailnet_api::home_only(&host, "Sending a payload").await {
+        return r;
+    }
     let port = q.port.unwrap_or(ps4upload_core::LOADER_PORT);
     let image = if body.is_empty() {
         match helper_image(&st).await {
@@ -1703,7 +1821,7 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 }
 
 pub const USAGE: &str = "usage:
-  ps4upload-engine                       serve the API on 127.0.0.1:19310 (PS4UPLOAD_ENGINE_PORT)
+  ps4upload-engine                       serve on port 19310 (PS4UPLOAD_ENGINE_PORT)
   ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>
   ps4upload-engine --healthcheck         exit 0 when the engine on this computer answers
   ps4upload-engine mcp [--url URL]       an MCP server on stdin/stdout for an AI assistant: it
@@ -1711,7 +1829,8 @@ pub const USAGE: &str = "usage:
 
 settings (environment):
   PS4UPLOAD_ENGINE_PORT  the port (19310)
-  PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
+  PS4UPLOAD_BIND         the address to listen on (every interface; 127.0.0.1 for none but
+                         this computer's: friends, phones and PS4Upload Play then can't connect)
   PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
                          (192.168.1.0/24). The engine has no password: a network you trust only.
   PS4UPLOAD_TRUSTED_PROXY  reverse proxies whose X-Forwarded-For is believed (addresses or

@@ -197,6 +197,9 @@
   "hero.new_text": "Oyun Odaları, arkadaşınla paylaşma, konsol için PS4Upload Play",
   "hero.start": "Başlayın",
   "hero.title2": "PS4'ün için her şey, <span class=\"grad\">tek uygulamada</span>.",
+  "howto.away.ts1": "Evdeyken <b>Bağlantı</b>'yı açın, <b>Bu PS4'ü Tailscale'e ekle</b>'ye basın ve Tailscale hesabınızla oturum açın (ücretsiz bir hesap yeterli).",
+  "howto.away.ts2": "Yanınıza alacağınız telefonda ya da dizüstünde <b>Ayarlar › Tailscale</b>'i açın ve aynı hesapla oturum açın. Tailscale uygulaması gerekmez.",
+  "howto.away.ts3": "Evden uzaktayken her zamanki gibi bağlanıp oynayın. Durum çubuğu <i>Tailscale üzerinden</i> yazısını, doğrudan mı aktarılarak mı olduğunu ve gecikmeyi gösterir.",
   "howto.fast.p3": "<b>Bağlantı › Durum Denetimi</b> bölümünü aç: bu bilgisayarın PS4'e nasıl ulaştığını denetler ve iki yöndeki gerçek hızı ölçer.",
   "howto.fast.s1": "Uygulama MB/s cinsinden sayar. Gigabit ağ en fazla yaklaşık 110 MB/s verir; yaklaşık 11 MB/s, arada bir yerde 100 Mbit bir port veya kablo olduğu anlamına gelir.",
   "howto.fast.s2": "PS4 için ağ kablosu kullanın, mümkünse bilgisayar için de. Wi-Fi en iyi durumda yaklaşık 30 MB/s verir.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Güncellemeler ve eklentiler her oyunun sayfasından kurulur",
   "tour.workshop.t2": "Bu bilgisayarı daha az kullanın: işlemcinin yarısı, düşük öncelikte, böylece hızlı kalır",
   "tour.workshop.text2": "Bu bilgisayardaki bir oyun klasöründen veya PS4 paketinden, PS4'ünüzün yükleyicisinin kabul ettiği bir PS4 paketi oluşturun. Oyunun güncellemesini de eklerseniz paket, oyunu doğrudan güncellemenin sürümüyle yükler.",
-  "tour.workshop.title": "Atölye"
+  "tour.workshop.title": "Atölye",
+  "ts.lead": "PS4'ünüzü kendi Tailscale hesabınız üzerinden her yerden oynayın. Hiçbir cihaza Tailscale uygulaması kurmanız gerekmez: uygulama ve PS4 tailnet'inize kendiliğinden katılır.",
+  "ts.title": "Tailscale: PS4'ünüz, her yerden"
 }

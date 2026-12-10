@@ -447,7 +447,7 @@ impl Shared {
         (id, rx)
     }
 
-    fn remove_viewer(&self, id: u64) {
+    pub(crate) fn remove_viewer(&self, id: u64) {
         if let Ok(mut v) = self.viewers.lock() {
             v.retain(|x| x.id != id);
         }

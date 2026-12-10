@@ -4,8 +4,10 @@
 //! separate listener on the network ([`LAN_PORT`], started on the first stream install), which
 //! answers only `GET`/`HEAD /pkg-host/<token>/<name>.pkg` for files registered here, each under
 //! its own random 128-bit token; anything else is a 404. Range requests are answered (the
-//! installer resumes and reads in pieces). A registration ends when the engine stops or after
-//! [`IDLE_LIMIT`] without a request.
+//! installer resumes and reads in pieces). A registration ends after [`IDLE_LIMIT`] without a
+//! request. The ones for files on this computer are kept in `<data dir>/pkg-host.json`: the
+//! PS4 goes on downloading over a restart of the engine (an update of the app, say) as long as
+//! the file is still the same.
 //!
 //! A package can also live on a saved network source (`remote://<id>/<path>`, see `sources`):
 //! the engine then reads it from the source piece by piece as the PS4 asks for it, so nothing
@@ -23,6 +25,7 @@ use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -113,14 +116,152 @@ struct Entry {
     fetches: u64,
 }
 
+/// A registration as the file keeps it.
+#[derive(Serialize, Deserialize)]
+struct Saved {
+    token: String,
+    path: PathBuf,
+    size: u64,
+    /// The file's own time when it was registered: another file put there since is not it.
+    mtime_ms: u64,
+    /// When the PS4 last asked for it.
+    last_ms: u64,
+}
+
+pub const FILE: &str = "pkg-host.json";
+/// How often a download that goes on is written down again.
+const SAVE_EVERY: Duration = Duration::from_secs(300);
+
+fn mtime_ms(path: &Path) -> Option<u64> {
+    let t = std::fs::metadata(path).ok()?.modified().ok()?;
+    let d = t.duration_since(std::time::UNIX_EPOCH).ok()?;
+    u64::try_from(d.as_millis()).ok()
+}
+
 #[derive(Default)]
 pub struct PkgHost {
+    file: Option<PathBuf>,
+    saved_at: Mutex<Option<Instant>>,
+    /// Each local file's own time when it was registered, by token.
+    mtimes: Mutex<HashMap<String, u64>>,
     entries: Mutex<HashMap<String, Entry>>,
     /// The listener's port once started.
     port: tokio::sync::Mutex<Option<u16>>,
 }
 
 impl PkgHost {
+    /// Keeps the registrations in `file`, and takes back those an earlier engine left there
+    /// whose file is still the same.
+    pub fn with_file(file: PathBuf) -> PkgHost {
+        let left: Vec<Saved> = std::fs::read(&file)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        let mut host = PkgHost {
+            file: Some(file),
+            ..PkgHost::default()
+        };
+        let now = crate::logs::now_ms();
+        for k in left {
+            let age = Duration::from_millis(now.saturating_sub(k.last_ms));
+            let same = std::fs::metadata(&k.path).is_ok_and(|m| m.is_file() && m.len() == k.size)
+                && mtime_ms(&k.path) == Some(k.mtime_ms);
+            // (A clock that does not reach back that far: seen just now.)
+            if age >= IDLE_LIMIT || !same {
+                continue;
+            }
+            let last = Instant::now().checked_sub(age).unwrap_or_else(Instant::now);
+            let entry = Entry {
+                src: Src::Local(k.path),
+                size: k.size,
+                last,
+                fetches: 0,
+            };
+            let entries = host.entries.get_mut().unwrap_or_else(|e| e.into_inner());
+            entries.insert(k.token.clone(), entry);
+            let mtimes = host.mtimes.get_mut().unwrap_or_else(|e| e.into_inner());
+            mtimes.insert(k.token, k.mtime_ms);
+        }
+        host
+    }
+
+    /// Serves again what an earlier engine was serving, if anything.
+    pub async fn go_on(self: &Arc<Self>) {
+        let n = self.entries.lock().unwrap().len();
+        if n == 0 {
+            return;
+        }
+        ps4upload_core::clog!(
+            Info,
+            "install",
+            "serving {n} package(s) from before the engine started again"
+        );
+        if let Err(e) = self.ensure_listening().await {
+            ps4upload_core::clog!(Warn, "install", "the package server could not start: {e}");
+        }
+    }
+
+    fn save(&self) {
+        let Some(file) = &self.file else { return };
+        let mut saved_at = self.saved_at.lock().unwrap_or_else(|e| e.into_inner());
+        let now = crate::logs::now_ms();
+        let rows: Vec<Saved> = {
+            let mut mtimes = self.mtimes.lock().unwrap_or_else(|e| e.into_inner());
+            let entries = self.entries.lock().unwrap();
+            mtimes.retain(|token, _| entries.contains_key(token));
+            entries
+                .iter()
+                .filter_map(|(token, e)| {
+                    let Src::Local(path) = &e.src else {
+                        return None;
+                    };
+                    Some(Saved {
+                        token: token.clone(),
+                        path: path.clone(),
+                        size: e.size,
+                        mtime_ms: *mtimes.get(token)?,
+                        last_ms: now.saturating_sub(e.last.elapsed().as_millis() as u64),
+                    })
+                })
+                .collect()
+        };
+        let bytes = serde_json::to_vec(&rows).unwrap_or_default();
+        if let Err(e) = crate::settings_store::write_atomic(file, &bytes) {
+            ps4upload_core::clog!(Warn, "install", "cannot save {}: {e}", file.display());
+        }
+        *saved_at = Some(Instant::now());
+    }
+
+    /// Bytes of it went out just now.
+    fn touch(&self, token: &str) {
+        if let Some(e) = self.entries.lock().unwrap().get_mut(token) {
+            e.last = Instant::now();
+        }
+        let due = self
+            .saved_at
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_none_or(|t| t.elapsed() >= SAVE_EVERY);
+        if due {
+            self.save();
+        }
+    }
+
+    /// Whether the PS4 was given bytes of any package within `within`.
+    pub fn any_served_within(&self, within: Duration) -> bool {
+        self.entries
+            .lock()
+            .unwrap()
+            .values()
+            .any(|v| v.fetches > 0 && v.last.elapsed() < within)
+    }
+
+    /// A request for `token`, as the PS4 makes one.
+    #[cfg(test)]
+    pub fn ask_for(&self, token: &str) {
+        let _ = self.lookup(token);
+    }
+
     /// Registers `path` and returns its token.
     pub fn register(&self, path: &Path, size: u64) -> String {
         self.register_src(Src::Local(path.to_path_buf()), size)
@@ -131,6 +272,12 @@ impl PkgHost {
         let mut t = [0u8; 16];
         getrandom::fill(&mut t).expect("system random");
         let token: String = t.iter().map(|b| format!("{b:02x}")).collect();
+        if let Src::Local(path) = &src {
+            if let Some(ms) = mtime_ms(path) {
+                let mut m = self.mtimes.lock().unwrap_or_else(|e| e.into_inner());
+                m.insert(token.clone(), ms);
+            }
+        }
         let mut e = self.entries.lock().unwrap();
         e.retain(|_, v| v.last.elapsed() < IDLE_LIMIT);
         e.insert(
@@ -142,6 +289,8 @@ impl PkgHost {
                 fetches: 0,
             },
         );
+        drop(e);
+        self.save();
         token
     }
 
@@ -299,7 +448,8 @@ async fn serve(
                         }
                     }
                 }
-            });
+            })
+            .inspect(move |_| host.touch(&token));
             return resp
                 .body(Body::from_stream(stream))
                 .unwrap()
@@ -331,14 +481,20 @@ async fn serve(
             }
             Err(e) => Some((Err(e), (f, 0))),
         }
-    });
+    })
+    .inspect(move |_| host.touch(&token));
     resp.body(Body::from_stream(stream))
         .unwrap()
         .into_response()
 }
 
-/// This computer's address on the network that reaches `console` (no packet is sent).
+/// This computer's address on the network that reaches `console` (no packet is sent), or the one
+/// `PS4UPLOAD_PKG_HOST_IP` names (an engine in a container, whose own address means nothing to
+/// the PS4).
 pub fn lan_ip_for(console: &str) -> std::io::Result<IpAddr> {
+    if let Some(ip) = crate::pad_link::pinned_ip() {
+        return Ok(ip);
+    }
     let host = console.split(':').next().unwrap_or(console);
     let target: SocketAddr = std::net::ToSocketAddrs::to_socket_addrs(&(host, 9))?
         .find(SocketAddr::is_ipv4)
@@ -374,6 +530,10 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             "src is the .pkg on this computer",
         );
     };
+    // The PS4 fetches the package from this device, which Tailscale does not carry.
+    if let Some(r) = crate::tailnet_api::home_only(&addr, "Installing from this device").await {
+        return r;
+    }
     // Its steps and end are kept (install_runs.rs).
     let source = if crate::link::is_link(&src) {
         "link"
@@ -493,7 +653,8 @@ async fn stream_steps(
             )
         }
     };
-    let reach = crate::install_runs::check_reach(st, &addr, ip, port).await;
+    let reach = crate::install_runs::find_reach(st, &addr, ip, port).await;
+    let ip = &reach.host;
     run.update(|r| r.reach = serde_json::to_value(&reach).ok());
     if !reach.passable() {
         return api_err(
@@ -767,6 +928,24 @@ mod tests {
         assert_eq!(parse_range(Some("bytes=0-1,5-6"), 100), Ok(None));
         // An empty file has no last bytes (this once took one from zero).
         assert_eq!(parse_range(Some("bytes=-5"), 0), Err(()));
+    }
+
+    #[test]
+    fn a_package_is_still_served_after_the_engine_starts_again() {
+        let dir = std::env::temp_dir().join(format!("ps4upload-pkgkeep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.pkg"), dir.join("b.pkg"));
+        std::fs::write(&a, b"aaaa").unwrap();
+        std::fs::write(&b, b"bbbb").unwrap();
+        let file = dir.join(FILE);
+        let host = PkgHost::with_file(file.clone());
+        let (ta, tb) = (host.register(&a, 4), host.register(&b, 4));
+        // Another file took its place meanwhile: that is not what the PS4 was promised.
+        std::fs::write(&b, b"other").unwrap();
+        let again = PkgHost::with_file(file);
+        assert!(again.lookup(&ta).is_some());
+        assert!(again.lookup(&tb).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

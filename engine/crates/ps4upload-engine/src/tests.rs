@@ -1176,14 +1176,16 @@ async fn files_on_the_ps4() {
     );
     assert!(head.contains("filename=\"b.bin\""), "{head}");
     assert_eq!(bytes, data(600_000));
-    let (code, _, _) = raw(
+    let (code, head, _) = raw(
         a,
         "GET",
         "/api/ps4/fs/download?addr=127.0.0.1&path=/data/x",
         b"",
     )
     .await;
-    assert_eq!(code, 400);
+    // A folder comes as a zip.
+    assert_eq!(code, 200, "{head}");
+    assert!(head.contains("filename=\"x.zip\""), "{head}");
     let (code, _) = req(
         a,
         "GET",
@@ -1616,6 +1618,7 @@ async fn a_cancelled_upload_resumes_on_retry_and_one_console_runs_one_at_a_time(
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -1778,6 +1781,14 @@ async fn a_bug_report_zip_with_masked_addresses() {
     let mut st = state(Some(node.client.clone()));
     let out = node.scratch().join("reports");
     st.report_dir = Some(out.clone());
+    let data = node.scratch().join("report-data");
+    std::fs::create_dir_all(data.join("crash-reports")).unwrap();
+    std::fs::write(
+        data.join("crash-reports/ps4upload-report-1-1-0.txt"),
+        "panicked at /Users/bob/x.rs: 10.0.0.7 refused\n",
+    )
+    .unwrap();
+    st.data_dir = Some(data);
     let a = start(st).await;
     let req_body = body(json!({
         "addr": "127.0.0.1",
@@ -1809,6 +1820,9 @@ async fn a_bug_report_zip_with_masked_addresses() {
     assert_eq!(events, "job upload from <ip-1> done\n");
     let old = read("console/stderr.log.old");
     assert_eq!(old, "old run, peer <ip-2>\n");
+    // What failed before, masked as everything else is.
+    let crash = read("crash-reports/ps4upload-report-1-1-0.txt");
+    assert_eq!(crash, "panicked at ~/x.rs: <ip-2> refused\n");
     let md = read("report.md");
     assert!(
         md.contains("it stopped at <ip-2>") && md.contains("Firmware: 9.00"),
@@ -2322,6 +2336,7 @@ mod install_runs;
 mod link;
 mod ops;
 mod payload_catalog;
+mod saves;
 mod settings;
 mod sources;
 mod storage;
@@ -2349,6 +2364,7 @@ async fn uploads_pause_resume_and_one_can_go_first() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -2417,6 +2433,7 @@ async fn a_paused_upload_resumes_where_it_stopped_and_a_new_one_can_take_its_job
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -2492,6 +2509,20 @@ async fn the_upload_speed_limit_is_a_setting() {
     assert_eq!((code, v["bandwidth_cap_mbps"].as_f64()), (200, Some(2.5)));
     let (_, v) = req(a, "GET", "/api/transfers", b"").await;
     assert_eq!(v["bandwidth_cap_mbps"].as_f64(), Some(2.5));
+    // Waking a PS4 for an upload is on until turned off, and neither changes the other.
+    let set = |b: serde_json::Value| async move {
+        req(a, "POST", "/api/transfers/settings", &body(b)).await.1
+    };
+    let v = set(json!({"wake_for_uploads": false})).await;
+    assert_eq!(
+        (
+            v["wake_for_uploads"].as_bool(),
+            v["bandwidth_cap_mbps"].as_f64()
+        ),
+        (Some(false), Some(2.5))
+    );
+    let v = set(json!({"bandwidth_cap_mbps": 3})).await;
+    assert_eq!(v["wake_for_uploads"].as_bool(), Some(false));
     for bad in [
         json!({"bandwidth_cap_mbps": -1}),
         json!({"bandwidth_cap_mbps": 1e9}),
@@ -2541,6 +2572,7 @@ async fn the_queue_uploads_in_order_and_can_pause_move_and_remove() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     // Four seconds at the cap: a slow runner still gets its pause in before the end.
@@ -2802,6 +2834,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
         Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
             bandwidth_cap: Some(4 << 20),
             backoff: Some(Duration::from_millis(20)),
+            ..Default::default()
         }))
     };
     let from_file = |file: std::path::PathBuf| {
@@ -2880,6 +2913,7 @@ async fn a_queued_upload_waits_out_one_sent_now() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(4 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     let a = start(st).await;
     let big = node.local_file("qnow-big.bin", &data(8 << 20));
@@ -3832,6 +3866,7 @@ async fn a_speed_test_waits_for_nothing_else_on_the_ps4_and_can_be_stopped() {
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(2 << 20),
         backoff: Some(Duration::from_millis(20)),
+        ..Default::default()
     }));
     st.data_dir = Some(node.scratch().join("engine-data"));
     let a = start(st).await;
@@ -4063,6 +4098,35 @@ async fn stop_and_close_ask_while_friends_play() {
     // Another console: nobody there.
     let (code, _) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.62"}"#).await;
     assert_eq!(code, 200);
+    // So does what ends the game or the helper, and goes on once confirmed (then there is no
+    // helper to ask here).
+    for (path, body) in [
+        ("/api/ps4/power", r#"{"addr":"192.0.2.61","action":"rest"}"#),
+        (
+            "/api/ps4/apps/launch",
+            r#"{"addr":"192.0.2.61","title_id":"CUSA00001"}"#,
+        ),
+        ("/api/ps4/apps/stop", r#"{"addr":"192.0.2.61"}"#),
+        ("/api/ps4/shutdown?addr=192.0.2.61", ""),
+        ("/api/payload/send?host=192.0.2.61", ""),
+    ] {
+        let (code, v) = req(a, "POST", path, body.as_bytes()).await;
+        assert_eq!(
+            (code, &v["error"]),
+            (409, &"friends_playing".into()),
+            "{path} {v}"
+        );
+    }
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/apps/stop?confirm_friends=1",
+        br#"{"addr":"192.0.2.61"}"#,
+    )
+    .await;
+    assert_ne!(v["error"], "friends_playing", "{v}");
+    let (_, v) = req(a, "POST", "/api/ps4/apps/stop", br#"{"addr":"192.0.2.62"}"#).await;
+    assert_ne!(v["error"], "friends_playing", "{v}");
     // Closing the room asks too, and closes once confirmed (by body or query).
     let (code, v) = req(a, "POST", "/api/join/close", br#"{"addr":"192.0.2.61"}"#).await;
     assert_eq!((code, &v["error"]), (409, &"friends_playing".into()), "{v}");

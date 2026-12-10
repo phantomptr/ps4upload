@@ -1,7 +1,8 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
 import { useTr } from "../state/lang";
+import { PhoneFiles } from "../components/PhoneFiles";
 import { PickedFilesBar } from "../components/PickedFilesBar";
 import { Toaster } from "../components/Toaster";
 import { CommandPalette } from "../components/CommandPalette";
@@ -13,6 +14,7 @@ import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, 
 import { arrangeNav, isArrangeable, MAX_PINNED, togglePin, toggleHidden } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
+import { SHARED_EVENT } from "../state/sharedPrefs";
 import { useSettingsDot } from "../state/updateNoticeRuntime";
 import { UpdateBanner } from "./UpdateBanner";
 import { UpdateFinishing } from "./UpdateFinishing";
@@ -20,12 +22,14 @@ import { useUpdateChecks } from "./useUpdateChecks";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
 import { DeviceDialogs } from "./DeviceDialogs";
+import { useAgentMcpNotice } from "./useAgentMcpNotice";
 import { useMeshSync } from "./useMeshSync";
 import { useMovedConsoleWatch } from "./MovedConsoleBanner";
 import { useOpenedWithApp } from "./OpenedWithApp";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
+import { RemotePlayMini } from "./RemotePlayMini";
 import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
 import { usePlayTimeTracking } from "../state/playTime";
@@ -61,6 +65,12 @@ function Sidebar() {
     return typeof window !== "undefined" && window.innerWidth < 1024;
   });
   const [closed, setClosed] = useState<string[]>(readClosed);
+  // Folded in another browser of the same engine.
+  useEffect(() => {
+    const read = () => setClosed(readClosed());
+    window.addEventListener(SHARED_EVENT, read);
+    return () => window.removeEventListener(SHARED_EVENT, read);
+  }, []);
   const hiddenNav = useSettings((s) => s.hiddenNav);
   const pinnedNav = useSettings((s) => s.pinnedNav);
   const setSettings = useSettings((s) => s.set);
@@ -336,6 +346,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useConsoleStatusPolling();
   useMeshSync();
   useUpdateChecks();
+  useAgentMcpNotice();
   usePlayTimeTracking();
   // A saved PS4 that answers at a new address is offered (ShellBanners).
   useMovedConsoleWatch();
@@ -354,6 +365,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </main>
         <Toaster />
         <LiveAnnouncer />
+        <PhoneFiles />
         <DeviceDialogs />
       </div>
     );
@@ -377,11 +389,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </div>
       <StatusBar />
       <PhoneRunningPill />
+      <RemotePlayMini />
       <Toaster />
       <CommandPalette />
       <ShortcutsOverlay />
       <LiveAnnouncer />
       <PickedFilesBar />
+      <PhoneFiles />
       <WhatsNewOnLaunch />
       <UpdateFinishing />
       <PhoneNav />

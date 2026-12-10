@@ -16,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Manager};
 
-use crate::engine_probe::{probe, ENGINE_HOST, ENGINE_PORT};
+use crate::engine_probe::{note_start, version_on, ENGINE_HOST, ENGINE_PORT};
 
 /// The engine's state, made once per process: a second start (Android can run setup again when
 /// its Activity is recreated) reuses it.
@@ -30,9 +30,14 @@ pub fn start(app: &AppHandle) {
     let state = STATE
         .get_or_init(|| {
             point_engine_at_app_data(app);
+            if let Some(dir) = data_dir() {
+                crate::crash_hook::set_base_dir(&dir);
+            }
             ps4upload_engine::AppState::from_env()
         })
         .clone();
+    #[cfg(target_os = "android")]
+    crate::bg_activity::spawn(app, state.clone());
     let Ok(mut server) = SERVER.lock() else {
         return;
     };
@@ -45,7 +50,7 @@ pub fn start(app: &AppHandle) {
 /// Back in front: if the engine no longer answers, stop what is left of its server and serve
 /// again.
 pub async fn check_listener(app: AppHandle) {
-    if probe().await {
+    if version_on(ENGINE_PORT).await.is_some() {
         return;
     }
     eprintln!("[engine] not answering after the app came back: serving again");
@@ -60,14 +65,19 @@ pub async fn check_listener(app: AppHandle) {
 
 fn spawn_server(state: ps4upload_engine::AppState) -> JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
-        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], ENGINE_PORT));
-        let listener = match tokio::net::TcpListener::bind(addr).await {
+        // Every interface, as the desktop engine: friends and PS4Upload Play reach their pages over
+        // the home network, and the engine's guard keeps the API to this phone.
+        let addr = std::net::SocketAddr::from(([0, 0, 0, 0], ENGINE_PORT));
+        let listener = match ps4upload_engine::net::listen(addr).await {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("[engine] cannot listen on {ENGINE_HOST}:{ENGINE_PORT}: {e}");
+                let why = format!("cannot listen on {addr}: {e}");
+                eprintln!("[engine] {why}");
+                note_start(Some(&why));
                 return;
             }
         };
+        note_start(None);
         eprintln!(
             "[engine] {} in the app, listening on http://{addr}",
             ps4upload_engine::VERSION

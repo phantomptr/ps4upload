@@ -287,7 +287,7 @@ pub(crate) fn web_base(headers: &HeaderMap) -> Option<String> {
 }
 
 /// `PS4UPLOAD_PKG_HOST_IP`, when it is an address.
-fn pinned_ip() -> Option<std::net::IpAddr> {
+pub(crate) fn pinned_ip() -> Option<std::net::IpAddr> {
     std::env::var("PS4UPLOAD_PKG_HOST_IP")
         .ok()?
         .trim()

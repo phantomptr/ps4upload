@@ -225,3 +225,90 @@ test("the restore question names the game, the PS4 and whose saves are replaced;
   await expect(page.getByText("That folder isn't a backup of this game's saves, so nothing was changed.", { exact: false })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a backup that is only on the server is copied here, and then the restore asks", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let fetched: unknown = null;
+  let restored = false;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/saves/backups")
+      return { body: { dir: "/b", backups: [{ title_id: "CUSA07211", folder: "/b/CUSA07211/20261209-000000-auto", created: "20261209-000000", auto: true, users: ["10c8cf6e"], files: 2, bytes: 10 }] } };
+    if (path === "/api/ps4/saves/server")
+      return {
+        body: {
+          configured: true,
+          backups: [
+            { console: "192.0.2.10", title_id: "CUSA07211", version: "20261209-000000-auto", created: "20261209-000000" },
+            { console: "192.0.2.10", title_id: "CUSA07211", version: "20261101-000000-auto", created: "20261101-000000" },
+          ],
+        },
+      };
+    if (path === "/api/ps4/saves/server/fetch") {
+      fetched = bodyOf(req);
+      return { body: { ok: true, folder: "/b/CUSA07211/20261101-000000-auto-from-server", files: 2, bytes: 10 } };
+    }
+    if (path === "/api/ps4/saves/restore") restored = true;
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  await page.getByRole("button", { name: "Versions" }).first().click();
+  // The one that is here too is not listed twice.
+  const server = page.getByTestId("versions-server");
+  await expect(server.getByRole("listitem")).toHaveCount(1);
+  await server.getByRole("button", { name: "Put back" }).click();
+  await expect(page.getByText("/b/CUSA07211/20261101-000000-auto-from-server")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore", exact: true })).toBeVisible();
+  expect(fetched).toEqual({ title_id: "CUSA07211", console: "192.0.2.10", version: "20261101-000000-auto" });
+  expect(restored).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("a backup on this computer is named, and deleted only after asking", async ({ page }) => {
+  let list = [
+    { title_id: "CUSA07211", folder: "/b/CUSA07211/20261209-000000-auto", created: "20261209-000000", auto: true, users: ["10c8cf6e"], files: 2, bytes: 10 } as Record<string, unknown>,
+  ];
+  const asked: { path: string; body: unknown }[] = [];
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/saves/backups") return { body: { dir: "/b", backups: list } };
+    if (path === "/api/ps4/saves/server") return { body: { configured: false, backups: [] } };
+    if (path === "/api/ps4/saves/backups/name") {
+      const body = bodyOf(req) as { name: string };
+      asked.push({ path, body });
+      list = [{ ...list[0], name: body.name }];
+      return { body: { ok: true } };
+    }
+    if (path === "/api/ps4/saves/backups/delete") {
+      asked.push({ path, body: bodyOf(req) });
+      list = [];
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  await page.getByRole("button", { name: "Versions" }).first().click();
+  await page.getByRole("button", { name: "Name this backup" }).click();
+  await page.getByTestId("prompt-input").fill("Before the boss");
+  await page.getByTestId("prompt-ok").click();
+  await expect(page.getByText("Before the boss")).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Delete this backup?" });
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Before the boss")).toBeVisible();
+  expect(asked).toHaveLength(1);
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("No backups of this game")).toBeVisible();
+  const folder = "/b/CUSA07211/20261209-000000-auto";
+  expect(asked).toEqual([
+    { path: "/api/ps4/saves/backups/name", body: { folder, name: "Before the boss" } },
+    { path: "/api/ps4/saves/backups/delete", body: { folder } },
+  ]);
+  expect(errors).toEqual([]);
+});

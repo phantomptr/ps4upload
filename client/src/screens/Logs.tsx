@@ -4,8 +4,10 @@ import clsx from "clsx";
 import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
 import {
   EngineError,
+  getDetailedLogs,
   getHelperLog,
   getHelperLogLevel,
+  setDetailedLogs,
   setHelperLogLevel,
   getKernelLog,
   getRecentLogs,
@@ -153,6 +155,39 @@ function LogBox({ children, version }: { children: ReactNode; version: unknown }
   );
 }
 
+/** The engine's detailed logs, off by themselves after a day. Not shown for an engine without. */
+function DetailedLogs() {
+  const tr = useTr();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    let gone = false;
+    getDetailedLogs({ quiet: true })
+      .then((v) => !gone && setOn(v))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (on === null) return null;
+  const change = (next: boolean) => {
+    setError(null);
+    setDetailedLogs(next)
+      .then(setOn)
+      .catch((e: unknown) => setError(e ?? new Error("failed")));
+  };
+  return (
+    <div className="mb-3 flex flex-col gap-1 text-sm">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} />
+        <span>{tr("logs_detailed")}</span>
+      </label>
+      <p className="text-xs text-[var(--color-muted)]">{tr("logs_detailed_hint")}</p>
+      {error !== null && <ErrorCard error={error} onDismiss={() => setError(null)} />}
+    </div>
+  );
+}
+
 function EngineLog() {
   const tr = useTr();
   const [lines, setLines] = useState<EngineLogLine[] | null>(null);
@@ -208,6 +243,7 @@ function EngineLog() {
       }
     >
       <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("logs_engine_hint")}</p>
+      <DetailedLogs />
       {error !== null && (
         <div className="mb-2">
           <ErrorCard error={error} onRetry={() => setNudge((n) => n + 1)} />

@@ -187,6 +187,20 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 Not tested on a PS4 yet.
 
+## Can I use my PS4 away from home?
+
+Yes, with Tailscale, which joins your own devices into one private network. No Tailscale app is
+needed (a free account works).
+
+1. At home, open Connection, press **Tailscale for this PS4** on the PS4's card, then **Put this
+   PS4 on Tailscale**, and sign in.
+2. On each phone or computer you use, open **Settings › Tailscale** and sign in to the same account.
+3. Open PS4Upload once at home on each of them, so the PS4 lets that device in.
+
+Away from home the app then reaches the PS4 by itself, and says so in the status bar. Remote Play,
+files and games work this way. Sending payloads, installing from your device and waking the PS4
+work only at home. It is off until you turn it on, and not tested on a PS4 yet.
+
 ## What does the offline sign-in change, and how do I undo it?
 
 **Users › Sign in to PlayStation Network (offline)** makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. On the desktop app you can also pick a file yourself.

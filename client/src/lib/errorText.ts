@@ -34,6 +34,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   copy_from_unreadable: "err_copy_from_unreadable",
   copy_to_gone: "err_copy_to_gone",
   unreachable: "err_console_unreachable",
+  // Reached through Tailscale now, which does not carry this.
+  tailnet_home_only: "tn_home_only",
   exists: "err_exists",
   // Two names that are one file where capitals do not count (a USB drive, most Mac and Windows disks).
   name_clash: "err_name_clash",
@@ -46,7 +48,11 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   game_running: "err_game_running",
   nothing_to_restore: "err_nothing_to_restore",
   no_room: "err_no_space",
+  no_room_here: "err_no_space_here",
   source: "err_source",
+  // An upload read straight from a network source.
+  source_server: "err_source_server",
+  source_names_made_up: "err_source_names_made_up",
   bad_request: "err_bad_request",
   internal: "err_internal",
   cancelled: "err_cancelled",
@@ -378,12 +384,12 @@ export function goLiveErrorText(tr: Tr, err: unknown, site: string): string {
   return errorText(tr, err);
 }
 
-/** A helper send that failed, in words. The engine's two "not now" answers get their own sentence
+/** A helper send that failed, in words. The engine's "not now" answers get their own sentence
  *  and no details line: its text offers a "send with force" the app has no button for. */
 export function helperSendError(tr: Tr, err: unknown): string {
   if (err instanceof EngineError) {
     if (err.kind === "unreachable") return errorText(tr, err);
-    if (err.reason === "cooldown" || err.reason === "console_busy") return tr(REASON_KEYS[err.reason]);
+    if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only") return tr(REASON_KEYS[err.reason]);
   }
   return withDetails(tr, "send_failed", err);
 }

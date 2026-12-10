@@ -99,6 +99,16 @@ fn answer(method: &Method, path: &str) -> Response {
             { "user": "2", "title_id": "CUSA00001", "size": 500, "saves": [] } ] })),
         ("POST", "/api/ps4/saves/backup") => j(json!({ "ok": true, "files": 4, "bytes": 2048 })),
         ("POST", "/api/ps4/saves/restore") => j(json!({ "ok": true })),
+        ("POST", "/api/ps4/cleanup/scan") => j(json!({ "id": "s1", "state": "running" })),
+        ("GET", "/api/ps4/cleanup/scan/s1") => j(json!({ "id": "s1", "state": "done", "items": [
+            { "path": "/data/pkg/Old & new.pkg", "kind": "package", "size": 2_000_000_000u64 },
+            { "path": "/data/a.ava-part", "kind": "partial", "size": 10 },
+            { "path": "/data/b.ava-part", "kind": "partial", "size": 20 } ] })),
+        ("GET", "/api/ps4/cleanup/scan/s2") => j(json!({ "id": "s2", "state": "running",
+            "dirs_scanned": 12, "files": 340 })),
+        ("POST", "/api/ps4/cleanup/delete") => j(json!({
+            "jobs": [ { "path": "/data/a.ava-part", "job": "1" } ],
+            "refused": [ { "path": "/data/b.ava-part", "reason": "busy" } ] })),
         ("POST", "/api/ps4/power") => j(json!({ "ok": true })),
         ("POST", "/api/ps4/install/stream") => j(json!({ "ok": true, "task": 7 })),
         ("GET", "/api/ps4/install/status") => {
@@ -1031,6 +1041,7 @@ async fn every_page_draws() {
         "/minion/payloads",
         "/minion/saves",
         "/minion/power",
+        "/minion/cleanup",
         "/minion/language",
     ] {
         let r = get(&t, path).await;
@@ -1354,6 +1365,43 @@ async fn power_page_has_the_fan_and_usb_eject_each_asking_first() {
     post(&t, "/minion/power/eject", "mount=%2Fdata").await;
     assert_eq!(calls(&t, "POST /api/ps4/usb/eject").len(), 1);
     assert_eq!(t.m.events_after(0)[0].kind, "eject");
+}
+
+#[tokio::test]
+async fn leftovers_are_listed_and_deleted_only_after_asking() {
+    let t = on();
+    let p = get(&t, "/minion/power").await;
+    assert!(p.text.contains("href=\"/minion/cleanup\""));
+    let started = post(&t, "/minion/cleanup/scan", "").await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER);
+    assert_eq!(started.headers[header::LOCATION], "/minion/cleanup?id=s1");
+    // While it looks, the page comes back by itself.
+    let busy = get(&t, "/minion/cleanup?id=s2").await;
+    assert!(busy.text.contains("http-equiv=\"refresh\""));
+    assert!(busy.text.contains("12 folders and 340 files"));
+    let found = get(&t, "/minion/cleanup?id=s1").await;
+    for want in [
+        "Old &amp; new.pkg",
+        "Unfinished uploads",
+        "/minion/cleanup/delete?id=s1&amp;kind=partial",
+    ] {
+        assert!(found.text.contains(want), "{want}: {}", found.text);
+    }
+    // Packages are never offered all at once.
+    assert!(!found.text.contains("kind=package"));
+    let ask = get(&t, "/minion/cleanup/delete?id=s1&kind=partial").await;
+    assert!(ask.text.contains("Delete 2 items?") && ask.text.contains("/data/b.ava-part"));
+    // What the scan did not find is not asked about, and never deleted.
+    let not = get(&t, "/minion/cleanup/delete?id=s1&p=%2Fdata%2Fgames").await;
+    assert_eq!(not.status, StatusCode::SEE_OTHER);
+    post(&t, "/minion/cleanup/delete", "id=s1&p=%2Fdata%2Fgames").await;
+    assert!(calls(&t, "POST /api/ps4/cleanup/delete").is_empty());
+    let done = post(&t, "/minion/cleanup/delete", "id=s1&p=&kind=partial").await;
+    let sent = calls(&t, "POST /api/ps4/cleanup/delete");
+    assert!(sent[0].contains("/data/a.ava-part") && sent[0].contains("/data/b.ava-part"));
+    assert!(!sent[0].contains("new.pkg"));
+    assert!(done.text.contains("Couldn&#39;t delete /data/b.ava-part"));
+    assert_eq!(t.m.events_after(0)[0].kind, "delete");
 }
 
 #[tokio::test]

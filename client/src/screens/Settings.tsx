@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ALargeSmall, Activity, Bug, CheckCircle2, CircleHelp, Heart, Info, MonitorSmartphone, Moon, MoonStar, Search, Sparkles, Sun, Sunrise, type LucideIcon } from "lucide-react";
+import { getTransferSettings, setWakeForUploads } from "../api/engine";
 import { Card, EmptyState, PageHeader } from "../components";
 import { Tabs, tabId } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
@@ -10,8 +11,12 @@ import { UpdateRow } from "../layout/UpdateToast";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
+import { PlayRoomSettings } from "../components/settings/PlayRoomSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
+import { TailscaleSettings } from "../components/tailscale/TailscaleSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
+import { KeepPs4AwakeSettings } from "../components/settings/KeepPs4AwakeSettings";
+import { KeepAwakeSettings } from "../components/settings/KeepAwakeSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { SchedulesCard } from "../components/SchedulesCard";
 import { t } from "../i18n";
@@ -129,6 +134,13 @@ function useEntries(): Entry[] {
       words: ["motion", "contrast", "accessibility"],
       node: <AccessibilitySettings />,
     },
+    {
+      id: "playroom",
+      tab: "app",
+      titleKey: "room_title",
+      words: ["play", "room", "friends", "invite", "router", "upnp", "port", "connection check"],
+      node: <PlayRoomSettings />,
+    },
     { id: "sidebar", tab: "sidebar", titleKey: "sidebar_title", words: ["pin", "hide", "menu"], node: <SidebarSettings /> },
     { id: "tv", tab: "sidebar", titleKey: "tv_mode", words: ["tv", "controller", "couch"], node: <TvModeSettings /> },
     {
@@ -138,13 +150,36 @@ function useEntries(): Entry[] {
       words: ["toast", "notification", "message", "bell", "keep", "days"],
       node: <NotificationsCard />,
     },
+    {
+      id: "awake",
+      tab: "messages",
+      titleKey: "keep_awake",
+      words: ["awake", "sleep", "screen"],
+      node: <KeepAwakeSettings />,
+    },
     ...(desktop
       ? [{ id: "tray", tab: "messages" as const, titleKey: "tray_title", words: ["tray", "menu bar", "close", "window"], node: <TraySettings /> }]
       : []),
     { id: "backup", tab: "backup", titleKey: "backup_title", words: ["backup", "restore", "export"], node: <BackupSettings /> },
     { id: "minion", tab: "backup", titleKey: "minion_settings_title", words: ["minion", "phone", "browser"], node: <MinionSettings /> },
+    {
+      id: "tailscale",
+      tab: "ps4",
+      titleKey: "tn_settings_title",
+      words: ["tailscale", "headscale", "vpn", "away", "remote"],
+      node: (
+        <TailscaleCard />
+      ),
+    },
     { id: "start", tab: "ps4", titleKey: "start_folder_title", words: ["folder", "files", "start"], node: <StartFolderCard /> },
-    { id: "rest", tab: "ps4", titleKey: "rest_after_title", words: ["rest", "sleep", "power"], node: <RestCard /> },
+    { id: "rest", tab: "ps4", titleKey: "rest_after_title", words: ["rest", "sleep", "power", "wake", "upload"], node: <RestCard /> },
+    {
+      id: "ps4-awake",
+      tab: "ps4",
+      titleKey: "keep_ps4_awake_mode",
+      words: ["awake", "rest", "sleep", "standby"],
+      node: <KeepPs4AwakeSettings />,
+    },
     { id: "schedules", tab: "ps4", titleKey: "schedules_title", words: ["schedule", "backup", "cleanup"], node: <SchedulesCard /> },
     {
       id: "experimental",
@@ -157,6 +192,15 @@ function useEntries(): Entry[] {
     { id: "bug", tab: "about", titleKey: "nav_bug_report", words: ["bug", "report", "logs"], node: <BugCard /> },
     { id: "about", tab: "about", titleKey: "about", words: ["version", "faq", "help", "thanks"], node: <AboutCard /> },
   ];
+}
+
+function TailscaleCard() {
+  const tr = useTr();
+  return (
+    <Card title={tr("tn_settings_title")}>
+      <TailscaleSettings />
+    </Card>
+  );
 }
 
 function LanguageCard() {
@@ -351,7 +395,38 @@ function RestCard() {
         hint={tr("rest_after_hint")}
         testId="rest-after-jobs"
       />
+      <WakeToggle />
     </Card>
+  );
+}
+
+/** Wake a resting PS4 for a waiting upload: kept by the engine, for every app that uses it. */
+function WakeToggle() {
+  const tr = useTr();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let gone = false;
+    getTransferSettings({ quiet: true })
+      .then((s) => {
+        if (!gone) setOn(s.wakeForUploads);
+      })
+      .catch(() => {
+        // No engine: nothing to set.
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (on === null) return null;
+  const change = (next: boolean) => {
+    setOn(next);
+    setWakeForUploads(next).then(
+      (s) => setOn(s.wakeForUploads),
+      () => setOn(!next),
+    );
+  };
+  return (
+    <Toggle checked={on} onChange={change} label={tr("upload_wake_label")} hint={tr("upload_wake_hint")} testId="wake-for-uploads" />
   );
 }
 
@@ -391,7 +466,7 @@ function AboutCard() {
     <Card title={tr("about")}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="text-[var(--color-muted)]">{tr("app_version")}</dt>
-        <dd dir="ltr" className="text-start font-mono">
+        <dd dir="ltr" className="font-mono">
           {__APP_VERSION__}
         </dd>
         <dt className="text-[var(--color-muted)]">{tr("engine_version")}</dt>

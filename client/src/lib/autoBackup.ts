@@ -25,7 +25,7 @@ export function intervalKey(minutes: number): string {
   }
 }
 
-function sameHost(a: string, b: string): boolean {
+export function sameHost(a: string, b: string): boolean {
   const h = (x: string) => x.trim().toLowerCase().replace(/:\d+$/, "");
   return h(a) === h(b);
 }

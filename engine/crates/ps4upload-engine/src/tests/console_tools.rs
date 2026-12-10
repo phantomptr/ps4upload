@@ -708,6 +708,8 @@ async fn a_console_backup_copies_saves_users_and_writes_a_checklist() {
     assert_eq!(saves.len(), 1);
     let (code, _) = req(a, "GET", "/api/ps4/backup/nope", b"").await;
     assert_eq!(code, 404);
+    #[cfg(unix)]
+    super::saves::a_console_backup_goes_on_past_saves_it_cannot_read().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

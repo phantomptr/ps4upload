@@ -32,6 +32,8 @@ ps4upload-fpkg = { path = "../ps4upload-fpkg" }
 # all the engine's already.
 ps4upload-hub = { path = "../ps4upload-hub" }
 ps4upload-rp = { path = "../ps4upload-rp" }
+# This device's own Tailscale node (tailnet_engine.rs): the C core in ../../../tailnet.
+ps4upload-tailnet = { path = "../ps4upload-tailnet" }
 serde.workspace = true
 tower-http.workspace = true
 serde_json.workspace = true
@@ -41,6 +43,8 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sig
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 # The bug report's zip: the same version and features as ps5upload's engine.
 zip = { version = "9", default-features = false, features = ["deflate"] }
+# The checksums of a folder downloaded as a zip (folder_zip.rs). Already in the tree through zip.
+crc32fast = "1.5"
 # The Downloads folder for bug reports: the lookup the desktop app's own downloads use.
 dirs = "7"
 # The PS4's games list: its app.db and addcont.db are copied over and read here (bundled SQLite).

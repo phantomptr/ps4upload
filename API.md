@@ -1,8 +1,11 @@
 # PS4Upload engine API (v0.0.1 contract)
 
-The engine serves this on `http://127.0.0.1:19310` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
-only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
-computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
+The engine serves this on `http://127.0.0.1:19310` (`PS4UPLOAD_ENGINE_PORT`). No auth: this
+computer only, and the addresses in `PS4UPLOAD_ALLOW_IP`. The engine listens on every interface
+(`PS4UPLOAD_BIND=127.0.0.1` for none but this computer's), and any other device reaches only
+`/join`, `/pad`, `/share`, their sockets and languages, `/api/play/app`, `/api/join/preview`,
+`/api/join/signal`, `/api/join/probe`, `/api/join/bridge`, `/api/support` and `/app-icon/`;
+anything else gets 403 `not_allowed`, and so does a browser
 request from another site (its `Origin`, or `Sec-Fetch-Site: cross-site` on `/api/`). Every request must also name the engine by a name a web page cannot
 point at it: an address, `localhost`, a one-word name or one under `.local`, `.lan`,
 `.home.arpa`, `.internal` or `ts.net`, or a name in `PS4UPLOAD_ALLOW_HOST` (comma-separated:
@@ -63,6 +66,7 @@ Routes can change between versions: `info.version` says which engine it describe
 | Route | Answer |
 |---|---|
 | `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1","helper_bundled":true}` (`helper_bundled`: the helper is built into this engine) |
+| `GET /api/logs/level`, `POST /api/logs/level` `{"detailed":true}` | `{"detailed","until_ms"}`: the engine's detailed logs; they turn off by themselves after a day |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 | `GET /api/openapi.json` | This API as an OpenAPI 3.1 document (above) |
 | `GET /api/update/check` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"notes","assets":[],"docker":bool,"friends_playing":[{"console","friends":[names]}],"published_at","checked_at":unix_s}`. `docker`: this engine runs in a container. `friends_playing`: who plays through a Play Room now (an update ends their game). `assets` lists the published filenames. Use `channel=stable` for GitHub's Latest release or omit it to include prereleases. Use `refresh=1` to refresh the cached answer. GitHub not answering returns 502 `unreachable`. |
@@ -76,6 +80,8 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 
 | Route | Answer |
 |---|---|
+| `GET /api/consoles/shared` | `{"rev","consoles":[{"addr","name"?}]}`: the saved PS4s, the same in every app and browser that uses this engine. `rev` 0: never saved |
+| `PUT /api/consoles/shared` `{"base_rev","consoles"}` | `{"rev"}`. Saved by someone else since `base_rev`: 409 `changed` |
 | `GET /api/consoles/discover?timeout_ms=&subnets=&quick=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby","helper_running":bool,"helper_version":"0.0.9"\|null}],"swept":["192.168.1.0/24"]}`. Two ways at once over the engine's private /24 networks plus `subnets` (comma-separated private /24s; a public one is a 400): the PS4's own discovery (UDP 987, by broadcast and, paced, address by address: an iPhone's broadcast is dropped), and the helper's port (TCP 9130, confirmed on 9131), which finds a PS4 with Remote Play off. One found only by its helper has `name` `""` and `firmware` null. `helper_version` is null when the helper does not say (0.0.8 and before). Never a loader's port. Takes `timeout_ms` (1500) or the time the port search needs, about 2 seconds per network, at most 5 seconds. `quick=1`: the answer comes as soon as one helper was found |
 | `GET /api/ps4/status?addr=` | `{"ok":true,"helper_running":true,"paired":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...}}`; helper down: 502 `helper_not_running`; a helper that has not let this engine in: 200 with `"paired":false` and `"why"`, see below |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
@@ -121,6 +127,27 @@ Two devices never write to one place on the PS4 at once: the second upload is re
 until the first has ended. `POST /api/ps4/install` and `/api/ps4/install/stream` while another
 device installs there: 409 `install_in_use` with `"by_name","label","until"`; `"force":true`
 installs anyway. An install on the queue waits (`phase` `waiting`).
+
+## Tailscale
+
+This device can join the owner's Tailscale network (its own node, or the Tailscale app already
+here), and so can the PS4. A PS4 is reached at home first, and through Tailscale only when that
+does not answer. Over Tailscale: the helper, Remote Play, pairing and discovery. `POST
+/api/payload/send`, `/api/ps4/payloads/send` and `/api/ps4/install/stream` then answer 409
+`tailnet_home_only`. No route of this API is served to the Tailscale network but the sockets a
+friend's console uses (`/api/join/ws`, `/api/join/preview`, `/api/join/probe`, `/api/play/app`).
+AI agents never see `login_url`. Not tested on a PS4 yet.
+
+| Route | Answer |
+|---|---|
+| `GET /api/tailnet` | this device: `{"ok","enabled","signed_in","state","login_url","ip","name","backend":"builtin"\|"system"\|"none","system":{"detected","ip","choice"},"error","warning","peers":[...],"consoles":[{"host","ip","name","via","latency_ms","tested_at"}]}`; `state` is `off`, `connecting`, `needs-login` (open `login_url`), `wait-approval`, `running`, `paused`, `backoff` or `signed-out` |
+| `POST /api/tailnet` `{"op",...}` | the same. `op`: `enable` (`control_url`?, `hostname`?, `authkey`?), `disable` (keeps the sign-in), `logout`, `rename` (`hostname`), `renew`, `system_choice` (`choice`: `system`\|`own`), `remember` (`host`,`ip`,`name`?), `forget` (`host`), `test_path` (`host`,`secs`: go through Tailscale from home for a while) |
+| `GET /api/tailnet/via?addr=` | `{"via":"lan"\|"direct"\|"relayed"\|"system","latency_ms"}` |
+| `GET /api/tailnet/route?addr=` | why: `{"decision","via","backend","home":{"answers","age_ms"},"tailnet_ip","tailnet_online","testing","last_switch_ms"}` |
+| `GET /api/tailnet/check?addr=` | `{"home":[{"port","open","error"}],"tailnet":{"backend","ip","online","checks":[...]}\|null,"tailnet_not_tried","used","device":{...}}` |
+| `GET /api/tailnet/consoles?refresh=&all=&addr=` | the PS4s on this device's Tailscale network: `{"ok","backend","can_list","consoles":[{"name","tailnet_name","tailnet_ip","lan_host","id","reachable","via","online","paired","hosts","error","kind","os"}]}` |
+| `GET /api/ps4/tailnet?addr=` | the PS4's own: `{"ok","enabled","signed_in","state","login_url","ip","name","hostname","allow_mode":"listed"\|"all","allow","peers":[...],"blocked_recent":[...],"extra_ports":{...},"extra_endpoints":{...}}`; an older helper: 501 `unsupported` |
+| `POST /api/ps4/tailnet` `{"addr","op",...}` | the same. `op`: `enable`, `disable`, `logout`, `rename`, `renew`, `allow` (`allow_mode`,`allow`), `allow_add` (`ip`), `blocked_ignore` (`ip`), `ports` (`extra_ports`?,`all_ports`?,`ftp_pasv`?), `endpoints` (`extra_endpoints`) |
 
 ## Payloads (this computer → the PS4's loader)
 
@@ -200,7 +227,7 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/mkdir` `{"addr","path"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
-| `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
+| `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`). A folder: a zip of it, made while it is sent (`application/zip`); what the PS4 does not let the helper read is named in its `NOT DOWNLOADED.txt` |
 | `POST /api/ps4/fs/copy` `{"addr","from","to","overwrite"?}` | `{"job":"<id>"}` (a job, see Jobs; kind `copy`): the helper copies on the PS4 itself; `to` is the new path. `to` there and no `overwrite`: the job fails (`exists`). Into itself: 400 `bad_request`; the trust store or save data: 403 `not_allowed` |
 | `POST /api/ps4/fs/copy-to/check` `{"addr","path","to","dest"}` | `{"target","folder","files","bytes","links","exists","replaceable","free_bytes","fits"}`: what copying `path` from the PS4 `addr` into the folder `dest` of the PS4 `to` would move. Changes nothing. `exists`: that name is there already, `replaceable`: it can be copied over (a file over a file, a folder into a folder); `links`: symbolic links, which are left out |
 | `POST /api/ps4/fs/copy-to` `{"addr","path","to","dest","overwrite"?}` | `{"id"}`: a transfer, through this computer, shown in `GET /api/transfers` with `from_addr`; it pauses, resumes, cancels and retries like an upload. The name is there already and no `overwrite`: 409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`; not enough room: the transfer fails with `no_room` before anything is sent. The same PS4 twice: 400; outside the writable folders, the helper's own folder or save data: 403 `not_allowed`. Not tried on a PS4 yet |
@@ -266,6 +293,7 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 | `GET /api/settings/experimental` | `{"launch_games":bool}`: the owner's experimental switches (off by default), kept in `experimental.json` in the data folder |
 | `PUT /api/settings/experimental` `{"launch_games":bool}` | the same, after the change. The MCP server refuses this route: an agent cannot turn it on |
 | `POST /api/ps4/power` `{"addr","op":"reboot"\|"rest"\|"off"}` | `{"ok":true}` — rest tried on a PS4 Pro (9.00): it goes into rest mode; reboot and off not tried yet (a reboot ends the jailbreak) |
+| `POST /api/ps4/power/tick` `{"addr"}` | Starts the PS4's idle time again, so it does not go into rest mode by itself. The app sends it every two minutes while it works with the PS4; the helper passes it on at most every 45 seconds. `{"ok":true,"ticked"}`, or `{"ok":false,"err":"not_available"}`. Not tried on a PS4 yet |
 | `POST /api/ps4/power/wake-login` `{"addr","ask_passcode"?}` | Wake & sign in without a stream: wakes the PS4 when it rests and opens a Remote Play control session as the paired user (that signs the user in), held a few seconds, then let go. `{"ok":true,"signed_in":true}`; the user has a login passcode and `ask_passcode` is not set: `{"ok":true,"signed_in":false,"passcode_needed":true}` (the PS4 waits at its passcode screen); with `ask_passcode`: `{"state":"passcode","id","retry","wait_s":180}`, answered below. Not paired for Remote Play: 409 `not_registered`; a stream with it runs: 409 `busy`; failed: 502 with `reason` `sign_in_failed`, `passcode_cancelled`, `passcode_too_many` or `passcode_timeout`. Long: it waits for the PS4 to boot (up to about a minute). Not tried on a PS4 yet |
 | `POST /api/ps4/power/wake-login/passcode` `{"id","passcode":"1234"}` or `{"id","cancel":true}` | The next step of that sign-in: the final answer, or `{"state":"passcode",…,"retry":true}` after a wrong one. Passed to the PS4, never kept or logged. The sign-in ended: 404 `passcode_expired`; not asked now: 409 `no_passcode_asked`; not four digits: 400 |
 
@@ -421,7 +449,7 @@ for; with no session running they answer 404 `no_session`.
 | `GET /api/ps4/rp/status?addr=` | `{"registered":bool,"nickname"?,"mac"?,"session":"idle"\|"starting"\|"streaming"\|"ending","session_id"?,"passcode"?,"code"?,"error"?}` (`error`: why the last session ended, when it was not our stop; `code`: the same as a word, below; `passcode`: true while the PS4 waits for the user's sign-in passcode) |
 | `POST /api/ps4/rp/forget` `{"addr"}`, `DELETE /api/ps4/rp/forget?addr=` | `{"ok":true,"forgotten":bool}` (a running session is stopped first) |
 | `POST /api/ps4/rp/wake` `{"addr"}` | `{"ok":true}`: a wake message (DDP on UDP 987) with the stored pairing; not paired: 409 `not_registered` |
-| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60,"keyboard"?, "mic"?,"keep_alive_s"?,"wait_s"?,"join"?}` | `{"ok":true,"started":bool,"session":"starting"\|…,"session_id","playing","passcode","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). `keyboard`: set the session up for typing into the PS4's on-screen keyboard. `keep_alive_s` (1-600): with no app page attached, the session ends that long after the last call to these routes, so a script that dies does not hold the PS4's one slot; left out, it runs until stopped. `wait_s` (0-60): answer once the picture comes, the PS4 asks for the passcode, or the start fails (502 `start_failed` with `code`). `join`: a session already running is answered as it is (`started: false`) instead of 409 `busy`. A start right after a stop waits up to 5 s for that session to be over (then 409 `busy` saying it is still ending). `addr` with a port is the same PS4 as without. `replay_s` (15, 30 or 60; 0: off): instant replay keeps the last that many seconds of the stream (`GET /api/ps4/rp/replay`). Not paired: 409 `not_registered`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
+| `POST /api/ps4/rp/start` `{"addr","height":720\|1080,"fps":30\|60,"keyboard"?, "mic"?,"keep_alive_s"?,"wait_s"?,"join"?}` | `{"ok":true,"started":bool,"session":"starting"\|…,"session_id","playing","passcode","width","height","fps"}` (defaults 720 and 30; 1080 needs a PS4 Pro). `keyboard`: set the session up for typing into the PS4's on-screen keyboard. `keep_alive_s` (1-600, default 300): with no app page attached, the session ends that long after the last call to these routes, so a script or an app that dies does not hold the PS4's one slot. `wait_s` (0-60): answer once the picture comes, the PS4 asks for the passcode, or the start fails (502 `start_failed` with `code`). `join`: a session already running is answered as it is (`started: false`) instead of 409 `busy`. A start right after a stop waits up to 5 s for that session to be over (then 409 `busy` saying it is still ending). `addr` with a port is the same PS4 as without. `replay_s` (15, 30 or 60; 0: off): instant replay keeps the last that many seconds of the stream (`GET /api/ps4/rp/replay`). Not paired: 409 `not_registered`. A PS4 in rest mode is woken first. Failures later (the PS4 refused, its one Remote Play slot is still held) show in `status.error` and on the WebSocket |
 | `POST /api/ps4/rp/stop` `{"addr","session"?}` | `{"ok":true,"stopped":bool}` (false: nothing was running) |
 | `GET /api/ps4/rp/session[?addr=]` | The running session (the newest when no `addr`): `{"addr","session":<id>,"phase","playing","attached","pages","passcode","passcode_retry","keyboard":{"enabled","open","text"},"width","height","fps","bitrate_kbps","started_at_ms","frames","audio_frames","stats","keep_alive_s","replay_s","last_session"}`; nothing running: `{"addr":null,"session":null,"phase":"idle","last_session"}`. `last_session` is how the last one ended: `{"addr","session","started_at_ms","ended_at_ms","frames","audio_frames","code","error"}` |
 | `POST /api/ps4/rp/passcode` `{"addr","session"?,"digits"\|"cancel":true}` | `{"ok":true,"session"}`: the user's sign-in passcode (four digits) while the session says `passcode: true`; `cancel` ends the start. Passed to the PS4, never kept or logged. Not asked: 409 `no_passcode_asked`; not four digits: 400 `bad_request` |
@@ -472,8 +500,8 @@ orientation, and the PS4 gets the controller's motion instead of "held still and
 pad takes the same as `"motion":{"gyro","accel","t"}`). Buttons are the DualShock 4 bits: ✕ 1, ○ 2, □ 4, △ 8,
 left 16, right 32, up 64, down 128, L1 256, R1 512, L3 1024, R3 2048, OPTIONS 4096, SHARE 8192,
 touch pad click 16384, PS 32768. A page that leaves only detaches (the last one to leave lets go
-of the pad); the session runs until stopped (or, started with `keep_alive_s`, until nobody used it
-for that long).
+of the pad); the session runs until stopped, or until no page has shown it and nobody called for `keep_alive_s`
+(Go live, a player on the live feed, a phone's controller and an open Play Together keep it on).
 
 ## Play Together and Play Rooms
 
@@ -865,10 +893,15 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"notice"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `notice` (off by default): the PS4 shows a notice when a backup check ends; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error`, or a `waiting` entry with `why` `server`, says why), and the next pass sends every version kept here that is not there yet. `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
-| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","console_id"?,"users","files","bytes"}]}`, newest first (`console_id`: which PS4 made an automatic backup, whatever its address was): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","name"?,"console","console_id"?,"users","files","bytes"}]}`, newest first (`console_id`: which PS4 made an automatic backup, whatever its address was): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `POST /api/ps4/saves/backups/name` `{"folder","name"?}` | `{"ok","folder","name"}`: names one of those backups (up to 60 characters; empty takes the name away). A named automatic backup stays when newer ones come. Not one of them: 404 |
+| `POST /api/ps4/saves/backups/delete` `{"folder"}` | `{"ok","folder"}`: removes one of those backups from this computer, for good. Not one of them: 404; being put back: 409 `busy` |
+| `GET /api/ps4/saves/server?title_id=` | `{"configured","backups":[{"console","title_id","version","created"}]}`: one game's backups on the server automatic backups also go to, newest first |
+| `POST /api/ps4/saves/server/fetch` `{"title_id","console","version"}` | `{"ok","folder","files","bytes"}`: copies one of them into the backup folder here, for `saves/restore` |
 
 The engine backs up by itself, with no app window open: every `interval_minutes` (default 60), and
-when a PS4 on the list comes back on the network (`when_seen`, on by default). Each pass reads the
+when a PS4 on the list comes back on the network (`when_seen`, on by default), and when a game
+closes on it (`when_closed`, on by default: the PS4 is asked what runs about once a minute). Each pass reads the
 PS4's saves and backs up each game whose save files changed (name, size or time) since its last
 backup, the same way `POST /api/ps4/saves/backup` does, into `<dir>/<title>/<date-time>-auto/`
 (`dir` defaults to `save-backups` in the data folder). While a game is open on the PS4, changed
@@ -1016,7 +1049,9 @@ on a source is named `remote://<source id>/<path>` everywhere the API takes a pa
 `POST /api/ps4/install/preflight` and `POST /api/ps4/install/stream`. Stream & install then reads
 the package from the source as the PS4 asks for it (nothing is copied to this computer), serving
 it on the package server like a local file. To upload a file or folder from a source to the PS4,
-fetch it first and queue the copy (`local_path`) with `POST /api/transfers`. A copy in the engine's own folder (no
+give its `remote://` path to `POST /api/transfers` as `src`: it goes to the PS4 as it is read from
+the source, with nothing copied to this computer. An archive to unpack on the way is fetched first,
+and the copy (`local_path`) queued with `POST /api/transfers/archive`. A copy in the engine's own folder (no
 `dest_dir`: `<data>/staging/sources/<fetch id>`) is removed once its upload is done or cancelled
 (a failed upload keeps it for a retry), when the fetch fails or is stopped, and, left from an
 earlier run, at engine start when it is more than a day old.
@@ -1036,6 +1071,7 @@ minutes and signed in again after a dropped connection. Not tried with a PS4 yet
 |---|---|
 | `GET /api/ps4/cheats?addr=` | `{"goldhen":bool,"games":[{"title_id","name","version","cheats":[{"file","format":"json"\|"shn"\|"mc4","version","matches"}],"patch":bool}]}`: installed games that have a cheat or patch file; `matches` = for the installed version |
 | `POST /api/ps4/cheats/add` `{"addr","src"}` | `{"id","dest","title_id","version","format"}`: queues the upload (see Transfers); a name GoldHEN would not read: 400 `bad_name` |
+| `POST /api/ps4/cheats/remove` `{"addr","title_id","file"?}` | `{"ok","removed":[paths]}`: deletes a game's cheat files, or only `file`; a patch goes only when named; none: 404 `not_found` |
 
 GoldHEN reads `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>` and
 `/data/GoldHEN/patches/xml/<TITLE>.xml`; its in-game menu turns them on. Checked on a PS4 Pro.
@@ -1093,6 +1129,8 @@ before this change fall back to their defaults (off, full access, off).
 |---|---|
 | `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
 | `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The running engine uses them at once (`restart` is there for clients that look for it). Not a backup document: 400 `bad_request` |
+| `GET /api/shared/prefs` | `{"rev":3,"keys":{"nav.pinned":{"v":"[\"/files\"]","at":1765000000000}}}`: the web UI's settings every browser of this engine shares (sidebar, start folder, payload list); `rev` 0 when never saved. Kept in `shared-prefs.json`. No data folder: 503 |
+| `PUT /api/shared/prefs {"base_rev","keys"}` | `{"rev"}`; another browser saved since `base_rev`: 409 `changed`. Up to 100 keys of up to 64 KB |
 
 ## Events (live) and the event journal
 
@@ -1152,15 +1190,15 @@ a week are removed when the next one starts.
 |---|---|
 | `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it, and the listing stops when the request is dropped). Into a USB drive (`/mnt/usbN`), two names that differ only in capital letters: 409 `name_clash` with both names, as the upload itself answers before sending anything |
-| `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
+| `POST /api/transfers` `{"addr","src":"<local file or folder, or a remote:// path>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}`. The 500 newest that ended are kept; one that waits, runs or is paused always |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4); one a save restore undid (`reason: "undone"`): 409 `undone` |
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
 | `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
 | `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
-| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null}` |
-| `POST /api/transfers/settings` `{"bandwidth_cap_mbps":n\|0\|null}` | the settings now; out of range: 400 `bad_request` |
+| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default) |
+| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?}` | the settings now (a field left out stays); out of range: 400 `bad_request` |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 
@@ -1330,10 +1368,10 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
   `PS4UPLOAD_TRUSTED_PROXY`, the address the proxy speaks for). The PS4 is let into the pages only:
   every `/api/` route and `/mcp` still answer it 403 `not_allowed`.
-- **Where.** An engine that listens on the network (the Docker images) serves the pages on its
-  own address and port. The app's engine listens on loopback only, so with Minion on it also
-  listens on this computer's address toward the PS4, on the same port (19313 if that is taken),
-  for the pages and nothing else.
+- **Where.** An engine that listens on the network (as it does unless told otherwise) serves the pages on its
+  own address and port. An engine kept to this computer (`PS4UPLOAD_BIND=127.0.0.1`) also
+  listens, with Minion on, on this computer's address toward the PS4, on the same port (19313 if
+  that is taken), for the pages and nothing else.
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
   power, the fan, ejecting a USB drive and stopping an install ask first on a page of their own, and so does "Uninstall and install again" for a queued
@@ -1374,17 +1412,16 @@ assistant connected to it can do whatever you can on your PS4.
 | Area | Tools |
 |---|---|
 | The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
-| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `devices_list` |
+| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `consoles_list`, `devices_list`, `power_wake`, `hw_info` |
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
-| Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
-| Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
+| Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
 | The queue | `queue_list`, `queue_add`, `queue_pause`, `queue_resume`, `queue_remove`, `queue_move`, `queue_wait` |
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `install_history`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
-| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `cheats_list`, `cheats_add` |
+| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `saves_server_list`, `saves_server_fetch`, `cheats_list`, `cheats_add`, `cheats_remove` |
 | Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
-| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
+| Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply`, `folder_sizes`, `folder_sizes_measure`, `health_scan`, `health_fix`, `health_junk` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Temperatures and power | `hw_temps`, `power_control` |
@@ -1398,11 +1435,12 @@ assistant connected to it can do whatever you can on your PS4.
 | Backup before a reset | `console_backup_start`, `console_backup_status`, `console_backup_cancel`, `games_missing` |
 | Fan | `hw_fan_threshold` |
 | Go live (stream the Remote Play picture to YouTube, Twitch or a server of your own) | `golive_status`, `golive_start`, `golive_stop`, `golive_destination_remove` |
+| Play Together | `together_status`, `together_room`, `together_routes`, `together_open`, `together_invite`, `together_decide`, `together_kick`, `together_settings`, `together_close`, `room_test_guest`, `room_test_guest_status`, `room_test_guest_stop` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
 `ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:
-`install_game`, `diagnose_connection`, `back_up_saves`. A `src`, `dest_file` or `dir` is a path on
+`install_game`, `diagnose_connection`, `back_up_saves`, `play_session`, `free_up_space`. A `src`, `dest_file` or `dir` is a path on
 the computer the engine runs on; every other path is on the PS4. `games_launch` and `games_stop`
 refuse (`experimental_off`) unless the owner turned launching games on in the app under Settings ›
 Experimental: a launch once crashed the PS4's home screen. An agent cannot turn it on.
@@ -1411,7 +1449,7 @@ has one Remote Play slot), `rp_stop`, `rp_frame` (the picture), `rp_input` and
 `rp_input_release` (hold controller buttons, merged with yours), `rp_sequence` (presses, waits and
 pictures in one call), `rp_wait` (until the picture changes or holds still), `rp_keyboard`,
 `rp_passcode` (only a passcode you gave it; never kept), `rp_settings`, `rp_controller`,
-`rp_pair_attempts`. Pairing, waking and forgetting a pairing go through `api_request`, and the
+`rp_pair_attempts`. Pairing and forgetting a pairing go through `api_request`, and the
 picture and controller WebSocket is for the app only. A sent input only means it was sent: a newer
 frame shows the result.
 
@@ -1423,6 +1461,10 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `files_delete` | Delete a file or folder on the PS4 |
 | `upload_file`, `upload_dir`, `upload_archive` | Replace files of the same name on the PS4 |
 | `cheats_add` | Upload a cheat file (replaces one of the same name) |
+| `cheats_remove` | Delete a game's cheat files from the PS4 |
+| `health_fix` | Uninstall broken home screen entries and updates without their game, or delete leftovers |
+| `together_decide` | Let a friend play on the stream's controller (as the PS4 user signed in) or watch |
+| `together_kick`, `together_close` | Take a guest out, or end Play Together for everyone |
 | `queue_add` | Queue an upload (replaces files of the same name) or an install on a PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |

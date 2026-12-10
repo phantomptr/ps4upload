@@ -85,7 +85,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           Answers with the transfer's `id`: transfers_wait follows it.",
             kind: Kind::Destructive { idempotent: false },
             schema: upload_schema(
-                "The file on the engine's computer: its full path.",
+                "The file on the engine's computer (its full path), or on a saved network source (remote://<id>/<path>).",
                 "The folder on the PS4 it goes into, absolute, like /data/pkg.",
             ),
             run: |ctx, args| Box::pin(upload(ctx, args, false)),
@@ -99,7 +99,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           transfers_wait follows it.",
             kind: Kind::Destructive { idempotent: false },
             schema: upload_schema(
-                "The folder on the engine's computer: its full path.",
+                "The folder on the engine's computer (its full path), or on a saved network source (remote://<id>/<path>).",
                 "The folder on the PS4 it goes into, absolute.",
             ),
             run: |ctx, args| Box::pin(upload(ctx, args, true)),

@@ -48,7 +48,9 @@ in, and add your PS4 on **Connection**.
 - **Host networking** (`--network host`, Linux only). Finding PS4s is a network broadcast, and
   Stream & install has the PS4 download the package from the server on port 19311. Neither works
   through Docker's default network, and Docker Desktop on macOS and Windows cannot do host
-  networking.
+  networking. Without it, add the PS4 by its address, publish the port (`-p 19311:19311`) and set
+  `PS4UPLOAD_PKG_HOST_IP` to the server's own address on your network, so the PS4 is given one it
+  can reach.
 - **Who may use it.** `PS4UPLOAD_ALLOW_IP` lists the computers that may use the engine (addresses
   or ranges, comma-separated, such as `192.168.1.0/24`). Every other one gets a 403 that names its
   address. Keep it to your home network.
@@ -82,9 +84,10 @@ All of them are environment variables, read when the engine starts.
 | `PS4UPLOAD_ALLOW_IP` | The other computers that may use the engine (this one always may) |
 | `PS4UPLOAD_TRUSTED_PROXY` | A reverse proxy whose word is taken for who is asking (see [REVERSE_PROXY.md](REVERSE_PROXY.md)) |
 | `PS4UPLOAD_ENGINE_PORT` | The engine's and the web UI's port (19310) |
-| `PS4UPLOAD_BIND` | Where it listens. The images set `0.0.0.0`; outside Docker the engine listens on 127.0.0.1 only |
+| `PS4UPLOAD_BIND` | Where it listens: every interface, or `127.0.0.1` for this computer only |
 | `PS4UPLOAD_BASE_URL` | A path to answer under, such as `/ps4`, behind a reverse proxy |
 | `PS4UPLOAD_ALLOW_HOST` | More names the engine answers to, for a reverse proxy on your own domain |
+| `PS4UPLOAD_BROWSE_ROOTS` | Folders that Files and the pickers offer first, separated by commas, such as `/pkgs` |
 | `PS4UPLOAD_MCP_READ_ONLY` | AI agents may only look (see [MCP.md](MCP.md)) |
 | `PS4UPLOAD_HELPER_ELF` | A different helper to send instead of the one built in |
 

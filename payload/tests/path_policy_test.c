@@ -32,6 +32,7 @@ int main(void) {
     /* the trust store: never read, written or listed, under either spelling */
     CHECK(path_in_protected("/data/ps4upload/ava"));
     CHECK(path_in_protected("/data/ps4upload/ava/identity"));
+    CHECK(path_in_protected("/data/ps4upload/ava/tailnet/tailnet-state.json")); /* its Tailscale keys */
     CHECK(path_in_protected("/user/data/ps4upload/ava/peers"));
     CHECK(!path_in_protected("/data/ps4upload/avatar"));
     CHECK(!path_may_read("/data/ps4upload/ava/identity", 1));

@@ -91,7 +91,7 @@ export default function About() {
       <Card title={tr("about_versions")}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
           <dt className="text-[var(--color-muted)]">{tr("app_version")}</dt>
-          <dd dir="ltr" className="text-start font-mono">
+          <dd dir="ltr" className="font-mono">
             {__APP_VERSION__}
           </dd>
           <dt className="text-[var(--color-muted)]">{tr("engine_version")}</dt>
@@ -130,7 +130,7 @@ export default function About() {
           {up?.firmware && (
             <>
               <dt className="text-[var(--color-muted)]">{tr("firmware")}</dt>
-              <dd dir="ltr" className="text-start font-mono">
+              <dd dir="ltr" className="font-mono">
                 {up.firmware}
               </dd>
             </>

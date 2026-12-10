@@ -118,6 +118,28 @@ export function ShellBanners() {
   );
 }
 
+/** Why the app's engine did not start, while it does not answer; null when the app has nothing to
+ *  say about it (or this is no app). */
+function useEngineStartError(): string | null {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isDesktopApp()) return;
+    let gone = false;
+    const look = () =>
+      void import("@tauri-apps/api/core")
+        .then(({ invoke }) => invoke<string | null>("engine_start_error"))
+        .then((e) => !gone && setError(typeof e === "string" && e ? e : null))
+        .catch(() => {});
+    look();
+    const id = setInterval(look, 3000);
+    return () => {
+      gone = true;
+      clearInterval(id);
+    };
+  }, []);
+  return error;
+}
+
 /** The engine does not answer: nothing on any screen works until it does. The app on a computer
  *  can restart it; elsewhere Check again asks once more. */
 export function EngineDownBanner({ onRecheck }: { onRecheck: () => Promise<void> }) {
@@ -126,6 +148,7 @@ export function EngineDownBanner({ onRecheck }: { onRecheck: () => Promise<void>
   const [restarting, setRestarting] = useState(false);
   const [restartError, setRestartError] = useState<string | null>(null);
   const canRestart = isDesktopApp() && !isPhoneApp();
+  const startError = useEngineStartError();
   const restart = async () => {
     setRestarting(true);
     setRestartError(null);
@@ -176,6 +199,11 @@ export function EngineDownBanner({ onRecheck }: { onRecheck: () => Promise<void>
       }
     >
       {canRestart ? tr("engine_down_body_restart") : isDesktopApp() ? tr("engine_down_body_app") : tr("engine_down_body_web")}
+      {!restartError && startError && (
+        <span className="error-text mt-1 block" data-testid="engine-start-error">
+          {tr("engine_restart_failed", { error: startError })}
+        </span>
+      )}
       {restartError && (
         <span className="error-text mt-1 block text-[var(--color-bad)]">{tr("engine_restart_failed", { error: restartError })}</span>
       )}

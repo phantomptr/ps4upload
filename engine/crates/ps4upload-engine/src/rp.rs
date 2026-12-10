@@ -9,7 +9,7 @@
 //!
 //! Besides the app's screen, a script or an agent can drive a session over plain HTTP: `session`
 //! (what runs), `controller` (what the PS4 is sent), `passcode`, `keyboard`, `settings`, and the
-//! picture and held input in rp_auto.rs. A session started with `keep_alive_s` ends that long
+//! picture and held input in rp_auto.rs. A session (`keep_alive_s`, 300 by default) ends that long
 //! after the last page left and the last call, so a script that dies does not hold the PS4's one
 //! Remote Play slot.
 
@@ -44,6 +44,12 @@ pub const LOG: &str = "remoteplay";
 const ATTEMPTS_KEPT: usize = 10;
 /// The longest `keep_alive_s` and `wait_s` of a start.
 pub const MAX_KEEP_ALIVE_S: u64 = 600;
+/// A session nobody shows, when its start did not say: long enough to look at another screen or
+/// reload the page, and an app that was closed or lost its network never leaves the PS4
+/// streaming to nobody, awake, with its one Remote Play slot taken.
+pub const KEEP_ALIVE_S: u64 = 300;
+/// How long an open Play Together holds a session with no page of the host's.
+const HOST_AWAY_MAX: Duration = Duration::from_secs(4 * 60 * 60);
 pub const MAX_WAIT_S: u64 = 60;
 
 /// The Remote Play sessions, one per PS4 (by address), the recent pairing tries, and how the last
@@ -226,21 +232,24 @@ impl Session {
         }
     }
 
-    /// The session was started with a keep-alive, no page shows it, and nobody called for that
-    /// long.
+    /// With no page attached, the session still has a reason to run: it goes out live, a player
+    /// reads its feed, a phone plays, or Play Together is open here (a laptop lid closed: the
+    /// friends' game goes on, for up to [`HOST_AWAY_MAX`]).
+    fn held_without_page(&self) -> bool {
+        crate::rp_golive::run_needs_session()
+            || crate::rp_live::has_readers(self.id)
+            || crate::pad_link::phones_playing()
+            || (crate::join::needs_session(&self.addr)
+                && crate::room_rp::host_away(&self.addr).is_none_or(|d| d < HOST_AWAY_MAX))
+    }
+
+    /// No page shows the session, nothing else needs it, and nobody called for as long as its
+    /// keep-alive says.
     pub fn abandoned(&self) -> bool {
         let Some(k) = self.keep_alive else {
             return false;
         };
-        if self.shared.viewer_count() > 0 {
-            self.touch();
-            return false;
-        }
-        // Friends playing through Play Together hold the session with no page of the host's
-        // (a laptop lid closed: their game goes on).
-        if crate::join::needs_session(&self.addr)
-            && !crate::join::friends_playing(&self.addr).is_empty()
-        {
+        if self.shared.viewer_count() > 0 || self.held_without_page() {
             self.touch();
             return false;
         }
@@ -834,7 +843,14 @@ pub async fn wake(State(st): State<AppState>, Json(b): Json<AddrArg>) -> Respons
     ps4upload_core::clog!(Info, LOG, "wake {addr}");
     let host = addr.clone();
     match tokio::task::spawn_blocking(move || ps4upload_rp::wake(&host, &cred)).await {
-        Ok(Ok(())) => Json(json!({ "ok": true })).into_response(),
+        Ok(Ok(())) => Json(json!({
+            "ok": true,
+            // A PS4 on Tailscale that did not answer at home: it may be away, or only asleep.
+            "tailnet_note": crate::tailnet_engine::engine()
+                .home_silent(&addr)
+                .then_some(crate::tailnet_engine::WAKE_AWAY_NOTE),
+        }))
+        .into_response(),
         Ok(Err(e)) => api_err(
             StatusCode::BAD_GATEWAY,
             "unreachable",
@@ -860,7 +876,8 @@ pub struct StartBody {
     /// Set the session up for the page's microphone (voice chat). Not tried on a PS4 yet.
     #[serde(default)]
     mic: bool,
-    /// With no page attached, end the session this long after the last call (at most 600 s).
+    /// With no page attached, end the session this long after the last call (at most 600 s; left
+    /// out, 300).
     keep_alive_s: Option<u64>,
     /// Answer once the picture comes, the PS4 asks for the passcode, or the start fails (at most
     /// 60 s); left out, at once.
@@ -955,7 +972,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
         cfg,
         shared.clone(),
         tx,
-        b.keep_alive_s.map(Duration::from_secs),
+        Some(Duration::from_secs(b.keep_alive_s.unwrap_or(KEEP_ALIVE_S))),
     ));
     if let Err(old) = st.rp.insert(session.clone()) {
         return api_err(
@@ -1029,9 +1046,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
             format!("could not start the session: {e}"),
         );
     }
-    if b.keep_alive_s.is_some() {
-        keep_alive_watch(session.clone());
-    }
+    keep_alive_watch(session.clone());
     if let Some(w) = b.wait_s.filter(|w| *w > 0) {
         let deadline = Instant::now() + Duration::from_secs(w);
         while Instant::now() < deadline {
@@ -1472,6 +1487,33 @@ mod tests {
             None,
         ));
         assert!(rp.insert(again).is_ok());
+    }
+
+    /// An app that was closed, or lost its network, with a session on: the session does not
+    /// stream to nobody for ever. A page that shows it keeps it.
+    #[test]
+    fn a_session_nobody_shows_is_abandoned_and_one_on_show_is_not() {
+        let (tx, _rx) = mpsc::channel();
+        let wait = Duration::from_millis(100);
+        let s = Session::new(
+            1,
+            "192.0.2.77",
+            StreamConfig::preset(720, 30),
+            Arc::new(Shared::new()),
+            tx,
+            Some(wait),
+        );
+        assert!(!s.abandoned(), "its page may be on its way");
+        let (page, _queue) = s.shared.add_viewer();
+        std::thread::sleep(wait * 2);
+        assert!(!s.abandoned(), "a page shows it");
+        s.shared.remove_viewer(page);
+        // (Another test's broadcast may be on for a moment, which holds every session.)
+        let until = Instant::now() + Duration::from_secs(30);
+        while !s.abandoned() {
+            assert!(Instant::now() < until, "nobody shows it");
+            std::thread::sleep(wait);
+        }
     }
 
     fn session_with(rp: &RpState, addr: &str) -> Arc<Session> {

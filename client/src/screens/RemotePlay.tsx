@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { Camera, DoorOpen, Gamepad2, LayoutGrid, LogIn, MonitorPlay, Users, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, Mic, MicOff, Settings2, Video } from "lucide-react";
+import { Camera, DoorOpen, Gamepad2, LayoutGrid, LogIn, MonitorPlay, Users, ListChecks, Loader2, Maximize, PictureInPicture2, Play, Power, Radio, Square, Trash2, Volume2, VolumeX, Mic, MicOff, Settings2, Smartphone, Video } from "lucide-react";
 import {
   rpForget,
   rpRegister,
@@ -18,18 +18,22 @@ import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { OverflowMenu } from "../components/OverflowMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
+import { setPadForwardReason } from "../lib/androidPadBridge";
 import { logAction } from "../lib/appLog";
 import { saveBinaryFile } from "../lib/desktop";
 import { remotePlayErrorText, rpEndReason } from "../lib/errorText";
 import { loadControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { RpStage } from "../lib/rpFrames";
 import { nextKeyboard, type RpKeyboardState } from "../lib/rpKeyboard";
+import { floatOnLeaving, useAndroidPip } from "../lib/androidPip";
 import { RpStream, canDecodeVideo } from "../lib/rpStream";
 import type { KeyAction, PadState } from "../lib/rpPad";
 import { loadKeymap, saveKeymap } from "../lib/rpKeymap";
 import { ClipRecorder, MAX_CLIP_MS, canRecordClips, clipClock, clipName } from "../lib/rpClip";
+import { holdAwake } from "../lib/holdAwake";
 import { pressesPad, touchAt } from "../lib/rpTouch";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { leaveLive, liveAnswered, loadVolume, RP_VOLUME_KEY, showLiveAs, takeLive, useRpLive, type LiveStream } from "../state/rpLive";
 import { canUseMic } from "../lib/rpMic";
 import { loadPicture, pictureFilter, pictureFit, savePicture as savePictureSettings, type PictureSettings } from "../lib/rpPicture";
 import { useTr } from "../state/lang";
@@ -39,9 +43,13 @@ import { RpReplayControls } from "../components/RpReplayControls";
 import { loadReplayWindow } from "../lib/rpReplay";
 import { GoLivePanel } from "./GoLive";
 import { JoinAFriend } from "./Play/JoinAFriend";
+import { PhonePads } from "./Play/PhonePads";
+import { usePadLink } from "./Play/padLink";
 import { PlayTogetherPanel } from "./Play/PlayTogether";
+import { PlayAppInstallCard, PlayAppPairingCard } from "./Play/PlayAppCards";
 import { RoomsTab } from "./Play/RoomsTab";
-import { QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
+import { KEEP_ALIVE_CHOICES, KEEP_ALIVE_DEFAULT_S, QUALITIES, SETTINGS_OPENER, SettingsDrawer, type PlaySettingsValues } from "./PlaySettings";
+import { InsecurePageHint } from "./Play/InsecurePageHint";
 import { KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
 import { StreamEndedCard } from "./StreamEndedCard";
 import { PsButton } from "./PsButton";
@@ -55,8 +63,9 @@ const PS_GLYPH = "PS";
 const RP_MIC_KEY = "ps4upload.rp.mic.v1";
 /** The picture quality the next session starts with (a QUALITIES id). */
 const RP_QUALITY_KEY = "ps4upload.rp.quality.v1";
-/** Play's sound level, 0 to 1, kept between sessions. */
-const RP_VOLUME_KEY = "ps4upload.rp.volume.v1";
+
+/** How long the stream goes on when no window shows it, in seconds. */
+const RP_KEEP_KEY = "ps4upload.rp.keepAlive.v1";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -86,7 +95,13 @@ export default function RemotePlay() {
           <div className="flex flex-col gap-4" hidden={roomMode} data-testid="play-stream-area">
             <RemotePlayWithSetup key={ps4.addr} name={ps4.name} addr={ps4.addr} modes={modes} />
           </div>
-          {mode === "together" && <PlayTogetherPanel key={ps4.addr} addr={ps4.addr} />}
+          {mode === "together" && (
+            <>
+              <PlayTogetherPanel key={ps4.addr} addr={ps4.addr} />
+              <PlayAppInstallCard key={`app-${ps4.addr}`} addr={ps4.addr} />
+              <PlayAppPairingCard />
+            </>
+          )}
         </>
       ) : (
         <>
@@ -196,6 +211,7 @@ function RemotePlayWithSetup({ name, addr, modes }: { name?: string; addr: strin
       {modes}
       <ConsoleLine name={name} addr={addr} />
       {/* TV mode keeps the screen to the stream: the setup list is for the full app. */}
+      <InsecurePageHint />
       {!tv && (!done || showSetup) && <RpSetupCard addr={addr} />}
       <RemotePlayView addr={addr} />
     </>
@@ -279,9 +295,21 @@ function RemotePlayView({ addr }: { addr: string }) {
     setMicWantedState(on);
     safeSetItem(RP_MIC_KEY, on ? "1" : "0");
   };
+  const [keepAlive, setKeepAliveState] = useState(() => {
+    const s = Number(safeGetItem(RP_KEEP_KEY));
+    return KEEP_ALIVE_CHOICES.some((c) => c.seconds === s) ? s : KEEP_ALIVE_DEFAULT_S;
+  });
+  const setKeepAlive = (s: number) => {
+    setKeepAliveState(s);
+    safeSetItem(RP_KEEP_KEY, String(s));
+  };
   const [confirmForget, setConfirmForget] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  // The stream that ran on in the small window: back on this screen.
+  const [playing, setPlaying] = useState(() => useRpLive.getState().live?.addr === addr);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // A phone as a controller (or a device that watches): the panel with its QR code.
+  const [phonesOpen, setPhonesOpen] = useState(false);
+  const [padLink, setPadLink] = usePadLink(phonesOpen, addr);
   // The stream ended by itself: what ended it ("" when unknown), until the next start.
   const [endedWhy, setEndedWhy] = useState<string | null>(null);
   // Stop or Forget was pressed here: the stream's end is no surprise then.
@@ -295,10 +323,9 @@ function RemotePlayView({ addr }: { addr: string }) {
       savePictureSettings(next);
       return next;
     });
-  const [volume, setVolumeState] = useState(() => {
-    const v = Number(safeGetItem(RP_VOLUME_KEY));
-    return Number.isFinite(v) && safeGetItem(RP_VOLUME_KEY) !== null ? Math.min(1, Math.max(0, v)) : 1;
-  });
+  const [volume, setVolumeState] = useState(loadVolume);
+  // Back on this screen: the small window may have muted it.
+  useEffect(() => setVolumeState(loadVolume()), []);
   const setVolume = (v: number) => {
     setVolumeState(v);
     safeSetItem(RP_VOLUME_KEY, String(v));
@@ -383,7 +410,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     return run("start", async () => {
       const q = QUALITIES.find((x) => x.id === quality)?.q ?? QUALITIES[0].q;
       logAction(`remote play: start ${q.height}p${q.fps}`);
-      await rpStart(addr, q, { mic: micWanted && canUseMic(), replayS: loadReplayWindow() });
+      await rpStart(addr, q, { mic: micWanted && canUseMic(), replayS: loadReplayWindow(), keepAliveS: keepAlive });
       setPlaying(true);
       await load();
     });
@@ -512,6 +539,8 @@ function RemotePlayView({ addr }: { addr: string }) {
     onQuality: setQuality,
     micWanted,
     onMicWanted: setMicWanted,
+    keepAlive,
+    onKeepAlive: setKeepAlive,
     volume,
     onVolume: setVolume,
     look,
@@ -555,6 +584,12 @@ function RemotePlayView({ addr }: { addr: string }) {
               {tr("rp_settings")}
             </Button>
           )}
+          {running && !tv && (
+            <Button variant="ghost" onClick={() => setPhonesOpen((o) => !o)} aria-expanded={phonesOpen} data-testid="rp-phones-open">
+              <Smartphone className="h-4 w-4" aria-hidden />
+              {tr("rp_phone_title")}
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => void wake()} disabled={busy !== ""}>
             <Power className="h-4 w-4" aria-hidden />
             {tr("rp_wake")}
@@ -583,6 +618,7 @@ function RemotePlayView({ addr }: { addr: string }) {
         {messages}
         {endedWhy !== null && !running && <StreamEndedCard reason={endedWhy} busy={busy === "start"} onStart={() => void start()} />}
       </section>
+      {running && !tv && phonesOpen && <PhonePads addr={addr} link={padLink} onLink={setPadLink} onClose={() => setPhonesOpen(false)} />}
       {playing ? (
         <StreamView
           addr={addr}
@@ -647,7 +683,8 @@ function StreamView({
 }) {
   const tr = useTr();
   const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const canvasHost = useRef<HTMLDivElement>(null);
   const stream = useRef<RpStream | null>(null);
   const [stage, setStage] = useState<RpStage>("starting");
   const [picture, setPicture] = useState(false);
@@ -657,6 +694,11 @@ function StreamView({
   const [keyboard, setKeyboard] = useState<RpKeyboardState | null>(null);
   const [note, setNote] = useState("");
   const [fps, setFps] = useState(0);
+  const [live, setLive] = useState<LiveStream | null>(null);
+  const canvasClass = `block h-auto w-full ${tv ? "max-h-[calc(100vh-5rem)]" : "max-h-[100vh]"} aspect-video`;
+  useEffect(() => {
+    if (live) showLiveAs(live, canvasClass, pictureFit(look), pictureFilter(look));
+  }, [live, canvasClass, look]);
   // The on-screen controller (phones and tablets, or set on in Settings).
   const touchFirst = useTouchFirst(prefs.touchControls);
   const sendScreenPad = useCallback((p: PadState) => stream.current?.setScreenPad(p), []);
@@ -760,9 +802,9 @@ function StreamView({
   }, [onEnded]);
 
   useEffect(() => {
-    const c = canvas.current;
-    if (!c || !canDecodeVideo()) return;
-    const s = new RpStream(addr, c, {
+    const host = canvasHost.current;
+    if (!host) return;
+    const live = takeLive(addr, {
       stage: (st, err) => {
         setStage(st);
         if (st !== "passcode") setPasscode(null);
@@ -777,15 +819,27 @@ function StreamView({
       noSound: () => setNoSound(true),
       noVideo: () => setNoVideo(true),
     });
+    if (!live) return;
+    const s = live.stream;
     stream.current = s;
+    canvas.current = live.canvas;
+    host.appendChild(live.canvas);
+    // One that ran on in the small window: what it is at now.
+    setStage(live.seen.stage);
+    setPicture(live.seen.picture);
+    setNoSound(live.seen.noSound);
+    setNoVideo(live.seen.noVideo);
+    setPasscode(live.seen.passcode);
+    setKeyboard(live.seen.keyboard);
+    setLive(live);
     s.setControllerPrefs(loadControllerPrefs());
     s.setKeymap(loadKeymap());
-    const saved = safeGetItem(RP_VOLUME_KEY);
-    if (saved !== null && Number.isFinite(Number(saved))) s.setVolume(Number(saved));
-    s.open();
+    s.setVolume(loadVolume());
     return () => {
-      s.close();
+      // On in the small window, or closed (state/rpLive).
+      leaveLive(live);
       stream.current = null;
+      canvas.current = null;
       // The next stream starts with the microphone off.
       setMicOn(false);
     };
@@ -808,6 +862,41 @@ function StreamView({
   useEffect(() => {
     stream.current?.pauseInput("settings", settingsOpen);
   }, [settingsOpen]);
+
+  // While a stream is on: the device stays awake, and on Android a controller's ○ and PS buttons
+  // are the game's, not Back and Home.
+  useEffect(() => {
+    holdAwake("remote-play", true);
+    setPadForwardReason("remote-play", true);
+    return () => {
+      holdAwake("remote-play", false);
+      setPadForwardReason("remote-play", false);
+    };
+  }, []);
+
+  // Android: leaving the app while the picture shows keeps it floating over other apps.
+  const pipWanted = useAndroidPip((s) => s.wanted);
+  const inPip = useAndroidPip((s) => s.inPip);
+  useEffect(() => {
+    if (!picture || !pipWanted) return;
+    return floatOnLeaving(canvas.current?.width ?? 0, canvas.current?.height ?? 0);
+  }, [picture, pipWanted]);
+  // The whole small window is the picture: the top layer, above whatever the app has open.
+  useEffect(() => {
+    const el = box.current;
+    if (!inPip || !el) return;
+    el.classList.add("rp-android-pip");
+    try {
+      el.popover = "manual";
+      el.showPopover();
+    } catch {
+      // An older web view: the class alone covers the page.
+    }
+    return () => {
+      el.classList.remove("rp-android-pip");
+      el.removeAttribute("popover");
+    };
+  }, [inPip]);
 
   // TV mode: the stream takes the screen and the remote's keys from the start.
   useEffect(() => {
@@ -866,10 +955,12 @@ function StreamView({
           retry={passcode.retry}
           onSend={(d) => {
             stream.current?.answerPasscode(d);
+            liveAnswered("passcode");
             setPasscode(null);
           }}
           onCancel={() => {
             stream.current?.cancelPasscode();
+            liveAnswered("passcode");
             setPasscode(null);
           }}
         />
@@ -880,6 +971,7 @@ function StreamView({
           onText={(t) => stream.current?.keyboardText(t)}
           onDone={(accept) => {
             stream.current?.keyboardDone(accept);
+            liveAnswered("keyboard");
             setKeyboard(null);
             box.current?.focus();
           }}
@@ -989,12 +1081,8 @@ function StreamView({
             }}
             className="relative w-full overflow-hidden rounded-[var(--radius-card)] bg-black outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-bright)] fullscreen:rounded-none"
           >
-            <canvas
-              ref={canvas}
-              style={{ objectFit: pictureFit(look), filter: pictureFilter(look) || undefined }}
-              className={`block h-auto w-full ${tv ? "max-h-[calc(100vh-5rem)]" : "max-h-[100vh]"} aspect-video`}
-              data-testid="rp-canvas"
-            />
+            {/* The picture's own place: the canvas is the stream's (state/rpLive). */}
+            <div ref={canvasHost} className="aspect-video w-full" />
             {!picture && !overlay && (
               <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white/80">
                 {noVideo ? tr("rp_no_video") : tr(`rp_stage_${stage}`)}

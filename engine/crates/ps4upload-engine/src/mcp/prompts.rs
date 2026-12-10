@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 use super::jsonrpc::RpcError;
 
-const CONSOLE_ARGUMENT: &str = "The PS4's address, like 192.168.1.50. Left out, consoles_discover \
+const CONSOLE_ARGUMENT: &str = "The PS4's address, like 192.168.1.50. Left out, consoles_list \
                                 helps to find it.";
 
 /// The answer to `prompts/list`.
@@ -24,6 +24,34 @@ pub(crate) fn list() -> Value {
                         "required": true,
                     },
                     { "name": "console", "description": CONSOLE_ARGUMENT, "required": false },
+                ],
+            },
+            {
+                "name": "play_session",
+                "title": "Play through Remote Play",
+                "description": "Watch a Remote Play session and press buttons, one look at a \
+                                time, toward a goal.",
+                "arguments": [
+                    {
+                        "name": "goal",
+                        "description": "What to do in the game, in the user's words.",
+                        "required": true,
+                    },
+                    { "name": "console", "description": CONSOLE_ARGUMENT, "required": false },
+                ],
+            },
+            {
+                "name": "free_up_space",
+                "title": "Free up space on a PS4",
+                "description": "See what takes the space on a PS4 and suggest what could go. \
+                                Deletes only what the user confirms, one thing at a time.",
+                "arguments": [
+                    { "name": "console", "description": CONSOLE_ARGUMENT, "required": false },
+                    {
+                        "name": "target_gb",
+                        "description": "How many GB the user wants free.",
+                        "required": false,
+                    },
                 ],
             },
             {
@@ -68,8 +96,8 @@ pub(crate) fn get(params: &Value) -> Result<Value, RpcError> {
     };
     let console = match argument("console") {
         Some(console) => format!("the PS4 at {console}"),
-        None => "the PS4 the user means (consoles_discover finds the PS4s on the network; if it \
-                 is not clear which, ask)"
+        None => "the PS4 the user means (consoles_list shows the saved ones; if it is not \
+                 clear which, ask)"
             .to_string(),
     };
     let (description, text) = match name {
@@ -81,6 +109,18 @@ pub(crate) fn get(params: &Value) -> Result<Value, RpcError> {
             };
             ("Install a game", install_game(&console, source))
         }
+        "play_session" => {
+            let Some(goal) = argument("goal") else {
+                return Err(RpcError::invalid_params(
+                    "The play_session prompt needs a \"goal\".",
+                ));
+            };
+            ("Play through Remote Play", play_session(&console, goal))
+        }
+        "free_up_space" => (
+            "Free up space on a PS4",
+            free_up_space(&console, argument("target_gb")),
+        ),
         "diagnose_connection" => ("Diagnose a PS4 connection", diagnose_connection(&console)),
         "back_up_saves" => (
             "Back up save data",
@@ -94,6 +134,47 @@ pub(crate) fn get(params: &Value) -> Result<Value, RpcError> {
         "description": description,
         "messages": [{ "role": "user", "content": { "type": "text", "text": text } }],
     }))
+}
+
+fn play_session(console: &str, goal: &str) -> String {
+    format!(
+        "Play through Remote Play on {console}. The goal: {goal}\n\n\
+         1. Call rp_session. If nothing streams, call rp_start for that PS4: asking you to play \
+         is asking for a stream. If it says the PS4 is not registered, ask me to pair it under \
+         Play in the PS4Upload app. If it wants a passcode, ask me for it and send it with \
+         rp_passcode.\n\
+         2. Call rp_frame to see the screen. If `frame_age_ms` is large, the stream stalled or \
+         the app window is hidden: say so.\n\
+         3. Decide one small step toward the goal and send it with rp_input, naming the \
+         `session` from step 1: short holds, 100 to 200 ms for a menu.\n\
+         4. Call rp_frame with `after` set to the last `frame_id` to see what happened. Only \
+         then decide the next step: a sent input does not mean the game reacted.\n\
+         5. If a call fails, look at a new frame before you send anything again. If the session \
+         changes (`stale_session`), go back to step 1.\n\
+         6. When the goal is reached or you are stuck, call rp_input_release and tell me where \
+         things stand. If you started the stream, ask me before you stop it.\n\n\
+         Do not buy anything, delete saves, or change system settings on screen unless I say so."
+    )
+}
+
+fn free_up_space(console: &str, target_gb: Option<&str>) -> String {
+    let target = match target_gb {
+        Some(target) => format!("I want {target} GB free."),
+        None => "Tell me how much could be freed.".to_string(),
+    };
+    format!(
+        "Help me free up space on {console}. {target}\n\n\
+         1. Call files_volumes for every drive and its free space.\n\
+         2. Call games_list, then find what takes the space: disk_usage_start walks a folder, \
+         like /data; disk_usage_status follows it until it ends. cleanup_scan finds leftovers \
+         the PS4 no longer needs (cleanup_scan_status follows it).\n\
+         3. Show me a short list, largest first: what it is, how big, and what is lost if it \
+         goes. Leave out anything you cannot explain. Never suggest system folders.\n\
+         4. Delete only what I confirm by name, one thing at a time, with files_delete or \
+         cleanup_apply: it cannot be undone. If it answers with a job, follow it with \
+         jobs_wait.\n\
+         5. Call files_volumes again and tell me what was gained."
+    )
 }
 
 fn install_game(console: &str, source: &str) -> String {
@@ -157,7 +238,7 @@ mod tests {
             let name = prompt["name"].as_str().unwrap();
             let answer = get(&json!({
                 "name": name,
-                "arguments": {"source": "/data/a.pkg"},
+                "arguments": {"goal": "open the menu", "source": "/data/a.pkg"},
             }))
             .unwrap();
             assert_eq!(answer["messages"][0]["role"], "user", "{name}");
@@ -181,7 +262,7 @@ mod tests {
             get(&json!({"name": "back_up_saves", "arguments": {"title": "CUSA07211"}})).unwrap();
         let text = text_of(&answer);
         assert!(
-            text.contains("CUSA07211") && text.contains("consoles_discover"),
+            text.contains("CUSA07211") && text.contains("consoles_list"),
             "{text}"
         );
     }

@@ -4,13 +4,17 @@
  * only; screens check `isDesktopApp()` first and offer the browser way otherwise.
  *
  * The pick functions give real paths on a phone too: a file picked there is copied into the app
- * first (lib/pickedFiles.ts). A phone's file window shows every file (it knows no .pkg or .elf
+ * first (lib/pickedFiles.ts), except on Android once the app may read the phone's storage: then
+ * the app's own window (components/PhoneFiles.tsx) gives the file where it is, and folders too.
+ * A phone's file window shows every file (it knows no .pkg or .elf
  * type to filter by); the screens and the engine check what was picked.
  */
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { open as openFile } from "@tauri-apps/plugin-fs";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { EngineError } from "../api/engine";
+import { pickOnPhone, type PhonePick } from "../state/phonePicker";
+import { canBrowsePhone } from "./androidStorage";
 import { isPhoneApp, toLocalPaths } from "./pickedFiles";
 
 const WRITE_CHUNK = 4 * 1024 * 1024;
@@ -30,14 +34,24 @@ function typeFilter(name: string, extensions: string[]): { name: string; extensi
   return isPhoneApp() ? undefined : [{ name, extensions }];
 }
 
+/** Android: the app's own file window, when there is one and the person does not ask for the
+ *  phone's. Null: use the system's. */
+async function browsePhone(pick: PhonePick): Promise<string[] | null> {
+  return canBrowsePhone() ? pickOnPhone(pick) : null;
+}
+
 /** Pick files to upload; [] when the dialog was closed. */
 export async function pickFiles(title: string): Promise<string[]> {
+  const here = await browsePhone({ mode: "file", title, multiple: true });
+  if (here) return here;
   return toLocalPaths(asList(await open({ multiple: true, directory: false, title })));
 }
 
 /** Pick PS4 packages (.pkg) to install; [] when the dialog was closed. On a phone a file of
  *  another kind is not copied: its bare name comes back, which the Install screen skips. */
 export async function pickPackages(title: string, filterName: string): Promise<string[]> {
+  const here = await browsePhone({ mode: "file", title, extensions: ["pkg"], multiple: true });
+  if (here) return here;
   return toLocalPaths(
     asList(
       await open({ multiple: true, directory: false, title, filters: typeFilter(filterName, ["pkg", "PKG"]) }),
@@ -48,6 +62,8 @@ export async function pickPackages(title: string, filterName: string): Promise<s
 
 /** Pick GoldHEN cheat (.json, .shn, .mc4) and patch (.xml) files; [] when the dialog was closed. */
 export async function pickCheatFiles(title: string, filterName: string): Promise<string[]> {
+  const here = await browsePhone({ mode: "file", title, extensions: ["json", "shn", "mc4", "xml"], multiple: true });
+  if (here) return here;
   return toLocalPaths(
     asList(
       await open({
@@ -62,6 +78,8 @@ export async function pickCheatFiles(title: string, filterName: string): Promise
 
 /** Pick one payload (.elf or .bin) to send; null when the dialog was closed. */
 export async function pickPayload(title: string, filterName: string): Promise<string | null> {
+  const here = await browsePhone({ mode: "file", title, extensions: ["elf", "bin"] });
+  if (here) return here[0] ?? null;
   const picked = await open({
     multiple: false,
     directory: false,
@@ -82,6 +100,8 @@ const ARCHIVE_PICK = ["zip", "7z", "rar", "tar", "gz", "tgz", "xz", "txz", "zst"
  *  null when the dialog was closed. On a phone a file of another kind is not copied: its bare
  *  name comes back, which the Files screen turns down. */
 export async function pickArchive(title: string, filterName: string): Promise<string | null> {
+  const here = await browsePhone({ mode: "file", title, extensions: ARCHIVE_PICK });
+  if (here) return here[0] ?? null;
   const picked = await open({
     multiple: false,
     directory: false,
@@ -94,12 +114,16 @@ export async function pickArchive(title: string, filterName: string): Promise<st
 
 /** Pick a folder to upload; [] when the dialog was closed. */
 export async function pickFolder(title: string): Promise<string[]> {
+  const here = await browsePhone({ mode: "folder", title, multiple: true });
+  if (here) return here;
   return asList(await open({ multiple: true, directory: true, title }));
 }
 
 /** One folder on this computer to save into, starting at `defaultPath`; null when the dialog was
  *  closed. */
 export async function pickSaveFolder(title: string, defaultPath?: string): Promise<string | null> {
+  const here = await browsePhone({ mode: "folder", title });
+  if (here) return here[0] ?? null;
   const picked = await open({ multiple: false, directory: true, title, defaultPath });
   return typeof picked === "string" ? picked : null;
 }

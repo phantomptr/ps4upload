@@ -95,6 +95,24 @@ pub(crate) fn without_share_links(value: &mut Value) {
     }
 }
 
+/// An answer that may hold a Tailscale sign-in link: whoever opens it first signs that device (or
+/// the PS4) into *their* network, so an agent never gets one ([`without_sign_in_links`]).
+pub(crate) fn may_hold_sign_in(path: &str) -> bool {
+    plain_path(path).contains("tailnet")
+}
+
+/// Takes Tailscale's sign-in link out of an answer.
+pub(crate) fn without_sign_in_links(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("login_url");
+            map.values_mut().for_each(without_sign_in_links);
+        }
+        Value::Array(list) => list.iter_mut().for_each(without_sign_in_links),
+        _ => {}
+    }
+}
+
 fn reaches(path: &str, route: &str) -> bool {
     let plain = plain_path(path);
     plain == route
@@ -120,6 +138,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/collection/settings"),
     ("PUT", "/api/collection/settings"),
     ("GET", "/api/consoles/discover"),
+    ("GET", "/api/consoles/shared"),
+    ("PUT", "/api/consoles/shared"),
     ("GET", "/api/event-journal"),
     ("GET", "/api/events"),
     ("POST", "/api/fpkg/build"),
@@ -175,6 +195,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/library/scan"),
     ("GET", "/api/local/list"),
     ("GET", "/api/local/roots"),
+    ("GET", "/api/logs/level"),
+    ("POST", "/api/logs/level"),
     ("GET", "/api/logs/recent"),
     ("POST", "/api/mesh/activity"),
     ("POST", "/api/mesh/announce"),
@@ -229,6 +251,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/cheats/add"),
     ("GET", "/api/ps4/cheats/available"),
     ("POST", "/api/ps4/cheats/download"),
+    ("POST", "/api/ps4/cheats/remove"),
     ("POST", "/api/ps4/cleanup/delete"),
     ("POST", "/api/ps4/cleanup/scan"),
     ("GET", "/api/ps4/cleanup/scan/{id}"),
@@ -296,6 +319,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/pair"),
     ("POST", "/api/ps4/payloads/send"),
     ("POST", "/api/ps4/power"),
+    ("POST", "/api/ps4/power/tick"),
     ("POST", "/api/ps4/power/wake-login"),
     ("POST", "/api/ps4/power/wake-login/passcode"),
     ("POST", "/api/ps4/process/kill"),
@@ -341,8 +365,12 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/saves/backup"),
     ("GET", "/api/ps4/saves/backup/progress"),
     ("GET", "/api/ps4/saves/backups"),
+    ("POST", "/api/ps4/saves/backups/delete"),
+    ("POST", "/api/ps4/saves/backups/name"),
     ("POST", "/api/ps4/saves/copy-to"),
     ("POST", "/api/ps4/saves/restore"),
+    ("GET", "/api/ps4/saves/server"),
+    ("POST", "/api/ps4/saves/server/fetch"),
     ("GET", "/api/ps4/saves/usb"),
     ("POST", "/api/ps4/saves/usb/export"),
     ("POST", "/api/ps4/saves/usb/import"),
@@ -352,6 +380,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/shutdown"),
     ("GET", "/api/ps4/status"),
     ("GET", "/api/ps4/syslog"),
+    ("GET", "/api/ps4/tailnet"),
+    ("POST", "/api/ps4/tailnet"),
     ("GET", "/api/ps4/temps"),
     ("GET", "/api/ps4/time"),
     ("POST", "/api/ps4/toast"),
@@ -398,6 +428,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("DELETE", "/api/share/{id}"),
     ("GET", "/api/share/{id}"),
     ("POST", "/api/share/{id}/decide"),
+    ("GET", "/api/shared/prefs"),
+    ("PUT", "/api/shared/prefs"),
     ("GET", "/api/sources"),
     ("POST", "/api/sources"),
     ("POST", "/api/sources/browse"),
@@ -419,6 +451,12 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/stream/stop"),
     ("POST", "/api/stream/tools/ffmpeg/install"),
     ("GET", "/api/support"),
+    ("GET", "/api/tailnet"),
+    ("POST", "/api/tailnet"),
+    ("GET", "/api/tailnet/check"),
+    ("GET", "/api/tailnet/consoles"),
+    ("GET", "/api/tailnet/route"),
+    ("GET", "/api/tailnet/via"),
     ("GET", "/api/transfers"),
     ("POST", "/api/transfers"),
     ("POST", "/api/transfers/archive"),
@@ -559,6 +597,25 @@ mod tests {
             || path == super::super::access::ROUTE
             || path == crate::experimental::ROUTE
             || path == crate::minion::ROUTE
+    }
+
+    #[test]
+    fn a_tailscale_sign_in_link_never_reaches_an_agent() {
+        for p in [
+            "/api/tailnet",
+            "/api/PS4//tailnet/",
+            "/api/ps4/%74ailnet?addr=x",
+        ] {
+            assert!(may_hold_sign_in(p), "{p}");
+        }
+        assert!(!may_hold_sign_in("/api/ps4/volumes"));
+        let mut v = json!({ "state": "needs-login", "login_url": "https://login.example/a/1",
+                            "peers": [{ "name": "pc", "login_url": "x" }] });
+        without_sign_in_links(&mut v);
+        assert_eq!(
+            v,
+            json!({ "state": "needs-login", "peers": [{ "name": "pc" }] })
+        );
     }
 
     #[test]

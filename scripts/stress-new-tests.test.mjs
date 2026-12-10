@@ -93,12 +93,17 @@ test("the Makefile's commands for one self-test: builds, runs, and what they nee
 });
 
 test("the real payload/Makefile builds and runs every self-test it lists", () => {
-  const r = sh("make -n --no-print-directory host-test", { cwd: new URL("../payload/", import.meta.url).pathname });
+  const r = sh("make -n MAKE=: --no-print-directory host-test", { cwd: new URL("../payload/", import.meta.url).pathname });
   assert.equal(r.code, 0, r.out);
   const cmds = logicalCommands(r.out);
   const found = selftestCommands(cmds, "tests/notify_ring_selftest.c");
   assert.equal(found.builds.length, 1);
   assert.ok(found.runs.length >= 1);
+  // What it links is built first.
+  assert.deepEqual(
+    selftestCommands(cmds, "tests/tailnet_node_selftest.c").preps.filter((p) => p.startsWith("make")),
+    ["make -s -C ../tailnet SAN=1 lib"],
+  );
 });
 
 test("sanitizers are added only to a build without its own", () => {

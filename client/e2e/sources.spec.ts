@@ -170,3 +170,29 @@ test("a next page that arrives after another folder was opened is not listed the
   await expect(screen.getByText("Inside.pkg", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a file on a source goes to the PS4 in one upload, with no copy made here first", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let sent: unknown = null;
+  const asked = await mockEngine(page, (path, req) => {
+    if (path === "/api/sources") return { body: { sources: [NAS] } };
+    if (path === "/api/sources/browse")
+      return { body: { entries: [{ name: "Game Two", is_dir: true, size: 0, mtime: null }], next_cursor: null } };
+    if (path === "/api/transfers" && req.method() === "POST") {
+      sent = JSON.parse(req.postData() ?? "{}");
+      return { body: { id: "t1" } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/sources", "Network sources");
+  await page.getByRole("button", { name: "Browse", exact: true }).click();
+  await page.getByRole("button", { name: "Send Game Two to the PS4" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Folder on the PS4").fill("/data/games");
+  await dialog.getByRole("button", { name: "Send to PS4" }).click();
+  await expect.poll(() => sent).toMatchObject({ src: `remote://${NAS.id}/Game Two`, dest: "/data/games" });
+  await expect(page.getByText("Game Two is going to the PS4.", { exact: false })).toBeVisible();
+  expect(asked).not.toContain("/api/sources/fetch");
+  expect(errors).toEqual([]);
+});

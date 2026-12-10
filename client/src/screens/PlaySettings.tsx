@@ -7,7 +7,9 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "../components/Button";
+import { readingKey } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
+import { androidPipAvailable, setAndroidPipWanted, useAndroidPip } from "../lib/androidPip";
 import { activateFocusTrap } from "../lib/focusTrap";
 import { saveControllerPrefs, type ControllerPrefs } from "../lib/rpControllerPrefs";
 import type { TouchSize } from "../lib/touchLook";
@@ -16,6 +18,7 @@ import type { KeyAction } from "../lib/rpPad";
 import { DEFAULT_PICTURE, type Fit, type PictureSettings } from "../lib/rpPicture";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
+import { useRpLive } from "../state/rpLive";
 import { KeyRemap } from "./KeyRemap";
 import { ControllerSetup } from "./RemotePlayParts";
 
@@ -81,12 +84,23 @@ const keep = {
   onKeyUp: (e: { stopPropagation(): void }) => e.stopPropagation(),
 };
 
+/** How long the stream may go on when no window shows it. */
+export const KEEP_ALIVE_CHOICES = [
+  { seconds: 60, key: "rp_keep_1m" },
+  { seconds: 300, key: "rp_keep_5m" },
+  { seconds: 600, key: "rp_keep_10m" },
+];
+export const KEEP_ALIVE_DEFAULT_S = 300;
+
 /** What the drawer shows and changes. Everything is kept on this computer by its owner. */
 export interface PlaySettingsValues {
   quality: string;
   onQuality: (id: string) => void;
   micWanted: boolean;
   onMicWanted: (on: boolean) => void;
+  /** Seconds the stream goes on when no window shows it. */
+  keepAlive: number;
+  onKeepAlive: (s: number) => void;
   volume: number;
   onVolume: (v: number) => void;
   look: PictureSettings;
@@ -208,8 +222,9 @@ export function SettingsDrawer({
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = TABS.indexOf(tab);
     let next = -1;
-    if (e.key === "ArrowRight") next = (i + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") next = (i - 1 + TABS.length) % TABS.length;
+    const key = readingKey(e.key);
+    if (key === "ArrowRight") next = (i + 1) % TABS.length;
+    else if (key === "ArrowLeft") next = (i - 1 + TABS.length) % TABS.length;
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = TABS.length - 1;
     if (next < 0) return;
@@ -447,7 +462,10 @@ function TouchSetting({ prefs, onChange }: { prefs: ControllerPrefs; onChange: (
  *  and its brightness, contrast and colour (these apply at once). */
 function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues }) {
   const tr = useTr();
+  const mini = useRpLive((s) => s.mini);
+  const setMini = useRpLive((s) => s.setMini);
   const look = v.look;
+  const floats = useAndroidPip((s) => s.wanted);
   const slider = (field: "brightness" | "contrast" | "saturation", label: string, min: number, max: number) => (
     <label className="flex flex-col gap-1 text-xs font-medium">
       <span className="flex justify-between">
@@ -486,6 +504,34 @@ function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues })
         {running && <Hint>{tr("rp_set_applies_next")}</Hint>}
         <Hint>{tr("rp_quality_note")}</Hint>
       </Section>
+      <Section>
+        <label className="flex flex-col gap-1 text-xs font-medium">
+          <span>{tr("rp_keep_alive")}</span>
+          <select
+            className={selectClass}
+            value={v.keepAlive}
+            onChange={(e) => v.onKeepAlive(Number(e.target.value))}
+            data-testid="rp-keep-alive"
+          >
+            {KEEP_ALIVE_CHOICES.map((c) => (
+              <option key={c.seconds} value={c.seconds}>
+                {tr(c.key)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {running && <Hint>{tr("rp_set_applies_next")}</Hint>}
+      </Section>
+      {androidPipAvailable() && (
+        <Section>
+          <Toggle
+            checked={floats}
+            onChange={setAndroidPipWanted}
+            label={tr("rp_system_pip_setting")}
+            hint={tr("rp_system_pip_setting_hint")}
+          />
+        </Section>
+      )}
       <section className="flex flex-col gap-3" data-testid="rp-picture-panel">
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium">{tr("rp_fit")}</span>
@@ -512,6 +558,9 @@ function PictureTab({ running, v }: { running: boolean; v: PlaySettingsValues })
           </Button>
         </div>
       </section>
+      <Section>
+        <Toggle checked={mini} onChange={setMini} label={tr("rp_mini_setting")} hint={tr("rp_mini_setting_hint")} />
+      </Section>
     </div>
   );
 }

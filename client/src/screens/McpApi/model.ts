@@ -1,21 +1,89 @@
 // What the MCP & API screen shows, as plain data: the setup commands for each agent, the MCP tool
 // list and the API's routes. No React here, so it can all be tested on its own.
 
-import { LOCAL_ENGINE_URL } from "../../api/engine";
+import { safeGetItem, safeRemoveItem, safeSetItem } from "../../lib/safeStorage";
 
 export type AgentId = "claude-code" | "codex" | "opencode";
 
-/** The agents with a setup command of their own, in the order they're shown. */
-export const AGENTS: ReadonlyArray<{ id: AgentId; name: string }> = [
-  { id: "claude-code", name: "Claude Code" },
-  { id: "codex", name: "Codex" },
-  { id: "opencode", name: "OpenCode" },
+/** What the desktop shell reports for one agent (src-tauri/src/agent_mcp.rs). */
+export interface AgentStatus {
+  agent: AgentId;
+  found: boolean;
+  configured: boolean;
+  saved_url: string | null;
+  expected_url: string;
+  can_remove: boolean;
+  read_failed: boolean;
+}
+
+export type AgentState = "no_cli" | "unknown" | "not_added" | "added" | "bridge" | "elsewhere";
+
+export function agentState(s: AgentStatus): AgentState {
+  if (!s.found) return "no_cli";
+  if (s.read_failed) return "unknown";
+  if (!s.configured) return "not_added";
+  // An entry that runs the stdio bridge has no address to compare, and works.
+  if (s.saved_url === null) return "bridge";
+  return sameUrl(s.saved_url, s.expected_url) ? "added" : "elsewhere";
+}
+
+function sameUrl(a: string | null, b: string): boolean {
+  const trim = (u: string) => u.trim().replace(/\/+$/, "");
+  return a !== null && trim(a) === trim(b);
+}
+
+const SAVED_URL_KEY = "ps4upload.mcp.savedUrl";
+const PORT_MOVE_KEY = "ps4upload.mcp.portMoveLooked";
+/** The engine's port up to 0.0.8. */
+const OLD_PORT = "19123";
+
+/** Keeps the address agents were last seen using, so a later launch can tell when the engine moved
+ *  without starting every agent's CLI each time. */
+export function rememberAgentUrls(statuses: readonly AgentStatus[]): void {
+  const added = statuses.find((s) => agentState(s) === "added");
+  if (added) safeSetItem(SAVED_URL_KEY, added.expected_url);
+  else if (staleAgents(statuses).length === 0) safeRemoveItem(SAVED_URL_KEY);
+}
+
+/** The engine isn't where agents were last seen using it. */
+export function agentsMayBeStale(currentMcpUrl: string): boolean {
+  const saved = safeGetItem(SAVED_URL_KEY);
+  return saved !== null && !sameUrl(saved, currentMcpUrl);
+}
+
+export function staleAgents(statuses: readonly AgentStatus[]): AgentStatus[] {
+  return statuses.filter((s) => agentState(s) === "elsewhere");
+}
+
+/** The engine's own port changed after 0.0.8, and no version before kept where agents had it:
+ *  they are looked at once, whatever was seen before. */
+export function portMoveToLookAt(): boolean {
+  return safeGetItem(PORT_MOVE_KEY) === null;
+}
+
+/** That one look: whether an agent has the old address on this computer. It is kept as the
+ *  address agents use, so the reminder comes back until they are fixed. */
+export function noteOldPort(statuses: readonly AgentStatus[]): boolean {
+  safeSetItem(PORT_MOVE_KEY, "1");
+  const old = staleAgents(statuses).find((s) => {
+    const url = s.saved_url ?? "";
+    return isLoopback(url) && new URL(url).port === OLD_PORT;
+  });
+  if (old?.saved_url) safeSetItem(SAVED_URL_KEY, old.saved_url);
+  return !!old;
+}
+
+/** The agents with one-click setup, in the order they're shown. */
+export const AGENTS: ReadonlyArray<{ id: AgentId; name: string; installUrl: string }> = [
+  { id: "claude-code", name: "Claude Code", installUrl: "https://claude.com/product/claude-code" },
+  { id: "codex", name: "Codex", installUrl: "https://github.com/openai/codex" },
+  { id: "opencode", name: "OpenCode", installUrl: "https://opencode.ai" },
 ];
 
 /** The name the server goes by in every agent's config. */
 export const SERVER_NAME = "ps4upload";
 
-/** Where the engine binary is on this computer: the page can't know it, so the reader fills it in. */
+/** Where the engine binary is on this computer: a page outside the desktop app can't know it, so the reader fills it in. */
 export const ENGINE_PATH_PLACEHOLDER = "/path/to/ps4upload-engine";
 
 function trimBase(engineUrl: string): string {
@@ -80,7 +148,7 @@ function q(url: string): string {
   return /^[\w:/.\-[\]]+$/.test(url) ? url : `"${url}"`;
 }
 
-/** The command that adds the server to an agent. */
+/** The command that adds the server by hand: the same one the Add button runs. */
 export function addCommand(agent: AgentId, url: string): string {
   switch (agent) {
     case "claude-code":
@@ -116,7 +184,7 @@ export function cursorConfig(url: string): string {
  *  goes along when it isn't the bridge's default. */
 export function claudeDesktopConfig(enginePath: string, engineUrl: string): string {
   const base = trimBase(engineUrl);
-  const args = base === LOCAL_ENGINE_URL ? ["mcp"] : ["mcp", "--url", base];
+  const args = base === "http://127.0.0.1:19310" ? ["mcp"] : ["mcp", "--url", base];
   return JSON.stringify({ mcpServers: { [SERVER_NAME]: { command: enginePath, args } } }, null, 2);
 }
 

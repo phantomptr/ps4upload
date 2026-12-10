@@ -44,6 +44,8 @@ test("the app starts under the apps' policy and nothing it does is refused", asy
   });
   expect(can).toEqual({ wasm: true, picture: true });
   expect(refused).toEqual([]);
+  // A video clip plays from the engine, and so does a picture.
+  for (const what of ["media-src", "img-src"]) expect(CSP).toMatch(new RegExp(`${what}[^;]* http://127\\.0\\.0\\.1:19310`));
   // Nothing wider: text is never run as code.
   expect(CSP).not.toContain("'unsafe-eval'");
   // And the policy really applies: an inline script is refused.

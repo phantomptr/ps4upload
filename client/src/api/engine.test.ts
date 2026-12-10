@@ -60,6 +60,7 @@ import {
   sendTransferNow,
   getTransferSettings,
   setTransferSettings,
+  setWakeForUploads,
 } from "./engine";
 
 /** The EngineError a call failed with. */
@@ -496,14 +497,17 @@ describe("v0.1 routes", () => {
       [`${ENGINE_URL}/api/transfers/t1/send-now`, "POST"],
     ]);
     const g = answering(200, '{"bandwidth_cap_mbps":null}');
-    await expect(getTransferSettings({ fetchImpl: g.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: null });
+    await expect(getTransferSettings({ fetchImpl: g.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: null, wakeForUploads: true });
     const p = answering(200, '{"bandwidth_cap_mbps":4}');
-    await expect(setTransferSettings(4, { fetchImpl: p.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4 });
+    await expect(setTransferSettings(4, { fetchImpl: p.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4, wakeForUploads: true });
     expect(p.calls[0]).toEqual({
       url: `${ENGINE_URL}/api/transfers/settings`,
       method: "POST",
       body: { bandwidth_cap_mbps: 4 },
     });
+    const w = answering(200, '{"bandwidth_cap_mbps":4,"wake_for_uploads":false}');
+    await expect(setWakeForUploads(false, { fetchImpl: w.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4, wakeForUploads: false });
+    expect(w.calls[0].body).toEqual({ wake_for_uploads: false });
     const n = answering(200, '{"bandwidth_cap_mbps":null}');
     await setTransferSettings(null, { fetchImpl: n.fetchImpl });
     expect(n.calls[0].body).toEqual({ bandwidth_cap_mbps: 0 });

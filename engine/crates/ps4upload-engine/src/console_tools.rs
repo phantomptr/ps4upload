@@ -28,6 +28,34 @@ pub async fn process_list(State(st): State<AppState>, Query(q): Query<AddrQuery>
     crate::api::text_call_pub(&st, q.addr, gen::METHOD_PROC_LIST, json!({})).await
 }
 
+/// The games and apps running on the PS4 (their title IDs; not the PS4's own apps).
+pub(crate) async fn running_titles(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+) -> Result<std::collections::BTreeSet<String>, ava1::Ava1Error> {
+    let r = c
+        .call(
+            addr,
+            gen::METHOD_PROC_LIST,
+            b"{}",
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await?;
+    Ok(titles_in(&serde_json::from_slice(&r).unwrap_or_default()))
+}
+
+fn titles_in(list: &Value) -> std::collections::BTreeSet<String> {
+    list["procs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| p["kind"] == "app")
+        .filter_map(|p| p["title_id"].as_str())
+        .filter(|t| crate::games::title_id_ok(t) && !t.starts_with("NPXS"))
+        .map(String::from)
+        .collect()
+}
+
 #[derive(Deserialize)]
 pub struct KillBody {
     #[serde(alias = "host", alias = "console")]

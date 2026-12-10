@@ -71,8 +71,9 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
   const [pictures, setPictures] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  const load = useCallback(async () => {
-    setError(null);
+  /** `keepError`: read again after something failed, with its reason still on screen. */
+  const load = useCallback(async (keepError = false) => {
+    if (!keepError) setError(null);
     setLoading(true);
     try {
       setUsers(await listUsers(ps4.addr));
@@ -250,12 +251,14 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                   .then(() => {
                     finish(act, "done");
                     setNotice(tr("users_undone"));
+                    void load();
                   })
                   .catch((e) => {
                     finish(act, "failed", { error: errorWords(e) });
+                    setNotice(null);
                     setError({ error: e, connection: needsConnection(e) });
-                  })
-                  .finally(() => void load());
+                    void load(true);
+                  });
               }}
             >
               {tr("users_undo")}

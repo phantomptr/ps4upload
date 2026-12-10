@@ -2,8 +2,8 @@
 //! engine's `/api/local/list-dir` and `/api/local/storage-roots`).
 //!
 //! - `GET /api/local/roots` → `{"roots":[{"path","name","kind":"home"|"folder"|"drive"}]}`: the
-//!   home folder, Downloads and Desktop when they exist, and mounted drives (macOS `/Volumes/*`,
-//!   Linux `/media/<user>/*`, `/run/media/<user>/*` and `/mnt/*`, Windows drive letters).
+//!   home folder, Downloads and Desktop when they exist, the folders `PS4UPLOAD_BROWSE_ROOTS`
+//!   names, and the disks mounted on this computer.
 //! - `GET /api/local/list?path=<absolute folder>&hidden=1` → `{"path","parent","entries":[{"name",
 //!   "kind":"dir"|"file"|"link","size","mtime"}],"truncated"}`: one folder, folders first then by
 //!   name. Names that start with "." are left out unless `hidden=1`.
@@ -51,29 +51,257 @@ fn push_dir(out: &mut Vec<Root>, path: PathBuf, name: String, kind: &'static str
     }
 }
 
-/// A folder's visible subfolders (hidden system mounts such as `.timemachine` left out).
-fn subdirs(dir: &Path) -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .collect();
-    v.sort();
-    v
-}
-
 fn base_name(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_else(|| p.display().to_string())
 }
 
+/// More folders to offer first, comma-separated: for a container, the folders mounted into it.
+const BROWSE_ROOTS_ENV: &str = "PS4UPLOAD_BROWSE_ROOTS";
+
+/// The folders `raw` (a comma-separated list) names.
+fn browse_roots(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// How long one disk is given to show it can be read before it is left out. Every disk is tried
+/// at once, so the whole list waits about this long at most, whatever hangs.
+const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// The disks this computer has mounted, as browse roots: local disks that can be read (each tried
+/// on its own thread, at once, for [`PROBE_TIMEOUT`]); network shares unprobed (reading a share
+/// whose server is gone can hang for minutes, and listing it later says what is wrong).
+fn mounted_disks() -> Vec<String> {
+    let found: Vec<(String, bool)> = if cfg!(target_os = "linux") {
+        std::fs::read_to_string("/proc/self/mountinfo")
+            .map(|t| linux_disk_mounts_kinds(&t))
+            .unwrap_or_default()
+    } else if cfg!(target_os = "macos") {
+        macos_volumes().into_iter().map(|p| (p, false)).collect()
+    } else if cfg!(target_os = "windows") {
+        // A drive letter can be a mapped network drive: every one is tried with the timeout.
+        (b'C'..=b'Z')
+            .map(|c| (format!("{}:\\", c as char), false))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let readable = probe_readable(
+        found
+            .iter()
+            .filter(|(_, network)| !network)
+            .map(|(p, _)| p.clone())
+            .collect(),
+        PROBE_TIMEOUT,
+    );
+    found
+        .into_iter()
+        .filter(|(p, network)| *network || readable.contains(p))
+        .map(|(p, _)| p)
+        .collect()
+}
+
+/// The folders of `paths` that could be read within `timeout`, all tried at once on threads of
+/// their own. One that has not answered by then is left out (its thread is left to finish).
+fn probe_readable(paths: Vec<String>, timeout: std::time::Duration) -> Vec<String> {
+    probe_with(paths, timeout, |p| std::fs::read_dir(p).is_ok())
+}
+
+fn probe_with(
+    paths: Vec<String>,
+    timeout: std::time::Duration,
+    probe: impl Fn(&str) -> bool + Send + Sync + Clone + 'static,
+) -> Vec<String> {
+    let (tx, rx) = std::sync::mpsc::channel::<(usize, bool)>();
+    let mut started = 0usize;
+    for (i, p) in paths.iter().enumerate() {
+        let (tx, p, probe) = (tx.clone(), p.clone(), probe.clone());
+        let spawned = std::thread::Builder::new()
+            .name("disk-probe".into())
+            .spawn(move || {
+                let _ = tx.send((i, probe(&p)));
+            });
+        if spawned.is_ok() {
+            started += 1;
+        }
+    }
+    drop(tx);
+    let deadline = std::time::Instant::now() + timeout;
+    let mut ok = vec![false; paths.len()];
+    for _ in 0..started {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        match rx.recv_timeout(left) {
+            Ok((i, readable)) => ok[i] = readable,
+            Err(_) => break,
+        }
+    }
+    paths
+        .into_iter()
+        .zip(ok)
+        .filter_map(|(p, ok)| ok.then_some(p))
+        .collect()
+}
+
+/// File systems that hold people's files (disks, USB drives, network shares); anything else in
+/// the mount table (proc, tmpfs, overlay, squashfs snaps, cgroups...) is the system's own.
+const DISK_FS: &[&str] = &[
+    "ext2",
+    "ext3",
+    "ext4",
+    "btrfs",
+    "xfs",
+    "f2fs",
+    "zfs",
+    "jfs",
+    "reiserfs",
+    "vfat",
+    "exfat",
+    "ntfs",
+    "ntfs3",
+    "fuseblk",
+    "hfsplus",
+    "apfs",
+    "nfs",
+    "nfs4",
+    "cifs",
+    "smb3",
+    "9p",
+    "virtiofs",
+    "fuse.sshfs",
+    "fuse.rclone",
+    "smbfs",
+    "afpfs",
+    "davfs",
+    "fuse.davfs2",
+];
+
+/// The network file systems of [`DISK_FS`]: listed without being read first (a share whose
+/// server is gone can hang a read for minutes).
+const NETWORK_FS: &[&str] = &[
+    "nfs",
+    "nfs4",
+    "cifs",
+    "smb3",
+    "9p",
+    "fuse.sshfs",
+    "fuse.rclone",
+    "smbfs",
+    "afpfs",
+    "davfs",
+    "fuse.davfs2",
+];
+
+/// Mount points under these hold the system, not files to send.
+const SYSTEM_MOUNTS: &[&str] = &[
+    "/boot",
+    "/efi",
+    "/snap",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/run",
+    "/var/lib",
+    "/var/snap",
+    "/var/log",
+    "/usr",
+    "/etc",
+    "/opt",
+    "/nix",
+    "/tmp",
+    "/var/tmp",
+];
+
+/// The disk mount points in a Linux `mountinfo` table, in table order, without `/` (home is
+/// already the first root) and without the system's own mounts. `/run/media/<user>/<disk>` (where
+/// desktops mount USB drives) is kept although `/run` is not.
+#[cfg(test)]
+fn linux_disk_mounts(mountinfo: &str) -> Vec<String> {
+    linux_disk_mounts_kinds(mountinfo)
+        .into_iter()
+        .map(|(p, _)| p)
+        .collect()
+}
+
+/// [`linux_disk_mounts`] with whether each is a network share ([`NETWORK_FS`]).
+fn linux_disk_mounts_kinds(mountinfo: &str) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = Vec::new();
+    for line in mountinfo.lines() {
+        // "<id> <parent> <maj:min> <root> <mount point> <options> [optional...] - <fstype> <source> <super options>"
+        let Some((left, right)) = line.split_once(" - ") else {
+            continue;
+        };
+        let fstype = right.split_whitespace().next().unwrap_or("");
+        let Some(point) = left.split_whitespace().nth(4) else {
+            continue;
+        };
+        let point = unescape_mount(point);
+        if !DISK_FS.contains(&fstype) || point == "/" {
+            continue;
+        }
+        let system = SYSTEM_MOUNTS
+            .iter()
+            .any(|s| point == *s || point.starts_with(&format!("{s}/")));
+        if system && !point.starts_with("/run/media/") {
+            continue;
+        }
+        if !out.iter().any(|(p, _)| *p == point) {
+            out.push((point, NETWORK_FS.contains(&fstype)));
+        }
+    }
+    out
+}
+
+/// `mountinfo` writes a space, tab, newline and backslash in a path as `\040`, `\011`, `\012`
+/// and `\134`.
+fn unescape_mount(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\'
+            && i + 3 < b.len()
+            && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c))
+        {
+            let v = (b[i + 1] - b'0') * 64 + (b[i + 2] - b'0') * 8 + (b[i + 3] - b'0');
+            out.push(v);
+            i += 4;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The disks under `/Volumes`, less the link back to the start-up disk (`/Volumes/Macintosh HD`
+/// points at `/`).
+fn macos_volumes() -> Vec<String> {
+    let Ok(rd) = std::fs::read_dir("/Volumes") else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = rd
+        .flatten()
+        .filter(|e| {
+            e.file_type()
+                .map(|t| t.is_dir() && !t.is_symlink())
+                .unwrap_or(false)
+        })
+        .map(|e| e.path().to_string_lossy().into_owned())
+        .collect();
+    out.sort();
+    out
+}
+
 /// The places Files offers first on this computer.
 pub fn roots() -> Vec<Root> {
     let mut out = Vec::new();
+    let named = std::env::var(BROWSE_ROOTS_ENV).unwrap_or_default();
+    let named = browse_roots(&named);
     if let Some(home) = dirs::home_dir() {
         push_dir(&mut out, home.clone(), base_name(&home), "home");
     }
@@ -84,29 +312,26 @@ pub fn roots() -> Vec<Root> {
         let name = base_name(&d);
         push_dir(&mut out, d, name, "folder");
     }
-    if cfg!(target_os = "macos") {
-        for p in subdirs(Path::new("/Volumes")) {
-            let name = base_name(&p);
-            push_dir(&mut out, p, name, "drive");
+    for d in named {
+        let p = PathBuf::from(&d);
+        let name = base_name(&p);
+        push_dir(&mut out, p, name, "folder");
+    }
+    for d in mounted_disks() {
+        if out.iter().any(|r| r.path == d) {
+            continue;
         }
-    } else if cfg!(target_os = "windows") {
-        for letter in b'A'..=b'Z' {
-            let p = PathBuf::from(format!("{}:\\", letter as char));
-            push_dir(&mut out, p, format!("{}:", letter as char), "drive");
-        }
-    } else {
-        let user = std::env::var("USER").unwrap_or_default();
-        let mut places = vec![PathBuf::from("/mnt")];
-        if !user.is_empty() {
-            places.push(Path::new("/media").join(&user));
-            places.push(Path::new("/run/media").join(&user));
-        }
-        for place in places {
-            for p in subdirs(&place) {
-                let name = base_name(&p);
-                push_dir(&mut out, p, name, "drive");
-            }
-        }
+        let name = if cfg!(target_os = "windows") {
+            d.trim_end_matches('\\').to_string()
+        } else {
+            base_name(Path::new(&d))
+        };
+        // Already tried, or a network share: one whose server is gone is not waited for.
+        out.push(Root {
+            path: d,
+            name,
+            kind: "drive",
+        });
     }
     out
 }
@@ -409,5 +634,89 @@ mod tests {
         if dirs::home_dir().is_some() {
             assert_eq!(r[0].kind, "home");
         }
+    }
+
+    #[test]
+    fn linux_mount_table_gives_the_disks_not_the_system() {
+        let table = "\
+22 1 259:2 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p2 rw
+23 22 0:5 / /proc rw - proc proc rw
+24 22 259:1 / /boot/efi rw - vfat /dev/nvme0n1p1 rw
+25 22 8:1 / /mnt/data rw - ext4 /dev/sda1 rw
+26 22 8:17 / /run/media/alice/MY\\040STICK rw - exfat /dev/sdb1 rw
+27 22 0:40 / /run/user/1000 rw - tmpfs tmpfs rw
+28 22 7:3 / /snap/core/123 ro - squashfs /dev/loop3 ro
+29 22 0:50 / /srv/nas rw - cifs //nas/share rw
+30 22 0:51 / /var/lib/docker/overlay2/x/merged rw - overlay overlay rw
+31 22 8:1 / /mnt/data rw - ext4 /dev/sda1 rw
+32 22 0:52 / /home/alice/games rw - btrfs /dev/sdc1 rw
+";
+        assert_eq!(
+            linux_disk_mounts(table),
+            vec![
+                "/mnt/data".to_string(),
+                "/run/media/alice/MY STICK".to_string(),
+                "/srv/nas".to_string(),
+                "/home/alice/games".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn network_shares_are_told_apart() {
+        let table = "\
+25 22 8:1 / /mnt/data rw - ext4 /dev/sda1 rw
+29 22 0:50 / /srv/nas rw - cifs //nas/share rw
+30 22 0:51 / /mnt/nfs rw - nfs4 nas:/x rw
+31 22 0:52 / /home/a/remote rw - fuse.sshfs a@b:/ rw
+";
+        assert_eq!(
+            linux_disk_mounts_kinds(table),
+            vec![
+                ("/mnt/data".to_string(), false),
+                ("/srv/nas".to_string(), true),
+                ("/mnt/nfs".to_string(), true),
+                ("/home/a/remote".to_string(), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_disk_that_hangs_is_left_out_without_holding_the_others() {
+        let t0 = std::time::Instant::now();
+        let got = probe_with(
+            vec![
+                "fast".into(),
+                "hangs".into(),
+                "unreadable".into(),
+                "also".into(),
+            ],
+            std::time::Duration::from_millis(200),
+            |p| {
+                if p == "hangs" {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                }
+                p != "unreadable"
+            },
+        );
+        assert_eq!(got, vec!["fast".to_string(), "also".to_string()]);
+        assert!(
+            t0.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            t0.elapsed()
+        );
+    }
+
+    #[test]
+    fn mount_paths_are_unescaped() {
+        assert_eq!(unescape_mount("/a\\040b\\134c"), "/a b\\c");
+        assert_eq!(unescape_mount("/plain"), "/plain");
+        assert_eq!(unescape_mount("/end\\04"), "/end\\04");
+    }
+
+    #[test]
+    fn named_folders_are_a_comma_separated_list() {
+        assert_eq!(browse_roots(" /pkgs, ,/games "), ["/pkgs", "/games"]);
+        assert!(browse_roots("").is_empty());
     }
 }

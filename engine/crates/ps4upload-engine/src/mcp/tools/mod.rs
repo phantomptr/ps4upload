@@ -8,6 +8,7 @@
 
 mod api;
 mod backup;
+mod care;
 mod cheats;
 mod consoles;
 mod engine;
@@ -31,6 +32,8 @@ mod saves;
 mod share;
 mod sources;
 mod storage;
+mod test_guest;
+mod together;
 mod transfers;
 mod users;
 
@@ -114,6 +117,9 @@ fn all() -> &'static [ToolDef] {
             registry::tools(),
             users::tools(),
             backup::tools(),
+            care::tools(),
+            together::tools(),
+            test_guest::tools(),
             rp::tools(),
             rp_auto::tools(),
             api::tools(),
@@ -283,6 +289,10 @@ impl Args {
 
     pub(super) fn number(&self, name: &str) -> Option<u64> {
         self.0.get(name).and_then(Value::as_u64)
+    }
+
+    pub(super) fn flag(&self, name: &str) -> Option<bool> {
+        self.0.get(name).and_then(Value::as_bool)
     }
 
     /// Every argument as it came.
@@ -709,6 +719,28 @@ mod tests {
             "cleanup_apply",
             "cheats_list",
             "cheats_add",
+            "cheats_remove",
+            "consoles_list",
+            "power_wake",
+            "install_history",
+            "folder_sizes",
+            "folder_sizes_measure",
+            "health_scan",
+            "health_fix",
+            "health_junk",
+            "hw_info",
+            "saves_server_list",
+            "saves_server_fetch",
+            "together_status",
+            "together_room",
+            "together_routes",
+            "together_open",
+            "together_invite",
+            "together_decide",
+            "together_kick",
+            "together_settings",
+            "together_close",
+            "room_test_guest",
             "payloads_send",
             "payloads_send_helper",
             "payloads_stop_helper",

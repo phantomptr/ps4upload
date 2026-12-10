@@ -21,6 +21,9 @@ const KEEPS_AWAKE: ReadonlySet<ActivityKind> = new Set([
   "uninstall",
   "delete",
   "copy_to_ps4",
+  "copy",
+  "move",
+  "unzip",
 ]);
 
 /** How long to wait after the last job before resting: the next queued install starts in this

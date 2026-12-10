@@ -48,7 +48,7 @@ export function ShareHistory({ initial, variant = "fold" }: { initial?: ShareHis
   return (
     <details className="group" data-testid="share-history">
       <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-text)] [&::-webkit-details-marker]:hidden">
-        <ChevronRight size={14} aria-hidden className="transition-transform group-open:rotate-90" />
+        <ChevronRight size={14} aria-hidden className="transition-transform group-open:rotate-90 rtl:[&:not(:where(.group[open]_*))]:rotate-180" />
         {tr("share_history_n", { n: items.length }, "Past shares ({n})")}
       </summary>
       <HistoryList items={items} className="mt-1 rounded-[var(--radius-card)] border border-[var(--color-border)]" />

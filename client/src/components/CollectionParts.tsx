@@ -14,6 +14,7 @@ import {
   type RemoveResult,
 } from "../api/collection";
 import { Badge } from "./Badge";
+import { BrowseEngine } from "./BrowseEngine";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { useConfirm } from "./ConfirmDialog";
@@ -154,6 +155,7 @@ export function CollectionFolders({
                 dir="ltr"
               />
             </label>
+            <BrowseEngine kind="folder" disabled={busy} onPick={(p) => add([p])} />
             <Button type="submit" variant="primary" disabled={!typed.trim() || busy}>
               {tr("library_add_folder")}
             </Button>

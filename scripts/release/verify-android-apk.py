@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 PERMISSIONS = {
@@ -25,11 +26,24 @@ PERMISSIONS = {
     "android.permission.RECORD_AUDIO",
     "android.permission.MODIFY_AUDIO_SETTINGS",
     "android.permission.VIBRATE",
+    # Work in the background (TransferService).
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+    "android.permission.WAKE_LOCK",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
+    # The phone's files, read where they are.
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.READ_EXTERNAL_STORAGE",
 }
 # Declared in the manifest by name.
 NAMES = {
     ".MainActivity": "the app's activity",
+    ".TransferService": "uploads go on in the background",
+    ".UpdateInstallReceiver": "how an update ended",
     "android.intent.category.LEANBACK_LAUNCHER": "a TV's home screen lists the app",
+    "android.intent.action.SEND": "PS4Upload in other apps' share menus",
 }
 
 
@@ -46,7 +60,21 @@ def problems(tree: str) -> list[str]:
         out.append("no networkSecurityConfig: a release build could not reach its own engine")
     if not re.search(r"android:allowBackup\([^)]*\)=(false|0x0+)\b", tree):
         out.append("allowBackup is not false: the pairing with the PS4 could travel to another device")
+    if not re.search(r'android:scheme\([^)]*\)="ps4upload"', tree):
+        out.append("no ps4upload:// link filter")
+    if "android:windowSoftInputMode(" not in tree:
+        out.append("no windowSoftInputMode: older Androids would not report the keyboard")
+    if not re.search(r"android:supportsPictureInPicture\([^)]*\)=(true|0x?f+)", tree):
+        out.append("no supportsPictureInPicture: Remote Play could not float")
     return out
+
+
+def has_renderer_crash_handler(apk: Path) -> bool:
+    """wry's generated client has this only through client/.cargo/config.toml."""
+    with zipfile.ZipFile(apk) as z:
+        return any(
+            b"onRenderProcessGone" in z.read(n) for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n)
+        )
 
 
 def dump(apk: Path) -> str:
@@ -68,6 +96,9 @@ def self_test() -> None:
     lines += [
         f"{a}networkSecurityConfig(0x01010527)=@0x7f120008",
         f"{a}allowBackup(0x01010280)=false",
+        f'{a}scheme(0x01010027)="ps4upload" (Raw: "ps4upload")',
+        f"{a}windowSoftInputMode(0x0101022b)=0x10",
+        f"{a}supportsPictureInPicture(0x010104f7)=true",
     ]
     good = "\n".join(lines)
     assert problems(good) == [], problems(good)
@@ -79,6 +110,13 @@ def self_test() -> None:
         ("VIBRATE", "missing permission android.permission.VIBRATE"),
         ("android.permission.INTERNET", "missing permission android.permission.INTERNET"),
         (".MainActivity", "missing .MainActivity"),
+        (".TransferService", "missing .TransferService"),
+        ("WAKE_LOCK", "missing permission android.permission.WAKE_LOCK"),
+        ("scheme(", "no ps4upload:// link filter"),
+        ("windowSoftInputMode", "no windowSoftInputMode"),
+        ("supportsPictureInPicture", "no supportsPictureInPicture"),
+        ("MANAGE_EXTERNAL_STORAGE", "missing permission android.permission.MANAGE_EXTERNAL_STORAGE"),
+        ("action.SEND", "missing android.intent.action.SEND"),
         ("LEANBACK_LAUNCHER", "missing android.intent.category.LEANBACK_LAUNCHER"),
         ("networkSecurityConfig", "no networkSecurityConfig"),
         ("allowBackup", "allowBackup is not false"),
@@ -108,6 +146,8 @@ def main() -> None:
     for name in args:
         apk = Path(name)
         bad = problems(dump(apk))
+        if not has_renderer_crash_handler(apk):
+            bad.append("no onRenderProcessGone: a web view crash would take the app down")
         for b in bad:
             print(f"::error::{apk.name}: {b}")
         failed = failed or bool(bad)

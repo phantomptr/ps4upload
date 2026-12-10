@@ -128,6 +128,11 @@ test: test-engine test-client
 test-engine:
 	cd engine && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo build -p ps4upload-unrar && cargo test --workspace
 
+# The Tailscale core (tailnet/): its unit tests, ASan + UBSan.
+.PHONY: test-tailnet
+test-tailnet:
+	$(MAKE) -s -C tailnet test
+
 test-client:
 	cd client && npm run typecheck && npm run lint && npm test
 

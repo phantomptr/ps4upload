@@ -20,6 +20,7 @@ import { endHostVoice } from "../../lib/room/hostVoice";
 import { useTr } from "../../state/lang";
 import { pushNotice } from "../../state/toasts";
 import { HostVoice } from "./HostVoice";
+import { PlayersList } from "./PlayersList";
 import { PlayAgain, RoomSettings } from "./RoomSettings";
 import { joinApi, shareOf, viewersIn, type JoinAsk, type JoinGuest, type JoinHostState, type JoinViewer, useJoinHost } from "./playTogetherState";
 import { refusalText } from "./roomRefusal";
@@ -202,7 +203,11 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
   };
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
-  const holder = controllerGuest(state);
+  // A helper that makes guest controllers: friends play beside the host instead of in turns.
+  const coop = state.maxGuests > 1;
+  const holder = coop ? null : controllerGuest(state);
+  const size = Math.max(1, Math.min(state.maxGuests, state.settings.maxPlayers));
+  const roomFull = coop && state.guests.filter((g) => g.status !== "left").length >= size;
   const watching = viewersIn(state);
   const seatAsks = watching.filter((v) => v.asksSeat);
   const visibility = shownVisibility(state.room.visibility);
@@ -215,7 +220,13 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
     const ok = await act(roomApi.update(addr, { password: remove ? "" : password }));
     if (ok) setPassword("");
   };
-  const pass = (v: JoinViewer) => act(roomApi.toSeat(addr, v.id, "pass"));
+  const pass = (v: JoinViewer) => act(roomApi.toSeat(addr, v.id, coop ? "seat" : "pass"));
+  const passLabel = coop ? tr("room_give_seat") : tr("ps4_room_pass", undefined, "Pass the controller");
+  const setSize = async (n: number) => {
+    const s = await joinApi.settings(addr, { max_players: n });
+    if (s) setState(s);
+    else pushNotice("critical", tr("room_err_engine", undefined, "That didn't work. Try again."));
+  };
   const takeBack = (g: JoinGuest) => act(roomApi.toViewer(addr, g.id));
   const remove = async (name: string, go: (block: "always" | null) => Promise<boolean>) => {
     const r = await askConfirm({
@@ -246,7 +257,7 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
     >
       <div className="space-y-4" data-testid="pt-panel" data-open={state.open ? "1" : "0"}>
         <p className="text-sm text-[var(--color-muted)]" data-testid="ps4-room-one-seat">
-          {tr(
+          {coop ? tr("ps4_room_coop", { n: state.maxGuests }) : tr(
             "ps4_room_one_seat",
             undefined,
             "One friend plays at a time, on the PS4's controller. Everyone else watches until you pass it to them. Playing together on more controllers isn't available on a PS4 yet.",
@@ -377,7 +388,7 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
                   <li key={`v${v.id}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="pt-seat-ask">
                     <span className="min-w-0 flex-1">{tr("ps4_room_asks_controller", { name: v.name }, `${v.name} asks for the controller`)}</span>
                     <Button size="sm" variant="primary" onClick={() => void pass(v)} data-testid="pt-seat-ask-give">
-                      {tr("ps4_room_pass", undefined, "Pass the controller")}
+                      {passLabel}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => void act(roomApi.declineSeat(addr, v.id))} data-testid="pt-seat-ask-no">
                       {tr("room_seat_not_now", undefined, "Not now")}
@@ -388,6 +399,19 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
             )}
 
             {/* The controller: who has it, and the way to take it back. */}
+            {coop && (
+              <PlayersList
+                guests={state.guests}
+                size={size}
+                most={state.maxGuests}
+                statusText={(g) => guestStatusText(tr, g)}
+                onSize={(n) => void setSize(n)}
+                onTakeBack={(g) => void act(roomApi.seat(addr, g.player, "back"))}
+                onWatch={(g) => void act(roomApi.toViewer(addr, g.id))}
+                onRemove={(g) => void remove(g.name, (b) => act(roomApi.kick(addr, g.player, b)))}
+              />
+            )}
+            {!coop && (
             <section className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] p-3" data-testid="ps4-room-controller">
               <Gamepad2 size={16} aria-hidden className="shrink-0" />
               {holder ? (
@@ -408,6 +432,7 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
                 </span>
               )}
             </section>
+            )}
 
             {/* Who watches. */}
             <section className="space-y-2">
@@ -433,8 +458,8 @@ export function PlayTogetherPanel({ addr }: { addr: string }) {
                             : tr("room_viewer_paused_players", undefined, "Paused to keep the game smooth")
                           : tr("room_viewer_watching", undefined, "Watching")}
                       </span>
-                      <Button size="sm" variant="secondary" disabled={!!holder} onClick={() => void pass(v)} data-testid="pt-pass">
-                        {tr("ps4_room_pass", undefined, "Pass the controller")}
+                      <Button size="sm" variant="secondary" disabled={!!holder || roomFull} onClick={() => void pass(v)} data-testid="pt-pass">
+                        {passLabel}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => void remove(v.name, (b) => act(roomApi.kickViewer(addr, v.id, b)))} data-testid="pt-viewer-remove">
                         {tr("room_remove", undefined, "Remove…")}

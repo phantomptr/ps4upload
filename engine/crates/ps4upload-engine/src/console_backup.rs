@@ -74,6 +74,15 @@ pub fn running_on(addr: &str) -> bool {
         })
 }
 
+/// Whether a backup of any PS4 runs now.
+pub fn any_running() -> bool {
+    jobs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .any(|(j, _)| j.state == "running")
+}
+
 fn view(id: &str, j: &Job) -> Value {
     json!({
         "id": id,
@@ -359,16 +368,28 @@ async fn run(
     for t in titles {
         by_title.entry(t.title_id.clone()).or_default().push(t);
     }
+    let mut held = Vec::new();
     for (tid, ts) in &by_title {
         stop()?;
         let dir = folder.join("saves").join(tid).join(&stamp);
-        let (f, b) = crate::saves::backup_titles(c, addr, tid, ts, &dir, &stamp)
-            .await
-            .map_err(|(_, _, m)| m)?;
-        update(id, |j| {
-            j.files += u64::from(f);
-            j.bytes += b;
-        });
+        match crate::saves::backup_titles(c, addr, tid, ts, &dir, &stamp).await {
+            Ok((f, b)) => {
+                held.push(tid);
+                update(id, |j| {
+                    j.files += u64::from(f);
+                    j.bytes += b;
+                });
+            }
+            // One game's saves that cannot be copied do not cost the others theirs: it is said
+            // at the end. A PS4 that is gone stops the backup.
+            Err((_, _, m)) => {
+                if c.fs_list(addr, crate::saves::HOME, 0, 1).await.is_err() {
+                    return Err(m);
+                }
+                ps4upload_core::clog!(Warn, "backup", "saves of {tid} on {addr}: {m}");
+                update(id, |j| j.skipped.push(format!("saves of {tid}")));
+            }
+        }
     }
 
     // 4. The home screen's databases and the users' system folders, as they are.
@@ -410,7 +431,7 @@ async fn run(
         .map(|(j, _)| j.skipped.clone())
         .unwrap_or_default();
     manifest["skipped"] = json!(skipped);
-    manifest["saves_titles"] = json!(by_title.keys().collect::<Vec<_>>());
+    manifest["saves_titles"] = json!(held);
     std::fs::write(
         folder.join("backup.json"),
         serde_json::to_vec_pretty(&manifest).unwrap_or_default(),

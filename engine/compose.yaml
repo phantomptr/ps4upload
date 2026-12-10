@@ -36,6 +36,8 @@ services:
       # A reverse proxy on your own domain: the names the engine answers to besides its address,
       # localhost and local names such as nas.local (comma-separated, *.example.com for all below).
       # PS4UPLOAD_ALLOW_HOST: "home.example"
+      # Folders that Files and the pickers offer first (comma-separated; mounted ones show anyway):
+      # PS4UPLOAD_BROWSE_ROOTS: "/pkgs"
       # Minion (the PS4's own browser): turn it on in the web UI under Settings, then open
       # http://<this server's LAN address>:19310/minion on the PS4.
 

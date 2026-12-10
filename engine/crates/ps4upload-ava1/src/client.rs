@@ -30,6 +30,10 @@ use crate::gen;
 pub const CLIENT_NAME: &str = "ps4upload";
 /// How long a connect and handshake may take: an unreachable console must not hold a request.
 pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+/// The same through Tailscale: a relay can take over a second each way.
+const HANDSHAKE_TIMEOUT_AWAY: Duration = Duration::from_secs(12);
+/// `node.status`'s bound through Tailscale.
+const STATUS_TIMEOUT_AWAY: Duration = Duration::from_secs(8);
 /// A management call's bound.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 /// `node.status`'s bound: a helper answers it in milliseconds.
@@ -204,6 +208,8 @@ pub struct Client {
     /// the TV stays the one the next `pair` is checked against.
     pending: tokio::sync::Mutex<HashMap<String, Session>>,
     on_session: Mutex<Option<SessionHook>>,
+    /// The hosts last dialled through Tailscale (core's route.rs): their calls get longer.
+    away: Mutex<std::collections::HashSet<String>>,
 }
 
 /// Hears the host of a session that just opened.
@@ -232,6 +238,7 @@ impl Client {
             consoles: Mutex::default(),
             pending: tokio::sync::Mutex::default(),
             on_session: Mutex::default(),
+            away: Mutex::default(),
         })
     }
 
@@ -318,15 +325,72 @@ impl Client {
     }
 
     async fn handshake(&self, host: &str) -> Result<Session, Ava1Error> {
+        // The home network first; the engine's Tailscale way when that does not answer (core's
+        // route.rs). The router may probe the home address, so it is asked off the async threads.
+        if let Some(to) = routed(host, false).await {
+            return self.handshake_at(host, &to, true).await;
+        }
+        let home = self.handshake_at(host, &self.dial(host), false).await;
+        match &home {
+            // No way to the console: the router looks again now.
+            Err(Ava1Error::Io(_) | Ava1Error::Timeout) => match routed(host, true).await {
+                Some(to) => self.handshake_at(host, &to, true).await,
+                None => home,
+            },
+            _ => home,
+        }
+    }
+
+    async fn handshake_at(&self, host: &str, dial: &str, away: bool) -> Result<Session, Ava1Error> {
+        {
+            let mut a = self.away.lock().unwrap_or_else(|e| e.into_inner());
+            if away {
+                a.insert(host.to_string());
+            } else {
+                a.remove(host);
+            }
+        }
+        let timing = if away {
+            Timing {
+                handshake: self.timing.handshake.max(HANDSHAKE_TIMEOUT_AWAY),
+                ..self.timing
+            }
+        } else {
+            self.timing
+        };
         connect_expecting(
-            &self.dial(host),
+            dial,
             self.pinned(host),
             self.me.clone(),
             self.peers.clone(),
             CLIENT_NAME,
-            self.timing,
+            timing,
         )
         .await
+    }
+
+    /// `home`, or `away` when `console` was last dialled through Tailscale.
+    fn wait_for(&self, console: &str, home: Duration, away: Duration) -> Duration {
+        let a = self.away.lock().unwrap_or_else(|e| e.into_inner());
+        if a.contains(&host_of(console)) {
+            home.max(away)
+        } else {
+            home
+        }
+    }
+
+    /// The key and name of whatever answers at `dial`: the first two handshake messages, then
+    /// the connection ends. The console admits, pairs and lists nothing for it.
+    pub async fn peek_console(&self, dial: &str, limit: Duration) -> Result<Peeked, Ava1Error> {
+        tokio::time::timeout(limit, peek(dial, &self.me))
+            .await
+            .unwrap_or(Err(Ava1Error::Timeout))
+    }
+
+    /// The addresses this engine met the console with `key` at.
+    pub fn hosts_pinned_to(&self, key: &[u8; 32]) -> Vec<String> {
+        let text = std::fs::read_to_string(self.dir.join("consoles")).unwrap_or_default();
+        pinned_hosts(&text, key)
     }
 
     /// Keeps a handshake that waits for the code on the TV (closing an older one).
@@ -526,7 +590,12 @@ impl Client {
     /// `node.status`.
     pub async fn node_status(&self, console: &str) -> Result<gen::NodeStatus, Ava1Error> {
         let b = self
-            .call(console, gen::METHOD_NODE_STATUS, &[], STATUS_TIMEOUT)
+            .call(
+                console,
+                gen::METHOD_NODE_STATUS,
+                &[],
+                self.wait_for(console, STATUS_TIMEOUT, STATUS_TIMEOUT_AWAY),
+            )
             .await?;
         Ok(gen::NodeStatus::decode(&b)?)
     }
@@ -862,6 +931,88 @@ fn refusal_text(body: &[u8]) -> String {
         return String::from_utf8_lossy(&t.body).trim().to_string();
     }
     String::from_utf8_lossy(body).trim().to_string()
+}
+
+/// The router's way to `host`'s helper when it is not the home network. `again`: home was just
+/// tried and did not answer, so the router looks again first.
+async fn routed(host: &str, again: bool) -> Option<String> {
+    let host = host.to_string();
+    tokio::task::spawn_blocking(move || {
+        use ps4upload_core::route;
+        if again && !route::home_failed(&host, "helper") {
+            return None;
+        }
+        route::dial(&host, ps4upload_core::HELPER_PORT, false).map(|a| a.to_string())
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// What a console says of itself before a handshake goes further (`Client::peek_console`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Peeked {
+    /// Its static AVA1 key: the same on every address it answers at.
+    pub key: [u8; 32],
+    /// The name it sends (the helper sends "PS4").
+    pub name: String,
+    /// Its `CAP_*` bits.
+    pub caps: u64,
+}
+
+/// Hs1, then read Hs2 and stop (see `Client::peek_console`).
+async fn peek(dial: &str, me: &Identity) -> Result<Peeked, Ava1Error> {
+    use ava1::conn::{FrameReader, FrameWriter};
+    use ava1::gen::{HelloInfo, Hs1, Hs2, ServerInfo};
+    use ava1::wire::{FrameMessage, Message};
+    let stream = tokio::net::TcpStream::connect(dial).await?;
+    stream.set_nodelay(true)?;
+    let (rh, wh) = stream.into_split();
+    let (mut r, mut w) = (FrameReader::new(rh), FrameWriter::new(wh));
+    let mut hs = ava1::keys::Handshake::initiator(me)?;
+    let v = ava1::gen::PROTOCOL_VERSION;
+    let hello = HelloInfo {
+        version_min: v,
+        version_max: v,
+        caps: ava1::gen::CAP_DATA_PLANE,
+    }
+    .to_bytes()?;
+    let noise = hs.write(&hello)?;
+    w.send_msg(0, &Hs1 { noise }).await?;
+    let f = r.recv().await?;
+    if f.ty == ava1::gen::Error::TYPE {
+        let e: ava1::gen::Error = f.decode()?;
+        return Err(Ava1Error::Refused {
+            code: e.code,
+            message: e.message,
+        });
+    }
+    let m2: Hs2 = f.decode()?;
+    let info = ServerInfo::decode(&hs.read(&m2.noise)?)?;
+    let key = hs.remote_static().ok_or(Ava1Error::WeakKey)?;
+    // Dropping the stream here ends it: the console waits for message 3, which never comes.
+    Ok(Peeked {
+        key,
+        name: info.name.unwrap_or_default(),
+        caps: info.caps,
+    })
+}
+
+/// The hosts in a pins file (`host hexkey` lines) pinned to `key`.
+fn pinned_hosts(text: &str, key: &[u8; 32]) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let Some((h, k)) = line.split_once(' ') else {
+            continue;
+        };
+        let Some(k) = ava1::hex::decode(k.trim()) else {
+            continue;
+        };
+        if k.as_slice() == key.as_slice() && !out.iter().any(|x: &String| x == h) {
+            out.push(h.to_string());
+        }
+    }
+    out
 }
 
 fn pinned_in(text: &str, host: &str) -> Option<[u8; 32]> {

@@ -244,8 +244,32 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
     let Some(path) = absolute(q.path) else {
         return bad_path();
     };
+    match c.fs_stat(&addr, &path).await {
+        Ok(s) if s.kind == gen::ENTRY_DIR => return folder_download(c, addr, path),
+        Ok(_) => {}
+        Err(e) => return ava1_err(&e),
+    }
     let disp = disposition_as("attachment", &path);
     stream_file(c, addr, path, 0, "application/octet-stream", disp).await
+}
+
+/// A PS4 folder as a zip (folder_zip.rs).
+fn folder_download(c: std::sync::Arc<Client>, addr: String, path: String) -> Response {
+    let name = path
+        .rsplit('/')
+        .find(|n| !n.is_empty())
+        .unwrap_or("PS4")
+        .to_string();
+    let disp = disposition_as("attachment", &format!("{name}.zip"));
+    let zip = crate::folder_zip::stream(c, addr, path, name);
+    (
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (header::CONTENT_DISPOSITION, disp),
+        ],
+        Body::from_stream(zip),
+    )
+        .into_response()
 }
 
 /// A PS4 file as the answer's body, read with `fs.read` (`flags`: `FSR_UNSAFE` to read outside
@@ -284,8 +308,7 @@ pub(crate) async fn stream_file(
             let r = match pending {
                 Some(r) => r,
                 None if offset >= size => return None,
-                None => match c
-                    .fs_read_flags(&addr, &path, offset, gen::FS_READ_MAX, flags)
+                None => match crate::folder_zip::read_patiently(&c, &addr, &path, offset, flags)
                     .await
                 {
                     Ok(r) => r,
@@ -443,6 +466,8 @@ pub struct NewTransfer {
 
 /// `POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this
 /// computer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.
+/// `src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it
+/// is read from there, with no copy kept on this computer.
 pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>) -> Response {
     let (c, addr) = match client_and_addr(&st, b.addr) {
         Ok(v) => v,
@@ -455,18 +480,28 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
             "dest must be an absolute PS4 folder",
         );
     };
+    let remote = b
+        .src
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| crate::sources::path::is_remote(s))
+        .map(str::to_string);
     let Some(src) = b
         .src
         .map(std::path::PathBuf::from)
-        .filter(|p| p.is_absolute())
+        .filter(|p| p.is_absolute() || remote.is_some())
     else {
         return api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
-            "src must be an absolute path on this computer",
+            "src must be an absolute path on this computer, or a remote:// path on a saved source",
         );
     };
-    if !src.exists() {
+    if let Some(remote) = &remote {
+        if let Err(e) = crate::sources::api::stat(remote).await {
+            return crate::sources::api::remote_err(&e);
+        }
+    } else if !src.exists() {
         return api_err(
             StatusCode::NOT_FOUND,
             "not_found",
@@ -489,6 +524,7 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
     // A copy fetched from a network source goes once its upload is over (sources/fetch.rs).
     let staged = crate::sources::fetch::staging_root()
         .and_then(|root| crate::sources::fetch::staging_dir_of(&root, &src));
+    let src = remote.map_or(src, std::path::PathBuf::from);
     match st.transfers.add_job(c, addr, src, dest, job_id) {
         Ok(id) => {
             if let Some(dir) = staged {
@@ -994,6 +1030,24 @@ pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Resp
     }
 }
 
+/// `POST /api/ps4/power/tick {addr}`: the PS4's idle time starts again, so it does not go into
+/// rest mode by itself while the app works with it. The app asks every two minutes during a job;
+/// the helper does it at most once in 45 seconds. `{ok, ticked}`, or `{ok:false, err}`:
+/// `not_available` from a PS4 without the call, `bad_request` from an older helper.
+pub async fn power_tick(State(st): State<AppState>, Json(b): Json<AddrBody>) -> Response {
+    match text_call_raw(
+        &st,
+        b.addr,
+        gen::METHOD_POWER_CONTROL,
+        json!({ "op": "tick" }),
+    )
+    .await
+    {
+        Ok(v) => Json(v).into_response(),
+        Err(r) => *r,
+    }
+}
+
 /// The connection ended rather than an answer saying no.
 fn went_away(e: &ava1::Ava1Error) -> bool {
     matches!(
@@ -1285,7 +1339,15 @@ pub async fn bugreport(
             "no folder to write the report to",
         );
     };
-    match crate::bugreport::build(st.client.as_deref(), req, &dir, status).await {
+    match crate::bugreport::build(
+        st.client.as_deref(),
+        req,
+        &dir,
+        status,
+        st.data_dir.as_deref(),
+    )
+    .await
+    {
         Ok(w) => {
             ps4upload_core::clog!(
                 Info,

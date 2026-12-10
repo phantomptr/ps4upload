@@ -1,5 +1,8 @@
+import { namesIn } from "../lib/folderNames";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { takeOpenedArchives, useOpenedArchives } from "../layout/OpenedWithApp";
+import { canBrowsePhone } from "../lib/androidStorage";
 import clsx from "clsx";
 import {
   ArrowDown,
@@ -56,8 +59,10 @@ import {
 import { namedDrive } from "../lib/driveNames";
 import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
+import { FolderDiffNote } from "../components/FolderDiffNote";
 import { LocalPane } from "../components/LocalPane";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -149,6 +154,9 @@ interface DeleteJob {
   total: number;
 }
 
+/** What a download is saved as: a folder comes as a zip. */
+const downloadName = (e: FsEntry) => (e.kind === "dir" ? `${e.name}.zip` : e.name);
+
 interface DownloadState {
   name: string;
   path: string;
@@ -190,8 +198,10 @@ function Browser({ addr }: { addr: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
-  // A phone's file window picks files only, not folders.
+  // A phone's file window picks files only, not folders, and copies them into the app; the
+  // Android app's own (components/PhoneFiles) does neither.
   const phone = isPhoneApp();
+  const inPlace = !phone || canBrowsePhone();
   // A folder asked for in the link (Search's "Open in Files"), else the start folder from
   // Settings when one is set, else the folder open last time.
   const [params, setParams] = useSearchParams();
@@ -228,7 +238,7 @@ function Browser({ addr }: { addr: string }) {
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const listedRef = useRef<{ path: string; names: Set<string> }>({ path: "", names: new Set() });
+  const listedRef = useRef<{ path: string; names: ReadonlyMap<string, FsEntry["kind"]>; whole: boolean }>({ path: "", names: new Map(), whole: false });
   // "This computer" beside the PS4 (the engine's computer), as on the sibling app; kept.
   const [twoPane, setTwoPaneState] = useState(() => safeGetItem(TWO_PANE_KEY) === "1");
   const setTwoPane = (on: boolean) => {
@@ -367,14 +377,37 @@ function Browser({ addr }: { addr: string }) {
     async (all: string[]) => {
       if (all.length === 0) return;
       const dest = pathRef.current;
-      // Names already in this folder: ask before replacing them (or leave them out).
-      const here = listedRef.current.path === dest ? listedRef.current.names : new Set<string>();
+      // Names already in this folder: ask before replacing them (or leave them out). The list on
+      // screen may be its first page only, or still on its way: the whole folder is read then.
+      let here: ReadonlyMap<string, FsEntry["kind"]>;
+      if (listedRef.current.path === dest && listedRef.current.whole) here = listedRef.current.names;
+      else {
+        try {
+          here = await namesIn(addr, dest);
+        } catch (e) {
+          for (const src of all) releaseCopy(src);
+          setNotice({ tone: "bad", text: errorText(tr, e) });
+          return;
+        }
+      }
       const clashes = all.filter((src) => here.has(localBaseName(src)));
+      const dirs = new Set([...here].filter(([, kind]) => kind === "dir").map(([name]) => name));
       let sources = all;
       if (clashes.length > 0) {
         const replace = await confirm({
           title: tr("upload_replace_title", { count: clashes.length }),
-          body: tr("upload_replace_body"),
+          // A folder over a folder: what it would change, for the first few.
+          body: (
+            <div className="flex flex-col gap-2">
+              <p>{tr("upload_replace_body")}</p>
+              {clashes
+                .filter((src) => dirs.has(localBaseName(src)))
+                .slice(0, 3)
+                .map((src) => (
+                  <FolderDiffNote key={src} addr={addr} src={src} dest={join(dest, localBaseName(src))} />
+                ))}
+            </div>
+          ),
           details: clashes.map(localBaseName),
           confirmLabel: tr("upload_replace"),
           cancelLabel: tr("upload_skip_these"),
@@ -469,6 +502,15 @@ function Browser({ addr }: { addr: string }) {
     }
     setArchive({ src, dest: pathRef.current });
   };
+
+  // An archive another app shared: its question, as if picked here.
+  const shared = useOpenedArchives((s) => s.archives);
+  useEffect(() => {
+    if (shared.length === 0) return;
+    const [first, ...rest] = takeOpenedArchives();
+    rest.forEach((p) => releaseCopy(p));
+    if (first) setArchive({ src: first, dest: pathRef.current });
+  }, [shared]);
 
   const chooseArchive = async () => {
     let picked: string | null;
@@ -565,18 +607,19 @@ function Browser({ addr }: { addr: string }) {
 
   const saveFile = async (entry: FsEntry) => {
     const src = join(path, entry.name);
+    const entrySize = entry.kind === "file" ? entry.size : 0;
     let dest: string | null;
     try {
-      dest = await pickSavePath(entry.name, tr("download_save_as"));
+      dest = await pickSavePath(downloadName(entry), tr("download_save_as"));
     } catch (e) {
       setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
       return;
     }
     if (!dest) return;
     logAction(`download: ${src}`);
-    setDownload({ name: entry.name, path: dest, done: 0, total: entry.size, finished: false });
+    setDownload({ name: entry.name, path: dest, done: 0, total: entrySize, finished: false });
     const { start, update, finish } = useActivity.getState();
-    const act = start("download", entry.name, { addr, detail: dest, totalBytes: entry.size });
+    const act = start("download", entry.name, { addr, detail: dest, totalBytes: entrySize });
     const abort = new AbortController();
     setStopper(act, () => abort.abort());
     let shown = 0;
@@ -590,7 +633,7 @@ function Browser({ addr }: { addr: string }) {
           const now = Date.now();
           if (now - shown >= 1000) {
             shown = now;
-            update(act, { bytes: done, totalBytes: total || entry.size });
+            update(act, { bytes: done, totalBytes: total || entrySize });
           }
         },
         abort.signal,
@@ -618,7 +661,10 @@ function Browser({ addr }: { addr: string }) {
   };
   // What this folder holds, for the upload's "already there" question.
   useEffect(() => {
-    if (listing.state === "ok") listedRef.current = { path, names: new Set(listing.entries.map((e) => e.name)) };
+    listedRef.current =
+      listing.state === "ok"
+        ? { path, names: new Map(listing.entries.map((e) => [e.name, e.kind])), whole: !listing.more }
+        : { path, names: new Map(), whole: false };
   }, [listing, path]);
 
   const startDelete = async (dir: string, name: string) => {
@@ -784,7 +830,7 @@ function Browser({ addr }: { addr: string }) {
   const browserDownload = (e: FsEntry) => {
     const a = document.createElement("a");
     a.href = downloadUrl(addr, join(path, e.name));
-    a.download = e.name;
+    a.download = downloadName(e);
     a.click();
   };
 
@@ -851,7 +897,8 @@ function Browser({ addr }: { addr: string }) {
     ...(onlyOne && onlyOne.kind !== "file"
       ? [{ label: tr("files_open"), icon: FolderOpen, onClick: () => openEntry(onlyOne) }]
       : []),
-    ...(onlyOne && onlyOne.kind !== "dir"
+    // A folder comes as a zip.
+    ...(onlyOne
       ? [
           {
             label: tr("download"),
@@ -888,13 +935,12 @@ function Browser({ addr }: { addr: string }) {
     const full = join(path, e.name);
     const items: OverflowMenuItem[] = [];
     if (e.kind !== "file") items.push({ label: tr("files_open"), icon: <FolderOpen className={menuIcon} />, onSelect: () => openEntry(e) });
-    if (e.kind !== "dir")
-      items.push({
-        label: tr("download"),
-        icon: <Download className={menuIcon} />,
-        onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
-        disabled: desktop && !!download && !download.finished,
-      });
+    items.push({
+      label: tr("download"),
+      icon: <Download className={menuIcon} />,
+      onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
+      disabled: desktop && !!download && !download.finished,
+    });
     if (e.kind === "file" && isPayloadName(e.name))
       items.push({ label: tr("files_run"), icon: <Rocket className={menuIcon} />, onSelect: () => void askRun(e) });
     if (e.kind === "file" && /\.zip$/i.test(e.name))
@@ -982,7 +1028,7 @@ function Browser({ addr }: { addr: string }) {
               <FilePlus size={15} aria-hidden />
               {tr("upload_files_here")}
             </button>
-            {!phone && (
+            {inPlace && (
               <button type="button" className="chip min-h-9 gap-2 px-4 text-sm font-medium" onClick={() => void pick(true)}>
                 <FolderInput size={15} aria-hidden />
                 {tr("upload_folder_here")}
@@ -1112,7 +1158,7 @@ function Browser({ addr }: { addr: string }) {
       </div>
 
       {desktop ? (
-        <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
+        (!phone || !inPlace) && <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
       ) : (
         <Card>
           <BrowserPick folder onStaged={(st) => void upload(st.root ? [st.root] : st.paths)} />
@@ -1807,6 +1853,7 @@ function UploadByPath({
           dir="ltr"
         />
       </label>
+      <BrowseEngine kind="any" onPick={setValue} />
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("upload_here")}
       </Button>

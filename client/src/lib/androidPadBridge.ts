@@ -1,4 +1,4 @@
-// Tells the Android app when controllers matter to the page (MainActivity, step 9 of
+// Tells the Android app when controllers matter to the page (MainActivity, step 12 of
 // scripts/release/android-postinit-patch.sh). While they do, it forwards pad input to the page
 // (lib/nativePad) and treats pad keys as handled, so ○ during a game is not also Android's Back
 // and PS is not its Home. The rest of the time a pad is left to Android, and no event crosses

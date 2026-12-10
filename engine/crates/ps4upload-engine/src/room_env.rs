@@ -1,10 +1,9 @@
 //! What Play Together (join.rs and its modules) needs from the rest of the engine, in one place:
 //! the hub and guest page defaults, this computer's name and engine id, who may use the host
 //! routes, the hub's state types, and a few files and limits. Parts of PS5Upload's engine that
-//! PS4Upload does not have answer here with what is true on a PS4 (no PS4Upload Play app on the
-//! console, no running-title lookup yet).
+//! PS4Upload does not have answer here with what is true on a PS4.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -279,6 +278,32 @@ pub(crate) fn in_container() -> bool {
     Path::new("/.dockerenv").exists()
 }
 
+/// The /24 networks to look for PS4s on from a container: the home network, as the settings name
+/// it (the address PS4s are given, and who may use the engine), then this container's own
+/// addresses, Docker's bridges left out. There is no PS4 on those, and under Docker Desktop
+/// nothing else is on the list.
+pub(crate) fn container_nets(
+    own: &[Ipv4Addr],
+    asked: &[[u8; 3]],
+    env: impl Fn(&str) -> Option<String>,
+) -> Vec<[u8; 3]> {
+    let mut named = asked.to_vec();
+    for name in ["PS4UPLOAD_PKG_HOST_IP", "PS4UPLOAD_ALLOW_IP"] {
+        named.extend(
+            env(name)
+                .unwrap_or_default()
+                .split(',')
+                .filter_map(|one| ps4upload_core::ddp::parse_subnet(one).ok()),
+        );
+    }
+    let own: Vec<Ipv4Addr> = own
+        .iter()
+        .copied()
+        .filter(|ip| !is_container_bridge_ip(IpAddr::V4(*ip)))
+        .collect();
+    ps4upload_core::ddp::nets_to_sweep(&own, &named)
+}
+
 /// An address only the container (or Docker Desktop's virtual machine) has: Docker's bridges
 /// (172.16.0.0/12), Podman's (10.88.0.0/16), Docker Desktop's VM (192.168.65.0/24).
 pub(crate) fn is_container_bridge_ip(ip: IpAddr) -> bool {
@@ -313,15 +338,32 @@ pub(crate) fn local_users(_console: &str) -> Option<Vec<(u32, String)>> {
     None
 }
 
-/// The title running on the PS4 (for the room card's game): not read yet on a PS4.
-pub(crate) fn running_title(_console: &str) -> Option<(String, String)> {
-    None
+/// The game running on the PS4 and its name there (for the room card). None: nothing, or the
+/// PS4 did not say.
+pub(crate) async fn running_title(st: &crate::AppState, console: &str) -> Option<(String, String)> {
+    let c = st.client.clone()?;
+    let running = crate::console_tools::running_titles(&c, console)
+        .await
+        .ok()?;
+    let id = running.into_iter().next()?;
+    let games = crate::games::installed(st, &c, console).await.ok()?;
+    let name = games.into_iter().find(|g| g.title_id == id)?.name;
+    let name = name.trim();
+    (!name.is_empty()).then(|| (id, name.to_string()))
 }
 
-/// A game's cover (for the room card's blur): not read yet on a PS4.
+/// A game's cover (for the room card's blur). Waits: call it off the async threads.
 #[cfg(not(test))]
-pub(crate) fn cover_blocking(_console: &str, _title_id: &str) -> Option<Vec<u8>> {
-    None
+pub(crate) fn cover_blocking(console: &str, title_id: &str) -> Option<Vec<u8>> {
+    let st = crate::play_app::state()?;
+    let c = st.client.clone()?;
+    if !crate::games::title_id_ok(title_id) {
+        return None;
+    }
+    tokio::runtime::Handle::try_current()
+        .ok()?
+        .block_on(crate::games::icon_png(st, &c, console, title_id))
+        .ok()
 }
 
 /// Whether a peer is a console that this engine knows (a console joining a room itself): one
@@ -414,4 +456,28 @@ pub(crate) fn host_not_local() -> Response {
         "This works only from the computer the engine runs on, addressed as localhost or \
          127.0.0.1",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_container_looks_on_the_home_network() {
+        let env = |name: &str| match name {
+            "PS4UPLOAD_PKG_HOST_IP" => Some("192.168.86.199".to_string()),
+            "PS4UPLOAD_ALLOW_IP" => {
+                Some("192.168.0.0/24, 192.168.86.0/24,100.64.0.0/10,10.0.0.0/8".to_string())
+            }
+            _ => None,
+        };
+        let docker = [[192, 168, 65, 3], [172, 17, 0, 1], [172, 20, 0, 1]].map(Ipv4Addr::from);
+        assert_eq!(
+            container_nets(&docker, &[], env),
+            [[192, 168, 86], [192, 168, 0]]
+        );
+        // On a Linux server, its own address on the home network is enough.
+        let server = [[172, 17, 0, 1], [192, 168, 1, 5]].map(Ipv4Addr::from);
+        assert_eq!(container_nets(&server, &[], |_| None), [[192, 168, 1]]);
+    }
 }

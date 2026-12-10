@@ -1184,6 +1184,18 @@ impl TestNode {
             .with_port(self.port)
     }
 
+    /// The port the node listens on.
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// The node's client again, but through `port` (a link a test can cut).
+    pub fn client_through(&self, port: u16) -> Client {
+        let c = Client::open(&self.scratch.join("ava")).expect("client identity");
+        c.trust(self.key, NODE_NAME).expect("trust the node");
+        c.with_port(port)
+    }
+
     /// Holds every `fs.list` reply until the returned guard is dropped (a folder walk then stays
     /// running for certain, with no timing). Drop it before waiting for the walk to end.
     pub fn hold_lists(&self) -> ListHold {

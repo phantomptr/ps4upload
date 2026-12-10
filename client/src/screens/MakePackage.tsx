@@ -4,9 +4,9 @@
 // background; Activity follows the build with Stop (state/packageBuilds.ts).
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import clsx from "clsx";
-import { FolderOpen, FolderSearch, Loader2, PackageOpen, Square, X } from "lucide-react";
+import { FolderOpen, FolderSearch, Loader2, PackageOpen, PackagePlus, Square, X } from "lucide-react";
 import {
   EngineError,
   cancelPackageBuild,
@@ -17,9 +17,11 @@ import {
   type PackageBuild,
   type PackageInspection,
 } from "../api/engine";
+import { BrowseEngine, type BrowseKind } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
+import { useOpenedPackages } from "../layout/OpenedWithApp";
 import { logAction } from "../lib/appLog";
 import { isDesktopApp, pickFolder, pickPackages, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, withDetails } from "../lib/errorText";
@@ -73,7 +75,11 @@ function Maker() {
   const seq = useRef(0);
 
   // A link from Library fills the fields again when it changes.
+  const linked = useRef(params);
   useEffect(() => {
+    // Not the same link again: this screen is kept, and what was typed since stays.
+    if (linked.current === params) return;
+    linked.current = params;
     const s = params.get("source");
     const u = params.get("update");
     if (s !== null) setSource(s);
@@ -201,6 +207,7 @@ function Maker() {
       <Card title={tr("mkpkg_game_title")}>
         <PathField
           id="mkpkg-source"
+            browse={desktop ? undefined : "any"}
           label={tr("mkpkg_source_label")}
           hint={tr("mkpkg_source_hint")}
           value={source}
@@ -226,6 +233,7 @@ function Maker() {
       <Card title={tr("mkpkg_update_title")}>
         <PathField
           id="mkpkg-update"
+            browse={desktop ? undefined : "any"}
           label={tr("mkpkg_update_label")}
           hint={tr("mkpkg_update_hint")}
           value={update}
@@ -292,12 +300,13 @@ function Maker() {
         <div className="flex flex-col gap-3">
           <PathField
             id="mkpkg-output"
+            browse={desktop ? undefined : "folder"}
             label={tr("mkpkg_output_dir_label")}
             hint={tr("mkpkg_output_dir_hint")}
             value={outputDir}
             onChange={setOutputDir}
             disabled={running}
-            placeholder={inspection?.outputDir}
+            placeholder={inspection?.outputDir || undefined}
             actions={
               desktop && (
                 <Button onClick={() => void pickInto(setOutputDir, "folder", tr("mkpkg_pick_output"))} disabled={running}>
@@ -314,7 +323,7 @@ function Maker() {
             value={name}
             onChange={setName}
             disabled={running}
-            placeholder={inspection?.name}
+            placeholder={inspection?.name ?? ""}
           />
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className={checkClass} checked={keepBoth} onChange={(e) => setKeepBoth(e.target.checked)} disabled={running} />
@@ -370,6 +379,7 @@ function PathField({
   disabled,
   placeholder,
   actions,
+  browse,
 }: {
   id: string;
   label: string;
@@ -379,6 +389,8 @@ function PathField({
   disabled: boolean;
   placeholder?: string;
   actions?: ReactNode;
+  /** With no file window here: what can be picked from the engine's computer. */
+  browse?: BrowseKind;
 }) {
   const tr = useTr();
   return (
@@ -392,13 +404,18 @@ function PathField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        placeholder={placeholder || tr("mkpkg_path_placeholder")}
+        placeholder={placeholder ?? tr("mkpkg_path_placeholder")}
         autoComplete="off"
         spellCheck={false}
         dir="ltr"
       />
       <p className="text-xs text-[var(--color-muted)]">{hint}</p>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {(actions || browse) && (
+        <div className="flex flex-wrap gap-2">
+          {browse && <BrowseEngine kind={browse} types={[".pkg"]} disabled={disabled} onPick={onChange} />}
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -471,6 +488,12 @@ function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => vo
   const tr = useTr();
   const label = b.title ? `${b.title}${b.version ? ` ${b.version}` : ""}` : (b.output.split(/[\\/]/).pop() ?? "");
   const pct = Math.round(b.progress * 100);
+  const navigate = useNavigate();
+  // Install's own checks first, as for a package picked there.
+  const install = () => {
+    useOpenedPackages.setState((s) => ({ packages: s.packages.includes(b.output) ? s.packages : [...s.packages, b.output] }));
+    void navigate("/install");
+  };
   return (
     <Card
       title={tr("mkpkg_build_title")}
@@ -501,6 +524,12 @@ function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => vo
               {tr("mkpkg_done", { path: b.output, size: formatBytes(b.size ?? 0) })}
             </p>
             <p className="text-[var(--color-muted)]">{tr("mkpkg_install_hint")}</p>
+            <div>
+              <Button variant="primary" onClick={install}>
+                <PackagePlus className="h-4 w-4" aria-hidden />
+                {tr("library_install")}
+              </Button>
+            </div>
             {canShowInFolder() && (
               <div>
                 <Button onClick={() => void showInFolder(b.output).catch(() => undefined)}>

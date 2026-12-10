@@ -197,6 +197,9 @@
   "hero.new_text": "Play Rooms, Share with a friend, PS4Upload Play for the console",
   "hero.start": "Get started",
   "hero.title2": "Everything for your PS4, in <span class=\"grad\">one app</span>.",
+  "howto.away.ts1": "At home, open <b>Connection</b>, press <b>Put this PS4 on Tailscale</b> and sign in to your Tailscale account (a free one works).",
+  "howto.away.ts2": "On the phone or laptop you'll take with you, open <b>Settings › Tailscale</b> and sign in to the same account. No Tailscale app needed.",
+  "howto.away.ts3": "Away from home, connect and play as usual. The status bar shows <i>via Tailscale</i>, direct or relayed, with the delay.",
   "howto.fast.p3": "Open <b>Connection › Health Check</b>: it checks how this computer reaches the PS4 and measures the real speed both ways.",
   "howto.fast.s1": "The app counts in MB/s. A gigabit network gives up to about 110 MB/s; about 11 MB/s means a 100 Mbit port or cable somewhere in between.",
   "howto.fast.s2": "Use a network cable for the PS4, and for the computer if you can. Wi-Fi gets about 30 MB/s at best.",
@@ -387,5 +390,7 @@
   "tour.upload.t3": "Updates and add-ons install from each game's page",
   "tour.workshop.t2": "Use less of this computer: half the processor, at low priority, so it stays quick",
   "tour.workshop.text2": "Make a PS4 package your PS4's installer takes, from a game folder or a PS4 package on this computer. Add the game's update and the package installs the game already at the update's version.",
-  "tour.workshop.title": "Workshop"
+  "tour.workshop.title": "Workshop",
+  "ts.lead": "Play your PS4 from anywhere through your own Tailscale account. There's no Tailscale app to install on any device: the app and the PS4 join your tailnet by themselves.",
+  "ts.title": "Tailscale: your PS4, from anywhere"
 }

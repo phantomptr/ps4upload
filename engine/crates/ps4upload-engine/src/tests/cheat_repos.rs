@@ -114,6 +114,35 @@ async fn cheat_files_are_found_for_the_installed_games_and_added() {
             .unwrap(),
         br#"{"name":"FF7R","mods":[]}"#
     );
+    // Removed: this game's, wherever it is, and nothing else.
+    let other = "/data/GoldHEN/cheats/json/CUSA00127_01.10.json";
+    node.put(other, b"{}".to_vec());
+    node.put("/data/nexHEN/cheats/CUSA07211_01.03.json", b"{}".to_vec());
+    node.put("/data/GoldHEN/patches/xml/CUSA07211.xml", b"<x/>".to_vec());
+    let remove = |b: serde_json::Value| async move {
+        req(a, "POST", "/api/ps4/cheats/remove", &body(b)).await
+    };
+    let (code, v) = remove(json!({"addr":"127.0.0.1","title_id":"CUSA07211"})).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["removed"].as_array().unwrap().len(), 2, "{v}");
+    assert!(node
+        .file("/data/GoldHEN/cheats/json/CUSA07211_01.03.json")
+        .is_none());
+    assert!(node
+        .file("/data/nexHEN/cheats/CUSA07211_01.03.json")
+        .is_none());
+    assert!(node.file(other).is_some());
+    assert!(node
+        .file("/data/GoldHEN/patches/xml/CUSA07211.xml")
+        .is_some());
+    let (code, v) = remove(json!({"addr":"127.0.0.1","title_id":"CUSA07211"})).await;
+    assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
+    let (code, _) =
+        remove(json!({"addr":"127.0.0.1","title_id":"CUSA07211","file":"CUSA07211.xml"})).await;
+    assert_eq!(code, 200);
+    assert!(node
+        .file("/data/GoldHEN/patches/xml/CUSA07211.xml")
+        .is_none());
     // A name GoldHEN would not read, a repository that is not there.
     let (code, v) = req(
         a,

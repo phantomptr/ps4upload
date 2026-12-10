@@ -6,7 +6,8 @@
 //! the speed-test file, temporary packages and avatars, and the old start log beside it), except:
 //!
 //! - `ava`, the helper's pairing keys: the helper never deletes its own trust store (path_policy);
-//!   it is a few small files. Delete `/data/ps4upload` over FTP to remove it too.
+//!   it is a few small files. The PS4's Tailscale keys, in there too, are the exception: it is
+//!   signed out first (not while it is reached through Tailscale itself). Delete `/data/ps4upload` over FTP to remove it too.
 //! - `np-backup`, the PlayStation Network sign-in backup, unless `keep_np_backup` is false: it is
 //!   the only copy of what offline sign-in changed.
 //!
@@ -120,6 +121,8 @@ pub async fn remove(State(st): State<AppState>, Json(b): Json<Body>) -> Response
         Ok(None) => {}
         Err(why) => failed.push(json!({ "path": crate::nexhen::PAYLOADS_INI, "why": why })),
     }
+    // The PS4 leaves the owner's Tailscale and forgets its keys there (they are in `ava`).
+    crate::tailnet_api::sign_out(&c, &addr).await;
     // Last: the helper stops (its own logs went above, so it leaves nothing new).
     let stopped = c.node_shutdown(&addr).await.is_ok();
     ps4upload_core::clog!(

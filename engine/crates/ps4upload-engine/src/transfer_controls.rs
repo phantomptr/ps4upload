@@ -51,8 +51,9 @@ pub async fn send_now(State(st): State<AppState>, UrlPath(id): UrlPath<String>) 
     answer(st.transfers.send_now(&id), "go first")
 }
 
-/// `GET /api/transfers/settings` → `{bandwidth_cap_mbps}`: the speed limit for each upload, in
-/// MB/s (null: none).
+/// `GET /api/transfers/settings` → `{bandwidth_cap_mbps, wake_for_uploads}`: the speed limit for
+/// each upload, in MB/s (null: none), and whether a PS4 in rest mode is woken when an upload waits
+/// for it (one paired for Remote Play).
 pub async fn settings_get(State(st): State<AppState>) -> Response {
     Json(st.transfers.settings()).into_response()
 }
@@ -60,18 +61,31 @@ pub async fn settings_get(State(st): State<AppState>) -> Response {
 #[derive(Deserialize)]
 pub struct SettingsBody {
     /// MB/s; null or 0 for no limit.
-    bandwidth_cap_mbps: Option<f64>,
+    #[serde(default, deserialize_with = "some_or_null")]
+    bandwidth_cap_mbps: Option<Option<f64>>,
+    wake_for_uploads: Option<bool>,
 }
 
-/// `POST /api/transfers/settings {bandwidth_cap_mbps}` → the settings now. Uploads that start or
+/// A field given as `null` is `Some(None)`, one left out `None` (leave it as it is).
+fn some_or_null<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(d).map(Some)
+}
+
+/// `POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?}` → the settings now. A
+/// field left out stays as it is. Uploads that start or
 /// resume from now on use the limit; one running now keeps its own until it is paused and
 /// resumed.
 pub async fn settings_set(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
+    let now = st.transfers.settings();
     let cap = match b.bandwidth_cap_mbps {
-        None => None,
-        Some(0.0) => None,
-        Some(n) if n.is_finite() && n > 0.0 && n <= MAX_CAP_MBPS => Some(n),
-        Some(_) => {
+        None => now.bandwidth_cap_mbps,
+        Some(None) | Some(Some(0.0)) => None,
+        Some(Some(n)) if n.is_finite() && n > 0.0 && n <= MAX_CAP_MBPS => Some(n),
+        Some(Some(_)) => {
             return api_err(
                 StatusCode::BAD_REQUEST,
                 "bad_request",
@@ -81,6 +95,7 @@ pub async fn settings_set(State(st): State<AppState>, Json(b): Json<SettingsBody
     };
     let s = Settings {
         bandwidth_cap_mbps: cap,
+        wake_for_uploads: b.wake_for_uploads.unwrap_or(now.wake_for_uploads),
     };
     match st.transfers.set_settings(s.clone()) {
         Ok(()) => Json(s).into_response(),

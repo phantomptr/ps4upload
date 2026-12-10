@@ -5,6 +5,8 @@
 //!   firmware when it answers.
 //! - `report.md`: the same, readable, with what the person wrote.
 //! - `logs/engine.log`: the end of the engine's log; `logs/app.jsonl`: the app's lines.
+//! - `crash-reports/*.txt`: what the engine or the app wrote when something in it failed, the
+//!   newest ones (crash_reports.rs).
 //! - `screenshots/1.png`...: pictures the person added (real image files only, at most 5).
 //! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`,
 //!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers,
@@ -13,7 +15,7 @@
 //!
 //! Masked in every file: IPv4 and IPv6 addresses (`<ip-1>`, the same number for the
 //! same address everywhere), MAC addresses (`<mac>`), home folders (`/Users/<name>`,
-//! `/home/<name>`, `C:\Users\<name>` become `~`) and PINs. No key is ever read into a report.
+//! `/home/<name>`, `C:\Users\<name>` become `~`), PINs, and what looks like a password or key. No key is ever read into a report.
 //!
 //! Written to the Downloads folder (the same lookup the desktop app's own downloads use), else
 //! the engine's data folder.
@@ -29,6 +31,9 @@ use ps4upload_ava1::Client;
 pub const CONSOLE_LOG_MAX: u64 = 1 << 20;
 /// The most kept of the engine log (its end).
 pub const ENGINE_LOG_MAX: u64 = 2 << 20;
+/// The newest crash reports (crash_reports.rs) a bug report takes, and the most of each.
+const CRASHES_MAX: usize = 10;
+const CRASH_MAX_BYTES: usize = 64 * 1024;
 /// The console logs, as named in the zip.
 pub const CONSOLE_LOGS: &[(&str, &str)] = &[
     ("/data/ps4upload/startup.log", "console/startup.log"),
@@ -287,6 +292,8 @@ impl Redactor {
 
     pub fn text(&mut self, s: &str) -> String {
         let out = replace_pins(s);
+        // Passwords in addresses, tokens and stream keys: the helper's and the kernel's lines too.
+        let out = ps4upload_core::secret_text::without_secrets(&out);
         let out = replace_home_dirs(&out);
         let out = replace_macs(&out);
         let out = self.replace_ipv6(&out);
@@ -450,6 +457,7 @@ pub async fn build(
     req: Request,
     dir: &Path,
     status: Option<Value>,
+    data_dir: Option<&Path>,
 ) -> Result<Written, String> {
     let mut red = Redactor::default();
     let now = crate::logs::now_ms() / 1000;
@@ -507,6 +515,17 @@ pub async fn build(
             }
         }
     }
+    // What the engine or the app left behind when something in it failed.
+    let crashes = data_dir
+        .map(|d| crate::crash_reports::newest(d, req.since_ms, CRASHES_MAX, CRASH_MAX_BYTES))
+        .unwrap_or_default();
+    let crash_count = crashes.len();
+    for (name, text) in crashes {
+        files.push((
+            format!("{}/{name}", crate::crash_reports::DIR),
+            red.text(&text).into_bytes(),
+        ));
+    }
     let report = json!({
         "app_version": req.app_version,
         "engine_version": crate::VERSION,
@@ -522,6 +541,7 @@ pub async fn build(
         },
         "console_logs": console_files,
         "screenshots": shots.len(),
+        "crash_reports": crash_count,
         // "helper" (over AVA1), "ftp" (the helper did not answer), or null.
         "console_logs_via": logs_via,
         // Go live: each site as its service and host only, never a key or a label.
@@ -651,6 +671,16 @@ mod tests {
             r.text("again 192.168.1.20, [fe80::1], aa:bb:cc:dd:ee:ff, /home/eve/x PIN: 12345678");
         assert_eq!(t, "again <ip-1>, [<ip-2>], <mac>, ~/x PIN: <removed>");
         assert_eq!(r.text("version 0.1.0"), "version 0.1.0");
+    }
+
+    #[test]
+    fn passwords_and_keys_are_masked() {
+        let mut r = Redactor::default();
+        let t = r.text(
+            "smb://me:hunter2@nas/x failed, rtmp://live.example/app/hunter2 {\"password\":\"hunter2\"}",
+        );
+        assert!(!t.contains("hunter2"), "{t}");
+        assert!(t.contains("@nas/x failed"), "{t}");
     }
 
     #[test]
