@@ -93,7 +93,7 @@ fn ask(st: &AppState, b: CopyToBody) -> Result<Ask, Box<Response>> {
     let from = need_addr(b.addr).ok_or_else(|| Box::new(missing_addr()))?;
     let to = need_addr(b.to).ok_or_else(|| bad("to is the other PS4's address"))?;
     if ava1_client::host_of(&from) == ava1_client::host_of(&to) {
-        return Err(bad("to is another PS4"));
+        return Err(bad(same()));
     }
     let (Some(path), Some(dest)) = (clean(b.path), clean(b.dest)) else {
         return Err(bad("path and dest are absolute PS4 paths"));
@@ -144,6 +144,19 @@ async fn kind_at(c: &Client, addr: &str, path: &str) -> Result<Option<u8>, ava1:
     }
 }
 
+/// Whether both addresses reach one PS4 (its name and its number, its cable and its Wi-Fi): told
+/// by the helper's own key. A file copied onto itself would be written over while it is read.
+async fn one_ps4(c: &Client, a: &str, b: &str) -> bool {
+    match (c.session(a).await, c.session(b).await) {
+        (Ok(a), Ok(b)) => a.peer_key() == b.peer_key(),
+        _ => false,
+    }
+}
+
+fn same() -> &'static str {
+    "to is another PS4"
+}
+
 /// Whether a copy of `kind` may be written over `there` when asked to: a file over a file, a
 /// folder into a folder.
 fn replaceable(kind: u8, there: u8) -> bool {
@@ -179,6 +192,9 @@ pub async fn check(State(st): State<AppState>, Json(b): Json<CopyToBody>) -> Res
         Ok(k) => k,
         Err(e) => return side_err(&e, TO_GONE),
     };
+    if one_ps4(&a.client, &a.from, &a.to).await {
+        return *bad(same());
+    }
     let space = match a.client.fs_freespace(&a.to, &a.dest).await {
         Ok(f) => f.usable,
         Err(e) => return side_err(&e, TO_GONE),
@@ -230,7 +246,11 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<CopyToBody>) -> Res
         Ok(s) => s.kind,
         Err(e) => return side_err(&e, FROM_GONE),
     };
-    match kind_at(&a.client, &a.to, &a.target).await {
+    let there = kind_at(&a.client, &a.to, &a.target).await;
+    if one_ps4(&a.client, &a.from, &a.to).await {
+        return *bad(same());
+    }
+    match there {
         Ok(None) => {}
         Ok(Some(there)) if overwrite && replaceable(kind, there) => {}
         Ok(Some(_)) => return api_err(StatusCode::CONFLICT, "exists", exists()),
@@ -272,6 +292,9 @@ pub(crate) async fn clear(
         message,
         source: None,
     };
+    if one_ps4(client, &from.addr, to).await {
+        return Err(refuse("refused", same().to_string()));
+    }
     if from.cleared.load(Ordering::Relaxed) {
         return Ok(());
     }

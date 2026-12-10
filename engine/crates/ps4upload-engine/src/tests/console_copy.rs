@@ -254,3 +254,20 @@ async fn a_copy_that_does_not_fit_is_not_started() {
     assert_eq!(t["reason"], "no_room", "{t}");
     assert!(!other.local_path("/data/there/huge.bin").exists());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_ps4_under_two_addresses_is_not_copied_onto_itself() {
+    let node = TestNode::start().await;
+    // Both addresses reach the one stand-in.
+    let a = start(state(Some(node.client.clone()))).await;
+    node.put("/data/a.bin", b"mine".to_vec());
+    for url in ["/api/ps4/fs/copy-to", "/api/ps4/fs/copy-to/check"] {
+        let (code, v) = req(a, "POST", url, &ask("/data/a.bin", "/data", true)).await;
+        assert_eq!(
+            (code, v["reason"].as_str()),
+            (400, Some("bad_request")),
+            "{v}"
+        );
+    }
+    assert_eq!(node.file("/data/a.bin").as_deref(), Some(&b"mine"[..]));
+}
