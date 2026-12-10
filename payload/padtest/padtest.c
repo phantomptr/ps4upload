@@ -15,10 +15,15 @@
  *                 scePadReadState) and what the console asked of the pad (rumble, light bar).
  *                 At the end the pad is removed. The device type is 3, or the number in
  *                 /data/ps4upload/debug/padtest-type (1, 2 or 3).
+ *                 The set-up order is the letter in /data/ps4upload/debug/padtest-variant (0, A, B
+ *                 or C; see vpad_set_init_variant in src/vpad_ps4.h), A when there is none.
+ * A watchdog thread logs "still in <step>" every 5 s while one console call has not come back,
+ * and after 25 s logs "stuck in <step>" and ends the process, so a hang never needs a kill.
  * Everything goes to stdout (the loader's connection) and /data/ps4upload/padtest.log; a
  * notification marks the start and the end. */
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -37,6 +42,10 @@ int sceKernelDlsym(int handle, const char *symbol, void **addr);
 
 static FILE *g_log;
 
+/* The probe's own console call in progress (the vpad code keeps its own: vpad_current_step). */
+static const char *volatile g_pt_step;
+static volatile long long g_pt_since;
+
 static void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void say(const char *fmt, ...) {
     va_list ap;
@@ -52,7 +61,7 @@ static void say(const char *fmt, ...) {
     }
 }
 
-static __attribute__((unused)) long long mono_ms(void) {
+static long long mono_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
@@ -77,10 +86,73 @@ static int (*p_login_list)(login_list_t *);
 static int (*p_pad_open)(int32_t uid, int32_t type, int32_t index, const void *param);
 static int (*p_pad_read_state)(int32_t handle, vpad_pad_data_t *d);
 
+static void pt_in(const char *name) {
+    g_pt_since = mono_ms();
+    g_pt_step = name;
+    say("%s ...\n", name);
+}
+
+static int pt_out(int rc) {
+    say("%s -> 0x%08x\n", g_pt_step ? g_pt_step : "?", (unsigned)rc);
+    g_pt_step = NULL;
+    return rc;
+}
+
 static int load(const char *a, const char *b) {
-    int h = sceKernelLoadStartModule(a, 0, NULL, 0, NULL, NULL);
-    if (h < 0) h = sceKernelLoadStartModule(b, 0, NULL, 0, NULL, NULL);
+    int h;
+    pt_in(a);
+    h = pt_out(sceKernelLoadStartModule(a, 0, NULL, 0, NULL, NULL));
+    if (h < 0) {
+        pt_in(b);
+        h = pt_out(sceKernelLoadStartModule(b, 0, NULL, 0, NULL, NULL));
+    }
     return h;
+}
+
+/* ── Watchdog: a console call that never comes back ends the test after 25 s ─────────────────── */
+
+#define PT_STUCK_S 25
+
+static void *watchdog(void *arg) {
+    long long last_note = 0;
+    (void)arg;
+    for (;;) {
+        long long since = 0, now, secs;
+        const char *step;
+        sleep(1);
+        step = vpad_current_step(&since);
+        if (!step) {
+            step = g_pt_step;
+            since = g_pt_since;
+        }
+        if (!step) continue;
+        now = mono_ms();
+        secs = (now - since) / 1000;
+        if (secs >= PT_STUCK_S) {
+            say("stuck in %s after %lld s: ending the test (variant %c)\n", step, secs, vpad_init_variant());
+            notify("PS4Upload pad test: stuck, ended (see padtest.log)");
+            if (g_log) fflush(g_log);
+            fflush(stdout);
+            _exit(3);
+        }
+        if (secs >= 5 && now - last_note >= 5000) {
+            say("still in %s after %lld s\n", step, secs);
+            last_note = now;
+        }
+    }
+    return NULL;
+}
+
+static char read_variant(void) {
+    FILE *f = fopen(PS4UPLOAD_ROOT "/debug/padtest-variant", "r");
+    int c = EOF;
+    if (f) {
+        do c = fgetc(f);
+        while (c == ' ' || c == '\n' || c == '\r' || c == '\t');
+        fclose(f);
+    }
+    if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+    return (c == '0' || c == 'A' || c == 'B' || c == 'C') ? (char)c : VPAD_INIT_DEFAULT;
 }
 
 static void dump_fn(int h, const char *name, FILE *bin) {
@@ -141,7 +213,8 @@ static int probe(void) {
         memcpy(&p_login_list, &p, sizeof p);
     if (p_login_list) {
         for (i = 0; i < 4; i++) l.ids[i] = -1;
-        say("signed in: 0x%x ->", (unsigned)p_login_list(&l));
+        pt_in("sceUserServiceGetLoginUserIdList");
+        say("signed in: 0x%x ->", (unsigned)pt_out(p_login_list(&l)));
         for (i = 0; i < 4; i++) say(" 0x%08x", (unsigned)l.ids[i]);
         say("\n");
     }
@@ -183,9 +256,12 @@ static void read_users(void) {
         vpad_pad_data_t d;
         int h, rc;
         if (l.ids[i] <= 0) continue;
+        g_pt_since = mono_ms();
+        g_pt_step = "scePadOpen + scePadReadState";
         h = p_pad_open(l.ids[i], 0, 0, NULL); /* a second open answers ALREADY_OPENED: fine */
         memset(&d, 0, sizeof d);
         rc = h >= 0 ? p_pad_read_state(h, &d) : h;
+        g_pt_step = NULL;
         say("  user 0x%08x handle 0x%x read 0x%x connected %u buttons 0x%08x lx %u ly %u count %u\n",
             (unsigned)l.ids[i], (unsigned)h, (unsigned)rc, d.connected, (unsigned)d.buttons, d.lx, d.ly, d.count);
     }
@@ -206,7 +282,8 @@ static void test(void) {
     long long start, now, last_print = 0, last_state = 0;
     uint32_t seq = 0;
     int type = device_type();
-    say("== test: one virtual pad as Player 2, type %d, about 60 s\n", type);
+    say("== test: one virtual pad as Player 2, type %d, set-up variant %c, about 60 s\n", type,
+        vpad_init_variant());
     snprintf(body, sizeof body, "{\"slot\":2,\"token\":\"%s\",\"type\":%d}", TOK, type);
     rpc(vpad_open_json, "vpad.open", body, 0);
     if (!strstr(out, "\"ok\":true")) return;
@@ -255,9 +332,16 @@ static void test(void) {
 #endif
 
 int main(void) {
+    pthread_t wd;
     (void)mkdir(PS4UPLOAD_ROOT, 0777);
     g_log = fopen(PS4UPLOAD_ROOT "/padtest.log", "a");
-    say("PS4Upload pad test (%s), pid %d, time %lld\n", PS4UPLOAD_VERSION, (int)getpid(), (long long)time(NULL));
+    vpad_log_fp = g_log;
+    vpad_log_echo = 1;
+    vpad_set_init_variant(read_variant());
+    say("PS4Upload pad test (%s), pid %d, time %lld, set-up variant %c\n", PS4UPLOAD_VERSION, (int)getpid(),
+        (long long)time(NULL), vpad_init_variant());
+    if (pthread_create(&wd, NULL, watchdog, NULL) == 0) pthread_detach(wd);
+    else say("no watchdog thread: a hang will need a kill\n");
 #ifdef PADTEST_ADD
     notify("PS4Upload pad test: starting (about 60 s)");
 #else

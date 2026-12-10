@@ -1,6 +1,8 @@
 # Guests as Players 2–4 on a PS4: spike notes
 
-Status: research and a prototype that compiles. **Nothing here has run on a PS4 yet.**
+Status: research and a prototype. `padprobe.elf` ran on the owner's 9.00 PS4 and found every call.
+`padtest.elf` ran there four times and stopped in `scePadInit()` each time; the set-up variants
+below are the next test. **No pad has been added on a PS4 yet.**
 
 ## The question
 
@@ -30,7 +32,11 @@ on the PS4 (sources 2, 3, 4), so it runs only when `bind_user` is asked for.
    this step can die on its first call.
 2. Raise the process authid to `0x3800000000010003` and set all 16 Sce capability bytes to 0xFF.
    The virtual-device calls are refused without them.
-3. Call `scePadInit()`, then `scePadSetProcessPrivilege(1)`. The reverse order answers 0x80920005.
+3. Call `sceUserServiceInitialize(NULL)`, then `scePadInit()`, then `scePadSetProcessPrivilege(1)`.
+   The reverse order of the last two answers 0x80920005. On the owner's 9.00 PS4 (first run),
+   `scePadInit()` never returned when `sceUserServiceInitialize` had not been called; every public
+   caller makes that call first, and they all run inside an existing system process, not one of
+   their own from the ELF loader.
 4. Call `scePadVirtualDeviceAddDevice(&{size=32, userId=1, 6×0}, type)`. It answers 0x803B0006
    even when the pad was added. The pad's handle is the low 32 bits of the DeviceId the console
    logs: `SCE_MBUS_EVENT_DEVICE_ADDED [DeviceId:0x7030d][type:..][subType:..]`. The log is read
@@ -84,6 +90,13 @@ the power button.
    - From t=10 s, every 2 s the log shows the picked user's `connected 1`, a Cross every second
      and the left stick moving. In a game, Player 2 joins and moves.
    - After about 60 s the pad is removed and the notification "done" appears.
+   - The set-up order is chosen by one letter in `/data/ps4upload/debug/padtest-variant` (none: `A`):
+     `A` raise the authid, `sceUserServiceInitialize`, `scePadInit`, privilege (the helper's order);
+     `B` `scePadInit` with the process's own authid, then raise, privilege;
+     `C` `sceUserServiceInitialize` and `scePadInit` with the own authid, then raise, privilege;
+     `0` the first run's order (raise, `scePadInit`, privilege), which hung.
+     Every console call is logged before and after. A call that has not come back after 25 s is
+     logged as "stuck in <step>" and the test ends by itself.
    - If AddDevice gives no DeviceId, write `1` into `/data/ps4upload/debug/padtest-type` and run
      again in a later session.
 3. **Through the helper.** Send the helper as usual. Call `vpad.open` on slot 2, then `vpad.state`

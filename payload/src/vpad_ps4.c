@@ -33,6 +33,28 @@ typedef struct {
 static seat_t g_seats[VPAD_SLOTS];
 static long long g_last_add_ms = -1;
 
+FILE *vpad_log_fp;
+int vpad_log_echo;
+
+void vpad_log(const char *fmt, ...) {
+    FILE *f = vpad_log_fp ? vpad_log_fp : stderr;
+    va_list ap;
+    fputs("[vpad] ", f);
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fputc('\n', f);
+    fflush(f);
+    if (vpad_log_echo && f != stdout) {
+        fputs("[vpad] ", stdout);
+        va_start(ap, fmt);
+        vfprintf(stdout, fmt, ap);
+        va_end(ap);
+        fputc('\n', stdout);
+        fflush(stdout);
+    }
+}
+
 void vpad_reset(void) {
     memset(g_seats, 0, sizeof g_seats);
     g_last_add_ms = -1;
@@ -165,7 +187,7 @@ static void remove_seat(const vpad_env_t *env, seat_t *s, const char *why) {
     data_at_rest(&s->data);
     (void)insert_now(env, s, env->now_ms());
     (void)env->remove(s->handle);
-    fprintf(stderr, "[vpad] pad 0x%08x removed (%s)\n", (unsigned)s->handle, why);
+    vpad_log("pad 0x%08x removed (%s)", (unsigned)s->handle, why);
     memset(s, 0, sizeof *s);
 }
 
@@ -516,6 +538,7 @@ _Static_assert(sizeof(vpad_add_param_t) == 32, "AddDevice parameter is 32 bytes"
 
 static struct {
     int tried, ok;
+    int (*user_init)(void *params);
     int (*pad_init)(void);
     int (*set_privilege)(int32_t);
     int (*add)(void *param, int32_t type);
@@ -530,11 +553,44 @@ static struct {
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static int g_thread_on;
+static char g_variant = VPAD_INIT_DEFAULT;
 
 static long long c_now(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
+}
+
+void vpad_set_init_variant(char v) {
+    g_variant = (v == '0' || v == 'A' || v == 'B' || v == 'C') ? v : VPAD_INIT_DEFAULT;
+}
+
+char vpad_init_variant(void) {
+    return g_variant;
+}
+
+/* The console call in progress, for a watchdog that must say where a call never came back.
+ * A word-sized pointer and a time: written by the calling thread, read by the watchdog. */
+static const char *volatile g_step;
+static volatile long long g_step_since;
+
+const char *vpad_current_step(long long *since_ms) {
+    const char *s = g_step;
+    if (since_ms) *since_ms = g_step_since;
+    return s;
+}
+
+static void step_in(const char *name, int quiet) {
+    g_step_since = c_now();
+    g_step = name;
+    if (!quiet) vpad_log("%s ...", name);
+}
+
+static int step_out(int rc, int quiet) {
+    const char *name = g_step;
+    g_step = NULL;
+    if (!quiet) vpad_log("%s -> 0x%08x (%lld ms)", name ? name : "?", (unsigned)rc, c_now() - g_step_since);
+    return rc;
 }
 
 static void creds_raise(void) {
@@ -544,11 +600,13 @@ static void creds_raise(void) {
     if (V.raised) return;
     V.old_authid = kernel_get_ucred_authid(pid);
     kernel_get_ucred_caps(pid, V.old_caps);
+    step_in("raise authid and caps", 0);
     kernel_set_ucred_authid(pid, VPAD_RAISED_AUTHID);
     kernel_set_ucred_caps(pid, all);
+    (void)step_out(0, 0);
     V.raised = 1;
-    fprintf(stderr, "[vpad] authid 0x%llx -> 0x%llx\n", (unsigned long long)V.old_authid,
-            (unsigned long long)kernel_get_ucred_authid(pid));
+    vpad_log("authid 0x%llx -> 0x%llx (caps all ff)", (unsigned long long)V.old_authid,
+             (unsigned long long)kernel_get_ucred_authid(pid));
 }
 
 static void creds_restore(void) {
@@ -557,38 +615,65 @@ static void creds_restore(void) {
     kernel_set_ucred_authid(pid, V.old_authid);
     kernel_set_ucred_caps(pid, V.old_caps);
     V.raised = 0;
-    fprintf(stderr, "[vpad] authid back to 0x%llx\n", (unsigned long long)kernel_get_ucred_authid(pid));
+    vpad_log("authid back to 0x%llx", (unsigned long long)kernel_get_ucred_authid(pid));
 }
 
-static int load(const char *const *paths, size_t n) {
+static int load(const char *what, const char *const *paths, size_t n) {
     int h = -1;
     size_t i;
-    for (i = 0; i < n && h < 0; i++) h = sceKernelLoadStartModule(paths[i], 0, NULL, 0, NULL, NULL);
+    for (i = 0; i < n && h < 0; i++) {
+        step_in(what, 0);
+        h = step_out(sceKernelLoadStartModule(paths[i], 0, NULL, 0, NULL, NULL), 0);
+    }
     return h;
 }
 
-/* Once: libSceMbus, then libScePad, the calls, scePadInit, scePadSetProcessPrivilege(1). */
+static void user_service_init(void) {
+    int rc;
+    if (!V.user_init) {
+        vpad_log("sceUserServiceInitialize not found: skipped");
+        return;
+    }
+    step_in("sceUserServiceInitialize(NULL)", 0);
+    rc = step_out(V.user_init(NULL), 0);
+    if ((unsigned)rc == 0x80960003u) vpad_log("(already initialised: fine)");
+}
+
+static void pad_init(void) {
+    vpad_log("authid now 0x%llx", (unsigned long long)kernel_get_ucred_authid(getpid()));
+    step_in("scePadInit()", 0);
+    (void)step_out(V.pad_init(), 0);
+}
+
+/* Once: libSceMbus, libScePad and libSceUserService, the calls, then the set-up in the order
+ * of the chosen variant (vpad_ps4.h). */
 static int vdev_init(void) {
     static const char *const mbus[] = {"/system/common/lib/libSceMbus.sprx", "libSceMbus.sprx"};
     static const char *const pad[] = {"/system/common/lib/libScePad.sprx", "libScePad.sprx"};
-    int hm, hp, rc;
+    static const char *const user[] = {"/system/common/lib/libSceUserService.sprx", "libSceUserService.sprx"};
+    int hm, hp, hu, rc;
     void *p;
     if (V.tried) return V.ok ? 0 : -1;
     V.tried = 1;
-    hm = load(mbus, 2);
+    vpad_log("set-up, variant %c", g_variant);
+    hm = load("load libSceMbus", mbus, 2);
     if (hm < 0) {
-        fprintf(stderr, "[vpad] libSceMbus did not load (0x%x): not touching libScePad\n", (unsigned)hm);
+        vpad_log("libSceMbus did not load (0x%x): not touching libScePad", (unsigned)hm);
         return -1;
     }
-    hp = load(pad, 2);
+    hp = load("load libScePad", pad, 2);
     if (hp < 0) {
-        fprintf(stderr, "[vpad] libScePad did not load (0x%x)\n", (unsigned)hp);
+        vpad_log("libScePad did not load (0x%x)", (unsigned)hp);
         return -1;
     }
+    hu = load("load libSceUserService", user, 2);
 #define LOOK(h, field, name)                                                    \
     p = NULL;                                                                   \
     if (sceKernelDlsym(h, name, &p) == 0 && p) memcpy(&V.field, &p, sizeof p); \
-    fprintf(stderr, "[vpad] %s: %s\n", name, V.field ? "found" : "not on this PS4");
+    vpad_log("%s: %s", name, V.field ? "found" : "not on this PS4");
+    if (hu >= 0) {
+        LOOK(hu, user_init, "sceUserServiceInitialize");
+    }
     LOOK(hp, pad_init, "scePadInit");
     LOOK(hp, set_privilege, "scePadSetProcessPrivilege");
     LOOK(hp, add, "scePadVirtualDeviceAddDevice");
@@ -598,12 +683,30 @@ static int vdev_init(void) {
     LOOK(hm, bind, "sceMbusBindDeviceWithUserId");
 #undef LOOK
     if (!V.pad_init || !V.add || !V.remove || !V.insert) return -1;
-    creds_raise();
-    rc = V.pad_init();
-    fprintf(stderr, "[vpad] scePadInit: 0x%08x\n", (unsigned)rc);
+    switch (g_variant) {
+    case '0':
+        creds_raise();
+        pad_init();
+        break;
+    case 'B':
+        pad_init();
+        creds_raise();
+        break;
+    case 'C':
+        user_service_init();
+        pad_init();
+        creds_raise();
+        break;
+    default: /* 'A' */
+        creds_raise();
+        user_service_init();
+        pad_init();
+        break;
+    }
     if (V.set_privilege) {
-        rc = V.set_privilege(1);
-        fprintf(stderr, "[vpad] scePadSetProcessPrivilege(1): 0x%08x\n", (unsigned)rc);
+        step_in("scePadSetProcessPrivilege(1)", 0);
+        rc = step_out(V.set_privilege(1), 0);
+        if ((unsigned)rc == 0x80920005u) vpad_log("(not initialised: scePadInit did not take)");
     }
     V.ok = 1;
     return 0;
@@ -649,7 +752,7 @@ static int klog_scan(int fd, long long deadline, int want, uint64_t *id) {
         while ((nl = strchr(buf, '\n')) != NULL) {
             *nl = 0;
             if (want && vpad_parse_device_added(buf, id)) {
-                fprintf(stderr, "[vpad] klog: %s\n", buf);
+                vpad_log("klog: %s", buf);
                 return 1;
             }
             have -= (size_t)(nl + 1 - buf);
@@ -663,44 +766,60 @@ static int c_add(int32_t type, uint64_t *device_id) {
     vpad_add_param_t param;
     int fd, rc;
     if (vdev_init() != 0) return -1;
-    fd = klog_open();
-    if (fd < 0) fprintf(stderr, "[vpad] no kernel log to read (errno %d)\n", errno);
+    step_in("open the kernel log", 0);
+    fd = step_out(klog_open(), 0);
+    if (fd < 0) vpad_log("no kernel log to read (errno %d)", errno);
     else (void)klog_scan(fd, c_now() + 200, 0, NULL); /* what was already there */
     memset(&param, 0, sizeof param);
     param.size = (int32_t)sizeof param;
     param.user_id = 1; /* "pick on the console": the console asks who uses the pad */
     apps_sony_lock();
-    rc = V.add(&param, type);
+    step_in("scePadVirtualDeviceAddDevice", 0);
+    vpad_log("(type %d)", (int)type);
+    rc = step_out(V.add(&param, type), 0);
     apps_sony_unlock();
-    fprintf(stderr, "[vpad] scePadVirtualDeviceAddDevice(type %d): 0x%08x\n", (int)type, (unsigned)rc);
     *device_id = 0;
     if (fd >= 0) {
         if (!klog_scan(fd, c_now() + VPAD_ADD_WAIT_MS, 1, device_id)) *device_id = 0;
         close(fd);
     }
+    vpad_log("DeviceId from the kernel log: 0x%llx", (unsigned long long)*device_id);
     if (*device_id == 0) return rc != 0 ? rc : -2;
     return 0; /* 0x803B0006 with a DeviceId logged: added (see vpad_ps4.h) */
 }
 
+/* InsertData runs every 16 ms: logged only for the first few and when its answer changes. */
 static int c_insert(int32_t handle, const vpad_pad_data_t *d) {
-    return V.insert ? V.insert(handle, d) : -1;
+    static unsigned n;
+    static int last = 1;
+    int rc, quiet;
+    if (!V.insert) return -1;
+    quiet = n >= 3;
+    step_in("scePadVirtualDeviceInsertData", quiet);
+    rc = V.insert(handle, d);
+    (void)step_out(rc, quiet && rc == last);
+    n++;
+    last = rc;
+    return rc;
 }
 
 static int c_remove(int32_t handle) {
-    return V.remove ? V.remove(handle) : -1;
+    if (!V.remove) return -1;
+    step_in("scePadVirtualDeviceDeleteDevice", 0);
+    return step_out(V.remove(handle), 0);
 }
 
 static int c_setting(int32_t handle, uint8_t buf[VPAD_SETTING_SIZE]) {
-    return V.setting ? V.setting(handle, buf) : -1;
+    if (!V.setting) return -1;
+    step_in("scePadVirtualDeviceGetRemoteSetting", 1);
+    return step_out(V.setting(handle, buf), 1);
 }
 
 static int c_bind(uint64_t device_id, int32_t uid) {
-    int rc;
     if (!V.bind) return -1;
-    rc = V.bind(device_id, uid);
-    fprintf(stderr, "[vpad] sceMbusBindDeviceWithUserId(0x%llx, 0x%08x): 0x%08x\n", (unsigned long long)device_id,
-            (unsigned)uid, (unsigned)rc);
-    return rc;
+    step_in("sceMbusBindDeviceWithUserId", 0);
+    vpad_log("(0x%llx, 0x%08x)", (unsigned long long)device_id, (unsigned)uid);
+    return step_out(V.bind(device_id, uid), 0);
 }
 
 static int c_foreground(int32_t *uid) {

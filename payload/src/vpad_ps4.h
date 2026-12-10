@@ -11,8 +11,9 @@
  *   - libSceMbus is loaded before libScePad is used (libScePad needs it; a payload that skips it
  *     can die on the first call);
  *   - the process's authid is raised to 0x3800000000010003 with all Sce capabilities (the
- *     virtual-device calls are refused otherwise), then scePadInit, then
- *     scePadSetProcessPrivilege(1) (the other order answers 0x80920005);
+ *     virtual-device calls are refused otherwise), then sceUserServiceInitialize, then scePadInit,
+ *     then scePadSetProcessPrivilege(1) (the other order answers 0x80920005). Without
+ *     sceUserServiceInitialize, scePadInit never returned on a 9.00 PS4 (vpad_set_init_variant);
  *   - AddDevice({size 32, userId, 6 x 0}, type) answers 0x803B0006 even when the pad was added;
  *     the pad's handle is the low 32 bits of the DeviceId the console logs on the kernel log:
  *     "SCE_MBUS_EVENT_DEVICE_ADDED [DeviceId:0x7030d][type:..][subType:..]";
@@ -60,6 +61,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #define VPAD_FIRST_SLOT 2
 #define VPAD_LAST_SLOT 4
@@ -172,5 +174,24 @@ int vpad_parse_device_added(const char *line, uint64_t *id);
 int vpad_rpc(uint16_t method, const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 /* The helper stopping: every pad removed, the authid put back. */
 void vpad_console_stop(void);
+
+/* Where the [vpad] lines go: this FILE when set, else stderr (dup2 onto stderr does not reach a
+ * file on the PS4's libc, so a test sets this to its own log). Every line is flushed. */
+extern FILE *vpad_log_fp;
+extern int vpad_log_echo; /* nonzero: each line also goes to stdout (a test's loader connection) */
+void vpad_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+/* The order of the one-time set-up before the first pad (console build). The 9.00 test saw
+ * scePadInit never return with the old order ('0'), in a process of its own from the ELF loader.
+ *   '0' raise the authid, scePadInit, SetProcessPrivilege            (the old order)
+ *   'A' raise, sceUserServiceInitialize, scePadInit, SetProcessPrivilege   (default)
+ *   'B' scePadInit with the process's own authid, then raise, SetProcessPrivilege
+ *   'C' sceUserServiceInitialize, scePadInit with the own authid, raise, SetProcessPrivilege */
+#define VPAD_INIT_DEFAULT 'A'
+void vpad_set_init_variant(char v); /* an unknown letter keeps the default */
+char vpad_init_variant(void);
+
+/* The console call running now (NULL: none) and since when (c_now ms), for a test's watchdog. */
+const char *vpad_current_step(long long *since_ms);
 
 #endif
