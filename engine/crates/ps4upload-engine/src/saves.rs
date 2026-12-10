@@ -742,12 +742,48 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     .into_response()
 }
 
+/// A restore from `folder`, a copy made only for it (a friend's save, a USB drive's, another
+/// PS4's), did not go through: the copy goes, so that no folder that was never used stays among
+/// the save backups looking like one. Unless an upload that has not ended reads from it.
+pub(crate) fn drop_unused_copy(transfers: &crate::transfers::Transfers, folder: &Path) {
+    use crate::transfers::State as T;
+    let queued = transfers.list().iter().any(|t| {
+        !matches!(t.state, T::Done | T::Failed | T::Cancelled)
+            && Path::new(&t.src).starts_with(folder)
+    });
+    if !queued {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+/// A new folder `<title_dir>/<name>` (then `<name>-2`, ...), made here so that it is this
+/// caller's alone: two made in the same second never share one.
+pub(crate) fn claim_folder(title_dir: &Path, name: &str) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(title_dir)?;
+    let mut folder = title_dir.join(name);
+    for k in 2..1000 {
+        match std::fs::create_dir(&folder) {
+            Ok(()) => return Ok(folder),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                folder = title_dir.join(format!("{name}-{k}"));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("too many folders of that name"))
+}
+
 /// "20261208-093000" in UTC from the system clock (no date crate needed).
 pub(crate) fn chrono_like_stamp() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    stamp_at(secs)
+}
+
+/// [`chrono_like_stamp`] for a given time (Unix seconds).
+pub(crate) fn stamp_at(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
