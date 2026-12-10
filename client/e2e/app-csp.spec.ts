@@ -27,6 +27,25 @@ test("the app starts under the apps' policy and nothing it does is refused", asy
   await openScreen(page, "/volumes", "Volumes");
   expect(refused).toEqual([]);
   expect(errors).toEqual([]);
+  // Room voice is decoded by WebAssembly, and a picked user picture shows from a blob: address.
+  const can = await page.evaluate(async () => {
+    const wasm = await WebAssembly.instantiate(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0])).then(
+      () => true,
+      () => false,
+    );
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"></svg>`;
+    const picture = await new Promise<boolean>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    });
+    return { wasm, picture };
+  });
+  expect(can).toEqual({ wasm: true, picture: true });
+  expect(refused).toEqual([]);
+  // Nothing wider: text is never run as code.
+  expect(CSP).not.toContain("'unsafe-eval'");
   // And the policy really applies: an inline script is refused.
   await page.evaluate(() => {
     const s = document.createElement("script");
