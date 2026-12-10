@@ -13,6 +13,7 @@
     "build:vite": "vite build",
     "build:join": "vite build -c vite.join.config.ts",
     "build:pad": "vite build -c vite.pad.config.ts",
+    "build:rooms": "vite build -c vite.rooms.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "tauri": "tauri",
