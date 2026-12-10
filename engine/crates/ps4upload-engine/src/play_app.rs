@@ -1989,6 +1989,31 @@ mod couch {
         }
     }
 
+    /// Ends the couch session `session` on `console` when its room is closed, unless a page of
+    /// the host's watches it (it keeps running there).
+    pub(super) fn release(console: &str, session: u64) {
+        if let Some(s) = state()
+            .and_then(|st| st.rp.get(console))
+            .filter(|s| s.id == session)
+        {
+            release_session(&s);
+        }
+    }
+
+    pub(super) fn release_session(s: &crate::rp::Session) {
+        if s.shared.viewer_count() > 0 {
+            return;
+        }
+        crate::log_at!(
+            Info,
+            "together",
+            "play app: the room on {} was closed: its Remote Play (session {}) ends",
+            s.addr,
+            s.id
+        );
+        s.stop();
+    }
+
     /// The couch sessions whose room is still open are kept alive; the others are forgotten (a
     /// session with no page ends by itself after its keep-alive).
     pub(super) fn keep() {
@@ -2302,7 +2327,7 @@ pub(crate) async fn act(kind: &str, b: &Value, console: &str) -> Result<Value, S
             let was_open = crate::join::close_party(console);
             // Remote Play the room's start began ends with the room, unless someone watches it.
             if let Some(session) = with_hub(|h| h.couch.remove(&host_key(console))) {
-                couch::stop(console, session);
+                couch::release(console, session);
             }
             Ok(json!({"was_open": was_open, "left": friends}))
         }

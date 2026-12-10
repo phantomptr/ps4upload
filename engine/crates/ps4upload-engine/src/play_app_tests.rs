@@ -1239,3 +1239,36 @@ async fn closing_the_room_lets_go_of_its_remote_play() {
     // no friends in: closing needs no confirmation
     assert!(act("close", &json!({}), a).await.is_ok());
 }
+
+/// The Remote Play session the room's `host` started ends with the room, but one the host watches
+/// in PS4Upload keeps running (#1169).
+#[test]
+fn a_watched_stream_outlives_its_room() {
+    use ps4upload_rp::StreamConfig;
+    let shared = std::sync::Arc::new(crate::rp_ws::Shared::new());
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let s = crate::rp::Session::new(
+        1,
+        "192.0.2.73",
+        StreamConfig::preset(720, 30),
+        shared.clone(),
+        tx,
+        None,
+    );
+    let _page = shared.add_viewer();
+    couch::release_session(&s);
+    assert!(!shared.stop_requested(), "a page watches it");
+
+    let shared = std::sync::Arc::new(crate::rp_ws::Shared::new());
+    let (tx, _rx) = std::sync::mpsc::channel();
+    let s = crate::rp::Session::new(
+        2,
+        "192.0.2.73",
+        StreamConfig::preset(720, 30),
+        shared.clone(),
+        tx,
+        None,
+    );
+    couch::release_session(&s);
+    assert!(shared.stop_requested(), "nobody watches: it ends with the room");
+}
