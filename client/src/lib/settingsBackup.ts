@@ -29,10 +29,11 @@ const FORMAT_1_KEYS: readonly string[] = [
 export const BACKUP_KEYS: readonly string[] = [
   ...FORMAT_1_KEYS,
   // Remote Play: the controller (dead zone, button map, mouse, on-screen controller), the keyboard's
-  // keys, the picture tools, the microphone and sound level, instant replay.
+  // keys, the picture tools, the quality, the microphone and sound level, instant replay.
   "ps4upload.rp.controller.v1",
   "ps4upload.rp.keymap.v1",
   "ps4upload.rp.picture.v1",
+  "ps4upload.rp.quality.v1",
   "ps4upload.rp.mic.v1",
   "ps4upload.rp.volume.v1",
   "ps4upload.rp.replay.v1",

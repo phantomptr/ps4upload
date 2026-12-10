@@ -228,15 +228,21 @@ function AddTask({
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [once, setOnce] = useState("");
   const [label, setLabel] = useState("");
-  // When the form opened: a run once must be after it (the engine never runs one due before the
-  // task was added).
-  const [openedAt] = useState(() => Date.now());
+  // A run once must be after now (the engine never runs one due before the task was added). "Now"
+  // is when the form opened, then when Add was last pressed: a form left open while the picked
+  // time passed must not add a task that would never run.
+  const [checkedAt, setCheckedAt] = useState(() => Date.now());
   const onceAt = localInputToMs(once);
-  const problem = formProblem({ action, addr, repeat, time, weekdays, onceAt, label }, openedAt);
+  const fields = { action, addr, repeat, time, weekdays, onceAt, label };
+  const problem = formProblem(fields, checkedAt);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (problem) return;
+    const now = clockNow();
+    if (formProblem(fields, now)) {
+      setCheckedAt(now);
+      return;
+    }
     onAdd({
       action,
       addr: action === "reminder" ? undefined : addr,
@@ -332,3 +338,7 @@ function AddTask({
     </form>
   );
 }
+
+/** The time now, read when a button is pressed (never while drawing). */
+const clockNow = (): number => Date.now();
+

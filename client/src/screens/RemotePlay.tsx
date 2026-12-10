@@ -53,6 +53,8 @@ const FPS_UNIT = "fps";
 const PS_GLYPH = "PS";
 /** Whether sessions start with the microphone set up (voice chat). */
 const RP_MIC_KEY = "ps4upload.rp.mic.v1";
+/** The picture quality the next session starts with (a QUALITIES id). */
+const RP_QUALITY_KEY = "ps4upload.rp.quality.v1";
 /** Play's sound level, 0 to 1, kept between sessions. */
 const RP_VOLUME_KEY = "ps4upload.rp.volume.v1";
 
@@ -262,7 +264,15 @@ function RemotePlayView({ addr }: { addr: string }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<"" | "pair" | "wake" | "start" | "stop" | "forget">("");
   const [pin, setPin] = useState("");
-  const [quality, setQuality] = useState("720_30");
+  // Kept between sessions and app starts, like the microphone and the sound level.
+  const [quality, setQualityState] = useState(() => {
+    const saved = safeGetItem(RP_QUALITY_KEY);
+    return QUALITIES.some((x) => x.id === saved) ? saved! : QUALITIES[0].id;
+  });
+  const setQuality = (id: string) => {
+    setQualityState(id);
+    safeSetItem(RP_QUALITY_KEY, id);
+  };
   // Voice chat: the session is set up for the microphone only when this is on.
   const [micWanted, setMicWantedState] = useState(() => safeGetItem(RP_MIC_KEY) === "1");
   const setMicWanted = (on: boolean) => {

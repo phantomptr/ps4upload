@@ -155,6 +155,11 @@ test("Settings sets the quality and the microphone the session starts with", asy
   await expect(drawer).toBeHidden();
   await page.getByTestId("rp-start").click();
   await expect.poll(() => starts.map((s) => [s.mic, s.height, s.fps])).toEqual([[true, 1080, 60]]);
+  // The quality is kept for the next time the app opens, like the microphone.
+  await page.reload();
+  await page.getByTestId("rp-settings-open").click();
+  await drawer.getByTestId("rp-settings-tab-picture").click();
+  await expect(drawer.getByTestId("rp-quality")).toHaveValue("1080_60");
   expect(errors).toEqual([]);
 });
 
