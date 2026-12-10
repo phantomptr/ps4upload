@@ -29,6 +29,9 @@
  * until then. */
 #define ASK_TTL_MS (10u * 60u * 1000u)
 
+/* Sessions the server has at most (ava1_glue.c asks for as many). */
+#define MESH_IN_USE 16
+
 typedef struct {
     int used;
     uint8_t key[32];
@@ -84,6 +87,8 @@ static struct {
     char dir[256];
     int persist;
     mesh_hooks_t h;
+    uint8_t in_use[MESH_IN_USE][32]; /* devices connected as of the last device let in (new_dev) */
+    int n_in_use;
     char helper[32];
     device_t dev[MESH_MAX_DEVICES];
     mlock_t locks[MESH_LOCKS_MAX];
@@ -732,7 +737,16 @@ static device_t *find_dev(const uint8_t key[32]) {
     return NULL;
 }
 
-/* A new record; when the list is full, the device unseen longest that is not blocked makes room. */
+/* Under g_mu: connected when the caller last asked the server (note_in_use). */
+static int in_use(const uint8_t key[32]) {
+    int i;
+    for (i = 0; i < M.n_in_use; i++)
+        if (memcmp(M.in_use[i], key, 32) == 0) return 1;
+    return 0;
+}
+
+/* A new record; when the list is full, the device unseen longest that is not blocked, and not
+ * connected right now (making room ends its sessions), makes room. */
 static device_t *new_dev(const uint8_t key[32], uint8_t evicted[32], int *did_evict) {
     int i, pick = -1;
     *did_evict = 0;
@@ -743,7 +757,8 @@ static device_t *new_dev(const uint8_t key[32], uint8_t evicted[32], int *did_ev
         }
     if (pick < 0) {
         for (i = 0; i < MESH_MAX_DEVICES; i++)
-            if (!M.dev[i].blocked && (pick < 0 || M.dev[i].last < M.dev[pick].last)) pick = i;
+            if (!M.dev[i].blocked && !in_use(M.dev[i].key) && (pick < 0 || M.dev[i].last < M.dev[pick].last))
+                pick = i;
         if (pick < 0) return NULL;
         memcpy(evicted, M.dev[pick].key, 32);
         *did_evict = 1;
@@ -888,7 +903,9 @@ int mesh_start(const char *dir, const mesh_hooks_t *hooks, const char *helper_ve
 }
 
 int mesh_admit(const uint8_t key[32], const char *name, uint32_t ip) {
+    mesh_online_t on[MESH_IN_USE];
     uint8_t ev[32];
+    int non, i;
     char asked[NAME_MAX_];
     int evicted = 0, verdict, must_ask, tell = 0;
     const char *via = "network";
@@ -896,7 +913,11 @@ int mesh_admit(const uint8_t key[32], const char *name, uint32_t ip) {
     device_t *d;
     ask_t *a;
     asked[0] = 0;
+    /* Before g_mu: the server has a lock of its own. */
+    non = M.h.online ? M.h.online(on, MESH_IN_USE) : 0;
     pthread_mutex_lock(&g_mu);
+    M.n_in_use = 0;
+    for (i = 0; i < non && i < MESH_IN_USE; i++) memcpy(M.in_use[M.n_in_use++], on[i].key, 32);
     expire_asks();
     d = find_dev(key);
     a = find_ask(key);

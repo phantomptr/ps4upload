@@ -241,10 +241,9 @@ pub(crate) fn remember_verified(path: &Path, sha256: &str) {
     verified.drain(..over);
 }
 
-/// Ok when `path` is a download that passed and still has the same bytes: what an install may
-/// start. Reads the whole file, so not on an async worker.
-pub(crate) fn check_verified(path: &Path) -> Result<(), String> {
-    let want = VERIFIED
+/// The SHA-256 the download at `path` matched; an error when it was not checked in this run.
+pub(crate) fn verified_sha256(path: &Path) -> Result<String, String> {
+    VERIFIED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
@@ -256,7 +255,13 @@ pub(crate) fn check_verified(path: &Path) -> Result<(), String> {
                 "update_not_downloaded",
                 serde_json::json!({ "path": path.display().to_string() }),
             )
-        })?;
+        })
+}
+
+/// Ok when `path` is a download that passed and still has the same bytes: what an install may
+/// start. Reads the whole file, so not on an async worker.
+pub(crate) fn check_verified(path: &Path) -> Result<(), String> {
+    let want = verified_sha256(path)?;
     let got = crate::update_fetch::sha256_file(path).map_err(|e| {
         coded(
             "update_disk",
