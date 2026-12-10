@@ -14,6 +14,6 @@ export interface NotificationExtras {
 
 /** Shows `title` (and its body) as a toast; the id is for callers that keep one. */
 export function pushNotification(level: NotificationLevel, title: string, extras?: NotificationExtras): string {
-  pushNotice(level, extras?.body ? `${title} ${extras.body}` : title);
+  pushNotice(level === "warning" ? "warn" : level === "error" ? "critical" : level, extras?.body ? `${title} ${extras.body}` : title);
   return "";
 }
