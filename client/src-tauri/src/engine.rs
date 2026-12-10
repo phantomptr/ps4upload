@@ -6,6 +6,7 @@
 //! developer runs from `make engine`, say.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use tokio::process::{Child, Command};
@@ -27,6 +28,9 @@ const ENGINE_FILE: &str = "ps4upload-engine";
 
 /// The engine this app started, if any.
 static CHILD: Mutex<Option<Child>> = Mutex::const_new(None);
+
+/// The bundled helper the first start was given, kept for a restart.
+static HELPER_ELF: OnceLock<Option<PathBuf>> = OnceLock::new();
 
 /// Where the engine binary is, first found wins:
 /// 1. `PS4UPLOAD_ENGINE_BIN` (a developer's own build anywhere);
@@ -67,6 +71,7 @@ pub fn find_engine_binary() -> Option<PathBuf> {
 /// passed as `PS4UPLOAD_HELPER_ELF` for "Send helper". None (a dev build without it) leaves the
 /// engine to its own lookup.
 pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
+    let _ = HELPER_ELF.set(helper_elf.clone());
     let mut guard = CHILD.lock().await;
     if probe().await {
         if guard.is_none() {
@@ -144,4 +149,18 @@ pub async fn stop() {
         let _ = child.kill().await;
         let _ = child.wait().await;
     }
+}
+
+/// Stop the engine this app started (if any) and start it again, waiting until it answers. An
+/// engine this app did not start is never stopped: when one answers, it is used as it is.
+pub async fn restart() -> Result<(), String> {
+    stop().await;
+    start(HELPER_ELF.get().cloned().flatten()).await
+}
+
+/// The page's Restart engine button (shown while the engine does not answer).
+#[tauri::command]
+pub async fn engine_restart() -> Result<(), String> {
+    eprintln!("[engine] restart asked from the page");
+    restart().await
 }
