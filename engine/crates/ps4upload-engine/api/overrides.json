@@ -316,7 +316,9 @@
   "GET /api/ops": { "summary": "Long requests run in the background (Prefer: respond-async), newest first" },
   "GET /api/ops/{id}": { "summary": "How a long request stands, and its answer once done" },
   "POST /api/ops/{id}/cancel": { "summary": "Stop waiting for a long request" },
-  "GET /api/jobs": { "summary": "Everything that runs for a while: transfers, scans, long requests, the helper's jobs; since_seq for what changed" }
+  "GET /api/jobs": { "summary": "Everything that runs for a while: transfers, scans, long requests, the helper's jobs; since_seq for what changed" },
+  "GET /api/ps4/install/reach": { "summary": "Whether the PS4 can reach this computer's package server (checked from both sides)" },
+  "GET /api/ps4/install/history": { "summary": "A PS4's installs step by step (resolve, deliver, install, verify), running ones first, then the ones kept" }
  },
  "schemas": {},
  "tags": {

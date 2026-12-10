@@ -977,6 +977,10 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
     };
     ps4upload_core::clog!(Info, "install", "install {path}");
     let addr = need_addr(b.addr.clone()).unwrap_or_default();
+    // Its steps and end are kept (install_runs.rs): the package is already on the PS4.
+    let run = crate::install_runs::RunHandle::begin(&st, &addr, "console", &path);
+    run.skip("deliver", "the package is already on the PS4");
+    run.phase("install");
     match text_call_value(
         &st,
         b.addr,
@@ -985,21 +989,15 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
     )
     .await
     {
-        Ok(v) => {
+        Ok(mut v) => {
             crate::messages::install_started(&addr, &v);
-            crate::events::install("start", &addr, true, &format!("install {path}"), v.clone());
+            crate::install_runs::started(&st, &run, &v);
+            if let Some(o) = v.as_object_mut() {
+                o.insert("install_id".into(), json!(run.id()));
+            }
             Json(v).into_response()
         }
-        Err(r) => {
-            crate::events::install(
-                "start",
-                &addr,
-                false,
-                &format!("install {path} refused ({})", r.status()),
-                json!({ "path": path }),
-            );
-            *r
-        }
+        Err(r) => run.fail_from(*r).await,
     }
 }
 

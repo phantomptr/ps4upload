@@ -36,6 +36,7 @@ pub mod ftp_fetch;
 pub mod games;
 pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
+pub mod install_runs;
 pub mod jobs;
 pub mod library;
 pub mod link;
@@ -655,6 +656,22 @@ pub fn router(state: AppState) -> Router {
             get({
                 let st = later_state.clone();
                 move |q| jobs::list(State(st), q)
+            }),
+        );
+    // Installs step by step: the reach check and each PS4's history (install_runs.rs).
+    let api = api
+        .route(
+            "/api/ps4/install/reach",
+            get({
+                let st = later_state.clone();
+                move |q| install_runs::reach_route(State(st), q)
+            }),
+        )
+        .route(
+            "/api/ps4/install/history",
+            get({
+                let st = later_state.clone();
+                move |q| install_runs::history_route(State(st), q)
             }),
         );
     // Every change through the API goes in the audit log, whoever asked (audit.rs).

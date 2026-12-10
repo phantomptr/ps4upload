@@ -515,10 +515,12 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 |---|---|
 | `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
-| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length` |
 
-| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url"}`; follow it with `install/status` |
+| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
+| `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
+| `GET /api/ps4/install/history?addr=&limit=50` | `{"addr","runs":[{"id","addr","source","src","state","phase","phases":[{"name","state","started_at_ms","ended_at_ms"?,"message"?}],"content_id","title_id","kind","size","patch","task","url"?,"reach"?,"verified"?,"reason"?,"error"?,"ps4_code"?,"started_at_ms","finished_at_ms"?}]}`: this PS4's installs, running ones first, then the ended ones kept, newest first |
 | `POST /api/ps4/uninstall` `{"addr","title_id","what"?: "game"\|"patch"}` | `{"ok":true,"title_id"}`; not installed: 404 `not_found` |
 | `POST /api/ps4/install/cancel` `{"addr","task"}` | `{"ok":true,"task","unregistered":bool}`: stops an install the PS4 accepted and takes it off its download list (`unregistered` false: stopped but maybe still listed). The helper knows only the installs it started since it last started: 404 `not_found`; a PS4 without the call: 501 `unsupported`; the PS4 says no: 409 `refused`. The calls (`sceBgftServiceDownloadStopTask`, then `sceBgftServiceIntDownloadUnregisterTask`, each taking the 32-bit task id) are as the OpenOrbis toolchain's `include/orbis/Bgft.h` declares them and PS4 package installers call them. Not tried on a PS4 yet |
 
@@ -543,6 +545,29 @@ the network from a second listener (port **19124**, started on the first stream 
 itself stays on loopback). It answers only `/pkg-host/<random token>/<name>.pkg` for files
 registered this way, with Range; the PS4's installer downloads from it. Checked on a PS4 Pro
 (9.00): a 4.97 GB game from a network share installed in 81 s.
+
+**Installs step by step.** Every install the engine starts (`install`, `install/stream`, from a
+link too) goes through four steps, each sent as an `install` event on `GET /api/events`:
+
+1. `resolve`: what the package is (its header: title, type, size).
+2. `deliver`: the PS4 can get it. For a stream install the engine starts its package server,
+   connects to it at the address it will give the PS4, then asks the helper to connect to it from
+   the PS4 (the reach check). When the PS4 cannot, the install stops here with 502
+   `console_cannot_reach` and the reason (a firewall on this computer, usually), before the PS4's
+   installer is given a link it would wait on. A helper that cannot do the check never stops an
+   install (`console` is `not_checked`). `skipped` for a package already on the PS4 or a link.
+3. `install`: the PS4's installer has it, until all of it is in.
+4. `verify`: its folder is there afterwards (`/user/app/<title>`, `/user/patch/<title>` for an
+   update, `/user/addcont/<title>` for an add-on). When it is not, the run fails with
+   `not_verified`.
+
+A run ends `done` or `failed` (`reason`: the route's token, `install_failed` with `ps4_code`,
+`install_lost`, `not_verified`). Ended runs are kept per PS4 in
+`<data>/install-history/<console>.jsonl` (1 MB at most, newest kept). A stream install the PS4 has
+not asked for after a minute gets a `notification` event (`install_not_fetched`). The answers of
+`install` and `install/stream` are the same as before, with `install_id` added. The links the PS4
+is given are short enough as they are, so there is no short link. The reach check from the PS4 is
+new in the helper: not tried on a PS4 yet.
 
 `POST /api/ps4/install` takes a package already on the PS4 (upload it first). The PS4's own installer copies and
 installs it; the helper only starts the task and reads its progress. Checked on a PS4 Pro (9.00):

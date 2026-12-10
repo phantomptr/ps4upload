@@ -1,0 +1,126 @@
+//! Installs step by step: the reach check, the steps of an install and each PS4's history.
+
+use super::*;
+
+async fn history_until(
+    a: SocketAddr,
+    id: &str,
+    ok: impl Fn(&serde_json::Value) -> bool,
+) -> serde_json::Value {
+    let mut last = serde_json::Value::Null;
+    for _ in 0..400 {
+        let (code, v) = req(a, "GET", "/api/ps4/install/history?addr=localhost", b"").await;
+        assert_eq!(code, 200, "{v}");
+        if let Some(r) = v["runs"].as_array().unwrap().iter().find(|r| r["id"] == id) {
+            if ok(r) {
+                return r.clone();
+            }
+            last = r.clone();
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("install {id} never got there; last seen: {last}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_on_the_ps4_goes_through_its_steps_and_is_kept() {
+    let node = TestNode::start().await;
+    // The stand-in's installer says CUSA00001 (a game): its folder is there afterwards.
+    node.put("/user/app/CUSA00001/eboot.bin", b"x".to_vec());
+    let dir = TempDir::new("install-history");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install",
+        &body(json!({"addr": "localhost", "path": "/data/pkg/game.pkg"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    // The answer is as before, with the run's id beside it.
+    assert_eq!(v["title_id"], "CUSA00001");
+    let id = v["install_id"].as_str().unwrap().to_string();
+    let r = history_until(a, &id, |r| r["state"] != "running").await;
+    assert_eq!(r["state"], "done", "{r}");
+    assert_eq!(r["source"], "console");
+    assert_eq!(r["verified"], "/user/app/CUSA00001");
+    let steps: Vec<(&str, &str)> = r["phases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| (p["name"].as_str().unwrap(), p["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            ("resolve", "done"),
+            ("deliver", "skipped"),
+            ("install", "done"),
+            ("verify", "done")
+        ]
+    );
+    // Kept on this computer, per PS4.
+    let kept = crate::install_runs::read_history(&dir.0, "localhost", 10);
+    assert_eq!(kept[0].id, id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_whose_folder_is_missing_is_not_verified() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install",
+        &body(json!({"addr": "localhost", "path": "/data/pkg/game.pkg"})),
+    )
+    .await;
+    let id = v["install_id"].as_str().unwrap().to_string();
+    let r = history_until(a, &id, |r| r["state"] != "running").await;
+    assert_eq!(
+        (
+            r["state"].as_str(),
+            r["reason"].as_str(),
+            r["phase"].as_str()
+        ),
+        (Some("failed"), Some("not_verified"), Some("verify")),
+        "{r}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_install_is_kept_with_its_reason() {
+    let a = start(state(None)).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install",
+        &body(json!({"addr": "localhost", "path": "/data/pkg/game.pkg"})),
+    )
+    .await;
+    assert_eq!(code, 503, "{v}");
+    let (_, h) = req(a, "GET", "/api/ps4/install/history?addr=localhost", b"").await;
+    assert!(
+        h["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["state"] == "failed" && r["phase"] == "install"),
+        "{h}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_reach_check_connects_from_both_sides() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/install/reach?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["engine_ok"], true, "{v}");
+    assert_eq!(v["console"], "ok", "{v}");
+    assert_eq!(v["ok"], true, "{v}");
+    let (code, v) = req(a, "GET", "/api/ps4/install/reach", b"").await;
+    assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
+}

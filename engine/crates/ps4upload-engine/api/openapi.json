@@ -1732,6 +1732,40 @@
         },
         "type": "object"
       },
+      "Phase": {
+        "properties": {
+          "ended_at_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "started_at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "description": "`running`, `done`, `failed` or `skipped`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "started_at_ms"
+        ],
+        "type": "object"
+      },
       "PowerBody": {
         "properties": {
           "addr": {
@@ -1857,6 +1891,47 @@
         },
         "required": [
           "start"
+        ],
+        "type": "object"
+      },
+      "Reach": {
+        "description": "What the reach check found.",
+        "properties": {
+          "console": {
+            "description": "`ok`, `failed` or `not_checked` (the helper has no `net.reach`, or did not answer).",
+            "type": "string"
+          },
+          "console_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "engine_ok": {
+            "description": "The engine reached its own package server there.",
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "description": "The address and port the PS4 is given.",
+            "type": "string"
+          },
+          "port": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "port",
+          "engine_ok",
+          "console"
         ],
         "type": "object"
       },
@@ -2124,6 +2199,131 @@
           "path",
           "name",
           "kind"
+        ],
+        "type": "object"
+      },
+      "Run": {
+        "description": "One install, as the history keeps it.",
+        "properties": {
+          "addr": {
+            "type": "string"
+          },
+          "content_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at_ms": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "`PS4GD` (game), `PS4AC` / `PS4AL` (add-on), `PS4DP` (patch).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patch": {
+            "type": "boolean"
+          },
+          "phase": {
+            "description": "The step it is at, or ended at.",
+            "type": "string"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/Phase"
+            },
+            "type": "array"
+          },
+          "ps4_code": {
+            "description": "The PS4's own code, when it refused or failed (`0x80990088`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reach": {},
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "`console` (a package already on the PS4), `stream` (this computer), `remote` (a saved\nnetwork source) or `link` (an http(s) link the PS4 downloads itself).",
+            "type": "string"
+          },
+          "src": {
+            "type": "string"
+          },
+          "started_at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "description": "`running`, `done` or `failed`.",
+            "type": "string"
+          },
+          "task": {
+            "description": "The PS4 installer's task number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The link the PS4 was given (stream and link installs).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "description": "The folder the verify step found the content in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "addr",
+          "source",
+          "src",
+          "state",
+          "phase",
+          "phases",
+          "patch",
+          "started_at_ms"
         ],
         "type": "object"
       },
@@ -9868,6 +10068,89 @@
         }
       }
     },
+    "/api/ps4/install/history": {
+      "get": {
+        "description": "`GET /api/ps4/install/history?addr=&limit=` — this PS4's installs, newest first: the\nrunning ones, then the ended ones kept on this computer.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "History: at most this many (default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "addr": {
+                      "type": "string"
+                    },
+                    "runs": {
+                      "items": {
+                        "$ref": "#/components/schemas/Run"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A PS4's installs step by step (resolve, deliver, install, verify), running ones first, then the ones kept",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/install/preflight": {
       "post": {
         "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
@@ -10046,6 +10329,86 @@
             "required": false
           },
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/install/reach": {
+      "get": {
+        "description": "`GET /api/ps4/install/reach?addr=` — can this PS4 reach the package server?\n`{\"ok\", \"host\", \"port\", \"engine_ok\", \"console\": \"ok\"|\"failed\"|\"not_checked\", \"error\"?}`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "History: at most this many (default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reach"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the PS4 can reach this computer's package server (checked from both sides)",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "struct"
         }
       }
     },
@@ -12440,7 +12803,10 @@
                 "schema": {
                   "properties": {
                     "addr": {},
-                    "captured_at_ms": {},
+                    "captured_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "engine_at_ms": {
                       "minimum": 0,
                       "type": "integer"
@@ -12449,14 +12815,23 @@
                       "type": "string"
                     },
                     "frame_age_ms": {},
-                    "frame_at_ms": {},
+                    "frame_at_ms": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "frame_id": {
                       "type": "string"
                     },
-                    "height": {},
+                    "height": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "image_base64": {},
                     "session": {},
-                    "width": {}
+                    "width": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
                   },
                   "type": "object"
                 }
