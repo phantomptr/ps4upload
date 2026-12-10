@@ -19,6 +19,7 @@ pub mod keys;
 pub mod kind;
 pub mod license;
 pub mod pfs_source;
+pub mod ps4_app_pkg;
 pub mod ps4_merge;
 pub mod ps4_pkg;
 pub mod ps4_pkg_write;
