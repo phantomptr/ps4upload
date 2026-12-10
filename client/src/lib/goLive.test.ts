@@ -102,7 +102,7 @@ describe("Go live's numbers", () => {
   });
 
   it("gives OBS the engine's live.ts, and names the sites", () => {
-    expect(liveFeedUrl("http://127.0.0.1:19123/")).toBe("http://127.0.0.1:19123/api/ps4/rp/live.ts");
+    expect(liveFeedUrl("http://127.0.0.1:19310/")).toBe("http://127.0.0.1:19310/api/ps4/rp/live.ts");
     expect(presetLabel("twitch", "Custom")).toBe("Twitch");
     expect(presetLabel("custom", "Eigener Server")).toBe("Eigener Server");
   });

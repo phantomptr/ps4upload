@@ -373,7 +373,7 @@ fn the_file_describes_the_engines_routes_and_how_they_name_a_ps4() {
             .is_some()
     );
     assert_eq!(parsed["info"]["version"], spec::VERSION_PLACEHOLDER);
-    assert_eq!(parsed["servers"][0]["url"], "http://127.0.0.1:19123");
+    assert_eq!(parsed["servers"][0]["url"], "http://127.0.0.1:19310");
     let error = &parsed["components"]["schemas"]["Error"];
     assert!(error["properties"].get("reason").is_some());
 }

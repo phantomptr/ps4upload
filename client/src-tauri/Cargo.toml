@@ -30,41 +30,43 @@ tauri-plugin-notification = "2.8.1"
 # ps4upload:// links (open_links.rs), on computers and phones. Rust only: the page reads the
 # links through our own commands, so there is no npm side to keep in step.
 tauri-plugin-deep-link = "2"
-# The replies and progress events of our own commands (picked_files.rs).
+# The replies and progress events of our own commands (picked_files.rs, updates.rs).
 serde = { version = "1", features = ["derive"] }
-# tauri::generate_context! writes the plugins' config (plugins.updater) as serde_json values.
+# The release manifest and update records, and tauri::generate_context!, which writes the plugins'
+# config as serde_json values.
 serde_json = "1"
+# Updates (updates.rs, update_fetch.rs): the release manifest and a resumable download over HTTPS,
+# its SHA-256, and on Windows the portable copy's zip.
+reqwest = { version = "0.12", features = ["rustls-tls", "stream"], default-features = false }
+futures-util = "0.3"
+sha2 = "0.11"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+# An update installs only when signed with our key (update_signature.rs): the signature is a
+# minisign one in base64.
+minisign-verify = "0.3"
+base64 = "0.23"
 # The engine sidecar: spawn, readiness probe over a plain TCP GET (no HTTP client crate), stop.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "time", "macros", "io-util", "net", "sync"] }
 
 # Phones (Android, iOS): the engine is linked in as a library and serves from a task of the app
 # (engine_mobile.rs); a computer starts it as a sidecar program instead, so this is phone-only.
 # `cfg(mobile)` is not a cfg Cargo knows, so the target systems are named.
-# Linux: whether the tray's AppIndicator library is there before the tray code loads it (tray.rs).
 # macOS: Cmd+H with closing to the menu bar on hides to the menu bar too (tray.rs: the
 # app-hidden notification's block). Already in the tree through wry and objc2's AppKit crates.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
 
-[target.'cfg(target_os = "linux")'.dependencies]
+# Waiting for the old version of the app to end (self_install.rs); Linux also: is the tray's
+# AppIndicator library there before the tray code loads it (tray.rs).
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 ps4upload-engine = { path = "../../engine/crates/ps4upload-engine" }
 ps4upload-core = { path = "../../engine/crates/ps4upload-core" }
 
-[target.'cfg(target_os = "android")'.dependencies]
-sha2 = "0.11"
-ureq = { version = "3.5", features = ["rustls"] }
-
-# In-app updates on a computer (updater.rs): checks
-# https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json and installs only a
-# file signed with the key whose public half is plugins.updater.pubkey in tauri.conf.json. Same
-# major.minor as @tauri-apps/plugin-updater in package.json. Phones update through their stores
-# and sideloading apps, so this is desktop-only.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri-plugin-updater = "2.14.1"
 # One app at a time: a second launch focuses the first and hands it its .pkg file or
 # ps4upload:// link (`deep-link`: on Windows and Linux a link arrives as a second launch).
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }

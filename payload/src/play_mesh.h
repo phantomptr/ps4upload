@@ -1,5 +1,6 @@
 /* The engines connected to this helper, for PS4Upload Play's app API (app_api.h), after
- * PS5Upload's mesh hello and play grants, cut down to what the app reads. Engines send them over
+ * PS5Upload's mesh hello and play grants, cut down to what the app reads (the list of devices is
+ * mesh.h's: mesh.hello goes to both, and mesh.h answers it). Engines send them over
  * AVA1 (MgmtText: a JSON body in, a JSON answer out), kept in memory only: a helper restart forgets
  * them and the engine sends them again on its next session.
  *

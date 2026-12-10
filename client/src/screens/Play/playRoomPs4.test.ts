@@ -63,7 +63,7 @@ describe("joining a room", () => {
     expect(await joinTarget("https://ps4upload.phantomptr.com/join/#lobby=" + "B".repeat(22) + "&hub=ps4hub.phantomptr.com")).toEqual({
       url: "https://ps4upload.phantomptr.com/join/#lobby=" + "B".repeat(22) + "&hub=ps4hub.phantomptr.com",
     });
-    expect(await joinTarget("http://192.168.1.9:19123/join#i=0f0f0f0f0f0f0f0f")).toEqual({ url: "http://192.168.1.9:19123/join#i=0f0f0f0f0f0f0f0f" });
+    expect(await joinTarget("http://192.168.1.9:19310/join#i=0f0f0f0f0f0f0f0f")).toEqual({ url: "http://192.168.1.9:19310/join#i=0f0f0f0f0f0f0f0f" });
     expect(await joinTarget("hello there")).toEqual({ miss: "bad" });
     const found = async () => ({ kind: "found" as const, room: { lobby: "C".repeat(22), pw: false } as never });
     const url = await joinTarget("k7m-2qx", found as never);

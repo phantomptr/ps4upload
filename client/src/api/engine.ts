@@ -1,11 +1,11 @@
 /**
- * The engine's HTTP API (the `ps4upload-engine` the desktop app starts on 127.0.0.1:19123).
+ * The engine's HTTP API (the `ps4upload-engine` the desktop app starts on 127.0.0.1:19310).
  * Every call goes through `request`, which turns each way a call can fail into an `EngineError`
  * with a `kind` and `reason` the screens word for the user (lib/errorText.ts).
  */
 
 /** The engine the desktop app starts on this computer. */
-export const LOCAL_ENGINE_URL = "http://127.0.0.1:19123";
+export const LOCAL_ENGINE_URL = "http://127.0.0.1:19310";
 
 /**
  * Where the engine is. A page the engine serves itself (the web UI) carries
@@ -57,6 +57,8 @@ export class EngineError extends Error {
   readonly code?: string;
   /** The package's title ID when an install was refused (the engine reads it from the package). */
   titleId?: string;
+  /** The engine's `why` beside `not_paired`: what lets this device in (see {@link NotPairedWhy}). */
+  why?: string;
   constructor(
     kind: EngineErrorKind,
     message: string,
@@ -103,6 +105,7 @@ function errorParts(body: string): {
   reason?: string;
   titleId?: string;
   code?: string;
+  why?: string;
 } {
   const trimmed = body.trim();
   if (!trimmed) return { text: "" };
@@ -115,11 +118,12 @@ function errorParts(body: string): {
       const titleId =
         typeof o.title_id === "string" && o.title_id ? o.title_id : undefined;
       const code = typeof o.code === "string" && o.code ? o.code : undefined;
+      const why = typeof o.why === "string" && o.why ? o.why : undefined;
       for (const k of ["error", "message", "detail"]) {
         if (typeof o[k] === "string" && o[k])
-          return { text: o[k] as string, reason, titleId, code };
+          return { text: o[k] as string, reason, titleId, code, why };
       }
-      return { text: "", reason, titleId, code };
+      return { text: "", reason, titleId, code, why };
     }
   } catch {
     // Not JSON: the text itself.
@@ -189,7 +193,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     );
   }
   if (!res.ok) {
-    const { text, reason, titleId, code: bodyCode } = errorParts(body);
+    const { text, reason, titleId, code: bodyCode, why } = errorParts(body);
     // The body's copy first: a page on another origin cannot always read the header.
     const code = bodyCode || res.headers?.get("x-ps4-code") || undefined;
     const err = new EngineError(
@@ -200,6 +204,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
       code,
     );
     if (titleId) err.titleId = titleId;
+    if (why) err.why = why;
     throw err;
   }
   if (!body.trim()) return {} as T;
@@ -270,14 +275,49 @@ export async function getEngineVersion(
   return { version: str(json, "version", "engine_version") ?? "" };
 }
 
+/** Why a helper that answers has not let this device in: `code`, the TV shows a code to type;
+ *  `closed`, it takes no new device (a helper from 0.0.8 or older); `approval`, it waits for a
+ *  device that already uses the PS4 to allow this one; `blocked`, someone blocked this one. */
+export type NotPairedWhy = "code" | "closed" | "approval" | "blocked";
+
+/** The engine's `why`, or the closest one for an engine that only words it: its sentence names a
+ *  code when the TV shows one. */
+function notPairedWhy(why: unknown, text = ""): NotPairedWhy {
+  if (why === "code" || why === "closed" || why === "approval" || why === "blocked") return why;
+  return /\bcode\b/i.test(text) ? "code" : "closed";
+}
+
+/** What runs on the PS4 that a restart of the helper would stop. */
+export interface HelperBusy {
+  uploads: number;
+  install: boolean;
+  extract: boolean;
+  /** Nothing a restart would stop. */
+  idle: boolean;
+}
+
+/** The status' `busy`, or undefined when there is none or it does not read. */
+export function parseHelperBusy(v: unknown): HelperBusy | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const uploads = typeof o.uploads === "number" ? Math.max(0, o.uploads) : 0;
+  const on = (k: string) => o[k] === true || (typeof o[k] === "number" && (o[k] as number) > 0);
+  const install = on("install");
+  const extract = on("extract");
+  return { uploads, install, extract, idle: uploads === 0 && !install && !extract };
+}
+
 export interface ConsoleStatus {
   /** The helper answered. */
   helperUp: boolean;
   firmware?: string;
   model?: string;
   helperVersion?: string;
-  /** false: the helper runs but this engine didn't send it; pair with the code on the TV. */
+  /** false: the helper runs but has not let this device in yet; `why` says what does. */
   paired?: boolean;
+  why?: NotPairedWhy;
+  /** What a restart of the helper would stop on the PS4; left out by a helper that can't say. */
+  busy?: HelperBusy;
   /** The engine's text when the helper did not answer. */
   detail?: string;
 }
@@ -297,8 +337,24 @@ export async function getConsoleStatus(
     if (e instanceof EngineError && e.reason === "helper_not_running") {
       return { helperUp: false, detail: e.message };
     }
+    // It answers, it only hasn't let this device in (an older engine's way of saying it).
+    if (e instanceof EngineError && e.reason === "not_paired") {
+      return { helperUp: true, paired: false, why: notPairedWhy(e.why, e.message), detail: e.message };
+    }
     throw e;
   }
+  if (json.paired === false && json.helper_running !== false) {
+    return {
+      helperUp: true,
+      paired: false,
+      why: notPairedWhy(json.why, str(json, "error", "message")),
+      firmware: str(json, "fw", "firmware", "fw_version"),
+      model: str(json, "model"),
+      helperVersion: str(json, "version", "helper_version"),
+      detail: str(json, "error", "message"),
+    };
+  }
+  const busy = parseHelperBusy(json.busy);
   const helperUp =
     typeof json.ok === "boolean"
       ? json.ok
@@ -311,6 +367,7 @@ export async function getConsoleStatus(
     model: str(json, "model"),
     helperVersion: str(json, "version", "helper_version"),
     paired: typeof json.paired === "boolean" ? json.paired : undefined,
+    ...(busy ? { busy } : {}),
     detail: str(json, "error", "message"),
   };
 }
@@ -391,8 +448,11 @@ export async function sendHelper(
   host: string,
   opts?: RequestOptions,
   port?: number,
+  /** The person has agreed to what the engine refuses on its own: replacing a newer helper, or one
+   *  another device is busy with. */
+  confirmed = false,
 ): Promise<void> {
-  const p = port ? `&port=${port}` : "";
+  const p = `${port ? `&port=${port}` : ""}${confirmed ? "&confirm=1" : ""}`;
   await request(`/api/payload/send?host=${encodeURIComponent(host)}${p}`, {
     method: "POST",
     timeoutMs: 30000,
@@ -447,40 +507,35 @@ export async function sendPayloadBytes(
   return { bytes: num(json.bytes) || bytes.length, port };
 }
 
-export interface UpdateCheck {
+/** What the engine says about a newer release (the web UI; the app itself asks api/update.ts). */
+export interface EngineUpdate {
   current: string;
   /** The newest release's version; null when nothing is published. */
   latest: string | null;
   newer: boolean;
-  /** Its release page (always under the project's GitHub releases). */
-  url: string;
-  prerelease?: boolean;
-  assets?: string[];
+  /** Its notes (markdown). */
+  notes: string;
+  /** The engine runs in a container: updated by pulling the new image. */
+  docker: boolean;
+  /** Friends in a Play Room now: updating ends their game. */
+  friends: string[];
 }
-
-export type UpdateChannel = "stable" | "prerelease";
 
 /** Whether a newer PS4Upload release is out (the engine asks GitHub and keeps the answer for an
  *  hour; `refresh` asks again unless it asked in the last 30 s). */
-export async function checkForUpdate(
-  refresh = false,
-  opts?: RequestOptions,
-  channel: UpdateChannel = "stable",
-): Promise<UpdateCheck> {
-  const query = new URLSearchParams({ channel });
+export async function checkForUpdate(refresh = false, opts?: RequestOptions): Promise<EngineUpdate> {
+  const query = new URLSearchParams({ channel: "stable" });
   if (refresh) query.set("refresh", "1");
-  const json = obj(
-    await request(`/api/update/check?${query}`, { timeoutMs: 20000, ...opts }),
-  );
-  const prerelease = json.prerelease === true;
-  const allowed = channel === "prerelease" || !prerelease;
+  const json = obj(await request(`/api/update/check?${query}`, { timeoutMs: 20000, ...opts }));
+  const ok = json.prerelease !== true;
+  const friends = Array.isArray(json.friends_playing) ? json.friends_playing.map(obj) : [];
   return {
     current: typeof json.current === "string" ? json.current : "",
-    latest: allowed && typeof json.latest === "string" && json.latest ? json.latest : null,
-    newer: allowed && json.newer === true,
-    url: typeof json.url === "string" ? json.url : "",
-    prerelease,
-    assets: Array.isArray(json.assets) ? json.assets.filter((name): name is string => typeof name === "string") : [],
+    latest: ok && typeof json.latest === "string" && json.latest ? json.latest : null,
+    newer: ok && json.newer === true,
+    notes: typeof json.notes === "string" ? json.notes : "",
+    docker: json.docker === true,
+    friends: friends.flatMap((f) => (Array.isArray(f.friends) ? f.friends.filter((n): n is string => typeof n === "string") : [])),
   };
 }
 
@@ -490,15 +545,19 @@ export interface FoundConsole {
   /** The ID the PS4 gives itself on the network (from its network card), the same at any
    *  address. */
   hostId?: string;
+  /** Its helper answers (true) or does not (false); left out by an engine that does not look. */
+  helperRunning?: boolean;
 }
 
 /** Look for PS4s on the local network. */
 export async function discoverConsoles(
-  opts?: RequestOptions,
+  opts?: RequestOptions & { quick?: boolean },
 ): Promise<FoundConsole[]> {
-  const json = await request("/api/consoles/discover", {
+  // quick: answers once one PS4 running the helper is found.
+  const { quick, ...rest } = opts ?? {};
+  const json = await request(`/api/consoles/discover${quick ? "?quick=1" : ""}`, {
     timeoutMs: 20000,
-    ...opts,
+    ...rest,
   });
   const list = Array.isArray(json)
     ? json
@@ -514,7 +573,12 @@ export async function discoverConsoles(
     const o = obj(item);
     const addr = str(o, "addr", "host", "ip", "address");
     if (!addr || out.some((c) => c.addr === addr)) continue;
-    out.push({ addr, name: str(o, "name", "host_name", "hostname"), hostId: str(o, "host_id", "hostId") || undefined });
+    out.push({
+      addr,
+      name: str(o, "name", "host_name", "hostname"),
+      hostId: str(o, "host_id", "hostId") || undefined,
+      ...(typeof o.helper_running === "boolean" ? { helperRunning: o.helper_running } : {}),
+    });
   }
   return out;
 }

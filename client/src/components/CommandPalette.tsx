@@ -2,15 +2,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { useBackDismiss } from "../lib/systemBack";
 import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
-import { sendHelper } from "../api/engine";
 import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
 import { MAX_PINNED, isArrangeable, togglePin } from "../layout/navPrefs";
-import { logAction } from "../lib/appLog";
 import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
-import { track } from "../state/activity";
+import { sendHelperTo } from "../state/helperSend";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
-import { usePayloadsStore } from "../lib/payloads";
 import { resolveTheme, useSettings } from "../state/settings";
 import { openShortcuts } from "./ShortcutsOverlay";
 
@@ -151,11 +148,8 @@ function useCommands(close: () => void): PaletteCommand[] {
               group: "actions" as const,
               run: () => {
                 close();
-                logAction("send helper (command palette)");
                 // The result shows as a message and in Activity.
-                void track("helper", current.name || current.addr, { addr: current.addr }, () =>
-                  sendHelper(current.addr, undefined, usePayloadsStore.getState().portFor(current.addr)),
-                ).catch(() => {});
+                void sendHelperTo(current.addr, current.name, { how: "command palette" }).catch(() => {});
               },
             },
           ]

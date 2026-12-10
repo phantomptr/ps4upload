@@ -37,7 +37,7 @@ wait_up() {
 
 # 1. Without PS4UPLOAD_ALLOW_IP, another computer is refused, and told what to set. The runner
 #    reaches the container through Docker's NAT, so it is "another computer" here.
-docker run -d --name "$name" -p "${port}:19123" ${prefix_env[@]+"${prefix_env[@]}"} "$image" >/dev/null
+docker run -d --name "$name" -p "${port}:19310" ${prefix_env[@]+"${prefix_env[@]}"} "$image" >/dev/null
 wait_up
 code="$(curl -sS -m 5 -o "$tmp/refused.json" -w '%{http_code}' "$base/api/version")"
 [ "$code" = 403 ] || fail "without PS4UPLOAD_ALLOW_IP another computer got $code, not 403"
@@ -46,7 +46,7 @@ echo "ok: another computer is refused until PS4UPLOAD_ALLOW_IP lets it in"
 docker rm -f "$name" >/dev/null
 
 # 2. Let in, it answers.
-docker run -d --name "$name" -p "${port}:19123" -e PS4UPLOAD_ALLOW_IP=0.0.0.0/0 \
+docker run -d --name "$name" -p "${port}:19310" -e PS4UPLOAD_ALLOW_IP=0.0.0.0/0 \
   ${prefix_env[@]+"${prefix_env[@]}"} "$image" >/dev/null
 wait_up
 curl -fsS -m 5 "$base/api/version" | grep -q '"name":"ps4upload-engine"' \
@@ -101,7 +101,7 @@ echo "ok: the engine keeps its files in /data"
 
 # 3. A Compose `user:` override must still be able to keep its files.
 docker rm -f "$name" >/dev/null
-docker run -d --name "$name" --user 1000:1000 -p "${port}:19123" -e PS4UPLOAD_ALLOW_IP=0.0.0.0/0 \
+docker run -d --name "$name" --user 1000:1000 -p "${port}:19310" -e PS4UPLOAD_ALLOW_IP=0.0.0.0/0 \
   ${prefix_env[@]+"${prefix_env[@]}"} "$image" >/dev/null
 wait_up
 curl -fsS -m 5 "$base/api/version" >/dev/null || fail "as uid 1000, the engine did not answer"

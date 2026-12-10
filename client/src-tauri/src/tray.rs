@@ -247,6 +247,11 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
         WindowEvent::CloseRequested { api, .. } if CLOSE.load(Ordering::SeqCst) => {
             api.prevent_close();
             hide_main(window);
+            // The page says once that a downloaded update waits for the app to be quit.
+            {
+                use tauri::Emitter;
+                let _ = window.emit("tray-closed", ());
+            }
         }
         // Minimizing shows up as a resize on Windows and Linux; on macOS it stays the Dock's.
         WindowEvent::Resized(_)

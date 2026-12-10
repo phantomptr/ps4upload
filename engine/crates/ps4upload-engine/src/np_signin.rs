@@ -374,6 +374,7 @@ pub async fn signin(State(st): State<AppState>, Json(b): Json<SigninBody>) -> Re
             path: Some(path),
             port: b.port,
             force: false,
+            confirm: false,
         }),
     )
     .await;

@@ -6,7 +6,7 @@ import { Tabs, tabId } from "../components/Tabs";
 import { Toggle } from "../components/Toggle";
 import { AccessibilitySettings } from "../components/settings/AccessibilitySettings";
 import { AppUpdatesCard } from "../components/settings/AppUpdatesCard";
-import { UpdateRow } from "../components/settings/UpdateRow";
+import { UpdateRow } from "../layout/UpdateToast";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";

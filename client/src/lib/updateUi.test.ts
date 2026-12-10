@@ -1,19 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { updateWaiting } from "../state/appUpdates";
 import { releaseNotes } from "../layout/WhatsNewOnLaunch";
 import { parseChangelog } from "./changelog";
-
-describe("update waiting", () => {
-  const done = (latest: string | null, newer: boolean) =>
-    ({ state: "done", result: { current: "0.0.3", latest, newer, url: "" } }) as const;
-  it("is the newer release unless it was skipped", () => {
-    expect(updateWaiting({ check: done("0.0.4", true), skipped: null })).toBe("0.0.4");
-    expect(updateWaiting({ check: done("0.0.4", true), skipped: "0.0.4" })).toBeNull();
-    expect(updateWaiting({ check: done("0.0.5", true), skipped: "0.0.4" })).toBe("0.0.5");
-    expect(updateWaiting({ check: done("0.0.3", false), skipped: null })).toBeNull();
-    expect(updateWaiting({ check: { state: "checking" }, skipped: null })).toBeNull();
-  });
-});
 
 describe("release notes after an update", () => {
   const md = "# Changelog\n\n## Unreleased\n\n- next\n\n## 0.0.4\n\n- Faster installs\n- New Home\n\n## 0.0.3\n\n- Old\n";
@@ -66,24 +53,6 @@ describe("user information backup", () => {
   });
   it("names the file after the PS4 and the day", () => {
     expect(userInfoFileName("Living room", new Date("2026-12-09T10:00:00Z"))).toBe("ps4upload-users-Living-room-2026-12-09.txt");
-  });
-});
-
-import { wantsArming } from "../state/appUpdates";
-describe("install on quit", () => {
-  const done = (latest: string, prerelease = false) =>
-    ({ state: "done", result: { newer: true, latest, prerelease } }) as unknown as Parameters<typeof wantsArming>[0]["check"];
-  const base = { skipped: null, installOnQuit: true, armed: null, channel: "stable" as const };
-  it("downloads a newer stable release on a computer", () => {
-    expect(wantsArming({ ...base, check: done("0.0.6") }, true)).toBe("0.0.6");
-  });
-  it("does nothing off a computer, with the setting off, for a skipped, a test or an armed version", () => {
-    expect(wantsArming({ ...base, check: done("0.0.6") }, false)).toBeNull();
-    expect(wantsArming({ ...base, installOnQuit: false, check: done("0.0.6") }, true)).toBeNull();
-    expect(wantsArming({ ...base, skipped: "0.0.6", check: done("0.0.6") }, true)).toBeNull();
-    expect(wantsArming({ ...base, check: done("0.0.6", true) }, true)).toBeNull();
-    expect(wantsArming({ ...base, channel: "prerelease", check: done("0.0.6") }, true)).toBeNull();
-    expect(wantsArming({ ...base, armed: "0.0.6", check: done("0.0.6") }, true)).toBeNull();
   });
 });
 

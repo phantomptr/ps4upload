@@ -806,11 +806,11 @@ async fn texts_until(link: &mut wire::MemLink, until: &str) -> Vec<String> {
 #[tokio::test]
 async fn a_link_with_only_a_home_network_hint_is_read() {
     let l =
-        client::parse_link("http://192.168.1.10:19123/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
+        client::parse_link("http://192.168.1.10:19310/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
     assert!(l.hub.is_none());
     assert_eq!(
         client::lan_ws(l.lan.as_deref().unwrap()).as_deref(),
-        Some("ws://192.168.1.10:19123/api/share/ws")
+        Some("ws://192.168.1.10:19310/api/share/ws")
     );
 }
 
@@ -1262,7 +1262,7 @@ async fn cancel_is_heard_while_a_link_is_being_opened() {
 #[tokio::test]
 async fn a_proven_connection_is_never_taken_up_at_the_home_networks_address() {
     let link =
-        client::parse_link("http://192.168.1.10:19123/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
+        client::parse_link("http://192.168.1.10:19310/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
     let e = connect_any(&link, false).await.err();
     assert_eq!(e.as_deref(), Some("The link can't be opened."));
 }

@@ -5,29 +5,30 @@
  */
 import { useNavigate } from "react-router";
 import { ArrowUpCircle, CloudDownload } from "lucide-react";
-import { useAppUpdates, updateWaiting } from "../state/appUpdates";
+import { updateWaitingVersion } from "../state/updateNoticeRuntime";
+import { useUpdateStore } from "../state/update";
 import { pushNotice } from "../state/toasts";
 import { useTr, type Translator } from "../state/lang";
 import { isDesktopApp } from "../lib/desktop";
 
 /** Look for an update now and say the answer; with one waiting already, open Settings. */
 export async function checkForUpdatesNow(tr: Translator, openSettings: () => void): Promise<void> {
-  if (updateWaiting(useAppUpdates.getState())) {
+  if (updateWaitingVersion(useUpdateStore.getState().phase)) {
     openSettings();
     return;
   }
-  await useAppUpdates.getState().checkNow(true);
-  const s = useAppUpdates.getState();
-  if (updateWaiting(s)) openSettings();
-  else if (s.check.state === "done") pushNotice("success", tr("update_up_to_date_toast", { version: s.check.result.current || __APP_VERSION__ }));
-  else if (s.check.state === "error") pushNotice("warn", tr("update_failed"));
+  await useUpdateStore.getState().checkNow();
+  const { phase } = useUpdateStore.getState();
+  if (updateWaitingVersion(phase)) openSettings();
+  else if (phase.kind === "up-to-date") pushNotice("success", tr("update_up_to_date_toast", { version: phase.result.current_version }));
+  else if (phase.kind === "error") pushNotice("warn", tr("update_check_failed_toast", { message: phase.message }));
 }
 
 export function UpdateCheckButton() {
   const tr = useTr();
   const navigate = useNavigate();
-  const waiting = useAppUpdates((s) => updateWaiting(s));
-  const checking = useAppUpdates((s) => s.check.state === "checking");
+  const waiting = useUpdateStore((s) => updateWaitingVersion(s.phase));
+  const checking = useUpdateStore((s) => s.phase.kind === "checking");
   if (!isDesktopApp()) return null;
   const label = waiting
     ? tr("update_available_button", { version: waiting })

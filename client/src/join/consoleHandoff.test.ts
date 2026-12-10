@@ -389,10 +389,10 @@ describe("the console's code", () => {
       return new Response(JSON.stringify({ why: "no_console" }), { status: 404 });
     }) as unknown as typeof fetch;
     expect((await findConsole({ base: "https://ps4hub.phantomptr.com", viaEngine: false }, "ps4hub.phantomptr.com", "7KM29P", { fetchImpl })).kind).toBe("none");
-    expect((await findConsole({ base: "http://127.0.0.1:19123", viaEngine: true }, "ps4hub.phantomptr.com", "7KM29P", { fetchImpl })).kind).toBe("none");
+    expect((await findConsole({ base: "http://127.0.0.1:19310", viaEngine: true }, "ps4hub.phantomptr.com", "7KM29P", { fetchImpl })).kind).toBe("none");
     expect(asked).toEqual([
       "https://ps4hub.phantomptr.com/consoles/find?k=Jqd0PnljweV-YY_u1zmX0A",
-      "http://127.0.0.1:19123/api/join/consoles/find?k=Jqd0PnljweV-YY_u1zmX0A",
+      "http://127.0.0.1:19310/api/join/consoles/find?k=Jqd0PnljweV-YY_u1zmX0A",
     ]);
     expect(asked.join()).not.toContain("7KM29P");
   });

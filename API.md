@@ -1,6 +1,6 @@
 # PS4Upload engine API (v0.0.1 contract)
 
-The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
+The engine serves this on `http://127.0.0.1:19310` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
 computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
 request from another site (its `Origin`, or `Sec-Fetch-Site: cross-site` on `/api/`). Every request must also name the engine by a name a web page cannot
@@ -25,7 +25,7 @@ Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
 | `loopback` | This computer, and the addresses in `PS4UPLOAD_ALLOW_IP`, with the browser origin and host checks above. Most routes. |
 | `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`. |
 | `host-checked` | A route that checks the name it was reached by itself. |
-| `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19124) and Minion's pages. |
+| `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19311) and Minion's pages. |
 | `mcp` | The MCP endpoint `/mcp`: the same guard, and the owner's switch for what AI assistants may do. |
 
 Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or range). Its
@@ -34,7 +34,7 @@ Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or
 (403 `not_allowed`). Without the setting the header is ignored (anyone could write it), and a
 proxy on this computer counts as this computer.
 
-`PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19125`; + 1 is
+`PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19312`; + 1 is
 the package server), or on `PS4UPLOAD_HTTPS_PORT` (which also turns it on). The engine makes a
 self-signed certificate for this computer's names and addresses in `<data>/https/` (made again when
 an address is new or the certificate is near its end, after 800 days at most). The browser warns
@@ -44,7 +44,7 @@ private key never leaves that folder. Plain HTTP stays on as before.
 ## The API described for machines
 
 ```sh
-curl -s http://127.0.0.1:19123/api/openapi.json -o ps4upload-openapi.json
+curl -s http://127.0.0.1:19310/api/openapi.json -o ps4upload-openapi.json
 ```
 
 `GET /api/openapi.json` is an OpenAPI 3.1 document of every route: what each takes and answers,
@@ -65,7 +65,7 @@ Routes can change between versions: `info.version` says which engine it describe
 | `GET /api/version` | `{"name":"ps4upload-engine","version":"0.0.1","helper_bundled":true}` (`helper_bundled`: the helper is built into this engine) |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 | `GET /api/openapi.json` | This API as an OpenAPI 3.1 document (above) |
-| `GET /api/update/check` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"assets":[],"published_at","checked_at":unix_s}`. `assets` lists the published filenames. Use `channel=stable` for GitHub's Latest release or omit it to include prereleases. Use `refresh=1` to refresh the cached answer. GitHub not answering returns 502 `unreachable`. |
+| `GET /api/update/check` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"notes","assets":[],"docker":bool,"friends_playing":[{"console","friends":[names]}],"published_at","checked_at":unix_s}`. `docker`: this engine runs in a container. `friends_playing`: who plays through a Play Room now (an update ends their game). `assets` lists the published filenames. Use `channel=stable` for GitHub's Latest release or omit it to include prereleases. Use `refresh=1` to refresh the cached answer. GitHub not answering returns 502 `unreachable`. |
 
 The update check asks GitHub's releases list for phantomptr/ps4upload (pre-releases included,
 drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for two minutes;
@@ -76,8 +76,8 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 
 | Route | Answer |
 |---|---|
-| `GET /api/consoles/discover?timeout_ms=&subnets=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}],"swept":["192.168.1.0/24"]}`. Asks by broadcast and, paced, every address of the engine's private /24 networks plus `subnets` (comma-separated private /24s; a public one is a 400). The sweep is what finds a PS4 from an iPhone, where an app's broadcast is dropped. |
-| `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
+| `GET /api/consoles/discover?timeout_ms=&subnets=&quick=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby","helper_running":bool,"helper_version":"0.0.9"\|null}],"swept":["192.168.1.0/24"]}`. Two ways at once over the engine's private /24 networks plus `subnets` (comma-separated private /24s; a public one is a 400): the PS4's own discovery (UDP 987, by broadcast and, paced, address by address: an iPhone's broadcast is dropped), and the helper's port (TCP 9130, confirmed on 9131), which finds a PS4 with Remote Play off. One found only by its helper has `name` `""` and `firmware` null. `helper_version` is null when the helper does not say (0.0.8 and before). Never a loader's port. Takes `timeout_ms` (1500) or the time the port search needs, about 2 seconds per network, at most 5 seconds. `quick=1`: the answer comes as soon as one helper was found |
+| `GET /api/ps4/status?addr=` | `{"ok":true,"helper_running":true,"paired":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...}}`; helper down: 502 `helper_not_running`; a helper that has not let this engine in: 200 with `"paired":false` and `"why"`, see below |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
 | `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file","fan_target"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its package installer answers on 12800); the helper is listed `?autoload` in its payloads.ini and its file is there; the fan target it holds in °C (null: none), which it puts back every few seconds, over the app's |
@@ -85,6 +85,42 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 | `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
 | `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
+
+A helper that runs but has not let this engine in answers `GET /api/ps4/status` with
+`{"ok":true,"helper_running":true,"paired":false,"connected":false,"why","version":"0.0.9"|null,
+"error","reason":"not_paired","code":"not_paired"}` (every other call to it is still a 403
+`not_paired`). `why`:
+
+| `why` | What it means | What lets this device in |
+|---|---|---|
+| `code` | The TV shows a six-digit code | `POST /api/ps4/pair` |
+| `approval` | The PS4 asks before a new device connects (or this one was removed) | Allow on a device already connected (`POST /api/mesh/device`); then it gets in on its next try |
+| `closed` | The helper is from 0.0.8 or before and takes no other devices | Send the helper again from this device |
+| `blocked` | Someone blocked this device | Unblock on another device |
+
+### Several devices on one PS4
+
+Every computer and phone that uses a PS4 is on its list of devices. A device on the home network
+(a private address) is trusted the first time it connects; with `require_approval` on, from any
+other address, or after it was removed, it has to ask, and waits until a device already in allows
+it. A blocked device stays out. The list is kept on the PS4. `"supported":false` in an answer: the
+helper there is from before the list (0.0.8). Not tested on a PS4 yet.
+
+| Route | Answer |
+|---|---|
+| `GET /api/mesh/me` | `{"id","name","kind":"desktop"\|"android"\|"ios"\|"docker","os","app","docker_volume":null}`: this device. `POST` `{"name"}` renames it (`""`: the computer's own name) |
+| `GET /api/mesh/state?addr=&since=&ev=&client=` | `{"supported":true,"rev","now","you","helper","settings":{"require_approval","prune_days"},"asks":[{"id","name","ip","at"}],"devices":[{"id","name","nick","kind","os","app","via","first","last","ip","online","blocked","activity":[{"kind","title"?,"pct"?}]}],"locks":[{"name","label","by","by_name","until"}],"events":[{"seq","at","kind","by","text"}],"ev"}`. Times are ms on the PS4's clock. `since` = the last `rev`: `{"supported":true,"rev","same":true}` when nothing changed. `ev` = the last `ev`: only newer events. `client`: this window's id. `via`: `network`, `approved` or `""`. Event kinds: `joined`, `ask`, `allowed`, `declined`, `removed`, `blocked`, `unblocked`, `settings`, `takeover`, `restart` |
+| `POST /api/mesh/device` `{"addr","op":"rename"\|"remove"\|"block"\|"unblock"\|"allow"\|"decline","id","name"?}` | `{"supported":true,"ok":true,"rev"}`; no such device (or nothing to answer): 409 `not_found` |
+| `POST /api/mesh/settings` `{"addr","require_approval"?,"prune_days"?}` | `{"supported":true,"ok":true,"settings":{...}}` |
+| `POST /api/mesh/activity` `{"addr","client","items":[{"kind","title"?,"pct"?}]}` | `{"supported":true,"ok":true}`: what one window is doing. A window that says nothing for 75 s is gone. The engine's own uploads, copies and installs are added by the engine |
+| `POST /api/mesh/lock` `{"addr","op":"take"\|"release","name","ttl"?:60,"force"?,"label"?,"owner"?}` | `{"supported":true,"ok":true,"got":true,"until"}`, or `"got":false` with `"by","by_name","label","until","same_device"`. A lock lapses after `ttl` seconds (at most 600) or when its device leaves. The engine itself holds `install` while one of its installs runs |
+| `POST /api/mesh/announce` `{"addr","kind","text"?}` | `{"supported":true,"ok":true,"rev"}`: an event every device sees. The engine announces `restart` itself before it replaces a helper |
+| `GET /api/ps4/helper/check?addr=` | `{"ok":true,"helper_running","running_version"\|null,"our_version"\|null,"downgrade":{"running","ours"}\|null,"running":[...],"others":[{"id","name","kind","items":[...]}],"cooldown_s"}`: what sending this engine's helper would replace. Sends nothing |
+
+Two devices never write to one place on the PS4 at once: the second upload is refused as busy
+until the first has ended. `POST /api/ps4/install` and `/api/ps4/install/stream` while another
+device installs there: 409 `install_in_use` with `"by_name","label","until"`; `"force":true`
+installs anyway. An install on the queue waits (`phase` `waiting`).
 
 ## Payloads (this computer → the PS4's loader)
 
@@ -111,10 +147,16 @@ Every send (`POST /api/payload/send`, `POST /api/ps4/payloads/send`) goes throug
 3. The helper while an upload, a queue item, an install or a folder scan runs on that PS4: 409
    `console_busy` with `"running":["upload"\|"queue"\|"install"\|"scan"]`. A new helper would
    cut them off. With no helper answering (the PS4 restarted), an install or a scan is no reason.
+   Also while another device has work there: the same 409, with `"others":[{"id","name","kind",
+   "items"}]`.
+4. An older helper over a newer one: 409 `helper_newer`, `"downgrade":{"running","ours"}`. Each
+   409 of 3 and 4 carries `running`, `others` and `downgrade`.
 
 `force` (`?force=1` on `/api/payload/send`, `"force":true` in the body of
-`/api/ps4/payloads/send`) passes 2 and 3, never 1. Other payloads only go through 1: they do not
-replace the helper.
+`/api/ps4/payloads/send`) passes 2 to 4, never 1. `confirm` (`?confirm=1`, `"confirm":true`) is
+for a person who was asked and said yes: it passes 3 and 4, never the cooldown. Other payloads only go through 1: they do not
+replace the helper. Just before a running helper is replaced, the other devices on that PS4 are
+told (a `restart` event, once in 30 seconds).
 
 After a helper is sent, and whenever `GET /api/ps4/status` reaches one, the engine copies what the
 helper writes to its log (`/data/ps4upload/stderr.log`) into the engine's log every 10 seconds, as
@@ -457,7 +499,7 @@ yet: not tested on a PS4.
 Guests reach this engine two ways: an internet invite (WebRTC, signalled through the rooms hub,
 `wss://ps4hub.phantomptr.com/ws` unless the settings or `PS4UPLOAD_HUB_URL` say otherwise; the
 guest page comes from `https://ps4upload.phantomptr.com/join/`, or `PS4UPLOAD_PAGE_BASE`), or the
-home network (`http://<this computer>:19123/join#i=<key>`, only when the engine listens beyond
+home network (`http://<this computer>:19310/join#i=<key>`, only when the engine listens beyond
 this computer, `PS4UPLOAD_BIND`). On the network the guest page, its socket, the signalling, the
 checks socket and a room's preview answer anyone (each checks the invite, a token or a rate
 limit itself); every other route here is the host's: this computer, or `PS4UPLOAD_ALLOW_IP`.
@@ -582,7 +624,7 @@ publishes it. Only an SRT address goes to ffmpeg as it is. Log category `golive`
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/rp/live.ts[?addr=]` | MPEG-TS (H.264 video, Opus sound) for as long as the reader stays, for example OBS's Media Source with input format `mpegts` at `http://127.0.0.1:19123/api/ps4/rp/live.ts`. It starts at a keyframe; while anyone reads, the PS4 is asked for one every 2 s; after a lost frame the damaged ones are held back until the next keyframe. No session (or another PS4's): 503 `no_session` at once, so a player's own reconnect picks it up later. Up to 8 readers (429 `too_many_readers`) |
+| `GET /api/ps4/rp/live.ts[?addr=]` | MPEG-TS (H.264 video, Opus sound) for as long as the reader stays, for example OBS's Media Source with input format `mpegts` at `http://127.0.0.1:19310/api/ps4/rp/live.ts`. It starts at a keyframe; while anyone reads, the PS4 is asked for one every 2 s; after a lost frame the damaged ones are held back until the next keyframe. No session (or another PS4's): 503 `no_session` at once, so a player's own reconnect picks it up later. Up to 8 readers (429 `too_many_readers`) |
 | `GET /api/ps4/rp/live/status[?addr=]` | `{"running":true,"host","session","consumers","go_live","codec":"h264","width","height","fps","bitrate_kbps","since_keyframe_s","frames_held_after_loss","losses","keyframe_every_s","readers":[…]}`; `{"running":false,"consumers":0}` when nothing streams |
 | `GET /api/stream/status` | `{"ffmpeg":{installed, supported, download size, install progress},"pipeline":"ffmpeg"\|"none","session","presets":[…],"destinations":[…],"store_error","live"}`: each site's checks against the session, and the live run (`phase`: `starting`, `live`, `reconnecting`, `waiting_for_play`, `stopping`, `ended`, `failed`; bitrate, fps, each destination's state, reconnects, errors) |
 | `POST /api/stream/start` `{"destinations":[{"key_id"}],"audio_kbps"?}` | `{"ok":true,"live":{…}}`. If Remote Play ends, the run waits up to two minutes for a new session and carries on |
@@ -752,7 +794,7 @@ and, for an update or add-on, `base_game`. `state` is `ok`, `warn` or `unknown` 
 PS4 could not be read). The app shows what is not `ok` and lets the person go ahead anyway.
 
 Stream & install: the engine reads the package's header on the computer and serves the file on
-the network from a second listener (port **19124**, started on the first stream install; the API
+the network from a second listener (port **19311**, started on the first stream install; the API
 itself stays on loopback). It answers only `/pkg-host/<random token>/<name>.pkg` for files
 registered this way, with Range; the PS4's installer downloads from it. Checked on a PS4 Pro
 (9.00): a 4.97 GB game from a network share installed in 81 s.
@@ -1268,7 +1310,7 @@ data folder (phone), returned as `path`.
 ## Minion (the PS4's browser)
 
 Minion is a set of plain pages, made for the controller, that the engine serves to the PS4's own
-Internet Browser at `http://<engine host>:19123/minion` (below `PS4UPLOAD_BASE_URL` when set). They
+Internet Browser at `http://<engine host>:19310/minion` (below `PS4UPLOAD_BASE_URL` when set). They
 show the PS4, install packages (network sources, Library and Collection folders, packages made
 here, a link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
 shows, with its pause, resume, move and remove, and Stop install for an install the PS4 accepted:
@@ -1280,7 +1322,7 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 
 | Route | Answer |
 |---|---|
-| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19123/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
+| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19310/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
 | `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
 
@@ -1290,7 +1332,7 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   every `/api/` route and `/mcp` still answer it 403 `not_allowed`.
 - **Where.** An engine that listens on the network (the Docker images) serves the pages on its
   own address and port. The app's engine listens on loopback only, so with Minion on it also
-  listens on this computer's address toward the PS4, on the same port (19125 if that is taken),
+  listens on this computer's address toward the PS4, on the same port (19313 if that is taken),
   for the pages and nothing else.
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
@@ -1308,7 +1350,7 @@ The engine has an [MCP](https://modelcontextprotocol.io) server built in, so an 
 drive your PS4 with tools it understands:
 
 ```
-http://127.0.0.1:19123/mcp
+http://127.0.0.1:19310/mcp
 ```
 
 It is part of the engine, so it is there whenever the app (or a Docker engine) runs, and never
@@ -1332,7 +1374,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Area | Tools |
 |---|---|
 | The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
-| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair` |
+| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `devices_list` |
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
@@ -1420,12 +1462,12 @@ directly, so this is a guard against an assistant's mistakes, not a lock.
 **The stdio bridge**, for an assistant that can only start a program:
 
 ```sh
-ps4upload-engine mcp [--url http://127.0.0.1:19123]
+ps4upload-engine mcp [--url http://127.0.0.1:19310]
 ```
 
 It passes each line of stdin to the running engine's `/mcp` and each answer back to stdout. The
 address comes from `--url`, else `PS4UPLOAD_ENGINE_URL`, else `http://127.0.0.1` with the port in
-`PS4UPLOAD_ENGINE_PORT` (19123) and the path in `PS4UPLOAD_BASE_URL`. With no engine running, the
+`PS4UPLOAD_ENGINE_PORT` (19310) and the path in `PS4UPLOAD_BASE_URL`. With no engine running, the
 assistant gets an error saying to open the app. The desktop app keeps `ps4upload-engine` next to
 its own program (on a Mac, inside `PS4Upload.app/Contents/MacOS`); in the Docker images it is
 `/ps4upload-engine`.

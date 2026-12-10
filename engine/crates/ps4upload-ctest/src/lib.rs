@@ -27,6 +27,7 @@ pub mod ffi {
         pub fn ctest_port() -> u16;
         pub fn ctest_set_pairing_window(seconds: c_int);
         pub fn ctest_stop_requests() -> c_int;
+        pub fn ctest_set_admit_ip(ip: u32);
 
         pub fn ctest_notification_count() -> u32;
         pub fn ctest_last_notification(out: *mut c_char, cap: usize);
@@ -73,7 +74,7 @@ pub enum Count {
 pub enum Trust {
     /// The engine's key and a launch token stamped into the helper (as sending the ELF does).
     Launcher,
-    /// Nothing stamped: the engine pairs with the code the "TV" shows.
+    /// Nothing stamped: the engine is a new device.
     PairingOnly,
 }
 
@@ -204,7 +205,7 @@ impl Helper {
             .with_port(self.port)
     }
 
-    /// Another computer's client, in its own folder: the helper does not trust it.
+    /// Another device's client, in its own folder: the helper has not met it.
     pub fn stranger(&self, name: &str) -> Client {
         Client::open(&self.base.join(name))
             .expect("identity")
@@ -268,6 +269,12 @@ pub async fn text(
             String::from_utf8_lossy(&r)
         )
     }))
+}
+
+/// New devices seem to connect from this address ([`None`]: their own, 127.0.0.1).
+pub fn new_devices_from(ip: Option<std::net::Ipv4Addr>) {
+    let v = ip.map_or(0, |ip| u32::from_ne_bytes(ip.octets()));
+    unsafe { ffi::ctest_set_admit_ip(v) }
 }
 
 /// The newest notification the "TV" showed.

@@ -1,13 +1,12 @@
 /**
- * What goes into the bell (state/notifications.ts): every job that ends (Activity), a newer
- * PS4Upload once per version, and a PS4 helper older or newer than this app once per PS4 and
- * helper version. Started once (main.tsx).
+ * What goes into the bell (state/notifications.ts): every job that ends (Activity), and a PS4
+ * helper older or newer than this app once per PS4 and helper version. (A newer PS4Upload says so
+ * from state/update.ts.) Started once (main.tsx).
  */
 import type { ActivityEntry } from "../lib/activity";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
 import { onActivityFinished, useActivity } from "./activity";
-import { updateWaiting, useAppUpdates } from "./appUpdates";
 import {
   NOTIFICATIONS_KEY,
   pushNotification,
@@ -49,15 +48,6 @@ export function takeInOldBell(entries: readonly ActivityEntry[]): void {
   }
   const st = useNotifications.getState();
   st.markRead(st.entries.filter((n) => n.ts <= seenAt).map((n) => n.id));
-}
-
-const UPDATE_INBOXED_KEY = "ps4upload.update.inboxed";
-
-/** A newer release waiting (not skipped): one notification per version. */
-export function noteUpdateWaiting(version: string | null): void {
-  if (!version || safeGetItem(UPDATE_INBOXED_KEY) === version) return;
-  safeSetItem(UPDATE_INBOXED_KEY, version);
-  pushNotification("info", { titleKey: "update_available_button", vars: { version }, link: "/settings" });
 }
 
 const HELPER_NOTED_KEY = "ps4upload.notifications.helper.v1";
@@ -107,6 +97,4 @@ export function startNotificationFeeds(): void {
     const n = jobNotification(entry);
     if (n) pushNotification(n.level, n.input);
   });
-  noteUpdateWaiting(updateWaiting(useAppUpdates.getState()));
-  useAppUpdates.subscribe((s) => noteUpdateWaiting(updateWaiting(s)));
 }

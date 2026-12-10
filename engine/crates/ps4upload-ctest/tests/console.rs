@@ -661,7 +661,7 @@ async fn install_from_the_network_and_cancel() {
     let r = text(
         &c,
         gen::METHOD_PKG_INSTALL,
-        json!({"op":"start_url","url":"http://192.168.1.2:19124/pkg-host/t/x.pkg","content_id":cid,"type":"PS4GD","size":"123456"}),
+        json!({"op":"start_url","url":"http://192.168.1.2:19311/pkg-host/t/x.pkg","content_id":cid,"type":"PS4GD","size":"123456"}),
     )
     .await
     .unwrap();
@@ -671,7 +671,7 @@ async fn install_from_the_network_and_cancel() {
         .into_iter()
         .find(|t| t["task"] == task)
         .unwrap();
-    assert_eq!(t["url"], "http://192.168.1.2:19124/pkg-host/t/x.pkg");
+    assert_eq!(t["url"], "http://192.168.1.2:19311/pkg-host/t/x.pkg");
     assert_eq!(t["size"], 123456);
     let r = text(&c, gen::METHOD_INSTALL_CANCEL, json!({"task": task}))
         .await

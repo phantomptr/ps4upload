@@ -59,7 +59,7 @@ namespace play::ui
     X(pick_tailnet, "Over Tailscale")                                                                           \
     X(pick_tailnet_fail, "Couldn't reach %s over Tailscale (%s). Is Tailscale on in PS4Upload › Settings › App?")      \
     X(pick_type, "Type an address")                                                                             \
-    X(pick_type_sub, "The address PS4Upload shows, like 192.168.1.20:19123")                                    \
+    X(pick_type_sub, "The address PS4Upload shows, like 192.168.1.20:19310")                                    \
     X(way_title, "Join a game on %s")                                                                           \
     X(way_code, "Enter a room code")                                                                                 \
     X(way_code_sub, "Your friend reads it out from PS4Upload › Play › Play Room")                                  \
@@ -75,7 +75,7 @@ namespace play::ui
     X(fail_no_way, "Couldn't find a way to your friend's game. Try again, or join from the same network as the host.") \
     X(ps4_on_ps5, "This is PS4Upload Play for PS4, and this console is a PS5. Close it and use PS4Upload Play for PS5 instead.") \
     X(addr_title, "Type the computer's address")                                                                \
-    X(addr_help, "PS4Upload shows it on its Play Room screen. Add :port if it is not 19123.")               \
+    X(addr_help, "PS4Upload shows it on its Play Room screen. Add :port if it is not 19310.")               \
     X(addr_bad, "That doesn't look like an address. Use numbers and dots, like 192.168.1.20.")                  \
     X(addr_ok, "Use this address")                                                                              \
     X(st_connecting, "Connecting to %s…")                                                                       \

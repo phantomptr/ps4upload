@@ -1,5 +1,5 @@
 //! PS4Upload Minion: pages made for the controller, opened in the PS4's own Internet Browser at
-//! `http://<engine host>:19123/minion`. The engine serves them, so they can use everything it
+//! `http://<engine host>:19310/minion`. The engine serves them, so they can use everything it
 //! has: network sources, the package library, Stream & install, cheat repositories, payload
 //! sources, save backups.
 //!
@@ -49,7 +49,7 @@ pub const ROUTE: &str = "/api/settings/minion";
 /// Where the pages are, below the engine's URL prefix.
 pub const PREFIX: &str = "/minion";
 /// The pages' own port on the app's engine when the engine's port is taken on that address.
-pub const FALLBACK_PORT: u16 = 19125;
+pub const FALLBACK_PORT: u16 = 19313;
 const FILE: &str = "minion.json";
 /// The longest an in-process call may take before the page says so.
 const CALL_WAIT: Duration = Duration::from_secs(60);

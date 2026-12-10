@@ -41,6 +41,7 @@ export const BACKUP_KEYS: readonly string[] = [
   "ps4upload.update.channel",
   "ps4upload.update.autoCheck",
   "ps4upload.update.installOnQuit",
+  "ps4upload.update.autoInstall",
   // The payload playlist, TV mode, how long notifications are kept, the name shown when sharing.
   "ps4upload.payloads.playlist.v1",
   "ps4upload.tv_mode.v1",

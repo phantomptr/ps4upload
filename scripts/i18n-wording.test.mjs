@@ -11,7 +11,7 @@ test("a PS5 word in English needs its key on the list", () => {
   assert.equal(problems("en", {}, { home: "Port 19113" }).length, 1);
   assert.ok(PS5_OK.has("faq_ps5_a"));
   assert.deepEqual(problems("en", {}, { faq_ps5_a: "PS5Upload uses 19113, 9120 and 9121" }), []);
-  assert.deepEqual(problems("en", {}, { home: "Port 19123, 9130 and PS4Upload" }), []);
+  assert.deepEqual(problems("en", {}, { home: "Port 19310, 9130 and PS4Upload" }), []);
 });
 
 test("a translation may say PS5 only where its English does", () => {
@@ -39,7 +39,7 @@ test("damaged text", () => {
   assert.equal(problems("fr", { a: "x" }, { a: "déjà " }).length, 1);
   assert.deepEqual(problems("pt-BR", { a: "x" }, { a: "RESTAURAÇÃO" }), []);
   assert.equal(problems("zh-CN", {}, { a: "未激活:请先激活" }).length, 1);
-  assert.deepEqual(problems("zh-CN", {}, { a: "在 http://192.168.1.2:19123 打开" }), []);
+  assert.deepEqual(problems("zh-CN", {}, { a: "在 http://192.168.1.2:19310 打开" }), []);
 });
 
 test("the English written beside a key in the code", () => {

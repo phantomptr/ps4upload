@@ -146,7 +146,7 @@ impl Server {
     async fn rpc(&self, method: &str, params: Value) -> Value {
         let message = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
         let request = Request::post("/mcp")
-            .header(header::HOST, "127.0.0.1:19123")
+            .header(header::HOST, "127.0.0.1:19310")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(message.to_string()))
             .unwrap();
@@ -205,7 +205,7 @@ async fn a_modern_request_is_answered_as_one() {
         }},
     });
     let request = Request::post("/mcp")
-        .header(header::HOST, "127.0.0.1:19123")
+        .header(header::HOST, "127.0.0.1:19310")
         .header("mcp-protocol-version", MODERN_VERSION)
         .header("mcp-method", "tools/list")
         .body(Body::from(message.to_string()))
@@ -218,7 +218,7 @@ async fn a_modern_request_is_answered_as_one() {
 
     // Without the headers the body promises, it is refused.
     let request = Request::post("/mcp")
-        .header(header::HOST, "127.0.0.1:19123")
+        .header(header::HOST, "127.0.0.1:19310")
         .body(Body::from(message.to_string()))
         .unwrap();
     let (status, _) = s.send(request).await;
@@ -237,7 +237,7 @@ async fn the_other_methods_and_a_foreign_page_get_what_the_protocol_says() {
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let request = Request::post("/mcp")
-        .header(header::HOST, "127.0.0.1:19123")
+        .header(header::HOST, "127.0.0.1:19310")
         .header(header::ORIGIN, "https://evil.example")
         .body(Body::from(
             json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}).to_string(),
@@ -511,7 +511,7 @@ async fn another_computer_reaches_no_route_kept_to_this_one() {
             "arguments": {"method": "POST", "path": path, "body": {"addr": "10.0.0.5", "method": 4}},
         }});
         let mut request = Request::post("/mcp")
-            .header(header::HOST, "192.168.1.10:19123")
+            .header(header::HOST, "192.168.1.10:19310")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(message.to_string()))
             .unwrap();
@@ -636,7 +636,7 @@ async fn a_batch_is_answered_in_order() {
         {"jsonrpc": "2.0", "id": 2, "method": "nope"},
     ]);
     let request = Request::post("/mcp")
-        .header(header::HOST, "127.0.0.1:19123")
+        .header(header::HOST, "127.0.0.1:19310")
         .body(Body::from(batch.to_string()))
         .unwrap();
     let (status, answer) = s.send(request).await;

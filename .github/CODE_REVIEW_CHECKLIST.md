@@ -9,7 +9,7 @@ Use this checklist when reviewing pull requests or your own changes.
 - [ ] No memory leaks or unchecked lengths (the helper's C in `payload/`)
 - [ ] No security problems: the engine API has no password and binds to 127.0.0.1 by default;
       nothing new listens on the network or trusts a value a web page or the PS4 can send
-- [ ] Ports stay PS4Upload's own: engine 19123, package server 19124, helper 9130/9131, data
+- [ ] Ports stay PS4Upload's own: engine 19310, package server 19311, helper 9130/9131, data
       folder `/data/ps4upload`
 
 ## Behaviour

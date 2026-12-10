@@ -10,7 +10,7 @@ The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built t
 - **payload/**: the PS4Upload helper, a payload that runs on the PS4 and serves the
   [AVA1](https://github.com/phantomptr/ava1) protocol on port 9130.
 - **engine/**: the Rust engine that talks to the helper and serves the app's HTTP API
-  (port 19123, so it can run next to PS5Upload's engine on the same computer).
+  (port 19310, so it can run next to PS5Upload's engine on the same computer).
 - **client/**: the desktop and phone app (Tauri 2, React, Vite).
 
 **Archives, unpacked on the way.** Upload a `.zip`, `.7z`, `.rar` or tar (`.tar`, `.tar.gz`, `.tar.xz`,
@@ -121,7 +121,7 @@ runs PS4Upload serves it; the PS4 only needs its browser.
 
 Turn it on in the app: **Settings › Minion: let a PS4 browser open this page** (off by default),
 with your PS4 selected on Connection. Settings then shows the address to type on the PS4, such as
-`http://192.168.1.10:19123/minion`. Only that PS4 may open it, and only the Minion pages: the
+`http://192.168.1.10:19310/minion`. Only that PS4 may open it, and only the Minion pages: the
 rest of the engine stays closed to it. Anything that removes or replaces something asks first.
 If the PS4 can't open the page, let PS4Upload through the computer's firewall.
 
@@ -134,7 +134,7 @@ PS4Upload can also run on a Linux server (a home server, a NAS, a mini PC) and b
 browser on your network, with no app installed. Each release has two images for amd64 and arm64:
 
 - `ghcr.io/phantomptr/ps4upload-engine-webui`: the app in your browser at
-  `http://<server address>:19123`.
+  `http://<server address>:19310`.
 - `ghcr.io/phantomptr/ps4upload-engine`: the engine alone, without the web UI.
 
 ```bash
@@ -155,7 +155,7 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   its address. Anyone you let in can install, delete and read files on your PS4: keep it to your
   home network and never open it to the internet.
 - **Host networking** (`--network host`, Linux only): finding PS4s is a network broadcast, and
-  installs have the PS4 download the package from the server (port 19124). Neither works through
+  installs have the PS4 download the package from the server (port 19311). Neither works through
   Docker's default network, and Docker Desktop on macOS and Windows cannot do host networking.
 - **Files on the server.** A browser has no file picker for the server's files: type the path as
   the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Install, Library,
@@ -171,7 +171,7 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   `PS4UPLOAD_ALLOW_IP` (`127.0.0.1` for a proxy on the same computer).
 
 - **Minion with the NAS image:** open the web UI, select your PS4 on Connection, and turn on
-  Settings › Minion. The PS4's browser then opens `http://<server address>:19123/minion` (with
+  Settings › Minion. The PS4's browser then opens `http://<server address>:19310/minion` (with
   `PS4UPLOAD_BASE_URL`, below that path). The server stays on, so the PS4 can install from your
   NAS with no computer running. A PS4 already inside `PS4UPLOAD_ALLOW_IP` can open Minion too.
 
@@ -185,25 +185,25 @@ can use your PS4 for you: list and move files, upload, install packages, back up
 temperatures. It runs whenever the app is open, at:
 
 ```
-http://127.0.0.1:19123/mcp
+http://127.0.0.1:19310/mcp
 ```
 
 **MCP & API** in the app's sidebar has the commands below ready to copy, a list of every tool,
 and a switch to let assistants only look.
 
-- **Claude Code:** `claude mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp`,
+- **Claude Code:** `claude mcp add --scope user --transport http ps4upload http://127.0.0.1:19310/mcp`,
   then `claude mcp list` should say Connected.
-- **Codex:** `codex mcp add ps4upload --url http://127.0.0.1:19123/mcp`
-- **OpenCode:** `opencode mcp add ps4upload --url http://127.0.0.1:19123/mcp`
-- **Gemini CLI:** `gemini mcp add --scope user --transport http ps4upload http://127.0.0.1:19123/mcp`
-- **Cursor:** in `~/.cursor/mcp.json`: `{ "mcpServers": { "ps4upload": { "url": "http://127.0.0.1:19123/mcp" } } }`
+- **Codex:** `codex mcp add ps4upload --url http://127.0.0.1:19310/mcp`
+- **OpenCode:** `opencode mcp add ps4upload --url http://127.0.0.1:19310/mcp`
+- **Gemini CLI:** `gemini mcp add --scope user --transport http ps4upload http://127.0.0.1:19310/mcp`
+- **Cursor:** in `~/.cursor/mcp.json`: `{ "mcpServers": { "ps4upload": { "url": "http://127.0.0.1:19310/mcp" } } }`
 - **Claude Desktop** starts a program instead: in its config (Settings → Developer → Edit Config),
   `{ "mcpServers": { "ps4upload": { "command": "<engine path>", "args": ["mcp"] } } }`, where
   `<engine path>` is `ps4upload-engine` next to the PS4Upload program (on a Mac,
   `/Applications/PS4Upload.app/Contents/MacOS/ps4upload-engine`). Its custom connectors run from
   the cloud and can't reach your computer, so use this.
 
-If the engine isn't on port 19123, use its port instead. Keep these in mind:
+If the engine isn't on port 19310, use its port instead. Keep these in mind:
 
 - **It answers only this computer** (and the computers in `PS4UPLOAD_ALLOW_IP` on a Docker
   engine), and **has no password**: an assistant connected to it can do whatever you can,

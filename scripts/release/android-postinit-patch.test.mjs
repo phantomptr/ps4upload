@@ -117,16 +117,32 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 2\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 3\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}requestLocalNetwork\(\)\n/);
-    assert.equal(count(kt, "private fun requestLocalNetwork()"), 1);
-    assert.match(kt, /SDK_INT < 37\) return/);
+    assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
+    assert.match(kt, /SDK_INT < 37 \|\|/);
+    // The page can see that it is blocked, and ask again.
+    assert.equal(count(kt, '}, "PS4UploadNet")'), 1);
     assert.equal(count(kt, '}, "PS4UploadUpdater")'), 1);
     // System Back asks the page first, then goes back or to the background.
     assert.equal(count(kt, "window.__ps4uBack&&window.__ps4uBack()"), 1);
     assert.match(kt, /moveTaskToBack\(true\)/);
     assert.deepEqual(readFileSync(p.updater), readFileSync(join(here, "android/AppUpdater.kt")));
+    // The page and the app's Rust side: the bridge's calls, its answers, and where the APK is.
+    for (const fn of ["canInstall(): Boolean", "openInstallSettings()", "install(path: String): String", "status(): String"]) {
+      assert.equal(count(kt, `fun ${fn}`), 1, fn);
+    }
+    const updater = readFileSync(p.updater, "utf8");
+    for (const code of ["needs-permission", "signed-differently", "not-an-app", "different-app", "not-downloaded", "no-dialog"]) {
+      assert.ok(updater.includes(`"${code}"`), code);
+    }
+    for (const state of ["idle", "writing", "confirm", "done", "cancelled", "failed"]) {
+      assert.ok(updater.includes(`"${state}"`), state);
+    }
+    assert.match(updater, /File\(ctx\.cacheDir, "updates"\)/);
+    const rust = readFileSync(join(repo, "client/src-tauri/src/update_android.rs"), "utf8");
+    assert.match(rust, /\.app_cache_dir\(\)[\s\S]{0,80}\.join\("updates"\)/);
   } finally {
     done();
   }
@@ -188,7 +204,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 2", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 3", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {

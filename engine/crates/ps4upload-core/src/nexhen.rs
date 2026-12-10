@@ -490,7 +490,7 @@ mod tests {
     #[test]
     fn only_console_paths_and_links_are_handed_over() {
         assert!(install_target_ok("/data/pkg/a.PKG"));
-        assert!(install_target_ok("http://10.0.0.2:19124/pkg-host/ab/x.pkg"));
+        assert!(install_target_ok("http://10.0.0.2:19311/pkg-host/ab/x.pkg"));
         for bad in [
             "a.pkg",
             "/data/a.bin",

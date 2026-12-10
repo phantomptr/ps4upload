@@ -56,7 +56,7 @@ test("More leads to update status and refreshes the stable Docker instructions",
     const { searchParams } = new URL(request.url());
     expect(searchParams.get("channel")).toBe("stable");
     refreshed ||= searchParams.get("refresh") === "1";
-    return { body: { current: "0.0.3", latest: refreshed ? "0.0.4" : "0.0.3", newer: refreshed, prerelease: false } };
+    return { body: { current: "0.0.3", latest: refreshed ? "0.0.4" : "0.0.3", newer: refreshed, prerelease: false, docker: true } };
   });
   await openScreen(page, "/more", "More");
   await page.getByRole("searchbox", { name: "Search screens" }).fill("update");

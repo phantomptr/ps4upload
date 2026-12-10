@@ -78,8 +78,8 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 | `ps4upload-engine-X.Y.Z-<system>` | the engine on its own (macos-arm64/x64, linux-x64/arm64, windows-x64/arm64) |
 | `ps4upload-unrar-X.Y.Z-<system>` | the engine's RAR helper, for the same systems: kept next to the engine as `ps4upload-unrar[.exe]` |
 | `ps4upload-X.Y.Z.elf` | the PS4 helper on its own |
-| `PS4Upload-X.Y.Z-mac-{arm64,x64}.app.tar.gz` | the Mac app as the in-app updater installs it |
-| `latest.json` | the in-app updater's manifest: each installer and its signature ("The in-app updater" below) |
+| `PS4Upload-X.Y.Z-mac-{arm64,x64}.app.tar.gz` | the Mac app as copies up to 0.0.8 install their update |
+| `latest.json` | the in-app updater's manifest: each download, its SHA-256 and its signature ("The in-app updater" below) |
 | `LICENSE`, `SHA256SUMS` | |
 
 Optional (`expected-assets.sh --optional`): a release may lack these, because the phone builds
@@ -160,7 +160,7 @@ publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` n
 ## Phone apps (Android, iPhone)
 
 A phone app cannot start the engine as a second program, so the Android and iPhone apps link
-`ps4upload-engine` in as a library and serve it on 127.0.0.1:19123 from inside the app
+`ps4upload-engine` in as a library and serve it on 127.0.0.1:19310 from inside the app
 (`client/src-tauri/src/engine_mobile.rs`), with the helper ELF built in. The phone projects
 (`client/src-tauri/gen/`) are not committed: `tauri android init` / `tauri ios init` make them
 and `android-postinit-patch.sh` / `ios-postinit-patch.sh` patch them, in CI and in
@@ -267,34 +267,46 @@ it the steps are skipped. Not tried with a real account yet.
 
 ## The in-app updater
 
-On a computer, Settings › Updates › **Install the update** downloads the new version, checks its
-signature and installs it (`tauri-plugin-updater` and `@tauri-apps/plugin-updater`, same
-major.minor; `client/src/lib/appUpdate.ts`, `client/src-tauri/src/updater.rs`). The app reads
-`https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json`, and
-`releases/latest` only follows promoted releases. Turning on pre-releases lets the desktop app
-fetch the signed manifest from the specific release tag it offers. On Android, the app checks the
-APK against the published checksum and hands it to Android's installer for confirmation. Phones
-also link to the matching APK or unsigned IPA when the release includes it. The iOS source
+The app reads `latest.json` from the newest promoted release
+(`https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json`), or with
+pre-releases turned on from the newest release of any kind. On a computer it downloads the file
+for its own kind of copy, checks it against the SHA-256 and the signature in `latest.json`, and
+installs it itself where it can (`client/src-tauri/src/updates.rs`, `update_signature.rs`,
+`self_install.rs`):
+
+| Copy | File | How |
+|---|---|---|
+| Mac app | `.dmg` | the app in it takes this one's place once it has quit |
+| Windows, installed | `-setup.exe` | the setup, in its update mode |
+| Windows, no install | `.zip` | `PS4Upload.exe` and every `ps4upload*` file beside it are swapped |
+| Linux AppImage | `.zip` | the `PS4Upload.AppImage` and `PS4Upload.sh` in it |
+| Linux `.deb`, `.rpm` | the same | the package manager, after a password prompt |
+
+A file with no signature, or with one that is not ours or is for another version, is never
+installed. On Android, the app checks the APK against the SHA-256 and hands it to Android's
+installer, which checks who signed it. iPhones get a link to the unsigned IPA; the iOS source
 follows the latest promoted release.
 
 **The key is set up.** The public key is `plugins.updater.pubkey` in
-`client/src-tauri/tauri.conf.json` (public, committed); the app installs only files signed with its
-private half. The private key and its password are the `TAURI_SIGNING_PRIVATE_KEY` and
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets. The owner keeps the private key and its
-password; losing it means existing installs can't verify updates (people would have to download
-the next version by hand).
+`client/src-tauri/tauri.conf.json` (public, committed): the app reads it from there, and so does
+Tauri's bundler when it signs. The private key and its password are the
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets. The owner
+keeps the private key and its password; losing it means existing installs can't verify updates
+(people would have to download the next version by hand).
 
 How publish uses it:
 
 - `build-desktop` passes the secrets to `tauri build` and turns on `createUpdaterArtifacts` (only
   then: Tauri fails a build asked for updater files without the key). Tauri writes a `.sig` next to
   each installer: the Mac `.app.tar.gz` (the bundles are `app,dmg` for it), the Windows
-  `-setup.exe`, and the Linux `.AppImage`, `.deb` and `.rpm`.
+  `-setup.exe`, and the Linux `.AppImage`, `.deb` and `.rpm`. A step of its own then signs what
+  Tauri does not: the `.dmg` and the Windows and Linux `.zip`. Every signature names the version.
 - `create-release` keeps the signatures out of the release and writes `latest.json` from them
-  (`scripts/release/gen-updater-manifest.py`): `platforms` maps each system and install type
+  (`scripts/release/gen-updater-manifest.py`): `assets`, `sha256` and `signatures` are what the
+  app reads. `platforms` is for copies up to 0.0.8, which updated with Tauri's own updater, and has
+  to stay for them: it maps each system and install type
   (`darwin-aarch64-app`, `windows-x86_64-nsis`, `linux-x86_64-appimage`, `linux-x86_64-deb`,
-  `linux-x86_64-rpm`, ...) to its file and signature. A copy installed from the `.deb` or `.rpm`
-  gets the same format back; the Windows `.zip` gets the installer.
+  `linux-x86_64-rpm`, ...) to its file and signature.
 - `latest.json` and `PS4Upload-X.Y.Z-mac-{arm64,x64}.app.tar.gz` are required files. Without the
   secret the builds warn and make no signatures (a dry run still builds everything), and
   create-release refuses to publish.

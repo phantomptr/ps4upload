@@ -3,7 +3,11 @@
  * (9130) closes when the stop begins, seconds before the helper is really done. The helper may run
  * inside a process it shares with other payloads (GoldHEN's loader), where the process never ends,
  * so the stop closes it explicitly (life_port_stop). After a wake from rest mode (wake.h) it is
- * closed and bound again at once: its listener can come back deaf. */
+ * closed and bound again at once: its listener can come back deaf.
+ *
+ * Each connection gets one line, LIFE_PORT_LINE, and is closed: the app's search of the network
+ * reads the version from it, and an app this helper has not let in yet learns that it can be
+ * allowed (a helper from before the device list says nothing, and has to be sent again). */
 #ifndef PS4UPLOAD_LIFE_PORT_H
 #define PS4UPLOAD_LIFE_PORT_H
 
@@ -12,6 +16,7 @@
 #include "config.h"
 
 #define LIFE_PORT PS4UPLOAD_LIFE_PORT
+#define LIFE_PORT_LINE "PS4Upload " PS4UPLOAD_VERSION "\n"
 
 /* Binds and serves the port on its own thread. A predecessor still holding it (a helper that is
  * still exiting) is waited for in the background; nothing else waits on this. */

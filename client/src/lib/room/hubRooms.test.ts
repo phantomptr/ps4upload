@@ -43,25 +43,25 @@ describe("hub rooms client", () => {
 
   it("goes through the engine's proxy in the apps", async () => {
     const urls: string[] = [];
-    await fetchStatus({ base: "http://127.0.0.1:19123", viaEngine: true }, ["B".repeat(22), "bad!"], {
+    await fetchStatus({ base: "http://127.0.0.1:19310", viaEngine: true }, ["B".repeat(22), "bad!"], {
       fetchImpl: async (u) => {
         urls.push(String(u));
         return res(200, { every_s: 60, rooms: {} });
       },
     });
-    expect(urls).toEqual([`http://127.0.0.1:19123/api/join/rooms/status?r=${"B".repeat(22)}`]);
+    expect(urls).toEqual([`http://127.0.0.1:19310/api/join/rooms/status?r=${"B".repeat(22)}`]);
   });
 
   it("falls back to the hub itself when the engine can't reach it, or doesn't answer", async () => {
     const asked: string[] = [];
     const hub = { base: "https://hub.example", viaEngine: false };
-    const src = { base: "http://127.0.0.1:19123", viaEngine: true, fallback: hub };
+    const src = { base: "http://127.0.0.1:19310", viaEngine: true, fallback: hub };
     const fetchImpl = (engine: () => Response | Promise<Response>) => async (u: RequestInfo | URL) => {
       asked.push(String(u));
       return String(u).startsWith("http://127.0.0.1") ? engine() : res(200, { rooms: [], proto: { latest: 2, min: 2 } });
     };
     expect(typeof (await fetchRooms(src, DEFAULT_QUERY, { fetchImpl: fetchImpl(() => res(502, { error: "hub" })) }))).toBe("object");
-    expect(asked).toEqual(["http://127.0.0.1:19123/api/join/rooms?free=1&proto=2", "https://hub.example/rooms?free=1&proto=2"]);
+    expect(asked).toEqual(["http://127.0.0.1:19310/api/join/rooms?free=1&proto=2", "https://hub.example/rooms?free=1&proto=2"]);
     asked.length = 0;
     const down = fetchImpl(() => Promise.reject(new TypeError("Load failed")));
     expect(typeof (await fetchRooms(src, DEFAULT_QUERY, { fetchImpl: down }))).toBe("object");
@@ -200,7 +200,7 @@ describe("why the rooms list can't be reached", () => {
   it("a source with a fallback is asked once before the fallback", async () => {
     const asked: string[] = [];
     const hub = { base: "https://hub.example", viaEngine: false };
-    const engine = { base: "http://127.0.0.1:19123", viaEngine: true, fallback: hub };
+    const engine = { base: "http://127.0.0.1:19310", viaEngine: true, fallback: hub };
     const fetchImpl = async (u: RequestInfo | URL) => {
       asked.push(String(u).slice(0, 12));
       if (String(u).startsWith("http://127")) throw new TypeError("refused");

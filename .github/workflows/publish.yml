@@ -621,6 +621,8 @@ jobs:
               signed "$setup" PS4Upload-setup.exe
               # The no-install zip: the app, its engine, the RAR helper and the PS4 helper side by
               # side (the app finds the engine next to itself, the engine the others next to itself).
+              # An update of such a copy swaps in PS4Upload.exe and every file beside it named
+              # ps4upload* (self_install.rs, zip_files): a new file needs such a name.
               stage="$RUNNER_TEMP/zip"
               mkdir -p "$stage"
               cp -v "$release_dir/ps4upload-desktop.exe" "$stage/PS4Upload.exe"
@@ -638,6 +640,29 @@ jobs:
               ;;
           esac
           ls -la "$out"
+
+      # Tauri signs only what its own updater installs. The app also installs the Mac .dmg and
+      # the no-install zips (Windows, Linux), so those are signed here, on their final bytes and
+      # for this version (the app refuses a signature of another one). create-release puts every
+      # .sig in latest.json. The key comes by env, and nothing is printed.
+      - name: Sign the .dmg and the zip for in-app updates
+        if: env.UPDATER_SIGNING == 'true'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          signed=0
+          for name in PS4Upload.dmg PS4Upload.zip; do
+            [ -f "dist/$name" ] || continue
+            (cd client && npx tauri signer sign --app-version "$version" "../dist/$name" >/dev/null)
+            [ -s "dist/$name.sig" ] || { echo "::error::no signature for $name"; exit 1; }
+            signed=$((signed + 1))
+          done
+          [ "$signed" = 1 ] || { echo "::error::expected one file to sign, found $signed"; exit 1; }
+          ls -la dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -775,7 +800,15 @@ jobs:
                   if (r.url.toString().startsWith("https://repo.maven.apache.org/maven2")) r.url = uri(mirror)
               }
           }
-          beforeSettings { s -> useMirror(s.pluginManagement.repositories) }
+          // First for plugins too: the plugin site sends most files on to Maven Central itself, and
+          // buildSrc asks nothing but the plugin site unless told otherwise.
+          beforeSettings { s ->
+              s.pluginManagement.repositories {
+                  maven { url = uri(mirror) }
+                  gradlePluginPortal()
+              }
+              useMirror(s.pluginManagement.repositories)
+          }
           beforeSettings { s -> useMirror(s.buildscript.repositories) }
           settingsEvaluated { s -> useMirror(s.dependencyResolutionManagement.repositories) }
           allprojects { p ->
@@ -1212,8 +1245,9 @@ jobs:
             echo "::warning::no altstore.json in this release: do not promote it, iPhone source users would lose updates"
           fi
 
-      # The in-app updater's manifest: every signed installer with its signature. The app reads
-      # releases/latest/download/latest.json, so it follows promoted releases only. Without the
+      # The in-app updater's manifest: every signed file with its signature. The app reads
+      # releases/latest/download/latest.json, so it follows promoted releases unless pre-releases
+      # are turned on. Without the
       # signing secret the builds made no signatures: no latest.json, and the expected-files check
       # below stops the release (latest.json is required).
       - name: The updater manifest (latest.json)

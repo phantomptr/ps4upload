@@ -2791,18 +2791,13 @@ const HELPER_CALL_WAIT: Duration = Duration::from_secs(5);
 /// `mesh.hello`: this engine, for the helper's `GET 127.0.0.1:9132/v1/mesh` (the app finds the
 /// engine there without discovery): its name, kind, version and where PS4Upload Play reaches it.
 fn hello_body(port: u16) -> Value {
-    let base = crate::room_env::base_path();
-    json!({
-        "name": crate::room_env::device_name(),
-        "kind": if crate::room_env::in_container() { "docker" } else { "desktop" },
-        "os": std::env::consts::OS,
-        "app": env!("CARGO_PKG_VERSION"),
-        "play": {
-            "port": port,
-            "join_ws": format!("{base}/api/join/ws"),
-            "app_ws": format!("{base}/api/play/app"),
-        },
-    })
+    let dir = state().and_then(|st| st.data_dir.clone());
+    crate::mesh_api::hello_body(dir.as_deref(), port)
+}
+
+/// The engine's HTTP port the consoles reach (0: none).
+pub(crate) fn listen_port() -> u16 {
+    PLAY_PORT.load(Ordering::Relaxed)
 }
 
 /// Hands the helper on `addr` this engine's hello and its grant for the console's PS4Upload Play

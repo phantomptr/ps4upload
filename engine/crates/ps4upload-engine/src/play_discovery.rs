@@ -295,7 +295,7 @@ mod tests {
     fn info() -> Info {
         Info {
             name: "Desk".into(),
-            port: 19123,
+            port: 19310,
             version: "13.0.0".into(),
             id: "0123456789abcdef".into(),
             together: 1,
@@ -327,7 +327,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&r).unwrap();
         assert_eq!(
             v,
-            json!({"name": "Desk", "port": 19123, "version": "13.0.0", "id": "0123456789abcdef", "together": 1})
+            json!({"name": "Desk", "port": 19310, "version": "13.0.0", "id": "0123456789abcdef", "together": 1})
         );
         assert!(r.len() <= 512);
     }
@@ -496,7 +496,7 @@ mod tests {
             .unwrap()
             .unwrap();
         let v: serde_json::Value = serde_json::from_slice(&buf[..n]).unwrap();
-        assert_eq!(v["port"], 19123);
+        assert_eq!(v["port"], 19310);
         // Turned off in the settings: no answer.
         on.store(false, std::sync::atomic::Ordering::Relaxed);
         tokio::time::sleep(PER_SOURCE_GAP).await;

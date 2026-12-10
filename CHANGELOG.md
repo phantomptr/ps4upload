@@ -6,10 +6,34 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **New ports.** PS4Upload now uses 19310 (the app and web UI), 19311 (packages the PS4 downloads),
+  19312 (HTTPS) and 19313 (Minion's spare), so it never meets PS5Upload's. After updating: open the
+  web UI at port 19310, use the new address Settings shows for Minion on the PS4, and set up your
+  AI assistant again from the MCP screen. In Docker, change a published port or a firewall rule
+  that names 19123 or 19124 (a port you set yourself stays). Update PS4Upload Play too.
 - **Website.** The home page now shows Play Rooms with a Find a room button and the rooms open now,
   your PS4s, Share, Play, Minion and a list of everything the app does, with new pictures in every
   language.
 - **Website downloads** list PS4Upload Play's packages for PS4 and PS5.
+- **Use one PS4 from several devices.** Your phone finds and joins the helper your computer already
+  started: the app looks by itself, says PS4Upload is already running there, and one tap on Add
+  connects. Needs this version's helper on the PS4. Not tested on a PS4 yet.
+- **Who gets in.** Any device on your home network can now use the helper without a code. Turn on
+  "Ask before a new device can connect" on the Connection screen to allow each one first. The list
+  there shows every device, to rename, remove or block.
+- **Finding a PS4** works with Remote Play turned off on it.
+- **Sending the helper** warns when another device is busy on the PS4 or the helper there is newer,
+  and sends nothing when the same one already runs. Two devices no longer install at once.
+- **Connection** no longer shows a PS4 as off after one missed answer. On Android the app says when
+  the phone keeps it off your network.
+- **Updates on a computer** download in the background and install when you quit, or with Restart
+  now. They carry on after a lost connection, can be cancelled, and can install by themselves
+  (Settings › Updates). If one does not install, the app says why and offers it again. A .deb or
+  .rpm asks for your password. Only updates signed by PS4Upload install. Not tested on Windows or
+  Linux yet.
+- **Updates on Android** show their progress and open Android's own dialog. Not tested on a phone
+  yet.
+- **Updates in the web UI** say how to update, and who is playing in your room.
 
 ## 0.0.8
 

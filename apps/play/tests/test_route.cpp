@@ -144,7 +144,7 @@ Candidate cand(Kind k, const char *addr)
     Candidate c;
     c.kind = k;
     std::snprintf(c.addr, sizeof c.addr, "%s", addr);
-    c.port = 19123;
+    c.port = 19310;
     return c;
 }
 

@@ -7,7 +7,7 @@ import { activityStats } from "./activityStats";
 import { MAX_SHOTS, MAX_SHOT_BYTES, draftJson, includedParts, parseDraft, shotProblem } from "./bugDraft";
 import { FAQ_ENTRIES, FAQ_TOPICS, faqLink, faqTopicFor } from "./faq";
 import { settingsMatches, settingsTabOf } from "./settingsSearch";
-import { helperPromptShows, updateToShow } from "./shellBanners";
+import { helperPromptShows } from "./shellBanners";
 
 describe("navigation", () => {
   it("opens every section with its first screen and lists each screen once", () => {
@@ -54,15 +54,6 @@ describe("navigation", () => {
 });
 
 describe("banners", () => {
-  const check = { current: "0.0.2", latest: "0.0.3", newer: true, url: "" };
-  it("tells about a newer version until it is closed", () => {
-    expect(updateToShow(check, null)).toBe("0.0.3");
-    expect(updateToShow(check, "0.0.3")).toBeNull();
-    expect(updateToShow(check, "0.0.2")).toBe("0.0.3");
-    expect(updateToShow({ ...check, newer: false }, null)).toBeNull();
-    expect(updateToShow(null, null)).toBeNull();
-  });
-
   it("asks to update an older helper, except where the screen says so itself", () => {
     const base = { helperVersion: "0.0.1", engineVersion: "0.0.2", pathname: "/files", dismissedFor: null };
     expect(helperPromptShows(base)).toBe(true);

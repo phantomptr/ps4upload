@@ -117,8 +117,8 @@ Yes. They use different ports, so both apps can be open at the same time:
 
 | | PS4Upload | PS5Upload |
 |---|---|---|
-| App engine (this computer) | 19123 | 19113 |
-| Package server for Stream & install (this computer) | 19124 | — |
+| App engine (this computer) | 19310 | 19113 |
+| Package server for Stream & install (this computer) | 19311 | — |
 | Helper on the console | 9130, 9131 | 9120, 9121 |
 
 ## How do I install a game, an update or an add-on?
@@ -128,7 +128,7 @@ ahead: the PS4 downloads the package straight from your computer and installs it
 copy to clean up afterwards. Keep the app open until the install finishes. A 5 GB game took about
 a minute and a half on a wired PS4 Pro.
 
-Your computer has to let the PS4 reach it on port **19124**: if your firewall asks, allow
+Your computer has to let the PS4 reach it on port **19311**: if your firewall asks, allow
 PS4Upload. Only the packages you chose are served there, each under its own random address.
 
 **"Already installed"**: the PS4 already has this exact game. Uninstall it first (Games, then the
@@ -155,7 +155,7 @@ PS4 Pro with firmware 9.00.
 - `0x80a3000c`: a game is running. Close it, then try again.
 
 If the install stays at 0% or the PS4 stops answering, the PS4 may not reach this computer: allow
-PS4Upload through your firewall (port 19124) and check that both are on the same network.
+PS4Upload through your firewall (port 19311) and check that both are on the same network.
 If the install still fails, use Bug Report to save the logs for your report.
 
 ## Can I send other payloads to the PS4?

@@ -242,7 +242,7 @@ void Friends::parse(const char *text, std::size_t len) noexcept
         char num[16];
         copy(num, sizeof num, f[1], fl[1]);
         const long port = std::strtol(num, nullptr, 10);
-        x.port = static_cast<std::uint16_t>(port > 0 && port < 65536 ? port : 19123);
+        x.port = static_cast<std::uint16_t>(port > 0 && port < 65536 ? port : 19310);
         x.tailnet = fl[2] == 1 && f[2][0] == '1';
         copy(num, sizeof num, f[3], fl[3]);
         x.seen = static_cast<std::uint32_t>(std::strtoul(num, nullptr, 10));

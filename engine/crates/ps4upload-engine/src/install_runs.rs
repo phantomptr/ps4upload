@@ -122,6 +122,22 @@ pub fn running_on(host: &str) -> bool {
         })
 }
 
+/// What the installs the engine follows on `host` (lower case) install: each package's path or
+/// link.
+pub fn running_sources(host: &str) -> Vec<String> {
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter_map(|r| {
+            let r = r.lock().unwrap_or_else(|e| e.into_inner());
+            (r.state == "running"
+                && ps4upload_ava1::client::host_of(&r.addr).eq_ignore_ascii_case(host))
+            .then(|| r.src.clone())
+        })
+        .collect()
+}
+
 /// The packages on the PS4 `host` (lower case) that an install the engine follows reads now:
 /// their paths on the PS4.
 pub fn installing_from(host: &str) -> Vec<String> {
@@ -144,6 +160,8 @@ pub fn installing_from(host: &str) -> Vec<String> {
 pub struct RunHandle {
     run: Arc<Mutex<Run>>,
     data_dir: Option<PathBuf>,
+    /// This engine's turn to install there, kept until the run's last handle goes.
+    turn: Option<Arc<crate::mesh_api::InstallLock>>,
 }
 
 fn now() -> u64 {
@@ -186,9 +204,16 @@ impl RunHandle {
         let h = RunHandle {
             run,
             data_dir: st.data_dir.clone(),
+            turn: None,
         };
         h.phase("resolve");
         h
+    }
+
+    /// Holds this engine's turn to install until the run ends.
+    pub(crate) fn holding(mut self, turn: Option<Arc<crate::mesh_api::InstallLock>>) -> RunHandle {
+        self.turn = turn;
+        self
     }
 
     pub fn id(&self) -> String {
@@ -761,7 +786,7 @@ mod tests {
     #[test]
     fn the_token_is_read_from_a_package_link() {
         assert_eq!(
-            token_of("http://10.0.0.2:19124/pkg-host/abcd/UP0000.pkg"),
+            token_of("http://10.0.0.2:19311/pkg-host/abcd/UP0000.pkg"),
             Some("abcd")
         );
         assert_eq!(token_of("http://example.com/x.pkg"), None);
@@ -808,7 +833,7 @@ mod tests {
     fn only_a_failed_console_check_stops_an_install() {
         let mut r = Reach {
             host: "10.0.0.2".into(),
-            port: 19124,
+            port: 19311,
             engine_ok: true,
             console: "not_checked".into(),
             console_ms: None,

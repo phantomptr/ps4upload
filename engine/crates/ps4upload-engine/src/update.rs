@@ -158,6 +158,7 @@ pub fn newest_release(list: &Value) -> Option<Value> {
                 "url": page,
                 "prerelease": r["prerelease"].as_bool().unwrap_or(false),
                 "published_at": r["published_at"],
+                "notes": r["body"].as_str().unwrap_or_default(),
                 "assets": r["assets"].as_array().into_iter().flatten()
                     .filter_map(|asset| asset["name"].as_str())
                     .collect::<Vec<_>>(),
@@ -202,8 +203,10 @@ pub struct CheckQuery {
 }
 
 /// `GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,
-/// published_at, checked_at}` (`latest` null when nothing is published); GitHub unreachable:
-/// 502 `unreachable`.
+/// published_at, notes, assets, docker, friends_playing, checked_at}` (`latest` null when nothing
+/// is published; `docker`: this engine runs in a container, updated by pulling its image;
+/// `friends_playing`: who plays through a Play Room now, since updating ends their game); GitHub
+/// unreachable: 502 `unreachable`.
 pub async fn check(State(st): State<AppState>, Query(q): Query<CheckQuery>) -> Response {
     let refresh = q.refresh.is_some_and(|v| v == "1" || v == "true");
     let stable = q.channel.as_deref() == Some("stable");
@@ -255,12 +258,25 @@ pub async fn check(State(st): State<AppState>, Query(q): Query<CheckQuery>) -> R
         "url": RELEASES_PAGE,
         "prerelease": false,
         "published_at": null,
+        "notes": "",
         "assets": [],
+        "docker": crate::room_env::in_container(),
+        "friends_playing": crate::join::friends_playing_any()
+            .into_iter()
+            .map(|(console, friends)| json!({ "console": console, "friends": friends }))
+            .collect::<Vec<_>>(),
         "checked_at": checked_at,
     });
     if let Some(r) = newest_release(&list) {
         let newer = r["latest"].as_str().is_some_and(|l| is_newer(VERSION, l));
-        for k in ["latest", "url", "prerelease", "published_at", "assets"] {
+        for k in [
+            "latest",
+            "url",
+            "prerelease",
+            "published_at",
+            "notes",
+            "assets",
+        ] {
             out[k] = r[k].clone();
         }
         out["newer"] = json!(newer);

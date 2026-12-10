@@ -215,7 +215,7 @@ fn listen_port() -> u16 {
     std::env::var("PS4UPLOAD_ENGINE_PORT")
         .ok()
         .and_then(|s| s.parse().ok())
-        .unwrap_or(19123)
+        .unwrap_or(19310)
 }
 
 /// The request came through a reverse proxy: its `Host` port is the proxy's, and nothing listens
@@ -2622,6 +2622,6 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert("host", "127.0.0.1:19114".parse().unwrap());
         assert_eq!(port_of(&h), 19114);
-        assert_eq!(port_of(&HeaderMap::new()), 19123);
+        assert_eq!(port_of(&HeaderMap::new()), 19310);
     }
 }

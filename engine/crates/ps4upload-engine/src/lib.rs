@@ -1,4 +1,4 @@
-//! PS4Upload's engine: a small HTTP API on 127.0.0.1:19123 (`PS4UPLOAD_ENGINE_PORT`) that the app
+//! PS4Upload's engine: a small HTTP API on 127.0.0.1:19310 (`PS4UPLOAD_ENGINE_PORT`) that the app
 //! talks to, and that talks to the PS4 (DDP discovery, the payload loader, the helper over AVA1).
 //!
 //! No authentication (the owner's choice): it listens on loopback only, unless a self-hosted
@@ -54,6 +54,7 @@ pub mod experimental;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
+pub mod find_helper;
 pub mod folder_sizes;
 pub mod fpkg;
 pub mod frame_decode;
@@ -85,6 +86,7 @@ pub mod link;
 pub mod local_fs;
 pub mod logs;
 mod mcp;
+pub mod mesh_api;
 pub mod messages;
 pub mod minion;
 pub mod missing_games;
@@ -158,8 +160,9 @@ use ps4upload_core::payload::{self, Lifecycle, Shutdown};
 use serde::Deserialize;
 use serde_json::json;
 
-/// The engine's default port (PS5Upload's is 19113, so both run on one computer).
-pub const DEFAULT_PORT: u16 = 19123;
+/// The engine's default port. PS4Upload's own block is 19310 to 19319 (19311 packages, 19312 HTTPS,
+/// 19313 Minion's spare): PS5Upload uses 19113 to 19132, so both run on one computer or phone.
+pub const DEFAULT_PORT: u16 = 19310;
 pub const PORT_ENV: &str = "PS4UPLOAD_ENGINE_PORT";
 /// Where the helper ELF is when a send has no body: this file, else `ps4upload.elf` next to the
 /// engine's executable.
@@ -435,6 +438,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/nexhen", get(nexhen::status))
         .route("/api/ps4/nexhen/autoload", post(nexhen::autoload))
         .route("/api/ps4/pair", post(api::pair))
+        .route("/api/ps4/helper/check", get(helper_send::check_route))
+        .route("/api/mesh/me", get(mesh_api::me_get).post(mesh_api::me_set))
+        .route("/api/mesh/state", get(mesh_api::state))
+        .route("/api/mesh/activity", post(mesh_api::activity))
+        .route("/api/mesh/lock", post(mesh_api::lock))
+        .route("/api/mesh/device", post(mesh_api::device))
+        .route("/api/mesh/settings", post(mesh_api::settings))
+        .route("/api/mesh/announce", post(mesh_api::announce))
         .route(
             "/api/upload/stage",
             post(browser_upload::stage).layer(axum::extract::DefaultBodyLimit::disable()),
@@ -1083,6 +1094,8 @@ pub async fn serve_with(
     play_app::spawn_feed();
     // …the grant each console's helper hands its app, renewed while the session lasts…
     play_app::spawn_grants();
+    // …this engine on each PS4's list of devices (mesh_api.rs)…
+    mesh_api::spawn(state.clone());
     // …and a home-network responder so the app finds this engine without the helper (UDP 19262).
     if let Ok(at) = listener.local_addr() {
         play_app::set_listen(at);
@@ -1172,6 +1185,9 @@ struct DiscoverQuery {
     /// More /24 networks to sweep, comma-separated: `192.168.1.0/24,10.0.0.0/24`. For an engine
     /// not on the PS4's network itself (Docker without host networking, say).
     subnets: Option<String>,
+    /// `1`: answer as soon as a running helper was found, without waiting for the PS4s that only
+    /// answer discovery.
+    quick: Option<String>,
 }
 
 /// One found console as the contract has it (`addr`, `name`, `firmware` like "9.00", `status`
@@ -1198,15 +1214,18 @@ fn console_json(f: &ps4upload_core::ddp::Found) -> serde_json::Value {
     v
 }
 
-/// `GET /api/consoles/discover?timeout_ms=&subnets=` — the PS4s that answer DDP on UDP 987: by
-/// broadcast, and by a paced unicast sweep of this device's private /24 networks (and `subnets`),
-/// which is what finds a PS4 from an iPhone (iOS drops an app's broadcast).
+/// `GET /api/consoles/discover?timeout_ms=&subnets=&quick=` — the PS4s on this device's private
+/// /24 networks (and `subnets`), found two ways at once: the ones that answer DDP on UDP 987 (by
+/// broadcast, and by a paced unicast sweep: iOS drops an app's broadcast), and the ones where the
+/// helper's own port answers (find_helper.rs), which is what finds a PS4 with Remote Play off.
+/// `helper_running` says which run the helper, `helper_version` which one when it says so.
 async fn discover(State(st): State<AppState>, Query(q): Query<DiscoverQuery>) -> Response {
     let wait = q
         .timeout_ms
         .map(Duration::from_millis)
         .unwrap_or(DISCOVER_DEFAULT)
         .min(DISCOVER_MAX);
+    let quick = matches!(q.quick.as_deref(), Some("1" | "true" | "yes"));
     let mut extra = Vec::new();
     for raw in q.subnets.as_deref().unwrap_or("").split(',') {
         if raw.trim().is_empty() {
@@ -1217,28 +1236,94 @@ async fn discover(State(st): State<AppState>, Query(q): Query<DiscoverQuery>) ->
             Err(e) => return json_err(StatusCode::BAD_REQUEST, e),
         }
     }
-    let r = tokio::task::spawn_blocking(move || match st.discover {
-        // Tests: a stand-in on loopback, no sweep of the real network.
-        Some((targets, bind)) => ps4upload_core::ddp::discover_at(&targets, &[], &bind, wait)
-            .map(|f| (f, ps4upload_core::ddp::nets_to_sweep(&[], &extra))),
+    let ports = find_helper::Ports::of(&st);
+    let (nets, hosts) = match &st.discover {
+        // Tests: the stand-ins on loopback, no sweep of the real network.
+        Some((targets, _)) => (
+            ps4upload_core::ddp::nets_to_sweep(&[], &extra),
+            targets
+                .iter()
+                .filter_map(|t| match t {
+                    SocketAddr::V4(a) => Some(*a.ip()),
+                    SocketAddr::V6(_) => None,
+                })
+                .collect(),
+        ),
         None => {
             let nets = ps4upload_core::ddp::sweep_nets(&extra);
-            ps4upload_core::ddp::discover(wait, &nets).map(|f| (f, nets))
+            let hosts = find_helper::hosts_of(&nets);
+            (nets, hosts)
         }
-    })
-    .await;
-    match r {
-        Ok(Ok((found, nets))) => Json(json!({
-            "consoles": found.iter().map(console_json).collect::<Vec<_>>(),
-            "swept": nets
-                .iter()
-                .map(|n| format!("{}.{}.{}.0/24", n[0], n[1], n[2]))
-                .collect::<Vec<_>>(),
-        }))
-        .into_response(),
-        Ok(Err(e)) => json_err(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")),
-        Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    let asked: std::collections::HashSet<String> = hosts.iter().map(|ip| ip.to_string()).collect();
+    let mut helpers = tokio::spawn(find_helper::sweep(
+        hosts,
+        ports,
+        find_helper::budget(wait, nets.len()),
+        quick,
+    ));
+    let nets2 = nets.clone();
+    let mut ddp = tokio::task::spawn_blocking(move || match st.discover {
+        Some((targets, bind)) => ps4upload_core::ddp::discover_at(&targets, &[], &bind, wait),
+        None => ps4upload_core::ddp::discover(wait, &nets2),
+    });
+    let mut heard = None;
+    if !quick {
+        heard = Some((&mut ddp).await);
     }
+    let hits = (&mut helpers).await.unwrap_or_default();
+    if heard.is_none() && hits.is_empty() {
+        heard = Some((&mut ddp).await);
+    }
+    // Discovery that could not run (a phone that refuses every datagram) is no reason to hide the
+    // helpers found.
+    let found = match heard {
+        Some(Ok(Ok(found))) => found,
+        Some(Ok(Err(e))) => {
+            ps4upload_core::clog!(Warn, "net", "discovery: {e:#}");
+            Vec::new()
+        }
+        Some(Err(e)) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+        None => Vec::new(),
+    };
+    let mut helpers: std::collections::BTreeMap<String, find_helper::Helper> = hits
+        .into_iter()
+        .map(|(ip, h)| (ip.to_string(), h))
+        .collect();
+    let mut consoles = Vec::new();
+    for f in &found {
+        let helper = match helpers.remove(&f.ip) {
+            Some(h) => Some(h),
+            // Heard, but not among the addresses asked (a broadcast reaches further).
+            None if !asked.contains(&f.ip)
+                && f.status.code != ps4upload_core::ddp::CODE_STANDBY =>
+            {
+                find_helper::look(&f.ip, ports).await
+            }
+            None => None,
+        };
+        consoles.push(found_json(console_json(f), helper));
+    }
+    for (ip, h) in helpers {
+        // Only its helper answered: nothing else is known.
+        let c = json!({ "ip": ip, "addr": ip, "name": "", "firmware": null, "status": "on" });
+        consoles.push(found_json(c, Some(h)));
+    }
+    Json(json!({
+        "consoles": consoles,
+        "swept": nets
+            .iter()
+            .map(|n| format!("{}.{}.{}.0/24", n[0], n[1], n[2]))
+            .collect::<Vec<_>>(),
+    }))
+    .into_response()
+}
+
+/// A found console with what is known of its helper.
+fn found_json(mut v: serde_json::Value, helper: Option<find_helper::Helper>) -> serde_json::Value {
+    v["helper_running"] = json!(helper.is_some());
+    v["helper_version"] = json!(helper.and_then(|h| h.version));
+    v
 }
 
 #[derive(Deserialize)]
@@ -1255,7 +1340,9 @@ pub(crate) fn missing_addr() -> Response {
     api_err(StatusCode::BAD_REQUEST, "bad_request", "missing addr")
 }
 
-/// `GET /api/ps4/status?addr=` — the helper's `node.status`.
+/// `GET /api/ps4/status?addr=` — the helper's `node.status`. A helper that runs but has not let
+/// this engine in is an answer too: `{ok: true, helper_running: true, paired: false, why, ...}`
+/// (`why`: `code`, `approval`, `closed` or `blocked`).
 async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
@@ -1271,8 +1358,55 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
             helper_send::mirror(&st, &addr);
             Json(status_json(&s)).into_response()
         }
-        Err(e) => ava1_err(&e),
+        Err(e) => match ps4upload_ava1::client::not_in(&e) {
+            Some(n) => Json(not_in_json(&st, &addr, n).await).into_response(),
+            None => ava1_err(&e),
+        },
     }
+}
+
+/// The status of a helper that has not let this engine in. A helper that says its version keeps
+/// a list of devices: refused there means waiting for an Allow. An older one says nothing and has
+/// to be sent again.
+async fn not_in_json(
+    st: &AppState,
+    addr: &str,
+    n: ps4upload_ava1::client::NotIn,
+) -> serde_json::Value {
+    use ps4upload_ava1::client::{host_of, NotIn};
+    let version = find_helper::version_line(&host_of(addr), find_helper::Ports::of(st)).await;
+    let (why, error) = match n {
+        NotIn::Code => (
+            "code",
+            "This PS4 has not accepted this device yet. Type the code it shows on the TV.",
+        ),
+        NotIn::Blocked => (
+            "blocked",
+            "This PS4 has blocked this device. Unblock it in PS4Upload on another device.",
+        ),
+        NotIn::Closed if version.is_some() => (
+            "approval",
+            "This PS4 asks before a new device connects. Allow this one in PS4Upload on a device \
+             that is already connected.",
+        ),
+        NotIn::Closed => (
+            "closed",
+            "The helper on this PS4 takes no other devices. Send the helper again from this app.",
+        ),
+    };
+    json!({
+        // The helper answers; whether it lets this engine in is `paired`.
+        "ok": true,
+        "helper_running": true,
+        "paired": false,
+        "connected": false,
+        "why": why,
+        "platform": "ps4",
+        "version": version,
+        "error": error,
+        "reason": ps4upload_ava1::client::NOT_PAIRED,
+        "code": ps4upload_ava1::client::NOT_PAIRED,
+    })
 }
 
 /// The PS4 helper sends ps5upload's typed reply: its firmware ("9.00") is in the field named
@@ -1298,6 +1432,7 @@ pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
     json!({
         "ok": true,
         // A status answer means this engine is trusted by the helper.
+        "helper_running": true,
         "paired": true,
         "connected": true,
         "platform": platform,
@@ -1400,6 +1535,10 @@ struct SendQuery {
     /// Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).
     #[serde(default)]
     force: Option<String>,
+    /// A person said yes to what the send cuts off, or to an older helper: only the cooldown is
+    /// still checked.
+    #[serde(default)]
+    confirm: Option<String>,
 }
 
 /// The `node.shutdown` the payload send uses to stop a running helper (on its own thread).
@@ -1424,6 +1563,23 @@ fn stamp_with(client: Option<Arc<Client>>) -> impl FnMut(&mut Vec<u8>) {
     }
 }
 
+/// The helper this engine sends: the file, else the one built in.
+pub(crate) async fn helper_image(st: &AppState) -> Result<Vec<u8>, Box<Response>> {
+    match (st.helper_elf.clone(), bundled_helper()) {
+        (Some(path), _) => tokio::fs::read(&path).await.map_err(|e| {
+            Box::new(json_err(
+                StatusCode::NOT_FOUND,
+                format!("read {}: {e}", path.display()),
+            ))
+        }),
+        (None, Some(b)) => Ok(b.to_vec()),
+        (None, None) => Err(Box::new(json_err(
+            StatusCode::NOT_FOUND,
+            format!("no helper to send: this engine was built without one; put {HELPER_FILE_NAME} next to the engine or set {HELPER_ELF_ENV}"),
+        ))),
+    }
+}
+
 /// `POST /api/payload/send?host=&port=` — the body (an ELF) to the loader, or the helper when
 /// the body is empty. Port defaults to 9021 (the ELF loader; GoldHEN's 9090 when asked).
 async fn payload_send(
@@ -1436,23 +1592,9 @@ async fn payload_send(
     };
     let port = q.port.unwrap_or(ps4upload_core::LOADER_PORT);
     let image = if body.is_empty() {
-        match (st.helper_elf.clone(), bundled_helper()) {
-            (Some(path), _) => match tokio::fs::read(&path).await {
-                Ok(b) => b,
-                Err(e) => {
-                    return json_err(
-                        StatusCode::NOT_FOUND,
-                        format!("read {}: {e}", path.display()),
-                    )
-                }
-            },
-            (None, Some(b)) => b.to_vec(),
-            (None, None) => {
-                return json_err(
-                    StatusCode::NOT_FOUND,
-                    format!("no helper to send: this engine was built without one; put {HELPER_FILE_NAME} next to the engine or set {HELPER_ELF_ENV}"),
-                )
-            }
+        match helper_image(&st).await {
+            Ok(b) => b,
+            Err(r) => return *r,
         }
     } else {
         body.to_vec()
@@ -1463,10 +1605,12 @@ async fn payload_send(
     let Some(_slot) = st.sending.take(&host) else {
         return payloads::busy();
     };
-    let force = matches!(q.force.as_deref(), Some("1" | "true" | "yes"));
-    if let Err(r) = helper_send::check(&st, &host, &image, force).await {
+    let yes = |v: &Option<String>| matches!(v.as_deref(), Some("1" | "true" | "yes"));
+    let pass = helper_send::Pass::new(yes(&q.confirm), yes(&q.force));
+    if let Err(r) = helper_send::check(&st, &host, &image, pass).await {
         return *r;
     }
+    helper_send::announce(&st, &host, &image).await;
     let shutdown = shutdown_hook(st.client.clone());
     let mut stamp = stamp_with(st.client.clone());
     let lc = st.lifecycle.clone();
@@ -1559,14 +1703,14 @@ pub fn send_payload_cli(args: &[String]) -> i32 {
 }
 
 pub const USAGE: &str = "usage:
-  ps4upload-engine                       serve the API on 127.0.0.1:19123 (PS4UPLOAD_ENGINE_PORT)
+  ps4upload-engine                       serve the API on 127.0.0.1:19310 (PS4UPLOAD_ENGINE_PORT)
   ps4upload-engine send-payload --host <ip> [--port 9021] <file.elf>
   ps4upload-engine --healthcheck         exit 0 when the engine on this computer answers
   ps4upload-engine mcp [--url URL]       an MCP server on stdin/stdout for an AI assistant: it
                                          passes each message to the running engine's /mcp
 
 settings (environment):
-  PS4UPLOAD_ENGINE_PORT  the port (19123)
+  PS4UPLOAD_ENGINE_PORT  the port (19310)
   PS4UPLOAD_BIND         the address to listen on (127.0.0.1; 0.0.0.0 for every interface)
   PS4UPLOAD_ALLOW_IP     other computers that may use it: addresses or ranges, comma-separated
                          (192.168.1.0/24). The engine has no password: a network you trust only.

@@ -50,7 +50,7 @@ test("a link without its room or fingerprint says so and offers nothing to open"
 });
 
 test("the same Wi-Fi button goes to a home-network address", () => {
-  for (const host of ["192.168.1.20:19123", "10.0.0.5:19123", "172.16.4.4", "172.31.255.1", "169.254.10.10", "100.64.0.1", "100.127.3.3"]) {
+  for (const host of ["192.168.1.20:19310", "10.0.0.5:19310", "172.16.4.4", "172.31.255.1", "169.254.10.10", "100.64.0.1", "100.127.3.3"]) {
     const { lan } = open(link(`http://${host}/share/`));
     assert.equal(lan.hidden, false, host);
     assert.equal(lan.href, `http://${host}/share/#room=abcdefgh1234&fp=AA11`, host);

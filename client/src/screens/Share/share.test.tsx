@@ -80,7 +80,7 @@ describe("what is shared", () => {
 
   it("knows a Share link", () => {
     expect(isShareLink("https://ps4upload.phantomptr.com/share/#room=AbCdEfGhIjKlMnOpQrStUv&fp=AA&hub=h")).toBe(true);
-    expect(isShareLink("http://192.168.1.10:19123/share#room=AbCdEfGhIjKlMnOpQrStUv")).toBe(true);
+    expect(isShareLink("http://192.168.1.10:19310/share#room=AbCdEfGhIjKlMnOpQrStUv")).toBe(true);
     expect(isShareLink("https://ps4upload.phantomptr.com/join/#room=AbCdEfGhIjKlMnOpQrStUv")).toBe(false);
   });
 });

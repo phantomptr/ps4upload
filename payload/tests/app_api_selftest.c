@@ -159,7 +159,7 @@ static void test_routes(void) {
     CHECK(post("/v1/rp/pin", "{}", &b) == 409 && !strcmp(b, "{\"error\":\"unsupported\"}"));
     CHECK(get("/v1/rp/pin", &b) == 200 && strstr(b, "\"state\":\"idle\""));
     CHECK(post("/v1/rp/pin/cancel", "{}", &b) == 200 && !strcmp(b, "{\"ok\":true}"));
-    CHECK(post("/v1/tailnet/forward", "{\"peer\":\"100.64.0.1\",\"port\":19123}", &b) == 409 &&
+    CHECK(post("/v1/tailnet/forward", "{\"peer\":\"100.64.0.1\",\"port\":19310}", &b) == 409 &&
           !strcmp(b, "{\"error\":\"unsupported\"}"));
     CHECK(get("/v1/tailnet/forward", &b) == 200 && !strcmp(b, "{\"state\":\"tailnet_off\"}"));
     CHECK(post("/v1/tailnet/forward/close", "{}", &b) == 200);
@@ -186,16 +186,16 @@ static void test_mesh(void) {
     /* hello: who it is and where the app reaches it */
     {
         const char *h1 = "{\"name\":\"Desk \\\"PC\\\"\",\"kind\":\"desktop\",\"os\":\"macOS\",\"app\":\"0.1.0\","
-                         "\"play\":{\"port\":19123,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}}";
+                         "\"play\":{\"port\":19310,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}}";
         n = play_mesh_hello_json(K1, h1, strlen(h1), g_now, "0.1.0", out, sizeof out);
     }
     /* the name has escapes: not read, the handshake's name stands in */
     CHECK(n > 0 && strstr(out, "\"ok\":true,\"you\":\"1111") && strstr(out, "\"app_api\":true") && strstr(out, "\"new\":true"));
     n = play_mesh_hello_json(K1,
                              "{\"name\":\"Desk\",\"kind\":\"desktop\",\"os\":\"macOS\",\"app\":\"0.1.0\","
-                             "\"play\":{\"port\":19123,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}}",
+                             "\"play\":{\"port\":19310,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}}",
                              strlen("{\"name\":\"Desk\",\"kind\":\"desktop\",\"os\":\"macOS\",\"app\":\"0.1.0\","
-                                    "\"play\":{\"port\":19123,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}}"),
+                                    "\"play\":{\"port\":19310,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}}"),
                              g_now, "0.1.0", out, sizeof out);
     CHECK(n > 0 && strstr(out, "\"new\":false"));
     {
@@ -214,7 +214,7 @@ static void test_mesh(void) {
     CHECK(strstr(b, "\"addr\":\"100.65.8.9\",\"tailnet\":true,\"port\":null,\"join_ws\":null,\"app_ws\":null"));
     CHECK(strstr(b, "{\"id\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"name\":\"Desk\","
                     "\"kind\":\"desktop\",\"version\":\"0.1.0\",\"addr\":\"192.168.1.10\",\"tailnet\":false,"
-                    "\"port\":19123,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}"));
+                    "\"port\":19310,\"join_ws\":\"/api/join/ws\",\"app_ws\":\"/api/play/app\"}"));
     CHECK(strstr(b, "\"name\":\"Laptop\",\"kind\":\"desktop\",\"version\":\"0.1.0\",\"addr\":\"100.3.4.5\","
                     "\"tailnet\":false,\"port\":null"));
     /* a hello without play clears it: K1 becomes the engine */
@@ -261,14 +261,14 @@ static void test_grants(void) {
     char out[2048];
     const char *b;
     const char *g1 = "{\"engine_id\":\"ignored\",\"engine_name\":\"Desk\",\"grant\":"
-                     "\"ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789\",\"ttl_s\":120,\"port\":19123}";
+                     "\"ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789\",\"ttl_s\":120,\"port\":19310}";
     g_grant_reads_left = 100;
     CHECK(get("/v1/play/grants", &b) == 200 && !strcmp(b, "{\"grants\":[]}"));
     CHECK(play_mesh_grant_json(K1, 0x0A01A8C0u, g1, strlen(g1), g_now, out, sizeof out) > 0 &&
           !strcmp(out, "{\"ok\":true,\"expires_s\":120}"));
     CHECK(get("/v1/play/grants", &b) == 200);
     CHECK(!strcmp(b, "{\"grants\":[{\"engine_id\":\"1111111111111111111111111111111111111111111111111111111111111111\","
-                     "\"name\":\"Desk\",\"kind\":\"desktop\",\"addr\":\"192.168.1.10\",\"port\":19123,"
+                     "\"name\":\"Desk\",\"kind\":\"desktop\",\"addr\":\"192.168.1.10\",\"port\":19310,"
                      "\"app_ws\":\"/api/play/app\",\"grant\":\"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789\","
                      "\"expires_s\":120}]}"));
     /* one time */

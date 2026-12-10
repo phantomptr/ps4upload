@@ -9,7 +9,7 @@
 #     -e PS4UPLOAD_ALLOW_IP=192.168.1.0/24 ghcr.io/phantomptr/ps4upload-engine
 #
 # Settings (environment):
-#   PS4UPLOAD_ENGINE_PORT  the API's port (19123)
+#   PS4UPLOAD_ENGINE_PORT  the API's port (19310)
 #   PS4UPLOAD_BIND         where it listens: 0.0.0.0 here (every interface); the engine's own
 #                          default outside Docker is 127.0.0.1
 #   PS4UPLOAD_ALLOW_IP     which other computers may use it: addresses or ranges, comma-separated.
@@ -18,7 +18,7 @@
 #   PS4UPLOAD_HELPER_ELF   a different helper to send instead of the one built in
 #
 # Host networking (Linux): finding PS4s on the network is a UDP broadcast, and Stream & install
-# has the PS4 download the package from this computer (port 19124). Neither works through
+# has the PS4 download the package from this computer (port 19311). Neither works through
 # Docker's default bridge network. Docker Desktop (macOS, Windows) cannot do host networking.
 #
 # SECURITY: the engine has NO password. Anyone PS4UPLOAD_ALLOW_IP lets in can install, delete and
@@ -67,9 +67,9 @@ COPY --from=builder --chown=65532:65532 /rootfs-data/ /
 # already running on the PS4 has to be sent again or paired.
 ENV HOME=/data TMPDIR=/tmp PS4UPLOAD_DATA_DIR=/data PS4UPLOAD_BIND=0.0.0.0
 VOLUME ["/data"]
-EXPOSE 19123
+EXPOSE 19310
 # Stream & install: the PS4 downloads the package from here.
-EXPOSE 19124
+EXPOSE 19311
 # Unprivileged (65532, "nonroot" by convention; scratch has no /etc/passwd and needs none).
 USER 65532:65532
 # No shell or HTTP client in scratch: the engine probes itself (GET /api/version, no PS4 needed).

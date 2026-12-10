@@ -13,9 +13,14 @@ import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, 
 import { arrangeNav, isArrangeable, MAX_PINNED, togglePin, toggleHidden } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
-import { useUpdateChecks, useUpdateWaiting } from "../state/appUpdates";
+import { useSettingsDot } from "../state/updateNoticeRuntime";
+import { UpdateBanner } from "./UpdateBanner";
+import { UpdateFinishing } from "./UpdateFinishing";
+import { useUpdateChecks } from "./useUpdateChecks";
 import { useTrayApply } from "../components/settings/TraySettings";
 import { ShellBanners } from "./ShellBanners";
+import { DeviceDialogs } from "./DeviceDialogs";
+import { useMeshSync } from "./useMeshSync";
 import { useMovedConsoleWatch } from "./MovedConsoleBanner";
 import { useOpenedWithApp } from "./OpenedWithApp";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
@@ -59,7 +64,7 @@ function Sidebar() {
   const hiddenNav = useSettings((s) => s.hiddenNav);
   const pinnedNav = useSettings((s) => s.pinnedNav);
   const setSettings = useSettings((s) => s.set);
-  const hasUpdate = !!useUpdateWaiting();
+  const hasUpdate = useSettingsDot();
   const arranged = arrangeNav(hiddenNav, pinnedNav);
   const hiddenCount = hiddenNav.filter((to) => isArrangeable(to)).length;
   const pinFull = arranged.pinned.length >= MAX_PINNED;
@@ -289,7 +294,7 @@ function Sidebar() {
 function PhoneNav() {
   const tr = useTr();
   const hiddenNav = useSettings((s) => s.hiddenNav);
-  const hasUpdate = !!useUpdateWaiting();
+  const hasUpdate = useSettingsDot();
   const items = PHONE_NAV_ROUTES.filter((to) => !hiddenNav.includes(to))
     .map((to) => ALL_NAV_ITEMS.find((i) => i.to === to))
     .filter((i): i is NavItem => !!i);
@@ -329,6 +334,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const anyRunning = useRunning().length > 0;
   useTrayApply();
   useConsoleStatusPolling();
+  useMeshSync();
   useUpdateChecks();
   usePlayTimeTracking();
   // A saved PS4 that answers at a new address is offered (ShellBanners).
@@ -348,6 +354,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </main>
         <Toaster />
         <LiveAnnouncer />
+        <DeviceDialogs />
       </div>
     );
   }
@@ -359,6 +366,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <DesktopTopRow />
+          <UpdateBanner />
           <ShellBanners />
           <TvModeReturnBar />
           {/* Each screen is its own scroll area inside (layout/KeptScreens). */}
@@ -375,7 +383,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <LiveAnnouncer />
       <PickedFilesBar />
       <WhatsNewOnLaunch />
+      <UpdateFinishing />
       <PhoneNav />
+      <DeviceDialogs />
     </div>
   );
 }

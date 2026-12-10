@@ -327,11 +327,11 @@ mod tests {
 
     #[test]
     fn https_is_off_unless_asked() {
-        assert_eq!(wanted_from(None, None, 19123), None);
-        assert_eq!(wanted_from(Some("1"), None, 19123), Some(19125));
-        assert_eq!(wanted_from(Some("on"), Some("8443"), 19123), Some(8443));
-        assert_eq!(wanted_from(None, Some("8443"), 19123), Some(8443));
-        assert_eq!(wanted_from(Some("off"), Some("8443"), 19123), None);
+        assert_eq!(wanted_from(None, None, 19310), None);
+        assert_eq!(wanted_from(Some("1"), None, 19310), Some(19312));
+        assert_eq!(wanted_from(Some("on"), Some("8443"), 19310), Some(8443));
+        assert_eq!(wanted_from(None, Some("8443"), 19310), Some(8443));
+        assert_eq!(wanted_from(Some("off"), Some("8443"), 19310), None);
     }
 
     /// The key is never readable by another user, not even while it is being written: a file

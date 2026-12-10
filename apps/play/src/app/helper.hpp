@@ -33,7 +33,7 @@ struct Engine
     char version[24] = {};
     char addr[16] = {};
     bool tailnet = false;
-    std::uint16_t port = 0; // 0: not said (the UDP probe, or the default 19123)
+    std::uint16_t port = 0; // 0: not said (the UDP probe, or the default 19310)
     bool preferred = false; // the one the helper says the app should dial
     char id[72] = {};       // the engine id (13.0.0 helpers): computers are kept by it
 };

@@ -465,7 +465,7 @@ int Canvas::draw_line(Font f, int x, int y, const char *s, const void *pv, int f
     }
     // Right to left: the runs (words) from the last to the first. Plain text between runs is cut
     // into left-to-right islands (from a letter or digit to the last one: "PS4Upload Play",
-    // "192.168.1.20:19123") kept whole, and single neutral characters (spaces, punctuation) that
+    // "192.168.1.20:19310") kept whole, and single neutral characters (spaces, punctuation) that
     // go right to left with the words, brackets mirrored. A simple form of the Unicode bidi rules
     // that is enough for the app's sentences (as PS5Term does it).
     const Face &fc = face(f);

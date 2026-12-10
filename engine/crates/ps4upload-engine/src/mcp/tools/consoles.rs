@@ -1,4 +1,5 @@
-//! Finding PS4s and their helper: `consoles_discover`, `consoles_status`, `consoles_pair`.
+//! Finding PS4s and their helper: `consoles_discover`, `consoles_status`, `consoles_pair`, and the
+//! devices that use one: `devices_list`.
 
 use serde_json::{json, Value};
 
@@ -10,9 +11,11 @@ pub(super) fn tools() -> Vec<ToolDef> {
         ToolDef {
             name: "consoles_discover",
             title: "Find PS4s on the network",
-            description: "Asks the local network which PS4s are there (the PS4's own discovery, \
-                          UDP 987), with each one's address, name, firmware and whether it is on \
-                          or in rest mode. A PS4 on another network will not answer.",
+            description:
+                "Asks the local network which PS4s are there (the PS4's own discovery, and \
+                          the PS4Upload helper's port), with each one's address, name, firmware, \
+                          whether it is on or in rest mode, and whether the helper runs \
+                          (helper_running). A PS4 on another network will not answer.",
             kind: Kind::Read,
             schema: object(
                 json!({
@@ -38,11 +41,24 @@ pub(super) fn tools() -> Vec<ToolDef> {
             name: "consoles_status",
             title: "PS4 helper status",
             description: "Whether the PS4Upload helper runs on a PS4 and answers this engine: its \
-                          version, the PS4's firmware and model. A failure's `reason` says why not \
-                          (helper_not_running, not_paired, unreachable).",
+                          version, the PS4's firmware and model. `paired` false: it runs but has \
+                          not let this engine in, and `why` says what is needed (code: the code on \
+                          the TV; approval: an Allow on another device; closed: the helper sent \
+                          again; blocked: an unblock). A failure's `reason` says why not \
+                          (helper_not_running, unreachable).",
             kind: Kind::Read,
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(path: "/api/ps4/status", done: "The helper answers."),
+        },
+        ToolDef {
+            name: "devices_list",
+            title: "Devices on a PS4",
+            description: "The computers and phones using a PS4 through PS4Upload: which are \
+                          connected now, what each is doing, and any that ask to connect. \
+                          supported false: the helper there is too old to say.",
+            kind: Kind::Read,
+            schema: object(json!({ "console": console() }), &["console"]),
+            run: route!(path: "/api/mesh/state", done: "The PS4's devices."),
         },
         ToolDef {
             name: "consoles_pair",

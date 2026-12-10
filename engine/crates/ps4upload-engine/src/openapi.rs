@@ -79,7 +79,7 @@ mod tests {
         let parsed: Value = serde_json::from_str(document()).expect("the file is JSON");
         assert_eq!(parsed["openapi"], "3.1.0");
         assert_eq!(parsed["info"]["version"], env!("CARGO_PKG_VERSION"));
-        assert_eq!(parsed["servers"][0]["url"], "http://127.0.0.1:19123");
+        assert_eq!(parsed["servers"][0]["url"], "http://127.0.0.1:19310");
         assert!(operation("GET", "/api/version").is_some());
         assert!(operation("get", "/api/version").is_some());
         assert!(operation("GET", "/api/nope").is_none());

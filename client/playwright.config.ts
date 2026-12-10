@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // engine serves it, with every /api/ call answered in the browser by a made-up engine. Its own
 // port, so a dev server on 1430 is neither in the way nor tested by accident; PS4UPLOAD_E2E_PORT
 // moves it when two checkouts run the suite at once.
-const port = Number(process.env.PS4UPLOAD_E2E_PORT) || 14480;
+const port = Number(process.env.PS4UPLOAD_E2E_PORT) || 14580;
 // The same build served with the desktop and phone apps' Content-Security-Policy (project app-csp).
 const cspPort = port + 1;
 

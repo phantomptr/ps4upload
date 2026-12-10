@@ -115,7 +115,7 @@ pub(crate) struct Entry {
     room: Option<crate::join_net::hub::Room>,
     /// The room's name when there is no hub room.
     lan_room: String,
-    /// The engine's page on the home network (`http://192.168.1.10:19123/share`).
+    /// The engine's page on the home network (`http://192.168.1.10:19310/share`).
     lan: Option<String>,
     /// Files made for the share (a save's zip), gone when it ends.
     staging: Option<PathBuf>,

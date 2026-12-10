@@ -1008,6 +1008,9 @@ pub struct InstallBody {
     addr: Option<String>,
     /// A .pkg already on the PS4 (/data, USB).
     path: Option<String>,
+    /// Install though another device is installing on this PS4.
+    #[serde(default)]
+    force: bool,
 }
 
 /// `GET /api/ps4/install/probe?addr=` → `{ok:true, available, why}`: whether the PS4's
@@ -1035,9 +1038,16 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
         );
     };
     ps4upload_core::clog!(Info, "install", "install {path}");
-    let addr = need_addr(b.addr.clone()).unwrap_or_default();
+    let Some(addr) = need_addr(b.addr.clone()) else {
+        return missing_addr();
+    };
+    // One device installs at a time (mesh_api.rs).
+    let turn = match crate::mesh_api::install_turn(&st, &addr, &path, b.force).await {
+        Ok(t) => t,
+        Err(r) => return *r,
+    };
     // Its steps and end are kept (install_runs.rs): the package is already on the PS4.
-    let run = crate::install_runs::RunHandle::begin(&st, &addr, "console", &path);
+    let run = crate::install_runs::RunHandle::begin(&st, &addr, "console", &path).holding(turn);
     run.skip("deliver", "the package is already on the PS4");
     run.phase("install");
     match text_call_value(

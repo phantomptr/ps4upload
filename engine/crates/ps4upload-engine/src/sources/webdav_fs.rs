@@ -1413,7 +1413,7 @@ mod tests {
             "https://nas.example@evil.example/x",
             "http://nas.example:5006/x",
             "http://cdn.example/x",
-            "https://127.0.0.1:19123/api/x",
+            "https://127.0.0.1:19310/api/x",
             "https://localhost/x",
             "https://router/x",
             "https://nas.local/x",

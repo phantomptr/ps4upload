@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, ScrollText, Sparkles } from "lucide-react";
 import { Button } from "../components";
 import { openLink } from "../lib/webLink";
-import { releasePageUrl } from "../components/settings/UpdateRow";
+import { releasePageUrl } from "../lib/releases";
 import changelog from "virtual:changelog";
 import { Dialog } from "../components/Dialog";
 import { ChangelogView } from "../components/ChangelogView";

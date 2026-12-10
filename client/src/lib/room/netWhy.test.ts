@@ -213,23 +213,23 @@ describe("this device's own check (the apps)", () => {
   it("takes the last report when it is fresh, and runs one when there is none or it is old", async () => {
     expect(myNetTier()).toBe("unknown");
     const fresh = answers([REPORT]);
-    expect(await ensureMyNet("http://127.0.0.1:19123/", 1_000_000, fresh.f)).toBe("strict");
-    expect(fresh.asked).toEqual(["http://127.0.0.1:19123/api/join/netcheck"]);
+    expect(await ensureMyNet("http://127.0.0.1:19310/", 1_000_000, fresh.f)).toBe("strict");
+    expect(fresh.asked).toEqual(["http://127.0.0.1:19310/api/join/netcheck"]);
     // Asked again within the minute: nothing goes out.
-    expect(await ensureMyNet("http://127.0.0.1:19123", 1_010_000, fresh.f)).toBe("strict");
+    expect(await ensureMyNet("http://127.0.0.1:19310", 1_010_000, fresh.f)).toBe("strict");
     expect(fresh.asked).toHaveLength(1);
     forgetMyNet();
     const none = answers([{ ran: false }, { ...REPORT, tier: "open" }]);
-    expect(await ensureMyNet("http://127.0.0.1:19123", 2_000_000, none.f)).toBe("open");
-    expect(none.asked[1]).toBe("http://127.0.0.1:19123/api/join/netcheck?run=1");
+    expect(await ensureMyNet("http://127.0.0.1:19310", 2_000_000, none.f)).toBe("open");
+    expect(none.asked[1]).toBe("http://127.0.0.1:19310/api/join/netcheck?run=1");
     forgetMyNet();
     const old = answers([{ ...REPORT, age_s: 4000 }, { ...REPORT, tier: "moderate", age_s: 0 }]);
-    expect(await ensureMyNet("http://127.0.0.1:19123", 3_000_000, old.f)).toBe("moderate");
+    expect(await ensureMyNet("http://127.0.0.1:19310", 3_000_000, old.f)).toBe("moderate");
   });
 
   it("an engine without the check, or one that can't be reached, leaves it unknown", async () => {
-    expect(await fetchNetCheck("http://127.0.0.1:19123", true, answers([404]).f)).toBeNull();
-    expect(await fetchNetCheck("http://127.0.0.1:19123", true, answers([]).f)).toBeNull();
+    expect(await fetchNetCheck("http://127.0.0.1:19310", true, answers([404]).f)).toBeNull();
+    expect(await fetchNetCheck("http://127.0.0.1:19310", true, answers([]).f)).toBeNull();
     expect(myNetTier()).toBe("unknown");
   });
 });

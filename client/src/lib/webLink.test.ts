@@ -3,7 +3,8 @@ import capabilities from "../../src-tauri/capabilities/default.json?raw";
 import catalog from "../../../engine/crates/ps4upload-engine/src/payload_catalog.rs?raw";
 import { useToasts } from "../state/toasts";
 import { DISCORD_URL, GITHUB_URL, KOFI_URL, SITE_URL, X_URL } from "./support";
-import { RELEASES_URL } from "./update";
+
+const RELEASES_URL = "https://github.com/phantomptr/ps4upload/releases";
 import { openLink } from "./webLink";
 
 /** The pages the app's opener may open (a `*` stands for anything, as the plugin reads it). */

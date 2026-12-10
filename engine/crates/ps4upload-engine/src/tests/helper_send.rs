@@ -51,6 +51,73 @@ async fn the_helper_is_not_replaced_under_an_install() {
     assert!(crate::helper_send::check_with(&st, ps4, HELPER, true, true).is_ok());
 }
 
+/// The helper is every device's: what others do with it, and that it is newer than ours, stop a
+/// send that nobody confirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_devices_work_or_a_newer_helper_stops_a_send() {
+    use crate::helper_send::{check_replacing, Pass, Replaced};
+    let st = state(None);
+    let ps4 = "10.99.0.4";
+    let there = |version: &str, others: serde_json::Value| Replaced {
+        version: Some(version.to_string()),
+        others: others.as_array().cloned().unwrap_or_default(),
+    };
+    let busy = json!([{"id": "bb", "name": "Desk", "kind": "desktop",
+                       "items": [{"kind": "Upload", "title": "A"}]}]);
+    let (code, v) = status_and_json(
+        *check_replacing(
+            &st,
+            ps4,
+            HELPER,
+            Pass::No,
+            true,
+            &there("0.1.0", busy.clone()),
+        )
+        .unwrap_err(),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("console_busy")));
+    assert_eq!((&v["others"], &v["running"]), (&busy, &json!([])));
+    assert_eq!(v["downgrade"], json!(null));
+    assert!(v["error"].as_str().unwrap().contains("Desk"), "{v}");
+    let (code, v) = status_and_json(
+        *check_replacing(
+            &st,
+            ps4,
+            HELPER,
+            Pass::No,
+            true,
+            &there("0.10.0", json!([])),
+        )
+        .unwrap_err(),
+    )
+    .await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("helper_newer")));
+    assert_eq!(
+        v["downgrade"],
+        json!({"running": "0.10.0", "ours": "0.1.0"})
+    );
+    // The same or an older one, one that says nothing readable, or a confirmed send.
+    for v in ["0.1.0", "0.0.9", "dev", ""] {
+        assert!(check_replacing(&st, ps4, HELPER, Pass::No, true, &there(v, json!([]))).is_ok());
+    }
+    assert!(check_replacing(
+        &st,
+        ps4,
+        HELPER,
+        Pass::Force,
+        true,
+        &there("9.0.0", busy.clone())
+    )
+    .is_ok());
+    // A person's yes passes these, never the cooldown.
+    let yes = |v: &Replaced| check_replacing(&st, ps4, HELPER, Pass::Confirmed, true, v);
+    assert!(yes(&there("9.0.0", busy.clone())).is_ok());
+    crate::helper_send::after_send_for_test(ps4);
+    let (code, _) = status_and_json(*yes(&there("9.0.0", busy)).unwrap_err()).await;
+    assert_eq!(code, 429);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_raw_call_reaches_the_helper_by_name_or_number() {
     let node = TestNode::start().await;

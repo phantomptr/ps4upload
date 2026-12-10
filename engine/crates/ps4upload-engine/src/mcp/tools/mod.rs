@@ -645,6 +645,7 @@ mod tests {
             "consoles_discover",
             "consoles_status",
             "consoles_pair",
+            "devices_list",
             "files_list",
             "files_stat",
             "files_free_space",

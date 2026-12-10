@@ -3,9 +3,12 @@ import { firstRunStep } from "./firstRun";
 
 describe("setup steps", () => {
   it("opens each step once the one before is done", () => {
-    expect(firstRunStep({ jailbroken: false, added: true, helperUp: true })).toBe(1);
-    expect(firstRunStep({ jailbroken: true, added: false, helperUp: false })).toBe(3);
-    expect(firstRunStep({ jailbroken: true, added: true, helperUp: false })).toBe(4);
-    expect(firstRunStep({ jailbroken: true, added: true, helperUp: true })).toBe(5);
+    expect(firstRunStep({ added: false, helperUp: false, jailbroken: true })).toBe(1);
+    expect(firstRunStep({ added: true, helperUp: false, jailbroken: false })).toBe(2);
+    expect(firstRunStep({ added: true, helperUp: false, jailbroken: true })).toBe(4);
+  });
+
+  it("skips the jailbreak, the port and the send when the helper already runs", () => {
+    expect(firstRunStep({ added: true, helperUp: true, jailbroken: false })).toBe(5);
   });
 });

@@ -358,7 +358,7 @@ void *App::discovery_main(void *self) noexcept
             net::Answer x{};
             x.ip_be = ip;
             x.tailnet = eng[i].tailnet;
-            x.info.port = eng[i].port ? eng[i].port : 19123;
+            x.info.port = eng[i].port ? eng[i].port : 19310;
             std::snprintf(x.info.name, sizeof x.info.name, "%s", eng[i].name);
             std::snprintf(x.info.version, sizeof x.info.version, "%s", eng[i].version);
             std::snprintf(x.info.id, sizeof x.info.id, "%s", eng[i].id);
@@ -1007,7 +1007,7 @@ void App::input_address(std::uint32_t p) noexcept
     {
         char a[64];
         std::uint16_t port = 0;
-        if (split_address(typed_, a, sizeof a, &port, 19123))
+        if (split_address(typed_, a, sizeof a, &port, 19310))
         {
             std::snprintf(addr_, sizeof addr_, "%s", a);
             port_ = port;

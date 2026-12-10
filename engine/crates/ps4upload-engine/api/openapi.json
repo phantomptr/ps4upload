@@ -62,6 +62,33 @@
         },
         "type": "object"
       },
+      "ActivityReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "client": {
+            "description": "This window's id.",
+            "type": "string"
+          },
+          "items": {
+            "description": "What it is doing: `{kind, title?, pct?, stage?}` each, at most 16.",
+            "items": {},
+            "type": "array"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
       "AddOn": {
         "properties": {
           "content_id": {
@@ -140,6 +167,30 @@
           "read_only",
           "setting",
           "locked"
+        ],
+        "type": "object"
+      },
+      "AnnounceReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
         ],
         "type": "object"
       },
@@ -998,6 +1049,40 @@
             "$ref": "#/components/schemas/Destination"
           }
         ]
+      },
+      "DeviceReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "id": {
+            "description": "The device's id.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its new name (`rename`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "description": "`rename`, `remove`, `block`, `unblock`, `allow` or `decline`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "type": "object"
       },
       "DiffBody": {
         "properties": {
@@ -2092,6 +2177,51 @@
         ],
         "type": "object"
       },
+      "LockReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "force": {
+            "description": "Take it over from the device that holds it.",
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "op": {
+            "description": "`take` or `release`.",
+            "type": "string"
+          },
+          "owner": {
+            "description": "The window asking: its locks are its own.",
+            "type": "string"
+          },
+          "ttl": {
+            "description": "Seconds (60 when absent, 600 at most): take it again before then to keep it.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "name"
+        ],
+        "type": "object"
+      },
       "LogLevelBody": {
         "properties": {
           "addr": {
@@ -2108,6 +2238,18 @@
           "level": {},
           "until_s": {}
         },
+        "type": "object"
+      },
+      "MeSet": {
+        "properties": {
+          "name": {
+            "description": "Empty: the computer's own name again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
         "type": "object"
       },
       "MeasureBody": {
@@ -3775,26 +3917,6 @@
         },
         "type": "object"
       },
-      "SettingsReq": {
-        "properties": {
-          "folders": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "online_covers": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "Share": {
         "properties": {
           "comment": {
@@ -4170,6 +4292,10 @@
               "host",
               "console"
             ]
+          },
+          "force": {
+            "description": "Install though another device is installing on this PS4.",
+            "type": "boolean"
           },
           "src": {
             "description": "The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).",
@@ -5012,6 +5138,10 @@
               "console"
             ]
           },
+          "force": {
+            "description": "Install though another device is installing on this PS4.",
+            "type": "boolean"
+          },
           "path": {
             "description": "A .pkg already on the PS4 (/data, USB).",
             "type": [
@@ -5133,6 +5263,26 @@
           "folders",
           "online_covers"
         ],
+        "type": "object"
+      },
+      "engine.collection.SettingsReq": {
+        "properties": {
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "online_covers": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "engine.console_backup.StartBody": {
@@ -5380,6 +5530,36 @@
         ],
         "type": "object"
       },
+      "engine.mesh_api.SettingsReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "prune_days": {
+            "description": "Forget devices not seen for this many days (0: never).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "require_approval": {
+            "description": "A new device waits until one already connected allows it.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.messages.AddrBody": {
         "properties": {
           "addr": {
@@ -5478,6 +5658,10 @@
               "host",
               "console"
             ]
+          },
+          "confirm": {
+            "description": "A person said yes to what the send cuts off: only the helper's cooldown is still checked.",
+            "type": "boolean"
           },
           "force": {
             "description": "Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).",
@@ -6713,7 +6897,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SettingsReq"
+                "$ref": "#/components/schemas/engine.collection.SettingsReq"
               }
             }
           },
@@ -6759,7 +6943,7 @@
     },
     "/api/consoles/discover": {
       "get": {
-        "description": "`GET /api/consoles/discover?timeout_ms=&subnets=` — the PS4s that answer DDP on UDP 987: by\nbroadcast, and by a paced unicast sweep of this device's private /24 networks (and `subnets`),\nwhich is what finds a PS4 from an iPhone (iOS drops an app's broadcast).",
+        "description": "`GET /api/consoles/discover?timeout_ms=&subnets=&quick=` — the PS4s on this device's private\n/24 networks (and `subnets`), found two ways at once: the ones that answer DDP on UDP 987 (by\nbroadcast, and by a paced unicast sweep: iOS drops an app's broadcast), and the ones where the\nhelper's own port answers (find_helper.rs), which is what finds a PS4 with Remote Play off.\n`helper_running` says which run the helper, `helper_version` which one when it says so.",
         "parameters": [
           {
             "in": "query",
@@ -6777,6 +6961,18 @@
             "description": "More /24 networks to sweep, comma-separated: `192.168.1.0/24,10.0.0.0/24`. For an engine\nnot on the PS4's network itself (Docker without host networking, say).",
             "in": "query",
             "name": "subnets",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "`1`: answer as soon as a running helper was found, without waiting for the PS4s that only\nanswer discovery.",
+            "in": "query",
+            "name": "quick",
             "required": false,
             "schema": {
               "type": [
@@ -6818,7 +7014,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Find the PS4s on the local network",
+        "summary": "Find the PS4s on the local network, and which of them run the helper",
         "tags": [
           "consoles"
         ],
@@ -10505,6 +10701,449 @@
         }
       }
     },
+    "/api/mesh/activity": {
+      "post": {
+        "description": "`POST /api/mesh/activity {addr, client, items}` — what one window of this app is doing on the\nPS4, for the other devices to see.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Say what one window of this app is doing on a PS4, for the other devices to see",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/mesh/announce": {
+      "post": {
+        "description": "`POST /api/mesh/announce {addr, kind, text?}` — an event every device on the PS4 sees.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnounceReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Tell every device on a PS4 something, such as that the helper restarts",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/mesh/device": {
+      "post": {
+        "description": "`POST /api/mesh/device {addr, op, id, name?}` — renames, removes, blocks or unblocks a\ndevice, or answers one that asks to connect.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Rename, remove, block or unblock a device on a PS4, or allow or decline one that asks to connect",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/mesh/lock": {
+      "post": {
+        "description": "`POST /api/mesh/lock {addr, op, name, ttl?, force?, label?, owner?}` — takes or releases a\nlock every device on the PS4 sees.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Take or release a lock every device on a PS4 sees",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/mesh/me": {
+      "get": {
+        "description": "`GET /api/mesh/me` — this device as the PS4s list it.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "This device, as the PS4s list it",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/mesh/me {name}` — renames this device on every PS4.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Rename this device on every PS4",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/mesh/settings": {
+      "post": {
+        "description": "`POST /api/mesh/settings {addr, require_approval?, prune_days?}` — the PS4's rules for\ndevices.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.mesh_api.SettingsReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A PS4's rules for devices: whether a new one has to be allowed first, and when unseen ones are forgotten",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/mesh/state": {
+      "get": {
+        "description": "`GET /api/mesh/state?addr=&since=&ev=&client=` — the devices on the PS4 and what each is\ndoing, the ones asking to connect, locks, events and the settings.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "The `rev` of the last answer: the same one answers `{\"same\":true}`.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The `ev` of the last answer: only newer events are listed.",
+            "in": "query",
+            "name": "ev",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "This window's id.",
+            "in": "query",
+            "name": "client",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The devices that use a PS4: who is connected and what each is doing, the ones asking to connect, locks, events and the rules",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/mgmt/call": {
       "post": {
         "description": "`POST /api/mgmt/call {addr, method, body?|body_b64?, timeout_ms?}` → `{ok:true, method,\njson?, text?, b64}`: one helper method, called as it is. For diagnosis and for what the API\nhas no route for yet; the helper's own checks still apply.",
@@ -11178,6 +11817,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "A person said yes to what the send cuts off, or to an older helper: only the cooldown is\nstill checked.",
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -11233,15 +11884,11 @@
                     },
                     {
                       "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "error": {
-                          "type": "string"
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
+                        "code": {},
+                        "downgrade": {},
+                        "error": {},
+                        "others": {},
+                        "reason": {},
                         "running": {
                           "items": {
                             "type": "string"
@@ -11888,7 +12535,31 @@
             "description": "Refused by the engine's address, Origin or Host guards."
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "by": {},
+                        "by_name": {},
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "label": {},
+                        "reason": {},
+                        "until": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
           },
           "500": {
@@ -12223,7 +12894,9 @@
                   "properties": {
                     "console": {},
                     "id": {},
-                    "name": {},
+                    "name": {
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     }
@@ -12374,7 +13047,9 @@
                   "properties": {
                     "console": {},
                     "id": {},
-                    "name": {},
+                    "name": {
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     }
@@ -16301,6 +16976,96 @@
         }
       }
     },
+    "/api/ps4/helper/check": {
+      "get": {
+        "description": "`GET /api/ps4/helper/check?addr=` — what sending this engine's helper would replace there:\nthe running helper, the work it would cut off (this engine's and other devices'), and whether\nit goes back to an older one. Sends nothing.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "cooldown_s": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "downgrade": {},
+                    "helper_running": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "others": {},
+                    "our_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "running_version": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What sending the helper would replace on the PS4: work it would cut off, or a newer helper",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/hw/info": {
       "get": {
         "description": "`GET /api/ps4/hw/info?addr=` → `{ok:true, model, cpus, memory, sdk_version, uptime_s}` (each\nnull when the PS4 does not say). A helper from before it: 502 `unsupported`. Not tried on a\nPS4 yet.",
@@ -16492,6 +17257,20 @@
                         }
                       },
                       "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "by": {},
+                        "by_name": {},
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "label": {},
+                        "reason": {},
+                        "until": {}
+                      },
+                      "type": "object"
                     }
                   ]
                 }
@@ -16525,7 +17304,7 @@
             ],
             "in": "body",
             "name": "addr",
-            "required": false
+            "required": true
           },
           "response_schema": "literal"
         }
@@ -17158,7 +17937,31 @@
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "by": {},
+                        "by_name": {},
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "label": {},
+                        "reason": {},
+                        "until": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
           },
           "500": {
@@ -18648,15 +19451,11 @@
                     },
                     {
                       "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "error": {
-                          "type": "string"
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
+                        "code": {},
+                        "downgrade": {},
+                        "error": {},
+                        "others": {},
+                        "reason": {},
                         "running": {
                           "items": {
                             "type": "string"
@@ -22863,7 +23662,7 @@
     },
     "/api/ps4/status": {
       "get": {
-        "description": "`GET /api/ps4/status?addr=` — the helper's `node.status`.",
+        "description": "`GET /api/ps4/status?addr=` — the helper's `node.status`. A helper that runs but has not let\nthis engine in is an answer too: `{ok: true, helper_running: true, paired: false, why, ...}`\n(`why`: `code`, `approval`, `closed` or `blocked`).",
         "parameters": [
           {
             "in": "query",
@@ -22899,7 +23698,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Whether the helper runs on the PS4 and answers this engine",
+        "summary": "Whether the helper runs on the PS4 and has let this engine in",
         "tags": [
           "consoles"
         ],
@@ -25746,7 +26545,9 @@
                 "schema": {
                   "properties": {
                     "files": {},
-                    "kind": {},
+                    "kind": {
+                      "type": "string"
+                    },
                     "path": {
                       "type": [
                         "string",
@@ -27980,7 +28781,7 @@
     },
     "/api/update/check": {
       "get": {
-        "description": "`GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,\npublished_at, checked_at}` (`latest` null when nothing is published); GitHub unreachable:\n502 `unreachable`.",
+        "description": "`GET /api/update/check` with optional `refresh=1` and `channel=stable` → `{ok, current, latest, newer, url, prerelease,\npublished_at, notes, assets, docker, friends_playing, checked_at}` (`latest` null when nothing\nis published; `docker`: this engine runs in a container, updated by pulling its image;\n`friends_playing`: who plays through a Play Room now, since updating ends their game); GitHub\nunreachable: 502 `unreachable`.",
         "parameters": [
           {
             "description": "Ask GitHub again unless the last answer is under 30 s old.",
@@ -28017,11 +28818,18 @@
                     },
                     "checked_at": {},
                     "current": {},
+                    "docker": {
+                      "type": "boolean"
+                    },
+                    "friends_playing": {},
                     "latest": {
                       "type": "null"
                     },
                     "newer": {
                       "type": "boolean"
+                    },
+                    "notes": {
+                      "type": "string"
                     },
                     "ok": {
                       "type": "boolean"
@@ -28534,7 +29342,7 @@
   "servers": [
     {
       "description": "The engine on this computer, on its default port.",
-      "url": "http://127.0.0.1:19123"
+      "url": "http://127.0.0.1:19310"
     }
   ],
   "tags": [

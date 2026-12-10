@@ -9,7 +9,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 pub const ENGINE_HOST: &str = "127.0.0.1";
-pub const ENGINE_PORT: u16 = 19123;
+pub const ENGINE_PORT: u16 = 19310;
 pub const READINESS_PROBE: &str = "/api/version";
 const PROBE_TIMEOUT: Duration = Duration::from_millis(800);
 

@@ -10,7 +10,7 @@
 #    `npx tauri icon`) over the placeholder `tauri android init` seeds.
 #
 # 1) Loopback cleartext for the engine inside the app. The app links ps4upload-engine in-process
-#    (client/src-tauri/src/engine_mobile.rs) and the page fetches http://127.0.0.1:19123 as on a
+#    (client/src-tauri/src/engine_mobile.rs) and the page fetches http://127.0.0.1:19310 as on a
 #    computer. A release build forbids plain http, so the page could not reach its own engine.
 #    A network-security-config allows plain http to 127.0.0.1 and localhost only.
 #
@@ -24,7 +24,8 @@
 #
 # 4) Android 17's local network permission. From targetSdk 37 (what `tauri android init`
 #    generates), connections to devices on the local network need ACCESS_LOCAL_NETWORK, a runtime
-#    permission: without it every connection to the PS4 fails. Declared, and asked for at launch.
+#    permission: without it every connection to the PS4 fails. Declared, asked for at launch,
+#    and PS4UploadNet lets the page see that it is blocked and ask again.
 #
 # 5) No Gradle or Kotlin daemon left running after a build (gradle.properties).
 #
@@ -72,7 +73,7 @@ mkdir -p "$xmldir"
 # --- (1) loopback-only cleartext ----------------------------------------
 cat >"$xmldir/network_security_config.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Loopback-only cleartext: the page fetches the engine inside the app at 127.0.0.1:19123 over
+<!-- Loopback-only cleartext: the page fetches the engine inside the app at 127.0.0.1:19310 over
      plain http. Every other connection from the web view stays https-only. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
@@ -139,7 +140,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 2\n"
+REV = "// ps4upload-patch-rev: 3\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -188,19 +189,47 @@ python3 - "$mainactivity" <<'PY'
 import sys
 path = sys.argv[1]
 src = open(path, encoding="utf-8").read()
-if "requestLocalNetwork" in src:
+if "PS4UploadNet" in src:
     print("MainActivity.kt already asks for the local network, skipping")
     sys.exit(0)
-anchor = "    super.onCreate(savedInstanceState)\n"
-if anchor not in src:
-    sys.exit("::error::onCreate not found in MainActivity.kt")
-src = src.replace(anchor, anchor + "    requestLocalNetwork()\n", 1)
+create_anchor = "    super.onCreate(savedInstanceState)\n"
+webview_anchor = "    super.onWebViewCreate(webView)\n"
+if create_anchor not in src or webview_anchor not in src:
+    sys.exit("::error::onCreate/onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+src = src.replace(create_anchor, create_anchor + "    requestLocalNetwork()\n", 1)
+src = src.replace(webview_anchor, webview_anchor + '''    // The page asks whether it may reach the local network, and asks again (or opens the
+    // app's settings once Android no longer shows its question).
+    webView.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun granted(): Boolean = localNetworkGranted()
+      @android.webkit.JavascriptInterface
+      fun request() { runOnUiThread { requestLocalNetwork(openSettings = true) } }
+    }, "PS4UploadNet")
+''', 1)
 method = '''
   // Android 17+ (targetSdk 37): connections to the PS4 need ACCESS_LOCAL_NETWORK.
-  private fun requestLocalNetwork() {
-    if (android.os.Build.VERSION.SDK_INT < 37) return
+  private var localNetworkAsked = false
+
+  private fun localNetworkGranted(): Boolean =
+    android.os.Build.VERSION.SDK_INT < 37 ||
+      checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK") ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+
+  private fun requestLocalNetwork(openSettings: Boolean = false) {
+    if (localNetworkGranted()) return
     val perm = "android.permission.ACCESS_LOCAL_NETWORK"
-    if (checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+    // After a second "Don't allow" Android shows no question: the page's button then opens
+    // the app's settings.
+    if (openSettings && localNetworkAsked && !shouldShowRequestPermissionRationale(perm)) {
+      startActivity(
+        android.content.Intent(
+          android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+          android.net.Uri.fromParts("package", packageName, null),
+        ),
+      )
+      return
+    }
+    localNetworkAsked = true
     requestPermissions(arrayOf(perm), 4217)
   }
 '''

@@ -327,7 +327,7 @@ void Settings::parse(const char *text, std::size_t len) noexcept
             char num[16];
             copy(num, sizeof num, f[1], fl[1]);
             const long port = std::strtol(num, nullptr, 10);
-            h.port = static_cast<std::uint16_t>(port > 0 && port < 65536 ? port : 19123);
+            h.port = static_cast<std::uint16_t>(port > 0 && port < 65536 ? port : 19310);
             copy(num, sizeof num, f[2], fl[2]);
             h.seen = static_cast<std::uint32_t>(std::strtoul(num, nullptr, 10));
             copy(h.token, sizeof h.token, f[3], fl[3]);

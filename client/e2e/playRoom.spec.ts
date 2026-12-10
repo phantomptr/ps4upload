@@ -222,12 +222,12 @@ test("a home network's link the app can't open says so, with the link to copy", 
   await seedConsole(page);
   await mockEngine(page);
   await page.goto("/#/play?mode=friend");
-  await page.getByTestId("join-friend-input").fill("http://192.0.2.20:19123/join#i=0f0f0f0f0f0f0f0f");
+  await page.getByTestId("join-friend-input").fill("http://192.0.2.20:19310/join#i=0f0f0f0f0f0f0f0f");
   await page.getByTestId("join-friend-go").click();
   const said = page.getByTestId("join-friend-opened");
   await expect(said).toHaveAttribute("data-ok", "0");
   await expect(said).toContainText("The app can't open this link itself.");
-  await expect(said).toContainText("http://192.0.2.20:19123/join#i=0f0f0f0f0f0f0f0f");
+  await expect(said).toContainText("http://192.0.2.20:19310/join#i=0f0f0f0f0f0f0f0f");
   await expect(said.getByRole("button", { name: "Copy link" })).toBeVisible();
 });
 
