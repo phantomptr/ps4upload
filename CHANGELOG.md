@@ -22,8 +22,8 @@ What's new in PS4Upload, written for humans.
   On the PS4 as soon as it is done. Not tested on a PS4 yet.
 - **Name your drives.** In Volumes, give a USB drive a name; it follows the drive to another port
   and shows in Files. Needs the new helper. Not tested on a PS4 yet.
-- **Hardware** shows CPU usage and each drive's partitions, and warns when nexHEN also sets the
-  fan. Needs the new helper. Not tested on a PS4 yet.
+- **Hardware** shows each drive's partitions, and warns when nexHEN also sets the fan. Needs the
+  new helper. Not tested on a PS4 yet.
 - **Saves** show when they last changed, and the PS4 can show a notice when a backup check ends
   (off until you turn it on). Not tested on a PS4 yet.
 - **PS4 packages made in Workshop** from games with trophies no longer stop at the start with
