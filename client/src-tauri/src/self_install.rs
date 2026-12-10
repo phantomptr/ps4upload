@@ -2446,7 +2446,7 @@ mod tests {
                 let trap = s.find(r#"trap 'rm -f "$marker"' EXIT"#).unwrap();
                 let wait = s.find("while kill -0").unwrap();
                 let done = s.rfind(r#"rm -f "$marker""#).unwrap();
-                assert!(write < trap && trap < wait && wait < done, "{s}");
+                assert!(trap < write && write < wait && wait < done, "{s}");
                 // A signal ends it through the same trap.
                 assert!(s.contains("trap 'exit 1' HUP INT TERM"));
                 if relaunch {
