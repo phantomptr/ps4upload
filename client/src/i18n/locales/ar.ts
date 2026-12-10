@@ -2757,6 +2757,10 @@ const ar: Translations = {
   nexhen_installed: "nexHEN مُعدّ على جهاز PS4 هذا (لا يعمل الآن)",
   nexhen_autoload: "شغّل مساعد PS4Upload مع nexHEN",
   nexhen_autoload_hint: "يشغّل nexHEN المساعد في كل مرة يبدأ فيها PS4، فلا داعي لإرساله. يوضع المساعد في ‎/data/nexHEN/payloads ويُدرج أولًا في payloads.ini؛ وتبقى حمولاتك الأخرى في أماكنها.",
+  whats_new_in: "ما الجديد في v{version}",
+  whats_new_since: "الجديد منذ v{version}",
+  whats_new_full_changelog: "سجل التغييرات الكامل على GitHub",
+  whats_new_view_github: "عرض على GitHub",
 };
 
 export default ar;

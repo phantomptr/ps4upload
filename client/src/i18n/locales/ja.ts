@@ -2757,6 +2757,10 @@ const ja: Translations = {
   nexhen_installed: "この PS4 には nexHEN が設定されています（今は動いていません）",
   nexhen_autoload: "nexHEN と一緒に PS4Upload のヘルパーを起動",
   nexhen_autoload_hint: "PS4 の起動のたびに nexHEN がヘルパーを起動するので、送る必要がなくなります。ヘルパーは /data/nexHEN/payloads に置かれ、payloads.ini の先頭に入ります。ほかのペイロードの順番はそのままです。",
+  whats_new_in: "v{version} の新着情報",
+  whats_new_since: "v{version} 以降の新着情報",
+  whats_new_full_changelog: "GitHub の変更履歴をすべて見る",
+  whats_new_view_github: "GitHubで見る",
 };
 
 export default ja;
