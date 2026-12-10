@@ -279,3 +279,6 @@ site/altstore.json
 engine/fuzz/corpus/
 engine/fuzz/artifacts/
 engine/fuzz/coverage/
+
+# The website screenshots before they become site/assets/shots (client/site-shots).
+client/site-shots/out/

@@ -341,6 +341,24 @@ async fn cleanup_finds_leftovers_and_deletes_only_what_the_rules_allow() {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     assert!(gone("/data/old.PKG") && gone("/data/empty") && gone("/data/staged.ava-part"));
+    // A folder that was empty when it was scanned and has files now is left alone.
+    node.put("/data/filled/game/eboot.bin", data(9));
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/cleanup/delete",
+        &body(json!({"addr": "127.0.0.1", "paths": ["/data/filled"]})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (&v["jobs"], &v["refused"]),
+        (
+            &json!([]),
+            &json!([{"path": "/data/filled", "reason": "changed"}])
+        )
+    );
+    assert!(!gone("/data/filled/game/eboot.bin"));
     // What the rules refuse is all still there.
     assert!(!gone("/data/ps4upload/startup.log"));
     assert!(!gone("/user/app/CUSA00001/app.pkg"));

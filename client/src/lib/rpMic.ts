@@ -48,13 +48,20 @@ export class MicCapture {
   private node: ScriptProcessorNode | null = null;
   private encoder: EncoderLike | null = null;
   private ts = 0;
+  private stopped = false;
 
   constructor(private readonly onPacket: (packet: Uint8Array) => void) {}
 
-  async start(): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({
+  /** Turns the microphone on (false: stopped while the system still asked about it). */
+  async start(): Promise<boolean> {
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 2, sampleRate: 48000, echoCancellation: true, noiseSuppression: true },
     });
+    if (this.stopped) {
+      for (const t of stream.getTracks()) t.stop();
+      return false;
+    }
+    this.stream = stream;
     const Enc = (globalThis as unknown as { AudioEncoder: new (i: unknown) => EncoderLike }).AudioEncoder;
     this.encoder = new Enc({
       output: (chunk: { byteLength: number; copyTo: (d: Uint8Array) => void }) => {
@@ -100,9 +107,11 @@ export class MicCapture {
     mute.gain.value = 0;
     this.node.connect(mute);
     mute.connect(this.ctx.destination);
+    return true;
   }
 
   stop(): void {
+    this.stopped = true;
     this.node?.disconnect();
     this.node = null;
     void this.ctx?.close().catch(() => undefined);

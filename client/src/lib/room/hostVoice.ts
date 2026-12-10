@@ -1,8 +1,10 @@
 // The host's own room voice, for as long as their room is open (not as long as a panel is): the
 // Room panel, the full-screen game and the shortcuts all use this one. It is turned off when the
-// room's voice goes off or the room closes (endHostVoice), never because a panel closed.
+// room's voice goes off or the room closes (endHostVoice), never because a panel closed. The mic
+// also goes off with the stream it was turned on for (Play left, or another PS4's stream): the
+// engine ties it to that socket, and no one would hear it.
 
-import { hostRoom } from "./hostRoom";
+import { hostRoom, onHostSocketChange } from "./hostRoom";
 import { RoomVoice } from "./roomVoice";
 
 let voice: RoomVoice | null = null;
@@ -30,6 +32,9 @@ export function hostVoice(): RoomVoice {
   };
   let lastFrom = hostRoom.snap().micFrom;
   unwatch = hostRoom.subscribe(follow);
+  onHostSocketChange(() => {
+    if (v.getState() === "live" || v.getState() === "starting") v.stop();
+  });
   follow();
   return v;
 }
@@ -47,6 +52,7 @@ export function endHostVoice(): void {
   unwatch?.();
   unwatch = null;
   hostRoom.onVoice = null;
+  onHostSocketChange(null);
   voice.close();
   voice = null;
 }

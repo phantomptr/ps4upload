@@ -23,6 +23,7 @@ import {
   KeyRound,
   Link2,
   Loader2,
+  MonitorUp,
   PackagePlus,
   Pencil,
   RefreshCw,
@@ -67,6 +68,7 @@ import {
   UnzipDialog,
   type FileJob,
 } from "../components/FileOps";
+import { CopyToPs4Dialog } from "../components/CopyToPs4";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
@@ -87,10 +89,12 @@ import { crumbs, join, localBaseName, normalize, parent, validName } from "../li
 import { isPackagePath } from "../lib/install";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { errorWords, followTransfers, setStopper, useActivity } from "../state/activity";
+import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { pushNotice } from "../state/toasts";
 import {
   filesKeyAction,
   nextSort,
@@ -127,6 +131,7 @@ type Ask =
   | { kind: "text" }
   | { kind: "rename"; entry: FsEntry }
   | { kind: "copy" | "move"; entry: FsEntry }
+  | { kind: "copy_to"; entries: FsEntry[] }
   | { kind: "chmod"; entry: FsEntry }
   | { kind: "unzip"; entry: FsEntry }
   | { kind: "props"; entry: FsEntry };
@@ -183,7 +188,7 @@ function Browser({ addr }: { addr: string }) {
   const phone = isPhoneApp();
   // A folder asked for in the link (Search's "Open in Files"), else the start folder from
   // Settings when one is set, else the folder open last time.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = params.get("path");
   const [path, setPathState] = useState(() =>
     normalize(
@@ -206,6 +211,9 @@ function Browser({ addr }: { addr: string }) {
     };
   }, [addr]);
   const [ask, setAsk] = useState<Ask | null>(null);
+  // "Copy to another PS4" shows once another PS4 is saved.
+  const consoles = useConsolesStore((s) => s.consoles);
+  const otherPs4s = useMemo(() => consoles.filter((c) => c.addr !== addr), [consoles, addr]);
   const [delJob, setDelJob] = useState<DeleteJob | null>(null);
   const [download, setDownload] = useState<DownloadState | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -226,9 +234,42 @@ function Browser({ addr }: { addr: string }) {
   const [anchor, setAnchor] = useState<string | null>(null);
   const [clip, setClip] = useState<FilesClip | null>(null);
   /** Several deletes run one after another: the folder and the names still to go. */
-  const delBatch = useRef<{ dir: string; rest: string[]; count: number } | null>(null);
+  const delBatch = useRef<{ dir: string; current: string; rest: string[]; count: number } | null>(null);
   /** A paste runs one copy or move after another: what is left of it. */
-  const pasteBatch = useRef<{ clip: FilesClip; dest: string; rest: string[] } | null>(null);
+  const pasteBatch = useRef<{ clip: FilesClip; dest: string; current: string; rest: string[] } | null>(null);
+  /** A batch ended because the person left: what that said stays until something new starts. */
+  const leftNote = useRef(false);
+  // Leaving Files, or going to another PS4, ends what is left of a batch: it must never go on by
+  // itself when the person comes back (the same names may be new files by then). The one item
+  // under way finishes on the PS4.
+  const endBatches = () => {
+    const said: string[] = [];
+    const del = delBatch.current;
+    if (del && del.rest.length > 0) {
+      delBatch.current = null;
+      said.push(tr("files_delete_left", { name: del.current, done: del.count - del.rest.length, count: del.count }));
+    }
+    const put = pasteBatch.current;
+    if (put && put.rest.length > 0) {
+      pasteBatch.current = null;
+      const count = put.clip.names.length;
+      said.push(tr("files_paste_left", { name: put.current, done: count - put.rest.length, count }));
+      // Paste goes on with these, when the person asks for it.
+      setClip({ ...put.clip, names: put.rest });
+      // Ends a loop still waiting for its current item.
+      put.rest = [];
+    }
+    if (said.length === 0) return;
+    leftNote.current = true;
+    const text = said.join(" ");
+    setNotice({ tone: "bad", text });
+    pushNotice("warn", text);
+  };
+  const endBatchesRef = useRef(endBatches);
+  useEffect(() => {
+    endBatchesRef.current = endBatches;
+  });
+  useEffect(() => () => endBatchesRef.current(), []);
   const pathRef = useRef(path);
   useEffect(() => {
     pathRef.current = path;
@@ -247,6 +288,22 @@ function Browser({ addr }: { addr: string }) {
     setSelected(new Set());
     setAnchor(null);
   };
+
+  // A link followed while this screen is kept opens its folder too. The address is used up, so
+  // coming back shows the folder it was left in.
+  useEffect(() => {
+    if (asked === null) return;
+    if (asked.startsWith("/") && normalize(asked) !== pathRef.current) setPath(asked);
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("path");
+        return q;
+      },
+      { replace: true },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
 
   const load = useCallback(
     async (p: string) => {
@@ -443,6 +500,7 @@ function Browser({ addr }: { addr: string }) {
         const batch = delBatch.current;
         if (job?.state !== "failed" && job?.state !== "cancelled" && batch && batch.rest.length > 0) {
           const next = batch.rest.shift() as string;
+          batch.current = next;
           try {
             await startDelete(batch.dir, next);
           } catch (e) {
@@ -459,6 +517,9 @@ function Browser({ addr }: { addr: string }) {
           setNotice({ tone: "bad", text: failedWith(tr, "delete_failed", job.error) });
         } else if (job?.state === "cancelled") {
           setNotice({ tone: "bad", text: tr("delete_cancelled") });
+        } else if (leftNote.current) {
+          // What was said on leaving is still on screen.
+          leftNote.current = false;
         } else if (batch && batch.count > 1) {
           setNotice({ tone: "good", text: tr("files_deleted_count", { count: batch.count }) });
         } else {
@@ -564,7 +625,8 @@ function Browser({ addr }: { addr: string }) {
     });
     if (!ok) return;
     const dir = pathRef.current;
-    delBatch.current = { dir, rest: names.slice(1), count: names.length };
+    leftNote.current = false;
+    delBatch.current = { dir, current: names[0], rest: names.slice(1), count: names.length };
     setSelected(new Set());
     try {
       await startDelete(dir, names[0]);
@@ -591,6 +653,7 @@ function Browser({ addr }: { addr: string }) {
     const op = b.clip.op === "cut" ? "move" : "copy";
     while (b.rest.length > 0) {
       const name = b.rest.shift() as string;
+      b.current = name;
       const from = join(b.clip.dir, name);
       const to =
         op === "copy" && b.clip.dir === b.dest ? join(b.dest, tr("fileops_copy_name", { name })) : join(b.dest, name);
@@ -618,13 +681,15 @@ function Browser({ addr }: { addr: string }) {
         return;
       }
     }
-    finishPaste();
+    // Ended meanwhile (the person left): nothing more to say or to take over.
+    if (pasteBatch.current === b) finishPaste();
   };
 
   const canPaste = !!clip && !fileJob && !(clip.op === "cut" && clip.dir === path);
   const paste = () => {
     if (!clip || !canPaste) return;
-    pasteBatch.current = { clip, dest: pathRef.current, rest: [...clip.names] };
+    leftNote.current = false;
+    pasteBatch.current = { clip, dest: pathRef.current, current: clip.names[0], rest: [...clip.names] };
     void pasteNext();
   };
 
@@ -751,6 +816,9 @@ function Browser({ addr }: { addr: string }) {
         ]
       : []),
     { label: tr("fileops_copy"), icon: Copy, onClick: () => toClip("copy", pickedNames) },
+    ...(otherPs4s.length > 0 && picked.length > 0
+      ? [{ label: tr("copyto_action"), icon: MonitorUp, onClick: () => setAsk({ kind: "copy_to", entries: picked }) }]
+      : []),
     { label: tr("files_cut"), icon: Scissors, onClick: () => toClip("cut", pickedNames) },
     { label: tr("delete"), icon: Trash2, onClick: () => void askDelete(pickedNames), disabled: !!delJob, danger: true },
   ];
@@ -792,6 +860,9 @@ function Browser({ addr }: { addr: string }) {
       },
       { label: tr("fileops_copy"), icon: <Copy className={menuIcon} />, onSelect: () => setAsk({ kind: "copy", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_move"), icon: <FolderInput className={menuIcon} />, onSelect: () => setAsk({ kind: "move", entry: e }), disabled: !!fileJob },
+      ...(otherPs4s.length > 0
+        ? [{ label: tr("copyto_action"), icon: <MonitorUp className={menuIcon} />, onSelect: () => setAsk({ kind: "copy_to", entries: [e] }) }]
+        : []),
       { label: tr("fileops_chmod"), icon: <KeyRound className={menuIcon} />, onSelect: () => setAsk({ kind: "chmod", entry: e }) },
       { label: tr("fileops_properties"), icon: <Info className={menuIcon} />, onSelect: () => setAsk({ kind: "props", entry: e }) },
       {
@@ -1048,7 +1119,8 @@ function Browser({ addr }: { addr: string }) {
               move: ["fileops_moved_name", "fileops_move_failed"],
               extract: ["unzip_done_name", "unzip_failed"],
             }[op];
-            if (outcome === "done") setNotice({ tone: "good", text: tr(keys[0], { name }) });
+            if (outcome === "done" && leftNote.current) leftNote.current = false;
+            else if (outcome === "done") setNotice({ tone: "good", text: tr(keys[0], { name }) });
             else if (outcome === "stopped") setNotice({ tone: "bad", text: tr("fileops_stopped_name", { name }) });
             else setNotice({ tone: "bad", text: failedWith(tr, keys[1], error) });
             void load(pathRef.current);
@@ -1328,6 +1400,19 @@ function Browser({ addr }: { addr: string }) {
             setAsk(null);
             setNotice({ tone: "good", text: tr("fileops_written_name", { name }) });
             void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "copy_to" && otherPs4s.length > 0 && (
+        <CopyToPs4Dialog
+          addr={addr}
+          dir={path}
+          entries={ask.entries}
+          others={otherPs4s}
+          onClose={() => setAsk(null)}
+          onStarted={(name) => {
+            setAsk(null);
+            setNotice({ tone: "good", text: tr("copyto_started", { name }), toTransfers: true });
           }}
         />
       )}

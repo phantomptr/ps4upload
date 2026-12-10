@@ -20,6 +20,9 @@
 //! An archive transfer (`add_archive`) extracts a `.zip`, `.7z`, `.rar` or tar on this computer while
 //! its files stream into the PS4 folder (`ps4upload_ava1::upload_archive`); it queues, pauses,
 //! resumes and cancels like any other.
+//!
+//! A copy (`add_copy`) reads its files from another PS4 instead of this computer
+//! (`console_copy` module); its console is the one copied to.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -29,8 +32,12 @@ use std::time::{Duration, Instant};
 
 use ava1::send::Progress;
 use ps4upload_ava1::archive::{Format, OpenOptions};
+use ps4upload_ava1::copy::copy_between;
+use ps4upload_ava1::upload::join_remote;
 use ps4upload_ava1::{upload, upload_archive, Client, Tuning};
 use serde::{Deserialize, Serialize};
+
+use crate::console_copy::CopyFrom;
 
 /// How often a running transfer's counters and speed are refreshed.
 const TICK: Duration = Duration::from_millis(500);
@@ -97,6 +104,8 @@ pub struct View {
     /// For an archive extracted on the way: its format (`zip`, `7z`, `rar`); `src` is the
     /// archive and `dest` the folder its files land in.
     pub archive: Option<&'static str>,
+    /// For a copy from another PS4: that PS4's address (`src` is a path on it).
+    pub from_addr: Option<String>,
 }
 
 struct Item {
@@ -113,6 +122,8 @@ struct Item {
     /// An archive's `.rar` password (kept in memory for a retry; never logged or shown) and
     /// exclusions.
     opts: OpenOptions,
+    /// For a copy: the PS4 it is read from.
+    copy: Option<CopyFrom>,
 }
 
 /// What a press on a transfer found.
@@ -228,12 +239,17 @@ impl Transfers {
             .map(|i| i.view.clone())
     }
 
-    /// Whether a transfer waits or runs for this console (the engine's queue waits for it).
+    /// Whether a transfer waits or runs for this console, or is copied from it (the engine's
+    /// queue waits for it).
     pub fn busy_on(&self, addr: &str) -> bool {
         let host = ps4upload_ava1::client::host_of(addr);
         self.items().iter().any(|i| {
             matches!(i.view.state, State::Queued | State::Running)
-                && ps4upload_ava1::client::host_of(&i.view.addr) == host
+                && (ps4upload_ava1::client::host_of(&i.view.addr) == host
+                    || i.view
+                        .from_addr
+                        .as_deref()
+                        .is_some_and(|a| ps4upload_ava1::client::host_of(a) == host))
         })
     }
 
@@ -266,10 +282,13 @@ impl Transfers {
             job_id,
             None,
             OpenOptions::default(),
+            None,
         )
     }
 
     /// Adds an archive transfer: `archive` is extracted on the way into the PS4 folder `dest`.
+    /// `job_id` resumes an earlier one, as for [`Self::add_job`].
+    #[allow(clippy::too_many_arguments)]
     pub fn add_archive(
         self: &Arc<Self>,
         client: Arc<Client>,
@@ -278,8 +297,31 @@ impl Transfers {
         format: Format,
         opts: OpenOptions,
         dest: String,
+        job_id: Option<[u8; 16]>,
     ) -> std::io::Result<String> {
-        self.push(client, addr, archive, dest, None, Some(format), opts)
+        self.push(
+            client,
+            addr,
+            archive,
+            dest,
+            job_id,
+            Some(format),
+            opts,
+            None,
+        )
+    }
+
+    /// Adds a copy: `src` on the PS4 `from` goes into the folder `dest` of the PS4 `addr`.
+    pub fn add_copy(
+        self: &Arc<Self>,
+        client: Arc<Client>,
+        addr: String,
+        src: PathBuf,
+        dest: String,
+        from: CopyFrom,
+    ) -> std::io::Result<String> {
+        let opts = OpenOptions::default();
+        self.push(client, addr, src, dest, None, None, opts, Some(from))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -292,6 +334,7 @@ impl Transfers {
         job_id: Option<[u8; 16]>,
         format: Option<Format>,
         opts: OpenOptions,
+        copy: Option<CopyFrom>,
     ) -> std::io::Result<String> {
         let job_id: [u8; 16] = match job_id {
             Some(j) => j,
@@ -319,6 +362,7 @@ impl Transfers {
                 stalled_s: 0,
                 job_id: ava1::hex::encode(&job_id),
                 archive: format.map(Format::as_str),
+                from_addr: copy.as_ref().map(|c| c.addr.clone()),
             },
             client,
             job_id,
@@ -327,6 +371,7 @@ impl Transfers {
             send_now_at: None,
             pausing: None,
             opts,
+            copy,
         });
         ps4upload_core::clog!(Info, "transfer", "{id} queued");
         self.pump(&addr);
@@ -560,13 +605,14 @@ impl Transfers {
                 i.cancel.clone(),
                 i.run,
                 i.view.archive.is_some().then(|| i.opts.clone()),
+                i.copy.clone(),
             )
         };
         let me = self.clone();
         tokio::spawn(async move {
-            let (id, client, addr, src, dest, job_id, cancel, run, archive) = start;
+            let (id, client, addr, src, dest, job_id, cancel, run, archive, copy) = start;
             me.run_one(
-                &id, &client, &addr, &src, &dest, job_id, cancel, run, archive,
+                &id, &client, &addr, &src, &dest, job_id, cancel, run, archive, copy,
             )
             .await;
             me.running
@@ -582,7 +628,7 @@ impl Transfers {
     async fn run_one(
         &self,
         id: &str,
-        client: &Client,
+        client: &Arc<Client>,
         addr: &str,
         src: &std::path::Path,
         dest: &str,
@@ -591,6 +637,8 @@ impl Transfers {
         run: u64,
         // Some for an archive: its password and exclusions.
         archive: Option<OpenOptions>,
+        // Some for a copy from another PS4.
+        copy: Option<CopyFrom>,
     ) {
         ps4upload_core::clog!(
             Info,
@@ -607,8 +655,29 @@ impl Transfers {
         let tuning = self.tuning_now();
         let stall_after = self.stall_after.unwrap_or(STALL_AFTER);
         let fut = async {
-            match archive {
-                Some(opts) => {
+            match (archive, &copy) {
+                (None, Some(from)) => {
+                    let path = src.to_string_lossy();
+                    let name = path.rsplit('/').next().unwrap_or_default();
+                    let target = join_remote(dest, name);
+                    copy_between(
+                        client.clone(),
+                        &from.addr,
+                        &path,
+                        client,
+                        addr,
+                        job_id,
+                        dest,
+                        progress.clone(),
+                        cancel.clone(),
+                        &tuning,
+                        |c| async move {
+                            crate::console_copy::clear(client, addr, &target, from, &c).await
+                        },
+                    )
+                    .await
+                }
+                (Some(opts), _) => {
                     upload_archive(
                         client,
                         addr,
@@ -622,7 +691,7 @@ impl Transfers {
                     )
                     .await
                 }
-                None => {
+                (None, None) => {
                     upload(
                         client,
                         addr,

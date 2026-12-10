@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::{Deserialize, Serialize};
@@ -478,6 +478,24 @@ pub struct LibraryCache {
     by_path: Mutex<HashMap<PathBuf, Parsed>>,
 }
 
+impl LibraryCache {
+    /// A package at `p` was read.
+    fn knows(&self, p: &Path) -> bool {
+        self.by_path
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(p)
+            .is_some_and(|(_, r)| r.is_ok())
+    }
+
+    fn keep(&self, p: &Path, stamp: Stamp, r: &Result<Package, String>) {
+        self.by_path
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(p.to_path_buf(), (stamp, r.clone()));
+    }
+}
+
 fn stamp_of(p: &Path) -> Option<Stamp> {
     let m = std::fs::metadata(p).ok()?;
     let t = m
@@ -499,7 +517,15 @@ pub struct ScanQuery {
 /// `GET /api/library/scan?dir=<folder on this computer>[&addr=<PS4>]` →
 /// `{"dir","packages":[{path, file, size, content_id, title_id, title, kind, version, category,
 /// on_ps4?}],"unreadable":[{path, why}],"truncated":bool,"ps4":bool}`.
-pub async fn scan(State(st): State<AppState>, Query(q): Query<ScanQuery>) -> Response {
+pub async fn scan(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<ScanQuery>,
+) -> Response {
+    let dir = q.dir.as_deref().unwrap_or_default();
+    if let Some(r) = crate::local_fs::shared_folder_refusal(&st, &headers, dir) {
+        return r;
+    }
     if let Some(remote) = q
         .dir
         .as_deref()
@@ -627,9 +653,12 @@ pub struct PackageQuery {
 /// Reads a package off the async threads; the error is the answer to send.
 async fn package_at(st: &AppState, raw: Option<&str>) -> Result<Package, Box<Response>> {
     if let Some(url) = raw.map(str::trim).filter(|r| crate::link::is_link(r)) {
-        return link_package(url)
-            .await
-            .map_err(|why| Box::new(api_err(StatusCode::BAD_REQUEST, "not_a_package", why)));
+        let r = link_package(url).await;
+        if r.is_ok() {
+            // Looked at: its icon may be shown ([`package_icon`]).
+            st.library.keep(Path::new(url), (0, 0), &r);
+        }
+        return r.map_err(|why| Box::new(api_err(StatusCode::BAD_REQUEST, "not_a_package", why)));
     }
     if let Some(remote) = raw
         .map(str::trim)
@@ -662,7 +691,15 @@ async fn package_at(st: &AppState, raw: Option<&str>) -> Result<Package, Box<Res
 /// header and param.sfo. `system_ver` is the PS4 system software it needs ("5.05"; "" when it
 /// does not say). With a PS4: how it relates to what is installed there (as in the scan), and the
 /// version of its game installed there ("" when the game is not).
-pub async fn package(State(st): State<AppState>, Query(q): Query<PackageQuery>) -> Response {
+pub async fn package(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<PackageQuery>,
+) -> Response {
+    let path = q.path.as_deref().unwrap_or_default();
+    if let Some(r) = crate::local_fs::shared_folder_refusal(&st, &headers, path) {
+        return r;
+    }
     let p = match package_at(&st, q.path.as_deref()).await {
         Ok(p) => p,
         Err(r) => return *r,
@@ -686,7 +723,25 @@ pub async fn package(State(st): State<AppState>, Query(q): Query<PackageQuery>) 
 
 /// `GET /api/library/package/icon?path=<.pkg on this computer>` → the package's icon0.png; 404
 /// when it carries none that can be read.
-pub async fn package_icon(State(st): State<AppState>, Query(q): Query<PackageQuery>) -> Response {
+pub async fn package_icon(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<PackageQuery>,
+) -> Response {
+    // The app's window shows icons as pictures, which do not say who asks (net.rs): those only of
+    // a package the app looked at already, so that another site's page names none of its own.
+    let path = q.path.as_deref().unwrap_or_default().trim();
+    if st.library.knows(Path::new(path)) {
+        // Read before, by a request that could say who asked.
+    } else if crate::net::from_another_site(&headers) {
+        return api_err(
+            StatusCode::FORBIDDEN,
+            "not_allowed",
+            "a page on another site may not use this engine",
+        );
+    } else if let Some(r) = crate::local_fs::shared_folder_refusal(&st, &headers, path) {
+        return r;
+    }
     let p = match package_at(&st, q.path.as_deref()).await {
         Ok(p) => p,
         Err(r) => return *r,

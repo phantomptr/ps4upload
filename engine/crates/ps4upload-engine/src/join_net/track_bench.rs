@@ -501,7 +501,9 @@ async fn open(
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .push((room.clone(), sess_tx));
-    let _ = net.cmd.send(Cmd::RoomOpenLocal(room.clone(), Kind::Join));
+    let _ = net
+        .cmd
+        .send(Cmd::RoomOpenLocal(room.clone(), Kind::Join, None));
 
     // The guest's offer: the channel, a video and an audio section, as the page's.
     let sock = UdpSocket::bind("127.0.0.1:0").await.unwrap();

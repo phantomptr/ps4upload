@@ -20,6 +20,7 @@ const KEEPS_AWAKE: ReadonlySet<ActivityKind> = new Set([
   "save_restore",
   "uninstall",
   "delete",
+  "copy_to_ps4",
 ]);
 
 /** How long to wait after the last job before resting: the next queued install starts in this
@@ -42,7 +43,7 @@ export function stillBusy(
   entries: readonly ActivityEntry[],
   queue: readonly Pick<QueueItem, "addr" | "console" | "status">[],
 ): boolean {
-  if (entries.some((e) => e.outcome === "running" && KEEPS_AWAKE.has(e.kind) && (!e.addr || e.addr === addr))) {
+  if (entries.some((e) => e.outcome === "running" && KEEPS_AWAKE.has(e.kind) && (!e.addr || e.addr === addr || e.fromAddr === addr))) {
     return true;
   }
   return queue.some(

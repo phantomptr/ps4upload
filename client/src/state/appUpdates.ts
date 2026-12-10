@@ -77,7 +77,8 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
     if (check.state !== "done" || !check.result.latest) return;
     safeSetItem(SKIPPED_KEY, check.result.latest);
     set({ skipped: check.result.latest });
-    if (get().armed === check.result.latest) void disarm();
+    // Also one still downloading, which is not `armed` yet.
+    void disarm();
   },
   unskipVersion: () => {
     if (!get().skipped) return;
@@ -89,6 +90,8 @@ export const useAppUpdates = create<AppUpdates>((set, get) => ({
     if (channel === get().channel || installingUpdate(get().install)) return;
     safeSetItem(CHANNEL_KEY, channel);
     set({ channel, check: { state: "idle" }, install: { state: "idle" } });
+    // Latest releases only: what waits must not go over a test version installed meanwhile.
+    if (channel !== "stable") void disarm();
     void get().checkNow(true);
   },
   setAutoCheck: (enabled) => {
@@ -207,4 +210,6 @@ async function disarm(): Promise<void> {
   } catch {
     // Nothing held.
   }
+  // A download that ended just before this said so after the line above.
+  useAppUpdates.setState({ armed: null });
 }

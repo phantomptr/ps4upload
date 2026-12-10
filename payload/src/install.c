@@ -182,6 +182,15 @@ static int read_header(const char *path, pkg_info_t *info) {
     return pkg_header_parse(buf, sizeof buf, info) == 0 ? 0 : -EINVAL;
 }
 
+/* A task that was registered but refused to start: off the PS4's list, where nothing else here
+ * could name it again. B.mu is held. */
+static void drop_unstarted(int task, int rc) {
+    if (rc == 0 || task < 0 || !B.unregister) return;
+    start_tracef("SONY bgft unregister unstarted task %d begin", task);
+    rc = B.unregister(task);
+    start_tracef("SONY bgft unregister unstarted task %d end rc=0x%x", task, (unsigned)rc);
+}
+
 static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char path[1024], url[1040];
     pkg_info_t info;
@@ -224,6 +233,7 @@ static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, s
         start_tracef("SONY bgft start task %d begin", task);
         rc = B.start(task);
         start_tracef("SONY bgft start task %d end rc=0x%x", task, (unsigned)rc);
+        drop_unstarted(task, rc);
     }
     pthread_mutex_unlock(&B.mu);
     fprintf(stderr, "[install] %s (%s): rc=0x%x task=%d\n", info.content_id, info.bgft_type, (unsigned)rc, task);
@@ -280,6 +290,7 @@ static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, siz
         start_tracef("SONY bgft start task %d begin", task);
         rc = B.start(task);
         start_tracef("SONY bgft start task %d end rc=0x%x", task, (unsigned)rc);
+        drop_unstarted(task, rc);
     }
     pthread_mutex_unlock(&B.mu);
     fprintf(stderr, "[install] stream %s (%s): rc=0x%x task=%d\n", cid, type, (unsigned)rc, task);

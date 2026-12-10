@@ -24,7 +24,8 @@
  *       "online" is every device with a live AVA1 session; "engine" is the online one that offered
  *       Play in its hello (the one heard from last when there are several).
  *   play_mesh_grants_take_json  {"grants":[{"engine_id","name","kind","addr","port","app_ws","grant",
- *                                "expires_s"}]}: every live grant, each removed as it is handed out.
+ *                                "expires_s"}]}: every live grant, each removed as it is handed out
+ *                                (back if the answer could not be sent: play_mesh_grants_sent).
  *
  * Pure (no sockets, no Sony calls): the live sessions come in through a hook (ava1_server_online on
  * the console, a fake in tests/app_api_selftest.c). One lock inside. */
@@ -64,5 +65,7 @@ int play_mesh_grant_json(const uint8_t caller[32], uint32_t ip, const char *body
 /* The readers (see above); length, or -1. */
 int play_mesh_engines_json(uint64_t now_ms, char *out, size_t cap);
 int play_mesh_grants_take_json(uint64_t now_ms, char *out, size_t cap);
+/* After the take's answer was sent (1) or could not be (0: its grants are offered again). */
+void play_mesh_grants_sent(int sent, uint64_t now_ms);
 
 #endif

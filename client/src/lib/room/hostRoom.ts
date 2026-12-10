@@ -57,8 +57,19 @@ export function hostRoomBinary(data: ArrayBuffer): boolean {
   return true;
 }
 
+/** Told when the room's socket changes or goes (lib/room/hostVoice: the mic was the old one's). */
+let onSocketChange: (() => void) | null = null;
+export function onHostSocketChange(fn: (() => void) | null): void {
+  onSocketChange = fn;
+}
+let attached: WebSocket | null = null;
+
 /** The Remote Play socket the host's room talks on (null: none open). */
 export function attachHostRoom(ws: WebSocket | null): void {
+  if (ws !== attached) {
+    attached = ws;
+    onSocketChange?.();
+  }
   if (!ws) {
     hostRoom.sendJson = () => false;
     hostRoom.sendBinary = () => false;

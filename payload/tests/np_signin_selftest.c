@@ -75,6 +75,13 @@ static int s_str(uint32_t k, const char *s, uint32_t n) {
     writes++;
     return 0;
 }
+/* A text as a fixed-width value: s_str reads all n bytes, as the console does. */
+static void s_text(uint32_t k, const char *text, uint32_t n) {
+    char b[80];
+    memset(b, 0, sizeof b);
+    snprintf(b, sizeof b, "%s", text);
+    s_str(k, b, n);
+}
 static int s_bin(uint32_t k, const void *b, uint32_t n) {
     (void)k;
     (void)b;
@@ -127,8 +134,8 @@ static void pretend_signin(uint32_t uid) {
     char p[400];
     unsigned off;
     for (off = 0; off <= 0x10000u; off += 0x10000u) {
-        s_str(125874188u + off, "FakeUser", 17);
-        s_str(125874193u + off, "1983-04-12", 11);
+        s_text(125874188u + off, "FakeUser", 17);
+        s_text(125874193u + off, "1983-04-12", 11);
         s_int(125874185u + off, 2);
         s_int(125874186u + off, 0);
         s_int(125830144u + off, 1);
@@ -263,6 +270,26 @@ int main(void) {
     CHECK(call(np_state_json, "{\"slot\":2}") == 0 && strstr(out, "\"signed_in\":false") && strstr(out, "\"backup\":false"));
     /* Nothing to undo now. */
     CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "no_backup"));
+
+    /* Slot 1 changed hands since the sign-in (its own user undid theirs): undoing slot 2's leaves
+     * slot 1 alone, and a half-done undo is still finished by the next one. */
+    s_text(125874188u, "SlotOneFake", 17); /* slot 1's user is signed in when slot 2's backup is taken */
+    CHECK(call(np_backup_json, "{\"slot\":2}") == 0 && strstr(out, "\"created\":true"));
+    pretend_signin(uid2);
+    s_text(125874188u, "SlotOneReal", 17); /* slot 1's user undoes theirs */
+    s_int(125874185u, 5);
+    CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true"));
+    CHECK(strcmp(reg[find(125874188u)].s, "SlotOneReal") == 0 && reg[find(125874185u)].i == 5);
+    CHECK(reg[find(125874188u + 0x10000u)].s[0] == 0); /* slot 2's own are undone */
+    s_text(125874188u, "SlotOneFake", 17);
+    CHECK(call(np_backup_json, "{\"slot\":2}") == 0);
+    pretend_signin(uid2);
+    fail_set_key = 125874193; /* a slot 1 row fails */
+    CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":false"));
+    fail_set_key = 0;
+    reg[find(125874193u)].s[0] = 'X';
+    CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true"));
+    CHECK(strcmp(reg[find(125874188u)].s, "SlotOneFake") == 0 && reg[find(125874193u)].s[0] != 'X');
 
     {
         char cmd[400];

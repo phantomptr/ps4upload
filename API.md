@@ -3,7 +3,7 @@
 The engine serves this on `http://127.0.0.1:19123` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
 only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
 computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
-request from another site. Every request must also name the engine by a name a web page cannot
+request from another site (its `Origin`, or `Sec-Fetch-Site: cross-site` on `/api/`). Every request must also name the engine by a name a web page cannot
 point at it: an address, `localhost`, a one-word name or one under `.local`, `.lan`,
 `.home.arpa`, `.internal` or `ts.net`, or a name in `PS4UPLOAD_ALLOW_HOST` (comma-separated:
 `ps4.example.com`, `*.example.com`, `*`). Any other name gets 403 `host_not_allowed`. Behind a
@@ -30,7 +30,8 @@ Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
 
 Behind a reverse proxy, set `PS4UPLOAD_TRUSTED_PROXY` to the proxy's address (or range). Its
 `X-Forwarded-For` is then believed: the address it forwards for is what `PS4UPLOAD_ALLOW_IP` and
-`strict-local` check. Without the setting the header is ignored (anyone could write it), and a
+`strict-local` check; a request whose header names no client, or names this computer, is refused
+(403 `not_allowed`). Without the setting the header is ignored (anyone could write it), and a
 proxy on this computer counts as this computer.
 
 `PS4UPLOAD_HTTPS=1` also serves everything over HTTPS, on the engine's port + 2 (`19125`; + 1 is
@@ -109,7 +110,7 @@ Every send (`POST /api/payload/send`, `POST /api/ps4/payloads/send`) goes throug
    reason to wait. `PS4UPLOAD_HELPER_COOLDOWN_S` changes the wait.
 3. The helper while an upload, a queue item, an install or a folder scan runs on that PS4: 409
    `console_busy` with `"running":["upload"\|"queue"\|"install"\|"scan"]`. A new helper would
-   cut them off.
+   cut them off. With no helper answering (the PS4 restarted), an install or a scan is no reason.
 
 `force` (`?force=1` on `/api/payload/send`, `"force":true` in the body of
 `/api/ps4/payloads/send`) passes 2 and 3, never 1. Other payloads only go through 1: they do not
@@ -159,6 +160,8 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/delete` `{"addr","path"}` | `{"job":"<id>"}` (a job, see Jobs) |
 | `GET /api/ps4/fs/download?addr=&path=` | the file's bytes (`application/octet-stream`, `Content-Disposition`) |
 | `POST /api/ps4/fs/copy` `{"addr","from","to","overwrite"?}` | `{"job":"<id>"}` (a job, see Jobs; kind `copy`): the helper copies on the PS4 itself; `to` is the new path. `to` there and no `overwrite`: the job fails (`exists`). Into itself: 400 `bad_request`; the trust store or save data: 403 `not_allowed` |
+| `POST /api/ps4/fs/copy-to/check` `{"addr","path","to","dest"}` | `{"target","folder","files","bytes","links","exists","replaceable","free_bytes","fits"}`: what copying `path` from the PS4 `addr` into the folder `dest` of the PS4 `to` would move. Changes nothing. `exists`: that name is there already, `replaceable`: it can be copied over (a file over a file, a folder into a folder); `links`: symbolic links, which are left out |
+| `POST /api/ps4/fs/copy-to` `{"addr","path","to","dest","overwrite"?}` | `{"id"}`: a transfer, through this computer, shown in `GET /api/transfers` with `from_addr`; it pauses, resumes, cancels and retries like an upload. The name is there already and no `overwrite`: 409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`; not enough room: the transfer fails with `no_room` before anything is sent. The same PS4 twice: 400; outside the writable folders, the helper's own folder or save data: 403 `not_allowed`. Not tried on a PS4 yet |
 | `POST /api/ps4/fs/move` `{"addr","from","to","overwrite"?}` | on one drive `{"ok":true,"moved":true}` (a rename); to another drive `{"job":"<id>"}` (kind `move`: copied, then each file deleted from the first drive once its copy is safe) |
 | `POST /api/ps4/fs/chmod` `{"addr","path","mode":"755"}` | `{"ok":true,"mode":"755"}`: one file or folder, not what is inside it; `mode` is octal (text) or the bits (a number), at most 7777 |
 | `POST /api/ps4/fs/extract` `{"addr","path":"<a .zip on the PS4>","dest","overwrite"?}` | `{"job":"<id>"}` (a job, kind `extract`): the helper unpacks the zip into `dest` (made when missing). Stored and deflate entries, zip64 sizes; not encrypted, split or other methods. Every name (no absolute path, no `..`), the files already there (unless `overwrite`) and the free space are checked before anything is written; each file is checked against its CRC-32. Not a .zip: 400 `archive_unsupported`; `dest` in the helper's folder or save data: 403 `not_allowed`. Not tried on a PS4 yet |
@@ -522,6 +525,42 @@ loopback API (`127.0.0.1:9132/v1/mesh`) once the engine has said hello to it (AV
 | `GET /api/join/bridge` | The app joins a friend's internet room through this engine (it speaks no WebRTC itself): `{"bridge": {"v": 2, "lobby", "knock": {...}}}`, then the room's `challenge` / `wait` / `no`, `{"knock": "<sealed>"}`, `{"bridge": "open"}` and from then on the guest socket's messages unchanged. Reachable from the home network; only the hub in the settings and the engine answering there, checked against the link's fingerprint; two at once per address. `GET /api/join` counts them (`bridges`). |
 | `GET /api/support` | `{"rev", "names", "anonymous", "links": {"kofi", "thanks_page", "crypto"}}`: the Thanks & Support list for the app (public, reachable from the home network). |
 
+## Share
+
+Saves, screenshots and clips, cheat files and a note, sent to a friend. The sender makes a link;
+the friend opens it and asks for some of the items; the sender allows or declines; only then do
+files go, directly between the two computers (a WebRTC data channel, DTLS-encrypted; the signalling
+hub only introduces them, and on the same network the friend may use the sender's
+`/api/share/ws`). A game, an app or a package is never shared. Not tried on a PS4 yet.
+
+| Call | Answer |
+|---|---|
+| `POST /api/share` `{from?, title?, title_id?, expires_in_s?, one_use?, items}` | Makes a share: `{"id","state","url","lan_url","works":"anywhere"\|"wifi","items","requests",...}`. `url` is null while the hub is out of reach. `expires_in_s` is 60 to 604800 (default 86400); `one_use` (default true) takes one Allow. 400 `bad_item` with `item`, the place of the item refused; 409 `no_way` when internet invites are off and the engine listens on this computer only. |
+| `GET /api/share` | `{"shares","receives","history"}` |
+| `GET /api/share/{id}` | One share. Its `requests`: who asked (`name`), for what (`wants_names`), `state` (asking, allowed, sending, done, declined, cancelled, left), `bytes_done`, `bytes_total`. |
+| `POST /api/share/{id}/decide` `{request, allow}` | Allow or decline a friend. 409 when answered already. |
+| `DELETE /api/share/{id}` | Cancels it; every transfer ends. |
+| `POST /api/share/receive` `{link, name?}` | Opens a friend's link: `{"id"}`. |
+| `GET /api/share/receive/{id}` | `state` (connecting, offered, asking, receiving, reconnecting, done, declined, cancelled, failed, refused), `from`, `items`, and once done `received`: where each item is. |
+| `POST /api/share/receive/{id}/accept` `{items, dest?}` | Asks the sender for those. They go into a new folder in `dest` (default `PS4Upload/Received` in Downloads, else `received` in the data folder). |
+| `DELETE /api/share/receive/{id}` | Stops it. |
+| `GET /api/share/receive/{id}/data/{item}` | A received note: `{"files":{"note.txt"}}`. |
+| `POST /api/share/receive/{id}/use-save` `{addr, user, item}` | A received save over that user's own save of the game, through `saves/restore` (so 409 `game_running`, and a safety backup first). 409 `no_matching_save` when the user has no save of those names. `left_out`: the received saves they have none of. |
+| `POST /api/share/receive/{id}/use-cheats` `{addr, item}` | Queues received cheat files to where the PS4 reads them: `{"files","transfers":[ids]}`. |
+
+An item is `{"kind":"save","console","title_id","user"}` (one user's saves of one game, as the PS4
+keeps them: an encrypted image and its key, tied to the account that made them),
+`{"kind":"media","console","paths"}` (captures on the PS4), `{"kind":"cheats","console","paths"}`
+(cheat or patch files on the PS4, by name or path) or `{"kind":"note","text"}`. `media` and `cheats`
+without `console` name files on this computer, all in one folder. The friend can only ask for the
+files listed when the share was made; both sides refuse a file that isn't what its item holds, and
+any name that could leave its folder (`/`, `\`, `:`, `..`).
+
+`GET /share` (a page that downloads in a browser) and `GET /api/share/ws` are for a friend on the
+home network. Running transfers are rows of `GET /api/jobs` (`source: "share"`), and each step is a
+`share` event on `GET /api/events`. Read through MCP, `/api/share` leaves the links out
+(`link_hidden`).
+
 ## Go live and the live feed
 
 **Not tried on a PS4 yet.** The running Remote Play session sent on: to OBS or any player as
@@ -721,8 +760,9 @@ link too) goes through four steps, each sent as an `install` event on `GET /api/
    install (`console` is `not_checked`). `skipped` for a package already on the PS4 or a link.
 3. `install`: the PS4's installer has it, until all of it is in.
 4. `verify`: its folder is there afterwards (`/user/app/<title>`, `/user/patch/<title>` for an
-   update, `/user/addcont/<title>` for an add-on). When it is not, the run fails with
-   `not_verified`.
+   update, `/user/addcont/<title>` for an add-on), there or on extended storage (the same below
+   `/mnt/ext0` or `/mnt/ext1`). When it is in none, the run fails with `not_verified`; when the
+   PS4 does not say, it ends `done` without `verified`.
 
 A run ends `done` or `failed` (`reason`: the route's token, `install_failed` with `ps4_code`,
 `install_lost`, `not_verified`). Ended runs are kept per PS4 in
@@ -770,8 +810,8 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","consoles":[addr],"server"?:{"source","folder"}},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes","server"?:{"ok","files"?,"bytes"?,"error"?}}],"unchanged","waiting":[{"title_id","why"}],"error"?,"reason"?},"games_known"}]}` |
-| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error` says why). `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
+| `GET /api/ps4/saves/auto` | `{"settings":{"enabled","dir","keep","interval_minutes","when_seen","consoles":[addr],"server"?:{"source","folder"}},"dir","consoles":[{"addr","running","last_pass_ms","next_pass_ms","last":{"at_ms","backed_up":[{"title_id","folder","files","bytes","server"?:{"ok","files"?,"bytes"?,"error"?}}],"unchanged","waiting":[{"title_id","why","error"?}],"error"?,"reason"?},"games_known"}]}` |
+| `POST /api/ps4/saves/auto` `{"enabled"?,"dir"?,"keep"?,"interval_minutes"?,"when_seen"?,"consoles"?,"add_console"?,"remove_console"?,"server"?}` | the same as `GET`; `keep` 1 to 50, `interval_minutes` 15 to 10080, `dir` absolute: else 400 `bad_request`. `server` `{"source","folder"}` (a saved server under `/api/sources`): each backup is also copied to `<folder>/<PS4>/<title id>/<date-time>-auto/` there, written under `.part` names, renamed into place and its size read back; a server that fails never fails the local backup (the game's `server.error`, or a `waiting` entry with `why` `server`, says why), and the next pass sends every version kept here that is not there yet. `null`: this computer only. An unknown `source`: 400. Not tried on a PS4 yet |
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
 | `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","console","users","files","bytes"}]}`, newest first |
@@ -846,7 +886,7 @@ on a PS4 yet.
 | `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
 | `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"`. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed |
 | `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
-| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload is still using |
+| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"\|"changed"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload is still using (or the folder it goes into), `changed` a folder that is not empty any more |
 
 The scan walks `/data` (12 folders deep, 50,000 folders, 5 minutes at most) and lists `.pkg` files
 (installing copies the game, so the file is not needed afterwards), unfinished uploads (a
@@ -869,7 +909,8 @@ What is broken or left over among a PS4's games, and the fixes that can be made 
 What a scan finds:
 
 - `broken_entry`: a game on the home screen whose folder is on none of the PS4's drives (it will
-  not start). Fix `uninstall`: the PS4's own uninstall takes the entry away.
+  not start). Fix `uninstall`: the PS4's own uninstall takes the entry away; none for a game the
+  PS4 says is on an external drive, which may only be unplugged.
 - `missing_from_home`: a game folder the home screen does not list (after Rebuild Database). No fix
   from here; reinstalling puts it back.
 - `orphan_patch`: an update in `/user/patch` for a game that is not installed. Fix
@@ -878,7 +919,9 @@ What a scan finds:
   the game comes back.
 - `leftover`: an upload that never finished (`.ava-part`) or a write that was cut off
   (`.ps4upload.tmp`) in `/data` or `/data/pkg`. Fix `delete` (a delete job, `/api/ps4/jobs`), with
-  the same rules as Cleanup's delete.
+  the same rules as Cleanup's delete; one an upload still needs is not listed.
+
+A folder that could not be listed (other than one that is not there) fails the scan.
 
 Not tried on a PS4 yet.
 
@@ -998,7 +1041,7 @@ before this change fall back to their defaults (off, full access, off).
 | Route | Answer |
 |---|---|
 | `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
-| `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The engine reads them at its next start: restart it (close and open the app) right after. Not a backup document: 400 `bad_request` |
+| `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The running engine uses them at once (`restart` is there for clients that look for it). Not a backup document: 400 `bad_request` |
 
 ## Events (live) and the event journal
 
@@ -1056,7 +1099,7 @@ a week are removed when the next one starts.
 
 | Route | Answer |
 |---|---|
-| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..]}` | `{"id"}`; it does not fit: 507 `no_room` |
+| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it) |
 | `POST /api/transfers` `{"addr","src":"<local file or folder>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}` |
@@ -1125,9 +1168,8 @@ that waits, else the first one added that waits.
 
 An item is `{"id","console","addr","kind","label","status","request","added_at_ms","started_at_ms"?,
 "finished_at_ms"?,"phase"?,"job"?,"runs","error"?,"code"?,"ps4_code"?,"title_id"?,"info"?,"progress"?,
-"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}` (it
-gets its own `job_id`), an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}`
-(`POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
+"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}`, an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}` (each
+gets its own `job_id`; `POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
 said they leave out, kept to show; the password stays in memory only, so after a restart such an item comes back `interrupted` with
 `code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
 a saved network source, or an http(s) link: `POST /api/ps4/install/stream`) or `{"path"}` (a .pkg
@@ -1141,7 +1183,9 @@ PS4's helper does not answer (`waiting_for`); it never sends the helper or wakes
 running when the engine stopped comes back `interrupted`: resume an upload and it goes on from
 what the PS4 holds; for an install, look at the PS4 first. Nothing is retried by itself. An install
 of a package the PS4 already has ends `failed` with `code` `already_installed` and its `title_id`;
-`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again.
+`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again;
+when the package cannot be installed now (it is gone, or the PS4 cannot reach this computer),
+nothing is uninstalled and the item fails with that reason.
 Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`.
@@ -1159,7 +1203,7 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `action` is `save_backup` (a pass of the automatic save backups for the PS4 `addr`: its changed
 saves are backed up, whether or not automatic backups are on), `cleanup_scan` (looks for
 leftovers on the PS4; nothing is deleted), `rest` (puts the PS4 in rest mode, but not while an
-upload or a queue item runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
+upload, a queue item, an install, a folder scan or a backup runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
 it in Activity). `repeat` is `daily` or `weekly` (`time` `HH:MM`, `weekdays` 0 Sunday to 6
 Saturday) or `once` (`at_ms`, then it switches itself off). The engine runs them while it runs,
 with no app window open. A run that came due while it was not running is not done more than 15
@@ -1231,8 +1275,9 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 | `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
 
-- **Off by default.** Who may open the pages: this computer, `PS4UPLOAD_ALLOW_IP`, and, with
-  Minion on, its PS4 (`console`) and any `allow` entries. The PS4 is let into the pages only:
+- **Off by default:** every page answers 404. With Minion on, who may open the pages: this
+  computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
+  `PS4UPLOAD_TRUSTED_PROXY`, the address the proxy speaks for). The PS4 is let into the pages only:
   every `/api/` route and `/mcp` still answer it 403 `not_allowed`.
 - **Where.** An engine that listens on the network (the Docker images) serves the pages on its
   own address and port. The app's engine listens on loopback only, so with Minion on it also
@@ -1287,6 +1332,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `cheats_list`, `cheats_add` |
+| Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
@@ -1329,6 +1375,9 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `queue_add` | Queue an upload (replaces files of the same name) or an install on a PS4 |
 | `games_uninstall` | Uninstall a game, its update and add-ons |
 | `saves_restore` | Replace the PS4's saves of a title with a backup (it backs them up first) |
+| `share_create` | Make a link a friend can ask for saves, captures or cheats with |
+| `share_decide` | Allow a friend: the files go to them at once |
+| `share_cancel` | Stop a share, and any transfer of it |
 | `cleanup_apply` | Delete leftovers (package files, unfinished uploads, empty folders) in the PS4's data folder |
 | `power_control` | Rest mode, reboot or power off (a reboot ends the jailbreak) |
 | `hw_fan_threshold` | Change the temperature at which the PS4's fan speeds up (hardware behaviour) |

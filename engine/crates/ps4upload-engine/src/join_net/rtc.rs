@@ -29,6 +29,11 @@ use super::{nat, netcheck, stun, Flow, Kind, PeerInfo, RtcSocket};
 const MAX_PEERS: usize = 32;
 /// …and per room.
 const MAX_ROOM_PEERS: usize = 8;
+/// Home-network joins at once (anyone on the network may make one, with no invite): the rest of
+/// [`MAX_PEERS`] stays for internet rooms, whose guests hold a link.
+const MAX_HOME_PEERS: usize = MAX_PEERS - MAX_ROOM_PEERS;
+/// …and from one address (a phone or computer each has its own).
+const MAX_HOME_PEERS_PER_ADDRESS: usize = 4;
 /// ICE and DTLS must be through this soon after the offer.
 const CONNECT_WAIT: Duration = Duration::from_secs(30);
 /// A connection that lost its path for this long has failed.
@@ -637,7 +642,9 @@ pub(crate) enum Cmd {
     RoomOpen(String, Kind),
     /// A home-network join's own room (join_net/local_signal.rs): offers are taken in it, with no
     /// router mapping or STUN asked for.
-    RoomOpenLocal(String, Kind),
+    /// The address that asked goes with it: each has a few places (None: it does not tell people
+    /// apart, such as a container's own translated address).
+    RoomOpenLocal(String, Kind, Option<IpAddr>),
     RoomClose(String),
     /// A guest's offer (signal `data.type == "offer"`); `signal` takes what goes back to them.
     Offer {
@@ -1252,7 +1259,7 @@ async fn start() -> Option<Arc<Net>> {
         extra: Vec::new(),
         peers: Vec::new(),
         rooms: HashMap::new(),
-        local_rooms: std::collections::HashSet::new(),
+        local_rooms: HashMap::new(),
         stun_pending: StunPending::default(),
         stun_ask: None,
         stun_kept: HashMap::new(),
@@ -1265,6 +1272,8 @@ async fn start() -> Option<Arc<Net>> {
 
 struct Peer {
     id: u64,
+    /// It came through a home-network join ([`Cmd::RoomOpenLocal`]), and from where.
+    home: Option<Option<IpAddr>>,
     /// Its room's kind: the channel label it may open and the session that gets it.
     kind: Kind,
     info: Arc<PeerInfo>,
@@ -1300,6 +1309,19 @@ struct Peer {
 
 static NEXT_PEER: AtomicU64 = AtomicU64::new(1);
 
+/// Whether one more home-network join, from `from`, has a place beside the ones `now` there.
+fn home_place(now: impl Iterator<Item = Option<IpAddr>>, from: Option<IpAddr>) -> bool {
+    let from = from.map(crate::join::limit_key);
+    let (mut all, mut same) = (0, 0);
+    for ip in now {
+        all += 1;
+        if from.is_some() && ip.map(crate::join::limit_key) == from {
+            same += 1;
+        }
+    }
+    all < MAX_HOME_PEERS && same < MAX_HOME_PEERS_PER_ADDRESS
+}
+
 struct Driver {
     socks: Vec<Sock>,
     /// Outside candidates (STUN's, the router's), added to every new peer.
@@ -1308,7 +1330,8 @@ struct Driver {
     rooms: HashMap<String, Kind>,
     /// The rooms in `rooms` that are home-network joins' own ([`Cmd::RoomOpenLocal`]): they want
     /// no router mapping.
-    local_rooms: std::collections::HashSet<String>,
+    /// With the address that asked.
+    local_rooms: HashMap<String, Option<IpAddr>>,
     /// STUN requests in flight: transaction id → socket index (filled by [`keep_stun`]).
     stun_pending: StunPending,
     /// The STUN task, while an internet room is open (a change asks the servers again now).
@@ -1622,9 +1645,9 @@ impl Driver {
                 // The connection check runs by itself once the router has had its time.
                 netcheck::kick();
             }
-            Cmd::RoomOpenLocal(r, kind) => {
+            Cmd::RoomOpenLocal(r, kind, from) => {
                 self.rooms.insert(r.clone(), kind);
-                self.local_rooms.insert(r);
+                self.local_rooms.insert(r, from);
             }
             Cmd::RoomClose(r) => {
                 self.rooms.remove(&r);
@@ -1800,6 +1823,13 @@ impl Driver {
             bye("full");
             return;
         }
+        let home = self.local_rooms.get(&room).copied();
+        if let Some(from) = home {
+            if !home_place(self.peers.iter().filter(live).filter_map(|p| p.home), from) {
+                bye("full");
+                return;
+            }
+        }
         let Some((cert, _)) = cert() else {
             bye("offer");
             return;
@@ -1848,6 +1878,7 @@ impl Driver {
         crate::log_at!(Debug, "together", "join: internet guest {gid}: answered");
         self.peers.push(Peer {
             id: NEXT_PEER.fetch_add(1, Ordering::Relaxed),
+            home,
             kind,
             info,
             rtc,
@@ -2253,6 +2284,9 @@ fn on_event(p: &mut Peer, e: Event, cmd: &mpsc::UnboundedSender<Cmd>) {
                         ip,
                         p.info.room.clone(),
                     ));
+                }
+                Kind::Share => {
+                    tokio::spawn(crate::share::rtc_session(socket, ip, p.info.room.clone()));
                 }
             }
         }
@@ -3406,5 +3440,34 @@ mod track_tests {
                 None
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod home_tests {
+    use super::*;
+
+    #[test]
+    fn home_joins_leave_places_for_invited_guests_and_for_each_other() {
+        let ip = |n: u8| Some(IpAddr::V4(Ipv4Addr::new(192, 168, 1, n)));
+        let one = |n: usize| std::iter::repeat_n(ip(9), n);
+        // One device asking over and over has a few places; another device still gets in.
+        assert!(home_place(one(MAX_HOME_PEERS_PER_ADDRESS - 1), ip(9)));
+        assert!(!home_place(one(MAX_HOME_PEERS_PER_ADDRESS), ip(9)));
+        assert!(home_place(one(MAX_HOME_PEERS_PER_ADDRESS), ip(10)));
+        let many = |n: usize| (0..n).map(move |i| ip(i as u8));
+        // Every device together leaves an internet room's worth.
+        assert!(home_place(many(MAX_HOME_PEERS - 1), ip(200)));
+        assert!(!home_place(many(MAX_HOME_PEERS), ip(200)));
+        const { assert!(MAX_PEERS - MAX_HOME_PEERS >= MAX_ROOM_PEERS) };
+        // An address that says nothing about who asks is counted with everyone's only.
+        assert!(home_place(
+            std::iter::repeat_n(None, MAX_HOME_PEERS_PER_ADDRESS + 1),
+            None
+        ));
+        assert!(!home_place(std::iter::repeat_n(None, MAX_HOME_PEERS), None));
+        // Any address of one home's IPv6 network is that one device.
+        let v6 = |n: u16| Some(IpAddr::V6(Ipv6Addr::new(0xfd00, 0, 0, 1, 0, 0, 0, n)));
+        assert!(!home_place((0..4).map(v6), v6(99)));
     }
 }

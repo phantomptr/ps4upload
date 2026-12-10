@@ -26,6 +26,7 @@ import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { useConfirm } from "./ConfirmDialog";
 
 type Note = { ok: boolean; text: string } | null;
 
@@ -64,7 +65,17 @@ export function SavesUsbCard({ addr }: { addr: string }) {
   const usb = drives?.[0]?.usb ?? "";
   const pick = game || games[0] || "";
 
+  const { confirm, dialog } = useConfirm();
+
   const restoreSet = async (d: string, set: UsbSaveSet) => {
+    const ok = await confirm({
+      title: tr("saves_restore_title"),
+      body: `${tr("saves_restore_replaced")} ${tr("saves_restore_close_game")}`,
+      details: [`${set.titleId} · ${d}`],
+      danger: true,
+      confirmLabel: tr("saves_restore_yes"),
+    });
+    if (!ok) return;
     setBusy(`${d}/${set.account}/${set.folder}`);
     setNote(null);
     const { start, finish } = useActivity.getState();
@@ -185,6 +196,7 @@ export function SavesUsbCard({ addr }: { addr: string }) {
           </p>
         )}
       </div>
+      {dialog}
     </Card>
   );
 }
@@ -198,11 +210,22 @@ export function SavesCopyCard({ addr }: { addr: string }) {
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  const { confirm, dialog } = useConfirm();
   if (others.length === 0 || games.length === 0) return null;
-  const pick = game || games[0];
-  const target = to || others[0].addr;
+  const pick = games.includes(game) ? game : games[0];
+  // Never a PS4 removed from the list since it was picked.
+  const other = others.find((o) => o.addr === to) ?? others[0];
+  const target = other.addr;
 
   const copy = async () => {
+    const name = other.name || target;
+    const ok = await confirm({
+      title: tr("saves_copy_ask", { game: pick, name }),
+      body: `${tr("saves_copy_ask_body", { game: pick, name })} ${tr("saves_restore_close_game")}`,
+      danger: true,
+      confirmLabel: tr("saves_copy_go"),
+    });
+    if (!ok) return;
     setBusy(true);
     setNote(null);
     const { start, finish } = useActivity.getState();
@@ -211,7 +234,6 @@ export function SavesCopyCard({ addr }: { addr: string }) {
     try {
       const r = await copySavesTo(addr, target, pick);
       followTransfers(act, r.transfers);
-      const name = others.find((o) => o.addr === target)?.name || target;
       setNote({ ok: true, text: tr("saves_copy_started", { game: pick, name }) });
     } catch (e) {
       finish(act, "failed", { error: errorWords(e) });
@@ -260,6 +282,7 @@ export function SavesCopyCard({ addr }: { addr: string }) {
           </p>
         )}
       </div>
+      {dialog}
     </Card>
   );
 }

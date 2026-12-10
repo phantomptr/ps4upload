@@ -7,7 +7,7 @@
 //! Named events: `transfers` (one transfer, as `GET /api/transfers` shows it), `jobs` (a scan
 //! of a PS4 folder), `queue` (one queue item), `install` (an install started or ended), `op` (a
 //! long request answered with an `op_id`), `notification` (a scheduled task ended, and other
-//! notices), `audit` (a change made through the API) and `resync`.
+//! notices), `share` (a step of sharing with a friend), `audit` (a change made through the API) and `resync`.
 //!
 //! A transfer or a queue item ticks several times a second: the ring keeps only the newest event
 //! of each (its `key`), so the ticks never push out the events a reconnecting client came for.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
 import {
   ChevronLeft,
@@ -10,6 +10,7 @@ import {
   Images,
   Loader2,
   RefreshCw,
+  Share2,
   Square,
   SquareCheck,
   Trash2,
@@ -34,6 +35,7 @@ import { logAction } from "../lib/appLog";
 import {
   CAPTURE_SORTS,
   captureGames,
+  capturesOfGame,
   downloadNames,
   filterCaptures,
   joinLocal,
@@ -48,6 +50,7 @@ import { errorWords, setStopper, useActivity } from "../state/activity";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { formatDate } from "../lib/formatDate";
+import { SharePanel } from "./Share/SharePanel";
 
 const selectClass =
   "min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm";
@@ -99,6 +102,8 @@ function Gallery({ addr }: { addr: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [work, setWork] = useState<Work | null>(null);
   const [askDelete, setAskDelete] = useState<Capture[] | null>(null);
+  /** The captures being shared with a friend. */
+  const [sharing, setSharing] = useState<Capture[] | null>(null);
   const [sort, setSort] = useState<CaptureSort>("newest");
   /** The capture open in the viewer (its path). */
   const [viewing, setViewing] = useState<string | null>(null);
@@ -119,6 +124,27 @@ function Gallery({ addr }: { addr: string }) {
   }, [load]);
 
   const items = useMemo(() => (list.state === "ok" ? list.items : []), [list]);
+  // A game's page links here with its name: its captures only, when there are any. Used up, so
+  // the filter can be changed after.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("game");
+  useEffect(() => {
+    if (asked === null || list.state !== "ok") return;
+    const found = capturesOfGame(list.items, asked);
+    if (found) {
+      setKind(found.kind);
+      setGame(found.game);
+      setSelected(new Set());
+    }
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("game");
+        return q;
+      },
+      { replace: true },
+    );
+  }, [asked, list, setParams]);
   const games = useMemo(() => captureGames(items, kind), [items, kind]);
   const shown = useMemo(() => sortCaptures(filterCaptures(items, kind, game), sort), [items, kind, game, sort]);
   const picked = shown.filter((c) => selected.has(c.path));
@@ -326,6 +352,10 @@ function Gallery({ addr }: { addr: string }) {
               <Download className="h-4 w-4" aria-hidden />
               {tr("captures_download_selected", { n: picked.length })}
             </Button>
+            <Button disabled={!picked.length} onClick={() => setSharing(picked)} data-testid="captures-share">
+              <Share2 className="h-4 w-4" aria-hidden />
+              {tr("share_with_friend")}
+            </Button>
             <Button variant="danger" disabled={!pickedDeletable.length || running} onClick={() => setAskDelete(pickedDeletable)}>
               <Trash2 className="h-4 w-4" aria-hidden />
               {tr("captures_delete_selected", { n: pickedDeletable.length })}
@@ -450,6 +480,19 @@ function Gallery({ addr }: { addr: string }) {
           onDownload={(c) => void download([c])}
           busy={running}
           date={dateFmt}
+        />
+      )}
+
+      {sharing && (
+        <SharePanel
+          target={{
+            titleId: "",
+            title: new Set(sharing.map((c) => c.game)).size === 1 ? sharing[0].game : "",
+            addr,
+            start: "media",
+            captures: sharing,
+          }}
+          onClose={() => setSharing(null)}
         />
       )}
 

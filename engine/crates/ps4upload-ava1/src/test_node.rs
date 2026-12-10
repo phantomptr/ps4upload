@@ -691,6 +691,7 @@ pub struct TestNode {
     pub shutdowns: Arc<AtomicU64>,
     /// The node's server context (pairing window, codes).
     pub ctx: Arc<ServerCtx>,
+    key: [u8; 32],
     state: Arc<Mutex<NodeState>>,
     lists: Arc<ListGate>,
     root: PathBuf,
@@ -1051,6 +1052,20 @@ impl JobHost for ConsoleHost {
 impl TestNode {
     /// Starts the node on 127.0.0.1:0 and a client for it.
     pub async fn start() -> TestNode {
+        Self::start_trusting(None).await
+    }
+
+    /// A second PS4, and a client both trust: it meets this node as [`TestNode::console`] and the
+    /// second as `localhost`.
+    pub async fn start_second(&self) -> (TestNode, Arc<Client>) {
+        let b = Self::start_trusting(Some(self.client.public_key())).await;
+        let both = Client::open(&self.scratch.join("ava")).expect("client identity");
+        both.trust(b.key, NODE_NAME).expect("trust the node");
+        let both = both.with_port(self.port).with_port_for("localhost", b.port);
+        (b, Arc::new(both))
+    }
+
+    async fn start_trusting(other: Option<[u8; 32]>) -> TestNode {
         let scratch = scratch();
         let root = scratch.join("console");
         std::fs::create_dir_all(root.join("data")).expect("console folder");
@@ -1060,6 +1075,10 @@ impl TestNode {
         node_peers
             .add(client.public_key(), "test engine")
             .expect("trust the engine");
+        if let Some(key) = other {
+            node_peers.add(key, "test engine").expect("trust it too");
+        }
+        let key = node_id.public();
         client
             .trust(node_id.public(), NODE_NAME)
             .expect("trust the node");
@@ -1092,6 +1111,7 @@ impl TestNode {
         let server = tokio::spawn(server::serve(listener, ctx.clone()));
         TestNode {
             client: Arc::new(client.with_port(port)),
+            key,
             port,
             shutdowns,
             ctx,

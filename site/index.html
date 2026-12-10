@@ -150,6 +150,40 @@
       </ul>
     </section>
 
+    <!-- The app's own pictures, in the page's language (client/site-shots). -->
+    <section class="section" id="look" aria-labelledby="look-title">
+      <div class="wrap">
+        <h2 id="look-title" data-i18n="look.title">A look inside</h2>
+        <div class="grid shots">
+          <figure class="shot">
+            <picture>
+              <source srcset="assets/shots/home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home" />
+              <img src="assets/shots/home-light.webp" data-i18n-attr="alt:alt.home" alt="Home: the PS4 is connected, with its temperatures, free space and the games installed lately." width="1600" height="1000" loading="lazy" data-theme-img="home" />
+            </picture>
+          </figure>
+          <figure class="shot">
+            <picture>
+              <source srcset="assets/shots/games-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="games" />
+              <img src="assets/shots/games-light.webp" data-i18n-attr="alt:alt.games" alt="Games: the covers of the games installed on the PS4, with each one's version and size." width="1600" height="1000" loading="lazy" data-theme-img="games" />
+            </picture>
+          </figure>
+          <figure class="shot">
+            <picture>
+              <source srcset="assets/shots/files-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="files" />
+              <img src="assets/shots/files-light.webp" data-i18n-attr="alt:alt.files" alt="Files: a folder on the PS4 with packages in it, and buttons to add more." width="1600" height="1000" loading="lazy" data-theme-img="files" />
+            </picture>
+          </figure>
+          <figure class="shot">
+            <picture>
+              <source srcset="assets/shots/transfers-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="transfers" />
+              <img src="assets/shots/transfers-light.webp" data-i18n-attr="alt:alt.transfers" alt="Uploads: one on its way with its speed and time left, and two waiting." width="1600" height="1000" loading="lazy" data-theme-img="transfers" />
+            </picture>
+          </figure>
+        </div>
+        <p class="muted note" data-i18n="look.note">The games and the PS4 in these pictures are made up.</p>
+      </div>
+    </section>
+
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="wrap">
         <h2 id="features-title" data-i18n="feat.title">Fill it, sort it, keep it</h2>
@@ -428,6 +462,15 @@
         </div>
 
         <p class="muted small thanks-note" data-i18n="thanks.voluntary">Support is voluntary: a donation is a gift that buys nothing, unlocks nothing, creates no obligation and isn't refundable. Ko-fi and the crypto networks handle payments under their own terms.</p>
+
+        <!-- The wall of thanks (supporters.json): hidden until there are names. -->
+        <div id="thanks-people" hidden>
+          <h3 class="thanks-sub" data-i18n="thanks.wall">Wall of thanks</h3>
+          <div class="thanks-counts" id="thanks-counts"></div>
+          <div class="thanks-wall" id="thanks-wall"></div>
+          <p class="muted thanks-anon" id="thanks-anon"></p>
+          <p class="muted small thanks-note" data-i18n="thanks.note">Names are shown as you gave them on Ko-fi, and the list grows with each release. Want yours changed or taken off? Just say so on Discord.</p>
+        </div>
 
         <h3 class="thanks-sub" data-i18n="thanks.with">Built on</h3>
         <ul class="points">

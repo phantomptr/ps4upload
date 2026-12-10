@@ -119,6 +119,15 @@ impl McpState {
                  decide, in the app under Settings."
             ));
         }
+        // The engine's guard stands in front of `/mcp`, not of the API a tool calls: what it keeps
+        // to this computer is kept here too.
+        if catalog_routes::reaches_strict_local(path)
+            && !caller.peer.ip().to_canonical().is_loopback()
+        {
+            return Err(format!(
+                "{label} is refused: only the computer the engine runs on may use this route."
+            ));
+        }
         let mut builder = Request::builder()
             .method(method)
             .uri(with_query(path, query))
@@ -150,6 +159,7 @@ impl McpState {
         body: Option<&Value>,
     ) -> Result<ApiReply, String> {
         let label = format!("{method} {path}");
+        let hide_links = catalog_routes::is_share_read(method.as_str(), path);
         let request = self.request(caller, method, path, query, body)?;
         let response = self
             .0
@@ -189,6 +199,14 @@ impl McpState {
                     ))
                 }
             };
+        let body = match serde_json::from_slice::<Value>(&body) {
+            Ok(mut v) if hide_links => {
+                catalog_routes::without_share_links(&mut v);
+                Bytes::from(v.to_string())
+            }
+            _ if hide_links => Bytes::new(),
+            _ => body,
+        };
         Ok(ApiReply {
             status: parts.status,
             content_type,

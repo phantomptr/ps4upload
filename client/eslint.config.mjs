@@ -77,7 +77,7 @@ export default tseslint.config(
   },
   // The browser suite and its fixtures run in Node (the page's own code is in src/).
   {
-    files: ["e2e/**/*.{ts,mjs}", "playwright.config.ts"],
+    files: ["e2e/**/*.{ts,mjs}", "site-shots/**/*.{ts,mjs}", "playwright.config.ts", "site-shots.config.ts"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

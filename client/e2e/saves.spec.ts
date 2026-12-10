@@ -115,3 +115,62 @@ test("a list that could not be read is shown in plain words and retried", async 
   await expect(page.getByText("Games with saves: 2")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("saves go to another PS4 only after asking, with both named", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({ consoles: [{ addr: "192.0.2.10", name: "Living room" }, { addr: "192.0.2.11", name: "Bedroom" }], selected: "192.0.2.10" }),
+    );
+  });
+  const copied: Record<string, unknown>[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/saves/copy-to") {
+      copied.push(bodyOf(req));
+      return { body: { title_id: "CUSA00002", safety_backup: "/x", transfers: [], users: [], skipped: [] } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  const card = page.getByTestId("saves-copy");
+  await card.getByRole("button", { name: "Copy saves" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Copy CUSA00002's saves to Bedroom?" });
+  await expect(ask).toContainText("The saves CUSA00002 has on Bedroom now are replaced.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(copied).toEqual([]);
+  await card.getByRole("button", { name: "Copy saves" }).click();
+  await ask.getByRole("button", { name: "Copy saves" }).click();
+  await expect(card.getByText("Copying CUSA00002's saves to Bedroom", { exact: false })).toBeVisible();
+  expect(copied).toEqual([{ addr: "192.0.2.10", to: "192.0.2.11", title_id: "CUSA00002" }]);
+  expect(errors).toEqual([]);
+});
+
+test("a restore is followed to its end even when the person looks elsewhere meanwhile", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let state = "running";
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/saves/restore")
+      return { body: { title_id: "CUSA07211", safety_backup: "/kept", transfers: ["t1"], users: [], skipped: [] } };
+    if (path === "/api/transfers")
+      return { body: { transfers: [{ id: "t1", addr: "192.0.2.10", src: "/b", dest: "/d", state, bytes_done: 1, bytes_total: 2 }] } };
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Saves");
+  await page.getByRole("button", { name: "Restore…" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Restore saves" });
+  await dialog.getByRole("textbox").fill("/backups/CUSA07211");
+  await dialog.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(page.getByTestId("save-progress")).toBeVisible();
+  await page.evaluate(() => (window.location.hash = "#/search"));
+  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  state = "done";
+  await page.evaluate(() => (window.location.hash = "#/saves"));
+  await expect(page.getByText("Restored. The saves before it are kept in /kept")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back up all" })).toBeEnabled();
+  expect(errors).toEqual([]);
+});

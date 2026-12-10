@@ -284,6 +284,18 @@ static void test_grants(void) {
               strstr(out, "\"expires_s\":0"));
         CHECK(get("/v1/play/grants", &b) == 200 && !strcmp(b, "{\"grants\":[]}"));
     }
+    /* an answer that could not be sent: the grant is offered again, once, unless it was withdrawn */
+    CHECK(play_mesh_grant_json(K1, 0, g1, strlen(g1), g_now, out, sizeof out) > 0);
+    CHECK(get("/v1/play/grants", &b) == 200 && strstr(b, "abcdef0123456789"));
+    play_mesh_grants_sent(0, g_now);
+    CHECK(get("/v1/play/grants", &b) == 200 && strstr(b, "abcdef0123456789"));
+    play_mesh_grants_sent(1, g_now);
+    CHECK(get("/v1/play/grants", &b) == 200 && !strcmp(b, "{\"grants\":[]}"));
+    CHECK(play_mesh_grant_json(K1, 0, g1, strlen(g1), g_now, out, sizeof out) > 0);
+    CHECK(get("/v1/play/grants", &b) == 200 && strstr(b, "abcdef0123456789"));
+    CHECK(play_mesh_grant_json(K1, 0, "{\"grant\":null}", 14, g_now, out, sizeof out) > 0);
+    play_mesh_grants_sent(0, g_now);
+    CHECK(get("/v1/play/grants", &b) == 200 && !strcmp(b, "{\"grants\":[]}"));
     /* bad grants */
     CHECK(play_mesh_grant_json(K1, 0, "{\"grant\":\"xyz\"}", 15, g_now, out, sizeof out) > 0 && strstr(out, "bad_request"));
     CHECK(play_mesh_grant_json(K1, 0, "{}", 2, g_now, out, sizeof out) > 0 && strstr(out, "bad_request"));

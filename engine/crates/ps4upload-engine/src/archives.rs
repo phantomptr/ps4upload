@@ -35,6 +35,8 @@ pub struct ArchiveBody {
     /// or an allow-list (`!*.pkg`: only what matches).
     #[serde(default)]
     excludes: Vec<String>,
+    /// An earlier transfer's `job_id` (32 hex digits): this one resumes it.
+    job_id: Option<String>,
 }
 
 /// What `POST /api/transfers/archive/check` answers.
@@ -181,11 +183,24 @@ pub async fn check_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>)
     }
 }
 
-/// `POST /api/transfers/archive {addr, archive, dest, password?, excludes?}`: queues an upload that
+/// `POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?}`: queues an upload that
 /// extracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder
 /// `dest` (keeping the archive's own folders, replacing files with the same names). Refused
 /// with 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.
 pub async fn add_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>) -> Response {
+    let job_id = match b.job_id.as_deref().filter(|j| !j.trim().is_empty()) {
+        None => None,
+        Some(j) => match crate::transfers::parse_job_id(j) {
+            Some(id) => Some(id),
+            None => {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    "job_id is 32 hex digits",
+                )
+            }
+        },
+    };
     let c = match check(&st, b).await {
         Ok(c) => c,
         Err(r) => return *r,
@@ -200,10 +215,9 @@ pub async fn add_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>) -
             ),
         );
     }
-    match st
-        .transfers
-        .add_archive(c.client, c.addr, c.archive, c.format, c.opts, c.dest)
-    {
+    match st.transfers.add_archive(
+        c.client, c.addr, c.archive, c.format, c.opts, c.dest, job_id,
+    ) {
         Ok(id) => Json(json!({ "id": id })).into_response(),
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
     }

@@ -14,6 +14,7 @@ pub mod gen {
 }
 pub mod archive;
 pub mod client;
+pub mod copy;
 #[cfg(any(test, feature = "test-node"))]
 pub mod test_node;
 pub mod upload;

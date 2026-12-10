@@ -2,6 +2,44 @@
 
 use super::*;
 
+/// The running engine takes restored settings, so its next save does not put the old ones back.
+#[tokio::test(flavor = "multi_thread")]
+async fn restored_settings_are_not_written_over_by_the_running_engine() {
+    let dir = TempDir::new("settings-live");
+    let file = dir.0.join(saves_auto::FILE);
+    let mut st = state(None);
+    st.data_dir = Some(dir.0.clone());
+    st.saves_auto = Arc::new(saves_auto::AutoBackup::quick(Some(file.clone())));
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/settings/restore",
+        &body(json!({"format": "ps4upload-settings", "files": {
+            saves_auto::FILE: {"settings": {"keep": 9}},
+            transfers::SETTINGS_FILE: {"bandwidth_cap_mbps": 3},
+        }})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let (_, v) = req(a, "GET", "/api/transfers/settings", b"").await;
+    assert_eq!(v["bandwidth_cap_mbps"], json!(3.0));
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"when_seen": false})),
+    )
+    .await;
+    assert_eq!(code, 200);
+    let now: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(
+        (&now["settings"]["keep"], &now["settings"]["when_seen"]),
+        (&json!(9), &json!(false)),
+        "{now}"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn settings_are_backed_up_and_restored_without_the_owners_switches() {
     let dir = TempDir::new("settings-backup");

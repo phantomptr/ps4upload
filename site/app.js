@@ -111,6 +111,16 @@ select.addEventListener("change", () => {
 function applyTheme(theme) {
   if (theme) root.dataset.theme = theme;
   else delete root.dataset.theme;
+  const dark = theme ? theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  // The screenshots follow the page, not only the system, and are in the page's language.
+  const dir = lang === "en" ? "assets/shots/" : `assets/shots/${lang}/`;
+  document.querySelectorAll("[data-theme-src]").forEach((s) => {
+    s.srcset = `${dir}${s.dataset.themeSrc}-dark.webp`;
+    s.media = theme ? "not all" : "(prefers-color-scheme: dark)";
+  });
+  document.querySelectorAll("img[data-theme-img]").forEach((img) => {
+    img.src = `${dir}${img.dataset.themeImg}-${dark ? "dark" : "light"}.webp`;
+  });
 }
 applyTheme(store.get("ps4upload.site.theme"));
 document.getElementById("theme").addEventListener("click", () => {
@@ -461,11 +471,35 @@ function setupThanks() {
   });
 }
 
+/** The wall, from supporters.json (names only, most first: scripts/supporters.mjs). It stays hidden
+ *  while there are no names. */
+async function loadSupporters() {
+  try {
+    const res = await fetch("supporters.json", { cache: "no-cache" });
+    if (!res.ok) return;
+    const list = await res.json();
+    const names = (Array.isArray(list.names) ? list.names : []).filter((n) => typeof n === "string" && n);
+    if (!names.length) return;
+    document.getElementById("thanks-wall").innerHTML = `<ul>${names.map((n) => `<li dir="auto">${esc(n)}</li>`).join("")}</ul>`;
+    const anon = Number(list.anonymous) || 0;
+    document.getElementById("thanks-counts").innerHTML =
+      `<span>♥ ${esc(t("thanks.count_named", "{n} supporters", { n: names.length }))}</span>` +
+      (anon ? `<span>✦ ${esc(t("thanks.count_anonymous", "+{n} anonymous", { n: anon }))}</span>` : "");
+    document.getElementById("thanks-anon").textContent = anon
+      ? t("thanks.anonymous", "…and {n} more who chose to stay anonymous. Thank you too.", { n: anon })
+      : "";
+    document.getElementById("thanks-people").hidden = false;
+  } catch {
+    /* the support ways still show */
+  }
+}
+
 (async () => {
   await loadWords();
   translatePage();
   root.classList.remove("i18n-wait");
   setupThanks();
+  loadSupporters();
   try {
     const list = await loadReleases();
     if (!list.length) throw new Error("no releases");

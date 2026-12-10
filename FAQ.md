@@ -211,6 +211,21 @@ your games have cheat files on the PS4, adds cheat files you pick, and downloads
 repositories you add. GoldHEN has to be running, and it needs its folder `/data/GoldHEN` (GoldHEN
 makes it the first time it starts). Turn a cheat on in GoldHEN's menu on the PS4.
 
+## How do I share saves, captures and cheats with a friend?
+
+Press **Share** in **Saves**, **Cheats**, **Screenshots & clips** or on a game's page, pick what to
+send, and send your friend the link. They open it in PS4Upload on the **Share** screen and ask for
+what they want. Nothing goes until you press **Allow**; a friend who asks after you closed the
+panel is on your own **Share** screen.
+
+Files go straight from your computer to theirs, encrypted. The link stops working after 1 hour,
+24 hours or 7 days, as you choose, and you can cancel it any time. Games and packages can't be
+shared.
+
+What a friend sends goes into a new folder on your computer. It goes to the PS4 only when you say
+so, and your own saves are backed up first. The PS4 ties a save to the account that made it, so a
+friend's save may not load for you. Not tried on a PS4 yet.
+
 ## How do I back up and restore saves?
 
 **Saves** copies a game's saves from the PS4 to this computer as they are, and puts a backup

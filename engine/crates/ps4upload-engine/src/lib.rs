@@ -42,6 +42,7 @@ pub mod cheats;
 pub mod cleanup;
 pub mod collection;
 pub mod console_backup;
+pub mod console_copy;
 pub mod console_logs;
 mod console_pad;
 pub mod console_tools;
@@ -124,6 +125,7 @@ pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
 pub mod settings_store;
+mod share;
 pub mod sources;
 mod support_api;
 mod together_guard;
@@ -393,6 +395,11 @@ pub(crate) fn ava1_err(e: &ava1::Ava1Error) -> Response {
     api_err(code, reason, f.message)
 }
 
+/// The helper's answer about a path that is not there.
+pub(crate) fn is_missing(e: &ava1::Ava1Error) -> bool {
+    matches!(e, ava1::Ava1Error::Refused { message, .. } if message.ends_with("_errno_2"))
+}
+
 pub(crate) fn no_client() -> Response {
     api_err(
         StatusCode::SERVICE_UNAVAILABLE,
@@ -447,6 +454,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/chmod", post(file_tools::chmod))
         .route("/api/ps4/fs/write", post(file_tools::write))
         .route("/api/ps4/fs/extract", post(file_tools::extract))
+        .route("/api/ps4/fs/copy-to", post(console_copy::start))
+        .route("/api/ps4/fs/copy-to/check", post(console_copy::check))
         .route("/api/ps4/users", get(accounts::list))
         .route("/api/ps4/backup", post(console_backup::start))
         .route("/api/ps4/backup/{id}", get(console_backup::status))
@@ -803,6 +812,47 @@ pub fn router(state: AppState) -> Router {
         .route("/api/queue/{id}/move", post(queue::move_item))
         .route("/api/audit", get(audit::list))
         .with_state(state);
+    // Sharing with a friend (share/): the page and its socket are the friend's, reached from the
+    // home network; the rest of /api/share is the owner's.
+    let api = api
+        .route("/share", get(share::page))
+        .route("/api/share/ws", get(share::ws))
+        .route(
+            "/api/share",
+            get(share::list).post({
+                let st = later_state.clone();
+                move |h, b| share::create(State(st), h, b)
+            }),
+        )
+        .route("/api/share/{id}", get(share::get_one).delete(share::cancel))
+        .route("/api/share/{id}/decide", post(share::decide))
+        .route("/api/share/receive", post(share::receive_open))
+        .route(
+            "/api/share/receive/{id}",
+            get(share::receive_get).delete(share::receive_cancel),
+        )
+        .route(
+            "/api/share/receive/{id}/accept",
+            post(share::receive_accept),
+        )
+        .route(
+            "/api/share/receive/{id}/use-save",
+            post({
+                let st = later_state.clone();
+                move |p, b| share::apply::receive_use_save(State(st), p, b)
+            }),
+        )
+        .route(
+            "/api/share/receive/{id}/use-cheats",
+            post({
+                let st = later_state.clone();
+                move |p, b| share::apply::receive_use_cheats(State(st), p, b)
+            }),
+        )
+        .route(
+            "/api/share/receive/{id}/data/{item}",
+            get(share::receive_data),
+        );
     // Network sources (sources/): saved servers to browse and install from.
     let api = api
         .route(
@@ -1012,9 +1062,12 @@ pub async fn serve_with(
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
         minion.set_main_addr(a);
+        share::set_listen(a);
     }
     // Play Together's saved settings (join.rs).
     join::load_invites();
+    // What an earlier run left of its shares (share/mod.rs).
+    share::sweep_left_shares();
     // PS4Upload Play: the engine's state for its channel's own work…
     play_app::set_state(state.clone());
     // …its paired apps' status pushed when it changes…

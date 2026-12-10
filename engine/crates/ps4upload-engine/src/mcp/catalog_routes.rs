@@ -61,6 +61,40 @@ pub(crate) fn reaches_minion_settings(path: &str) -> bool {
     reaches(path, crate::minion::ROUTE)
 }
 
+/// `path` names a route only this computer may call ([`crate::net::STRICT_LOCAL`]), however it is
+/// written.
+pub(crate) fn reaches_strict_local(path: &str) -> bool {
+    crate::net::STRICT_LOCAL.iter().any(|r| reaches(path, r))
+}
+
+/// A read of `/api/share` or anything below it, whose answer may hold a Share link: whoever has
+/// the link can ask for the files, so an agent that may only look gets none
+/// ([`without_share_links`]). Making a share (a POST) answers with its link: that was asked for.
+pub(crate) fn is_share_read(method: &str, path: &str) -> bool {
+    method.eq_ignore_ascii_case("GET") && reaches(path, "/api/share")
+}
+
+/// Takes the links, and the rooms they name, out of what `/api/share` answered; `link_hidden`
+/// says there were some.
+pub(crate) fn without_share_links(value: &mut Value) {
+    fn strip(value: &mut Value) -> bool {
+        match value {
+            Value::Object(map) => {
+                let mut any = false;
+                for f in ["url", "lan_url", "room", "link"] {
+                    any |= map.remove(f).is_some_and(|v| !v.is_null());
+                }
+                map.values_mut().fold(any, |any, v| strip(v) | any)
+            }
+            Value::Array(list) => list.iter_mut().fold(false, |any, v| strip(v) | any),
+            _ => false,
+        }
+    }
+    if strip(value) {
+        value["link_hidden"] = Value::Bool(true);
+    }
+}
+
 fn reaches(path: &str, route: &str) -> bool {
     let plain = plain_path(path);
     plain == route
@@ -202,6 +236,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/folder-sizes/queue"),
     ("POST", "/api/ps4/fs/chmod"),
     ("POST", "/api/ps4/fs/copy"),
+    ("POST", "/api/ps4/fs/copy-to"),
+    ("POST", "/api/ps4/fs/copy-to/check"),
     ("POST", "/api/ps4/fs/delete"),
     ("POST", "/api/ps4/fs/diff"),
     ("GET", "/api/ps4/fs/download"),
@@ -338,6 +374,19 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/schedules/{id}/run"),
     ("GET", "/api/settings/backup"),
     ("POST", "/api/settings/restore"),
+    ("GET", "/api/share"),
+    ("POST", "/api/share"),
+    ("POST", "/api/share/receive"),
+    ("DELETE", "/api/share/receive/{id}"),
+    ("GET", "/api/share/receive/{id}"),
+    ("POST", "/api/share/receive/{id}/accept"),
+    ("GET", "/api/share/receive/{id}/data/{item}"),
+    ("POST", "/api/share/receive/{id}/use-cheats"),
+    ("POST", "/api/share/receive/{id}/use-save"),
+    ("GET", "/api/share/ws"),
+    ("DELETE", "/api/share/{id}"),
+    ("GET", "/api/share/{id}"),
+    ("POST", "/api/share/{id}/decide"),
     ("GET", "/api/sources"),
     ("POST", "/api/sources"),
     ("POST", "/api/sources/browse"),
@@ -378,6 +427,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/join"),
     ("GET", "/join/lang/{name}"),
     ("GET", "/pad"),
+    ("GET", "/share"),
 ];
 
 /// The catalog as `ps4upload://catalog` serves it.
@@ -640,6 +690,28 @@ mod tests {
         for fine in ["/api/settings", "/api/settings/minions", "/minion"] {
             assert!(!reaches_minion_settings(fine), "{fine}");
         }
+    }
+
+    #[test]
+    fn share_links_leave_every_read_of_api_share() {
+        for path in [
+            "/api/share",
+            "/api/share/s1",
+            "/API/share/s1/",
+            "/api/share/receive/r1",
+        ] {
+            assert!(is_share_read("GET", path), "{path}");
+        }
+        assert!(!is_share_read("POST", "/api/share"));
+        assert!(!is_share_read("GET", "/api/shared"));
+        let mut v = json!({"shares": [{
+            "id": "s1", "url": "https://x/share/#room=ROOMROOM", "lan_url": null,
+            "room": "ROOMROOM", "requests": [{"name": "Alex"}],
+        }]});
+        without_share_links(&mut v);
+        assert!(!v.to_string().contains("ROOMROOM"), "{v}");
+        assert_eq!(v["link_hidden"], true);
+        assert_eq!(v["shares"][0]["requests"][0]["name"], "Alex");
     }
 
     #[test]

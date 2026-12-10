@@ -16,6 +16,10 @@
 //! this engine nor the app's own) is refused, so a page someone visits cannot drive the engine
 //! from their browser.
 //!
+//! A page can also make a browser ask without saying `Origin` (a picture, a link). The browser then
+//! says the request is another site's in `Sec-Fetch-Site`, and the API refuses that too, but for
+//! the pictures and videos the app's own window shows ([`foreign_page`]).
+//!
 //! A page can get past that through DNS rebinding: `evil.example` re-points its own name at
 //! 127.0.0.1, and its requests then carry a matching `Origin` and `Host`. They do carry that name,
 //! so every request's `Host` is checked: loopback names (`localhost`, `*.localhost`), IP literals
@@ -47,40 +51,39 @@ pub const STRICT_LOCAL: &[&str] = &["/api/mgmt/call"];
 /// The address a request really comes from: the peer, or, when the peer is a proxy listed in
 /// `PS4UPLOAD_TRUSTED_PROXY`, the last address in `X-Forwarded-For` that is not one of those
 /// proxies. Without the setting the header is never believed (a client could name anyone).
-pub fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted: &[AllowRule]) -> IpAddr {
-    let unmap = |ip: IpAddr| match ip {
-        IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
-        v4 => v4,
-    };
-    let peer = unmap(peer);
-    if !trusted.iter().any(|r| r.contains(peer)) {
-        return peer;
+///
+/// None: the header does not say. A part that is not an address ends the search there (what is
+/// before it may be the client's own words), and no forwarded client is this computer (loopback)
+/// or nobody (`0.0.0.0`).
+pub fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted: &[AllowRule]) -> Option<IpAddr> {
+    let peer = peer.to_canonical();
+    let is_proxy = |ip: IpAddr| trusted.iter().any(|r| r.contains(ip));
+    if !is_proxy(peer) {
+        return Some(peer);
     }
-    let hops: Vec<IpAddr> = headers
-        .get_all("x-forwarded-for")
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(','))
-        .filter_map(|h| h.trim().parse::<IpAddr>().ok())
-        .map(unmap)
-        .collect();
-    for ip in hops.iter().rev() {
-        if !trusted.iter().any(|r| r.contains(*ip)) {
-            return *ip;
+    let mut client = None;
+    for value in headers.get_all("x-forwarded-for").iter().rev() {
+        for hop in value.to_str().ok()?.rsplit(',') {
+            let ip = hop.trim().parse::<IpAddr>().ok()?.to_canonical();
+            client = Some(ip);
+            if !is_proxy(ip) {
+                return outside(ip);
+            }
         }
     }
-    hops.first().copied().unwrap_or(peer)
+    match client {
+        // Only proxies in the header: the one farthest out.
+        Some(ip) => outside(ip),
+        // No header: the proxy's own request (a health check, a script on its machine).
+        None => Some(peer),
+    }
 }
 
-/// `PS4UPLOAD_TRUSTED_PROXY`, read once.
-pub fn trusted_proxies() -> &'static [AllowRule] {
-    static T: std::sync::OnceLock<Vec<AllowRule>> = std::sync::OnceLock::new();
-    T.get_or_init(|| parse_allow_ips(&std::env::var(TRUSTED_PROXY_ENV).unwrap_or_default()))
+/// `ip`, unless no client of a proxy can have it: loopback (it would count as this computer) or
+/// no address at all.
+fn outside(ip: IpAddr) -> Option<IpAddr> {
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }
-
-/// The address a request came from, as the guard saw it (after the trusted proxy).
-#[derive(Clone, Copy, Debug)]
-pub struct ClientAddr(pub IpAddr);
 
 /// Whether `path` (below the URL prefix) is a [`STRICT_LOCAL`] route.
 pub fn is_strict_local(path: &str) -> bool {
@@ -291,6 +294,8 @@ pub struct NetConfig {
     pub base: String,
     /// More names the engine answers to (`PS4UPLOAD_ALLOW_HOST`).
     pub hosts: Arc<HostRules>,
+    /// The reverse proxies whose `X-Forwarded-For` is believed (`PS4UPLOAD_TRUSTED_PROXY`).
+    pub trusted: Arc<[AllowRule]>,
 }
 
 impl NetConfig {
@@ -313,12 +318,21 @@ impl NetConfig {
             ));
             String::new()
         });
+        let trusted_raw = std::env::var(TRUSTED_PROXY_ENV).unwrap_or_default();
+        let invalid = invalid_allow_ip_entries(&trusted_raw);
+        if !invalid.is_empty() {
+            warnings.push(format!(
+                "ignoring {TRUSTED_PROXY_ENV} entries that are not an IP address or range: {}",
+                invalid.join(", ")
+            ));
+        }
         let hosts = HostRules::parse(&std::env::var(ALLOW_HOST_ENV).unwrap_or_default());
         (
             NetConfig {
                 allow: parse_allow_ips(&allow_raw).into(),
                 base,
                 hosts: Arc::new(hosts),
+                trusted: parse_allow_ips(&trusted_raw).into(),
             },
             warnings,
         )
@@ -438,6 +452,61 @@ pub fn origin_allowed(headers: &HeaderMap, trust_forwarded: bool) -> bool {
         .any(|h| h.trim().eq_ignore_ascii_case(&o))
 }
 
+/// The answers the app's own window shows as pictures and videos. The desktop and phone apps' page
+/// (`tauri://localhost`) is another site to the engine, and a browser sends no `Origin` for an
+/// `<img>` or a `<video>`.
+fn shown_in_the_app(below: &str) -> bool {
+    matches!(
+        below,
+        "/api/ps4/games/icon"
+            | "/api/ps4/captures/file"
+            | "/api/ps4/captures/thumb"
+            | "/api/library/package/icon"
+    ) || (below.starts_with("/api/collection/games/") && below.ends_with("/cover"))
+}
+
+/// The browser says this request was made by a page of another site, and nothing says the page
+/// is the app's: no `Origin` (checked by [`origin_allowed`]), and a `Referer`, when there is one,
+/// that is not the app's. Only browsers send `Sec-Fetch-Site`, and a page cannot set it.
+pub fn from_another_site(headers: &HeaderMap) -> bool {
+    let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    let apps = |r: &str| {
+        crate::ALLOWED_ORIGINS
+            .iter()
+            .any(|o| r.strip_prefix(o).is_some_and(|rest| rest.starts_with('/')))
+    };
+    text("sec-fetch-site").is_some_and(|s| s.eq_ignore_ascii_case("cross-site"))
+        && text("origin").is_none()
+        && !text("referer").is_some_and(apps)
+}
+
+/// A request to the API's `below` (the path under the URL prefix) that only a page of another
+/// site makes: refused.
+fn foreign_page(below: &str, headers: &HeaderMap) -> bool {
+    let shown = headers
+        .get("sec-fetch-dest")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|d| matches!(d, "image" | "video" | "audio"));
+    below.starts_with("/api/") && from_another_site(headers) && !(shown && shown_in_the_app(below))
+}
+
+/// The 403 for a request a proxy passed on without saying, in a way that can be believed, who it
+/// is from.
+pub(crate) fn unknown_client(path: &str) -> Response {
+    ps4upload_core::clog!(
+        Warn,
+        "net",
+        "refused {path}: the proxy's X-Forwarded-For does not name a client"
+    );
+    crate::api_err(
+        StatusCode::FORBIDDEN,
+        "not_allowed",
+        "the reverse proxy did not say which computer this request is from. Set the proxy to send \
+         X-Forwarded-For with the client's address, and open the engine without the proxy on the \
+         computer it runs on.",
+    )
+}
+
 /// The layer in front of every route. See the module comment.
 pub(crate) async fn guard(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -445,7 +514,9 @@ pub(crate) async fn guard(
     mut req: Request,
     next: Next,
 ) -> Response {
-    let client = client_ip(peer.ip(), req.headers(), trusted_proxies());
+    let Some(client) = client_ip(peer.ip(), req.headers(), &cfg.trusted) else {
+        return unknown_client(req.uri().path());
+    };
     if !cfg.peer_allowed(client) && !guest_path(req.uri().path(), &cfg.base) {
         let ip = client;
         ps4upload_core::clog!(
@@ -473,15 +544,15 @@ pub(crate) async fn guard(
         );
         return host_refusal(&name);
     }
-    if !cfg.origin_ok(peer.ip(), req.headers()) {
+    let path = req.uri().path();
+    let below = path.strip_prefix(cfg.base.as_str()).unwrap_or(path);
+    if !cfg.origin_ok(peer.ip(), req.headers()) || foreign_page(below, req.headers()) {
         return crate::api_err(
             StatusCode::FORBIDDEN,
             "not_allowed",
             "a page on another site may not use this engine",
         );
     }
-    let path = req.uri().path();
-    let below = path.strip_prefix(cfg.base.as_str()).unwrap_or(path);
     if is_strict_local(below) && !client.is_loopback() {
         return crate::api_err(
             StatusCode::FORBIDDEN,
@@ -489,7 +560,10 @@ pub(crate) async fn guard(
             "only this computer may use this route, whatever PS4UPLOAD_ALLOW_IP allows",
         );
     }
-    req.extensions_mut().insert(ClientAddr(client));
+    // From here on the peer is who asks, never the proxy: the routes' limits, the host's controls
+    // and who a guest is all go by it. With no proxy listed it is the peer it was.
+    req.extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(client, peer.port())));
     next.run(req).await.into_response()
 }
 
@@ -517,6 +591,10 @@ fn guest_path(path: &str, base: &str) -> bool {
             | "/api/play/app"
             | "/api/join/bridge"
             | "/api/support"
+            // Sharing with a friend (share/mod.rs): the page and the socket, which serves only
+            // what the owner allowed.
+            | "/share"
+            | "/api/share/ws"
     ) || crate::join_lang::is_lang_path(path)
         // The Home Screen icons those pages link (app_icon.rs): fixed public files.
         || path.starts_with("/app-icon/")
@@ -567,18 +645,98 @@ mod tests {
         );
         let ip = |s: &str| s.parse::<IpAddr>().unwrap();
         // From the proxy: the last address that is not a proxy.
-        assert_eq!(client_ip(ip("127.0.0.1"), &h, &trusted), ip("192.168.1.20"));
+        assert_eq!(
+            client_ip(ip("127.0.0.1"), &h, &trusted),
+            Some(ip("192.168.1.20"))
+        );
         // From anyone else, or with no proxy listed: the peer itself.
         assert_eq!(
             client_ip(ip("192.168.1.30"), &h, &trusted),
-            ip("192.168.1.30")
+            Some(ip("192.168.1.30"))
         );
-        assert_eq!(client_ip(ip("127.0.0.1"), &h, &[]), ip("127.0.0.1"));
+        assert_eq!(client_ip(ip("127.0.0.1"), &h, &[]), Some(ip("127.0.0.1")));
         // No header: the peer.
         assert_eq!(
             client_ip(ip("127.0.0.1"), &HeaderMap::new(), &trusted),
-            ip("127.0.0.1")
+            Some(ip("127.0.0.1"))
         );
+    }
+
+    #[test]
+    fn a_forwarded_client_is_never_this_computer_or_a_guess() {
+        let trusted = parse_allow_ips("127.0.0.1, 172.18.0.0/16");
+        let from = |values: &[&'static str]| {
+            let mut h = HeaderMap::new();
+            for v in values {
+                h.append("x-forwarded-for", HeaderValue::from_static(v));
+            }
+            client_ip("172.18.0.1".parse().unwrap(), &h, &trusted)
+        };
+        for said in [
+            "127.0.0.1",
+            "127.9.9.9",
+            "::1",
+            "::ffff:127.0.0.1",
+            "0.0.0.0",
+            "::",
+            "192.168.1.20, 127.0.0.1, 172.18.0.5, unknown",
+            "127.0.0.1, 172.18.0.5",
+            // A hop with a port is not read past: what is before it is the client's own.
+            "192.168.1.20, 203.0.113.9:4711",
+            "",
+        ] {
+            assert_eq!(from(&[said]), None, "{said}");
+        }
+        assert_eq!(from(&["192.168.1.20", "bad"]), None);
+        // What follows the client's address is the proxies', whatever the client wrote before.
+        assert_eq!(
+            from(&["127.0.0.1, 203.0.113.9"]),
+            Some("203.0.113.9".parse().unwrap())
+        );
+        assert_eq!(
+            from(&["127.0.0.1", "::ffff:203.0.113.9"]),
+            Some("203.0.113.9".parse().unwrap())
+        );
+    }
+
+    #[tokio::test]
+    async fn behind_a_proxy_the_routes_see_the_client_and_not_the_proxy() {
+        use tower::ServiceExt as _;
+        let cfg = NetConfig {
+            trusted: parse_allow_ips("127.0.0.1").into(),
+            ..Default::default()
+        };
+        let app = axum::Router::new()
+            .route(
+                "/api/join/ws",
+                axum::routing::get(|ConnectInfo(p): ConnectInfo<SocketAddr>| async move {
+                    p.ip().to_string()
+                }),
+            )
+            .layer(axum::middleware::from_fn_with_state(cfg, guard));
+        let ask = |peer: &str, forwarded: Option<&str>| {
+            let mut req = Request::builder().uri("/api/join/ws");
+            if let Some(f) = forwarded {
+                req = req.header("x-forwarded-for", f);
+            }
+            let mut req = req.body(axum::body::Body::empty()).unwrap();
+            req.extensions_mut()
+                .insert(ConnectInfo::<SocketAddr>(peer.parse().unwrap()));
+            let app = app.clone();
+            async move {
+                let body = app.oneshot(req).await.unwrap().into_body();
+                let b = axum::body::to_bytes(body, 1 << 16).await.unwrap();
+                String::from_utf8_lossy(&b).into_owned()
+            }
+        };
+        // A guest through the proxy on this computer: the limits count the guest.
+        assert_eq!(ask("127.0.0.1:9", Some("203.0.113.9")).await, "203.0.113.9");
+        // No proxy in between: the peer, whatever the header says.
+        assert_eq!(
+            ask("192.168.1.30:9", Some("203.0.113.9")).await,
+            "192.168.1.30"
+        );
+        assert_eq!(ask("127.0.0.1:9", None).await, "127.0.0.1");
     }
 
     #[test]
@@ -677,11 +835,72 @@ mod tests {
         assert!(!origin_allowed(&proxied, false));
     }
 
+    #[test]
+    fn a_page_of_another_site_cannot_ask_without_saying_so() {
+        let sent = |pairs: &[(&'static str, &'static str)]| {
+            let mut h = headers(None, "127.0.0.1:19123");
+            for (k, v) in pairs {
+                h.insert(*k, HeaderValue::from_static(v));
+            }
+            h
+        };
+        let cross = ("sec-fetch-site", "cross-site");
+        let picture = ("sec-fetch-dest", "image");
+        // A picture or a link on any website.
+        for h in [
+            sent(&[cross, picture]),
+            sent(&[cross, ("sec-fetch-dest", "document")]),
+            sent(&[cross, ("referer", "https://evil.example/")]),
+            sent(&[cross, ("referer", "http://localhost:1430.evil.example/")]),
+        ] {
+            assert!(foreign_page("/api/local/list", &h), "{h:?}");
+            assert!(foreign_page("/api/library/package", &h), "{h:?}");
+        }
+        assert!(foreign_page("/api/ps4/games/icon", &sent(&[cross])));
+        // Scripts, curl, the console app and older browsers send no such header.
+        assert!(!foreign_page("/api/local/list", &sent(&[])));
+        // The web UI, the guests' and phones' pages, an address typed or saved.
+        for site in ["same-origin", "same-site", "none"] {
+            assert!(!foreign_page(
+                "/api/local/list",
+                &sent(&[("sec-fetch-site", site)])
+            ));
+        }
+        // The app's window: its calls say Origin (checked apart), its pictures and videos
+        // do not.
+        assert!(!foreign_page(
+            "/api/local/list",
+            &sent(&[cross, ("origin", "tauri://localhost")])
+        ));
+        for path in [
+            "/api/ps4/games/icon",
+            "/api/ps4/captures/thumb",
+            "/api/library/package/icon",
+            "/api/collection/games/CUSA00001/cover",
+        ] {
+            assert!(!foreign_page(path, &sent(&[cross, picture])), "{path}");
+        }
+        assert!(!foreign_page(
+            "/api/ps4/captures/file",
+            &sent(&[cross, ("sec-fetch-dest", "video")])
+        ));
+        // The dev server by its other name: a download link.
+        assert!(!foreign_page(
+            "/api/ps4/fs/download",
+            &sent(&[cross, ("referer", "http://localhost:1430/")])
+        ));
+        // Friends and consoles open pages from a link anywhere.
+        for path in ["/join", "/pad", "/", "/app-icon/icon-192.png"] {
+            assert!(!foreign_page(path, &sent(&[cross])), "{path}");
+        }
+    }
+
     fn cfg(allow: &str, hosts: &str) -> NetConfig {
         NetConfig {
             allow: parse_allow_ips(allow).into(),
             base: String::new(),
             hosts: Arc::new(HostRules::parse(hosts)),
+            ..Default::default()
         }
     }
 

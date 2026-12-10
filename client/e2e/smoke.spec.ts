@@ -118,9 +118,10 @@ test("a search on the PS4 finds a file and opens its folder in Files", async ({ 
   expect(csv.split("\r\n")[0]).toBe("path,name,kind,size,modified");
   expect(csv).toContain("Game One.pkg");
   await expect(page.getByText("Saved to your downloads.")).toBeVisible();
+  const listed = page.waitForRequest((r) => /\/fs\/list\?.*path=%2Fdata%2Fpkg(&|$)/.test(r.url()));
   await page.getByRole("button", { name: "Open Game One.pkg in Files" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Files", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/files\?path=%2Fdata%2Fpkg$/);
+  await listed;
   expect(errors).toEqual([]);
 });
 
@@ -633,6 +634,15 @@ test("the command palette opens a screen and ? lists the shortcuts", async ({ pa
   await page.getByRole("combobox", { name: "Type a screen or an action…" }).fill("hardw");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Hardware", exact: true })).toBeVisible();
+  await expect(palette).toHaveCount(0);
+
+  // Each screen is there once.
+  await page.keyboard.press("ControlOrMeta+k");
+  const rows = page.locator("#command-list").getByRole("option");
+  await expect(rows.filter({ hasText: /^Collection$/ })).toHaveCount(1);
+  await expect(rows.filter({ hasText: /^Library$/ })).toHaveCount(1);
+  await expect(rows.filter({ hasText: /^Thanks & Support$/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
 
   // The search button in the sidebar opens it too; Escape closes it.
@@ -1388,6 +1398,13 @@ test("Saves lists a USB drive's saves and restores one", async ({ page }) => {
   const usb = page.getByTestId("saves-usb");
   await expect(usb.getByText("CUSA33878")).toBeVisible();
   await usb.getByRole("button", { name: "Restore" }).click();
+  // It replaces the saves on the PS4: it asks first, and Cancel does nothing.
+  const ask = page.getByRole("alertdialog", { name: "Restore saves" });
+  await expect(ask).toContainText("The game's saves on the PS4 now are replaced.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(imported).toEqual([]);
+  await usb.getByRole("button", { name: "Restore" }).click();
+  await ask.getByRole("button", { name: "Restore" }).click();
   await expect(usb.getByText("Restoring CUSA33878's saves from the drive", { exact: false })).toBeVisible();
   expect(imported).toEqual([{ addr: "192.0.2.10", usb: "/mnt/usb0", account: "1234567890abcdef", folder: "CUSA33878" }]);
   expect(errors).toEqual([]);

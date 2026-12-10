@@ -8,6 +8,7 @@ import { Card } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
 import { openExternal } from "../lib/desktop";
 import qrcode from "qrcode-generator";
+import supporters from "../data/supporters.json";
 import { CRYPTO, DISCORD_URL, GITHUB_URL, X_HANDLE, X_URL } from "../lib/support";
 import { useTr } from "../state/lang";
 
@@ -24,7 +25,13 @@ const PROJECTS: { name: string; by?: string; key: string }[] = [
   { name: "Rust, Tokio, axum, serde", key: "thanks_credit_engine" },
 ];
 
-export default function Thanks() {
+/** Names only, most first (scripts/supporters.mjs). */
+export interface SupporterList {
+  names: string[];
+  anonymous: number;
+}
+
+export default function Thanks({ list = supporters as SupporterList }: { list?: SupporterList }) {
   const tr = useTr();
   return (
     <div className="app-page mx-auto flex max-w-4xl flex-col gap-6 pb-10" data-testid="thanks">
@@ -72,6 +79,34 @@ export default function Thanks() {
           {tr("thanks_voluntary")}
         </p>
       </section>
+
+      {/* The wall of thanks: nothing at all while there are no names. */}
+      {list.names.length > 0 && (
+        <section aria-labelledby="thanks-wall" className="flex flex-col gap-3">
+          <SectionTitle id="thanks-wall" icon={<Heart size={16} />}>
+            {tr("thanks_wall_title")}
+          </SectionTitle>
+          <p className="text-sm text-[var(--color-muted)]" data-testid="thanks-counts">
+            {tr("thanks_count_named", { n: list.names.length })}
+            {list.anonymous > 0 && ` · ${tr("thanks_count_anonymous", { n: list.anonymous })}`}
+          </p>
+          <ul className="flex flex-wrap justify-center gap-2" data-testid="thanks-names">
+            {list.names.map((name) => (
+              <li
+                key={name}
+                dir="auto"
+                className="rounded-full border border-[color-mix(in_srgb,#ff3d6e_35%,transparent)] bg-[color-mix(in_srgb,#ff3d6e_8%,transparent)] px-3.5 py-1.5 text-sm"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+          {list.anonymous > 0 && (
+            <p className="text-center text-sm text-[var(--color-muted)]">{tr("thanks_anonymous", { n: list.anonymous })}</p>
+          )}
+          <p className="text-center text-xs text-[var(--color-muted)]">{tr("thanks_listing_note")}</p>
+        </section>
+      )}
 
       <section aria-labelledby="thanks-projects" className="flex flex-col gap-3">
         <SectionTitle id="thanks-projects" icon={<Code2 size={16} />}>

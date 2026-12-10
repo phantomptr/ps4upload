@@ -838,6 +838,10 @@ export interface Transfer {
   /** An archive extracted into `dest` on the way (`src` is the archive); unset for a plain file
    *  or folder upload. */
   archive?: ArchiveFormat;
+  /** The upload job's id on the PS4. */
+  jobId?: string;
+  /** A copy from another PS4: that PS4's address (`src` is a path on it). */
+  fromAddr?: string;
 }
 
 export type ArchiveFormat = "zip" | "7z" | "rar" | "tar";
@@ -877,6 +881,8 @@ export function parseTransfer(v: unknown): Transfer | null {
     error: str(o, "error"),
     reason: str(o, "reason"),
     archive: archiveFormat(o.archive),
+    jobId: str(o, "job_id"),
+    fromAddr: str(o, "from_addr"),
     pausedBy: o.paused_by === "user" || o.paused_by === "send_now" ? o.paused_by : undefined,
     sendNow: o.send_now === true,
     stalled: o.stalled === true,
@@ -3851,6 +3857,77 @@ export async function copySavesTo(addr: string, to: string, titleId: string, opt
     }),
   );
   return parseRestore(json, titleId);
+}
+
+// ---------------------------------------------------------------- Copy to another PS4
+
+/** What copying a file or folder to another PS4 would move, and what is there already. */
+export interface CopyToCheck {
+  /** Where it goes on the other PS4. */
+  target: string;
+  folder: boolean;
+  files: number;
+  bytes: number;
+  /** Symbolic links, which are left out. */
+  links: number;
+  /** Something with that name is there already... */
+  exists: boolean;
+  /** ...and can be copied over. */
+  replaceable: boolean;
+  freeBytes: number;
+  fits: boolean;
+}
+
+/** Looks at copying `path` on the PS4 `addr` into the folder `dest` of the PS4 `to`. Changes
+ *  nothing. A big folder takes a while to count; `signal` stops it. */
+export async function checkCopyTo(addr: string, path: string, to: string, dest: string, signal?: AbortSignal): Promise<CopyToCheck> {
+  const o = obj(
+    await request("/api/ps4/fs/copy-to/check", {
+      method: "POST",
+      json: { addr, path, to, dest },
+      quiet: true,
+      timeoutMs: 3600000,
+      // Closing the dialog (`signal`) ends it, and the engine stops looking.
+      fetchImpl: (input, init) => fetch(input, signal ? { ...init, signal } : init),
+    }),
+  );
+  return {
+    target: str(o, "target") ?? "",
+    folder: o.folder === true,
+    files: num(o.files),
+    bytes: num(o.bytes),
+    links: num(o.links),
+    exists: o.exists === true,
+    replaceable: o.replaceable === true,
+    freeBytes: num(o.free_bytes),
+    fits: o.fits === true,
+  };
+}
+
+/** Starts that copy, through this computer; its transfer's id (`listTransfers` follows it). */
+export async function startCopyTo(
+  addr: string,
+  path: string,
+  to: string,
+  dest: string,
+  overwrite = false,
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(
+    await request("/api/ps4/fs/copy-to", { method: "POST", json: { addr, path, to, dest, overwrite }, timeoutMs: 60000, ...opts }),
+  );
+  const id = str(json, "id");
+  if (!id) throw new EngineError("bad_response", "/api/ps4/fs/copy-to: no id");
+  return id;
+}
+
+/** Deletes the partial files an unfinished transfer left on a PS4 (one already gone is fine). */
+export async function discardUnfinished(addr: string, jobId: string, opts?: RequestOptions): Promise<void> {
+  try {
+    await request("/api/ps4/unfinished/discard", { method: "POST", json: { addr, job_id: jobId }, ...opts });
+  } catch (e) {
+    if (!(e instanceof EngineError && e.reason === "not_found")) throw e;
+  }
 }
 
 // ---------------------------------------------------------------- Copy, move, permissions, text files

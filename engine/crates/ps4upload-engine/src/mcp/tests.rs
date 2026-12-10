@@ -123,9 +123,15 @@ fn server() -> Server {
 impl Server {
     async fn send(&self, request: Request<Body>) -> (StatusCode, Value) {
         let mut request = request;
-        request
-            .extensions_mut()
-            .insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 5000))));
+        if request
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .is_none()
+        {
+            request
+                .extensions_mut()
+                .insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 5000))));
+        }
         let response = self.app.clone().oneshot(request).await.unwrap();
         let status = response.status();
         let bytes = to_bytes(response.into_body(), 1 << 24).await.unwrap();
@@ -494,6 +500,36 @@ async fn no_tool_reaches_the_switch_for_agents() {
         assert_eq!(result["isError"], true, "{path}");
     }
     assert!(s.asked().is_empty());
+}
+
+#[tokio::test]
+async fn another_computer_reaches_no_route_kept_to_this_one() {
+    let s = server();
+    let call = |peer: [u8; 4], path: &str| {
+        let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "api_request",
+            "arguments": {"method": "POST", "path": path, "body": {"addr": "10.0.0.5", "method": 4}},
+        }});
+        let mut request = Request::post("/mcp")
+            .header(header::HOST, "192.168.1.10:19123")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(message.to_string()))
+            .unwrap();
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from((peer, 5000))));
+        request
+    };
+    for path in ["/api/mgmt/call", "/api/MGMT/%63all", "/api/mgmt/call/"] {
+        let (_, v) = s.send(call([192, 168, 1, 50], path)).await;
+        assert_eq!(v["result"]["isError"], true, "{path}: {v}");
+    }
+    assert!(s.asked().is_empty());
+    // The rest of the API is theirs, as it is without MCP; and this computer has it all.
+    s.send(call([192, 168, 1, 50], "/api/ps4/power")).await;
+    s.send(call([127, 0, 0, 1], "/api/mgmt/call")).await;
+    let asked: Vec<String> = s.asked().into_iter().map(|a| a.path).collect();
+    assert_eq!(asked, ["/api/ps4/power", "/api/mgmt/call"]);
 }
 
 #[tokio::test]

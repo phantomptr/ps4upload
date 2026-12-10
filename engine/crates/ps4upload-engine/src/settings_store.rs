@@ -262,7 +262,7 @@ pub struct RestoreBody {
 
 /// `POST /api/settings/restore` (a backup's document) — `{restored:[names], skipped:[{name,
 /// why}], restart:true}`. Each file is migrated as it would be on reading, the one it replaces is
-/// kept as `<name>.before-restore.bak`, and the engine reads them at its next start.
+/// kept as `<name>.before-restore.bak`, and the running engine uses them at once.
 pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> Response {
     let Some(dir) = st.data_dir.clone() else {
         return api_err(
@@ -309,7 +309,17 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         }
         let bytes = serde_json::to_vec(&Value::Object(map)).unwrap_or_default();
         match write(&path, spec, &bytes) {
-            Ok(()) => restored.push(json!(name)),
+            Ok(()) => {
+                // The modules that keep theirs in memory would write the old ones back.
+                if *file == crate::saves_auto::FILE {
+                    st.saves_auto.restored(&bytes);
+                } else if *file == crate::transfers::SETTINGS_FILE {
+                    if let Ok(s) = serde_json::from_slice(&bytes) {
+                        let _ = st.transfers.set_settings(s);
+                    }
+                }
+                restored.push(json!(name));
+            }
             Err(e) => skipped.push(json!({ "name": name, "why": e.to_string() })),
         }
     }

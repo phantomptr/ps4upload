@@ -31,6 +31,7 @@ typedef struct {
 } seat_t;
 
 static seat_t g_seats[VPAD_SLOTS];
+static int g_adding; /* an add is running */
 static long long g_last_add_ms = -1;
 
 FILE *vpad_log_fp;
@@ -58,6 +59,7 @@ void vpad_log(const char *fmt, ...) {
 void vpad_reset(void) {
     memset(g_seats, 0, sizeof g_seats);
     g_last_add_ms = -1;
+    g_adding = 0;
 }
 
 /* ── Answers ──────────────────────────────────────────────────────────────────────────────────── */
@@ -192,10 +194,14 @@ static void remove_seat(const vpad_env_t *env, seat_t *s, const char *why) {
 }
 
 int vpad_parse_device_added(const char *line, uint64_t *id) {
-    const char *p = strstr(line, "DEVICE_ADDED");
+    const char *p = strstr(line, "DEVICE_ADDED"), *type;
     char *end;
     unsigned long long v;
     if (!p) return 0;
+    /* Pads are type 1 (seen on 9.00: a virtual pad [type:1][subType:2]); type 2 is the console's
+     * own devices, which come and go at wake. A line that names no type is taken. */
+    type = strstr(p, "[type:");
+    if (type && strtol(type + 6, NULL, 10) != 1) return 0;
     p = strstr(p, "DeviceId:0x");
     if (!p) return 0;
     p += 11;
@@ -242,9 +248,22 @@ int vpad_open_json(const vpad_env_t *env, const char *b, size_t n, char *out, si
         }
     }
     if (g_last_add_ms >= 0 && now - g_last_add_ms < VPAD_ADD_GAP_MS) return refuse(out, cap, out_len, "vpad_busy_adding");
-    g_last_add_ms = now;
+    if (g_adding) return refuse(out, cap, out_len, "vpad_busy_adding");
+    g_adding = 1; /* the console's add may let go of the lock: one at a time */
     rc = env->add((int32_t)type, &dev);
+    g_adding = 0;
+    now = env->now_ms();
+    g_last_add_ms = now; /* the gap counts from the end of the add: it can take a second and more */
     if (rc == -1) return refuse(out, cap, out_len, "vpad_unsupported");
+    if (rc == 0) {
+        int i;
+        for (i = 0; i < VPAD_SLOTS; i++)
+            if (g_seats[i].open && g_seats[i].device_id == dev) {
+                /* Another guest's pad: driving or closing it for this one would be theirs. */
+                vpad_log("DeviceId 0x%llx is already slot %d's", (unsigned long long)dev, i + VPAD_FIRST_SLOT);
+                return refuse_code(out, cap, out_len, "vpad_no_device_id", -2);
+            }
+    }
     if (rc != 0) return refuse_code(out, cap, out_len, dev ? "vpad_failed" : "vpad_no_device_id", rc);
     memset(s, 0, sizeof *s);
     s->open = 1;
@@ -536,7 +555,9 @@ _Static_assert(sizeof(vpad_add_param_t) == 32, "AddDevice parameter is 32 bytes"
 
 #define VPAD_RAISED_AUTHID 0x3800000000010003ULL
 #define VPAD_KLOG_PORT 3232 /* the HEN's kernel-log server: /dev/klog has one reader */
-#define VPAD_ADD_WAIT_MS 3000
+/* With the 200 ms spent on what was logged before, under the engine's 2 s for a pad call. The line
+ * comes within a few ms on a 9.00 PS4. */
+#define VPAD_ADD_WAIT_MS 1500
 
 static struct {
     int tried, ok;
@@ -553,6 +574,8 @@ static struct {
 } V;
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_added = PTHREAD_COND_INITIALIZER;
+static int g_in_rpc; /* vpad_rpc holds g_mu around the open (the pad test calls without it) */
 static int g_thread_on;
 static char g_variant = VPAD_INIT_DEFAULT;
 
@@ -754,7 +777,7 @@ static int klog_scan(int fd, long long deadline, int want, uint64_t *id) {
     }
 }
 
-static int c_add(int32_t type, uint64_t *device_id) {
+static int add_pad(int32_t type, uint64_t *device_id) {
     vpad_add_param_t param;
     int fd, rc;
     if (vdev_init() != 0) return -1;
@@ -780,18 +803,40 @@ static int c_add(int32_t type, uint64_t *device_id) {
     return 0; /* 0x803B0006 with a DeviceId logged: added (see vpad_ps4.h) */
 }
 
-/* InsertData runs every 16 ms: logged only for the first few and when its answer changes. */
+/* The other guests' pads are fed while this one is added (g_adding keeps it to one at a time). */
+static int c_add(int32_t type, uint64_t *device_id) {
+    int rc, unlocked = g_in_rpc;
+    if (unlocked) {
+        g_in_rpc = 0;
+        pthread_mutex_unlock(&g_mu);
+    }
+    rc = add_pad(type, device_id);
+    if (unlocked) {
+        pthread_mutex_lock(&g_mu);
+        pthread_cond_broadcast(&g_added);
+    }
+    return rc;
+}
+
+/* InsertData runs every 16 ms: logged only for the first few and when a pad's answer changes. */
 static int c_insert(int32_t handle, const vpad_pad_data_t *d) {
-    static unsigned n;
-    static int last = 1;
+    static struct { int32_t handle; int last; } seen[VPAD_SLOTS];
+    static unsigned n, next;
+    unsigned i;
     int rc, quiet;
     if (!V.insert) return -1;
     quiet = n >= 3;
     step_in("scePadVirtualDeviceInsertData", quiet);
     rc = V.insert(handle, d);
-    (void)step_out(rc, quiet && rc == last);
+    for (i = 0; i < VPAD_SLOTS && seen[i].handle != handle; i++) {}
+    if (i == VPAD_SLOTS) {
+        i = next++ % VPAD_SLOTS;
+        seen[i].handle = handle;
+        seen[i].last = 0;
+    }
+    (void)step_out(rc, quiet && rc == seen[i].last);
     n++;
-    last = rc;
+    seen[i].last = rc;
     return rc;
 }
 
@@ -833,7 +878,7 @@ static void *watchdog_main(void *arg) {
         int open;
         pthread_mutex_lock(&g_mu);
         open = vpad_tick(&g_env, c_now());
-        if (!open) {
+        if (!open && !g_adding) {
             creds_restore();
             V.tried = V.ok = 0; /* raised again (and init again) on the next open */
             g_thread_on = 0;
@@ -851,7 +896,9 @@ int vpad_rpc(uint16_t method, const char *body, size_t len, uint8_t *out, size_t
     pthread_mutex_lock(&g_mu);
     switch (method) {
     case AVA1_METHOD_VPAD_OPEN:
+        g_in_rpc = 1;
         rc = vpad_open_json(&g_env, body, len, o, cap, out_len);
+        g_in_rpc = 0;
         if (!g_thread_on && vpad_tick(&g_env, c_now()) > 0) {
             pthread_t t;
             if (pthread_create(&t, NULL, watchdog_main, NULL) == 0) {
@@ -859,7 +906,16 @@ int vpad_rpc(uint16_t method, const char *body, size_t len, uint8_t *out, size_t
                 g_thread_on = 1;
             }
         }
-        if (!g_thread_on) creds_restore();
+        if (!g_thread_on && !g_adding) {
+            /* No pad was added (or nothing can watch it): as before this call, so the next open
+             * raises and sets up again. */
+            if (vpad_tick(&g_env, c_now()) > 0) {
+                vpad_stop(&g_env);
+                rc = refuse(o, cap, out_len, "vpad_failed");
+            }
+            creds_restore();
+            V.tried = V.ok = 0;
+        }
         break;
     case AVA1_METHOD_VPAD_STATE: rc = vpad_state_json(&g_env, body, len, o, cap, out_len); break;
     case AVA1_METHOD_VPAD_STATES: rc = vpad_states_json(&g_env, body, len, o, cap, out_len); break;
@@ -875,6 +931,7 @@ int vpad_rpc(uint16_t method, const char *body, size_t len, uint8_t *out, size_t
 
 void vpad_console_stop(void) {
     pthread_mutex_lock(&g_mu);
+    while (g_adding) pthread_cond_wait(&g_added, &g_mu); /* under 2 s: its pad is closed below */
     vpad_stop(&g_env);
     creds_restore();
     pthread_mutex_unlock(&g_mu);
