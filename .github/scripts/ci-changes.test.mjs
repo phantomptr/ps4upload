@@ -128,3 +128,33 @@ test("the files the rules name exist (a rule for a moved file protects nothing)"
     assert.ok(fs.existsSync(path.join(root, f)), f);
   }
 });
+
+test("a file outside engine/ that the engine's sources read runs the engine's lane", () => {
+  // include_str!/include_bytes! paths start at the file's folder; a path joined to
+  // CARGO_MANIFEST_DIR starts at the crate's. A "../" text that names nothing real (a test's
+  // "../../etc") is not a file anyone reads.
+  const root = path.join(import.meta.dirname, "..", "..");
+  const crates = path.join(root, "engine", "crates");
+  const sources = fs
+    .readdirSync(crates, { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith(".rs") && !f.split(path.sep).includes("target"));
+  const read = new Map();
+  for (const rel of sources) {
+    const file = path.join(crates, rel);
+    const crate = path.join(crates, rel.split(path.sep)[0]);
+    for (const [, lit] of fs.readFileSync(file, "utf8").matchAll(/"((?:\.\.\/)+[^"\n]+)"/g)) {
+      for (const base of [path.dirname(file), crate]) {
+        const target = path.resolve(base, lit);
+        const name = path.relative(root, target).split(path.sep).join("/");
+        if (name.startsWith("..") || name.startsWith("engine/") || !fs.existsSync(target)) continue;
+        // A folder: any file in it could be the one read.
+        read.set(fs.statSync(target).isDirectory() ? `${name}/x` : name, rel);
+      }
+    }
+  }
+  assert.ok(read.has("apps/play/supporters.json"), "the scan no longer finds what the engine reads");
+  for (const [name, by] of read) {
+    assert.ok(classify([name]).lanes.engine, `${name} (read by engine/crates/${by}) does not run the engine lane`);
+  }
+});

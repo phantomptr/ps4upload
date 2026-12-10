@@ -71,6 +71,11 @@ export const RULES = [
   { pattern: "payload/src/**", lanes: ["payload", "engine"] },
   { pattern: "payload/gen/**", lanes: ["payload", "engine"] },
   { pattern: "payload/**", lanes: ["payload"] },
+  // Files of another lane that the engine's tests read (support_api.rs, play_app_install.rs):
+  // the engine's lane runs for them too. ci-changes.test.mjs finds a new one of these.
+  { pattern: "apps/play/supporters.json", lanes: ["play", "engine"] },
+  { pattern: "apps/play/tools/ps4-build.sh", lanes: ["play", "engine"] },
+  { pattern: "client/src/lib/support.ts", lanes: ["client", "desktop", "engine"] },
   // The console app: its own Makefile, Docker image and host tests.
   { pattern: "apps/play/**", lanes: ["play"] },
   // The PS4 package writer packs the app's PS4 build (bin ps4-app-pkg).
