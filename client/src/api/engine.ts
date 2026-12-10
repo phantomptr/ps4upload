@@ -86,6 +86,8 @@ export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   /** Sent as JSON. */
   json?: unknown;
+  /** Sent as it is (a file's bytes), instead of `json`. */
+  bytes?: Uint8Array<ArrayBuffer>;
   timeoutMs?: number;
   /** A background check: a failure is not kept for a bug report (it would repeat every poll). */
   quiet?: boolean;
@@ -162,6 +164,9 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     if (opts.json !== undefined) {
       init.headers = { "Content-Type": "application/json" };
       init.body = JSON.stringify(opts.json);
+    } else if (opts.bytes !== undefined) {
+      init.headers = { "Content-Type": "application/octet-stream" };
+      init.body = opts.bytes;
     }
     res = await fetchImpl(url, init);
   } catch (e) {
@@ -351,10 +356,18 @@ export interface NexhenState {
   installed: boolean;
   running: boolean;
   autoload: boolean;
+  /** The fan target nexHEN holds, in °C; left out when it holds none or the engine does not say. */
+  fanTarget?: number;
 }
 
-function parseNexhen(json: Record<string, unknown>): NexhenState {
-  return { installed: json.installed === true, running: json.running === true, autoload: json.autoload === true };
+export function parseNexhen(json: Record<string, unknown>): NexhenState {
+  const fan = temp(json.fan_target);
+  return {
+    installed: json.installed === true,
+    running: json.running === true,
+    autoload: json.autoload === true,
+    ...(fan !== null && fan > 0 ? { fanTarget: fan } : {}),
+  };
 }
 
 export async function getNexhen(addr: string, opts?: RequestOptions): Promise<NexhenState> {
@@ -412,6 +425,26 @@ export async function sendPayloadFile(
     bytes: typeof json.bytes === "number" ? json.bytes : 0,
     port: typeof json.port === "number" ? json.port : port,
   };
+}
+
+/** Send a payload's bytes (an ELF) to the PS4's loader on `port`. Never call it with none: the
+ *  engine sends its own helper for an empty body. */
+export async function sendPayloadBytes(
+  addr: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  port: number,
+  opts?: RequestOptions,
+): Promise<SentPayload> {
+  if (bytes.length === 0) throw new EngineError("bad_response", "nothing to send");
+  const json = obj(
+    await request(`/api/payload/send?host=${encodeURIComponent(addr)}&port=${port}`, {
+      method: "POST",
+      bytes,
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+  return { bytes: num(json.bytes) || bytes.length, port };
 }
 
 export interface UpdateCheck {
@@ -501,6 +534,15 @@ export interface Volume {
   total: number;
   free: number;
   writable: boolean;
+  /** The partition's device (`/dev/da0s1`), when the helper says. */
+  device?: string;
+  /** The drive's own id: the same drive keeps it in any port. Absent when it has none, and from
+   *  an engine that does not name drives. */
+  driveId?: string;
+  /** Why a USB or extended drive has no id; its presence says the drive can still be marked. */
+  driveIdWhy?: string;
+  /** The name the person gave this drive. */
+  driveName?: string;
 }
 
 /** The PS4's storage: internal (/user, /data), USB drives (/mnt/usb0..7), extended storage. */
@@ -523,6 +565,10 @@ export async function getVolumes(
       total: num(o.total),
       free: num(o.free),
       writable: o.writable === true,
+      ...(str(o, "device") ? { device: str(o, "device") } : {}),
+      ...(str(o, "drive_id") ? { driveId: str(o, "drive_id") } : {}),
+      ...(str(o, "drive_id_why") ? { driveIdWhy: str(o, "drive_id_why") } : {}),
+      ...(str(o, "drive_name")?.trim() ? { driveName: str(o, "drive_name")?.trim() } : {}),
     });
   }
   return out;
@@ -1431,6 +1477,9 @@ export interface SaveEntry {
   size: number;
   /** false: the save's image or its key is missing. */
   complete: boolean;
+  /** When the newest of the save's files changed, in seconds since 1970; left out when the
+   *  engine does not say. */
+  mtime?: number;
 }
 
 /** One game's saves for one PS4 user. */
@@ -1459,7 +1508,9 @@ export async function listSaves(
     for (const s of Array.isArray(o.saves) ? o.saves : []) {
       const so = obj(s);
       const name = str(so, "name");
-      if (name) saves.push({ name, size: num(so.size), complete: so.complete !== false });
+      if (!name) continue;
+      const mtime = num(so.mtime);
+      saves.push({ name, size: num(so.size), complete: so.complete !== false, ...(mtime > 0 ? { mtime } : {}) });
     }
     out.push({ user: str(o, "user") ?? "", titleId, size: num(o.size), saves });
   }
@@ -1582,6 +1633,9 @@ function parseRestore(json: Record<string, unknown>, titleId: string): SaveResto
 export interface Temps {
   cpu: number | null;
   soc: number | null;
+  /** How busy the processor is, in whole percent; left out when the engine or helper does not
+   *  say. */
+  cpuUsage?: number;
 }
 
 function temp(v: unknown): number | null {
@@ -1591,7 +1645,12 @@ function temp(v: unknown): number | null {
 /** The PS4's CPU and SoC temperatures. An older helper: 501 `unsupported` (`needsNewerHelper`). */
 export async function getTemps(addr: string, opts?: RequestOptions): Promise<Temps> {
   const json = obj(await request(`/api/ps4/temps?addr=${q(addr)}`, opts));
-  return { cpu: temp(json.cpu), soc: temp(json.soc) };
+  const usage = temp(json.cpu_usage_pct);
+  return {
+    cpu: temp(json.cpu),
+    soc: temp(json.soc),
+    ...(usage !== null && usage >= 0 && usage <= 100 ? { cpuUsage: usage } : {}),
+  };
 }
 
 // ---------------------------------------------------------------- Cheats and patches (GoldHEN)
@@ -3193,6 +3252,8 @@ export interface AutoBackupSettings {
   consoles: string[];
   /** Each backup also goes to this folder on a saved server; null: this computer only. */
   server: SaveServer | null;
+  /** A notice on the PS4 when a check finishes; left out by an engine that can't show one. */
+  notice?: boolean;
 }
 
 /** Where save backups go on a saved server (`/api/sources`). */
@@ -3259,6 +3320,7 @@ export function parseAutoBackup(v: unknown): AutoBackupState {
       whenSeen: s.when_seen !== false,
       consoles: Array.isArray(s.consoles) ? s.consoles.filter((c): c is string => typeof c === "string") : [],
       server: str(obj(s.server), "source") ? { source: str(obj(s.server), "source") ?? "", folder: str(obj(s.server), "folder") ?? "" } : null,
+      ...(typeof s.notice === "boolean" ? { notice: s.notice } : {}),
     },
     dir: str(o, "dir") ?? "",
     consoles: (Array.isArray(o.consoles) ? o.consoles : []).map((c) => {
@@ -3288,6 +3350,7 @@ export interface AutoBackupChange {
   removeConsole?: string;
   /** null: this computer only. */
   server?: SaveServer | null;
+  notice?: boolean;
 }
 
 export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOptions): Promise<AutoBackupState> {
@@ -3300,6 +3363,7 @@ export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOpti
   if (change.addConsole !== undefined) json.add_console = change.addConsole;
   if (change.removeConsole !== undefined) json.remove_console = change.removeConsole;
   if (change.server !== undefined) json.server = change.server;
+  if (change.notice !== undefined) json.notice = change.notice;
   return parseAutoBackup(await request("/api/ps4/saves/auto", { method: "POST", json, ...opts }));
 }
 

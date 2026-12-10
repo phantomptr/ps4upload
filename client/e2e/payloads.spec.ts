@@ -1,6 +1,6 @@
 // Payloads in a real browser, against the made-up engine (fixtures/engine.ts): the loader port,
-// the recent list, the Running tab and the payload sources. Sending reads a file from this
-// computer, so in a browser it stays off. No engine runs and no PS4 is contacted.
+// the recent list, the Running tab, the payload sources, and sending from the web page (a file
+// picked there, or one named by its path on the engine's computer). No engine runs and no PS4 is contacted.
 import { expect, test, type Page } from "@playwright/test";
 import {
   FAILED_500,
@@ -37,14 +37,14 @@ test("Payloads asks for a PS4 first", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("Send warns before sending and says the desktop app sends files", async ({ page }) => {
+test("Send warns before sending, and takes a file from this device", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
   await openScreen(page, "/payloads", "Payloads");
   await expect(page.getByRole("tab", { name: "Send" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Send only files you trust: a payload runs with full access to the PS4.")).toBeVisible();
-  await expect(page.getByText("Sending payloads needs the desktop app", { exact: false })).toBeVisible();
+  await expect(page.getByTestId("browser-pick").getByRole("button", { name: "Choose files" })).toBeVisible();
   await expect(page.getByText("Nothing sent yet.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Choose a payload and send it" })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -93,8 +93,6 @@ test("the recent list says how each send went, and a file can be removed from it
   await expect(page.getByText("/p/ftp.elf", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Sent .* to port 9021 \(/)).toBeVisible();
   await expect(page.getByText(/on port 9021: Nothing answered/)).toBeVisible();
-  // In a browser the file can't be read again, so Send stays off.
-  await expect(page.getByRole("button", { name: "Send", exact: true }).first()).toBeDisabled();
   await page.getByRole("button", { name: "Remove from the list" }).last().click();
   await expect(page.getByText("/p/bad.elf", { exact: true })).toHaveCount(0);
   await expect(page.getByText("/p/ftp.elf", { exact: true })).toBeVisible();
@@ -166,5 +164,40 @@ test("a library that could not load is shown in plain words and retried", async 
   fail = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("GoldHEN", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the web page sends a picked payload, and keeps one named by its path for playlists", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: unknown[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/upload/stage") return { body: { upload_id: "u1", files: [{ path: "/data/uploads/u1/ftp.elf" }], root: null } };
+    if (path === "/api/ps4/payloads/send") {
+      sent.push(bodyOf(req).path);
+      return { body: { ok: true, bytes: 2048, port: 9021 } };
+    }
+    return undefined;
+  });
+  await page.addInitScript(() => {
+    window.localStorage.setItem("ps4upload.payloads.playlist.v1", JSON.stringify({ paths: ["/srv/one.elf", "/srv/two.elf"], gap: 3 }));
+  });
+  await openScreen(page, "/payloads", "Payloads");
+  await page.getByTestId("browser-pick").locator("input[type=file]").setInputFiles({ name: "ftp.elf", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  await expect(page.getByText("to port 9021. Wait for the payload", { exact: false })).toBeVisible();
+  expect(sent).toEqual(["/data/uploads/u1/ftp.elf"]);
+  // The engine's copy of a picked file does not last, so it is not kept to send again.
+  await expect(page.getByText("/data/uploads/u1/ftp.elf", { exact: true })).toHaveCount(0);
+
+  const byPath = page.getByRole("textbox", { name: "Or type a path on the engine's computer" });
+  for (const p of ["/srv/one.elf", "/srv/two.elf"]) {
+    await byPath.fill(p);
+    await byPath.press("Enter");
+    await expect(page.getByText(p, { exact: true })).toBeVisible();
+  }
+  sent.length = 0;
+  const playlist = page.getByTestId("payload-playlist");
+  await playlist.getByRole("button", { name: /Send/ }).click();
+  await expect.poll(() => sent, { timeout: 10_000 }).toEqual(["/srv/one.elf", "/srv/two.elf"]);
   expect(errors).toEqual([]);
 });

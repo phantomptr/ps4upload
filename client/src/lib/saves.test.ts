@@ -16,6 +16,19 @@ describe("groupSaves", () => {
   });
 });
 
+describe("when a save changed", () => {
+  it("is the newest of the game's saves, for every user, and unknown when the engine does not say", () => {
+    const save = (mtime?: number) => ({ name: "S", size: 1, complete: true, ...(mtime ? { mtime } : {}) });
+    const [a, b] = groupSaves([
+      { user: "a", titleId: "CUSA1", size: 1, saves: [save(100), save(300)] },
+      { user: "b", titleId: "CUSA1", size: 1, saves: [save(200)] },
+      { user: "a", titleId: "CUSA2", size: 1, saves: [save()] },
+    ]);
+    expect(a.changed).toBe(300);
+    expect(b.changed).toBeUndefined();
+  });
+});
+
 describe("restoreStartFolder", () => {
   it("prefers the game's last backup", () => {
     expect(restoreStartFolder("CUSA1", "/b/CUSA1/20261208-101500", "/b")).toBe("/b/CUSA1/20261208-101500");

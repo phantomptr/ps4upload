@@ -97,3 +97,20 @@ describe("healthChecks", () => {
     expect(clock(-3600)).toMatchObject({ tone: "warn", key: "health_clock_behind", params: { minutes: 60 } });
   });
 });
+
+import { getTemps, parseNexhen } from "../api/engine";
+
+describe("what only a newer engine says", () => {
+  const temps = (body: unknown) =>
+    getTemps("192.0.2.10", { fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify(body) }) as Response });
+  it("is the processor's use, left out when it is not said", async () => {
+    expect(await temps({ cpu: 54, soc: 53, cpu_usage_pct: 37.6 })).toEqual({ cpu: 54, soc: 53, cpuUsage: 38 });
+    expect(await temps({ cpu: 54, soc: 53, cpu_usage_pct: null })).toEqual({ cpu: 54, soc: 53 });
+    expect(await temps({ cpu: 54, soc: 53, cpu_usage_pct: -1 })).toEqual({ cpu: 54, soc: 53 });
+  });
+  it("is nexHEN's fan target, when it holds one", () => {
+    expect(parseNexhen({ running: true, fan_target: 65 }).fanTarget).toBe(65);
+    expect(parseNexhen({ running: true, fan_target: 0 })).not.toHaveProperty("fanTarget");
+    expect(parseNexhen({ running: true })).not.toHaveProperty("fanTarget");
+  });
+});

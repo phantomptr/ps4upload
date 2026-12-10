@@ -34,6 +34,12 @@ describe("automatic backups", () => {
     expect(consoleOf(state, "192.0.2.10")?.nextPassMs).toBe(3601000);
   });
 
+  it("offers the notice on the PS4 only when the engine has it", () => {
+    expect(state.settings).not.toHaveProperty("notice");
+    expect(parseAutoBackup({ settings: { notice: false } }).settings.notice).toBe(false);
+    expect(parseAutoBackup({ settings: { notice: true } }).settings.notice).toBe(true);
+  });
+
   it("a pass in words", () => {
     const last = consoleOf(state, "192.0.2.10")!.last!;
     expect(passWords(last).map((w) => w.key)).toEqual([

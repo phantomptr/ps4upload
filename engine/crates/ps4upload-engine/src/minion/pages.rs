@@ -543,7 +543,12 @@ fn queue_actions(i: &Value) -> Vec<RowAction> {
             } else {
                 out.push(("/queue/act", op("resume"), "minion_queue_resume", ""));
             }
-            out.push(("/queue/act", op("remove"), "minion_queue_remove", "alt"));
+            let label = if matches!(s(i, "status").as_str(), "failed" | "interrupted") {
+                "dismiss"
+            } else {
+                "minion_queue_remove"
+            };
+            out.push(("/queue/act", op("remove"), label, "alt"));
         }
     }
     out
@@ -639,6 +644,86 @@ async fn activity(pg: &Pg, console: &str) -> (Vec<Activity>, String, bool) {
     (out, sig, waits)
 }
 
+/// How long a failed install shows whatever the PS4 has: a failed Reinstall leaves the old copy
+/// there, and its error must still be seen.
+const FAILED_SHOWN_MS: u64 = 10 * 60 * 1000;
+/// Failed installs looked up per page, and how long that may hold the page up.
+const SETTLED_MAX: usize = 10;
+const SETTLED_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Whether the PS4 has `p` (a package as the library reads it, compared with the PS4) or newer.
+fn on_console(p: &Value) -> bool {
+    match s(p, "kind").as_str() {
+        "addon" => s(p, "on_ps4") == "installed",
+        "game" | "update" => same_version(p) || newer_there(p),
+        _ => false,
+    }
+}
+
+fn newer_there(p: &Value) -> bool {
+    crate::library::cmp_version(&s(p, "installed_version"), &s(p, "version"))
+        == Some(std::cmp::Ordering::Greater)
+}
+
+/// The exact version of this game or update is on the PS4, or this add-on is.
+fn same_version(p: &Value) -> bool {
+    if s(p, "kind") == "addon" {
+        return s(p, "on_ps4") == "installed";
+    }
+    matches!(s(p, "kind").as_str(), "game" | "update")
+        && crate::library::cmp_version(&s(p, "installed_version"), &s(p, "version"))
+            == Some(std::cmp::Ordering::Equal)
+}
+
+/// Takes out the failed installs that no longer matter: the same package installed after all, or
+/// the PS4 has that version (or a newer one) now. They stay in the queue, for the app.
+async fn hide_settled(pg: &Pg, console: &str, acts: &mut Vec<Activity>) {
+    let items = queue_of(pg, console).await.0;
+    let src = |i: &Value| s(&i["request"], "src");
+    let ended = |i: &Value| n(i, "finished_at_ms");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let mut gone = Vec::new();
+    let mut ask = Vec::new();
+    for i in &items {
+        // "Already installed" is no error, and its row offers to install it again.
+        if s(i, "kind") != "install"
+            || !matches!(s(i, "status").as_str(), "failed" | "interrupted")
+            || s(i, "code") == "already_installed"
+            || src(i).is_empty()
+        {
+            continue;
+        }
+        let again = items
+            .iter()
+            .any(|d| s(d, "status") == "done" && src(d) == src(i) && ended(d) >= ended(i));
+        if again {
+            gone.push(format!("q-{}", s(i, "id")));
+        } else if now.saturating_sub(ended(i)) > FAILED_SHOWN_MS && ask.len() < SETTLED_MAX {
+            ask.push(i);
+        }
+    }
+    let look = async {
+        for i in ask {
+            let p = pg
+                .get(&format!(
+                    "/api/library/package?path={}&addr={}",
+                    enc(&src(i)),
+                    enc(console)
+                ))
+                .await;
+            if p.is_ok_and(|p| on_console(&p)) {
+                gone.push(format!("q-{}", s(i, "id")));
+            }
+        }
+    };
+    // A package on a server that is away must not hold the page up.
+    let _ = tokio::time::timeout(SETTLED_WAIT, look).await;
+    acts.retain(|a| !gone.contains(&a.id));
+}
+
 fn activity_row(pg: &Pg, a: &Activity, buttons: bool) -> String {
     let mut row = format!(
         "<div class=\"row\"><div class=\"grow\"><div class=\"name\">{}</div><div class=\"muted\" id=\"s-{}\">{}</div>{}</div>",
@@ -680,12 +765,13 @@ async fn home(
     let pg = pg!(ctx, peer, h);
     let c = need_console!(pg, Nav::Home);
     let a = enc(&c);
-    let (status, vols, temps, (acts, sig, _)) = tokio::join!(
+    let (status, vols, temps, (mut acts, sig, _)) = tokio::join!(
         pg.get(&format!("/api/ps4/status?addr={a}")),
         pg.get(&format!("/api/ps4/volumes?addr={a}")),
         pg.get(&format!("/api/ps4/temps?addr={a}")),
         activity(&pg, &c),
     );
+    hide_settled(&pg, &c, &mut acts).await;
     let name = match pg.m.cached_name(&c) {
         Some(n) => n,
         None => {
@@ -1280,7 +1366,16 @@ async fn package(
         &pg.action("/install/add"),
         &pg.token(),
         &[("src", &src), ("name", &name)],
-        &strings::tr(pg.lang, "minion_install_button"),
+        // Already there in this very version: said on the button (the PS4 then asks to remove
+        // the old copy first, on the queue page).
+        &strings::tr(
+            pg.lang,
+            if same_version(&p) {
+                "minion_pkg_reinstall"
+            } else {
+                "minion_install_button"
+            },
+        ),
         "",
     ));
     b.push_str(&link_button(
@@ -1345,7 +1440,8 @@ async fn queue_page(
 ) -> Response {
     let pg = pg!(ctx, peer, h);
     let c = need_console!(pg, Nav::Queue);
-    let (acts, sig, waits) = activity(&pg, &c).await;
+    let (mut acts, sig, waits) = activity(&pg, &c).await;
+    hide_settled(&pg, &c, &mut acts).await;
     let mut b = format!(
         "<p class=\"muted\">{} {}</p>",
         pg.t("minion_queue_intro"),
