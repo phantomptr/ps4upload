@@ -6,7 +6,70 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **The app icon on phones** is no longer cut off.
+An audit of the whole app after 0.0.7: what did not work, what could lose data, and what was hard
+to read. None of it has been tried on a PS4 yet, apart from starting the helper.
+
+- **Rooms: passwords, friend passes and room codes work.** In 0.0.7 a room's host could not open
+  any of them from the app or the website, so each read as a wrong password. A 0.0.8 host also
+  lets in friends who are still on 0.0.7.
+- **Rooms: Close room and Stop work while a friend is playing** (Stop asks first). A player who
+  picked a user that was taken gets their controller back and the next player gets a turn;
+  closing a room or removing a guest no longer leaves the host's controller doing nothing;
+  blocking a guest removes every controller of their console; a removed guest gets no more picture
+  or sound. A room with no region chosen says the host's own.
+- **Remote Play opens in the web UI** (Docker, a browser, behind a reverse proxy); it was refused
+  there. It remembers the quality you chose, and Start right after Stop waits instead of saying
+  busy.
+- **Restoring saves.** A save's two files now go together: if one does not arrive, the PS4 keeps
+  or gets back the save it had, and the app says so. Restore questions name the PS4 and whose
+  saves are replaced.
+- **Save backups.** Automatic backups no longer remove another PS4's backups when it had the same
+  address, and wait while a restore is half-way. A friend's save, a USB set or saves from another
+  PS4 that could not be restored leave no folder among your backups. A USB export says so when a
+  file could not be copied. Backups sent to a server no longer load each save into memory, and
+  large ones to a WebDAV server are not cut off after two minutes.
+- **Cleanup** no longer offers a package that is being installed or waits on the Install list.
+- **Files.** A refresh can no longer show an older list or another PS4's files. Names that differ
+  only in capital letters are refused, with both names, before anything is written to a USB drive
+  or a Mac or Windows disk. Replace is a red button.
+- **Users.** Undo of an offline activation also clears the account ID it made, and refuses when
+  another user is in that slot now. A picture change checks its copy of the old files first.
+- **Payloads.** Project page and release page links open again (they did nothing in the app); a
+  running playlist shows in Activity with a Stop. Links in About and the offline sign-in open too.
+- **Network sources.** Show more no longer lists one folder's files in another. A WebDAV download
+  is never sent to an address on your own network; very deep folder trees stop with a message;
+  SFTP says "permission denied" instead of "sign-in failed" for a folder you may not open.
+- **Safer.** The PSN sign-in backup and PS4Upload Play's folder on the PS4 can no longer be read
+  or changed through Files or the API. A cheat file's name can no longer place a download outside
+  the cheats folder. Minion looks at a package link only from its own Install page. Uninstalling a
+  game that is running is refused: close it first. AI assistants now ask before copying or
+  unpacking over files, adding a cheat file, changing automatic backups, or pressing buttons
+  through Remote Play. The audit log records turning on Minion, experimental features and
+  changes by assistants, and marks Minion's changes.
+- **Android.** Remote Play's microphone and room voice can ask for permission (they were refused
+  without asking), and touch controls vibrate. Packages waiting on the Install list are still
+  there after the phone closed the app. The app installs on Android TV, opens in TV mode and
+  follows the remote. Not tested on a phone or TV yet.
+- **Phones and narrow windows.** Saves, the queue, uploads and other lists keep names readable:
+  buttons move under the name. Files keeps file names in a narrow window. Games shows two covers a
+  row. Saves lists your games first. The app icon is no longer cut off.
+- **Easier to read and use.** A failed load shows the same card everywhere, with Retry. Dark
+  themes no longer put white text on pale blue; links and badges in Light and Peach are darker.
+  Health no longer says a nearly full drive has room. Home says "Checking…" until the PS4 answers.
+  Tab out of a row's menu continues from its button. PS4 tabs fade where they run out of room.
+- **The helper.** Stopping or replacing it waits for its last background work. Extracting a zip
+  no longer stops half-way on a very long file name. It looks in a second place for the PS4's CPU
+  usage; that stays off until tried on a PS4.
+- **Schedules.** A clock change or a new time no longer runs a task twice or marks it missed.
+- **Settings backup** includes Play settings, key remap, update choices, the playlist and TV
+  mode; older backup files still work.
+- **Play Together.** The port opened on your router is closed when you close the app, and at the
+  next start if it was stopped another way. Long guest names follow the same rules as short ones.
+- **Smaller fixes.** Sharing: two things received at once each get their own folder, and a
+  receive lost to an engine restart says so. Screenshots load small pictures. Minion never tells
+  you to type "localhost" on the PS4. Bug reports mask one more kind of address. Help describes
+  Payloads, logs and updates as they are now. A release whose phone build failed says so and
+  tries again.
 
 ## 0.0.7
 
