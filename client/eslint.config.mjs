@@ -69,7 +69,7 @@ export default tseslint.config(
   // are: components there write the page's one shared input object, and a few call shapes are
   // untyped. PS5Upload's own lint settings hold for these files.
   {
-    files: ["src/join/**/*.{ts,tsx}", "src/pad/**/*.{ts,tsx}", "src/screens/Play/TouchControls.tsx", "src/lib/browserInvoke.ts", "src/lib/invokeLogged.ts"],
+    files: ["src/join/**/*.{ts,tsx}", "src/pad/**/*.{ts,tsx}", "src/screens/Play/TouchControls.tsx"],
     rules: {
       "react-hooks/immutability": "off",
       "@typescript-eslint/no-explicit-any": "off",

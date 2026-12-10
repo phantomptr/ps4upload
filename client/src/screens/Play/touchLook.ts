@@ -1,10 +1,11 @@
-import type { RpPrefs } from "../../state/remotePlay";
-
 /** The on-screen controller's look: how big and how solid it is drawn. Pure, so it is tested
  *  without a page. */
 
+/** The size setting: small, medium, large. */
+export type TouchSize = "s" | "m" | "l";
+
 /** Size setting → scale of the drawing, on top of the fit to the screen. */
-export const SIZE_SCALE: Record<RpPrefs["touchSize"], number> = { s: 0.85, m: 1, l: 1.15 };
+export const SIZE_SCALE: Record<TouchSize, number> = { s: 0.85, m: 1, l: 1.15 };
 
 /** The faintest the controller may be set (a fainter one is hard to find on a bright game). */
 export const MIN_TOUCH_OPACITY = 0.25;
@@ -34,7 +35,7 @@ const FIT_MAX = 1.4;
  * An unknown space (not measured yet) is the size setting alone.
  */
 export function controllerScale(
-  size: RpPrefs["touchSize"],
+  size: TouchSize,
   width: number,
   height: number,
   deck: boolean,
