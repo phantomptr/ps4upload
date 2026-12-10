@@ -238,19 +238,17 @@ fn root(st: &AppState) -> Result<PathBuf, Box<Response>> {
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn read_json<T: for<'a> Deserialize<'a> + Default>(p: &Path) -> T {
-    std::fs::read(p)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    let Ok(bytes) = std::fs::read(p) else {
+        return T::default();
+    };
+    serde_json::from_slice(&bytes).unwrap_or_else(|e| {
+        crate::settings_store::set_aside(p, &e.to_string());
+        T::default()
+    })
 }
 
 fn write_json<T: Serialize>(p: &Path, v: &T) -> Result<(), String> {
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-    }
-    let tmp = p.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(v).unwrap_or_default())
-        .and_then(|_| std::fs::rename(&tmp, p))
+    crate::settings_store::write_atomic(p, &serde_json::to_vec_pretty(v).unwrap_or_default())
         .map_err(|e| format!("{}: {e}", p.display()))
 }
 

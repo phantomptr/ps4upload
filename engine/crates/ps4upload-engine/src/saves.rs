@@ -32,6 +32,10 @@ pub struct Save {
     pub size: u64,
     /// Both files are there.
     pub complete: bool,
+    /// When it last changed (Unix seconds): the newer of its two files. The key can keep the date
+    /// the save was first made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mtime: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -40,6 +44,9 @@ pub struct TitleSaves {
     pub title_id: String,
     pub saves: Vec<Save>,
     pub size: u64,
+    /// When the newest of them last changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mtime: Option<u64>,
 }
 
 /// A PS4 user folder: eight hex digits (10c8cf6e).
@@ -80,6 +87,7 @@ pub fn group_saves(files: &[(String, u64)]) -> Vec<Save> {
                 name: name.to_string(),
                 size: s + key.unwrap_or(0),
                 complete: key.is_some(),
+                mtime: None,
             });
         }
     }
@@ -91,6 +99,7 @@ pub fn group_saves(files: &[(String, u64)]) -> Vec<Save> {
                     name: name.to_string(),
                     size: *s,
                     complete: false,
+                    mtime: None,
                 });
             }
         }
@@ -99,23 +108,54 @@ pub fn group_saves(files: &[(String, u64)]) -> Vec<Save> {
     out
 }
 
-pub(crate) async fn list_dir(
+/// The saves in a title's folder, from its files, with when each last changed.
+pub(crate) fn saves_in(files: &[gen::FsEntry]) -> Vec<Save> {
+    let pairs: Vec<(String, u64)> = files.iter().map(|f| (f.name.clone(), f.size)).collect();
+    let mut saves = group_saves(&pairs);
+    for s in &mut saves {
+        let (image, key) = (format!("sdimg_{}", s.name), format!("{}.bin", s.name));
+        s.mtime = files
+            .iter()
+            .filter(|f| f.name == image || f.name == key)
+            .filter_map(|f| f.mtime)
+            .max();
+    }
+    saves
+}
+
+/// The newest of several saves' times.
+pub(crate) fn newest(saves: &[Save]) -> Option<u64> {
+    saves.iter().filter_map(|s| s.mtime).max()
+}
+
+pub(crate) async fn list_entries(
     c: &Client,
     addr: &str,
     path: &str,
-) -> Result<Vec<(String, &'static str, u64)>, ava1::Ava1Error> {
+) -> Result<Vec<gen::FsEntry>, ava1::Ava1Error> {
     let mut out = Vec::new();
     let mut offset = 0u32;
     loop {
         let r = c.fs_list(addr, path, offset, 500).await?;
         offset += r.entries.len() as u32;
-        for e in r.entries {
-            out.push((e.name, kind_name(e.kind), e.size));
-        }
-        if r.more == 0 {
+        let more = r.more != 0;
+        out.extend(r.entries);
+        if !more {
             return Ok(out);
         }
     }
+}
+
+pub(crate) async fn list_dir(
+    c: &Client,
+    addr: &str,
+    path: &str,
+) -> Result<Vec<(String, &'static str, u64)>, ava1::Ava1Error> {
+    Ok(list_entries(c, addr, path)
+        .await?
+        .into_iter()
+        .map(|e| (e.name, kind_name(e.kind), e.size))
+        .collect())
 }
 
 pub(crate) async fn collect(
@@ -140,18 +180,18 @@ pub(crate) async fn collect(
             if kind != "dir" || !crate::games::title_id_ok(&tid) || only.is_some_and(|o| o != tid) {
                 continue;
             }
-            let files: Vec<(String, u64)> = list_dir(c, addr, &format!("{root}/{tid}"))
+            let files: Vec<gen::FsEntry> = list_entries(c, addr, &format!("{root}/{tid}"))
                 .await?
                 .into_iter()
-                .filter(|(_, k, _)| *k == "file")
-                .map(|(n, _, s)| (n, s))
+                .filter(|f| kind_name(f.kind) == "file")
                 .collect();
-            let saves = group_saves(&files);
+            let saves = saves_in(&files);
             if saves.is_empty() {
                 continue;
             }
             out.push(TitleSaves {
                 size: saves.iter().map(|s| s.size).sum(),
+                mtime: newest(&saves),
                 user: user.clone(),
                 title_id: tid,
                 saves,
@@ -175,7 +215,8 @@ pub struct SavesQuery {
     addr: Option<String>,
 }
 
-/// `GET /api/ps4/saves?addr=` → `{"titles":[{user, title_id, size, saves:[{name, size, complete}]}]}`.
+/// `GET /api/ps4/saves?addr=` → `{"titles":[{user, title_id, size, mtime?, saves:[{name, size, complete,
+/// mtime?}]}]}` (`mtime`: when it last changed, Unix seconds).
 pub async fn list(State(st): State<AppState>, Query(q): Query<SavesQuery>) -> Response {
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
@@ -233,7 +274,11 @@ pub(crate) async fn copy_file(
                 .fetch_add(r.data.len() as u64, Ordering::Relaxed);
         }
         if r.eof != 0 || r.data.is_empty() {
-            file.flush().await.map_err(|e| e.to_string())?;
+            // On the disk, not only handed to the system: a power cut must not leave a backup
+            // that looks whole.
+            file.sync_all()
+                .await
+                .map_err(|e| format!("{}: {e}", to.display()))?;
             return Ok(Some(off));
         }
     }
@@ -502,7 +547,7 @@ async fn write_backup(
     file.write_all(&manifest)
         .await
         .map_err(|e| backup_io(&path, e))?;
-    file.flush().await.map_err(|e| backup_io(&path, e))?;
+    file.sync_all().await.map_err(|e| backup_io(&path, e))?;
     Ok((files, bytes))
 }
 
@@ -736,6 +781,27 @@ mod tests {
     }
 
     #[test]
+    fn a_save_is_as_new_as_the_newer_of_its_files() {
+        let f = |name: &str, mtime| gen::FsEntry {
+            name: name.into(),
+            kind: gen::ENTRY_FILE,
+            size: 5,
+            mtime,
+            mode: None,
+        };
+        // The key keeps the day the save was made; the game writes the image.
+        let g = saves_in(&[
+            f("sdimg_A", Some(2000)),
+            f("A.bin", Some(1000)),
+            f("sdimg_B", None),
+            f("B.bin", None),
+        ]);
+        assert_eq!((g[0].mtime, g[1].mtime), (Some(2000), None));
+        assert_eq!(newest(&g), Some(2000));
+        assert_eq!(newest(&[]), None);
+    }
+
+    #[test]
     fn groups_image_and_key() {
         let files = vec![
             ("sdimg_Settings".to_string(), 3_145_728),
@@ -751,17 +817,20 @@ mod tests {
                 Save {
                     name: "ORPHAN".into(),
                     size: 96,
-                    complete: false
+                    complete: false,
+                    mtime: None
                 },
                 Save {
                     name: "SAVE0".into(),
                     size: 10,
-                    complete: false
+                    complete: false,
+                    mtime: None
                 },
                 Save {
                     name: "Settings".into(),
                     size: 3_145_824,
-                    complete: true
+                    complete: true,
+                    mtime: None
                 },
             ]
         );

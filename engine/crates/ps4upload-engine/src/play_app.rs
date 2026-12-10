@@ -450,6 +450,7 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
         .mode(0o600)
         .open(path)?;
     f.write_all(bytes)?;
+    f.sync_all()?;
     Ok(())
 }
 

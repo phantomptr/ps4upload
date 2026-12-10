@@ -261,6 +261,7 @@ mod tests {
             name: name.into(),
             size: 1,
             complete,
+            mtime: None,
         };
         // B is not on the PS4; C has no key here; D is broken on the PS4.
         let (files, left) = usable(&d, &[own("A", true), own("C", true), own("D", false)]);

@@ -93,12 +93,7 @@ fn now_ms() -> u128 {
 }
 
 fn write_json(path: &Path, v: &Value) -> std::io::Result<()> {
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d)?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(v).unwrap_or_default())?;
-    std::fs::rename(&tmp, path)
+    crate::settings_store::write_atomic(path, &serde_json::to_vec_pretty(v).unwrap_or_default())
 }
 
 /// A backup's file name: `<unix ms>-slot<N>.json`, nothing else.

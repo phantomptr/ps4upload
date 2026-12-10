@@ -64,6 +64,9 @@ pub struct Settings {
     /// The PS4s backed up (their addresses).
     #[serde(default)]
     pub consoles: Vec<String>,
+    /// Show a notice on the PS4 when a check finishes.
+    #[serde(default)]
+    pub notify_console: bool,
     /// Each backup also goes to this folder on a saved server (saves_server.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub server: Option<crate::saves_server::ServerTarget>,
@@ -88,6 +91,7 @@ impl Default for Settings {
             interval_minutes: DEFAULT_INTERVAL_MINUTES,
             when_seen: true,
             consoles: Vec::new(),
+            notify_console: false,
             server: None,
         }
     }
@@ -353,6 +357,11 @@ impl AutoBackup {
         let me = self.clone();
         tokio::spawn(async move {
             let pass = me.pass(&st, &addr).await;
+            if me.settings().notify_console {
+                if let (Some(text), Some(c)) = (notice(&pass), &st.client) {
+                    crate::messages::show(c, &addr, &text).await;
+                }
+            }
             {
                 let mut stored = me.lock();
                 let c = stored.consoles.entry(key.clone()).or_default();
@@ -497,6 +506,39 @@ impl AutoBackup {
     }
 }
 
+/// What the PS4 shows when a check ends. None when there is nothing to say there: the PS4 could not
+/// be asked, or a game is open and its saves wait.
+pub fn notice(p: &Pass) -> Option<String> {
+    let games = |n: usize| {
+        if n == 1 {
+            "1 game".to_string()
+        } else {
+            format!("{n} games")
+        }
+    };
+    if p.reason.is_some() || p.error.is_some() {
+        return Some("PS4Upload: the save backup failed".into());
+    }
+    let failed = p.waiting.iter().filter(|w| w["why"] != "game_open").count();
+    let waiting = p.waiting.len() - failed;
+    Some(match (p.backed_up.len(), failed, waiting) {
+        (0, 0, 0) => "PS4Upload: save backup checked, no new changes".into(),
+        (n, 0, 0) => format!("PS4Upload: saves of {} backed up", games(n)),
+        (0, 0, _) => return None,
+        (n, 0, w) => format!(
+            "PS4Upload: saves of {} backed up, {} waiting until the game is closed",
+            games(n),
+            games(w)
+        ),
+        (0, f, _) => format!("PS4Upload: the save backup of {} failed", games(f)),
+        (n, f, _) => format!(
+            "PS4Upload: saves of {} backed up, {} failed",
+            games(n),
+            games(f)
+        ),
+    })
+}
+
 pub fn clamp_interval(m: u32) -> u32 {
     m.clamp(*INTERVAL_MINUTES.start(), *INTERVAL_MINUTES.end())
 }
@@ -607,23 +649,7 @@ async fn list_saves(
     c: &Client,
     addr: &str,
 ) -> Result<Vec<(TitleSaves, Vec<String>)>, ava1::Ava1Error> {
-    async fn ls(
-        c: &Client,
-        addr: &str,
-        path: &str,
-    ) -> Result<Vec<ps4upload_ava1::gen::FsEntry>, ava1::Ava1Error> {
-        let mut out = Vec::new();
-        let mut offset = 0u32;
-        loop {
-            let r = c.fs_list(addr, path, offset, 500).await?;
-            offset += r.entries.len() as u32;
-            let more = r.more != 0;
-            out.extend(r.entries);
-            if !more {
-                return Ok(out);
-            }
-        }
-    }
+    use saves::list_entries as ls;
     let mut out = Vec::new();
     for user in ls(c, addr, saves::HOME).await? {
         if user.kind != ps4upload_ava1::gen::ENTRY_DIR || !saves::is_user_dir(&user.name) {
@@ -644,9 +670,7 @@ async fn list_saves(
                 .into_iter()
                 .filter(|f| f.kind == ps4upload_ava1::gen::ENTRY_FILE)
                 .collect();
-            let pairs: Vec<(String, u64)> =
-                files.iter().map(|f| (f.name.clone(), f.size)).collect();
-            let grouped = saves::group_saves(&pairs);
+            let grouped = saves::saves_in(&files);
             if grouped.is_empty() {
                 continue;
             }
@@ -657,6 +681,7 @@ async fn list_saves(
             out.push((
                 TitleSaves {
                     size: grouped.iter().map(|s| s.size).sum(),
+                    mtime: saves::newest(&grouped),
                     user: user.name.clone(),
                     title_id: t.name.clone(),
                     saves: grouped,
@@ -829,7 +854,7 @@ fn state_json(st: &AppState) -> Value {
 }
 
 /// `GET /api/ps4/saves/auto` → `{settings:{enabled, dir, keep, interval_minutes, when_seen,
-/// consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,
+/// notify_console, consoles}, dir, consoles:[{addr, running, last_pass_ms, next_pass_ms, last:{at_ms, backed_up,
 /// unchanged, waiting, error?, reason?}, games_known}]}`: the automatic save backups and how the
 /// last pass for each PS4 went.
 pub async fn get_state(State(st): State<AppState>) -> Response {
@@ -843,6 +868,7 @@ pub struct SettingsBody {
     keep: Option<u32>,
     interval_minutes: Option<u32>,
     when_seen: Option<bool>,
+    notify_console: Option<bool>,
     /// The whole list of PS4s to back up.
     consoles: Option<Vec<String>>,
     /// Or one PS4 to add, or to take off the list.
@@ -863,8 +889,8 @@ where
     Option::<T>::deserialize(d).map(Some)
 }
 
-/// `POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?, consoles?,
-/// add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is
+/// `POST /api/ps4/saves/auto {enabled?, dir?, keep?, interval_minutes?, when_seen?,
+/// notify_console?, consoles?, add_console?, remove_console?}` → the same as `GET`. Fields left out stay as they are. `keep` is
 /// 1 to 50, `interval_minutes` 15 to 10080; a `dir` that can't be made: 400 `bad_request`.
 pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
     let mut s = st.saves_auto.settings();
@@ -910,6 +936,9 @@ pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody
     }
     if let Some(w) = b.when_seen {
         s.when_seen = w;
+    }
+    if let Some(n) = b.notify_console {
+        s.notify_console = n;
     }
     if let Some(server) = b.server {
         let server = server.and_then(crate::saves_server::ServerTarget::checked);
@@ -1110,6 +1139,29 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_notice_says_how_the_check_went() {
+        let mut p = Pass::default();
+        assert!(notice(&p).unwrap().contains("no new changes"));
+        p.waiting = vec![json!({"title_id": "CUSA00001", "why": "game_open"})];
+        assert_eq!(notice(&p), None, "a game is open: nothing to say over it");
+        p.backed_up = vec![json!({}), json!({})];
+        assert!(notice(&p)
+            .unwrap()
+            .contains("saves of 2 games backed up, 1 game waiting"));
+        p.waiting = vec![json!({"title_id": "CUSA00001", "why": "unreachable"})];
+        assert!(notice(&p)
+            .unwrap()
+            .contains("2 games backed up, 1 game failed"));
+        p.backed_up.clear();
+        assert!(notice(&p).unwrap().contains("backup of 1 game failed"));
+        let p = Pass {
+            error: Some("x".into()),
+            ..Pass::default()
+        };
+        assert!(notice(&p).unwrap().contains("failed"));
     }
 
     #[test]
