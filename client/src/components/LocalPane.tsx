@@ -12,6 +12,7 @@ import { parseLocalSort, sortLocal, type LocalSort } from "../lib/localSort";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
+import { ErrorCard } from "./ErrorCard";
 
 const PATH_KEY = "ps4upload.files.localPath.v1";
 const SORT_KEY = "ps4upload.files.localSort.v1";
@@ -155,7 +156,7 @@ export function LocalPane({ dest, onUpload }: { dest: string; onUpload: (paths: 
           {tr("loading")}
         </p>
       )}
-      {listing.state === "failed" && <p className="error-text text-sm text-[var(--color-bad)]">{listing.text}</p>}
+      {listing.state === "failed" && <ErrorCard words={listing.text} onRetry={() => void load(path)} />}
       {listing.state === "ok" && (
         <>
           {listing.entries.length === 0 ? (

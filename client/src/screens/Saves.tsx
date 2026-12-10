@@ -96,10 +96,15 @@ export default function Saves() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
+          {/* On a phone the games come first: the settings card is three screens long there. */}
+          <div className="max-md:order-1">
+            <AutoBackupCard key={`auto-${ps4.addr}`} addr={ps4.addr} />
+          </div>
           <SavesView key={ps4.addr} addr={ps4.addr} name={ps4.name} />
-          <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
-          <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
+          <div className="flex flex-col gap-4 max-md:order-2">
+            <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
+            <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
+          </div>
         </>
       ) : (
         <NeedConsole />
@@ -526,9 +531,11 @@ function SaveRow({
   const multiUser = new Set(group.saves.map((s) => s.user)).size > 1;
   return (
     <li className="flex flex-col gap-2 py-3">
-      <div className="flex items-center gap-3">
+      {/* The buttons go under the name where they do not fit beside it (a phone), instead of
+          squeezing it to one letter a line. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <TitleIcon addr={addr} titleId={group.titleId} name={name} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_10rem]">
           <p className="truncate text-sm font-medium" title={name}>
             {name}
           </p>
@@ -543,6 +550,7 @@ function SaveRow({
             {group.changed !== undefined && <> · {changed(group.changed)}</>}
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
         <Button onClick={onBackUp} disabled={disabled}>
           {row?.state === "working" ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -568,6 +576,7 @@ function SaveRow({
           {tr("versions_open")}
         </Button>
         <ShareSave addr={addr} titleId={group.titleId} name={name} disabled={disabled} />
+        </div>
       </div>
 
       {group.saves.length > 0 && (

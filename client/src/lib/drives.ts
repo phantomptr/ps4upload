@@ -27,6 +27,9 @@ export interface DriveRow {
 /** Below this much free space on the internal drive, games and updates may not fit. */
 export const LOW_SPACE_BYTES = 10 * 1024 ** 3;
 
+/** From this much used, a drive's bar is red, and Health says the internal drive is nearly full. */
+export const NEARLY_FULL_PCT = 90;
+
 function usedPct(v: Volume): number {
   if (!(v.total > 0)) return 0;
   const used = Math.max(0, v.total - v.free);

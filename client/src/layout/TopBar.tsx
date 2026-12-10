@@ -6,6 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBackDismiss } from "../lib/systemBack";
+import { useEdgeFade } from "../lib/edgeFade";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import {
@@ -254,6 +255,9 @@ export function ConsoleTabs() {
   const [bad, setBad] = useState(false);
   const { confirm, dialog } = useConfirm();
   const rtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+  // A strip wider than its room fades at the cut edge instead of ending mid-name.
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  useEdgeFade(stripRef, `${consoles.length}:${adding}:${renaming ?? ""}`);
 
   const submitAdd = () => {
     const check = checkConsoleAddress(ip);
@@ -312,7 +316,7 @@ export function ConsoleTabs() {
 
   return (
     <>
-      <div className="fade-x relative flex min-w-0 select-none items-center gap-2 overflow-x-auto px-1 py-1.5" data-console-strip="">
+      <div ref={stripRef} className="fade-x relative flex min-w-0 select-none items-center gap-2 overflow-x-auto px-1 py-1.5" data-console-strip="">
         {consoles.map((c) =>
           renaming === c.addr ? (
             <ConsoleNameEditor
@@ -476,7 +480,7 @@ export function TopBarActions() {
   const sharesRow = useConsolesStore((s) => s.consoles.length > 1);
   const fold = sharesRow
     ? { box: "max-xl:w-11 max-xl:justify-center max-xl:px-0", text: "max-xl:hidden" }
-    : { box: "max-lg:w-11 max-lg:justify-center max-lg:px-0", text: "max-lg:hidden" };
+    : { box: "max-[1120px]:w-11 max-[1120px]:justify-center max-[1120px]:px-0", text: "max-[1120px]:hidden" };
   const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
   return (
     <div className="hidden shrink-0 items-center gap-2.5 md:flex">

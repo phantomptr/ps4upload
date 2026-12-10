@@ -295,7 +295,7 @@ function RecentRow({
         : tr("payloads_last_failed", { when, port: item.port ?? "", error: item.error ?? "" });
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_12rem]">
         <p className="truncate text-sm font-medium" dir="ltr">
           {fileName(item.path)}
         </p>

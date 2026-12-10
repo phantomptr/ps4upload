@@ -605,7 +605,8 @@ function RemotePlayView({ addr }: { addr: string }) {
         >
           <span className="flex flex-col items-center gap-2">
             <Gamepad2 className="h-7 w-7" aria-hidden />
-            {tr("rp_stage_empty")}
+            {/* A session that runs with its picture not shown has no Start button. */}
+            {running ? tr("rp_stage_hidden", { show: tr("rp_show") }) : tr("rp_stage_empty")}
           </span>
         </div>
       )}

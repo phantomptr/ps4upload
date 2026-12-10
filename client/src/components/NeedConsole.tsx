@@ -8,12 +8,22 @@ export function NeedConsole() {
   return (
     <Card>
       <p className="text-sm">{tr("need_console")}</p>
-      <Link
-        to="/connection"
-        className="mt-3 inline-flex text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-      >
-        {tr("open_connection")}
-      </Link>
+      {/* Both ways in: the Connection screen, and the guided setup a newcomer otherwise finds only
+          one screen later. */}
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+        <Link
+          to="/connection"
+          className="inline-flex min-h-7 items-center text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          {tr("open_connection")}
+        </Link>
+        <Link
+          to="/first-run"
+          className="inline-flex min-h-7 items-center text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+        >
+          {tr("firstrun_link")}
+        </Link>
+      </div>
     </Card>
   );
 }

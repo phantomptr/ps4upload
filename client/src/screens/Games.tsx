@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
 import clsx from "clsx";
 import { Loader2, Play, RefreshCw, Search, Square, Trash2, History } from "lucide-react";
 import {
@@ -13,6 +12,7 @@ import {
   type Game,
 } from "../api/engine";
 import { Button } from "../components/Button";
+import { ErrorCard, OpenConnectionLink } from "../components/ErrorCard";
 import { SkeletonRows } from "../components/Skeleton";
 import { MissingGames } from "../components/MissingGames";
 import { Dialog } from "../components/Dialog";
@@ -221,19 +221,12 @@ function GamesView({ addr }: { addr: string }) {
         </div>
       )}
       {list.state === "error" && (
-        <div className="flex flex-col gap-2 text-sm">
-          <p role="alert" className="text-[var(--color-bad)]">
-            {list.text}
-          </p>
-          {list.connection && (
-            <Link
-              to="/connection"
-              className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-            >
-              {tr("open_connection")}
-            </Link>
-          )}
-        </div>
+        <ErrorCard
+          words={list.text}
+          onRetry={() => void load(true)}
+          retrying={busy}
+          action={list.connection ? <OpenConnectionLink /> : undefined}
+        />
       )}
       {list.state === "ok" && games.length === 0 && (
         <p className="text-sm text-[var(--color-muted)]">{tr("games_empty")}</p>
@@ -244,7 +237,7 @@ function GamesView({ addr }: { addr: string }) {
         </p>
       )}
       {shown.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
           {shown.map((g) => (
             <li key={g.titleId}>
               <button
@@ -545,20 +538,7 @@ function GameDetails({
           </p>
         )}
         {s.state === "error" && (
-          <div className="flex flex-col gap-1 text-sm">
-            <p role="alert" className="text-[var(--color-bad)]">
-              {s.text}
-            </p>
-            {s.connection && (
-              <Link
-                to="/connection"
-                onClick={onClose}
-                className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-              >
-                {tr("open_connection")}
-              </Link>
-            )}
-          </div>
+          <ErrorCard words={s.text} action={s.connection ? <OpenConnectionLink onClick={onClose} /> : undefined} />
         )}
 
         {s.state === "confirm_uninstall" && (

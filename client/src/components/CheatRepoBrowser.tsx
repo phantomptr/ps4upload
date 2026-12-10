@@ -107,7 +107,7 @@ export function CheatRepoBrowser({ addr, onAdded }: { addr: string; onAdded: () 
     return (
       <li key={key} className="flex flex-col gap-1 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-[1_1_12rem]">
             <p className="truncate font-mono text-sm" dir="ltr">
               {e.filename}
             </p>

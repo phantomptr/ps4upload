@@ -9,6 +9,7 @@ import {
 } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { ErrorCard } from "./ErrorCard";
 import { SaveServerSection } from "./SaveServerSection";
 import { consoleOf, INTERVAL_CHOICES, intervalKey, isOnFor, KEEP_CHOICES, passWords } from "../lib/autoBackup";
 import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
@@ -102,9 +103,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
     return (
       <Card title={tr("auto_backup_title")}>
         {error ? (
-          <p role="alert" className="text-sm text-[var(--color-bad)]">
-            {error}
-          </p>
+          <ErrorCard words={error} onRetry={() => void load()} />
         ) : (
           <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -201,6 +200,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
               value={dir}
               onChange={(e) => setDir(e.target.value)}
               placeholder={state.dir}
+              aria-label={tr("auto_backup_folder")}
               dir="ltr"
               spellCheck={false}
             />
@@ -251,11 +251,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
           </div>
         )}
         <p className="text-xs text-[var(--color-muted)]">{tr("auto_backup_same_ps4")}</p>
-        {error && (
-          <p role="alert" className="text-[var(--color-bad)]">
-            {error}
-          </p>
-        )}
+        {error && <ErrorCard words={error} onDismiss={() => setError(null)} />}
       </div>
     </Card>
   );

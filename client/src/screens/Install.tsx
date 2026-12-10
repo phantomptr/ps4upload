@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
 import { CircleHelp, FilePlus, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
-import { Button, RateFigures, Spinner } from "../components";
+import { Button, ErrorCard, RateFigures, Spinner } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
 import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
@@ -208,9 +208,7 @@ function InstallView({ addr }: { addr: string }) {
         <AddByLink onAdd={(url) => setPending((prev) => [...(prev ?? []), url])} />
       </Card>
       {listError && (
-        <p role="alert" className="text-sm text-[var(--color-bad)]">
-          {plainText(tr, listError)}
-        </p>
+        <ErrorCard words={plainText(tr, listError)} onRetry={() => void refresh()} />
       )}
 
       {notice && (
@@ -350,7 +348,7 @@ function InstallRow({
   return (
     <li className="surface-panel flex flex-col gap-2 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_12rem]">
           <p className="truncate text-sm font-medium" dir="auto" title={item.path}>
             {item.name}
           </p>
@@ -363,7 +361,7 @@ function InstallRow({
             {[...facts, item.source === "console" ? tr("install_from_ps4") : ""].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {onDetails && (
             <Button
               variant="ghost"
@@ -382,8 +380,9 @@ function InstallRow({
             </Button>
           )}
           {item.state === "already" && item.titleId && (
-            <Button variant="ghost" onClick={onReinstall}>
-              <RotateCcw className="h-4 w-4" aria-hidden />
+            // On a phone its long label gets a line of its own under the name, not three squeezed ones.
+            <Button variant="ghost" className="max-sm:order-last max-sm:basis-full max-sm:justify-start" onClick={onReinstall}>
+              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden />
               {tr("install_reinstall")}
             </Button>
           )}
