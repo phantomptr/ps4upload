@@ -1,3 +1,6 @@
+// First: stand-ins for what an older WebKit (and a web page over plain http) lacks, before any
+// other module runs.
+import "./lib/polyfills";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router";
@@ -20,6 +23,8 @@ import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
 import { installTvNav } from "./lib/tvNav";
 import { installAccidentalReloadGuard } from "./lib/preventAccidentalReload";
+import { installNumberInputWheelGuard } from "./lib/numberInputWheel";
+import { installKeyboardScroll } from "./lib/keyboardScroll";
 import { installSystemBack } from "./lib/systemBack";
 import "./index.css";
 
@@ -37,6 +42,10 @@ installTvNav();
 installAccidentalReloadGuard();
 // Android's Back closes an open dialog or menu before it changes the screen.
 installSystemBack();
+// A mouse wheel over a focused number box (the upload speed limit) must not change it.
+installNumberInputWheelGuard();
+// A phone's keyboard must not cover the box being typed in.
+installKeyboardScroll();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".

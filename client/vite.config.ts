@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { oneLangPerSelector } from "./vite.pagePlugins";
 
 /**
  * The What's new screen shows the repo-root CHANGELOG.md, read at build time. A virtual module rather
@@ -41,7 +42,7 @@ const REACT_PACKAGES =
 const port = Number(process.env.PS4UPLOAD_VITE_PORT) || 1430;
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), bundledChangelog()],
+  plugins: [react(), tailwindcss(), bundledChangelog(), oneLangPerSelector()],
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
   },
@@ -68,6 +69,16 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
           if (REACT_PACKAGES.test(id)) return "vendor-react";
+          // mediabunny (instant replay's MP4 writer) has BigInt literals, which safari13 cannot
+          // take: in the shared vendor chunk they would stop every screen loading on an old
+          // WebView. Its own chunk is fetched only when a replay is saved, so there only that
+          // fails.
+          if (/[\\/]node_modules[\\/]mediabunny[\\/]/.test(id)) return "mediabunny";
+          // The WebAssembly Opus decoder (lib/rpOpusWasm): fetched only on a device with no Opus
+          // of its own, never in the shared vendor chunk every screen loads.
+          if (/[\\/]node_modules[\\/](opus-decoder|@wasm-audio-decoders|simple-yenc|@eshaz[\\/]web-worker)[\\/]/.test(id)) {
+            return "opus-decoder";
+          }
           return "vendor";
         },
       },

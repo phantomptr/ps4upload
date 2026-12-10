@@ -1,7 +1,7 @@
 // Small stand-ins for web APIs an older WebKit lacks, installed before anything else runs.
 //
 // The macOS app runs on the system's WebKit, so a Mac on macOS 11 or 12 without a newer Safari
-// has Safari 14 or 15's engine (tauri.conf: minimumSystemVersion 11.0), and the PS5's own browser
+// has Safari 14 or 15's engine (tauri.conf: minimumSystemVersion 11.0), and the PS4's own browser
 // and older phones are similar. Without these, every call that used them failed with
 // "AbortSignal.timeout is not a function" (#765): moving and deleting files, Settings, and more.
 //
