@@ -2768,6 +2768,13 @@ const fa: Translations = {
   rp_motion_pick_hint: "DualShock 4 را با USB یا Bluetooth وصل کنید، سپس یک بار انتخابش کنید. مرورگر آن را به خاطر می‌سپارد.",
   rp_motion_reading: "حرکت دسته خوانده می‌شود.",
   rp_motion_failed: "دسته باز نشد. دوباره انتخابش کنید یا برنامه‌های دیگری را که از آن استفاده می‌کنند ببندید.",
+  rp_replay: "بازپخش فوری",
+  rp_replay_off: "خاموش",
+  rp_replay_seconds: "نگه‌داشتن {n} ثانیهٔ آخر",
+  rp_replay_save: "ذخیرهٔ بازپخش",
+  rp_replay_save_title: "ذخیرهٔ بازپخش",
+  rp_replay_saved: "بازپخش ذخیره شد.",
+  rp_replay_failed: "بازپخش ذخیره نشد: {error}",
 };
 
 export default fa;

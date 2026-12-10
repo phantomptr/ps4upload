@@ -122,12 +122,12 @@ export async function rpWake(addr: string, opts?: RequestOptions): Promise<void>
 export async function rpStart(
   addr: string,
   quality: RpQuality,
-  opts?: RequestOptions & { mic?: boolean },
+  opts?: RequestOptions & { mic?: boolean; replayS?: number },
 ): Promise<RpStarted> {
   const j = obj(
     await request("/api/ps4/rp/start", {
       method: "POST",
-      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}) },
+      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}), ...(opts?.replayS ? { replay_s: opts.replayS } : {}) },
       ...opts,
     }),
   );

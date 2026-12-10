@@ -2768,6 +2768,13 @@ const id: Translations = {
   rp_motion_pick_hint: "Hubungkan DualShock 4 lewat USB atau Bluetooth, lalu pilih sekali. Browser akan mengingatnya.",
   rp_motion_reading: "Membaca gerakan kontroler.",
   rp_motion_failed: "Kontroler tidak bisa dibuka. Pilih lagi, atau tutup aplikasi lain yang memakainya.",
+  rp_replay: "Tayangan ulang instan",
+  rp_replay_off: "Mati",
+  rp_replay_seconds: "Simpan {n} detik terakhir",
+  rp_replay_save: "Simpan tayangan ulang",
+  rp_replay_save_title: "Simpan tayangan ulang",
+  rp_replay_saved: "Tayangan ulang tersimpan.",
+  rp_replay_failed: "Tayangan ulang tidak bisa disimpan: {error}",
 };
 
 export default id;

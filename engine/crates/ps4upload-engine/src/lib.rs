@@ -61,6 +61,7 @@ pub mod rp_auto;
 pub(crate) mod rp_golive;
 pub mod rp_live;
 pub(crate) mod rp_live_ts;
+pub mod rp_replay;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
@@ -425,6 +426,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/ws", get(rp_ws::ws))
         .route("/api/ps4/rp/session", get(rp::session))
         .route("/api/ps4/rp/controller", get(rp::controller))
+        .route("/api/ps4/rp/replay", get(rp::replay))
         .route("/api/ps4/rp/pair/attempts", get(rp::pair_attempts))
         .route("/api/ps4/rp/passcode", post(rp::passcode))
         .route("/api/ps4/rp/keyboard", post(rp::keyboard))

@@ -2768,6 +2768,13 @@ const ptBR: Translations = {
   rp_motion_pick_hint: "Conecte o DualShock 4 por USB ou Bluetooth e escolha-o uma vez. O navegador se lembra dele.",
   rp_motion_reading: "Lendo o movimento do controle.",
   rp_motion_failed: "Não foi possível abrir o controle. Escolha-o de novo ou feche outros apps que o usam.",
+  rp_replay: "Replay instantâneo",
+  rp_replay_off: "Desligado",
+  rp_replay_seconds: "Manter os últimos {n} segundos",
+  rp_replay_save: "Salvar replay",
+  rp_replay_save_title: "Salvar o replay",
+  rp_replay_saved: "Replay salvo.",
+  rp_replay_failed: "Não foi possível salvar o replay: {error}",
 };
 
 export default ptBR;

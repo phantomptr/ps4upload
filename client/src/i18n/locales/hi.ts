@@ -2768,6 +2768,13 @@ const hi: Translations = {
   rp_motion_pick_hint: "DualShock 4 को USB या Bluetooth से जोड़ें, फिर एक बार चुनें। ब्राउज़र इसे याद रखता है।",
   rp_motion_reading: "कंट्रोलर की गति पढ़ी जा रही है।",
   rp_motion_failed: "कंट्रोलर खोला नहीं जा सका। उसे फिर से चुनें, या उसे इस्तेमाल करने वाले दूसरे ऐप बंद करें।",
+  rp_replay: "इंस्टेंट रीप्ले",
+  rp_replay_off: "बंद",
+  rp_replay_seconds: "आख़िरी {n} सेकंड रखें",
+  rp_replay_save: "रीप्ले सहेजें",
+  rp_replay_save_title: "रीप्ले सेव करें",
+  rp_replay_saved: "रीप्ले सेव हो गया।",
+  rp_replay_failed: "रीप्ले सेव नहीं हो सका: {error}",
 };
 
 export default hi;

@@ -138,6 +138,10 @@
   "GET /api/ps4/rp/live/status": { "summary": "Who reads the live feed, and the stream it carries" },
   "GET /api/ps4/rp/pair/attempts": { "summary": "The last Remote Play pairing tries since the engine started (never a PIN or a key)" },
   "GET /api/ps4/rp/readiness": { "summary": "The signed-in PSN account id Remote Play pairing needs (through the helper)" },
+  "GET /api/ps4/rp/replay": {
+   "summary": "Instant replay: the last seconds of the running Remote Play session, for the app to save as a clip; 404 no_replay when off or nothing is held yet",
+   "responses": { "200": { "description": "\"PSRP1\" then [kind u8][t_us u64 BE][len u32 BE](key u8 for kind 1)[bytes] records: 0 video header, 3 audio header, 1 H.264 access unit, 4 Opus packet.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
   "GET /api/ps4/rp/session": { "summary": "The running Remote Play session: its id, stage, passcode request, keyboard and the last second of the stream" },
   "GET /api/ps4/rp/status": { "summary": "Whether Remote Play is paired with a PS4, and how its session stands" },
   "GET /api/ps4/rp/ws": { "summary": "WebSocket to the running Remote Play session: picture, sound and controller input" },

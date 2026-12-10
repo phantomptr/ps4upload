@@ -2768,6 +2768,13 @@ const hu: Translations = {
   rp_motion_pick_hint: "Csatlakoztasd a DualShock 4-et USB-n vagy Bluetooth-on, majd válaszd ki egyszer. A böngésző megjegyzi.",
   rp_motion_reading: "A kontroller mozgásának olvasása folyamatban.",
   rp_motion_failed: "A kontrollert nem sikerült megnyitni. Válaszd ki újra, vagy zárd be a többi alkalmazást, amely használja.",
+  rp_replay: "Azonnali visszajátszás",
+  rp_replay_off: "Ki",
+  rp_replay_seconds: "Az utolsó {n} másodperc megtartása",
+  rp_replay_save: "Visszajátszás mentése",
+  rp_replay_save_title: "Visszajátszás mentése",
+  rp_replay_saved: "Visszajátszás mentve.",
+  rp_replay_failed: "A visszajátszást nem sikerült menteni: {error}",
 };
 
 export default hu;

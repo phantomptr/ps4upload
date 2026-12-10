@@ -185,6 +185,11 @@ export class RpStream {
     if (this.inputTimer !== null) this.useMotion(p.motion);
   }
 
+  /** Instant replay on with this window (seconds) or off (0), for the running session. */
+  setReplay(seconds: number): void {
+    this.send(JSON.stringify({ replay_s: seconds }));
+  }
+
   /** The controller's motion sensors while motion is on: a controller this browser may read
    *  (WebHID), and a phone's own sensors. */
   private useMotion(on: boolean): void {

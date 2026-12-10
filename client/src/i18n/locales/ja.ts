@@ -2768,6 +2768,13 @@ const ja: Translations = {
   rp_motion_pick_hint: "DualShock 4 を USB か Bluetooth で接続し、一度選んでください。ブラウザーが覚えます。",
   rp_motion_reading: "コントローラーの動きを読み取っています。",
   rp_motion_failed: "コントローラーを開けませんでした。もう一度選ぶか、使用中の他のアプリを閉じてください。",
+  rp_replay: "インスタントリプレイ",
+  rp_replay_off: "オフ",
+  rp_replay_seconds: "直近 {n} 秒を保持",
+  rp_replay_save: "リプレイを保存",
+  rp_replay_save_title: "リプレイを保存",
+  rp_replay_saved: "リプレイを保存しました。",
+  rp_replay_failed: "リプレイを保存できませんでした: {error}",
 };
 
 export default ja;

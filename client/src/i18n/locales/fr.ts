@@ -2768,6 +2768,13 @@ const fr: Translations = {
   rp_motion_pick_hint: "Branche la DualShock 4 en USB ou Bluetooth, puis choisis-la une fois. Le navigateur s'en souvient.",
   rp_motion_reading: "Lecture du mouvement de la manette.",
   rp_motion_failed: "Impossible d'ouvrir la manette. Choisis-la à nouveau ou ferme les autres applis qui l'utilisent.",
+  rp_replay: "Replay instantané",
+  rp_replay_off: "Désactivé",
+  rp_replay_seconds: "Garder les {n} dernières secondes",
+  rp_replay_save: "Enregistrer le replay",
+  rp_replay_save_title: "Enregistrer le replay",
+  rp_replay_saved: "Replay enregistré.",
+  rp_replay_failed: "Impossible d'enregistrer le replay : {error}",
 };
 
 export default fr;

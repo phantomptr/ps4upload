@@ -2768,6 +2768,13 @@ const pl: Translations = {
   rp_motion_pick_hint: "Podłącz DualShock 4 przez USB lub Bluetooth, a potem wybierz go raz. Przeglądarka go zapamięta.",
   rp_motion_reading: "Odczytywanie ruchu kontrolera.",
   rp_motion_failed: "Nie udało się otworzyć kontrolera. Wybierz go ponownie lub zamknij inne aplikacje, które go używają.",
+  rp_replay: "Natychmiastowa powtórka",
+  rp_replay_off: "Wył.",
+  rp_replay_seconds: "Zachowuj ostatnie {n} sekund",
+  rp_replay_save: "Zapisz powtórkę",
+  rp_replay_save_title: "Zapisz powtórkę",
+  rp_replay_saved: "Powtórka zapisana.",
+  rp_replay_failed: "Nie udało się zapisać powtórki: {error}",
 };
 
 export default pl;

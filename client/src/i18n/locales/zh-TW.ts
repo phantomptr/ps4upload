@@ -2768,6 +2768,13 @@ const zhTW: Translations = {
   rp_motion_pick_hint: "用 USB 或藍牙連接 DualShock 4，然後選擇一次。瀏覽器會記住它。",
   rp_motion_reading: "正在讀取手把的動作。",
   rp_motion_failed: "無法開啟手把。請重新選擇，或關閉正在使用它的其他應用程式。",
+  rp_replay: "即時回放",
+  rp_replay_off: "關閉",
+  rp_replay_seconds: "保留最近 {n} 秒",
+  rp_replay_save: "儲存回放",
+  rp_replay_save_title: "儲存重播",
+  rp_replay_saved: "重播已儲存。",
+  rp_replay_failed: "無法儲存重播：{error}",
 };
 
 export default zhTW;

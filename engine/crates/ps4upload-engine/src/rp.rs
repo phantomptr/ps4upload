@@ -184,6 +184,7 @@ impl Session {
             "audio_frames": audio_frames,
             "stats": sh.stats(),
             "keep_alive_s": self.keep_alive.map(|k| k.as_secs()),
+            "replay_s": sh.replay_s(),
         });
         if let Some(e) = sh.error() {
             v["error"] = json!(e);
@@ -752,6 +753,8 @@ pub struct StartBody {
     /// A session already running with this PS4 is answered as started instead of `busy`.
     #[serde(default)]
     join: bool,
+    /// Instant replay: keep the last this-many seconds (15, 30 or 60; 0 or none: off).
+    replay_s: Option<u64>,
 }
 
 /// What a start answers with for `s`.
@@ -770,7 +773,7 @@ fn started_json(s: &Session, started: bool) -> Value {
 }
 
 /// `POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,
-/// wait_s?, join?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
+/// wait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
 /// One session per PS4: another start while one runs is 409 `busy` (with `join`, that session).
 pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Response {
     let addr = tri!(need(b.addr));
@@ -823,6 +826,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     let shared = Arc::new(Shared::new());
     shared.enable_keyboard(b.keyboard);
     shared.enable_mic(b.mic);
+    shared.set_replay(b.replay_s);
     let session = Arc::new(Session::new(
         st.rp.next_id(),
         &addr,
@@ -1001,6 +1005,39 @@ pub async fn session(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Re
     };
     v["last_session"] = st.rp.last_session().unwrap_or(Value::Null);
     Json(v).into_response()
+}
+
+/// `GET /api/ps4/rp/replay[?addr=]` → the instant replay's frames (rp_replay.rs), for the page
+/// to save as a clip. 404 when no session runs, replay is off, or nothing is held yet.
+pub async fn replay(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
+    let s = match q.addr.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+        Some(a) => st.rp.get(a),
+        None => st.rp.running(),
+    };
+    let parts = s
+        .filter(|s| s.shared.phase() != Phase::Idle)
+        .and_then(|s| s.shared.replay_parts());
+    let snap = match parts {
+        // Up to 256 MiB of copying: not on a reactor thread.
+        Some((vh, ah, frames)) => tokio::task::spawn_blocking(move || {
+            crate::rp_replay::encode(&vh, ah.as_deref(), &frames)
+        })
+        .await
+        .ok(),
+        None => None,
+    };
+    match snap {
+        Some(b) => (
+            [(axum::http::header::CONTENT_TYPE, "application/octet-stream")],
+            axum::body::Bytes::from(b),
+        )
+            .into_response(),
+        None => api_err(
+            StatusCode::NOT_FOUND,
+            "no_replay",
+            "No replay yet: turn on Instant replay while a stream plays, and wait a few seconds.",
+        ),
+    }
 }
 
 /// `GET /api/ps4/rp/controller[?addr=]` → what the PS4 is sent: the pages' controller, the

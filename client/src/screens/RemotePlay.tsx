@@ -32,6 +32,8 @@ import { DEFAULT_PICTURE, loadPicture, pictureFilter, pictureFit, savePicture as
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
+import { RpReplayControls } from "../components/RpReplayControls";
+import { loadReplayWindow } from "../lib/rpReplay";
 import { GoLivePanel } from "./GoLive";
 import { ControllerSetup, KeyboardBox, PairAttempts, PasscodeBox, StatusFailed } from "./RemotePlayParts";
 
@@ -257,7 +259,7 @@ function RemotePlayView({ addr }: { addr: string }) {
     return run("start", async () => {
       const q = QUALITIES.find((x) => x.id === quality)?.q ?? QUALITIES[0].q;
       logAction(`remote play: start ${q.height}p${q.fps}`);
-      await rpStart(addr, q, { mic: micWanted && canUseMic() });
+      await rpStart(addr, q, { mic: micWanted && canUseMic(), replayS: loadReplayWindow() });
       setPlaying(true);
       await load();
     });
@@ -653,6 +655,7 @@ function StreamView({
         <Camera className="h-4 w-4" aria-hidden />
         {tr("rp_save_picture")}
       </Button>
+      <RpReplayControls addr={addr} setReplay={(s) => stream.current?.setReplay(s)} onNote={setNote} />
       {RpStream.canPictureInPicture() && (
         <Button onClick={pip} disabled={!picture}>
           <PictureInPicture2 className="h-4 w-4" aria-hidden />

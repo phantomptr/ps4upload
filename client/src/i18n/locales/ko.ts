@@ -2768,6 +2768,13 @@ const ko: Translations = {
   rp_motion_pick_hint: "DualShock 4를 USB나 Bluetooth로 연결한 뒤 한 번 선택하세요. 브라우저가 기억합니다.",
   rp_motion_reading: "컨트롤러의 움직임을 읽는 중입니다.",
   rp_motion_failed: "컨트롤러를 열 수 없습니다. 다시 선택하거나 이를 사용하는 다른 앱을 닫으세요.",
+  rp_replay: "즉시 리플레이",
+  rp_replay_off: "끔",
+  rp_replay_seconds: "마지막 {n}초 보관",
+  rp_replay_save: "리플레이 저장",
+  rp_replay_save_title: "리플레이 저장",
+  rp_replay_saved: "리플레이를 저장했습니다.",
+  rp_replay_failed: "리플레이를 저장할 수 없습니다: {error}",
 };
 
 export default ko;

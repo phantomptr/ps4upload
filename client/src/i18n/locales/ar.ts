@@ -2768,6 +2768,13 @@ const ar: Translations = {
   rp_motion_pick_hint: "صِل DualShock 4 عبر USB أو Bluetooth، ثم اختره مرة واحدة. يتذكره المتصفح.",
   rp_motion_reading: "تتم قراءة حركة وحدة التحكم.",
   rp_motion_failed: "تعذّر فتح وحدة التحكم. اخترها مرة أخرى، أو أغلق التطبيقات الأخرى التي تستخدمها.",
+  rp_replay: "إعادة فورية",
+  rp_replay_off: "إيقاف",
+  rp_replay_seconds: "احتفظ بآخر {n} ثانية",
+  rp_replay_save: "حفظ الإعادة",
+  rp_replay_save_title: "حفظ الإعادة",
+  rp_replay_saved: "تم حفظ الإعادة.",
+  rp_replay_failed: "تعذّر حفظ الإعادة: {error}",
 };
 
 export default ar;

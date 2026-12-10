@@ -2768,6 +2768,13 @@ const ru: Translations = {
   rp_motion_pick_hint: "Подключите DualShock 4 по USB или Bluetooth и выберите его один раз. Браузер его запомнит.",
   rp_motion_reading: "Движение контроллера считывается.",
   rp_motion_failed: "Не удалось открыть контроллер. Выберите его снова или закройте другие приложения, которые его используют.",
+  rp_replay: "Мгновенный повтор",
+  rp_replay_off: "Выкл.",
+  rp_replay_seconds: "Хранить последние {n} секунд",
+  rp_replay_save: "Сохранить повтор",
+  rp_replay_save_title: "Сохранить повтор",
+  rp_replay_saved: "Повтор сохранён.",
+  rp_replay_failed: "Не удалось сохранить повтор: {error}",
 };
 
 export default ru;

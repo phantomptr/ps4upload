@@ -2768,6 +2768,13 @@ const vi: Translations = {
   rp_motion_pick_hint: "Kết nối DualShock 4 qua USB hoặc Bluetooth, rồi chọn nó một lần. Trình duyệt sẽ nhớ.",
   rp_motion_reading: "Đang đọc chuyển động của tay cầm.",
   rp_motion_failed: "Không mở được tay cầm. Hãy chọn lại, hoặc đóng các ứng dụng khác đang dùng nó.",
+  rp_replay: "Phát lại tức thì",
+  rp_replay_off: "Tắt",
+  rp_replay_seconds: "Giữ {n} giây gần nhất",
+  rp_replay_save: "Lưu đoạn phát lại",
+  rp_replay_save_title: "Lưu đoạn phát lại",
+  rp_replay_saved: "Đã lưu đoạn phát lại.",
+  rp_replay_failed: "Không lưu được đoạn phát lại: {error}",
 };
 
 export default vi;

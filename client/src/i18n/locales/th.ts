@@ -2768,6 +2768,13 @@ const th: Translations = {
   rp_motion_pick_hint: "เชื่อมต่อ DualShock 4 ทาง USB หรือ Bluetooth แล้วเลือกหนึ่งครั้ง เบราว์เซอร์จะจำไว้",
   rp_motion_reading: "กำลังอ่านการเคลื่อนไหวของคอนโทรลเลอร์",
   rp_motion_failed: "เปิดคอนโทรลเลอร์ไม่ได้ เลือกอีกครั้ง หรือปิดแอปอื่นที่ใช้งานอยู่",
+  rp_replay: "รีเพลย์ทันที",
+  rp_replay_off: "ปิด",
+  rp_replay_seconds: "เก็บ {n} วินาทีล่าสุด",
+  rp_replay_save: "บันทึกรีเพลย์",
+  rp_replay_save_title: "บันทึกรีเพลย์",
+  rp_replay_saved: "บันทึกรีเพลย์แล้ว",
+  rp_replay_failed: "บันทึกรีเพลย์ไม่ได้: {error}",
 };
 
 export default th;

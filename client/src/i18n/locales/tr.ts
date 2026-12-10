@@ -2768,6 +2768,13 @@ const tr: Translations = {
   rp_motion_pick_hint: "DualShock 4'ü USB veya Bluetooth ile bağla, sonra bir kez seç. Tarayıcı onu hatırlar.",
   rp_motion_reading: "Kumandanın hareketi okunuyor.",
   rp_motion_failed: "Kumanda açılamadı. Yeniden seç ya da onu kullanan diğer uygulamaları kapat.",
+  rp_replay: "Anlık tekrar",
+  rp_replay_off: "Kapalı",
+  rp_replay_seconds: "Son {n} saniyeyi tut",
+  rp_replay_save: "Tekrarı kaydet",
+  rp_replay_save_title: "Tekrarı kaydet",
+  rp_replay_saved: "Tekrar kaydedildi.",
+  rp_replay_failed: "Tekrar kaydedilemedi: {error}",
 };
 
 export default tr;

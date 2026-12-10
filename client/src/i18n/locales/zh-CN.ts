@@ -2768,6 +2768,13 @@ const zhCN: Translations = {
   rp_motion_pick_hint: "用 USB 或蓝牙连接 DualShock 4，然后选择一次。浏览器会记住它。",
   rp_motion_reading: "正在读取手柄的动作。",
   rp_motion_failed: "无法打开手柄。请重新选择，或关闭正在使用它的其他应用。",
+  rp_replay: "即时回放",
+  rp_replay_off: "关闭",
+  rp_replay_seconds: "保留最近 {n} 秒",
+  rp_replay_save: "保存回放",
+  rp_replay_save_title: "保存回放",
+  rp_replay_saved: "回放已保存。",
+  rp_replay_failed: "无法保存回放：{error}",
 };
 
 export default zhCN;

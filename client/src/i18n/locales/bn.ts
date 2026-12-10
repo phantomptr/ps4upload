@@ -2768,6 +2768,13 @@ const bn: Translations = {
   rp_motion_pick_hint: "USB বা Bluetooth দিয়ে DualShock 4 সংযুক্ত করুন, তারপর একবার বেছে নিন। ব্রাউজার এটি মনে রাখে।",
   rp_motion_reading: "কন্ট্রোলারের মোশন পড়া হচ্ছে।",
   rp_motion_failed: "কন্ট্রোলারটি খোলা যায়নি। আবার বেছে নিন, অথবা এটি ব্যবহার করে এমন অন্য অ্যাপ বন্ধ করুন।",
+  rp_replay: "ইনস্ট্যান্ট রিপ্লে",
+  rp_replay_off: "বন্ধ",
+  rp_replay_seconds: "শেষ {n} সেকেন্ড রাখুন",
+  rp_replay_save: "রিপ্লে সংরক্ষণ",
+  rp_replay_save_title: "রিপ্লে সংরক্ষণ করুন",
+  rp_replay_saved: "রিপ্লে সংরক্ষিত হয়েছে।",
+  rp_replay_failed: "রিপ্লে সংরক্ষণ করা যায়নি: {error}",
 };
 
 export default bn;

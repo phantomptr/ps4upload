@@ -2768,6 +2768,13 @@ const es: Translations = {
   rp_motion_pick_hint: "Conecta el DualShock 4 por USB o Bluetooth y elígelo una vez. El navegador lo recuerda.",
   rp_motion_reading: "Leyendo el movimiento del mando.",
   rp_motion_failed: "No se pudo abrir el mando. Elígelo de nuevo o cierra otras apps que lo usen.",
+  rp_replay: "Repetición instantánea",
+  rp_replay_off: "Desactivada",
+  rp_replay_seconds: "Guardar los últimos {n} segundos",
+  rp_replay_save: "Guardar repetición",
+  rp_replay_save_title: "Guardar la repetición",
+  rp_replay_saved: "Repetición guardada.",
+  rp_replay_failed: "No se pudo guardar la repetición: {error}",
 };
 
 export default es;
