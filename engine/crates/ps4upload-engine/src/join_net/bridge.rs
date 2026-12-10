@@ -104,6 +104,15 @@ const DISCONNECTED_WAIT: Duration = Duration::from_secs(10);
 pub(crate) const TRICKLE_MAX: usize = 10;
 /// Candidates from the host held until its answer, at most.
 const EARLY_MAX: usize = 32;
+/// Candidates from the host taken in one try, at most (a host has a handful per network it is on).
+const REMOTE_MAX: usize = 64;
+/// The host's knock answers one try takes, at most: an honest one is three (challenge, wait, then
+/// ok or no). Each may move the try's deadline and each is passed to the app, so a hub that keeps
+/// sending them would otherwise hold the bridge, and fill the app's queue, for as long as it likes.
+const KNOCK_ANSWERS_MAX: u32 = 8;
+/// A knock answer passed to the app is at most this long (an `ok` with its token and the ways
+/// to reach the host is a few hundred bytes).
+const KNOCK_ANSWER_MAX: usize = 4096;
 /// A STUN server's name lookup, and one request's send, wait this long at most.
 const STUN_WAIT: Duration = Duration::from_secs(2);
 /// A STUN request is sent again after each of these while unanswered.
@@ -939,6 +948,8 @@ impl Bridge {
         let mut own_early: Vec<serde_json::Value> = Vec::new();
         let mut early_remote: Vec<Candidate> = Vec::new();
         let mut trickled: HashSet<SocketAddr> = HashSet::new();
+        let mut knock_answers = 0u32;
+        let mut remote_taken = 0usize;
         loop {
             let next = self.drive(Instant::now());
             self.send_datagrams().await;
@@ -977,6 +988,10 @@ impl Bridge {
                             }
                             "signal" if knocking && v.get("from").and_then(|x| x.as_str()) == Some("host") => {
                                 let d = v.get("data").cloned().unwrap_or_default();
+                                knock_answers += 1;
+                                if knock_answers > KNOCK_ANSWERS_MAX || t.len() > KNOCK_ANSWER_MAX {
+                                    return Err(Fail::Why("hub"));
+                                }
                                 match d.get("knock").and_then(|k| k.as_str()).unwrap_or("") {
                                     "challenge" => {
                                         let mut c = d.clone();
@@ -1048,6 +1063,10 @@ impl Bridge {
                                         }
                                     }
                                     "candidate" => {
+                                        remote_taken += 1;
+                                        if remote_taken > REMOTE_MAX {
+                                            continue;
+                                        }
                                         if let Some(c) = remote_candidate(&field("candidate")) {
                                             if answered {
                                                 self.theirs.note(&c, false);
@@ -2165,6 +2184,69 @@ mod tests {
         drop(silent);
         drop(room);
         hub.shutdown();
+    }
+
+    /// The hub is trusted for signalling only. One that keeps answering a knock ("wait", again
+    /// and again, each moving the try's end and each passed to the app) is left after a few: the
+    /// bridge's place is given back and the app's queue stays small.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_hub_that_keeps_answering_a_knock_is_left() {
+        let _turn = TURN.lock().await;
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (s, _) = l.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(s).await.unwrap();
+            let say = |v: serde_json::Value| TMsg::Text(v.to_string().into());
+            while let Some(Ok(m)) = ws.next().await {
+                let TMsg::Text(t) = m else { continue };
+                let v: serde_json::Value = serde_json::from_str(t.as_str()).unwrap();
+                if v["t"] == "join" {
+                    let _ = ws
+                        .send(say(serde_json::json!({"t": "joined", "gid": "g1"})))
+                        .await;
+                } else if v["t"] == "signal" {
+                    for _ in 0..200 {
+                        let wait = serde_json::json!({"t": "signal", "from": "host",
+                            "data": {"knock": "wait"}});
+                        if ws.send(say(wait)).await.is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+        });
+        *TEST_CONF.lock().unwrap() = Some(Conf {
+            hub_url: format!("ws://{addr}/ws"),
+            stun: Vec::new(),
+            upnp: false,
+        });
+        let url = serve().await;
+        let mut a = app(
+            &url,
+            serde_json::json!({"bridge": {"v": 2, "lobby": ROOM,
+                "knock": {"via": "rooms", "name": "Sam"}}}),
+        )
+        .await;
+        assert_eq!(app_text(&mut a).await["bridge"], "connecting");
+        let mut waits = 0u32;
+        let last = loop {
+            let v = app_text(&mut a).await;
+            if v["knock"] == "wait" {
+                waits += 1;
+                continue;
+            }
+            break v;
+        };
+        assert_eq!(
+            (&last["bridge"], &last["why"]),
+            (&"failed".into(), &"hub".into()),
+            "{last}"
+        );
+        assert_eq!(waits, KNOCK_ANSWERS_MAX, "a few are passed on, no more");
+        assert!(app_next(&mut a).await.is_none(), "and the socket closes");
+        until("the bridge's place is free", || count() == 0).await;
+        *TEST_CONF.lock().unwrap() = None;
     }
 
     #[test]
