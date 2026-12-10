@@ -754,6 +754,20 @@ static device_t *new_dev(const uint8_t key[32], uint8_t evicted[32], int *did_ev
     return &M.dev[pick];
 }
 
+/* Full, and every device that could make room was here in the last day: one that lets itself in
+ * must not push out one that may be in the middle of something (evicting ends its sessions). A
+ * clock set back counts as recent. */
+static int full_of_recent(void) {
+    uint64_t t = now_ms();
+    int i;
+    for (i = 0; i < MESH_MAX_DEVICES; i++) {
+        const device_t *d = &M.dev[i];
+        if (!d->used) return 0;
+        if (!d->blocked && t > d->last && t - d->last > 24ull * 3600 * 1000) return 0;
+    }
+    return 1;
+}
+
 static void add_event(const char *kind, const uint8_t by[32], const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void add_event(const char *kind, const uint8_t by[32], const char *fmt, ...) {
     mevent_t *e = &M.ev[M.ev_seq % MESH_EVENTS_MAX];
@@ -930,7 +944,7 @@ int mesh_admit(const uint8_t key[32], const char *name, uint32_t ip) {
             a->ip = ip;
         }
     } else
-        verdict = 1;
+        verdict = !d && full_of_recent() ? 0 : 1;
     /* Listed now; "joined" is told once the device says who it is (hello). A list full of blocked
      * devices has no room: the pairing rules decide. */
     if (verdict == 1 && !d) {

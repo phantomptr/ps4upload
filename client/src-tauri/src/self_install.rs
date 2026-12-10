@@ -73,18 +73,35 @@ pub enum PackageManager {
     Dnf,
 }
 
-/// The arguments handed to `pkexec`: the package manager and its install of `package`. No
-/// shell sits between them, so the path needs no quoting.
-pub fn pkexec_args(manager: PackageManager, package: &Path) -> Vec<OsString> {
+/// What root runs (`sh -c`, with the package, its SHA-256 and the package manager as `$1` to `$3`):
+/// it copies the package to a folder only root can write, checks that copy, and installs it. The
+/// download itself sits where any program of the user's could swap it while the password prompt
+/// is open. The arguments never become part of the script, so the path needs no quoting.
+const ROOT_INSTALL: &str = r#"set -e
+d=$(mktemp -d /var/tmp/ps4upload-update.XXXXXX)
+trap 'rm -rf "$d"' EXIT
+f="$d/${1##*/}"
+cp -- "$1" "$f"
+echo "$2  $f" | sha256sum -c --status - || { echo "the package changed since it was checked" >&2; exit 1; }
+chmod 755 "$d"
+"$3" install -y "$f"
+"#;
+
+/// The arguments handed to `pkexec` (`ROOT_INSTALL`).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn pkexec_args(manager: PackageManager, package: &Path, sha256: &str) -> Vec<OsString> {
     let tool = match manager {
         PackageManager::Apt => "apt",
         PackageManager::Dnf => "dnf",
     };
     vec![
-        tool.into(),
-        "install".into(),
-        "-y".into(),
+        "/bin/sh".into(),
+        "-c".into(),
+        ROOT_INSTALL.into(),
+        "ps4upload-update".into(),
         package.as_os_str().to_os_string(),
+        sha256.into(),
+        tool.into(),
     ]
 }
 
@@ -223,9 +240,9 @@ fn sh_marker_prelude(log: &Path) -> String {
     let dir = log.parent().unwrap_or_else(|| Path::new(""));
     format!(
         r#"marker={}
-echo "$$ $(date +%s)" > "$marker" 2>/dev/null
 trap 'rm -f "$marker"' EXIT
-trap 'exit 1' HUP INT TERM"#,
+trap 'exit 1' HUP INT TERM
+echo "$$ $(date +%s)" > "$marker" 2>/dev/null"#,
         sh_quote(&crate::update_files::marker_path(dir).to_string_lossy())
     )
 }
@@ -1402,11 +1419,12 @@ pub fn pkexec_outcome(code: Option<i32>, stderr: &str) -> Result<(), String> {
     }
 }
 
-/// Run `pkexec <manager> install -y <package>` and wait for it; the desktop shows its password
+/// Install `package` as root through `pkexec` and wait for it; the desktop shows its password
 /// prompt. The app stays open throughout, so a refusal changes nothing.
 async fn run_pkexec(manager: PackageManager, package: &Path) -> Result<(), String> {
+    let sha256 = crate::updates::verified_sha256(package)?;
     let out = tokio::process::Command::new("pkexec")
-        .args(pkexec_args(manager, package))
+        .args(pkexec_args(manager, package, &sha256))
         .stdin(std::process::Stdio::null())
         .output()
         .await
@@ -2291,23 +2309,52 @@ mod tests {
     fn pkexec_gets_the_path_as_one_argument_and_the_tool_install_command_for_names() {
         // The same tools updates::install_command_for shows (sudo apt / sudo dnf install).
         let odd = Path::new("/home/o'neil/Down loads/PS4Upload $(x).deb");
+        let args = pkexec_args(PackageManager::Apt, odd, "ab12");
+        assert_eq!(args[0], "/bin/sh");
+        assert_eq!(args[2], ROOT_INSTALL);
         assert_eq!(
-            pkexec_args(PackageManager::Apt, odd),
-            [
-                "apt",
-                "install",
-                "-y",
-                "/home/o'neil/Down loads/PS4Upload $(x).deb"
-            ]
-            .map(OsString::from)
-            .to_vec()
+            args[4..],
+            [odd.as_os_str(), "ab12".as_ref(), "apt".as_ref()].map(|a| a.to_os_string())
         );
-        assert_eq!(
-            pkexec_args(PackageManager::Dnf, Path::new("/d/x.rpm")),
-            ["dnf", "install", "-y", "/d/x.rpm"]
-                .map(OsString::from)
-                .to_vec()
-        );
+        let args = pkexec_args(PackageManager::Dnf, Path::new("/d/x.rpm"), "ab12");
+        assert_eq!(args[6], "dnf");
+    }
+
+    /// The script root runs, with a stand-in for the package manager: it installs its own checked
+    /// copy, and nothing when the file is not the one that was checked.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_root_install_takes_only_the_checked_package() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("ps4u-root-install-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let package = dir.join("it's $(a) package.deb");
+        std::fs::write(&package, b"good").unwrap();
+        let sha = crate::update_fetch::sha256_file(&package).unwrap();
+        let tool = dir.join("tool");
+        let out = dir.join("installed");
+        std::fs::write(
+            &tool,
+            format!("#!/bin/sh\ncat \"$3\" > '{}'\n", out.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let run = || {
+            let mut args = pkexec_args(PackageManager::Apt, &package, &sha);
+            args[6] = tool.clone().into();
+            std::process::Command::new(&args[0])
+                .args(&args[1..])
+                .output()
+                .unwrap()
+        };
+        assert!(run().status.success());
+        assert_eq!(std::fs::read(&out).unwrap(), b"good");
+        std::fs::remove_file(&out).unwrap();
+        std::fs::write(&package, b"swapped").unwrap();
+        assert!(!run().status.success());
+        assert!(!out.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -202,6 +202,8 @@ static void test_full_list(void) {
         CHECK(admit(i, "x", HOME) == 1);
     }
     CHECK(g_nforgot == 0);
+    CHECK(admit(100, "new", HOME) == 0 && g_nforgot == 0); /* all here today: nobody is pushed out */
+    g_now += 25ull * 3600 * 1000;
     CHECK(admit(100, "new", HOME) == 1); /* the one unseen longest makes room */
     CHECK(g_nforgot == 1 && g_forgot[0][0] == 1);
     for (i = 1; i <= MESH_MAX_DEVICES + 1; i++) device(1, "block", i);
