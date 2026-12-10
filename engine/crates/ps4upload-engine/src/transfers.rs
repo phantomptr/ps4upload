@@ -45,6 +45,10 @@ const TICK: Duration = Duration::from_millis(500);
 pub const STALL_AFTER: Duration = Duration::from_secs(60);
 /// The settings file in the data folder.
 pub const SETTINGS_FILE: &str = "transfer-settings.json";
+/// Transfers that ended are kept up to this many, the oldest going first: an engine that runs
+/// for months (a server, the Docker image) otherwise kept every upload it ever made, and went
+/// through all of them for each look at the list.
+pub const MAX_ENDED: usize = 500;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -374,8 +378,24 @@ impl Transfers {
             copy,
         });
         ps4upload_core::clog!(Info, "transfer", "{id} queued");
+        self.forget_old();
         self.pump(&addr);
         Ok(id)
+    }
+
+    /// Drops the oldest ended transfers past [`MAX_ENDED`]. One that waits, runs or is paused
+    /// always stays.
+    fn forget_old(&self) {
+        let mut items = self.items();
+        let ended = items.iter().filter(|i| i.view.state.ended()).count();
+        let mut over = ended.saturating_sub(MAX_ENDED);
+        if over > 0 {
+            items.retain(|i| {
+                let go = over > 0 && i.view.state.ended();
+                over -= usize::from(go);
+                !go
+            });
+        }
     }
 
     /// Stops a queued, paused or running transfer (a finished one is left as it is).
@@ -464,6 +484,8 @@ impl Transfers {
         };
         if why == PausedBy::User {
             self.settle_send_now(&addr);
+            // What that put back in line starts when nothing runs there.
+            self.pump(&addr);
         }
         Change::Ok
     }
@@ -840,6 +862,61 @@ mod tests {
         assert_eq!(s(Some(f64::NAN)).cap_bps(), None);
         assert_eq!(s(Some(1.0)).cap_bps(), Some(1 << 20));
         assert_eq!(s(Some(2.5)).cap_bps(), Some(5 << 19));
+    }
+
+    #[test]
+    fn only_the_newest_ended_transfers_are_kept() {
+        let t = Transfers::default();
+        let dir = std::env::temp_dir().join(format!("ps4u-tkeep-{}", std::process::id()));
+        let client = Arc::new(Client::open(&dir).unwrap());
+        let item = |n: usize, state| Item {
+            view: View {
+                id: format!("t{n}"),
+                addr: "10.0.0.2".into(),
+                src: String::new(),
+                dest: String::new(),
+                state,
+                bytes_done: 0,
+                bytes_total: 0,
+                files_done: 0,
+                files_total: 0,
+                speed_bps: 0,
+                error: None,
+                reason: None,
+                placed: None,
+                paused_by: None,
+                send_now: false,
+                stalled: false,
+                stalled_s: 0,
+                job_id: String::new(),
+                archive: None,
+                from_addr: None,
+            },
+            client: client.clone(),
+            job_id: [0; 16],
+            cancel: Arc::default(),
+            run: 1,
+            send_now_at: None,
+            pausing: None,
+            opts: OpenOptions::default(),
+            copy: None,
+        };
+        {
+            let mut items = t.items();
+            items.push(item(0, State::Paused));
+            items.push(item(1, State::Failed));
+            for n in 2..MAX_ENDED + 3 {
+                items.push(item(n, State::Done));
+            }
+            items.push(item(9999, State::Queued));
+        }
+        t.forget_old();
+        let ids: Vec<String> = t.list().into_iter().map(|v| v.id).collect();
+        // Two ended too many: the oldest two of them went; what waits stayed.
+        assert_eq!(ids.len(), MAX_ENDED + 2);
+        assert_eq!(&ids[..2], ["t0", "t3"]);
+        assert_eq!(ids.last().unwrap(), "t9999");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

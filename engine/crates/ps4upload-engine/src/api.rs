@@ -485,8 +485,8 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
     }
 }
 
-/// `GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer, and the speed limit
-/// uploads use (null: none).
+/// `GET /api/transfers` → `{transfers, bandwidth_cap_mbps}`: every transfer (of those that ended,
+/// the 500 newest), and the speed limit uploads use (null: none).
 pub async fn transfer_list(State(st): State<AppState>) -> Response {
     Json(json!({
         "transfers": st.transfers.list(),
