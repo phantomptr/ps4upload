@@ -1004,7 +1004,7 @@ jobs:
             else
               win="the Windows files are not signed"
             fi
-            printf '%s, and %s: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows. %s\n\n' \
+            printf '%s, and %s: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows (on a Mac, "Apple could not verify" the .dmg: System Settings > Privacy & Security > Open Anyway). %s\n\n' \
               "$mac" "$win" "\`SHA256SUMS\` lists every file's checksum."
             cat "$RUNNER_TEMP/changes.md"
           } > "$notes"
