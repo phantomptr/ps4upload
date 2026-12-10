@@ -497,6 +497,10 @@ struct Driver {
     path: Arc<Mutex<Option<&'static str>>>,
 }
 
+/// Turns of [`drive`], for the test that it rests while nothing happens.
+#[cfg(test)]
+pub(crate) static TURNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 async fn drive(mut d: Driver) {
     let (pkt_tx, mut pkt_rx) = mpsc::channel::<(SocketAddr, SocketAddr, Vec<u8>)>(1024);
     let mut readers = Vec::new();
@@ -526,6 +530,8 @@ async fn drive(mut d: Driver) {
     let mut pending: std::collections::VecDeque<(bool, Vec<u8>)> = Default::default();
     let mut out_open = true;
     'run: loop {
+        #[cfg(test)]
+        TURNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if let Some(mut ch) = d.rtc.channel(d.cid) {
             while let Some((b, data)) = pending.front() {
                 if ch.write(*b, data).unwrap_or(false) {
@@ -604,13 +610,13 @@ async fn drive(mut d: Driver) {
                 Some(t) => pending.push_back((false, t.into_bytes())),
                 None => out_open = false,
             },
-            c = d.cand_rx.recv() => {
-                if let Some(c) = c {
-                    if let Ok(c) = Candidate::from_sdp_string(c.trim().trim_start_matches("a=")) {
-                        // Both families (IPv6 reaches a sender behind a shared IPv4, CGNAT).
-                        if !c.addr().ip().is_unspecified() {
-                            d.rtc.add_remote_candidate(c);
-                        }
+            // Only while the hub is there: it goes once the channel is open, and waiting on it
+            // then would answer at once, every time.
+            Some(c) = d.cand_rx.recv() => {
+                if let Ok(c) = Candidate::from_sdp_string(c.trim().trim_start_matches("a=")) {
+                    // Both families (IPv6 reaches a sender behind a shared IPv4, CGNAT).
+                    if !c.addr().ip().is_unspecified() {
+                        d.rtc.add_remote_candidate(c);
                     }
                 }
             }

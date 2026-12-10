@@ -638,6 +638,13 @@ async fn two_engines_share_screenshots_and_a_note_over_webrtc() {
     assert_eq!(view["state"], "offered", "{view}");
     assert_eq!(view["from"], "Sam");
     assert_eq!(view["items"].as_array().unwrap().len(), 2);
+    // While the person looks at the offer, the connection rests (it went round and round, a
+    // whole processor core, from the moment it was open).
+    let turns = || client::TURNS.load(Ordering::Relaxed);
+    let before = turns();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let went = turns() - before;
+    assert!(went < 700, "{went} turns in half a second");
     let dest = tmp("rtc-dest");
     let (s, _) = body(
         receive_accept(
