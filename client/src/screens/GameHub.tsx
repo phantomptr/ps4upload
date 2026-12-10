@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Copy, Info, PackageCheck, PackagePlus, PencilLine, Images } from "lucide-react";
+import { ArrowLeft, Copy, Info, PackageCheck, PackagePlus, PencilLine, Images, Share2 } from "lucide-react";
 import { getCollectionTitle, type CollectionCopy, type CollectionTitle } from "../api/collection";
 import { Button, ErrorCard, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
@@ -26,6 +26,7 @@ import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { SharePanel } from "./Share/SharePanel";
 
 const linkClass = "font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline";
 
@@ -116,6 +117,7 @@ function Hub({
   const [details, setDetails] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ paths: string[]; held: number } | null>(null);
   const [extras, setExtras] = useState(false);
+  const [sharing, setSharing] = useState(false);
   // Other saved PS4s this game's packages also go to (the selected one always does).
   const consoles = useConsolesStore((s) => s.consoles);
   const others = consoles.filter((c) => c.addr !== addr);
@@ -160,6 +162,12 @@ function Hub({
               <Images className="h-3.5 w-3.5" aria-hidden />
               {tr("nav_captures")}
             </Link>
+            {addr && (
+              <button type="button" className="chip min-h-8 gap-1.5 px-3 text-xs" onClick={() => setSharing(true)} data-testid="game-share">
+                <Share2 className="h-3.5 w-3.5" aria-hidden />
+                {tr("share_with_friend")}
+              </button>
+            )}
             {badge && <Badge tone={badge.tone}>{tr(badge.key, badge.params)}</Badge>}
           </div>
           <p className="mt-3 text-sm text-[var(--color-muted)]">
@@ -340,6 +348,9 @@ function Hub({
         </Card>
       )}
 
+      {sharing && addr && (
+        <SharePanel target={{ titleId: t.titleId, title: t.name, addr, start: null }} onClose={() => setSharing(false)} />
+      )}
       {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
       {renaming && (
         <RenameDialog

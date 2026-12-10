@@ -27,6 +27,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   { id: "launch", topic: "games" },
   { id: "saves", topic: "games" },
   { id: "cheats", topic: "games" },
+  { id: "share", topic: "games" },
   { id: "payloads", topic: "console" },
   { id: "users", topic: "console" },
   { id: "signin", topic: "console" },

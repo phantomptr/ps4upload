@@ -48,6 +48,7 @@ import {
 import { SavesCopyCard, SavesUsbCard } from "../components/SavesElsewhere";
 import { useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { ShareSave } from "./Share/ShareSave";
 
 /** The last folder backups went to on this computer. */
 const LAST_FOLDER_KEY = "ps4upload.saves.backupFolder";
@@ -542,6 +543,7 @@ function SaveRow({
           <History className="h-4 w-4" aria-hidden />
           {tr("versions_open")}
         </Button>
+        <ShareSave addr={addr} titleId={group.titleId} name={name} disabled={disabled} />
       </div>
 
       {group.saves.length > 0 && (

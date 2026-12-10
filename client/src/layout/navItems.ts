@@ -29,6 +29,7 @@ import {
   Plug,
   Search,
   Server,
+  Share2,
   Settings,
   Sparkles,
   Thermometer,
@@ -71,6 +72,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/saves", key: "nav_saves", icon: HardDriveDownload },
   { to: "/cheats", key: "nav_cheats", icon: Wand2 },
   { to: "/captures", key: "nav_captures", icon: Images },
+  { to: "/share", key: "share_screen_title", icon: Share2 },
 
   { to: "/files", key: "nav_files", icon: FolderTree, section: "nav_section_files" },
   { to: "/volumes", key: "volumes", icon: HardDrive },

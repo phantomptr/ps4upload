@@ -21,6 +21,9 @@ describe("ps4upload:// links", () => {
   it("ignores anything else", () => {
     expect(linkTarget("https://example.com/games")).toBeNull();
     expect(linkTarget("ps4upload://nowhere")).toBeNull();
+    const share = "https://ps4upload.phantomptr.com/share/#room=AbCdEfGhIjKl&fp=AA&hub=h";
+    expect(linkTarget(`ps4upload://receive?link=${encodeURIComponent(share)}`)?.route).toBe(`/share?receive=${encodeURIComponent(share)}`);
+    expect(linkTarget("ps4upload://receive?link=https%3A%2F%2Fevil.example%2F")).toBeNull();
     expect(linkTarget("ps4upload://games/a/b")).toBeNull();
     expect(linkTarget("ps4upload://games/..%2F..")).toBeNull();
     expect(linkTarget("ps4upload://")).toBeNull();

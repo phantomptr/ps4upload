@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { FilePlus, Loader2, RefreshCw, Search, Sparkles } from "lucide-react";
+import { FilePlus, Loader2, RefreshCw, Search, Share2, Sparkles } from "lucide-react";
 import {
   addCheatFile,
   EngineError,
@@ -23,6 +23,7 @@ import { initials } from "../lib/games";
 import { releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
 import { useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { SharePanel } from "./Share/SharePanel";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -348,8 +349,12 @@ function Badge({ tone, children }: { tone: "good" | "muted" | "accent"; children
 function CheatRow({ addr, game }: { addr: string; game: CheatGame }) {
   const tr = useTr();
   const badge = cheatBadge(game);
+  const [sharing, setSharing] = useState(false);
   return (
     <li className="flex flex-col gap-2 py-3">
+      {sharing && (
+        <SharePanel target={{ titleId: game.titleId, title: game.name, addr, start: "cheats" }} onClose={() => setSharing(false)} />
+      )}
       <div className="flex items-center gap-3">
         <TitleIcon addr={addr} titleId={game.titleId} name={game.name} />
         <div className="min-w-0 flex-1">
@@ -375,6 +380,10 @@ function CheatRow({ addr, game }: { addr: string; game: CheatGame }) {
             {game.patch && <Badge tone="accent">{tr("cheats_patch")}</Badge>}
           </div>
         </div>
+        <Button onClick={() => setSharing(true)} aria-label={tr("share_title_of", { name: game.name })} title={tr("share_with_friend")} data-testid="cheats-share">
+          <Share2 className="h-4 w-4" aria-hidden />
+          <span className="max-sm:sr-only">{tr("share_go")}</span>
+        </Button>
       </div>
       <details className="ms-13 text-sm">
         <summary className="cursor-pointer text-[var(--color-muted)]">{tr("cheats_files")}</summary>
