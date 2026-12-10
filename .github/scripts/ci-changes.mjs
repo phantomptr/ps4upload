@@ -86,6 +86,9 @@ export const RULES = [
   // The desktop app links the engine crates (client/src-tauri/Cargo.toml: ps4upload-engine,
   // ps4upload-core), so an engine change can break its build.
   { pattern: "engine/**", lanes: ["engine", "desktop"] },
+  // The apps' Content-Security-Policy: the browser suite's app-csp project runs the build under
+  // it (client/e2e/fixtures/serve-webui.mjs, app-csp.spec.ts).
+  { pattern: "client/src-tauri/tauri.conf.json", lanes: ["desktop", "client"] },
   // The Tauri shell. The client's tests and lint leave src-tauri out (vite.config.ts,
   // eslint.config.mjs).
   { pattern: "client/src-tauri/**", lanes: ["desktop"] },

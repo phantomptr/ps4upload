@@ -45,7 +45,20 @@ test("the browser suite and its config run the client lane (client-e2e runs in i
 });
 
 test("the Tauri shell: desktop only", () => {
-  assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/tauri.conf.json"]), ["desktop"]);
+  assert.deepEqual(on(["client/src-tauri/src/lib.rs", "client/src-tauri/Cargo.toml"]), ["desktop"]);
+});
+
+test("the apps' policy (tauri.conf.json): the browser suite runs the build under it", () => {
+  assert.deepEqual(on(["client/src-tauri/tauri.conf.json"]), ["client", "desktop"]);
+  // Every file of the Tauri shell the browser suite reads runs the client lane.
+  const root = path.join(import.meta.dirname, "..", "..");
+  const e2e = path.join(root, "client", "e2e");
+  for (const rel of fs.readdirSync(e2e, { recursive: true }).map(String)) {
+    if (!/\.(ts|mjs)$/.test(rel)) continue;
+    for (const [, file] of fs.readFileSync(path.join(e2e, rel), "utf8").matchAll(/["'](?:\.\.\/)+(src-tauri\/[^"']+)["']/g)) {
+      assert.ok(classify([`client/${file}`]).lanes.client, `client/${file} (read by client/e2e/${rel})`);
+    }
+  }
 });
 
 test("engine: engine and desktop (the Tauri app links the engine crates); payload tests stand alone", () => {
