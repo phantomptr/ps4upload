@@ -12686,7 +12686,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{available: false, why}`: whether one add-on can be deleted from the PS4",
+        "summary": "Whether one add-on can be deleted from a PS4",
         "tags": [
           "consoles"
         ],
