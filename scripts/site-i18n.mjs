@@ -6,9 +6,12 @@
 //   node scripts/site-i18n.mjs          check: every language has every key, no stale keys, the
 //                                        same tags and {placeholders} as the English, and no
 //                                        prose left in English
+// It also checks that each language has its screenshots (site/assets/shots/<code>/, made by
+// client/site-shots).
+//
 //   node scripts/site-i18n.mjs --write  also rewrite site/i18n/en.json, the English the
 //                                        translators work from
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 
 const site = new URL("../site/", import.meta.url).pathname;
 const faqShell = new URL("./site-faq.html", import.meta.url).pathname;
@@ -66,6 +69,8 @@ const mayStayEnglish = (key, code) => {
   return allowed === "*" || (Array.isArray(allowed) && allowed.includes(code));
 };
 
+const SHOTS = readdirSync(`${site}assets/shots`).filter((f) => f.endsWith(".webp"));
+
 let bad = 0;
 const fail = (msg) => {
   bad++;
@@ -81,6 +86,8 @@ for (const code of LANGS.filter((c) => c !== "en")) {
     fail(`${code}: no ${file}`);
     continue;
   }
+  const missing = SHOTS.filter((f) => !existsSync(`${site}assets/shots/${code}/${f}`));
+  if (missing.length) fail(`${code}: ${missing.length} screenshots missing (${missing.slice(0, 3).join(", ")})`);
   const tr = JSON.parse(readFileSync(file, "utf8"));
   for (const k of Object.keys(en)) {
     if (typeof tr[k] !== "string" || !tr[k].trim()) fail(`${code}: missing ${k}`);

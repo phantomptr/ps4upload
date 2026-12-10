@@ -111,6 +111,16 @@ select.addEventListener("change", () => {
 function applyTheme(theme) {
   if (theme) root.dataset.theme = theme;
   else delete root.dataset.theme;
+  const dark = theme ? theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  // The screenshots follow the page, not only the system, and are in the page's language.
+  const dir = lang === "en" ? "assets/shots/" : `assets/shots/${lang}/`;
+  document.querySelectorAll("[data-theme-src]").forEach((s) => {
+    s.srcset = `${dir}${s.dataset.themeSrc}-dark.webp`;
+    s.media = theme ? "not all" : "(prefers-color-scheme: dark)";
+  });
+  document.querySelectorAll("img[data-theme-img]").forEach((img) => {
+    img.src = `${dir}${img.dataset.themeImg}-${dark ? "dark" : "light"}.webp`;
+  });
 }
 applyTheme(store.get("ps4upload.site.theme"));
 document.getElementById("theme").addEventListener("click", () => {
