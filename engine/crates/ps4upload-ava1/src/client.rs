@@ -831,6 +831,10 @@ fn is_read_only(method: u16) -> bool {
             | gen::METHOD_NET_PORTS
             | gen::METHOD_JOB_LIST
             | gen::METHOD_JOB_STATUS
+            // Said again, these change nothing more.
+            | gen::METHOD_MESH_HELLO
+            | gen::METHOD_MESH_STATE
+            | gen::METHOD_MESH_ACTIVITY
     )
 }
 

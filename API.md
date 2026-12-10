@@ -76,8 +76,8 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 
 | Route | Answer |
 |---|---|
-| `GET /api/consoles/discover?timeout_ms=&subnets=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby"}],"swept":["192.168.1.0/24"]}`. Asks by broadcast and, paced, every address of the engine's private /24 networks plus `subnets` (comma-separated private /24s; a public one is a 400). The sweep is what finds a PS4 from an iPhone, where an app's broadcast is dropped. |
-| `GET /api/ps4/status?addr=` | `{"ok":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...},"paired":true}`; helper down: 502 `helper_not_running` |
+| `GET /api/consoles/discover?timeout_ms=&subnets=&quick=` | `{"consoles":[{"addr","name","firmware","status":"on"\|"standby","helper_running":bool,"helper_version":"0.0.9"\|null}],"swept":["192.168.1.0/24"]}`. Two ways at once over the engine's private /24 networks plus `subnets` (comma-separated private /24s; a public one is a 400): the PS4's own discovery (UDP 987, by broadcast and, paced, address by address: an iPhone's broadcast is dropped), and the helper's port (TCP 9130, confirmed on 9131), which finds a PS4 with Remote Play off. One found only by its helper has `name` `""` and `firmware` null. `helper_version` is null when the helper does not say (0.0.8 and before). Never a loader's port. Takes `timeout_ms` (1500) or the time the port search needs, about 2 seconds per network, at most 5 seconds. `quick=1`: the answer comes as soon as one helper was found |
+| `GET /api/ps4/status?addr=` | `{"ok":true,"helper_running":true,"paired":true,"version","firmware","platform":"ps4","model":"pro"\|"ps4","caps":{...}}`; helper down: 502 `helper_not_running`; a helper that has not let this engine in: 200 with `"paired":false` and `"why"`, see below |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
 | `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file","fan_target"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its package installer answers on 12800); the helper is listed `?autoload` in its payloads.ini and its file is there; the fan target it holds in °C (null: none), which it puts back every few seconds, over the app's |
@@ -85,6 +85,42 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 | `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
 | `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
+
+A helper that runs but has not let this engine in answers `GET /api/ps4/status` with
+`{"ok":true,"helper_running":true,"paired":false,"connected":false,"why","version":"0.0.9"|null,
+"error","reason":"not_paired","code":"not_paired"}` (every other call to it is still a 403
+`not_paired`). `why`:
+
+| `why` | What it means | What lets this device in |
+|---|---|---|
+| `code` | The TV shows a six-digit code | `POST /api/ps4/pair` |
+| `approval` | The PS4 asks before a new device connects (or this one was removed) | Allow on a device already connected (`POST /api/mesh/device`); then it gets in on its next try |
+| `closed` | The helper is from 0.0.8 or before and takes no other devices | Send the helper again from this device |
+| `blocked` | Someone blocked this device | Unblock on another device |
+
+### Several devices on one PS4
+
+Every computer and phone that uses a PS4 is on its list of devices. A device on the home network
+(a private address) is trusted the first time it connects; with `require_approval` on, from any
+other address, or after it was removed, it has to ask, and waits until a device already in allows
+it. A blocked device stays out. The list is kept on the PS4. `"supported":false` in an answer: the
+helper there is from before the list (0.0.8). Not tested on a PS4 yet.
+
+| Route | Answer |
+|---|---|
+| `GET /api/mesh/me` | `{"id","name","kind":"desktop"\|"android"\|"ios"\|"docker","os","app","docker_volume":null}`: this device. `POST` `{"name"}` renames it (`""`: the computer's own name) |
+| `GET /api/mesh/state?addr=&since=&ev=&client=` | `{"supported":true,"rev","now","you","helper","settings":{"require_approval","prune_days"},"asks":[{"id","name","ip","at"}],"devices":[{"id","name","nick","kind","os","app","via","first","last","ip","online","blocked","activity":[{"kind","title"?,"pct"?}]}],"locks":[{"name","label","by","by_name","until"}],"events":[{"seq","at","kind","by","text"}],"ev"}`. Times are ms on the PS4's clock. `since` = the last `rev`: `{"supported":true,"rev","same":true}` when nothing changed. `ev` = the last `ev`: only newer events. `client`: this window's id. `via`: `network`, `approved` or `""`. Event kinds: `joined`, `ask`, `allowed`, `declined`, `removed`, `blocked`, `unblocked`, `settings`, `takeover`, `restart` |
+| `POST /api/mesh/device` `{"addr","op":"rename"\|"remove"\|"block"\|"unblock"\|"allow"\|"decline","id","name"?}` | `{"supported":true,"ok":true,"rev"}`; no such device (or nothing to answer): 409 `not_found` |
+| `POST /api/mesh/settings` `{"addr","require_approval"?,"prune_days"?}` | `{"supported":true,"ok":true,"settings":{...}}` |
+| `POST /api/mesh/activity` `{"addr","client","items":[{"kind","title"?,"pct"?}]}` | `{"supported":true,"ok":true}`: what one window is doing. A window that says nothing for 75 s is gone. The engine's own uploads, copies and installs are added by the engine |
+| `POST /api/mesh/lock` `{"addr","op":"take"\|"release","name","ttl"?:60,"force"?,"label"?,"owner"?}` | `{"supported":true,"ok":true,"got":true,"until"}`, or `"got":false` with `"by","by_name","label","until","same_device"`. A lock lapses after `ttl` seconds (at most 600) or when its device leaves. The engine itself holds `install` while one of its installs runs |
+| `POST /api/mesh/announce` `{"addr","kind","text"?}` | `{"supported":true,"ok":true,"rev"}`: an event every device sees. The engine announces `restart` itself before it replaces a helper |
+| `GET /api/ps4/helper/check?addr=` | `{"ok":true,"helper_running","running_version"\|null,"our_version"\|null,"downgrade":{"running","ours"}\|null,"running":[...],"others":[{"id","name","kind","items":[...]}],"cooldown_s"}`: what sending this engine's helper would replace. Sends nothing |
+
+Two devices never write to one place on the PS4 at once: the second upload is refused as busy
+until the first has ended. `POST /api/ps4/install` and `/api/ps4/install/stream` while another
+device installs there: 409 `install_in_use` with `"by_name","label","until"`; `"force":true`
+installs anyway. An install on the queue waits (`phase` `waiting`).
 
 ## Payloads (this computer → the PS4's loader)
 
@@ -111,10 +147,16 @@ Every send (`POST /api/payload/send`, `POST /api/ps4/payloads/send`) goes throug
 3. The helper while an upload, a queue item, an install or a folder scan runs on that PS4: 409
    `console_busy` with `"running":["upload"\|"queue"\|"install"\|"scan"]`. A new helper would
    cut them off. With no helper answering (the PS4 restarted), an install or a scan is no reason.
+   Also while another device has work there: the same 409, with `"others":[{"id","name","kind",
+   "items"}]`.
+4. An older helper over a newer one: 409 `helper_newer`, `"downgrade":{"running","ours"}`. Each
+   409 of 3 and 4 carries `running`, `others` and `downgrade`.
 
 `force` (`?force=1` on `/api/payload/send`, `"force":true` in the body of
-`/api/ps4/payloads/send`) passes 2 and 3, never 1. Other payloads only go through 1: they do not
-replace the helper.
+`/api/ps4/payloads/send`) passes 2 to 4, never 1. `confirm` (`?confirm=1`, `"confirm":true`) is
+for a person who was asked and said yes: it passes 3 and 4, never the cooldown. Other payloads only go through 1: they do not
+replace the helper. Just before a running helper is replaced, the other devices on that PS4 are
+told (a `restart` event, once in 30 seconds).
 
 After a helper is sent, and whenever `GET /api/ps4/status` reaches one, the engine copies what the
 helper writes to its log (`/data/ps4upload/stderr.log`) into the engine's log every 10 seconds, as
@@ -1332,7 +1374,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Area | Tools |
 |---|---|
 | The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
-| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair` |
+| PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `devices_list` |
 | Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry` |
 | Uploads | `upload_file`, `upload_dir`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |

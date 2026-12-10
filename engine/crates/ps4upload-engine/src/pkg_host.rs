@@ -354,6 +354,9 @@ pub struct StreamBody {
     addr: Option<String>,
     /// The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).
     src: Option<String>,
+    /// Install though another device is installing on this PS4.
+    #[serde(default)]
+    force: bool,
 }
 
 /// `POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,
@@ -379,7 +382,12 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     } else {
         "stream"
     };
-    let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim());
+    // One device installs at a time (mesh_api.rs).
+    let turn = match crate::mesh_api::install_turn(&st, &addr, src.trim(), b.force).await {
+        Ok(t) => t,
+        Err(r) => return *r,
+    };
+    let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim()).holding(turn);
     let r = if source == "link" {
         match open_link(src.trim(), &addr).await {
             Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg).await,

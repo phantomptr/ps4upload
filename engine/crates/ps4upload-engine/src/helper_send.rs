@@ -12,9 +12,16 @@
 //! - **Work on the PS4**: the helper is not replaced while an upload, a queue item, an install or
 //!   a folder scan runs on that PS4 (409 `console_busy`, `running` says what): replacing it would
 //!   cut them off. With no helper answering (the PS4 restarted), an install or a scan is no reason.
+//!   Nor while another device has work there (`others` says whose and what).
+//! - **A newer helper**: one that runs there is not replaced with an older one (409
+//!   `helper_newer`): every device would lose what it does.
+//!
+//! The other devices are told just before the helper is replaced (a `restart` event, mesh_api.rs).
+//! `GET /api/ps4/helper/check` answers all of this without sending anything.
 //!
 //! `force` (`?force=1`, or `"force": true` in the body) passes the cooldown and the work check,
-//! never the loader lock. Other payloads (not the helper) only take the loader lock: they do not
+//! never the loader lock. `confirm` is what a person says yes to: the work (theirs and other
+//! devices') and the older helper, never the cooldown. Other payloads (not the helper) only take the loader lock: they do not
 //! replace the helper.
 
 use std::collections::{HashMap, HashSet};
@@ -110,21 +117,155 @@ fn is_loopback(addr: &str) -> bool {
             .is_ok_and(|ip| ip.is_loopback())
 }
 
+/// What the sender said of the checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pass {
+    /// Nothing: every check counts.
+    No,
+    /// A person was told what the send cuts off and said yes: only the cooldown counts.
+    Confirmed,
+    /// No check counts.
+    Force,
+}
+
+impl Pass {
+    pub fn new(confirm: bool, force: bool) -> Pass {
+        match (force, confirm) {
+            (true, _) => Pass::Force,
+            (_, true) => Pass::Confirmed,
+            _ => Pass::No,
+        }
+    }
+}
+
+/// What a send of the helper would replace on a PS4.
+#[derive(Default)]
+pub struct Replaced {
+    /// The version that runs there, when it says.
+    pub version: Option<String>,
+    /// The other devices with work there (mesh_api.rs).
+    pub others: Vec<Value>,
+}
+
+/// What runs on `addr`, asked of its helper (bounded: a few seconds).
+async fn replaced(st: &AppState, addr: &str) -> Replaced {
+    let version = match &st.client {
+        Some(c) => c.node_status(addr).await.ok().map(|s| s.version),
+        None => None,
+    };
+    match version {
+        Some(_) => Replaced {
+            version,
+            others: crate::mesh_api::others_busy(st, addr).await,
+        },
+        // One that has not let this engine in still says its version.
+        None => Replaced {
+            version: crate::find_helper::version_line(
+                &ps4upload_ava1::client::host_of(addr),
+                crate::find_helper::Ports::of(st),
+            )
+            .await,
+            others: Vec::new(),
+        },
+    }
+}
+
+/// `1.2.3` (or `1.2.3-beta.1`) as numbers.
+fn numbers(v: &str) -> Option<(u32, u32, u32)> {
+    let mut it = v
+        .trim()
+        .split(['.', '-', '+'])
+        .map(|p| p.parse::<u32>().ok());
+    Some((it.next()??, it.next()??, it.next()??))
+}
+
+/// Whether replacing `running` with `ours` goes back to an older helper.
+fn downgrade(running: Option<&str>, ours: Option<&str>) -> Option<Value> {
+    let (running, ours) = (running?, ours?);
+    (numbers(running)? > numbers(ours)?).then(|| json!({ "running": running, "ours": ours }))
+}
+
 /// The gate for a send of `image` to `addr` (the loader lock is the caller's): `Err` is the
 /// answer to give instead.
 pub async fn check(
     st: &AppState,
     addr: &str,
     image: &[u8],
-    force: bool,
+    pass: Pass,
 ) -> Result<(), Box<Response>> {
-    let may_wait = !force
-        && ps4upload_core::payload::is_helper_image(image)
-        && !is_loopback(addr)
-        && (gate().cooldown_left(addr, cooldown()) > 0 || !running_on(st, addr).is_empty());
+    if pass == Pass::Force || !ps4upload_core::payload::is_helper_image(image) || is_loopback(addr)
+    {
+        return Ok(());
+    }
     // The cooldown is for a helper that came up: one that never answered is no reason to wait.
-    let answers = may_wait && helper_answers(st, addr).await;
-    check_with(st, addr, image, force, answers)
+    let answers = helper_answers(st, addr).await;
+    let there = if answers {
+        replaced(st, addr).await
+    } else {
+        Replaced::default()
+    };
+    check_replacing(st, addr, image, pass, answers, &there)
+}
+
+/// Tells the other devices that the helper on `addr` is about to be replaced by `image`.
+pub async fn announce(st: &AppState, addr: &str, image: &[u8]) {
+    if ps4upload_core::payload::is_helper_image(image)
+        && !is_loopback(addr)
+        && helper_answers(st, addr).await
+    {
+        let v = ps4upload_core::payload::helper_version_in(image);
+        crate::mesh_api::announce_restart(st, addr, v.as_deref()).await;
+    }
+}
+
+#[derive(Deserialize)]
+pub struct CheckQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// `GET /api/ps4/helper/check?addr=` — what sending this engine's helper would replace there:
+/// the running helper, the work it would cut off (this engine's and other devices'), and whether
+/// it goes back to an older one. Sends nothing.
+pub async fn check_route(
+    State(st): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<CheckQuery>,
+) -> Response {
+    let Some(addr) = crate::need_addr(q.addr) else {
+        return crate::missing_addr();
+    };
+    let up = helper_answers(&st, &addr).await;
+    let there = if up {
+        replaced(&st, &addr).await
+    } else {
+        Replaced::default()
+    };
+    let ours = match crate::helper_image(&st).await {
+        Ok(b) => ps4upload_core::payload::helper_version_in(&b),
+        Err(_) => None,
+    };
+    Json(json!({
+        "ok": true,
+        "helper_running": up,
+        "running_version": there.version,
+        "our_version": ours,
+        "downgrade": downgrade(there.version.as_deref(), ours.as_deref()),
+        "running": running_now(&st, &addr, up),
+        "others": there.others,
+        "cooldown_s": if up { gate().cooldown_left(&addr, cooldown()) } else { 0 },
+    }))
+    .into_response()
+}
+
+/// [`running_on`], as far as a helper that answers (or not) there matters.
+fn running_now(st: &AppState, addr: &str, helper_up: bool) -> Vec<&'static str> {
+    let mut running = running_on(st, addr);
+    if !helper_up {
+        // Uploads and queue items notice by themselves within seconds, and may only have made
+        // the helper slow to answer; the others are followed for minutes more.
+        running.retain(|r| matches!(*r, "upload" | "queue"));
+    }
+    running
 }
 
 /// Whether a helper listens on `addr` now (its AVA1 port opens within a second).
@@ -149,7 +290,21 @@ pub fn check_with(
     force: bool,
     helper_up: bool,
 ) -> Result<(), Box<Response>> {
-    if force || !ps4upload_core::payload::is_helper_image(image) || is_loopback(addr) {
+    let pass = Pass::new(false, force);
+    check_replacing(st, addr, image, pass, helper_up, &Replaced::default())
+}
+
+/// [`check_with`], with what the send would replace.
+pub fn check_replacing(
+    st: &AppState,
+    addr: &str,
+    image: &[u8],
+    pass: Pass,
+    helper_up: bool,
+    there: &Replaced,
+) -> Result<(), Box<Response>> {
+    if pass == Pass::Force || !ps4upload_core::payload::is_helper_image(image) || is_loopback(addr)
+    {
         return Ok(());
     }
     let left = gate().cooldown_left(addr, cooldown());
@@ -171,31 +326,66 @@ pub fn check_with(
                 .into_response(),
         ));
     }
-    let mut running = running_on(st, addr);
-    if !helper_up {
-        // Uploads and queue items notice by themselves within seconds, and may only have made
-        // the helper slow to answer; the others are followed for minutes more.
-        running.retain(|r| matches!(*r, "upload" | "queue"));
+    if pass == Pass::Confirmed {
+        return Ok(());
     }
-    if !running.is_empty() {
-        return Err(Box::new(
-            (
+    let running = running_now(st, addr, helper_up);
+    let ours = ps4upload_core::payload::helper_version_in(image);
+    let older = downgrade(there.version.as_deref(), ours.as_deref());
+    let (reason, error) = if !running.is_empty() {
+        (
+            "console_busy",
+            format!(
+                "this PS4 is busy ({}): sending the helper now would cut that off; wait for it \
+                 to end (or send with force)",
+                running.join(", ")
+            ),
+        )
+    } else if !there.others.is_empty() {
+        let who: Vec<&str> = there
+            .others
+            .iter()
+            .filter_map(|o| o["name"].as_str().filter(|n| !n.is_empty()))
+            .collect();
+        (
+            "console_busy",
+            format!(
+                "another device is using this PS4{}: sending the helper now would cut that off; \
+                 wait for it to end (or send with force)",
+                if who.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", who.join(", "))
+                }
+            ),
+        )
+    } else if let Some(d) = &older {
+        (
+            "helper_newer",
+            format!(
+                "a newer helper ({}) runs on this PS4: sending this one ({}) would take it away \
+                 from every device; update this app instead (or send with force)",
+                d["running"].as_str().unwrap_or(""),
+                d["ours"].as_str().unwrap_or("")
+            ),
+        )
+    } else {
+        return Ok(());
+    };
+    Err(Box::new(
+        (
             StatusCode::CONFLICT,
             Json(json!({
-                "error": format!(
-                    "this PS4 is busy ({}): sending the helper now would cut that off; wait for it \
-                     to end (or send with force)",
-                    running.join(", ")
-                ),
-                "reason": "console_busy",
-                "code": "console_busy",
+                "error": error,
+                "reason": reason,
+                "code": reason,
                 "running": running,
+                "others": there.others,
+                "downgrade": older,
             })),
         )
-                .into_response(),
-        ));
-    }
-    Ok(())
+            .into_response(),
+    ))
 }
 
 /// The helper went to `addr` within the cooldown, whether or not it answers yet: a send nobody

@@ -287,6 +287,67 @@ async fn discover_lists_a_stand_in_ps4() {
     assert_eq!(c["name"], "Pro");
     assert_eq!(c["firmware"], "9.00");
     assert_eq!(c["status"], "standby");
+    assert_eq!(c["helper_running"], false);
+}
+
+/// The helper of a PS4 that does not answer discovery (Remote Play off) is found by its port.
+#[tokio::test(flavor = "multi_thread")]
+async fn discover_finds_a_helper_with_remote_play_off() {
+    let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let ports = crate::find_helper::tests::stand_in(b"PS4Upload 0.0.9\n").await;
+    let mut st = state(None);
+    st.discover = Some((vec![silent.local_addr().unwrap()], "127.0.0.1:0".into()));
+    st.lifecycle = std::sync::Arc::new(ps4upload_core::payload::Lifecycle {
+        helper_port: ports.helper,
+        life_port: ports.life,
+        ..(*st.lifecycle).clone()
+    });
+    let a = start(st).await;
+    let (code, v) = req(a, "GET", "/api/consoles/discover?timeout_ms=50", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        v["consoles"],
+        json!([{"ip": "127.0.0.1", "addr": "127.0.0.1", "name": "", "firmware": null,
+                "status": "on", "helper_running": true, "helper_version": "0.0.9"}])
+    );
+    // In a hurry: no wait for the PS4s that only answer discovery.
+    let t = std::time::Instant::now();
+    let (code, v) = req(
+        a,
+        "GET",
+        "/api/consoles/discover?timeout_ms=5000&quick=1",
+        b"",
+    )
+    .await;
+    assert_eq!((code, v["consoles"].as_array().unwrap().len()), (200, 1));
+    assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+}
+
+/// A helper that refuses this engine: one from before the device list has to be sent again, a
+/// newer one waits for someone's Allow.
+#[tokio::test(flavor = "multi_thread")]
+async fn status_says_why_a_helper_does_not_let_us_in() {
+    for (line, why) in [
+        (&b""[..], "closed"),
+        (&b"PS4Upload 0.0.9\n"[..], "approval"),
+    ] {
+        let node = TestNode::start().await;
+        let stranger = Arc::new(node.stranger("stranger"));
+        let mut st = state(Some(stranger));
+        st.lifecycle = std::sync::Arc::new(ps4upload_core::payload::Lifecycle {
+            life_port: crate::find_helper::tests::stand_in(line).await.life,
+            ..(*st.lifecycle).clone()
+        });
+        let a = start(st).await;
+        let (code, v) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
+        assert_eq!(code, 200, "{v}");
+        assert_eq!(
+            (v["why"].as_str(), v["paired"].as_bool()),
+            (Some(why), Some(false)),
+            "{v}"
+        );
+        assert_eq!(v["version"].as_str().is_some(), why == "approval");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1625,6 +1686,19 @@ async fn pairing_by_code_through_the_api() {
     let stranger = Arc::new(node.stranger("stranger"));
     let a = start(state(Some(stranger.clone()))).await;
     let (code, v) = req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"").await;
+    // The helper runs and shows a code: an answer, not a failure.
+    assert_eq!(
+        (code, v["paired"].as_bool(), v["why"].as_str()),
+        (200, Some(false), Some("code")),
+        "{v}"
+    );
+    assert_eq!(
+        (&v["ok"], &v["helper_running"]),
+        (&json!(true), &json!(true))
+    );
+    assert_eq!(v["reason"], "not_paired");
+    // Every other call is refused as before.
+    let (code, v) = req(a, "GET", "/api/ps4/fs/list?addr=127.0.0.1&path=/data", b"").await;
     assert_eq!(
         (code, v["reason"].as_str()),
         (403, Some("not_paired")),
@@ -2240,6 +2314,7 @@ async fn remote_play_ws_refuses_other_sites() {
 mod access;
 mod cheat_repos;
 mod console_copy;
+mod devices;
 mod events;
 mod health;
 mod helper_send;

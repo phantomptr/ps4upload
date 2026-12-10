@@ -77,6 +77,10 @@ pub fn recorded(method: &Method, path: &str) -> bool {
         return false;
     }
     let path = path.trim_end_matches('/');
+    // What each window is doing, said again every few seconds.
+    if path == "/api/mesh/activity" {
+        return false;
+    }
     // The controller's input arrives many times a second; the passcode and keyboard are typing.
     if path.starts_with("/api/ps4/rp/input")
         || path.starts_with("/api/ps4/pad/")
