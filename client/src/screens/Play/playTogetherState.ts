@@ -305,6 +305,9 @@ export interface JoinHostState {
     /** The one link (null: an engine from before it, see `shareOf`). */
     share: ShareLink | null;
   } | null;
+  /** The most friends who can play at once on this PS4: 1 on its one Remote Play controller, up
+   *  to 3 when its helper makes guest controllers. */
+  maxGuests: number;
   /** The players (never the viewers). */
   guests: JoinGuest[];
   /** Who watches; empty from an engine before viewers. */
@@ -366,6 +369,7 @@ export function readStreamEnd(v: unknown): StreamEnd | null {
 
 export const EMPTY_JOIN: JoinHostState = {
   open: false,
+  maxGuests: 1,
   invite: null,
   guests: [],
   viewers: [],
@@ -604,6 +608,7 @@ export function readJoinState(v: unknown): JoinHostState {
   return {
     open: o.open === true,
     invite,
+    maxGuests: Math.max(1, Math.min(3, num(o.max_guests) ?? 1)),
     guests,
     viewers: readViewers(o.viewers),
     playersTrouble: o.players_trouble === true,

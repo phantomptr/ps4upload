@@ -58,8 +58,10 @@ import {
 import { namedDrive } from "../lib/driveNames";
 import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
+import { FolderDiffNote } from "../components/FolderDiffNote";
 import { LocalPane } from "../components/LocalPane";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -171,6 +173,22 @@ interface ArchiveAsk {
   dest: string;
 }
 
+/** Every name in a PS4 folder, however many pages it takes; none when it is not there. */
+async function namesIn(addr: string, dir: string): Promise<Map<string, FsEntry["kind"]>> {
+  const names = new Map<string, FsEntry["kind"]>();
+  try {
+    for (let at = 0; ; ) {
+      const page = await listDir(addr, dir, at, PAGE);
+      for (const e of page.entries) names.set(e.name, e.kind);
+      at += page.entries.length;
+      if (!page.more || page.entries.length === 0) return names;
+    }
+  } catch (e) {
+    if (e instanceof EngineError && e.reason === "not_found") return names;
+    throw e;
+  }
+}
+
 const TWO_PANE_KEY = "ps4upload.files.twoPane.v1";
 
 export default function Files() {
@@ -235,7 +253,7 @@ function Browser({ addr }: { addr: string }) {
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const listedRef = useRef<{ path: string; names: Set<string> }>({ path: "", names: new Set() });
+  const listedRef = useRef<{ path: string; names: ReadonlyMap<string, FsEntry["kind"]>; whole: boolean }>({ path: "", names: new Map(), whole: false });
   // "This computer" beside the PS4 (the engine's computer), as on the sibling app; kept.
   const [twoPane, setTwoPaneState] = useState(() => safeGetItem(TWO_PANE_KEY) === "1");
   const setTwoPane = (on: boolean) => {
@@ -374,14 +392,37 @@ function Browser({ addr }: { addr: string }) {
     async (all: string[]) => {
       if (all.length === 0) return;
       const dest = pathRef.current;
-      // Names already in this folder: ask before replacing them (or leave them out).
-      const here = listedRef.current.path === dest ? listedRef.current.names : new Set<string>();
+      // Names already in this folder: ask before replacing them (or leave them out). The list on
+      // screen may be its first page only, or still on its way: the whole folder is read then.
+      let here: ReadonlyMap<string, FsEntry["kind"]>;
+      if (listedRef.current.path === dest && listedRef.current.whole) here = listedRef.current.names;
+      else {
+        try {
+          here = await namesIn(addr, dest);
+        } catch (e) {
+          for (const src of all) releaseCopy(src);
+          setNotice({ tone: "bad", text: errorText(tr, e) });
+          return;
+        }
+      }
       const clashes = all.filter((src) => here.has(localBaseName(src)));
+      const dirs = new Set([...here].filter(([, kind]) => kind === "dir").map(([name]) => name));
       let sources = all;
       if (clashes.length > 0) {
         const replace = await confirm({
           title: tr("upload_replace_title", { count: clashes.length }),
-          body: tr("upload_replace_body"),
+          // A folder over a folder: what it would change, for the first few.
+          body: (
+            <div className="flex flex-col gap-2">
+              <p>{tr("upload_replace_body")}</p>
+              {clashes
+                .filter((src) => dirs.has(localBaseName(src)))
+                .slice(0, 3)
+                .map((src) => (
+                  <FolderDiffNote key={src} addr={addr} src={src} dest={join(dest, localBaseName(src))} />
+                ))}
+            </div>
+          ),
           details: clashes.map(localBaseName),
           confirmLabel: tr("upload_replace"),
           cancelLabel: tr("upload_skip_these"),
@@ -635,7 +676,10 @@ function Browser({ addr }: { addr: string }) {
   };
   // What this folder holds, for the upload's "already there" question.
   useEffect(() => {
-    if (listing.state === "ok") listedRef.current = { path, names: new Set(listing.entries.map((e) => e.name)) };
+    listedRef.current =
+      listing.state === "ok"
+        ? { path, names: new Map(listing.entries.map((e) => [e.name, e.kind])), whole: !listing.more }
+        : { path, names: new Map(), whole: false };
   }, [listing, path]);
 
   const startDelete = async (dir: string, name: string) => {
@@ -1824,6 +1868,7 @@ function UploadByPath({
           dir="ltr"
         />
       </label>
+      <BrowseEngine kind="any" onPick={setValue} />
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("upload_here")}
       </Button>

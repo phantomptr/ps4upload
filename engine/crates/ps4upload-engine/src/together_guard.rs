@@ -118,6 +118,78 @@ pub(crate) fn check(
     Some((StatusCode::CONFLICT, Json(refusal(console, &friends))).into_response())
 }
 
+/// Routes that end what runs on the PS4 (or the helper that runs the guests' controllers), checked
+/// in front of them all by [`ends_play`]. `/api/payload/send` only when it sends the helper.
+const ENDS_PLAY: &[&str] = &[
+    "/api/ps4/power",
+    "/api/ps4/apps/launch",
+    "/api/ps4/apps/stop",
+    "/api/ps4/shutdown",
+    "/api/payload/send",
+];
+
+/// The `addr` a request names: its query's, else (a small JSON body) its body's.
+async fn addr_of(req: axum::extract::Request) -> (axum::extract::Request, Option<String>, bool) {
+    const PEEK: usize = 64 << 10;
+    let mut addr = None;
+    let mut confirm = false;
+    for pair in req.uri().query().unwrap_or("").split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        match k {
+            "addr" | "host" | "console" => addr = Some(v.to_string()),
+            "confirm_friends" => confirm = says_yes(v),
+            _ => {}
+        }
+    }
+    let small = req
+        .headers()
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<usize>().ok())
+        .is_some_and(|n| n <= PEEK);
+    if addr.is_some() || !small {
+        return (req, addr, confirm);
+    }
+    let (parts, body) = req.into_parts();
+    let bytes = axum::body::to_bytes(body, PEEK).await.unwrap_or_default();
+    if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
+        addr = ["addr", "host", "console"]
+            .iter()
+            .find_map(|k| v[k].as_str().map(str::to_string));
+        confirm |= v["confirm_friends"].as_bool() == Some(true);
+    }
+    (
+        axum::extract::Request::from_parts(parts, axum::body::Body::from(bytes)),
+        addr,
+        confirm,
+    )
+}
+
+/// The layer in front of the [`ENDS_PLAY`] routes: asks first while friends play on that PS4.
+pub(crate) async fn ends_play(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let path = req.uri().path();
+    let a_file = path == "/api/payload/send"
+        && req
+            .headers()
+            .get(axum::http::header::CONTENT_LENGTH)
+            .is_some_and(|v| v != "0");
+    if req.method() != axum::http::Method::POST
+        || !ENDS_PLAY.contains(&path)
+        || a_file
+        || crate::join::friends_playing_any().is_empty()
+    {
+        return next.run(req).await;
+    }
+    let (req, addr, confirm) = addr_of(req).await;
+    match check(addr.as_deref(), req.headers(), confirm) {
+        Some(r) => r,
+        None => next.run(req).await,
+    }
+}
+
 /// What the Remote Play page is told instead of stopping (`{"stop": true}` with friends in and no
 /// `"confirm_friends": true`).
 pub(crate) fn socket_ask(friends: &[String]) -> Value {

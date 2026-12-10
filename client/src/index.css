@@ -1749,3 +1749,10 @@ body:has([aria-modal="true"]:not([style*="display: none"] *)) [data-bottom-nav] 
 .rp-android-pip > :not(canvas) {
   display: none;
 }
+/* A name or path in its own direction (dir="auto", dir="ltr") on a page read the other way: its
+ * lines still start where its neighbours' do. An English name on an Arabic screen otherwise sat at
+ * the far end of its row. Zero specificity: a text-align class still wins. */
+:where([dir="auto"]:not(input, textarea, select), p[dir="ltr"], span[dir="ltr"], dd[dir="ltr"], a[dir="ltr"]) {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}

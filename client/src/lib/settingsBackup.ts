@@ -36,6 +36,7 @@ export const BACKUP_KEYS: readonly string[] = [
   "ps4upload.rp.quality.v1",
   "ps4upload.rp.mic.v1",
   "ps4upload.rp.volume.v1",
+  "ps4upload.rp.mini.v1",
   "ps4upload.rp.replay.v1",
   // Updates: which versions, whether to look, whether to install on quit.
   "ps4upload.update.channel",

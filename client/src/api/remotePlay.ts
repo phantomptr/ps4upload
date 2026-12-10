@@ -188,7 +188,7 @@ export async function rpStart(
 export async function rpStop(addr: string, opts?: RequestOptions & { confirmFriends?: boolean }): Promise<boolean> {
   const { confirmFriends, ...rest } = opts ?? {};
   const j = obj(
-    await request("/api/ps4/rp/stop", { method: "POST", json: confirmFriends ? { addr, confirm_friends: true } : { addr }, ...rest }),
+    await request("/api/ps4/rp/stop", { method: "POST", json: confirmFriends ? { addr, confirm_friends: true } : { addr }, ownFriendsAsk: true, ...rest }),
   );
   return j.stopped === true;
 }

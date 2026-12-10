@@ -3,11 +3,13 @@ import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
 import { CircleHelp, FilePlus, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, ErrorCard, RateFigures, Spinner } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
 import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { Dialog } from "../components/Dialog";
+import { InstallHistory } from "../components/InstallHistory";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
 import { PreflightDialog } from "../components/PreflightDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -263,6 +265,8 @@ function InstallView({ addr }: { addr: string }) {
           </ul>
         </>
       )}
+
+      <InstallHistory key={addr} addr={addr} />
 
       {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
 
@@ -602,6 +606,7 @@ function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
           dir="ltr"
         />
       </label>
+      <BrowseEngine kind="file" types={[".pkg"]} onPick={onAdd} />
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("install_add")}
       </Button>

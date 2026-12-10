@@ -56,7 +56,8 @@ fn serve() -> i32 {
         });
     }
     rt.block_on(async {
-        // Loopback unless PS4UPLOAD_BIND says otherwise: the API has no authentication.
+        // Every interface unless PS4UPLOAD_BIND says otherwise; net::guard keeps the API to this
+        // computer (it has no password).
         let addr = match net::bind_addr(
             std::env::var(net::BIND_ENV).ok().as_deref(),
             port_from_env(),
@@ -85,12 +86,12 @@ fn serve() -> i32 {
             );
         } else if !addr.ip().is_loopback() {
             eprintln!(
-                "[ps4upload-engine] listening on {addr}, but only this computer may use it: \
-                 set {} to let others in.",
+                "[ps4upload-engine] on the network, other devices reach only the pages for friends, \
+                 phones and PS4Upload Play; {} lets one use the engine.",
                 net::ALLOW_IP_ENV
             );
         }
-        let listener = match tokio::net::TcpListener::bind(addr).await {
+        let listener = match net::listen(addr).await {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("[ps4upload-engine] cannot listen on {addr}: {e}");

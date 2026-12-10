@@ -7,6 +7,7 @@ import {
   type AutoBackupChange,
   type AutoBackupState,
 } from "../api/engine";
+import { BrowseEngine } from "./BrowseEngine";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { ErrorCard } from "./ErrorCard";
@@ -204,11 +205,13 @@ export function AutoBackupCard({ addr }: { addr: string }) {
               dir="ltr"
               spellCheck={false}
             />
-            {isDesktopApp() && (
+            {isDesktopApp() ? (
               <Button type="button" onClick={() => void chooseDir()} disabled={busy}>
                 <FolderOpen className="h-4 w-4" aria-hidden />
                 {tr("auto_backup_choose")}
               </Button>
+            ) : (
+              <BrowseEngine kind="folder" disabled={busy} onPick={setDir} />
             )}
             <Button type="submit" disabled={busy || dir.trim() === s.dir}>
               {tr("auto_backup_use_folder")}

@@ -191,3 +191,22 @@ test("Health says a nearly full drive is nearly full, as its red bar does", asyn
   await expect(page.getByText("The internal storage is 99% full. A big game or update may not fit.")).toBeVisible();
   await expect(page.getByText("The internal storage has room.")).toBeHidden();
 });
+
+// Where a control sits inside its box is set from the reading direction (`start-`, `end-`): an
+// engine that can't read the built rules drops them all, and icons slide onto the box's edge.
+for (const lang of ["en", "ar"]) {
+  test(`a search box keeps its icon inside (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => localStorage.setItem("ps4upload.lang", l), lang);
+    await seedConsole(page);
+    await mockEngine(page);
+    await page.goto("/#/settings");
+    const box = page.getByRole("searchbox");
+    await expect(box).toBeVisible();
+    const gap = await box.evaluate((el, rtl) => {
+      const a = el.getBoundingClientRect();
+      const icon = el.parentElement!.querySelector("svg")!.getBoundingClientRect();
+      return rtl ? a.right - icon.right : icon.left - a.left;
+    }, lang === "ar");
+    expect(gap).toBeGreaterThan(6);
+  });
+}

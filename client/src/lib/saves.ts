@@ -1,4 +1,5 @@
-import type { SaveEntry, SaveTitle, Transfer } from "../api/engine";
+import type { Ps4User, SaveEntry, SaveTitle, SaveVersion, Transfer } from "../api/engine";
+import { sameHost, stampToDate } from "./autoBackup";
 
 /** A game's saves for every PS4 user together: a backup copies all of them. */
 export interface SaveGroup {
@@ -25,6 +26,41 @@ export function groupSaves(titles: SaveTitle[]): SaveGroup[] {
     }
   }
   return [...byId.values()];
+}
+
+/** A PS4 user's save folder (eight hex digits) as a person knows it: the user's name, or the
+ *  folder's own when no user of the PS4 has it. */
+export function saveUserName(users: readonly Ps4User[], folder: string): string {
+  const id = parseInt(folder, 16);
+  return users.find((u) => u.userId === id)?.name || folder;
+}
+
+/** The games to show: those with saves of `user` ("" for any), whose name or title ID has every
+ *  word of `query`. */
+export function filterSaves(
+  groups: readonly SaveGroup[],
+  query: string,
+  user: string,
+  nameOf: (titleId: string) => string | undefined,
+): SaveGroup[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return groups.filter((g) => {
+    if (user && !g.saves.some((s) => s.user === user)) return false;
+    const hay = `${nameOf(g.titleId) ?? ""} ${g.titleId}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** When each game was last backed up from the PS4 at `addr` (milliseconds), by title ID. The
+ *  copies a restore makes first do not count: they are the saves it replaced. */
+export function lastBackups(backups: readonly SaveVersion[], addr: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const b of backups) {
+    if (b.beforeRestore || (b.console && !sameHost(b.console, addr))) continue;
+    const at = stampToDate(b.created)?.getTime();
+    if (at !== undefined && at > (out.get(b.titleId) ?? 0)) out.set(b.titleId, at);
+  }
+  return out;
 }
 
 /** Where the last backup of a game went on this computer (localStorage key). */

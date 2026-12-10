@@ -52,6 +52,13 @@ export function rovingIndex(
   return -1;
 }
 
+/** A row's Left and Right by which way the page is read: the first tab is at the right on a page
+ *  read from right to left, so Left goes on there. */
+export function readingKey(key: string, rtl = typeof document !== "undefined" && document.documentElement.dir === "rtl"): string {
+  if (!rtl) return key;
+  return key === "ArrowLeft" ? "ArrowRight" : key === "ArrowRight" ? "ArrowLeft" : key;
+}
+
 /** The id `Tabs` gives a tab, for the panel's `aria-labelledby`. */
 export function tabId(prefix: string, id: string): string {
   return `${prefix}-tab-${id}`;
@@ -71,7 +78,7 @@ export function Tabs({ tabs, value, onChange, ariaLabel, idPrefix, panelId, size
   );
   const onKeyDown = (e: KeyboardEvent) => {
     const arrows: Record<string, string> = { ArrowDown: "ArrowRight", ArrowUp: "ArrowLeft" };
-    const key = vertical ? (arrows[e.key] ?? e.key) : e.key;
+    const key = vertical ? (arrows[e.key] ?? e.key) : readingKey(e.key);
     const next = rovingIndex(key, current, tabs.length, (i) => !!tabs[i].disabled);
     if (next < 0) return;
     e.preventDefault();

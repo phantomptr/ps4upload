@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { installPolyfills, timeoutSignal, uuidV4 } from "./polyfills";
 
 describe("polyfills for an older WebKit (#765)", () => {
@@ -21,6 +21,29 @@ describe("polyfills for an older WebKit (#765)", () => {
     const g2 = { AbortSignal: Object.assign(function () {}, { timeout: mine }), crypto: undefined } as unknown as typeof globalThis;
     installPolyfills(g2);
     expect((g2.AbortSignal as unknown as { timeout: unknown }).timeout).toBe(mine);
+  });
+
+  it("copies on a page with no clipboard of its own (http), and leaves one that is there", async () => {
+    const box = { style: {}, select: vi.fn(), remove: vi.fn(), value: "" };
+    const doc = {
+      createElement: () => box,
+      activeElement: null,
+      body: { appendChild: vi.fn() },
+      execCommand: vi.fn(() => true),
+    };
+    vi.stubGlobal("document", doc);
+    const g = { navigator: {} } as unknown as typeof globalThis;
+    installPolyfills(g);
+    await g.navigator.clipboard.writeText("hello");
+    expect(box.value).toBe("hello");
+    expect(box.remove).toHaveBeenCalled();
+    doc.execCommand.mockReturnValue(false);
+    await expect(g.navigator.clipboard.writeText("x")).rejects.toThrow();
+    vi.unstubAllGlobals();
+    const own = { writeText: async () => undefined };
+    const g2 = { navigator: { clipboard: own } } as unknown as typeof globalThis;
+    installPolyfills(g2);
+    expect(g2.navigator.clipboard).toBe(own);
   });
 
   it("makes version 4 ids", () => {

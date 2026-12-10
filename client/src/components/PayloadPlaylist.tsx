@@ -4,10 +4,11 @@
  * from the recent list; the order is kept on this computer. The run itself is in
  * state/payloadPlaylist.ts: it goes on when this screen is left, and Activity shows it with a Stop.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ListOrdered, Loader2, Play, Square, X } from "lucide-react";
 import { logAction } from "../lib/appLog";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { SHARED_EVENT } from "../state/sharedPrefs";
 import { useTr } from "../state/lang";
 import { runPlaylist, stopPlaylist, usePlaylistRuns } from "../state/payloadPlaylist";
 import { Button } from "./Button";
@@ -47,6 +48,12 @@ export function PayloadPlaylist({
   const [state, setState] = useState(load);
   // From the run itself, so coming back to this screen (or to this tab) shows it as it is.
   const run = usePlaylistRuns((s) => s.runs[addr]);
+  // Changed in another browser of the same engine.
+  useEffect(() => {
+    const read = () => setState(load());
+    window.addEventListener(SHARED_EVENT, read);
+    return () => window.removeEventListener(SHARED_EVENT, read);
+  }, []);
   const save = (next: { paths: string[]; gap: number }) => {
     setState(next);
     safeSetItem(KEY, JSON.stringify(next));

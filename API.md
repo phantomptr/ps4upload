@@ -1,8 +1,11 @@
 # PS4Upload engine API (v0.0.1 contract)
 
-The engine serves this on `http://127.0.0.1:19310` (`PS4UPLOAD_ENGINE_PORT`). No auth; loopback
-only, unless a self-hosted engine listens on the network (`PS4UPLOAD_BIND`) and lets other
-computers in (`PS4UPLOAD_ALLOW_IP`); anyone else gets 403 `not_allowed`, and so does a browser
+The engine serves this on `http://127.0.0.1:19310` (`PS4UPLOAD_ENGINE_PORT`). No auth: this
+computer only, and the addresses in `PS4UPLOAD_ALLOW_IP`. The engine listens on every interface
+(`PS4UPLOAD_BIND=127.0.0.1` for none but this computer's), and any other device reaches only
+`/join`, `/pad`, `/share`, their sockets and languages, `/api/play/app`, `/api/join/preview`,
+`/api/join/signal`, `/api/join/probe`, `/api/join/bridge`, `/api/support` and `/app-icon/`;
+anything else gets 403 `not_allowed`, and so does a browser
 request from another site (its `Origin`, or `Sec-Fetch-Site: cross-site` on `/api/`). Every request must also name the engine by a name a web page cannot
 point at it: an address, `localhost`, a one-word name or one under `.local`, `.lan`,
 `.home.arpa`, `.internal` or `ts.net`, or a name in `PS4UPLOAD_ALLOW_HOST` (comma-separated:
@@ -1101,6 +1104,8 @@ before this change fall back to their defaults (off, full access, off).
 |---|---|
 | `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
 | `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The running engine uses them at once (`restart` is there for clients that look for it). Not a backup document: 400 `bad_request` |
+| `GET /api/shared/prefs` | `{"rev":3,"keys":{"nav.pinned":{"v":"[\"/files\"]","at":1765000000000}}}`: the web UI's settings every browser of this engine shares (sidebar, start folder, payload list); `rev` 0 when never saved. Kept in `shared-prefs.json`. No data folder: 503 |
+| `PUT /api/shared/prefs {"base_rev","keys"}` | `{"rev"}`; another browser saved since `base_rev`: 409 `changed`. Up to 100 keys of up to 64 KB |
 
 ## Events (live) and the event journal
 
@@ -1338,10 +1343,10 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
   `PS4UPLOAD_TRUSTED_PROXY`, the address the proxy speaks for). The PS4 is let into the pages only:
   every `/api/` route and `/mcp` still answer it 403 `not_allowed`.
-- **Where.** An engine that listens on the network (the Docker images) serves the pages on its
-  own address and port. The app's engine listens on loopback only, so with Minion on it also
-  listens on this computer's address toward the PS4, on the same port (19313 if that is taken),
-  for the pages and nothing else.
+- **Where.** An engine that listens on the network (as it does unless told otherwise) serves the pages on its
+  own address and port. An engine kept to this computer (`PS4UPLOAD_BIND=127.0.0.1`) also
+  listens, with Minion on, on this computer's address toward the PS4, on the same port (19313 if
+  that is taken), for the pages and nothing else.
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
   power, the fan, ejecting a USB drive and stopping an install ask first on a page of their own, and so does "Uninstall and install again" for a queued

@@ -84,7 +84,7 @@ All of them are environment variables, read when the engine starts.
 | `PS4UPLOAD_ALLOW_IP` | The other computers that may use the engine (this one always may) |
 | `PS4UPLOAD_TRUSTED_PROXY` | A reverse proxy whose word is taken for who is asking (see [REVERSE_PROXY.md](REVERSE_PROXY.md)) |
 | `PS4UPLOAD_ENGINE_PORT` | The engine's and the web UI's port (19310) |
-| `PS4UPLOAD_BIND` | Where it listens. The images set `0.0.0.0`; outside Docker the engine listens on 127.0.0.1 only |
+| `PS4UPLOAD_BIND` | Where it listens: every interface, or `127.0.0.1` for this computer only |
 | `PS4UPLOAD_BASE_URL` | A path to answer under, such as `/ps4`, behind a reverse proxy |
 | `PS4UPLOAD_ALLOW_HOST` | More names the engine answers to, for a reverse proxy on your own domain |
 | `PS4UPLOAD_MCP_READ_ONLY` | AI agents may only look (see [MCP.md](MCP.md)) |

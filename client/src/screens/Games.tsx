@@ -14,6 +14,7 @@ import {
 import { Button } from "../components/Button";
 import { ErrorCard, OpenConnectionLink } from "../components/ErrorCard";
 import { SkeletonRows } from "../components/Skeleton";
+import { GamesCheck } from "../components/GamesCheck";
 import { MissingGames } from "../components/MissingGames";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -66,6 +67,7 @@ export default function Games() {
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
           <GamesView key={ps4.addr} addr={ps4.addr} />
+          <GamesCheck key={`c-${ps4.addr}`} addr={ps4.addr} />
           <MissingGames key={`m-${ps4.addr}`} addr={ps4.addr} />
         </>
       ) : (

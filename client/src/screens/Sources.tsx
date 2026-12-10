@@ -466,6 +466,27 @@ function SourceDialog({
                 ))}
               </datalist>
             )}
+            {/* Buttons too: the box's own list does not open in every web view, nor for a remote. */}
+            {shares && shares.length > 0 && (
+              <div className="flex flex-wrap gap-1.5" data-testid="sources-shares-found">
+                {shares.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="chip min-h-8 px-3 text-xs"
+                    aria-pressed={form.share === s}
+                    onClick={(e) => {
+                      // The label around them would press its first control too.
+                      e.preventDefault();
+                      set({ share: s });
+                    }}
+                    dir="auto"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
             {shares && shares.length === 0 && (
               <span className="text-xs text-[var(--color-muted)]">{tr("sources_no_shares")}</span>
             )}

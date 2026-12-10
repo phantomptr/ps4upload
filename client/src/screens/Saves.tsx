@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
 import {
   ArchiveRestore,
@@ -9,6 +9,7 @@ import {
   History,
   Loader2,
   RefreshCw,
+  Search,
 } from "lucide-react";
 import {
   backupSaves,
@@ -16,14 +17,18 @@ import {
   EngineError,
   gameIconUrl,
   listGames,
+  listSaveBackups,
   listSaves,
   listTransfers,
+  listUsers,
   restoreSaves,
   type Game,
+  type Ps4User,
   type SaveBackupProgress,
   type SaveRestore,
   type Transfer,
 } from "../api/engine";
+import { BrowseEngine } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Callout, EmptyState, ErrorCard, RateFigures } from "../components";
 import { Card, PageHeader } from "../components/Card";
@@ -40,14 +45,17 @@ import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import {
+  filterSaves,
   groupSaves,
   lastBackupKey,
+  lastBackups,
   restoreProgress,
   restoreStartFolder,
+  saveUserName,
   type SaveGroup,
 } from "../lib/saves";
 import { SavesCopyCard, SavesUsbCard } from "../components/SavesElsewhere";
-import { formatDate } from "../lib/formatDate";
+import { formatAgo, formatDate } from "../lib/formatDate";
 import { useLangStore, useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { ShareSave } from "./Share/ShareSave";
@@ -188,6 +196,28 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
   const ps4Label = ps4Name ? `${ps4Name} (${addr})` : addr;
   const [list, setList] = useState<ListState>({ state: "loading" });
   const [games, setGames] = useState<Map<string, Game>>(() => new Map());
+  // Whose saves each user folder holds, and when each game was last backed up.
+  const [users, setUsers] = useState<Ps4User[]>([]);
+  const [backedUp, setBackedUp] = useState<ReadonlyMap<string, number> | null>(null);
+  const [query, setQuery] = useState("");
+  const [user, setUser] = useState("");
+  // A game's page links here with its title ID: the list shows that game. Used up, so the search
+  // can be changed after.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("game");
+  useEffect(() => {
+    if (asked === null) return;
+    setQuery(asked);
+    setUser("");
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("game");
+        return q;
+      },
+      { replace: true },
+    );
+  }, [asked, setParams]);
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [running, setRunning] = useState(false);
@@ -200,9 +230,22 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
   /** The restore whose uploads are followed to their end. */
   const [following, setFollowing] = useState<{ titleId: string; res: SaveRestore } | null>(null);
 
+  /** The backups on this computer: the "Backed up" of each row. */
+  const loadBackups = useCallback(() => {
+    listSaveBackups(undefined, { quiet: true }).then(
+      (r) => setBackedUp(lastBackups(r.backups, addr)),
+      () => undefined,
+    );
+  }, [addr]);
   const load = useCallback(async () => {
     const mine = ++seq.current;
     setBusy(true);
+    loadBackups();
+    // Names only: their folders' names show without them.
+    listUsers(addr, { quiet: true }).then(
+      (u) => seq.current === mine && setUsers(u),
+      () => undefined,
+    );
     // Names and icons only: the list still shows without them.
     listGames(addr).then(
       (g) =>
@@ -223,7 +266,7 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
     } finally {
       if (seq.current === mine) setBusy(false);
     }
-  }, [addr]);
+  }, [addr, loadBackups]);
 
   useEffect(() => {
     void load();
@@ -233,6 +276,13 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
     () => (list.state === "ok" ? list.groups : []),
     [list],
   );
+  const shown = useMemo(() => filterSaves(groups, query, user, (id) => games.get(id)?.name), [groups, query, user, games]);
+  const userName = (folder: string) => saveUserName(users, folder);
+  /** The users with saves here, to pick one. */
+  const owners = useMemo(() => [...new Set(groups.flatMap((g) => g.saves.map((s) => s.user)))], [groups]);
+  // The user picked has no saves left here.
+  const picked = owners.includes(user) ? user : "";
+  if (picked !== user) setUser(picked);
 
   const backUp = async (
     titleIds: string[],
@@ -257,6 +307,7 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
         finish(act, "done", { detail: b.folder || dest });
         if (b.folder) safeSetItem(lastBackupKey(id), b.folder);
         setRows((r) => ({ ...r, [id]: { state: "done", folder: b.folder } }));
+        setBackedUp((m) => new Map(m ?? []).set(id, Date.now()));
         done++;
       } catch (e) {
         finish(act, "failed", { error: errorWords(e) });
@@ -417,8 +468,8 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
           </Button>
           <Button
             variant="primary"
-            onClick={() => void run(groups.map((g) => g.titleId))}
-            disabled={running || groups.length === 0}
+            onClick={() => void run(shown.map((g) => g.titleId))}
+            disabled={running || shown.length === 0}
           >
             <HardDriveDownload className="h-4 w-4" aria-hidden />
             {tr("saves_backup_all")}
@@ -464,15 +515,50 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
         <EmptyState icon={Gamepad2} title={tr("saves_empty")} />
       )}
 
-      {groups.length > 0 && (
+      {(groups.length > 5 || owners.length > 1 || query !== "") && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <label className="relative min-w-48 flex-1">
+            <span className="sr-only">{tr("games_search")}</span>
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]" aria-hidden />
+            <input
+              type="search"
+              className="min-h-10 w-full rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] ps-10 pe-4 text-sm placeholder:text-[var(--color-muted)]"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={tr("games_search")}
+            />
+          </label>
+          {owners.length > 1 && (
+            <select
+              className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm"
+              value={user}
+              onChange={(e) => setUser(e.target.value)}
+              aria-label={tr("nav_users")}
+            >
+              <option value="">{tr("saves_user_all")}</option>
+              {owners.map((o) => (
+                <option key={o} value={o}>
+                  {userName(o)}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+      {groups.length > 0 && shown.length === 0 && (
+        <p className="text-sm text-[var(--color-muted)]">{tr("games_no_match")}</p>
+      )}
+      {shown.length > 0 && (
         <ul className="flex flex-col divide-y divide-[var(--color-border)]">
-          {groups.map((g) => (
+          {shown.map((g) => (
             <SaveRow
               key={g.titleId}
               addr={addr}
               group={g}
               game={games.get(g.titleId)}
               row={rows[g.titleId]}
+              backedUp={backedUp === null ? undefined : (backedUp.get(g.titleId) ?? 0)}
+              userName={userName}
               disabled={running}
               onBackUp={() => void run([g.titleId])}
               onRestore={() => void askRestore(g.titleId)}
@@ -485,7 +571,10 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
         <VersionsDialog
           titleId={versionsOf}
           name={games.get(versionsOf)?.name ?? versionsOf}
-          onClose={() => setVersionsOf(null)}
+          onClose={() => {
+            setVersionsOf(null);
+            loadBackups();
+          }}
           onRestore={(folder) => {
             setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, users: usersWith(versionsOf), folder });
             setVersionsOf(null);
@@ -496,6 +585,7 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
         <RestoreDialog
           ask={ask}
           ps4={ps4Label}
+          userName={userName}
           onCancel={() => setAsk(null)}
           onConfirm={(folder) => void restore(ask.titleId, folder)}
         />
@@ -509,6 +599,8 @@ function SaveRow({
   group,
   game,
   row,
+  backedUp,
+  userName,
   disabled,
   onBackUp,
   onRestore,
@@ -518,6 +610,10 @@ function SaveRow({
   group: SaveGroup;
   game?: Game;
   row?: RowState;
+  /** When it was last backed up: 0 for never, left out while not known. */
+  backedUp?: number;
+  /** A user folder as the person knows it. */
+  userName: (folder: string) => string;
   disabled: boolean;
   onBackUp: () => void;
   onRestore: () => void;
@@ -549,6 +645,11 @@ function SaveRow({
             <span dir="ltr">{formatBytes(group.size)}</span>
             {group.changed !== undefined && <> · {changed(group.changed)}</>}
           </p>
+          {backedUp !== undefined && (
+            <p className="text-xs text-[var(--color-muted)]" data-testid="save-backed-up">
+              {backedUp > 0 ? tr("saves_backed_up_ago", { when: formatAgo(backedUp, lang) }) : tr("saves_not_backed_up")}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
         <Button onClick={onBackUp} disabled={disabled}>
@@ -595,7 +696,7 @@ function SaveRow({
                 </span>
                 {multiUser && (
                   <span className="text-xs text-[var(--color-muted)]">
-                    {tr("saves_user", { user: s.user })}
+                    {tr("saves_user", { user: userName(s.user) })}
                   </span>
                 )}
                 <span className="text-xs text-[var(--color-muted)]" dir="ltr">
@@ -670,7 +771,7 @@ function SaveRow({
       {(row?.state === "restored" || row?.state === "error") &&
         row.skipped?.map((user) => (
           <p key={user} className="ms-13 text-sm text-[var(--color-warn)]">
-            {tr("saves_restore_skipped", { user })}
+            {tr("saves_restore_skipped", { user: userName(user) })}
           </p>
         ))}
       {(row?.state === "restored" || row?.state === "error") &&
@@ -733,12 +834,15 @@ function SaveProgress({
 function RestoreDialog({
   ask,
   ps4,
+  userName,
   onCancel,
   onConfirm,
 }: {
   ask: RestoreAsk;
   /** The PS4 the saves go to, as the person knows it: its name and address. */
   ps4: string;
+  /** A user folder as the person knows it. */
+  userName: (folder: string) => string;
   onCancel: () => void;
   onConfirm: (folder: string) => void;
 }) {
@@ -761,7 +865,7 @@ function RestoreDialog({
         </p>
         {ask.users.length > 0 && (
           <p className="text-sm" data-testid="restore-whose">
-            {tr("saves_restore_whose", { users: ask.users.map((user) => tr("saves_user", { user })).join(", ") })}
+            {tr("saves_restore_whose", { users: ask.users.map((user) => tr("saves_user", { user: userName(user) })).join(", ") })}
           </p>
         )}
         <Callout tone="warn" title={tr("saves_restore_replaced")}>
@@ -786,6 +890,11 @@ function RestoreDialog({
               dir="ltr"
             />
           </label>
+        )}
+        {!ask.folder && (
+          <div>
+            <BrowseEngine kind="folder" onPick={setFolder} />
+          </div>
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" onClick={onCancel}>

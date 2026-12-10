@@ -437,6 +437,8 @@
   "GET /api/ps4/unfinished": { "summary": "Uploads this engine started on a PS4 that never finished (kept there 7 days)" },
   "POST /api/ps4/unfinished/discard": { "summary": "Delete an unfinished upload and its partial files from the PS4" },
   "POST /api/ps4/fs/diff": { "summary": "Preview an upload of a folder: files new, changed, only on the PS4, the same" },
+  "GET /api/shared/prefs": { "summary": "The web UI's settings every browser of this engine shares" },
+  "PUT /api/shared/prefs": { "summary": "Save the settings browsers share" },
   "GET /api/settings/backup": { "summary": "The engine's settings in one document to keep (not the owner's switches, nothing secret)" },
   "POST /api/settings/restore": { "summary": "Write a settings backup back (read at the engine's next start)" }
  },

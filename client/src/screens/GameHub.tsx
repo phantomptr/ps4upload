@@ -4,7 +4,7 @@
  * computer with its status and actions, and its extra copies. Its updates and add-ons have a tab
  * each, which follow an install from the list to "on the PS4".
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft,
@@ -18,7 +18,9 @@ import {
   Images,
   Puzzle,
   RefreshCw,
+  Save,
   Share2,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { canUninstallAddOn, uninstallAddOn } from "../api/addonUninstall";
@@ -83,13 +85,17 @@ export default function GameHub() {
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
 
+  // A newer read wins over an older one still on its way.
+  const seq = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++seq.current;
     const read = doneIds(useInstallQueue.getState().items);
     try {
       const r = await getCollectionTitle(titleId, addr);
-      setLoaded({ state: "ready", ...r, read });
+      if (seq.current === mine) setLoaded({ state: "ready", ...r, read });
     } catch (err) {
-      setLoaded({ state: "error", err });
+      // A read again that fails leaves the page (and what is open on it) as it was.
+      if (seq.current === mine) setLoaded((was) => (was.state === "ready" ? was : { state: "error", err }));
     }
   }, [titleId, addr]);
 
@@ -273,6 +279,18 @@ function Hub({
               {tr("nav_captures")}
             </Link>
             {addr && (
+              <>
+                <Link to={`/saves?game=${encodeURIComponent(t.titleId)}`} className="chip min-h-8 gap-1.5 px-3 text-xs">
+                  <Save className="h-3.5 w-3.5" aria-hidden />
+                  {tr("nav_saves")}
+                </Link>
+                <Link to={`/cheats?game=${encodeURIComponent(t.titleId)}`} className="chip min-h-8 gap-1.5 px-3 text-xs">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                  {tr("nav_cheats")}
+                </Link>
+              </>
+            )}
+            {addr && (
               <button type="button" className="chip min-h-8 gap-1.5 px-3 text-xs" onClick={() => setSharing(true)} data-testid="game-share">
                 <Share2 className="h-3.5 w-3.5" aria-hidden />
                 {tr("share_with_friend")}
@@ -283,7 +301,10 @@ function Hub({
           <p className="mt-3 text-sm text-[var(--color-muted)]">
             {t.installed
               ? tr("game_summary_installed", { name: name || tr("ps4_default_name"), version: t.installed.version })
-              : tr("game_summary_not_installed", { name: name || tr("ps4_default_name") })}
+              : // Only when its games were read: a PS4 that does not answer says nothing.
+                ps4
+                ? tr("game_summary_not_installed", { name: name || tr("ps4_default_name") })
+                : null}
           </p>
           {addr && <ConsoleLine name={name} addr={addr} />}
         </div>

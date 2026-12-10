@@ -38,9 +38,14 @@ sent. Any other device must pair with a code the PS4 shows as a notification, an
 by itself for 5 minutes only while nothing is paired yet. Ways past the handshake or the
 pairing, or bugs in the helper's message handling, are in scope.
 
-**The engine.** The engine has no password. It listens on this computer only (127.0.0.1:19310)
-unless `PS4UPLOAD_BIND` says otherwise (the Docker images); then only the addresses in
-`PS4UPLOAD_ALLOW_IP` may use it, and requests from other websites are refused. Every request must
+**The engine.** The engine has no password, so only the computer (or phone) it runs on and the
+addresses in `PS4UPLOAD_ALLOW_IP` may use it, and requests from other websites are refused. It
+listens on the network (port 19310; UDP 19262 says where it is), because friends and PS4Upload
+Play on a console reach it there. Any other device reaches only: the guest page and its socket
+(`/join`), the phone controller's (`/pad`), a share's (`/share`), PS4Upload Play's socket
+(`/api/play/app`), a room's preview, signalling, connection test and bridge, the supporters list,
+and icons. Each checks an invite, a key or a pairing, or waits for you to allow it, before it
+gives anything. `PS4UPLOAD_BIND=127.0.0.1` keeps the engine to this computer. Every request must
 name the engine by an address, `localhost`, a local-only name (`nas.local`) or a name in
 `PS4UPLOAD_ALLOW_HOST`, so a page that points its own name at the engine is refused too. The package
 server for Stream & install (port 19311) is on the network so the PS4 can download from it; it

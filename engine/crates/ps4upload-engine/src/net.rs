@@ -1,9 +1,13 @@
 //! Who may reach the engine, and where.
 //!
-//! The engine has no password, so by default it listens on loopback (127.0.0.1) only. A self-
-//! hosted engine (the Docker images, engine/README.md) listens on the network instead:
+//! The engine has no password. It listens on every interface, because friends' and phones' pages
+//! and PS4Upload Play on a console reach it over the home network, and the [`guard`] in front of
+//! every route lets a device on the network reach those few paths ([`guest_path`]) and nothing
+//! else: the API, the app's pages and `/mcp` are this computer's, by the address the connection
+//! really comes from.
 //!
-//! - `PS4UPLOAD_BIND`: the address to listen on (`0.0.0.0` for every interface). Unset: loopback.
+//! - `PS4UPLOAD_BIND`: the address to listen on (`127.0.0.1` for this computer only). Unset: every
+//!   interface.
 //! - `PS4UPLOAD_ALLOW_IP`: the other computers that may use it, comma-separated addresses or
 //!   ranges (`192.168.1.0/24`). Anyone else gets a 403 that names their address and this
 //!   setting. Loopback is always allowed.
@@ -273,16 +277,37 @@ pub fn normalize_base(raw: &str) -> Option<String> {
     ok.then(|| format!("/{trimmed}"))
 }
 
-/// The address to listen on: `PS4UPLOAD_BIND`'s address with `port`, else loopback. Err names
-/// a value that is not an IP address.
+/// The address to listen on: `PS4UPLOAD_BIND`'s address with `port`, else every interface. Err
+/// names a value that is not an IP address.
 pub fn bind_addr(raw: Option<&str>, port: u16) -> Result<SocketAddr, String> {
     match raw.map(str::trim).filter(|v| !v.is_empty()) {
-        None => Ok(SocketAddr::from((Ipv4Addr::LOCALHOST, port))),
+        None => Ok(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))),
         Some(v) => v
             .parse::<IpAddr>()
             .map(|ip| SocketAddr::new(ip, port))
             .map_err(|_| format!("{BIND_ENV}={v} is not an IP address (e.g. 0.0.0.0)")),
     }
+}
+
+/// Listens on `addr`. For every interface, only when nothing answers on this computer's own
+/// address at that port already: some systems let a listener on every interface open beside an
+/// engine on 127.0.0.1 alone (one from before 0.0.9), and the app would then talk to that one.
+pub async fn listen(addr: SocketAddr) -> std::io::Result<tokio::net::TcpListener> {
+    if addr.ip().is_unspecified() && addr.port() != 0 {
+        let here = SocketAddr::from((Ipv4Addr::LOCALHOST, addr.port()));
+        let taken = tokio::time::timeout(
+            std::time::Duration::from_millis(500),
+            tokio::net::TcpStream::connect(here),
+        )
+        .await;
+        if matches!(taken, Ok(Ok(_))) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AddrInUse,
+                format!("another program already answers on {here}"),
+            ));
+        }
+    }
+    tokio::net::TcpListener::bind(addr).await
 }
 
 /// What the network side of the engine is set to.
@@ -572,8 +597,8 @@ pub(crate) async fn guard(
 /// socket, which check the invite or resume token themselves; the phone's page and socket, which
 /// check the link's key or wait for the computer to allow it; the signalling and the checks
 /// socket; a room's preview (rate-limited, never an address). Everything else of `/api/join` is
-/// the host's. They only matter when the engine listens beyond this computer (`PS4UPLOAD_BIND`).
-fn guest_path(path: &str, base: &str) -> bool {
+/// the host's. This list is all a device on the network reaches (tests/access.rs walks the rest).
+pub(crate) fn guest_path(path: &str, base: &str) -> bool {
     let path = path.strip_prefix(base).unwrap_or(path);
     matches!(
         path,
@@ -782,21 +807,30 @@ mod tests {
     }
 
     #[test]
-    fn bind_is_loopback_unless_set() {
-        assert_eq!(
-            bind_addr(None, 19310).unwrap().to_string(),
-            "127.0.0.1:19310"
-        );
+    fn bind_is_every_interface_unless_set() {
+        assert_eq!(bind_addr(None, 19310).unwrap().to_string(), "0.0.0.0:19310");
         assert_eq!(
             bind_addr(Some("  "), 19310).unwrap().to_string(),
-            "127.0.0.1:19310"
+            "0.0.0.0:19310"
         );
         assert_eq!(
-            bind_addr(Some("0.0.0.0"), 1).unwrap().to_string(),
-            "0.0.0.0:1"
+            bind_addr(Some("127.0.0.1"), 1).unwrap().to_string(),
+            "127.0.0.1:1"
         );
         assert_eq!(bind_addr(Some("::"), 2).unwrap().to_string(), "[::]:2");
         assert!(bind_addr(Some("everywhere"), 3).is_err());
+    }
+
+    /// An engine on 127.0.0.1 alone holds the port: the one for every interface does not open
+    /// beside it.
+    #[tokio::test]
+    async fn an_engine_already_here_keeps_the_port() {
+        let old = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = old.local_addr().unwrap().port();
+        let e = listen(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)))
+            .await
+            .unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::AddrInUse);
     }
 
     #[test]

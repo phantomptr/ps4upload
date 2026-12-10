@@ -10,10 +10,14 @@
     />
     <link rel="icon" type="image/png" href="./logo-square.png" />
     <meta name="theme-color" content="#1e1e20" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PS4Upload" />
     <title>PS4Upload</title>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Plain ES5, before the bundle: a notice instead of a blank window on an old WebView. -->
+    <script src="./boot-guard.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
