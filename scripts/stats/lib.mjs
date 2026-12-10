@@ -51,9 +51,9 @@ export function classifyAsset(name) {
   if (/\.elf(\.gz)?$/.test(n)) return "helper";
   if (/\.(apk|aab)$/.test(n)) return "android";
   if (/\.ipa$/.test(n)) return "ios";
-  if (/-win-|\.(exe|msi|msix)$/.test(n)) return "windows";
-  if (/-mac-|-macos-|\.dmg$|\.app\.tar\.gz$/.test(n)) return "mac";
-  if (/-linux-|\.(appimage|deb|rpm|flatpak)$/.test(n)) return "linux";
+  if (n.includes("-win-") || /\.(exe|msi|msix)$/.test(n)) return "windows";
+  if (n.includes("-mac-") || n.includes("-macos-") || /(\.dmg|\.app\.tar\.gz)$/.test(n)) return "mac";
+  if (n.includes("-linux-") || /\.(appimage|deb|rpm|flatpak)$/.test(n)) return "linux";
   return "other";
 }
 

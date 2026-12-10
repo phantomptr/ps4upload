@@ -9,7 +9,7 @@
 //
 // Rows are merged by date, newest answer wins, so running it daily, twice a day or after a
 // few missed days all give the same file. The API has counts and site names only, no visitor.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TRAFFIC_COLUMNS, trafficRows, upsertCsv } from "./lib.mjs";
@@ -18,7 +18,13 @@ import { TRAFFIC_COLUMNS, trafficRows, upsertCsv } from "./lib.mjs";
 export function writeTraffic(out, { views, clones, referrers, paths }, at = new Date().toISOString()) {
   mkdirSync(out, { recursive: true });
   const csv = path.join(out, "traffic.csv");
-  const old = existsSync(csv) ? readFileSync(csv, "utf8") : null;
+  // Read it if it is there (no check-then-read: the file could change in between).
+  let old = null;
+  try {
+    old = readFileSync(csv, "utf8");
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+  }
   writeFileSync(csv, upsertCsv(old, TRAFFIC_COLUMNS, trafficRows(views, clones)));
   const latest = {
     updated: at,
