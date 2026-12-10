@@ -1,16 +1,31 @@
 /**
- * Short messages in a corner of the app when a job ends: an upload, a download, an install, a
- * helper or payload send (done or failed). Settings can turn them off. They are fed by the
- * Activity history (state/activity.ts) and shown by components/Toaster.tsx.
+ * Short messages in a corner of the app (components/Toaster.tsx shows them): a job that ended (an
+ * upload, a download, an install, a helper or payload send), or a plain answer to something the
+ * person asked for. Settings can turn the job messages off. The job ones are fed by the Activity
+ * history (state/activity.ts).
+ *
+ * Four tones, each with its own time on screen: info 4 s, success 3 s, warn 6 s, critical stays
+ * until closed. At most MAX_SHOWN show at once; the rest wait in line, in order, and none is
+ * dropped. A waiting message's time starts when it shows. Errors are not messages: they are said
+ * where they happened and kept in the bell (state/notifications.ts); a job that failed is a warn.
  */
 import { create } from "zustand";
 import type { ActivityEntry, ActivityKind } from "../lib/activity";
 import { onActivityFinished } from "./activity";
 import { useSettings } from "./settings";
 
+export type ToastTone = "info" | "success" | "warn" | "critical";
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface Toast {
   id: number;
-  tone: "good" | "bad";
+  tone: ToastTone;
+  /** How long it stays once shown, in ms; null stays until closed. */
+  duration: number | null;
   /** The job it is about; none for a plain message (`text`). */
   kind?: ActivityKind;
   label: string;
@@ -19,7 +34,22 @@ export interface Toast {
   /** What went wrong, for a failed job. */
   error?: string;
   errorKey?: string;
+  /** A button under the message; pressing it also closes the message. */
+  action?: ToastAction;
 }
+
+export type ToastInput = Omit<Toast, "id" | "duration"> & { duration?: number | null };
+
+/** How long each tone stays on screen (null: until closed). */
+export const TONE_DURATION: Record<ToastTone, number | null> = {
+  info: 4000,
+  success: 3000,
+  warn: 6000,
+  critical: null,
+};
+
+/** At most this many show at once; newer ones wait until one goes. */
+export const MAX_SHOWN = 3;
 
 /** The jobs that get a message; the quick ones (uninstall, saves) show their result where they
  *  were started. */
@@ -35,18 +65,12 @@ const TOAST_KINDS: ReadonlySet<ActivityKind> = new Set([
   "schedule",
 ]);
 
-/** How long a message stays (a failure a little longer). */
-const SHOW_MS = 6000;
-const SHOW_BAD_MS = 10000;
-/** At most this many at once; the oldest goes. */
-const MAX_SHOWN = 4;
-
 /** The message an ended entry gets, or null for none. */
-export function toastFor(entry: ActivityEntry, enabled: boolean): Omit<Toast, "id"> | null {
+export function toastFor(entry: ActivityEntry, enabled: boolean): ToastInput | null {
   if (!enabled || !TOAST_KINDS.has(entry.kind)) return null;
   if (entry.outcome !== "done" && entry.outcome !== "failed") return null;
   return {
-    tone: entry.outcome === "done" ? "good" : "bad",
+    tone: entry.outcome === "done" ? "success" : "warn",
     kind: entry.kind,
     label: entry.label,
     error: entry.error,
@@ -54,28 +78,70 @@ export function toastFor(entry: ActivityEntry, enabled: boolean): Omit<Toast, "i
   };
 }
 
+/** The messages on screen now: the oldest MAX_SHOWN; the rest wait. */
+export function shownToasts<T>(toasts: readonly T[]): T[] {
+  return toasts.slice(0, MAX_SHOWN);
+}
+
 interface ToastsState {
+  /** Every message not closed yet, oldest first: the first MAX_SHOWN show, the rest wait. */
   toasts: Toast[];
-  push: (t: Omit<Toast, "id">) => void;
+  push: (t: ToastInput) => number;
   dismiss: (id: number) => void;
+  dismissAll: () => void;
 }
 
 let next = 1;
 
-export const useToasts = create<ToastsState>((set, get) => ({
-  toasts: [],
-  push: (t) => {
-    const id = next++;
-    set({ toasts: [...get().toasts, { ...t, id }].slice(-MAX_SHOWN) });
-    setTimeout(() => get().dismiss(id), t.tone === "bad" ? SHOW_BAD_MS : SHOW_MS);
-  },
-  dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
-}));
+/** One timer per shown message, started when it shows (not when it is pushed), so a message that
+ *  waited still gets its full time on screen. */
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
+
+function clearTimer(id: number) {
+  const t = timers.get(id);
+  if (t !== undefined) {
+    clearTimeout(t);
+    timers.delete(id);
+  }
+}
+
+export const useToasts = create<ToastsState>((set, get) => {
+  /** Starts the time of each shown message that has none yet. */
+  const startShown = () => {
+    for (const t of shownToasts(get().toasts)) {
+      if (t.duration === null || timers.has(t.id)) continue;
+      const id = t.id;
+      timers.set(
+        id,
+        setTimeout(() => get().dismiss(id), t.duration),
+      );
+    }
+  };
+  return {
+    toasts: [],
+    push: (t) => {
+      const id = next++;
+      const duration = t.duration === undefined ? TONE_DURATION[t.tone] : t.duration;
+      set({ toasts: [...get().toasts, { ...t, id, duration }] });
+      startShown();
+      return id;
+    },
+    dismiss: (id) => {
+      clearTimer(id);
+      set({ toasts: get().toasts.filter((t) => t.id !== id) });
+      startShown();
+    },
+    dismissAll: () => {
+      for (const id of [...timers.keys()]) clearTimer(id);
+      set({ toasts: [] });
+    },
+  };
+});
 
 /** A plain message, shown whatever the job-message setting says (it answers something the person
  *  asked for). */
-export function pushNotice(tone: Toast["tone"], text: string): void {
-  useToasts.getState().push({ tone, label: "", text });
+export function pushNotice(tone: ToastTone, text: string, action?: ToastAction): number {
+  return useToasts.getState().push({ tone, label: "", text, action });
 }
 
 onActivityFinished((entry) => {
