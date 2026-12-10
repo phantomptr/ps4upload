@@ -6,6 +6,27 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Your saves and files are safer.**
+  - A save backup says so when it could not read a user's saves, instead of leaving them out.
+  - Automatic save backups are made again after you choose another folder.
+  - Cleanup leaves a folder alone if you have put files in it since the scan.
+  - "Uninstall and install again" checks the package before it removes the game.
+  - Copying saves to another PS4, or restoring them from a USB drive, asks first.
+  - Deleting several items in Files stops if you leave the screen, and says how many were deleted.
+- **Uploads and the queue.** After a restart, a queued upload goes on with its own files. "Send now"
+  no longer leaves a queued upload paused. A PS4 that is busy or off gives fewer errors, and no
+  longer slows down your other PS4s.
+- **Installs** to an external drive no longer show as failed, and one that could not start is
+  cleared from the PS4. Not tested on a PS4 yet.
+- **Safer on a network.** The engine is stricter about websites and other devices reaching it.
+  Minion's pages are fully off until you turn Minion on. Behind a reverse proxy, see the updated
+  guide: the proxy has to pass on the visitor's address.
+- **Install on quit** never puts an older version over a newer one, and on Windows the app stays
+  closed afterwards. Not tested on Windows yet.
+- **Smaller fixes.** Open in Files opens the right folder. Saves and the speed test no longer get
+  stuck if you look at another screen meanwhile. Microphones turn off when you leave the stream.
+  Scheduled rest mode waits for installs and backups. Undoing a user's offline sign-in leaves the
+  other users' alone.
 - **PS4Upload Play, the console app.** On a PS4 or PS5, join friends' rooms on the TV; on your
   own PS4, see and run your room from the couch. It finds PS4Upload on your home network by
   itself, and pairs with a code on the TV or by itself through PS4Upload's helper. A console app
