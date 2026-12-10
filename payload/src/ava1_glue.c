@@ -24,6 +24,7 @@
 #include "reg_scan.h"
 #include "sys_log.h"
 #include "usb_eject.h"
+#include "vpad_ps4.h"
 #include "rp_account.h"
 
 #include <errno.h>
@@ -262,6 +263,14 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_HW_FAN_THRESHOLD:
         return text_rc(fan_threshold_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_VPAD_OPEN:
+    case AVA1_METHOD_VPAD_STATE:
+    case AVA1_METHOD_VPAD_STATES:
+    case AVA1_METHOD_VPAD_HB:
+    case AVA1_METHOD_VPAD_CLOSE:
+    case AVA1_METHOD_VPAD_OUTPUT:
+    case AVA1_METHOD_VPAD_STATUS:
+        return text_rc(vpad_rpc(method, (const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     default: return mgmt_error(out, cap, out_len, AVA1_ERR_UNKNOWN_METHOD, "unsupported");
     }
 }
@@ -378,6 +387,7 @@ void ava1_payload_stop(int wait_ms) {
     ava1_server_stop();
     end = mono_ms() + wait_ms;
     while ((ava1_server_conns() > 0 || ava1_server_rpc_inflight() > 0) && mono_ms() < end) usleep(10000);
+    vpad_console_stop(); /* every guest pad off the console before the helper goes */
     if (!g_data_on) return;
     if (ava1_server_rpc_inflight() > 0) {
         /* a worker may still be in the data layer: tearing it down under it is a use-after-free */

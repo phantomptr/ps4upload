@@ -266,6 +266,8 @@ CLAUDE.md
 client/src-tauri/binaries/
 client/src-tauri/resources/
 payload/hello.elf
+payload/padprobe.elf
+payload/padtest.elf
 engine/crates/ps4upload-engine/payload/
 
 # The website's FAQ page, made from FAQ.md on every deploy (scripts/site-faq.mjs).

@@ -831,3 +831,19 @@ size_t sceLibcMspaceMallocUsableSize(void *p) {
     (void)p;
     return 0;
 }
+
+/* ---- guest controllers (vpad_ps4.c is not built here) ------------------------------------- */
+
+/* As a PS4 whose libScePad has no virtual-device calls answers. */
+int vpad_rpc(uint16_t method, const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    static const char no[] = "{\"ok\":false,\"err\":\"vpad_unsupported\"}";
+    (void)method;
+    (void)body;
+    (void)len;
+    if (cap < sizeof no - 1) return -1;
+    memcpy(out, no, sizeof no - 1);
+    *out_len = sizeof no - 1;
+    return 0;
+}
+
+void vpad_console_stop(void) {}

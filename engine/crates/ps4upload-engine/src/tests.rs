@@ -1455,7 +1455,8 @@ async fn a_cancelled_upload_resumes_on_retry_and_one_console_runs_one_at_a_time(
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let file = node.local_file("big.bin", &big);
     let small = node.local_file("small.bin", b"small");
     let add =
@@ -1536,7 +1537,16 @@ async fn pairing_by_code_through_the_api() {
         (400, Some("bad_request")),
         "{v}"
     );
-    let shown = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+    // The client hears "not paired" a moment before the node lists the session with its code.
+    let mut shown = None;
+    for _ in 0..200 {
+        shown = node.ctx.code_for_test(&stranger.public_key());
+        if shown.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let shown = shown.expect("the code on the TV");
     let (code, v) = req(
         a,
         "POST",
@@ -2153,7 +2163,8 @@ async fn uploads_pause_resume_and_one_can_go_first() {
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let big_file = node.local_file("big.bin", &big);
     let one = node.local_file("one.bin", b"one");
     // Large enough that the big one is seen paused while this one runs.
@@ -2220,7 +2231,8 @@ async fn a_paused_upload_resumes_where_it_stopped_and_a_new_one_can_take_its_job
         backoff: Some(Duration::from_millis(20)),
     }));
     let a = start(st).await;
-    let big = data(6 << 20);
+    // Four seconds at the cap: a slow runner still gets its pause in before the end.
+    let big = data(16 << 20);
     let file = node.local_file("resume.bin", &big);
     let (_, v) = req(
         a,

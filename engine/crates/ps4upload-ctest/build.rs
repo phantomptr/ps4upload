@@ -130,7 +130,9 @@ fn main() {
 
     // The helper. Not built here: main.c (the process's own start), elevate.c (the console's
     // kernel), takeover.c and life_port.c (another helper's process), platform_ps4.c (the
-    // library's PS4 platform file: this computer uses the POSIX one).
+    // library's PS4 platform file: this computer uses the POSIX one), vpad_ps4.c (the console's
+    // virtual controllers; payload/tests/vpad_ps4_selftest.c tests its rules, fake_ps4.c answers
+    // for it here).
     let bsd = [
         "apps.c",
         "usb_eject.c",
@@ -144,6 +146,7 @@ fn main() {
         "takeover.c",
         "life_port.c",
         "platform_ps4.c",
+        "vpad_ps4.c",
         "path_policy.c",
         "ava1_glue.c",
     ];
