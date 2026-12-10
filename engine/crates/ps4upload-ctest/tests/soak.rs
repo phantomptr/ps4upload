@@ -115,6 +115,7 @@ async fn soak_whole_jobs_leave_nothing_behind() {
                 let slow = Tuning {
                     bandwidth_cap: Some(32 << 20),
                     backoff: None,
+                    away_limit: None,
                 };
                 upload(&c2, CONSOLE, job, &p, &d, pr, ca, &slow).await
             })
