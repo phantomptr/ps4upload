@@ -950,26 +950,48 @@ pub(crate) fn outside_shared(ip: IpAddr) -> bool {
 
 static NET: Mutex<Option<Arc<Net>>> = Mutex::new(None);
 
-/// Every port a driver started on in this process (the tests'). The driver runs in the runtime
-/// of the test that started it and a new one starts when that test ends, so [`NET_PORT`] read
-/// once is not always the port of the driver that mapped a test's room: a test telling the
-/// driver's mappings from others' checks against all of them.
+/// Every port a driver started on in this process (the tests'): a test telling the driver's
+/// mappings from others' checks against all of them.
 #[cfg(test)]
 pub(crate) static TEST_DRIVER_PORTS: Mutex<Vec<u16>> = Mutex::new(Vec::new());
 
+/// One start at a time: two first uses at once (a room opening while a share does) each bound
+/// their sockets, and the one that lost had already written its port to [`NET_PORT`], so the
+/// room's card and the router's mapping named a port nothing listened on.
+static NET_STARTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// The tests' driver runs here, not in the runtime of the test that first used it: that runtime
+/// ends with its test, and the driver with it, under any other test using it at that moment (its
+/// room and peers gone, its next command refused).
+#[cfg(test)]
+fn test_runtime() -> &'static tokio::runtime::Runtime {
+    static RT: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
+    RT.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("test-net-driver")
+            .enable_all()
+            .build()
+            .expect("the tests' driver runtime")
+    })
+}
+
 /// The driver, started on first use (in a Tokio runtime). None when no socket could be opened.
-/// A driver whose task ended (its runtime shut down: each test has its own) is started again.
+/// A driver whose task ended is started again.
 pub(crate) async fn net() -> Option<Arc<Net>> {
     let alive = |n: &Option<Arc<Net>>| n.clone().filter(|n| !n.cmd.is_closed());
     if let Some(n) = alive(&NET.lock().unwrap_or_else(|e| e.into_inner())) {
         return Some(n);
     }
-    let n = start().await?;
-    let mut g = NET.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(other) = alive(&g) {
-        return Some(other); // another start won; this one's sockets close with its task
+    let _one = NET_STARTING.lock().await;
+    if let Some(n) = alive(&NET.lock().unwrap_or_else(|e| e.into_inner())) {
+        return Some(n);
     }
-    *g = Some(n.clone());
+    #[cfg(test)]
+    let n = test_runtime().spawn(start()).await.ok()??;
+    #[cfg(not(test))]
+    let n = start().await?;
+    *NET.lock().unwrap_or_else(|e| e.into_inner()) = Some(n.clone());
     Some(n)
 }
 
@@ -3446,6 +3468,23 @@ mod track_tests {
 #[cfg(test)]
 mod home_tests {
     use super::*;
+
+    /// A test's runtime ends with the test. The driver it used goes on for the tests still using
+    /// it: one that ended there refused another test's next command (a full run failed so, once).
+    #[test]
+    fn the_driver_outlives_the_runtime_of_the_test_that_used_it() {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let n = rt.block_on(net()).expect("a driver on loopback");
+        let again = rt.block_on(net()).unwrap();
+        assert!(Arc::ptr_eq(&n, &again), "one driver, however often asked");
+        drop(rt);
+        assert!(!n.cmd.is_closed(), "the driver ended with the runtime");
+        assert!(n.cmd.send(Cmd::RoomClose("no-such-room".into())).is_ok());
+    }
 
     #[test]
     fn home_joins_leave_places_for_invited_guests_and_for_each_other() {
