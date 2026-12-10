@@ -14115,7 +14115,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{ok:true, drive_id, name}`: names the drive with that id (`drive_id` in `GET /api/ps4/volumes`); an empty `name` forgets it",
+        "summary": "Name one of a PS4's drives",
         "tags": [
           "consoles"
         ],
