@@ -8,6 +8,7 @@ import { Button } from "../../components";
 import { useTr } from "../../state/lang";
 import { getEngineUrl } from "../../state/engine";
 import { appFullscreen } from "../../lib/appFullscreen";
+import { focusForControllers } from "./immersive";
 
 /** How long a second Back counts as meaning it. */
 const BACK_AGAIN_MS = 3000;
@@ -78,6 +79,7 @@ function PadRemoteLive() {
   useEffect(() => {
     // Not allowed without a press (a link opened in the app): the controller fills the window.
     void appFullscreen(true).catch(() => undefined);
+    void focusForControllers();
     return () => void appFullscreen(false).catch(() => undefined);
   }, []);
 

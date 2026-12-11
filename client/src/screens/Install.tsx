@@ -23,7 +23,6 @@ import { installStages } from "../lib/installStages";
 import {
   canRemove,
   installSummary,
-  isBusy,
   isPackageLink,
   isPackagePath,
   packageKindKey,
