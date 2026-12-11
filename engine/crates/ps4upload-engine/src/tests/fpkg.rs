@@ -166,6 +166,57 @@ async fn a_game_and_its_update_become_one_package() {
     );
     assert_eq!(tree.read("data/level1.bin").unwrap(), data(70_000));
 
+    // What is inside it, and one of its files.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/files",
+        &body(json!({ "source": src(&output) })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(
+        v["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["path"] == "data/level2.bin" && f["size"] == 11),
+        "{v}"
+    );
+    let at = format!("/api/fpkg/file?source={}&path=", src(&output));
+    let (code, head, bytes) = raw(a, "GET", &format!("{at}data/level2.bin"), b"").await;
+    assert_eq!((code, bytes), (200, b"new level 2".to_vec()));
+    assert!(head.contains("level2.bin"), "{head}");
+    let (code, v) = req(a, "GET", &format!("{at}../level2.bin"), b"").await;
+    assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
+
+    // The package as a game folder again: its files, and no second one over it.
+    let as_folder =
+        json!({ "source": src(&output), "output_dir": src(&out), "make": "folder" });
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(as_folder.clone())).await;
+    assert_eq!(code, 202, "{v}");
+    assert_eq!(v["make"], "folder");
+    let made = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(made["state"], "done", "{made}");
+    let folder = out.join("TEST00042-app");
+    assert_eq!(made["output"], src(&folder));
+    assert_eq!(
+        std::fs::read(folder.join("data/level2.bin")).unwrap(),
+        b"new level 2"
+    );
+    assert!(!out.join("TEST00042-app.partial").exists());
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(as_folder)).await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("exists")), "{v}");
+    // A folder is one already.
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/fpkg/build",
+        &body(json!({ "source": src(&game), "output_dir": src(&out), "make": "folder" })),
+    )
+    .await;
+    assert_eq!(code, 400);
+
     // Made again: the package there is never replaced, unless a second name is asked for.
     let (code, v) = req(a, "POST", "/api/fpkg/build", &body(pair.clone())).await;
     assert_eq!((code, v["reason"].as_str()), (409, Some("exists")), "{v}");
@@ -186,7 +237,7 @@ async fn a_game_and_its_update_become_one_package() {
 
     let (code, v) = req(a, "GET", "/api/fpkg/builds", b"").await;
     assert_eq!(code, 200);
-    assert_eq!(v["builds"].as_array().unwrap().len(), 2, "{v}");
+    assert_eq!(v["builds"].as_array().unwrap().len(), 3, "{v}");
     let (code, v) = req(a, "GET", "/api/fpkg/builds/nope", b"").await;
     assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
 }

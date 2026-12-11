@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Download, File, FileDown, Folder, FolderOpen, Loader2, Search as SearchIcon, Square } from "lucide-react";
 import {
   cancelSearch,
@@ -48,7 +48,13 @@ function FileSearch({ addr }: { addr: string }) {
   const navigate = useNavigate();
   const desktop = isDesktopApp();
   const [folder, setFolder] = useState<string>("/data");
+  const [params] = useSearchParams();
+  // A game's page opens it for that game's files.
+  const asked = params.get("title");
   const [pattern, setPattern] = useState("");
+  useEffect(() => {
+    if (asked) setPattern(`*${asked}*`);
+  }, [asked]);
   const [kind, setKind] = useState<"any" | "file" | "dir">("any");
   const [result, setResult] = useState<SearchStatus | null>(null);
   const [starting, setStarting] = useState(false);

@@ -1,5 +1,5 @@
 /**
- * Make package (screens/MakePackage.tsx): the pure parts. Which sentence says why a package
+ * Make package (screens/Workshop): the pure parts. Which sentence says why a package
  * can't be made, how a build's stage and end read, where Library's buttons lead, and how a
  * build's progress shows in Activity. lib/packageBuild.test.ts covers them.
  */

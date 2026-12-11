@@ -27,7 +27,7 @@ import { Dialog } from "../components/Dialog";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
-import { gamesTabLink } from "../lib/gamesTab";
+import { GAMES_LINK } from "../lib/gamesTab";
 import { isPackagePath } from "../lib/install";
 import { parseFolders, uniqueFolders } from "../lib/library";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -696,7 +696,7 @@ function Browser({
     const folders = uniqueFolders([...parseFolders(safeGetItem(LIBRARY_FOLDERS_KEY)), remote]);
     safeSetItem(LIBRARY_FOLDERS_KEY, JSON.stringify(folders));
     logAction(`sources: ${remote} added to Library`);
-    void navigate(gamesTabLink("library"));
+    void navigate(GAMES_LINK);
   };
 
   /** The Collection watches this folder too (its folders are kept by the engine). */
@@ -706,7 +706,7 @@ function Browser({
       const saved = await getCollectionSettings();
       await putCollectionSettings({ folders: uniqueFolders([...saved.folders, remote]) });
       logAction(`sources: ${remote} added to Collection`);
-      void navigate(gamesTabLink("collection"));
+      void navigate(GAMES_LINK);
     } catch (e) {
       onNotice({ tone: "bad", text: errorText(tr, e) });
     }

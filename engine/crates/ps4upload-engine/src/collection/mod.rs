@@ -6,11 +6,13 @@
 //! Routes: `GET`/`PUT /api/collection/settings`, `GET /api/collection/library`,
 //! `GET /api/collection/games/{id}`, `GET /api/collection/games/{id}/cover`,
 //! `GET /api/collection/extras`, `POST /api/collection/extras/remove`,
-//! `GET /api/collection/export`.
+//! `GET /api/collection/export`, `POST /api/collection/copies/remove`; checking copies:
+//! [`check`].
 //!
 //! Package files are read with the library's reader and cache (two small reads per file, kept
 //! while the file's size and time are unchanged), so a scan again is quick.
 
+pub mod check;
 pub mod group;
 pub mod online;
 
@@ -282,6 +284,25 @@ async fn walk(st: &AppState) -> Result<(Settings, Gathered), Box<Response>> {
     Ok((settings, gathered))
 }
 
+/// The packages the last scan found (a scan now, when there was none).
+pub async fn known_packages(st: &AppState) -> Result<Vec<Package>, Box<Response>> {
+    let known = last_found()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&st.data_dir)
+        .cloned();
+    match known {
+        Some(p) => Ok(p),
+        None => Ok(walk(st)
+            .await?
+            .1
+            .found
+            .into_iter()
+            .map(|f| f.pkg)
+            .collect()),
+    }
+}
+
 /// Walks the watched folders and, with `addr`, reads the PS4's games list.
 pub async fn build(st: &AppState, addr: Option<String>) -> Result<Built, Box<Response>> {
     let (settings, gathered) = walk(st).await?;
@@ -464,17 +485,9 @@ pub async fn get_cover(
         );
     }
     let id = id.to_ascii_uppercase();
-    let known = last_found()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&st.data_dir)
-        .cloned();
-    let pkgs = match known {
-        Some(p) => p,
-        None => match walk(&st).await {
-            Ok((_, g)) => g.found.into_iter().map(|f| f.pkg).collect(),
-            Err(r) => return *r,
-        },
+    let pkgs = match known_packages(&st).await {
+        Ok(p) => p,
+        Err(r) => return *r,
     };
     if let Some(p) = cover_package(&pkgs, &id) {
         let png = if crate::sources::path::is_remote(&p.path) {
@@ -629,7 +642,51 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
         Err(r) => return *r,
     };
     let sets = group::extra_sets(&b.titles);
-    let folders = b.settings.folders;
+    remove_copies(req, b.settings.folders, move |path| {
+        removal_refused(path, &sets)
+    })
+    .await
+}
+
+/// `POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies
+/// to this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only
+/// package files in the watched folders on this computer.
+pub async fn post_remove_copies(
+    State(st): State<AppState>,
+    Json(req): Json<RemoveReq>,
+) -> Response {
+    if req.paths.is_empty() {
+        return api_err(StatusCode::BAD_REQUEST, "bad_request", "paths is empty");
+    }
+    if !req.for_good && !trash_available() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_trash",
+            "this computer has no trash the engine can use; delete for good instead",
+        );
+    }
+    let (settings, gathered) = match walk(&st).await {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let listed: HashSet<String> = gathered
+        .found
+        .iter()
+        .filter(|f| f.origin == Origin::Folder)
+        .map(|f| f.pkg.path.clone())
+        .collect();
+    remove_copies(req, settings.folders, move |path| {
+        (!listed.contains(path)).then(|| "not a copy in the collection (scan again)".into())
+    })
+    .await
+}
+
+/// Removes the copies `refused` has nothing against; each must also be a [`removable_file`].
+async fn remove_copies(
+    req: RemoveReq,
+    folders: Vec<String>,
+    refused: impl Fn(&str) -> Option<String> + Send + 'static,
+) -> Response {
     let for_good = req.for_good;
     let paths = req.paths;
     let done = tokio::task::spawn_blocking(move || {
@@ -641,7 +698,7 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
             if !seen.insert(path.clone()) {
                 continue;
             }
-            if let Some(why) = removal_refused(&path, &sets) {
+            if let Some(why) = refused(&path) {
                 failed.push(json!({ "path": path, "why": why }));
                 continue;
             }
@@ -759,15 +816,44 @@ pub fn to_csv(titles: &[Title]) -> String {
     out
 }
 
-/// `GET /api/collection/export?format=csv|json[&addr=<PS4>]` → the list as a file to save
-/// (`ps4-games.csv` or `ps4-games.json`).
+/// One Markdown table cell.
+fn md_cell(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('|', "\\|")
+        .replace(['\n', '\r'], " ")
+}
+
+/// The list as a Markdown table: one row per title.
+pub fn to_md(titles: &[Title]) -> String {
+    let mut out = String::from(
+        "| Title | Title ID | On the PS4 | Newest here | Copies | Add-ons | Size (GB) |\n\
+         |---|---|---|---|---:|---:|---:|\n",
+    );
+    for t in titles {
+        let on_ps4 = t.installed.as_ref().map_or("", |i| i.version.as_str());
+        out.push_str(&format!(
+            "| {} | {} | {} | {} | {} | {} | {:.1} |\n",
+            md_cell(&t.name),
+            md_cell(&t.title_id),
+            md_cell(on_ps4),
+            md_cell(&t.newest_version),
+            t.copies.len(),
+            t.add_ons.len(),
+            t.size as f64 / 1e9,
+        ));
+    }
+    out
+}
+
+/// `GET /api/collection/export?format=csv|md|json[&addr=<PS4>]` → the list as a file to save
+/// (`ps4-games.csv`, `.md` or `.json`).
 pub async fn get_export(State(st): State<AppState>, Query(q): Query<ExportQuery>) -> Response {
     let format = q.format.as_deref().unwrap_or("csv").to_ascii_lowercase();
-    if format != "csv" && format != "json" {
+    if !["csv", "md", "json"].contains(&format.as_str()) {
         return api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
-            "format is csv or json",
+            "format is csv, md or json",
         );
     }
     let b = match build(&st, q.addr).await {
@@ -776,6 +862,8 @@ pub async fn get_export(State(st): State<AppState>, Query(q): Query<ExportQuery>
     };
     let (body, ctype) = if format == "csv" {
         (to_csv(&b.titles), "text/csv; charset=utf-8")
+    } else if format == "md" {
+        (to_md(&b.titles), "text/markdown; charset=utf-8")
     } else {
         let v = json!({ "ps4": b.ps4, "titles": b.titles });
         (
@@ -865,6 +953,12 @@ mod tests {
         assert_eq!(csv_field("say \"hi\""), "\"say \"\"hi\"\"\"");
         assert_eq!(csv_field("=1+1"), "'=1+1");
         assert_eq!(csv_field("-x,y"), "\"'-x,y\"");
+    }
+
+    #[test]
+    fn markdown_cells_stay_cells() {
+        assert_eq!(md_cell("a|b\nc"), "a\\|b c");
+        assert!(to_md(&[]).starts_with("| Title |"));
     }
 
     #[test]

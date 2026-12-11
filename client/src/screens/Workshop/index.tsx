@@ -1,12 +1,13 @@
-// Workshop (/workshop, was Make package; also from Library's "Make package"): a game folder or a PS4 fake
-// package on this computer made into a PS4 package the PS4's installer takes, optionally with
-// its update merged in. The engine checks the pair and the room first, then builds in the
-// background; Activity follows the build with Stop (state/packageBuilds.ts).
+// Workshop (/workshop, was Make package): a game folder or a PS4 fake package on this computer made
+// into a PS4 package the PS4's installer takes (optionally with its update merged in), or written
+// out as a game folder; several one after another in the queue; and a look inside a package
+// (?view=inside). The engine checks the pair and the room first, then builds in the background;
+// Activity follows the build with Stop (state/packageBuilds.ts).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import clsx from "clsx";
-import { FolderOpen, FolderSearch, Loader2, PackageOpen, PackagePlus, Square, X } from "lucide-react";
+import { Folder, FolderOpen, FolderSearch, ListPlus, Loader2, Package, PackageOpen, PackagePlus, PackageSearch, Send, Square, X } from "lucide-react";
 import {
   EngineError,
   cancelPackageBuild,
@@ -16,22 +17,26 @@ import {
   startPackageBuild,
   type PackageBuild,
   type PackageInspection,
-} from "../api/engine";
-import { BrowseEngine, type BrowseKind } from "../components/BrowseEngine";
-import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
-import { ProgressBar } from "../components/ProgressBar";
-import { useOpenedPackages } from "../layout/OpenedWithApp";
-import { logAction } from "../lib/appLog";
-import { isDesktopApp, pickFolder, pickPackages, canShowInFolder, showInFolder } from "../lib/desktop";
-import { errorText, withDetails } from "../lib/errorText";
-import { formatBytes } from "../lib/format";
-import { kindKey } from "../lib/library";
-import { safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
-import { SHARED_EVENT } from "../lib/sharedPrefs";
-import { stageKey, wholeGameOffered, whyKey } from "../lib/packageBuild";
-import { useTr } from "../state/lang";
-import { trackBuild, usePackageBuilds } from "../state/packageBuilds";
+} from "../../api/engine";
+import { BrowseEngine, type BrowseKind } from "../../components/BrowseEngine";
+import { Button } from "../../components/Button";
+import { Card, PageHeader } from "../../components/Card";
+import { ProgressBar } from "../../components/ProgressBar";
+import { useOpenedPackages } from "../../layout/OpenedWithApp";
+import { logAction } from "../../lib/appLog";
+import { isDesktopApp, pickFolder, pickPackages, canShowInFolder, showInFolder } from "../../lib/desktop";
+import { errorText, withDetails } from "../../lib/errorText";
+import { formatBytes } from "../../lib/format";
+import { kindKey } from "../../lib/library";
+import { safeGetItem, safeRemoveItem, safeSetItem } from "../../lib/safeStorage";
+import { SHARED_EVENT } from "../../lib/sharedPrefs";
+import { stageKey, wholeGameOffered, whyKey } from "../../lib/packageBuild";
+import { useTr } from "../../state/lang";
+import { trackBuild, usePackageBuilds } from "../../state/packageBuilds";
+import { pushNotice } from "../../state/toasts";
+import { resumeWorkshopQueue, useWorkshopQueue } from "../../state/workshopQueue";
+import { LookInside } from "./LookInside";
+import { QueueCard } from "./QueueCard";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -46,12 +51,37 @@ type Check =
   | { state: "done"; inspection: PackageInspection }
   | { state: "failed"; text: string };
 
-export default function MakePackage() {
+export default function Workshop() {
   const tr = useTr();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const inside = params.get("view") === "inside";
+  /** Opens Look Inside (or leaves it), keeping what is picked. */
+  const view = (next: Record<string, string>) => setParams(new URLSearchParams(next));
   return (
     <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_workshop")} description={tr("mkpkg_intro")} />
-      <Maker />
+      <PageHeader
+        title={tr("nav_workshop")}
+        compact
+        description={tr("mkpkg_intro")}
+        right={
+          <Button size="sm" leftIcon={<Send size={13} aria-hidden />} onClick={() => void navigate("/send")}>
+            {tr("nav_install")}
+          </Button>
+        }
+      />
+      {inside && (
+        <LookInside
+          source={params.get("source") ?? ""}
+          onSource={(source) => view({ view: "inside", source })}
+          onBack={() => view(params.get("source") ? { source: params.get("source")! } : {})}
+          onToFolder={() => view({ source: params.get("source") ?? "", make: "folder" })}
+        />
+      )}
+      {/* Kept while looking inside: what was picked and the build's card stay. */}
+      <div hidden={inside}>
+        <Maker />
+      </div>
     </div>
   );
 }
@@ -60,6 +90,7 @@ export default function MakePackage() {
 const OUTPUT_KEY = "ps4upload.package.output_dir";
 const KEEP_BOTH_KEY = "ps4upload.package.keep_both";
 const GENTLE_KEY = "ps4upload.package.gentle";
+const MAKE_KEY = "ps4upload.package.make";
 
 /** A text setting kept in storage under `key`; "" when there is none. */
 function useSaved(key: string): [string, (v: string) => void] {
@@ -83,7 +114,18 @@ function useSaved(key: string): [string, (v: string) => void] {
 function Maker() {
   const tr = useTr();
   const desktop = isDesktopApp();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [makeNow, setMakeNow] = useSaved(MAKE_KEY);
+  // A package can also be written out as a game folder; a link asks for it once.
+  const [makeOnce, setMakeOnce] = useState(() => params.get("make") === "folder");
+  const makeWhat: "pkg" | "folder" = makeOnce || makeNow === "folder" ? "folder" : "pkg";
+  const setMakeWhat = (v: "pkg" | "folder") => {
+    setMakeOnce(false);
+    setMakeNow(v === "folder" ? "folder" : "");
+  };
+  const queueAdd = useWorkshopQueue((st) => st.add);
   const [source, setSource] = useState(() => params.get("source") ?? "");
   const [update, setUpdate] = useState(() => params.get("update") ?? "");
   const [wholeGame, setWholeGame] = useState(false);
@@ -114,7 +156,13 @@ function Maker() {
     const u = params.get("update");
     if (s !== null) setSource(s);
     if (u !== null) setUpdate(u);
+    else if (s !== null) setUpdate("");
+    if (params.get("make") === "folder") setMakeOnce(true);
   }, [params]);
+
+  useEffect(() => {
+    void resumeWorkshopQueue();
+  }, []);
 
   // A build already running (started earlier, or by an assistant) shows here.
   useEffect(() => {
@@ -179,10 +227,37 @@ function Maker() {
     // Re-checked after a build ends too (the file it made is now there).
   }, [source, update, wholeGame, outputDir, name, tr, build?.state]);
 
-  const pickInto = async (set: (v: string) => void, kind: "folder" | "package", title: string) => {
+  /** Puts these games in the queue with the choices set here. */
+  const enqueue = (sources: string[]) => {
+    let added = 0;
+    for (const src of sources)
+      if (queueAdd({ source: src, make: makeWhat, outputDir: outputDir.trim(), gentle, installOn: "" })) added += 1;
+    if (added < sources.length) pushNotice("info", tr("cq_already"));
+    // Added while a game is being made: made after it, without pressing Start.
+    if (added > 0 && (running || useWorkshopQueue.getState().running)) useWorkshopQueue.getState().start();
+  };
+  // Several games handed over (Games' selection): into the queue. One: checked here.
+  const handed = useRef<unknown>(null);
+  useEffect(() => {
+    const sources = (location.state as { sources?: unknown } | null)?.sources;
+    if (!Array.isArray(sources) || handed.current === sources) return;
+    handed.current = sources;
+    enqueue(sources.filter((x): x is string => typeof x === "string"));
+    // Once per hand-over: the choices are the ones set then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
+
+  /** One game is checked here; several go into the queue. */
+  const pickedGames = (paths: string[]) => {
+    if (paths.length > 1) enqueue(paths);
+    else if (paths[0]) setSource(paths[0]);
+  };
+
+  const pickInto = async (set: (v: string) => void, kind: "folder" | "package", title: string, several = false) => {
     try {
       const picked = kind === "folder" ? await pickFolder(title) : await pickPackages(title, tr("install_pkg_filter"));
-      if (picked[0]) set(picked[0]);
+      if (several) pickedGames(picked);
+      else if (picked[0]) set(picked[0]);
     } catch (e) {
       setNotice(withDetails(tr, "dialog_failed", e));
     }
@@ -190,8 +265,10 @@ function Maker() {
 
   const inspection = check.state === "done" ? check.inspection : null;
   const running = build?.state === "running";
-  const ready =
-    !!inspection && inspection.canBuild && inspection.room && (!inspection.outputExists || keepBoth) && !running && !starting;
+  const folder = makeWhat === "folder";
+  const taken = !!inspection && (folder ? inspection.folderExists : inspection.outputExists);
+  const possible = !!inspection && (folder ? inspection.canFolder : inspection.canBuild);
+  const ready = possible && !!inspection?.room && (!taken || keepBoth) && !running && !starting;
 
   const make = async () => {
     if (!inspection) return;
@@ -207,6 +284,7 @@ function Maker() {
         name: name.trim() || undefined,
         keepBoth,
         gentle,
+        make: makeWhat,
       });
       setLocalBuild(b);
       setBuildId(b.id);
@@ -223,6 +301,12 @@ function Maker() {
     }
   };
 
+  // Install's own checks first, as for a package picked there.
+  const install = (path: string) => {
+    useOpenedPackages.setState((st) => ({ packages: st.packages.includes(path) ? st.packages : [...st.packages, path] }));
+    void navigate("/send");
+  };
+
   const stop = async () => {
     if (!buildId) return;
     try {
@@ -234,7 +318,7 @@ function Maker() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card title={tr("mkpkg_game_title")}>
+      <Card title={tr("fpkg.card.game")}>
         <PathField
           id="mkpkg-source"
             browse={desktop ? undefined : "any"}
@@ -242,18 +326,27 @@ function Maker() {
           hint={tr("mkpkg_source_hint")}
           value={source}
           onChange={setSource}
-          disabled={running}
           actions={
-            desktop && (
+            (desktop || /\.pkg$/i.test(source.trim())) && (
               <>
-                <Button onClick={() => void pickInto(setSource, "folder", tr("mkpkg_pick_game_folder"))} disabled={running}>
+                {/\.pkg$/i.test(source.trim()) && (
+                  <Button onClick={() => setParams(new URLSearchParams({ view: "inside", source: source.trim() }))}>
+                    <PackageSearch className="h-4 w-4" aria-hidden />
+                    {tr("workshop_look_inside")}
+                  </Button>
+                )}
+                {desktop && (
+                <>
+                <Button onClick={() => void pickInto(setSource, "folder", tr("mkpkg_pick_game_folder"), true)}>
                   <FolderSearch className="h-4 w-4" aria-hidden />
                   {tr("mkpkg_choose_folder")}
                 </Button>
-                <Button onClick={() => void pickInto(setSource, "package", tr("mkpkg_pick_game_package"))} disabled={running}>
+                <Button onClick={() => void pickInto(setSource, "package", tr("mkpkg_pick_game_package"), true)}>
                   <PackageOpen className="h-4 w-4" aria-hidden />
                   {tr("mkpkg_choose_package")}
                 </Button>
+                </>
+                )}
               </>
             )
           }
@@ -271,23 +364,22 @@ function Maker() {
             setUpdate(v);
             if (v.trim()) setWholeGame(false);
           }}
-          disabled={running}
           actions={
             <>
               {desktop && (
                 <>
-                  <Button onClick={() => void pickInto(setUpdate, "folder", tr("mkpkg_pick_update_folder"))} disabled={running}>
+                  <Button onClick={() => void pickInto(setUpdate, "folder", tr("mkpkg_pick_update_folder"))}>
                     <FolderSearch className="h-4 w-4" aria-hidden />
                     {tr("mkpkg_choose_folder")}
                   </Button>
-                  <Button onClick={() => void pickInto(setUpdate, "package", tr("mkpkg_pick_update_package"))} disabled={running}>
+                  <Button onClick={() => void pickInto(setUpdate, "package", tr("mkpkg_pick_update_package"))}>
                     <PackageOpen className="h-4 w-4" aria-hidden />
                     {tr("mkpkg_choose_package")}
                   </Button>
                 </>
               )}
               {update && (
-                <Button variant="ghost" onClick={() => setUpdate("")} disabled={running}>
+                <Button variant="ghost" onClick={() => setUpdate("")}>
                   <X className="h-4 w-4" aria-hidden />
                   {tr("mkpkg_clear")}
                 </Button>
@@ -313,9 +405,10 @@ function Maker() {
           {inspection && (
             <Facts
               inspection={inspection}
+              folder={folder}
               wholeGame={wholeGame}
               onWholeGame={setWholeGame}
-              locked={running}
+              locked={false}
               onUseAsUpdate={() => {
                 setUpdate(inspection.source);
                 setSource("");
@@ -326,7 +419,34 @@ function Maker() {
         </Card>
       )}
 
-      <Card title={tr("mkpkg_output_title")}>
+      <Card title={tr("fpkg.card.make")}>
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={tr("fpkg.card.make")} data-testid="make-choice">
+          {(
+            [
+              ["pkg", Package, "fpkg.make.ps4_pkg_title_v2"],
+              ["folder", Folder, "fpkg.make.folder_title"],
+            ] as const
+          ).map(([id, Icon, title]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={makeWhat === id}
+              onClick={() => setMakeWhat(id)}
+              className={clsx(
+                "flex items-center gap-2 rounded-[var(--radius-card)] border px-3 py-2 text-start text-sm font-semibold",
+                makeWhat === id ? "border-[var(--color-accent)] bg-[var(--color-surface-raised)] shadow-[var(--edge-highlight),var(--shadow-1)]" : "border-[var(--color-border)] bg-[var(--color-surface)]",
+              )}
+            >
+              <Icon size={15} className="shrink-0 text-[var(--color-muted)]" aria-hidden />
+              {tr(title)}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-[var(--color-muted)]">{tr(folder ? "workshop_to_folder_hint" : "mkpkg_not_compressed")}</p>
+      </Card>
+
+      <Card title={tr("fpkg.card.options_v2")}>
         <div className="flex flex-col gap-3">
           <PathField
             id="mkpkg-output"
@@ -335,11 +455,10 @@ function Maker() {
             hint={tr("mkpkg_output_dir_hint")}
             value={outputDir}
             onChange={setOutputDir}
-            disabled={running}
             placeholder={inspection?.outputDir || undefined}
             actions={
               desktop && (
-                <Button onClick={() => void pickInto(setOutputDir, "folder", tr("mkpkg_pick_output"))} disabled={running}>
+                <Button onClick={() => void pickInto(setOutputDir, "folder", tr("mkpkg_pick_output"))}>
                   <FolderSearch className="h-4 w-4" aria-hidden />
                   {tr("mkpkg_choose_folder")}
                 </Button>
@@ -352,15 +471,14 @@ function Maker() {
             hint={tr("mkpkg_name_hint")}
             value={name}
             onChange={setName}
-            disabled={running}
             placeholder={inspection?.name ?? ""}
           />
           <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" className={checkClass} checked={keepBoth} onChange={(e) => setKeepBoth(e.target.checked)} disabled={running} />
+            <input type="checkbox" className={checkClass} checked={keepBoth} onChange={(e) => setKeepBoth(e.target.checked)} />
             <span>{tr("mkpkg_keep_both")}</span>
           </label>
           <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" className={checkClass} checked={gentle} onChange={(e) => setGentle(e.target.checked)} disabled={running} />
+            <input type="checkbox" className={checkClass} checked={gentle} onChange={(e) => setGentle(e.target.checked)} />
             <span>
               {tr("mkpkg_gentle")}
               <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{tr("mkpkg_gentle_hint")}</span>
@@ -369,7 +487,7 @@ function Maker() {
           {inspection && (
             <div className="flex flex-col gap-1 text-sm">
               <p className="break-all" dir="auto">
-                {tr("mkpkg_output_path", { path: inspection.output })}
+                {tr("mkpkg_output_path", { path: folder ? inspection.folderOutput : inspection.output })}
               </p>
               <p className="text-[var(--color-muted)]">
                 {inspection.free !== undefined
@@ -377,14 +495,38 @@ function Maker() {
                   : tr("mkpkg_space_unknown", { needed: formatBytes(inspection.needed) })}
               </p>
               {!inspection.room && <p className="text-[var(--color-bad)]">{tr("mkpkg_no_room")}</p>}
-              {inspection.outputExists && !keepBoth && <p className="text-[var(--color-warn)]">{tr("mkpkg_output_exists")}</p>}
+              {taken && !keepBoth && <p className="text-[var(--color-warn)]">{tr("mkpkg_output_exists")}</p>}
             </div>
           )}
-          <p className="text-xs text-[var(--color-muted)]">{tr("mkpkg_not_compressed")}</p>
+        </div>
+      </Card>
+
+      <Card title={tr("fpkg.card.run_v2")}>
+        <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => void make()} disabled={!ready}>
-              {starting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <PackageOpen className="h-4 w-4" aria-hidden />}
-              {tr("mkpkg_make")}
+              {starting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : folder ? <Folder className="h-4 w-4" aria-hidden /> : <PackageOpen className="h-4 w-4" aria-hidden />}
+              {tr(folder ? "workshop_to_folder" : "mkpkg_make")}
+            </Button>
+            <Button
+              disabled={!inspection || !possible}
+              onClick={() => {
+                if (!inspection) return;
+                const ok = queueAdd({
+                  source: inspection.source,
+                  update: inspection.update,
+                  wholeGame: inspection.wholeGame,
+                  make: makeWhat,
+                  outputDir: outputDir.trim(),
+                  gentle,
+                  installOn: "",
+                });
+                if (!ok) setNotice(tr("cq_already"));
+                else if (running) useWorkshopQueue.getState().start();
+              }}
+            >
+              <ListPlus className="h-4 w-4" aria-hidden />
+              {tr("cq_add_current")}
             </Button>
           </div>
           {notice && (
@@ -395,7 +537,8 @@ function Maker() {
         </div>
       </Card>
 
-      {build && <BuildCard build={build} onStop={() => void stop()} />}
+      {build && <BuildCard build={build} onStop={() => void stop()} onInstall={install} />}
+      <QueueCard onInstall={install} />
     </div>
   );
 }
@@ -416,7 +559,7 @@ function PathField({
   hint: string;
   value: string;
   onChange: (v: string) => void;
-  disabled: boolean;
+  disabled?: boolean;
   placeholder?: string;
   actions?: ReactNode;
   /** With no file window here: what can be picked from the engine's computer. */
@@ -452,12 +595,15 @@ function PathField({
 
 function Facts({
   inspection: i,
+  folder,
   wholeGame,
   onWholeGame,
   onUseAsUpdate,
   locked,
 }: {
   inspection: PackageInspection;
+  /** A game folder is made of it, not a package. */
+  folder: boolean;
   wholeGame: boolean;
   onWholeGame: (on: boolean) => void;
   onUseAsUpdate: () => void;
@@ -489,7 +635,7 @@ function Facts({
           })}
         </p>
       )}
-      {!i.canBuild && (
+      {!i.canBuild && !(folder && i.canFolder) && (
         <p role="alert" className="whitespace-pre-line text-[var(--color-warn)]">
           {why ? tr(why) : i.why}
         </p>
@@ -514,16 +660,10 @@ function Facts({
   );
 }
 
-function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => void }) {
+function BuildCard({ build: b, onStop, onInstall }: { build: PackageBuild; onStop: () => void; onInstall: (path: string) => void }) {
   const tr = useTr();
   const label = b.title ? `${b.title}${b.version ? ` ${b.version}` : ""}` : (b.output.split(/[\\/]/).pop() ?? "");
   const pct = Math.round(b.progress * 100);
-  const navigate = useNavigate();
-  // Install's own checks first, as for a package picked there.
-  const install = () => {
-    useOpenedPackages.setState((s) => ({ packages: s.packages.includes(b.output) ? s.packages : [...s.packages, b.output] }));
-    void navigate("/send");
-  };
   return (
     <Card
       title={tr("mkpkg_build_title")}
@@ -553,13 +693,17 @@ function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => vo
             <p className="break-all text-[var(--color-good)]" dir="auto">
               {tr("mkpkg_done", { path: b.output, size: formatBytes(b.size ?? 0) })}
             </p>
-            <p className="text-[var(--color-muted)]">{tr("mkpkg_install_hint")}</p>
-            <div>
-              <Button variant="primary" onClick={install}>
-                <PackagePlus className="h-4 w-4" aria-hidden />
-                {tr("library_install")}
-              </Button>
-            </div>
+            {b.make === "pkg" && (
+              <>
+                <p className="text-[var(--color-muted)]">{tr("np_untested")}</p>
+                <div>
+                  <Button variant="primary" onClick={() => onInstall(b.output)}>
+                    <PackagePlus className="h-4 w-4" aria-hidden />
+                    {tr("library_install")}
+                  </Button>
+                </div>
+              </>
+            )}
             {canShowInFolder() && (
               <div>
                 <Button onClick={() => void showInFolder(b.output).catch(() => undefined)}>

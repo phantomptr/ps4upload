@@ -41,6 +41,8 @@ export interface CollectionCopy extends LibraryPackage {
   extra?: ExtraReason;
   /** The copy kept in its place. */
   kept?: string;
+  /** When the file last changed (Unix seconds; 0 when not known). */
+  modified?: number;
 }
 
 export interface CollectionAddOn {
@@ -54,8 +56,18 @@ export interface CollectionAddOn {
 export interface CollectionTitle {
   titleId: string;
   name: string;
+  /** "app" for an app installed on the PS4. */
+  kind: "game" | "app";
   state: TitleState;
-  installed?: { version: string; location: string; size: number; addOns: number };
+  installed?: {
+    version: string;
+    location: string;
+    size: number;
+    addOns: number;
+    contentId?: string;
+    /** "2026-01-15 08:12:34" as the PS4 keeps it. */
+    installedAt?: string;
+  };
   newestVersion: string;
   hasPackageIcon: boolean;
   copies: CollectionCopy[];
@@ -155,6 +167,7 @@ function parseCopy(v: unknown): CollectionCopy | null {
     origin: o.origin === "source" ? "source" : "folder",
     place: s(o.place),
     newest: o.newest === true,
+    modified: n(o.modified),
     ...(extra ? { extra } : {}),
     ...(typeof o.kept === "string" ? { kept: o.kept } : {}),
   };
@@ -170,6 +183,7 @@ export function parseTitle(v: unknown): CollectionTitle | null {
   return {
     titleId: s(o.title_id),
     name,
+    kind: o.kind === "app" ? "app" : "game",
     state,
     ...(inst
       ? {
@@ -178,6 +192,8 @@ export function parseTitle(v: unknown): CollectionTitle | null {
             location: s(inst.location),
             size: n(inst.size),
             addOns: n(inst.add_ons),
+            contentId: s(inst.content_id),
+            installedAt: s(inst.installed_at),
           },
         }
       : {}),
@@ -340,9 +356,18 @@ export async function getExtras(opts?: RequestOptions): Promise<Extras> {
   return parseExtras(await request("/api/collection/extras", { timeoutMs: SCAN_TIMEOUT_MS, ...opts }));
 }
 
-export async function removeExtras(paths: string[], forGood: boolean, opts?: RequestOptions): Promise<RemoveResult> {
+export function removeExtras(paths: string[], forGood: boolean, opts?: RequestOptions): Promise<RemoveResult> {
+  return remove("/api/collection/extras/remove", paths, forGood, opts);
+}
+
+/** Removes any copies in the watched folders, the last one of a game too. */
+export function removeCopies(paths: string[], forGood: boolean, opts?: RequestOptions): Promise<RemoveResult> {
+  return remove("/api/collection/copies/remove", paths, forGood, opts);
+}
+
+async function remove(route: string, paths: string[], forGood: boolean, opts?: RequestOptions): Promise<RemoveResult> {
   const o = obj(
-    await request("/api/collection/extras/remove", {
+    await request(route, {
       method: "POST",
       json: { paths, for_good: forGood },
       timeoutMs: SCAN_TIMEOUT_MS,
@@ -357,7 +382,67 @@ export async function removeExtras(paths: string[], forGood: boolean, opts?: Req
   };
 }
 
-/** The list as the file to save: CSV or JSON text. */
-export async function exportCollection(format: "csv" | "json", addr?: string, baseUrl = ENGINE_URL): Promise<string> {
+/** A copy's check (`/api/collection/check`). */
+export interface CopyCheck {
+  path: string;
+  state: "queued" | "running" | "ok" | "problems" | "failed" | "cancelled";
+  /** Against the package's own digests, or only read from start to end. */
+  method: "package" | "bytes" | "";
+  bytesDone: number;
+  bytesTotal: number;
+  problems: string[];
+  damage?: {
+    kind: "data" | "truncated" | "structure" | "metadata";
+    blocksBad: number;
+    blocksTotal: number;
+    bytesHave: number;
+    bytesNeed: number;
+  };
+  error?: string;
+}
+
+const CHECK_STATES = ["queued", "running", "ok", "problems", "failed", "cancelled"] as const;
+const DAMAGE = ["data", "truncated", "structure", "metadata"] as const;
+
+export function parseChecks(v: unknown): CopyCheck[] {
+  const out: CopyCheck[] = [];
+  for (const x of arr(obj(v).checks)) {
+    const o = obj(x);
+    const state = CHECK_STATES.find((y) => y === o.state);
+    if (!state || !s(o.path)) continue;
+    const d = obj(o.damage);
+    const kind = DAMAGE.find((y) => y === d.kind);
+    out.push({
+      path: s(o.path),
+      state,
+      method: o.method === "package" || o.method === "bytes" ? o.method : "",
+      bytesDone: n(o.bytes_done),
+      bytesTotal: n(o.bytes_total),
+      problems: arr(o.problems).map((p) => s(obj(p).error)),
+      ...(kind
+        ? { damage: { kind, blocksBad: n(d.blocks_bad), blocksTotal: n(d.blocks_total), bytesHave: n(d.bytes_have), bytesNeed: n(d.bytes_need) } }
+        : {}),
+      ...(s(o.error) ? { error: s(o.error) } : {}),
+    });
+  }
+  return out;
+}
+
+export async function getChecks(opts?: RequestOptions): Promise<CopyCheck[]> {
+  return parseChecks(await request("/api/collection/check", opts));
+}
+
+/** Checks these copies, one after another on the engine's computer. */
+export async function startChecks(paths: string[], opts?: RequestOptions): Promise<CopyCheck[]> {
+  return parseChecks(await request("/api/collection/check", { method: "POST", json: { paths }, timeoutMs: SCAN_TIMEOUT_MS, ...opts }));
+}
+
+/** Stops one copy's check, or every check. */
+export async function cancelChecks(path?: string, opts?: RequestOptions): Promise<CopyCheck[]> {
+  return parseChecks(await request("/api/collection/check/cancel", { method: "POST", json: path ? { path } : {}, ...opts }));
+}
+
+/** The list as the file to save: CSV, Markdown or JSON text. */
+export async function exportCollection(format: "csv" | "md" | "json", addr?: string, baseUrl = ENGINE_URL): Promise<string> {
   return raw(`/api/collection/export?format=${format}${addrPart(addr, false)}`, {}, baseUrl);
 }

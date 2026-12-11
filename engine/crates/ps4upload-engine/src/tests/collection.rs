@@ -190,6 +190,36 @@ async fn the_collection_groups_compares_and_tidies() {
     let (code, _) = req(a, "GET", "/api/collection/export?format=xml", b"").await;
     assert_eq!(code, 400);
 
+    let (code, _, body) = raw(a, "GET", "/api/collection/export?format=md", b"").await;
+    assert_eq!(code, 200);
+    assert!(String::from_utf8(body)
+        .unwrap()
+        .contains("| Resident Evil 2 | CUSA33878 |"));
+
+    // A copy checked: only one in the collection.
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/collection/check",
+        br#"{"paths":["/not/in/it.pkg"]}"#,
+    )
+    .await;
+    assert_eq!(code, 404);
+    let ask = json!({ "paths": [game.display().to_string()] });
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/check",
+        ask.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["path"] == game.display().to_string()));
+
     // Extra copies: listed; only those can go, never the copy kept.
     let (code, v) = req(a, "GET", "/api/collection/extras", b"").await;
     assert_eq!(code, 200, "{v}");
@@ -214,6 +244,21 @@ async fn the_collection_groups_compares_and_tidies() {
     assert_eq!(v["removed"], json!([copy.display().to_string()]));
     assert_eq!(v["failed"].as_array().unwrap().len(), 2);
     assert!(!copy.exists() && game.exists());
+    // Any copy can go through copies/remove, but only a copy.
+    let ask = json!({
+        "paths": [old.display().to_string(), "/not/in/it.pkg"],
+        "for_good": true,
+    });
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/copies/remove",
+        ask.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["removed"], json!([old.display().to_string()]));
+    assert!(!old.exists());
     let (code, _) = req(
         a,
         "POST",

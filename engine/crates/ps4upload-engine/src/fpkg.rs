@@ -6,6 +6,9 @@
 //!   source is, whether a package can be made of it, how big it will be and where it would go
 //! * `POST /api/fpkg/build` `{source, update?, whole_game?, output_dir?, name?, keep_both?,
 //!   gentle?}` → 202 and the build's status (with its `id`)
+//!   With `make: "folder"` the source's files are written out as a game folder instead
+//! * `POST /api/fpkg/files` `{source}` → the files inside a package (or game folder)
+//! * `GET  /api/fpkg/file?source=&path=` → one of those files
 //! * `GET  /api/fpkg/builds` → `{builds:[status…]}`, newest first
 //! * `GET  /api/fpkg/builds/{id}` → the status
 //! * `POST /api/fpkg/builds/{id}/cancel` → the status; the build stops at its next block
@@ -262,9 +265,20 @@ struct Checked {
     refusal: Option<(&'static str, String)>,
     output_dir: PathBuf,
     name: String,
+    /// The folder's name, when the source's files are written out as one.
+    folder_name: String,
 }
 
 impl Checked {
+    fn folder_output(&self) -> PathBuf {
+        self.output_dir.join(&self.folder_name)
+    }
+
+    /// Whether a game folder can be written from it: anything but a folder as it is.
+    fn can_folder(&self) -> bool {
+        self.facts.package || self.merge.is_some()
+    }
+
     fn output(&self) -> PathBuf {
         self.output_dir.join(format!("{}.pkg", self.name))
     }
@@ -298,6 +312,9 @@ impl Checked {
             "name": self.name,
             "output": output,
             "output_exists": output.exists(),
+            "can_folder": self.can_folder(),
+            "folder_output": self.folder_output(),
+            "folder_exists": self.folder_output().exists(),
             "free": free,
             "needed": needed,
             "room": free.is_none_or(|f| f >= needed),
@@ -469,6 +486,19 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
             )
         }
     };
+    // `CUSA12345-app`, as a dump of it is called; or the name asked for.
+    let folder_name = match b.name.as_deref().and_then(plain_name) {
+        Some(n) => n,
+        None => {
+            let end = match facts.kind {
+                "patch" => "patch",
+                "addon" => "ac",
+                _ => "app",
+            };
+            let id = facts.title_id.as_deref().and_then(plain_name);
+            format!("{}-{end}", id.as_deref().unwrap_or(&name))
+        }
+    };
     Ok(Checked {
         source,
         update,
@@ -483,6 +513,7 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
         refusal,
         output_dir,
         name,
+        folder_name,
     })
 }
 
@@ -543,6 +574,8 @@ struct Finished {
 /// One build.
 pub struct Build {
     pub id: String,
+    /// `pkg`, or `folder` when the source's files are written out.
+    make: &'static str,
     source: PathBuf,
     update: Option<PathBuf>,
     output: PathBuf,
@@ -595,6 +628,7 @@ impl Build {
         };
         let mut v = json!({
             "id": self.id,
+            "make": self.make,
             "state": fin.as_ref().map_or("running", |f| f.state),
             "stage": stage.as_str(),
             "done": done,
@@ -692,6 +726,17 @@ impl Builds {
     }
 }
 
+/// What a build makes of its source.
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum Make {
+    /// A PS4 package.
+    #[default]
+    Pkg,
+    /// The game's files, in a folder.
+    Folder,
+}
+
 #[derive(Deserialize, Default)]
 pub struct BuildBody {
     #[serde(flatten)]
@@ -703,6 +748,22 @@ pub struct BuildBody {
     /// Use less of this computer: about half the cores, at low priority.
     #[serde(default)]
     gentle: bool,
+    /// `pkg` (the default), or `folder`: the files of a package written out as a game folder.
+    #[serde(default)]
+    make: Make,
+}
+
+/// `name`, else `name (2)`…: the first folder name that is free in `dir`.
+fn free_folder(dir: &Path, name: &str) -> String {
+    let taken =
+        |n: &str| dir.join(n).exists() || dir.join(format!("{n}.partial")).exists();
+    if !taken(name) {
+        return name.to_string();
+    }
+    (2..10_000)
+        .map(|i| format!("{name} ({i})"))
+        .find(|n| !taken(n))
+        .unwrap_or_else(|| format!("{name} ({})", now_ms()))
 }
 
 /// `name`, else `name (2)`, `name (3)`… : the first whose `.pkg` and `.pkg.partial` are free.
@@ -734,7 +795,7 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         return (StatusCode::CONFLICT, Json(v)).into_response();
     }
     let checked = match tokio::task::spawn_blocking(move || {
-        check(&b.what).map(|c| (c, b.keep_both, b.gentle))
+        check(&b.what).map(|c| (c, b.keep_both, b.gentle, b.make))
     })
     .await
     {
@@ -748,18 +809,27 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
             )
         }
     };
-    let (mut c, keep_both, gentle) = checked;
-    if let Some((code, why)) = c.refusal.take() {
+    let (mut c, keep_both, gentle, make_what) = checked;
+    let folder = make_what == Make::Folder;
+    if folder {
+        if !c.can_folder() {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "the source is a folder already",
+            );
+        }
+    } else if let Some((code, why)) = c.refusal.take() {
         return api_err(StatusCode::BAD_REQUEST, code, why);
     }
-    let needed = c.estimate.saturating_add(MARGIN);
+    let needed = if folder { c.bytes } else { c.estimate }.saturating_add(MARGIN);
     if let Some(free) = ps4upload_fpkg::space::free_bytes(&c.output_dir) {
         if free < needed {
             return api_err(
                 StatusCode::INSUFFICIENT_STORAGE,
                 "no_space",
                 format!(
-                    "{} has {:.1} GiB free and the package needs about {:.1} GiB",
+                    "{} has {:.1} GiB free and about {:.1} GiB is needed",
                     c.output_dir.display(),
                     free as f64 / (1u64 << 30) as f64,
                     needed as f64 / (1u64 << 30) as f64
@@ -769,8 +839,13 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     }
     if keep_both {
         c.name = free_name(&c.output_dir, &c.name);
+        c.folder_name = free_folder(&c.output_dir, &c.folder_name);
     }
-    let output = c.output();
+    let output = if folder {
+        c.folder_output()
+    } else {
+        c.output()
+    };
     if output.exists() {
         return api_err(
             StatusCode::CONFLICT,
@@ -788,18 +863,28 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
             format!("{} can't be made: {e}", c.output_dir.display()),
         );
     }
-    let partial = c.output_dir.join(format!("{}.pkg.partial", c.name));
+    let partial = if folder {
+        c.output_dir.join(format!("{}.partial", c.folder_name))
+    } else {
+        c.output_dir.join(format!("{}.pkg.partial", c.name))
+    };
     // Our own leftover from a build that never finished (the engine was closed): no build of
     // this engine writes it now (one at a time), so it goes.
-    if partial.is_file() {
+    if !folder && partial.is_file() {
         let _ = std::fs::remove_file(&partial);
     }
-    let file = match std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create_new(true)
-        .open(&partial)
-    {
+    // A folder of that name is never emptied: it may hold something else.
+    let made = if folder {
+        std::fs::create_dir(&partial).map(|()| None)
+    } else {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&partial)
+            .map(Some)
+    };
+    let file = match made {
         Ok(f) => f,
         Err(e) => {
             return api_err(
@@ -821,6 +906,7 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     );
     let job = Arc::new(Build {
         id: id.clone(),
+        make: if folder { "folder" } else { "pkg" },
         source: c.source.clone(),
         update: c.update.clone(),
         output: output.clone(),
@@ -855,7 +941,11 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
             });
             v["id"] = running.id.clone().into();
             drop(file);
-            let _ = std::fs::remove_file(&partial);
+            let _ = if folder {
+                std::fs::remove_dir(&partial)
+            } else {
+                std::fs::remove_file(&partial)
+            };
             return (StatusCode::CONFLICT, Json(v)).into_response();
         }
         Builds::prune(&mut map);
@@ -880,7 +970,10 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         ps4upload_fpkg::workshop::set_gentle(gentle);
         // A panic in the writer still ends the build (as failed), so the next one can start.
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-            ps4upload_fpkg::workshop::on_job_thread(move || make(&run, tree, file))
+            ps4upload_fpkg::workshop::on_job_thread(move || match file {
+                Some(file) => make(&run, tree, file),
+                None => make_folder(&run, tree),
+            })
         }))
         .unwrap_or_else(|_| {
             Err(ps4upload_fpkg::Error::Format(
@@ -896,12 +989,88 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         .into_response()
 }
 
+/// What a build made: its size and how many files it holds.
+struct Made {
+    size: u64,
+    files: usize,
+}
+
+/// Where a file of the tree goes under `root`: never outside it.
+fn inside(root: &Path, path: &str) -> Result<PathBuf, ps4upload_fpkg::Error> {
+    let rel = Path::new(path);
+    let plain = !path.contains('\\')
+        && rel
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+    if path.is_empty() || !plain {
+        return Err(ps4upload_fpkg::Error::Format(format!(
+            "the package names a file outside itself: {path}"
+        )));
+    }
+    Ok(root.join(rel))
+}
+
+/// Writes the source's files out as a folder, then gives it its name.
+fn make_folder(
+    job: &Build,
+    mut tree: Box<dyn SourceTree>,
+) -> Result<Made, ps4upload_fpkg::Error> {
+    use std::io::Write;
+    const PIECE: u64 = 4 << 20;
+    let files = tree.files().to_vec();
+    let mut done = 0u64;
+    for dir in tree.empty_dirs().to_vec() {
+        std::fs::create_dir_all(inside(&job.partial, dir.trim_matches('/'))?)?;
+    }
+    for f in &files {
+        let to = inside(&job.partial, &f.path)?;
+        if let Some(dir) = to.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // `create_new`: two names that differ by case only are one file on some drives.
+        let mut out = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&to)?;
+        let mut at = 0u64;
+        while at < f.size {
+            if job.cancel.load(Ordering::Relaxed) {
+                return Err(ps4upload_fpkg::Error::Cancelled);
+            }
+            let want = (f.size - at).min(PIECE) as usize;
+            let b = tree.read_range(&f.path, at, want)?;
+            if b.len() != want {
+                return Err(ps4upload_fpkg::Error::Format(format!(
+                    "{} is cut short",
+                    f.path
+                )));
+            }
+            out.write_all(&b)?;
+            at += want as u64;
+            done += want as u64;
+            job.done.store(done, Ordering::Relaxed);
+        }
+        out.flush()?;
+    }
+    if job.output.exists() {
+        return Err(ps4upload_fpkg::Error::Format(format!(
+            "{} appeared while the folder was made: it is never replaced",
+            job.output.display()
+        )));
+    }
+    std::fs::rename(&job.partial, &job.output)?;
+    Ok(Made {
+        size: done,
+        files: files.len(),
+    })
+}
+
 /// Writes, reads back and names the package; the partial file is removed on any failure.
 fn make(
     job: &Build,
     mut tree: Box<dyn SourceTree>,
     mut file: std::fs::File,
-) -> Result<ps4w::Written, ps4upload_fpkg::Error> {
+) -> Result<Made, ps4upload_fpkg::Error> {
     let image = std::cell::Cell::new(0u64);
     let written = ps4w::write(
         tree.as_mut(),
@@ -953,35 +1122,49 @@ fn make(
             ps4upload_fpkg::Error::Io(e)
         }
     })?;
-    Ok(written)
+    ps4upload_core::clog!(
+        Info,
+        "fpkg",
+        "{}: read back the same; licence {}, keystone {}",
+        job.output.display(),
+        if written.made_licence { "made" } else { "kept" },
+        if written.made_keystone { "made" } else { "kept" }
+    );
+    Ok(Made {
+        size: written.size,
+        files: written.files.len(),
+    })
 }
 
-fn finish(job: &Build, outcome: Result<ps4w::Written, ps4upload_fpkg::Error>) {
+fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
     let took = job.started.elapsed();
     let f = match outcome {
         Ok(w) => {
             ps4upload_core::clog!(
                 Info,
                 "fpkg",
-                "made {} ({} bytes, {} files read back the same; licence {}, keystone {}) in {:?}",
+                "made {} ({} bytes, {} files) in {:?}",
                 job.output.display(),
                 w.size,
-                w.files.len(),
-                if w.made_licence { "made" } else { "kept" },
-                if w.made_keystone { "made" } else { "kept" },
+                w.files,
                 took
             );
             Finished {
                 state: "done",
                 error: None,
                 size: Some(w.size),
-                files: Some(w.files.len()),
+                files: Some(w.files),
                 took,
                 at: Instant::now(),
             }
         }
         Err(e) => {
-            let _ = std::fs::remove_file(&job.partial);
+            // The partial folder was made empty by this build: all in it is its own.
+            let _ = if job.make == "folder" {
+                std::fs::remove_dir_all(&job.partial)
+            } else {
+                std::fs::remove_file(&job.partial)
+            };
             let cancelled =
                 matches!(e, ps4upload_fpkg::Error::Cancelled) || job.cancel.load(Ordering::Relaxed);
             ps4upload_core::clog!(
@@ -1002,6 +1185,126 @@ fn finish(job: &Build, outcome: Result<ps4w::Written, ps4upload_fpkg::Error>) {
         }
     };
     job.finish(f);
+}
+
+/// Files listed for a package at most.
+const MAX_LISTED: usize = 50_000;
+/// A file read out of a package through the API at most.
+const MAX_FILE: u64 = 512 << 20;
+
+#[derive(Deserialize)]
+pub struct FilesBody {
+    /// A game folder or a PS4 package on this computer: its full path.
+    source: Option<String>,
+}
+
+/// `POST /api/fpkg/files` `{source}` → `{files:[{path, size}], count, bytes, empty_dirs,
+/// truncated}`: what a package (or game folder) holds. Only packages made with the usual
+/// all-zero passcode can be read: 400 `unreadable` for another.
+pub async fn files(Json(b): Json<FilesBody>) -> Response {
+    let read = tokio::task::spawn_blocking(move || {
+        let source = local_source(b.source.as_deref(), "source")?;
+        let tree = ps4upload_fpkg::source::open(&source)
+            .map_err(|e| bad("unreadable", e.to_string()))?;
+        let all = tree.files();
+        let listed: Vec<_> = all
+            .iter()
+            .take(MAX_LISTED)
+            .map(|f| json!({ "path": f.path, "size": f.size }))
+            .collect();
+        Ok::<_, Refusal>(json!({
+            "files": listed,
+            "count": all.len(),
+            "bytes": all.iter().map(|f| f.size).sum::<u64>(),
+            "empty_dirs": tree.empty_dirs(),
+            "truncated": all.len() > MAX_LISTED,
+        }))
+    })
+    .await;
+    match read {
+        Ok(Ok(v)) => Json(v).into_response(),
+        Ok(Err(r)) => refuse(r),
+        Err(e) => api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("reading stopped: {e}"),
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct FileQuery {
+    source: Option<String>,
+    path: Option<String>,
+}
+
+/// `GET /api/fpkg/file?source=&path=` → one file of a package (or game folder), as a file to
+/// save. Not in it: 404 `not_found`; more than 512 MiB: 400 `too_big` (make a folder instead).
+pub async fn file(axum::extract::Query(q): axum::extract::Query<FileQuery>) -> Response {
+    let read = tokio::task::spawn_blocking(move || {
+        let source = local_source(q.source.as_deref(), "source")?;
+        let path = q.path.unwrap_or_default();
+        let mut tree = ps4upload_fpkg::source::open(&source)
+            .map_err(|e| bad("unreadable", e.to_string()))?;
+        // Only a name the listing has: never a path of the caller's making.
+        let Some(f) = tree.files().iter().find(|f| f.path == path).cloned() else {
+            return Err((
+                StatusCode::NOT_FOUND,
+                "not_found",
+                format!("{path} is not in {}", source.display()),
+            ));
+        };
+        if f.size > MAX_FILE {
+            return Err(bad(
+                "too_big",
+                format!(
+                    "{path} is too big to read by itself: make a folder of the package instead"
+                ),
+            ));
+        }
+        let bytes = tree
+            .read(&path)
+            .map_err(|e| bad("unreadable", e.to_string()))?;
+        Ok::<_, Refusal>((path, bytes))
+    })
+    .await;
+    match read {
+        Ok(Ok((path, bytes))) => {
+            let name: String = path
+                .rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .map(|c| {
+                    if c.is_ascii_graphic() && !"\"\\".contains(c) {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            (
+                [
+                    (
+                        axum::http::header::CONTENT_TYPE,
+                        "application/octet-stream".to_string(),
+                    ),
+                    (
+                        axum::http::header::CONTENT_DISPOSITION,
+                        format!("attachment; filename=\"{name}\""),
+                    ),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+        Ok(Err(r)) => refuse(r),
+        Err(e) => api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("reading stopped: {e}"),
+        ),
+    }
 }
 
 fn unknown() -> Response {
@@ -1075,6 +1378,18 @@ mod tests {
         std::fs::write(dir.join("g (2).pkg.partial"), b"x").unwrap();
         assert_eq!(free_name(&dir, "g"), "g (3)");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_file_of_a_package_never_leaves_its_folder() {
+        let root = Path::new("/out/CUSA00001-app.partial");
+        assert_eq!(
+            inside(root, "sce_sys/param.sfo").unwrap(),
+            root.join("sce_sys/param.sfo")
+        );
+        for p in ["../x", "a/../../x", "/etc/x", "", "a\\..\\x", "."] {
+            assert!(inside(root, p).is_err(), "{p}");
+        }
     }
 
     #[test]
