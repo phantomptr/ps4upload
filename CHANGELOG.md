@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Remote Play** starts from Docker, and through a VPN or Tailscale relay: it said "the PS4 does
+  not answer on the network" there. Automatic wake for uploads works there too.
 - **Remote Play.** A window that falls behind skips to the newest picture, instead of playing a
   growing delay. Not tested on a PS4 yet.
 - **Remote Play** on a PS4 that is not a Pro asks for 720p when 1080p is chosen. Not tested on a

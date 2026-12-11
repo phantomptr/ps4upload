@@ -700,7 +700,7 @@ fn pairing_unknown(text: &str) -> bool {
 pub(crate) fn error_status(e: &anyhow::Error) -> Value {
     let text = format!("{e:#}");
     let (code, retry_s) = match e.downcast_ref::<NotReady>() {
-        Some(NotReady::Busy(d)) => ("busy", Some(d.as_secs().max(1))),
+        Some(NotReady::Busy(d) | NotReady::Waking(d)) => ("busy", Some(d.as_secs().max(1))),
         Some(NotReady::InUse(d)) => ("in_use", Some(d.as_secs().max(1))),
         Some(NotReady::Standby) => ("asleep", None),
         Some(NotReady::Unreachable) => ("unreachable", None),

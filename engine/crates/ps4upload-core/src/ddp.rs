@@ -164,6 +164,58 @@ pub fn probe_at(addr: SocketAddr, bind: &str, timeout: Duration) -> Result<DdpSt
     })
 }
 
+/// The helper's port and its "still running" port.
+pub const HELPER_PORTS: [u16; 2] = [9130, 9131];
+/// Remote Play's session port.
+pub const REMOTE_PLAY_PORT: u16 = 9295;
+/// How long a connection may take, at home and through Tailscale.
+const LOOK_HOME: Duration = Duration::from_millis(1500);
+const LOOK_AWAY: Duration = Duration::from_secs(5);
+
+/// Which of a PS4's ports take a connection.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TcpLook {
+    /// The helper's: the PS4 is awake.
+    pub helper: bool,
+    /// Remote Play's: it is on, though perhaps not awake (a resting console may answer there).
+    pub remote_play: bool,
+}
+
+/// Whether the PS4 at `host` is there, by plain connections to the helper's and Remote Play's
+/// ports (nothing is asked; a loader's port is never touched). For when discovery is silent: a
+/// PS4 answers it from a random port (a PS5 from 9302), so anything that translates addresses on
+/// the way (Docker, a VPN, some phones) drops the answer. Measured on a PS4 Pro, 9.00.
+pub fn tcp_look(host: &str) -> TcpLook {
+    tcp_look_at(host, &HELPER_PORTS, REMOTE_PLAY_PORT)
+}
+
+/// [`tcp_look`] at other ports (tests).
+pub fn tcp_look_at(host: &str, helper: &[u16], remote_play: u16) -> TcpLook {
+    let bare = bare_host(host);
+    let open = |port: u16| {
+        let bare = bare.clone();
+        std::thread::spawn(move || {
+            let (addr, wait) = match crate::route::dial(&bare, port, false) {
+                Some(a) => (Some(a), LOOK_AWAY),
+                None => (
+                    (bare.as_str(), port)
+                        .to_socket_addrs()
+                        .ok()
+                        .and_then(|mut a| a.next()),
+                    LOOK_HOME,
+                ),
+            };
+            addr.is_some_and(|a| std::net::TcpStream::connect_timeout(&a, wait).is_ok())
+        })
+    };
+    let helper: Vec<_> = helper.iter().map(|p| open(*p)).collect();
+    let remote_play = open(remote_play);
+    TcpLook {
+        helper: helper.into_iter().any(|t| t.join().unwrap_or(false)),
+        remote_play: remote_play.join().unwrap_or(false),
+    }
+}
+
 /// The sweep sends this many datagrams, then waits [`SWEEP_PAUSE`].
 pub const SWEEP_BURST: usize = 32;
 /// The pause between two bursts of the sweep: one /24 takes about 30 ms, so at most about

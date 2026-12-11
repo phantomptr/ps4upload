@@ -1012,7 +1012,9 @@ pub fn sign_in(
     );
     match ready {
         Err(e) if e.is::<guard::Cancelled>() => bail!(PASSCODE_CANCELLED),
-        r => r?,
+        r => {
+            r?;
+        }
     }
     let nonce = match session_init(host, &creds.regist_key) {
         Ok(n) => n,
@@ -1086,10 +1088,10 @@ pub fn run_stream(
         &mut || hooks.borrow_mut().progress(Progress::Waking),
         &mut || hooks.borrow_mut().stopped(),
     );
-    match ready {
+    let ready = match ready {
         Err(e) if e.is::<guard::Cancelled>() => return Ok(StreamReport::default()),
         r => r?,
-    }
+    };
     // A stop during the wake: a session init would reserve the console's one slot for nobody.
     if sink.stopped() {
         return Ok(StreamReport::default());
@@ -1170,6 +1172,12 @@ pub fn run_stream(
             if format!("{e:#}").contains("ctrl reply")
                 || format!("{e:#}").contains("connecting for ctrl") =>
         {
+            // Only its Remote Play port answered before: it had not booted yet.
+            if ready == guard::Ready::MaybeWaking {
+                _release.ended(guard::SessionEnd::Stopped);
+                guard::hold_off(host, guard::WAKING_BACKOFF);
+                return Err(e.context(guard::NotReady::Waking(guard::WAKING_BACKOFF)));
+            }
             guard::hold_off(host, guard::IN_USE_BACKOFF);
             // Keep the console's own words: the user sees "busy", a log the cause.
             return Err(e.context(guard::NotReady::Busy(guard::IN_USE_BACKOFF)));
