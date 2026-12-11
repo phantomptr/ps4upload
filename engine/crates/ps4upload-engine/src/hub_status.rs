@@ -442,11 +442,9 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(l, app).await;
         });
-        Fake {
-            url: format!("ws://{addr}/ws"),
-            code,
-            asks,
-        }
+        let url = format!("ws://{addr}/ws");
+        forget(&url);
+        Fake { url, code, asks }
     }
 
     /// A port nothing listens on (bound, then let go).
@@ -498,6 +496,7 @@ mod tests {
     #[tokio::test]
     async fn no_answer_says_whose_side() {
         let url = format!("ws://127.0.0.1:{}/ws", dead_port());
+        forget(&url);
         // Our website "answers" (a listener here): the hub is the one down.
         let site = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let site_addr = site.local_addr().unwrap().to_string();
@@ -552,6 +551,13 @@ mod tests {
         note_live(url, HubState::Online, None);
         let o = last(url).unwrap();
         assert_eq!((o.ms, o.via), (Some(42), HubVia::Live));
+    }
+
+    /// Drops what an earlier test learnt at `url`: the system hands out freed ports again.
+    fn forget(url: &str) {
+        if let Some(m) = LAST.lock().unwrap().as_mut() {
+            m.remove(url);
+        }
     }
 
     /// Makes the last answer for `url` brand new (the test does not depend on how fast it runs).
