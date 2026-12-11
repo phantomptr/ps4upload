@@ -50,3 +50,12 @@ export function toggleHidden(
   if (hidden.includes(to)) return { hidden: hidden.filter((h) => h !== to), pinned: [...pinned] };
   return { hidden: [...hidden, to], pinned: pinned.filter((p) => p !== to) };
 }
+
+/** Moves a pinned screen one place up (-1) or down (1) among the ones shown: a pin that does not
+ *  show (a hidden screen's) is stepped over, and keeps its place. */
+export function movePin(hidden: readonly string[], pinned: readonly string[], to: string, delta: -1 | 1): string[] {
+  const shown = arrangeNav(hidden, pinned).pinned.map((i) => i.to);
+  const other = shown[shown.indexOf(to) + delta];
+  if (!shown.includes(to) || other === undefined) return [...pinned];
+  return pinned.map((p) => (p === to ? other : p === other ? to : p));
+}

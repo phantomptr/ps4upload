@@ -25,6 +25,7 @@
   "all.files.5": "Game và tệp từ máy chủ SMB, NFS, FTP, FTPS, SFTP và WebDAV",
   "all.files.cleanup": "Những thứ còn sót lại trong thư mục dữ liệu của PS4 mà bạn có thể xóa: tệp gói, bản tải lên chưa xong và thư mục trống.",
   "all.files.du": "Cái gì chiếm dung lượng trên PS4 hoặc ổ USB, theo từng thư mục, lớn nhất trước.",
+  "all.files.mesh": "Ổ đồng bộ: một thư mục giống hệt nhau trên mọi thiết bị của bạn",
   "all.files.search": "Tìm tệp và thư mục trên PS4 theo tên, và trò chơi theo tên hoặc mã.",
   "all.files.volumes": "Các ổ đĩa của PS4: dung lượng trống, hệ thống tệp và có ghi được không. Hãy đẩy ổ USB ra trước khi rút.",
   "all.g.agents": "AI agent &amp; script",

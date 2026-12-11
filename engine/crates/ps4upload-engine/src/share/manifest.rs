@@ -11,7 +11,7 @@ use serde::Serialize;
 
 /// Files one item may hold (a game's screenshots are the most).
 pub(crate) const MAX_FILES: usize = 2000;
-/// What a note may hold.
+/// What a note, or a game's controls, may hold.
 pub(crate) const MAX_INLINE: usize = 256 * 1024;
 /// The largest cheat file (as cheats.rs takes one).
 pub(crate) const MAX_CHEAT: u64 = 8 << 20;
@@ -28,15 +28,18 @@ pub(crate) enum ItemKind {
     Media,
     /// Cheat and patch files.
     Cheats,
+    /// A game's controls (button remaps, keyboard and mouse): the app's own data.
+    Controls,
     /// A short note.
     Note,
 }
 
 impl ItemKind {
-    const ALL: [ItemKind; 4] = [
+    const ALL: [ItemKind; 5] = [
         ItemKind::Save,
         ItemKind::Media,
         ItemKind::Cheats,
+        ItemKind::Controls,
         ItemKind::Note,
     ];
 
@@ -45,6 +48,7 @@ impl ItemKind {
             ItemKind::Save => "save",
             ItemKind::Media => "media",
             ItemKind::Cheats => "cheats",
+            ItemKind::Controls => "controls",
             ItemKind::Note => "note",
         }
     }
@@ -70,6 +74,7 @@ impl ItemKind {
             }
             ItemKind::Media => crate::captures::kind_of(name).is_some(),
             ItemKind::Cheats => crate::cheats::parse_name(name).is_some() && size <= MAX_CHEAT,
+            ItemKind::Controls => name == "controls.json" && size <= MAX_INLINE as u64,
             ItemKind::Note => name == "note.txt" && size <= MAX_INLINE as u64,
         }
     }
@@ -441,6 +446,7 @@ pub(crate) mod tests {
             (Cheats, "CUSA00001_01.07.json", 10),
             (Cheats, "CUSA00001.xml", 10),
             (Note, "note.txt", 10),
+            (Controls, "controls.json", 10),
         ] {
             assert!(k.takes(name, size), "{name}");
         }

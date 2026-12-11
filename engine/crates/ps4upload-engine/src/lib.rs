@@ -94,6 +94,9 @@ pub mod local_fs;
 pub mod logs;
 mod mcp;
 pub mod mesh_api;
+mod mesh_drive;
+mod mesh_drive_io;
+mod mesh_drive_plan;
 pub mod messages;
 pub mod minion;
 pub mod missing_games;
@@ -488,6 +491,23 @@ pub fn router(state: AppState) -> Router {
         .route("/api/mesh/device", post(mesh_api::device))
         .route("/api/mesh/settings", post(mesh_api::settings))
         .route("/api/mesh/announce", post(mesh_api::announce))
+        // Mesh Drive (mesh_drive.rs): folders kept the same on every device.
+        .route("/api/drive", get(mesh_drive::list))
+        .route("/api/drive/local", get(mesh_drive::local))
+        .route("/api/drive/create", post(mesh_drive::create))
+        .route("/api/drive/check", post(mesh_drive::check))
+        .route("/api/drive/join", post(mesh_drive::join))
+        .route("/api/drive/approve", post(mesh_drive::approve))
+        .route("/api/drive/password", post(mesh_drive::password))
+        .route("/api/drive/link", post(mesh_drive::link))
+        .route("/api/drive/unlink", post(mesh_drive::unlink))
+        .route("/api/drive/conflicts", get(mesh_drive::conflicts))
+        .route("/api/drive/resolve", post(mesh_drive::resolve))
+        .route("/api/drive/leave", post(mesh_drive::leave))
+        .route("/api/drive/delete", post(mesh_drive::delete))
+        .route("/api/drive/pause", post(mesh_drive::pause))
+        .route("/api/drive/sync", post(mesh_drive::sync_now))
+        .route("/api/drive/confirm", post(mesh_drive::confirm))
         .route(
             "/api/mesh/doc",
             get(shared_prefs::doc_get).post(shared_prefs::doc_put),
@@ -1285,6 +1305,8 @@ pub async fn serve_with(
     play_app::spawn_grants();
     // …this engine on each PS4's list of devices (mesh_api.rs)…
     mesh_api::spawn(state.clone());
+    // …the Mesh Drive folders kept in step with their PS4s (mesh_drive.rs)…
+    mesh_drive::spawn(state.clone());
     // …and a home-network responder so the app finds this engine without the helper (UDP 19262).
     if let Ok(at) = listener.local_addr() {
         play_app::set_listen(at);
@@ -1567,9 +1589,31 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
         }
         Err(e) => match ps4upload_ava1::client::not_in(&e) {
             Some(n) => Json(not_in_json(&st, &addr, n).await).into_response(),
-            None => ava1_err(&e),
+            None => no_helper(&addr, &e).await,
         },
     }
+}
+
+/// A helper that does not answer: a PS4 in rest mode says so itself (`power`: `standby`), so the
+/// app does not take it for one that needs setting up.
+async fn no_helper(addr: &str, e: &ava1::Ava1Error) -> Response {
+    use ps4upload_ava1::client as c;
+    let reason = classify(e).reason;
+    if reason == c::HELPER_NOT_RUNNING || reason == c::UNREACHABLE {
+        let addr = addr.to_string();
+        let code = tokio::task::spawn_blocking(move || mesh_drive_io::standby(&addr)).await;
+        if code.ok().flatten() == Some(ps4upload_core::ddp::CODE_STANDBY) {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({
+                    "error": "The PS4 is in rest mode.", "reason": c::HELPER_NOT_RUNNING,
+                    "code": c::HELPER_NOT_RUNNING, "power": "standby",
+                })),
+            )
+                .into_response();
+        }
+    }
+    ava1_err(e)
 }
 
 /// The status of a helper that has not let this engine in. A helper that says its version keeps

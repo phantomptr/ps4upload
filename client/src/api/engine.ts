@@ -69,6 +69,8 @@ export class EngineError extends Error {
   titleId?: string;
   /** The engine's `why` beside `not_paired`: what lets this device in (see {@link NotPairedWhy}). */
   why?: string;
+  /** The engine's `power` beside `helper_not_running`: `standby` for a PS4 in rest mode. */
+  power?: string;
   /** Who is playing, when the engine refused to end their game (409 `friends_playing`). */
   friends?: string[];
   constructor(
@@ -130,6 +132,7 @@ function errorParts(body: string): {
   titleId?: string;
   code?: string;
   why?: string;
+  power?: string;
 } {
   const trimmed = body.trim();
   if (!trimmed) return { text: "" };
@@ -143,11 +146,12 @@ function errorParts(body: string): {
         typeof o.title_id === "string" && o.title_id ? o.title_id : undefined;
       const code = typeof o.code === "string" && o.code ? o.code : undefined;
       const why = typeof o.why === "string" && o.why ? o.why : undefined;
+      const power = typeof o.power === "string" ? o.power : undefined;
       for (const k of ["error", "message", "detail"]) {
         if (typeof o[k] === "string" && o[k])
-          return { text: o[k] as string, reason, titleId, code, why };
+          return { text: o[k] as string, reason, titleId, code, why, power };
       }
-      return { text: "", reason, titleId, code, why };
+      return { text: "", reason, titleId, code, why, power };
     }
   } catch {
     // Not JSON: the text itself.
@@ -236,7 +240,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     );
   }
   if (!res.ok) {
-    const { text, reason, titleId, code: bodyCode, why } = errorParts(body);
+    const { text, reason, titleId, code: bodyCode, why, power } = errorParts(body);
     // The body's copy first: a page on another origin cannot always read the header.
     const code = bodyCode || res.headers?.get("x-ps4-code") || undefined;
     const err = new EngineError(
@@ -248,6 +252,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     );
     if (titleId) err.titleId = titleId;
     if (why) err.why = why;
+    if (power) err.power = power;
     if (res.status === 409 && code === "friends_playing") err.friends = friendNames(body);
     throw err;
   }
@@ -364,6 +369,8 @@ export interface ConsoleStatus {
   busy?: HelperBusy;
   /** The engine's text when the helper did not answer. */
   detail?: string;
+  /** The PS4 is in rest mode. */
+  resting?: boolean;
 }
 
 /** The PS4's helper state. A helper that isn't running (502 `helper_not_running`) is an answer,
@@ -379,7 +386,7 @@ export async function getConsoleStatus(
     );
   } catch (e) {
     if (e instanceof EngineError && e.reason === "helper_not_running") {
-      return { helperUp: false, detail: e.message };
+      return { helperUp: false, detail: e.message, ...(e.power === "standby" ? { resting: true } : {}) };
     }
     // It answers, it only hasn't let this device in (an older engine's way of saying it).
     if (e instanceof EngineError && e.reason === "not_paired") {

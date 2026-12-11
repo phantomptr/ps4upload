@@ -47,7 +47,7 @@ const Payloads = lazyWithReload(() => import("./screens/Payloads"));
 const Settings = lazyWithReload(() => import("./screens/Settings"));
 const Send = lazyWithReload(() => import("./screens/Send"));
 const Share = lazyWithReload(() => import("./screens/Share"));
-const Sources = lazyWithReload(() => import("./screens/Sources"));
+const SharedFolders = lazyWithReload(() => import("./screens/SharedFolders"));
 const Thanks = lazyWithReload(() => import("./screens/Thanks"));
 const Accounts = lazyWithReload(() => import("./screens/Accounts"));
 const TvHome = lazyWithReload(() => import("./screens/Tv"));
@@ -226,8 +226,9 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/whats-new" element={<MovedTo to="/faq" tab="whats-new" />} />
         <Route path="/thanks" element={<Thanks />} />
         <Route path="/first-run" element={<FirstRun />} />
-        <Route path="/shared-folders" element={<Sources />} />
+        <Route path="/shared-folders" element={<SharedFolders />} />
         <Route path="/sources" element={<MovedTo to="/shared-folders" />} />
+        <Route path="/mesh-drive" element={<Navigate to="/shared-folders#mesh-drive" replace />} />
         <Route path="/tv" element={<TvHome />} />
         <Route path="*" element={<StartScreen />} />
       </Route>

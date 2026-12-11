@@ -2,7 +2,7 @@
 // tip, the "Your name" line, and a section label. Only the app's own components and tokens.
 
 import { useState, type ReactNode } from "react";
-import { Check, FileText, Film, Info, Pencil, Save, Wand2, type LucideIcon } from "lucide-react";
+import { Check, FileText, Film, Gamepad2, Info, Pencil, Save, Wand2, type LucideIcon } from "lucide-react";
 
 import type { ShareKind } from "../../api/share";
 import { useTr } from "../../state/lang";
@@ -12,6 +12,7 @@ export const KIND_ICON: Record<ShareKind, LucideIcon> = {
   save: Save,
   media: Film,
   cheats: Wand2,
+  controls: Gamepad2,
   note: FileText,
 };
 

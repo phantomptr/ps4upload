@@ -290,6 +290,72 @@ pub async fn upload_from(
     send(client, console, job_id, job, progress, cancel, tuning).await
 }
 
+/// The manifest of the files `rels` ('/'-separated, below `from`) and the folders they lie in:
+/// nothing else of `from` is in it.
+fn manifest_of(source: &dyn Source, rels: &[String]) -> std::io::Result<Manifest> {
+    let mut entries: std::collections::BTreeMap<Vec<String>, manifest::Entry> = Default::default();
+    for rel in rels {
+        let parts: Vec<String> = rel.split('/').map(str::to_string).collect();
+        for n in 1..=parts.len() {
+            if entries.contains_key(&parts[..n]) {
+                continue;
+            }
+            let path = parts[..n].join("/");
+            let m = source.stat(&path)?;
+            if m.is_dir != (n < parts.len()) {
+                return Err(std::io::Error::other(format!("{path} changed")));
+            }
+            let entry = manifest::Entry {
+                kind: if m.is_dir {
+                    gen::ENTRY_DIR
+                } else {
+                    gen::ENTRY_FILE
+                },
+                mode: m.mode,
+                size: m.size,
+                mtime: m.mtime,
+                path,
+                root: None,
+            };
+            entries.insert(parts[..n].to_vec(), entry);
+        }
+    }
+    // By their paths' parts: each folder before what is in it, as a walk lists them.
+    Ok(Manifest {
+        entries: entries.into_values().collect(),
+    })
+}
+
+/// Sends the files `rels` of the folder `from` into the PS4 folder `root` as one job, each at its
+/// own place below it. What else is in either folder is left alone.
+#[allow(clippy::too_many_arguments)]
+pub async fn upload_list(
+    client: &Client,
+    console: &str,
+    job_id: [u8; 16],
+    from: &Path,
+    rels: &[String],
+    root: &str,
+    progress: Arc<Progress>,
+    cancel: Arc<AtomicBool>,
+    tuning: &Tuning,
+) -> Result<Uploaded, UploadError> {
+    let source = Arc::new(LocalSource::new(from.to_path_buf()));
+    let (s, rels) = (source.clone(), rels.to_vec());
+    let m = tokio::task::spawn_blocking(move || manifest_of(&*s, &rels))
+        .await
+        .map_err(|e| fail("source", format!("listing the files stopped: {e}")))?
+        .map_err(|e| fail("source", format!("cannot read a file: {e}")))?;
+    let job = Job {
+        manifest: Arc::new(m),
+        source,
+        seq: None,
+        root: root.trim_end_matches('/').to_string(),
+        flags: 0,
+    };
+    send(client, console, job_id, job, progress, cancel, tuning).await
+}
+
 /// Where an archive's files land: inside `dest_dir` itself, keeping the archive's own folders.
 pub fn archive_root(dest_dir: &str) -> String {
     let t = dest_dir.trim_end_matches('/');

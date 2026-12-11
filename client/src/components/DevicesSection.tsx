@@ -16,7 +16,7 @@ import { Toggle } from "./Toggle";
 /** How often an open card reads the list. */
 const EVERY_MS = 5000;
 
-const KIND_ICON: Record<string, LucideIcon> = { desktop: Monitor, android: Smartphone, ios: Smartphone, docker: Container };
+export const KIND_ICON: Record<string, LucideIcon> = { desktop: Monitor, android: Smartphone, ios: Smartphone, docker: Container };
 
 function Kind({ kind, online }: { kind: string; online: boolean }) {
   const Icon = KIND_ICON[kind] ?? MonitorSmartphone;

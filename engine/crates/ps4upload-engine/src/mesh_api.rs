@@ -142,6 +142,11 @@ fn cut(s: &str, max: usize) -> &str {
     &s[..end]
 }
 
+/// A lock's label as the helper takes it.
+pub(crate) fn lock_label(s: &str) -> &str {
+    cut(s, LABEL_BYTES)
+}
+
 fn name(data_dir: Option<&Path>) -> String {
     clean_name(&saved_name(data_dir).unwrap_or_else(default_name))
 }
@@ -223,7 +228,7 @@ pub async fn me_set(State(st): State<AppState>, Json(req): Json<MeSet>) -> Respo
 // ---- calls ----
 
 /// Why a call failed.
-enum Fail {
+pub(crate) enum Fail {
     Ava1(ava1::Ava1Error),
     /// The helper said no, in a word.
     Said(String),
@@ -283,7 +288,12 @@ async fn hello(c: &Client, data_dir: Option<&Path>, addr: &str) -> Result<(), Fa
 }
 
 /// Hello if due, then the call; a helper that has not met us gets a hello and the call again.
-async fn call(st: &AppState, addr: &str, method: u16, body: Value) -> Result<Option<Value>, Fail> {
+pub(crate) async fn call(
+    st: &AppState,
+    addr: &str,
+    method: u16,
+    body: Value,
+) -> Result<Option<Value>, Fail> {
     let Some(c) = &st.client else {
         return Err(Fail::Said("no_identity".into()));
     };

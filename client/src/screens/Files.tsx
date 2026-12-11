@@ -19,6 +19,7 @@ import {
   FolderInput,
   FolderOpen,
   FolderPlus,
+  FolderSync,
   HardDrive,
   History,
   Info,
@@ -59,6 +60,8 @@ import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
 import { readSavedFolders, SAVED_FOLDERS_MAX, toggleSavedFolder } from "../lib/savedFolders";
 import { SHARED_EVENT } from "../lib/sharedPrefs";
 import { BrowseEngine } from "../components/BrowseEngine";
+import { useConsoleRuntime } from "../state/consoleStatus";
+import { useMeshDriveShortcuts } from "./MeshDrive/useMeshDriveShortcuts";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
 import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
@@ -250,6 +253,7 @@ function Browser({ addr, shown }: { addr: string; shown: boolean }) {
   const [listing, setListing] = useState<Listing>({ state: "loading" });
   const [space, setSpace] = useState<FreeSpace | null>(null);
   const [drives, setDrives] = useState<DriveRow[]>([]);
+  const meshDrives = useMeshDriveShortcuts(addr, useConsoleRuntime(addr).light === "up");
   useEffect(() => {
     let gone = false;
     getVolumes(addr, { quiet: true }).then(
@@ -1152,8 +1156,23 @@ function Browser({ addr, shown }: { addr: string; shown: boolean }) {
         )}
       </div>
 
-      {savedFolders.length > 0 && (
+      {savedFolders.length + meshDrives.length > 0 && (
         <div className="flex flex-wrap gap-1.5" data-testid="files-saved-folders">
+          {meshDrives.map((d) => (
+            <button
+              key={`mesh:${d.id}`}
+              type="button"
+              className="chip max-w-full min-h-9 gap-1.5 px-3 text-xs"
+              aria-pressed={path === d.hub || path.startsWith(`${d.hub}/`)}
+              onClick={() => setPath(d.hub)}
+              title={tr("fs_mesh_drive_shortcut", { name: d.name, path: d.hub })}
+            >
+              <FolderSync size={13} className="shrink-0 text-[var(--color-accent-bright)]" aria-hidden />
+              <span className="min-w-0 truncate" dir="auto">
+                {d.name}
+              </span>
+            </button>
+          ))}
           {savedFolders.map((f) => (
             <button
               key={f}

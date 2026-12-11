@@ -11,7 +11,7 @@ test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true
 const WIDE_FONT = "*{font-family:Verdana,'DejaVu Sans',sans-serif!important}";
 
 /** The screens a phone reaches most. */
-const SCREENS = ["/home", "/games", "/files", "/files?view=search", "/files?view=space", "/send", "/console", "/connection", "/connection?tab=devices", "/connection?tab=health", "/volumes", "/faq", "/settings", "/more"];
+const SCREENS = ["/home", "/games", "/files", "/files?view=search", "/files?view=space", "/send", "/console", "/connection", "/connection?tab=devices", "/connection?tab=health", "/volumes", "/faq", "/settings", "/more", "/shared-folders", "/share", "/mcp-api"];
 
 async function start(page: Page, lang = "en") {
   await page.addInitScript((lang) => window.localStorage.setItem("ps4upload.lang", lang), lang);

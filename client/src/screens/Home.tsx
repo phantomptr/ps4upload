@@ -33,7 +33,7 @@ import { RunningRow, useRunning } from "../components/RunningJobs";
 import { helperSendError } from "../lib/errorText";
 import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
-import { tempsText, useTemps } from "../lib/useTemps";
+import { useTemps } from "../lib/useTemps";
 import { useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { TvJoinCard } from "./Play/TvJoinCard";
@@ -41,17 +41,14 @@ import { useTr } from "../state/lang";
 import { sendHelperTo } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { Row as ActivityRow } from "./Activity";
-import { HealthCard, LowSpaceCard, RecentGames } from "./HomeCards";
+import { HealthCard, LowSpaceCard, NotificationsCard, RecentGames, ServersCard } from "./HomeCards";
+import { greetingPart, useGreetedName, userInitials } from "./homeUser";
+import { consoleOnTailnet, useTailnet, viaText } from "../state/tailnet";
 
 /** Finished Activity entries Home shows. */
 const RECENT = 5;
 /** How often the running game is asked for. */
 const RUNNING_EVERY_MS = 15000;
-
-/** Morning, afternoon or evening, by the hour. */
-export function greetingKey(hour: number): string {
-  return hour < 12 ? "home_greeting_morning" : hour < 18 ? "home_greeting_afternoon" : "home_greeting_evening";
-}
 
 /** The landing screen once a PS4 is added: a greeting and the PS4's state, Remote Play, the main
  *  actions, recent games and activity, and a panel with everything about the PS4. */
@@ -63,8 +60,9 @@ export default function Home() {
         <HomeView key={ps4.addr} ps4={ps4} />
       ) : (
         <>
-          <HomeHeader badge={null} />
-          <TvJoinCard className="mb-4" />
+          <TvJoinCard className="mb-6" />
+          <HomeHeader badge={null} name={null} />
+          <RoomsOpenLine testId="home-rooms-open" />
           <NeedConsole />
         </>
       )}
@@ -72,19 +70,29 @@ export default function Home() {
   );
 }
 
-type HomeBadge = { tone: "good" | "warn" | "bad"; label: string } | null;
+type HomeBadge = { tone: "good" | "warn" | "bad" | "accent"; label: string } | null;
 
-function HomeHeader({ badge }: { badge: HomeBadge }) {
+function HomeHeader({ badge, name }: { badge: HomeBadge; name: string | null }) {
   const tr = useTr();
+  const part = greetingPart(new Date().getHours());
   return (
     <header className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <p className="mb-1 truncate text-sm font-medium text-[var(--color-muted)]" data-testid="home-greeting">
-          {tr(greetingKey(new Date().getHours()))}
-        </p>
+        <div className="mb-1 flex min-w-0 items-center gap-2.5" data-testid="home-greeting">
+          {name && (
+            <span
+              aria-hidden
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--color-accent-soft)] text-xs font-semibold text-[var(--color-accent-bright)] ring-1 ring-[var(--color-border)]"
+            >
+              {userInitials(name)}
+            </span>
+          )}
+          <p className="min-w-0 truncate text-sm font-medium text-[var(--color-muted)]">
+            {name ? tr(`v5_home_greeting_${part}_name`, { name }) : tr(`home_greeting_${part}`)}
+          </p>
+        </div>
         <h1 className="text-[2.25rem] leading-[1.05] font-bold tracking-[-0.035em] sm:text-[3rem]">{tr("nav_home")}</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--color-muted)]">{tr("home_intro")}</p>
-        <RoomsOpenLine testId="home-rooms-open" />
       </div>
       <div className="flex flex-col items-start gap-2 sm:items-end">
         {badge && (
@@ -140,9 +148,14 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
   };
 
   const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
-  const tempLine = reads ? tempsText(tr, temps) : "";
   const modelLabel = modelKey ? tr(modelKey) : status.state === "done" ? status.status.model : undefined;
   const firmware = status.state === "done" ? status.status.firmware : undefined;
+
+  // Asleep is not "setup required": nothing needs setting up, the PS4 only needs a wake.
+  const resting = !reads && status.state === "done" && !!status.status.resting;
+  const greeted = useGreetedName(reads ? ps4.addr : "");
+  const tailnet = useTailnet();
+  const onTailnet = consoleOnTailnet(tailnet, ps4.addr);
 
   const badge: HomeBadge =
     status.state === "checking"
@@ -151,27 +164,32 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
         ? { tone: "good", label: tr("home_connected") }
         : status.state === "error"
           ? { tone: "bad", label: tr("console_no_answer") }
-          : { tone: "warn", label: tr("home_setup_required") };
+          : resting
+            ? { tone: "accent", label: tr("v5_home_rest_mode") }
+            : { tone: "warn", label: tr("home_setup_required") };
   // Until the first answer nothing is known: "Checking…", not a call to set the PS4 up that
   // flashes by each time the app opens.
   const checking = status.state === "checking";
-  const blocked = reads ? null : checking ? tr("checking") : tr("home_needs_helper_short");
+  const blocked = reads ? null : checking ? tr("checking") : resting ? tr("v5_home_rest_mode") : tr("home_needs_helper_short");
 
   return (
     <>
-      <HomeHeader badge={badge} />
+      {/* A TV: joining a friend's game first. Nothing else changes. */}
+      <TvJoinCard className="mb-6" />
+      <HomeHeader badge={badge} name={greeted} />
       <div className="@container">
         <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="@container min-w-0 space-y-6">
             <PlayCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} />
-            {reads && volumes && <LowSpaceCard volumes={volumes} />}
+            <RoomsOpenLine testId="home-rooms-open" />
             <section aria-label={tr("home_quick_actions")} className="grid grid-cols-1 gap-3 @sm:grid-cols-2 @xl:grid-cols-3">
               {ACTIONS.map((a) => (
-                <ActionTile key={a.to} to={a.to} icon={a.icon} label={tr(a.key)} blocked={a.needsHelper ? blocked : null} />
+                <ActionTile key={a.to} to={a.to} icon={a.icon} label={tr(a.key)} blocked={a.needsHelper ? blocked : resting && a.to.startsWith("/payloads") ? tr("v5_home_rest_mode") : null} />
               ))}
             </section>
             {reads && <RecentGames addr={ps4.addr} />}
             <PowerCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} up={reads} />
+            {reads && volumes && <LowSpaceCard volumes={volumes} />}
             <HealthCard
               addr={ps4.addr}
               helper={status.state === "done" ? helper : status.state === "error" ? { up: false, needsPairing: false } : null}
@@ -199,7 +217,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                 <div className="min-w-0 flex-1">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <span className="truncate" dir="auto">
-                      {reads ? tr("home_console_ready") : checking ? ps4.name || tr("ps4_default_name") : tr("home_connect_title")}
+                      {reads ? tr("home_console_ready") : checking || resting ? ps4.name || tr("ps4_default_name") : tr("home_connect_title")}
                     </span>
                     <button
                       type="button"
@@ -213,7 +231,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                   </h2>
                   {!(checking && !reads) && (
                     <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-muted)]">
-                      {reads ? tr("home_console_ready_desc") : helper.needsPairing ? tr("helper_running") : tr("send_helper_hint")}
+                      {reads ? tr("home_console_ready_desc") : resting ? tr("v5_home_rest_mode") : helper.needsPairing ? tr("helper_running") : tr("send_helper_hint")}
                     </p>
                   )}
                 </div>
@@ -238,7 +256,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                     <PairButton addr={ps4.addr} />
                   </div>
                 )}
-                {status.state !== "checking" && (!helper.up || helper.old) && (
+                {status.state !== "checking" && !resting && (!helper.up || helper.old) && (
                   <div className="flex flex-col gap-2">
                     {helper.old && <p className="text-xs text-[var(--color-muted)]">{tr("helper_old_hint", { version: engineVersion ?? "" })}</p>}
                     <Button variant="primary" className="w-full" onClick={() => void send()} disabled={sending}>
@@ -281,10 +299,19 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                         ? helper.version
                           ? `v${helper.version}`
                           : tr("helper_running")
-                        : tr("helper_not_running")
+                        : resting
+                          ? tr("v5_home_rest_mode")
+                          : tr("helper_not_running")
                   }
                   tone={helper.up ? (helper.old || helper.needsPairing ? "warn" : "good") : status.state === "done" ? "warn" : undefined}
                 />
+                {onTailnet && (
+                  <MetricRow
+                    label={tr("net_tailscale")}
+                    value={viaText(tr, onTailnet) || <span dir="ltr">{onTailnet.ip}</span>}
+                    tone={onTailnet.via === "lan" ? undefined : "good"}
+                  />
+                )}
                 {modelLabel && <MetricRow label={tr("console_model")} value={modelLabel} />}
                 {firmware && <MetricRow label={tr("firmware")} value={<span dir="ltr">{firmware}</span>} />}
                 {running && (
@@ -298,7 +325,14 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
 
               <div className="mt-5 rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface)] p-4">
                 <h3 className="text-xs font-semibold">{tr("temperatures")}</h3>
-                <p className="mt-1 text-sm text-[var(--color-muted)]">{tempLine || tr("home_needs_helper")}</p>
+                {reads && temps ? (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <SensorMetric label={tr("v5_home_cpu")} value={temps.cpu} />
+                    <SensorMetric label={tr("v5_home_soc")} value={temps.soc} />
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-[var(--color-muted)]">{tr("home_needs_helper")}</p>
+                )}
               </div>
 
               <div className="mt-5">
@@ -307,10 +341,25 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
               </div>
             </aside>
             <RunningNow />
+            <NotificationsCard />
           </div>
+        </div>
+        <div className="mt-6">
+          <ServersCard />
         </div>
       </div>
     </>
+  );
+}
+
+function SensorMetric({ label, value }: { label: string; value: number | null }) {
+  return (
+    <div className="rounded-2xl bg-[var(--color-surface-raised)] px-3 py-2">
+      <div className="text-[0.625rem] uppercase tracking-wide text-[var(--color-muted)]">{label}</div>
+      <div className="mt-0.5 text-base font-semibold tabular-nums" dir="ltr">
+        {value === null ? "—" : `${value} °C`}
+      </div>
+    </div>
   );
 }
 

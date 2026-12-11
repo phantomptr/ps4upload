@@ -6,7 +6,7 @@ import { filterTools, mcpUrl, parseTools, type McpTool } from "./model";
 import { Badge, Callout, SearchField } from "./ui";
 
 /** Rows drawn before a search narrows them down. */
-const ROW_LIMIT = 150;
+const ROW_LIMIT = 400;
 
 export default function ToolsTab() {
   const tr = useTr();

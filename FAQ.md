@@ -264,6 +264,22 @@ What a friend sends goes into a new folder on your computer. It goes to the PS4 
 so, and your own saves are backed up first. The PS4 ties a save to the account that made it, so a
 friend's save may not load for you. Not tried on a PS4 yet.
 
+## What is Mesh Drive?
+
+A folder kept the same on your computers, phones and Docker, with its home in a folder on the PS4.
+Open **Shared Folders**, make a **New Mesh Drive** (a name, its home on the PS4, a folder on this
+device), and on your other devices press **Keep on this device**. Not tested on a PS4 yet.
+
+- Every device looks at the home folder every half minute while the PS4's helper runs. While the PS4
+  is off, what you change is kept and copied when it is back.
+- Any device on your network can join. To keep others out, give the drive a password.
+- A file changed in two places at once is kept twice, one renamed "(conflict from ...)". **Settle
+  conflicts** on the drive lets you choose.
+- Deleted files go to the drive's `.ps4upload-trash` folder for 30 days. When more than half of a
+  drive would be deleted at once, it waits for you to confirm.
+- A folder without its `.ps4upload-mesh` file (an unplugged drive) counts as offline, never as
+  deleted.
+
 ## How do I back up and restore saves?
 
 **Save Data** copies a game's saves from the PS4 to this computer as they are, and puts a backup
