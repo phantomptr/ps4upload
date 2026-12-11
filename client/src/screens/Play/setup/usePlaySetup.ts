@@ -67,12 +67,18 @@ export function usePlaySetup(address: string | null | undefined, opts: { poll?: 
   const [readError, setReadError] = useState<unknown>(null);
   const now = got.addr === addr ? got : nothing(addr);
   const seq = useRef(0);
+  /** The PS4 a look is under way for. */
+  const looking = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!addr) return;
     const mine = ++seq.current;
+    looking.current = addr;
     await useRpPairingStore.getState().refresh(addr);
-    if (!connected) return;
+    if (!connected) {
+      if (seq.current === mine) looking.current = null;
+      return;
+    }
     try {
       const facts = await rpReadiness(addr, { quiet: true });
       const user = await readSignedIn(addr, facts);
@@ -84,6 +90,8 @@ export function usePlaySetup(address: string | null | undefined, opts: { poll?: 
       setReadError(null);
     } catch (e) {
       if (seq.current === mine) setReadError(e);
+    } finally {
+      if (seq.current === mine) looking.current = null;
     }
   }, [addr, connected]);
 
@@ -95,7 +103,11 @@ export function usePlaySetup(address: string | null | undefined, opts: { poll?: 
   useEffect(() => {
     if (!poll || !visible || !addr) return;
     void refresh();
-    const t = window.setInterval(() => void refresh(), POLL_MS);
+    const t = window.setInterval(() => {
+      // A look that takes longer than this (Tailscale, a busy PS4) is let finish: a new one drops
+      // what it reads, and no step would ever tick.
+      if (looking.current !== addr) void refresh();
+    }, POLL_MS);
     return () => window.clearInterval(t);
   }, [poll, visible, addr, refresh]);
 

@@ -208,7 +208,7 @@ function FfmpegPrompt({ status }: { status: StreamStatus }) {
       </p>
       {st.running ? (
         <div className="space-y-1">
-          <ProgressBar label={tr("golive_ffmpeg_download")} value={st.step === "downloading" ? pct / 100 : null} />
+          <ProgressBar label={tr("golive_ffmpeg_download")} value={st.step === "downloading" ? pct : null} />
           <p className="text-xs text-[var(--color-muted)]" data-testid="golive-ffmpeg-progress">
             {st.step === "downloading"
               ? tr("golive_ffmpeg_downloading", { pct: String(pct) }, `Downloading… ${pct}%`)

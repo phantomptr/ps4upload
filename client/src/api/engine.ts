@@ -4591,6 +4591,9 @@ export interface InstallRun {
   source: string;
   src: string;
   state: "running" | "done" | "failed";
+  /** The step it is at, or ended at: "resolve", "deliver", "install" or "verify" (all of it is on
+   *  the PS4, and the engine waits for the game to be there). */
+  phase: string;
   titleId: string;
   type: string;
   patch: boolean;
@@ -4614,6 +4617,7 @@ export async function listInstallHistory(addr: string, opts?: RequestOptions): P
         source: str(o, "source") ?? "",
         src: str(o, "src") ?? "",
         state,
+        phase: str(o, "phase") ?? "",
         titleId: str(o, "title_id") ?? "",
         type: str(o, "kind") ?? "",
         patch: o.patch === true,

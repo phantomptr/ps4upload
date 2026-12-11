@@ -138,7 +138,7 @@ export default function TvHome() {
     if (!addr) return;
     let live = true;
     const read = () =>
-      rpStatus(addr)
+      rpStatus(addr, { quiet: true })
         .then((s) => {
           if (live) setRp({ addr, paired: s.registered, streaming: s.session !== "idle" });
         })

@@ -125,6 +125,16 @@ describe("The Stream panel", () => {
     expect(out).toContain('data-testid="golive-ffmpeg-download"');
   });
 
+  it("the download's bar is as far as its percent says", () => {
+    const s = status();
+    s.ffmpeg.installed = false;
+    s.ffmpeg.install = { running: true, step: "downloading", done_bytes: 50, total_bytes: 100, error: null, message: null };
+    set({ status: s });
+    const out = html(<GoLivePanel onClose={() => {}} />);
+    expect(out).toContain("Downloading… 50%");
+    expect(out).toContain('aria-valuenow="50"');
+  });
+
   it("needs no ffmpeg when the engine streams by itself (the phone apps, #763)", () => {
     const s = status({ pipeline: "native", destinations: [youtube] });
     s.ffmpeg.installed = false;

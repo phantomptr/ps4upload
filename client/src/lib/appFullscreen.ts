@@ -1,15 +1,11 @@
-/** Full screen for the app's page (a joined game, a phone as a controller): sideways on a phone. */
+import { holdPageStill, lockLandscape, setWindowFullscreen, unlockOrientation } from "../screens/Play/immersive";
+
+/** Full screen for the app's page (a joined game, a phone as a controller): sideways on a phone.
+ *  The apps' own way where they have one (the desktop window, Android's system bars). */
 export async function appFullscreen(on: boolean): Promise<void> {
-  const held = screen.orientation as unknown as { lock?: (o: string) => Promise<void>; unlock?: () => void } | undefined;
-  if (on) {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
-    await held?.lock?.("landscape").catch(() => undefined);
-    return;
-  }
-  try {
-    held?.unlock?.();
-  } catch {
-    // Not held.
-  }
-  if (document.fullscreenElement) await document.exitFullscreen();
+  holdPageStill(on);
+  if (!on) unlockOrientation();
+  await setWindowFullscreen(on);
+  // A browser turns the page only once it is full screen.
+  if (on) lockLandscape();
 }

@@ -13,6 +13,19 @@ export function onStorageWrite(fn: (key: string) => void): () => void {
   return () => writeListeners.delete(fn);
 }
 
+let closed = false;
+
+/** Nothing is written or removed any more: a reset cleared the storage, and the page still runs
+ *  until it is loaded again. */
+export function closeStorage(on = true): void {
+  closed = on;
+}
+
+/** The app is being reset: what keeps devices the same must not bring anything back. */
+export function storageClosed(): boolean {
+  return closed;
+}
+
 function wrote(key: string): void {
   for (const fn of writeListeners) {
     try {
@@ -24,6 +37,7 @@ function wrote(key: string): void {
 }
 
 export function safeSetItem(key: string, value: string): void {
+  if (closed) return;
   try {
     window.localStorage.setItem(key, value);
   } catch (e) {
@@ -34,6 +48,7 @@ export function safeSetItem(key: string, value: string): void {
 }
 
 export function safeRemoveItem(key: string): void {
+  if (closed) return;
   try {
     window.localStorage.removeItem(key);
   } catch (e) {

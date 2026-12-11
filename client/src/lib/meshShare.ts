@@ -22,7 +22,7 @@ import { meshDocGet, meshDocPut } from "../api/mesh";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleStatusStore } from "../state/consoleStatus";
 import { asMap, Clock, maxHlc, merge, pruneTombstones, sameMap, type LwwMap } from "./meshCrdt";
-import { onStorageWrite, safeGetItem, safeSetItem } from "./safeStorage";
+import { onStorageWrite, safeGetItem, safeSetItem, storageClosed } from "./safeStorage";
 import { backupBeforeChange } from "./settingsBackup";
 import { isSharedKey, MESH_SHARED, readShared, tellChanged, writeShared, type SharedSetting } from "./sharedPrefs";
 
@@ -258,6 +258,7 @@ export function startMeshShare(): () => void {
   const run = () => {
     running = running
       .then(async () => {
+        if (storageClosed()) return;
         const addr = shownPs4();
         if (addr) await syncWith(addr);
         else stampNow(); // keep the change's real time for when a PS4 is reachable

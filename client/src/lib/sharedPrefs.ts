@@ -21,7 +21,7 @@
 import { EngineError, request } from "../api/engine";
 import { isDesktopApp } from "./desktop";
 import { reloadSettings } from "./liveSettings";
-import { onStorageWrite, safeGetItem, safeRemoveItem, safeSetItem } from "./safeStorage";
+import { onStorageWrite, safeGetItem, safeRemoveItem, safeSetItem, storageClosed } from "./safeStorage";
 
 const META_KEY = "ps4upload.shared_prefs.v1";
 /** How often an open page looks for changes elsewhere. */
@@ -251,6 +251,7 @@ export function startSharedPrefs(api: PrefsApi = engineApi): { stop: () => void;
   let running = false;
   let again = false;
   const go = async (): Promise<void> => {
+    if (storageClosed()) return;
     if (running) {
       again = true;
       return;
