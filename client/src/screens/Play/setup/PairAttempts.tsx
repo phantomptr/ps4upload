@@ -1,17 +1,8 @@
-// Pieces of the Play screen (screens/RemotePlay.tsx): a state that could not be read, and the last
-// tries at pairing.
-
 import { useEffect, useState } from "react";
-import { ErrorCard } from "../components/ErrorCard";
-import { rpPairAttempts, type RpPairAttempt } from "../api/remotePlay";
-import { formatDate } from "../lib/formatDate";
-import { useTr } from "../state/lang";
 
-/** Remote Play's state could not be read: why, and a Retry, so the screen is never stuck on the
- *  error alone. */
-export function StatusFailed({ error, retrying, onRetry }: { error: string; retrying: boolean; onRetry: () => void }) {
-  return <ErrorCard words={error} onRetry={onRetry} retrying={retrying} />;
-}
+import { rpPairAttempts, type RpPairAttempt } from "../../../api/remotePlay";
+import { formatDate } from "../../../lib/formatDate";
+import { useTr } from "../../../state/lang";
 
 /** The last pairing tries since the engine started (never a PIN or a key). */
 export function PairAttempts({ addr, refresh }: { addr: string; refresh: number }) {
@@ -54,4 +45,3 @@ export function PairAttempts({ addr, refresh }: { addr: string; refresh: number 
     </div>
   );
 }
-

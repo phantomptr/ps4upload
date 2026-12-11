@@ -264,9 +264,8 @@ const SHOTS: Shot[] = [
   // Play › Set up: the checklist, with the steps the PS4 answers ticked.
   {
     name: "setup",
-    route: "/play",
-    before: (p) => p.locator("button:has(svg.lucide-list-checks)").click(),
-    ready: (p) => p.locator("button:has(svg.lucide-list-checks)[aria-expanded=true]"),
+    route: "/play/setup",
+    ready: (p) => p.getByTestId("play-setup"),
   },
   // TV mode's one screen: the PS4 and a big Play button.
   { name: "tv", route: "/", tv: true, ready: (p) => p.getByTestId("tv-play") },

@@ -1,59 +1,78 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
-import { DoorOpen, ListChecks, Loader2, LayoutGrid, LogIn, MonitorPlay, Power, Radio, Trash2, Users } from "lucide-react";
-import { rpForget, rpRegister, rpStatus, rpWake, type RpStatus } from "../api/remotePlay";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { DoorOpen, LayoutGrid, ListChecks, LogIn, MonitorPlay, Radio, Users } from "lucide-react";
 import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
+import { PageHeader } from "../components/Card";
+import { ErrorCard } from "../components/ErrorCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
-import { OverflowMenu } from "../components/OverflowMenu";
-import { SegmentedControl } from "../components/SegmentedControl";
-import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
-import { logAction } from "../lib/appLog";
-import { remotePlayErrorText } from "../lib/errorText";
 import { RoomsOpenLine } from "../components/RoomsOpenLine";
+import { SegmentedControl } from "../components/SegmentedControl";
+import { TvHomeButton } from "../layout/TvModeFrame";
+import { remotePlayErrorText } from "../lib/errorText";
+import type { LaunchTarget } from "../lib/useGameLaunch";
+import type { SavedConsole } from "../state/consoles";
+import { useJoinStore } from "../state/joinSession";
 import { useTr } from "../state/lang";
+import "../state/playSetup";
 import { useRemotePlayStore } from "../state/remotePlay";
+import { useRpPairing } from "../state/rpPairing";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
+import { playLaunchOf, useStreamLaunch } from "./Play/game/streamLaunch";
 import { GoLivePanel } from "./Play/GoLivePanel";
+import { COMPACT_QUERY, useMedia } from "./Play/immersive";
 import { JoinAFriend } from "./Play/JoinAFriend";
 import { PlayRoomHere } from "./Play/PlayRoom/PlayRoomHere";
 import { RoomsTab } from "./Play/PlayRoom/RoomsTab";
+import { usePlaySetup } from "./Play/setup/usePlaySetup";
 import { StreamPanel } from "./Play/StreamPanel";
-import { PairAttempts, StatusFailed } from "./RemotePlayParts";
-
-const fieldClass =
-  "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
 
 /**
  * Play: a PS4's screen streamed into the app, played with a controller or the keyboard (the
- * stream itself is Play/StreamPanel.tsx), or Play Room.
+ * stream itself is Play/StreamPanel.tsx), or Play Room. Getting a console ready is Play › Set up
+ * (Play/setup).
  */
 export default function RemotePlay() {
   const tr = useTr();
   const tv = useTvMode();
   const ps4 = useSelectedConsole();
+  const compact = useMedia(COMPACT_QUERY);
   const [mode, setMode] = usePlayMode();
   const goLive = useGoLivePanel();
+  const streaming = useRemotePlayStore((s) => !!s.stream && s.phase !== null && s.phase !== "ended");
+  const joined = useJoinStore((s) => !!s.session);
+  useLaunchLink(ps4?.addr ?? null, () => setMode("mine"));
   // Rooms and Join with a code/link need no PS4 of yours; the stream stays mounted (hidden) while
   // they show, so switching never ends a session.
   const roomMode = mode === "rooms" || mode === "friend";
-  const modes = tv ? null : (
-    <>
-      <PlayModes mode={mode} onChange={setMode} />
-      <RoomsOpenLine testId="play-rooms-open" />
-    </>
-  );
+  // On a phone the picture and its controller need the height: while playing, the header is just
+  // the title. Only while the stream on screen is the one running.
+  const lean = compact && ((streaming && mode === "mine") || (joined && mode === "friend"));
   return (
     <div className="app-page flex flex-col gap-4">
+      <PageHeader
+        title={tr("nav_remote_play")}
+        description={lean || tv ? undefined : tr("rp_play_description2", undefined, "Stream a PS4 into this app and play it with a controller, the keyboard or touch. It wakes a console in rest mode on its own, and keeps playing while you use other screens.")}
+        right={
+          <div className="flex flex-wrap items-center gap-2">
+            <TvHomeButton />
+            {ps4 && <SetupButton key={ps4.addr} addr={ps4.addr} />}
+          </div>
+        }
+      />
+      {!tv && !lean && (
+        <>
+          <PlayModes mode={mode} onChange={setMode} />
+          {mode !== "rooms" && <RoomsOpenLine testId="play-rooms-open" />}
+        </>
+      )}
       {ps4 ? (
         <>
           <div className="flex flex-col gap-4" hidden={roomMode} data-testid="play-stream-area">
-            <RemotePlayWithSetup
+            <PlayMine
               key={ps4.addr}
-              name={ps4.name}
-              addr={ps4.addr}
-              modes={modes}
+              ps4={ps4}
+              lean={lean}
               together={mode === "together"}
               onTogether={tv ? undefined : (open) => setMode(open ? "together" : "mine")}
               goLiveOpen={goLive.open}
@@ -64,22 +83,78 @@ export default function RemotePlay() {
           {mode === "together" && <PlayRoomHere key={ps4.addr} addr={ps4.addr} />}
         </>
       ) : (
-        <>
-          <PageHeader title={tr("nav_remote_play")} description={tr("rp_intro")} />
-          {modes}
-          {!roomMode && <NeedConsole />}
-        </>
+        !roomMode && <NeedConsole />
       )}
-      {roomMode && (
-        <>
-          {ps4 && <PageHeader title={tr("nav_remote_play")} description={tr("rp_intro")} />}
-          {ps4 && modes}
-          {mode === "rooms" ? <RoomsTab onCode={() => setMode("friend")} onCreate={() => setMode("together")} /> : <JoinAFriend />}
-        </>
-      )}
+      {roomMode && (mode === "rooms" ? <RoomsTab onCode={() => setMode("friend")} onCreate={() => setMode("together")} /> : <JoinAFriend />)}
       {!tv && !roomMode && <GoLiveSection panel={goLive} />}
     </div>
   );
+}
+
+/** Set up, easy to find: a filled button with the progress while setup isn't done. */
+function SetupButton({ addr }: { addr: string }) {
+  const tr = useTr();
+  const navigate = useNavigate();
+  const { paired } = useRpPairing(addr);
+  const setup = usePlaySetup(addr, { poll: paired === false });
+  // Until the pairing is read: no progress that flashes by on a PS4 that is ready.
+  const done = paired === null || setup.ready;
+  return (
+    <Button
+      variant={done ? "secondary" : "primary"}
+      leftIcon={<ListChecks size={16} aria-hidden />}
+      onClick={() => void navigate("/play/setup")}
+      data-testid="play-setup-button"
+    >
+      {done
+        ? tr("rp_setup_button")
+        : tr(
+            "play_setup_button_progress",
+            { done: setup.progress.done, total: setup.progress.total },
+            `Set up Play · ${setup.progress.done}/${setup.progress.total}`,
+          )}
+    </Button>
+  );
+}
+
+/**
+ * `/play?launch=<title ID>[&name=…]` (search, links): start that game and stream it. A console not
+ * set up for Play goes to its setup instead.
+ */
+function useLaunchLink(addr: string | null, onLaunch: () => void): void {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [asked, setAsked] = useState<LaunchTarget | null>(null);
+  const { paired, error } = useRpPairing(addr);
+  const launch = useRef(onLaunch);
+  useEffect(() => {
+    launch.current = onLaunch;
+  });
+  useEffect(() => {
+    if (!params.has("launch")) return;
+    setAsked(playLaunchOf(params));
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("launch");
+        q.delete("name");
+        return q;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
+  useEffect(() => {
+    if (!asked) return;
+    // Not read yet: the launch waits for it.
+    if (addr && paired === null && !error) return;
+    setAsked(null);
+    if (!addr || !paired) {
+      void navigate("/play/setup");
+      return;
+    }
+    launch.current();
+    useStreamLaunch.getState().request(addr, asked);
+  }, [asked, addr, paired, error, navigate]);
 }
 
 /** Play my PS4 (Remote Play), or Play Room: your room, Rooms (find one to join), or a code/link. */
@@ -138,50 +213,6 @@ function PlayModes({ mode, onChange }: { mode: PlayMode; onChange: (m: PlayMode)
         />
       )}
     </div>
-  );
-}
-
-/** The header, then the setup checklist while setup is not done (after it, behind Set up in the
- *  header, like Play on the sibling app), then the stream. */
-function RemotePlayWithSetup({
-  name,
-  addr,
-  modes,
-  ...stream
-}: {
-  name?: string;
-  addr: string;
-  modes?: ReactNode;
-} & StreamProps) {
-  const tr = useTr();
-  const tv = useTvMode();
-  const { steps } = useSetup(addr);
-  const done = setupDone(steps) || pairedStep(steps);
-  const [showSetup, setShowSetup] = useState(false);
-  return (
-    <>
-      <PageHeader
-        title={tr("nav_remote_play")}
-        description={tr("rp_intro")}
-        right={
-          done && !tv ? (
-            <Button
-              variant="ghost"
-              aria-expanded={showSetup}
-              leftIcon={<ListChecks className="h-4 w-4" aria-hidden />}
-              onClick={() => setShowSetup((v) => !v)}
-            >
-              {tr("rp_setup_button")}
-            </Button>
-          ) : undefined
-        }
-      />
-      {modes}
-      <ConsoleLine name={name} addr={addr} />
-      {/* TV mode keeps the screen to the stream: the setup list is for the full app. */}
-      {!tv && (!done || showSetup) && <RpSetupCard addr={addr} />}
-      <RemotePlayView name={name || addr} addr={addr} onSetup={() => setShowSetup(true)} {...stream} />
-    </>
   );
 }
 
@@ -253,177 +284,26 @@ interface StreamProps {
   onGoLive?: () => void;
 }
 
-/** One PS4's stream: pairing first, then the player. */
-function RemotePlayView({ name, addr, onSetup, ...stream }: { name: string; addr: string; onSetup: () => void } & StreamProps) {
+/** One PS4's stream. */
+function PlayMine({ ps4, lean, ...stream }: { ps4: SavedConsole; lean: boolean } & StreamProps) {
   const tr = useTr();
   const tv = useTvMode();
-  const [status, setStatus] = useState<RpStatus | null>(null);
-  const [error, setError] = useState("");
-  // Reading the state failed: kept apart from an action's error, and cleared by the next read
-  // that works.
-  const [loadError, setLoadError] = useState("");
+  const pairing = useRpPairing(ps4.addr);
   const [retrying, setRetrying] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState<"" | "pair" | "wake" | "forget">("");
-  const [pin, setPin] = useState("");
-  const [confirmForget, setConfirmForget] = useState(false);
-  const [tries, setTries] = useState(0);
-  const running = useRemotePlayStore((s) => !!s.stream && s.target?.host === addr);
-
-  const load = useCallback(async () => {
-    try {
-      const s = await rpStatus(addr);
-      setStatus(s);
-      setLoadError("");
-    } catch (e) {
-      setLoadError(remotePlayErrorText(tr, e));
-    }
-  }, [addr, tr]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   const retry = async () => {
     setRetrying(true);
-    try {
-      await load();
-    } finally {
-      setRetrying(false);
-    }
+    await pairing.refresh();
+    setRetrying(false);
   };
-
-  const run = async (what: typeof busy, fn: () => Promise<void>) => {
-    setBusy(what);
-    setError("");
-    setNotice("");
-    try {
-      await fn();
-    } catch (e) {
-      setError(remotePlayErrorText(tr, e));
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const pair = (e: FormEvent) => {
-    e.preventDefault();
-    void run("pair", async () => {
-      logAction("remote play: pair");
-      try {
-        const r = await rpRegister(addr, pin);
-        setPin("");
-        setNotice(tr("rp_paired", { name: r.nickname || tr("ps4_default_name") }));
-        await load();
-      } finally {
-        setTries((n) => n + 1);
-      }
-    });
-  };
-
-  const wake = () =>
-    run("wake", async () => {
-      logAction("remote play: wake");
-      await rpWake(addr);
-      setNotice(tr("rp_wake_sent"));
-    });
-
-  const forget = () =>
-    run("forget", async () => {
-      logAction("remote play: forget");
-      setConfirmForget(false);
-      if (running) useRemotePlayStore.getState().stop();
-      await rpForget(addr);
-      await load();
-    });
-
-  if (!status) {
-    return (
-      <Card>
-        {loadError || error ? (
-          <StatusFailed error={loadError || error} retrying={retrying} onRetry={() => void retry()} />
-        ) : (
-          <p className="inline-flex items-center gap-2 text-sm text-[var(--color-muted)]">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            {tr("checking")}
-          </p>
-        )}
-      </Card>
-    );
-  }
-
-  const messages = (
-    <>
-      {(error || loadError) && (
-        <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
-          {[error, loadError].filter(Boolean).join("\n")}
-        </p>
-      )}
-      {notice && <p className="text-sm text-[var(--color-good)]">{notice}</p>}
-    </>
-  );
-
-  if (!status.registered) {
-    return (
-      <Card title={tr("rp_pair_title")}>
-        <form className="flex flex-col gap-3" onSubmit={pair}>
-          <p className="max-w-[65ch] text-sm">{tr("rp_pair_steps")}</p>
-          <p className="max-w-[65ch] text-sm text-[var(--color-muted)]">{tr("rp_pair_helper_note")}</p>
-          <label className="flex max-w-xs flex-col gap-1 text-sm">
-            <span>{tr("rp_pin_label")}</span>
-            <input
-              className={`${fieldClass} font-mono tracking-widest`}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={11}
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              placeholder="12345678"
-              dir="ltr"
-            />
-          </label>
-          <div>
-            <Button type="submit" variant="primary" disabled={busy !== "" || pin.replace(/[\s-]/g, "").length !== 8}>
-              {busy === "pair" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {busy === "pair" ? tr("rp_pairing") : tr("rp_pair")}
-            </Button>
-          </div>
-          {messages}
-          <PairAttempts addr={addr} refresh={tries} />
-        </form>
-      </Card>
-    );
-  }
-
   return (
     <>
-      <StreamPanel addr={addr} name={name} paired onSetup={onSetup} tvFull={tv} {...stream} />
-      <section
-        className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]"
-        aria-label={tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })}
-      >
-        <span>{tr("rp_paired_with", { name: status.nickname || tr("ps4_default_name") })}</span>
-        <Button variant="ghost" size="sm" onClick={() => void wake()} disabled={busy !== ""} leftIcon={<Power className="h-3.5 w-3.5" aria-hidden />}>
-          {tr("rp_wake")}
-        </Button>
-        {!confirmForget ? (
-          <OverflowMenu
-            ariaLabel={tr("more_actions")}
-            items={[{ label: tr("rp_forget"), icon: <Trash2 className="h-4 w-4" aria-hidden />, destructive: true, onSelect: () => setConfirmForget(true) }]}
-          />
-        ) : (
-          <span className="inline-flex flex-wrap items-center gap-2 text-sm text-[var(--color-text)]">
-            {tr("rp_forget_confirm")}
-            <Button variant="danger" onClick={() => void forget()}>
-              {tr("rp_forget_yes")}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirmForget(false)}>
-              {tr("cancel")}
-            </Button>
-          </span>
-        )}
-      </section>
-      {messages}
+      {!lean && <ConsoleLine name={ps4.name} addr={ps4.addr} />}
+      {/* The engine did not say whether it is paired: why, and a Retry, so the screen is never
+          stuck. */}
+      {!!pairing.error && pairing.paired === null && (
+        <ErrorCard words={remotePlayErrorText(tr, pairing.error)} onRetry={() => void retry()} retrying={retrying} />
+      )}
+      <StreamPanel addr={ps4.addr} name={ps4.name || ps4.addr} tvFull={tv} {...stream} />
     </>
   );
 }

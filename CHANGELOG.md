@@ -19,6 +19,18 @@ What's new in PS4Upload, written for humans.
   ended a stream, on any screen.
 - **Game menu** in Play: start another game, see the temperatures, set turbo buttons, macros and
   mouse aim. Not tested on a PS4 yet.
+- **Play › Set up** is a page of its own: one step at a time, each ticked by itself where the PS4 can
+  be read, with the button that does it. After an offline sign-in it checks what came of it, and an
+  account ID a restart dropped can be put back. Home's Play card shows how far you are. Not tested on
+  a PS4 yet.
+- **Play as another user.** Pair several users of one PS4 and pick who to play as. A guide adds the
+  second one, so you can play on the PS4 while friends watch or join. Not tested on a PS4 yet.
+- **Play says why** it can't start or why it ended, what to check, and has the button that fixes it.
+  When the PS4 is still letting go of the last stream, Play waits and starts by itself.
+- **Drop a package on the picture** to install it on that PS4, now or when you stop playing.
+- **Play a game from its page**, from the Games list, from the search box or from Home: Play starts the
+  stream, then the game. It asks before it closes the one running. Only with Settings › Experimental ›
+  Launch and close games on. Not tested on a PS4 yet.
 - **Go live** has a new panel in Play: when a site takes a lower bitrate, one button restarts Play with
   it. Not tested on a PS4 yet.
 - **Capture device.** In the desktop app, Play can show the picture and sound of a capture device your

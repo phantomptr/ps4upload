@@ -15,9 +15,9 @@ import { isTvDevice } from "../lib/tvNav";
 
 export const TV_MODE_STORAGE_KEY = "ps4upload.tv_mode.v1";
 
-/** The screens TV mode shows in its own plain frame (no sidebar, no tab bar): its home and
- *  Remote Play. Anything else is the full app's and shows as it always does. */
-export const TV_ROUTES: readonly string[] = ["/tv", "/play"];
+/** The screens TV mode shows in its own plain frame (no sidebar, no tab bar): its home, Remote
+ *  Play and its setup. Anything else is the full app's and shows as it always does. */
+export const TV_ROUTES: readonly string[] = ["/tv", "/play", "/play/setup"];
 
 /** Whether `pathname` is one of TV mode's own screens. */
 export function isTvRoute(pathname: string): boolean {

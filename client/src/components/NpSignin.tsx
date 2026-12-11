@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LogIn, RefreshCw, Undo2 } from "lucide-react";
 import { EngineError, needsNewerHelper, type Ps4User } from "../api/engine";
+import { getHwInfo } from "../api/folderSizes";
 import { foregroundSlot, npCheck, npFetch, npRestore, npSignin, npState, type NpFileInfo, type NpState } from "../api/npSignin";
 import { Button } from "./Button";
 import { Card } from "./Card";
@@ -11,13 +12,26 @@ import { isDesktopApp, pickPayload } from "../lib/desktop";
 import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
+import { bootSecOf, clearSignInMark, keepSignInMark } from "../lib/signInMark";
 import { errorWords, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
 import { formatNumber } from "../lib/formatDate";
 
 /** Users › Sign in to PlayStation Network (offline): the user using the PS4 now, with the
  * PS4 keeping a backup of everything the sign-in changes first, and an undo. */
-export function NpSigninCard({ addr, users }: { addr: string; users: Ps4User[] | null }) {
+export function NpSigninCard({
+  addr,
+  users,
+  name: givenName,
+  onChanged,
+}: {
+  addr: string;
+  users: Ps4User[] | null;
+  /** That user's name, where the caller knows it and `users` does not. */
+  name?: string;
+  /** The sign-in was sent, or undone. */
+  onChanged?: () => void;
+}) {
   const tr = useTr();
   const [slot, setSlot] = useState<number | null>(null);
   const [state, setState] = useState<NpState | null>(null);
@@ -44,7 +58,7 @@ export function NpSigninCard({ addr, users }: { addr: string; users: Ps4User[] |
     void load();
   }, [load]);
 
-  const name = users?.find((u) => u.slot === slot)?.name ?? "";
+  const name = users?.find((u) => u.slot === slot)?.name || givenName || "";
   const undo = async () => {
     if (!slot) return;
     setUndoing(false);
@@ -56,6 +70,8 @@ export function NpSigninCard({ addr, users }: { addr: string; users: Ps4User[] |
     try {
       const r = await npRestore(addr, slot);
       finish(act, "done");
+      clearSignInMark(addr);
+      onChanged?.();
       setNotice(r.skipped > 0 ? tr("np_undone_skipped", { n: r.skipped }) : tr("np_undone"));
     } catch (e) {
       finish(act, "failed", { error: errorWords(e) });
@@ -114,10 +130,12 @@ export function NpSigninCard({ addr, users }: { addr: string; users: Ps4User[] |
         <SigninDialog
           addr={addr}
           slot={state.slot}
+          uid={state.userId}
           name={name}
           onClose={() => setAsking(false)}
           onSent={() => {
             setAsking(false);
+            onChanged?.();
             setNotice(tr("np_sent"));
             void load();
           }}
@@ -149,12 +167,14 @@ type Picked = { path: string; tag: string; info: NpFileInfo };
 function SigninDialog({
   addr,
   slot,
+  uid,
   name,
   onClose,
   onSent,
 }: {
   addr: string;
   slot: number;
+  uid: number;
   name: string;
   onClose: () => void;
   onSent: () => void;
@@ -203,7 +223,11 @@ function SigninDialog({
     const { start, finish } = useActivity.getState();
     const act = start("np_signin", name || `slot ${slot}`, { addr });
     try {
+      // When the PS4 started, from before the send: Play › Set up tells by it when it restarted.
+      const up = await getHwInfo(addr, { quiet: true }).catch(() => null);
+      const bootSec = bootSecOf(up?.uptimeS);
       await npSignin(addr, slot, picked.path, port);
+      keepSignInMark(addr, { uid, slot, name, bootSec, from: picked.tag ? "project" : "file" });
       finish(act, "done");
       setPhase("sent");
     } catch (e) {

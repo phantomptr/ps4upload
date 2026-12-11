@@ -79,6 +79,21 @@ import { HostRoomOverlay } from "./PlayRoom/HostRoomOverlay";
 import { setRpStarter } from "../../state/rpStart";
 import { friendsIn, useJoinHost } from "./playTogetherState";
 import { useConsolesStore } from "../../state/consoles";
+import { remotePlayErrorText } from "../../lib/errorText";
+import type { RpUserPlace } from "../../lib/rpUsers";
+import { useGameLaunch } from "../../lib/useGameLaunch";
+import { usePlaySetupMarks } from "../../state/playSetup";
+import { streamUserTarget, useRpPairing, useRpPairingStore } from "../../state/rpPairing";
+import { pushNotice } from "../../state/toasts";
+import { DropChoice, DropZone, useStreamDropZone } from "./game/DropToInstall";
+import { LaunchStatus } from "./game/LaunchStatus";
+import { useStreamLaunch, useStreamLaunchRunner } from "./game/streamLaunch";
+import { RefusalHints } from "./RefusalHints";
+import { OpenSignInStep, rpOffNotSignedInText, useConsoleSignedIn } from "./RpOffSignIn";
+import { rpUserLabel, rpUserOption } from "./setup/PairedUsers";
+import { SameUserEndAction, SameUserHeadsUp, StreamsAs } from "./StreamUserNotes";
+import { showSameUserHeadsUp, streamsAsName } from "./streamUser";
+import { useRpUserPlaces } from "./useRpUserPlaces";
 import { RES_OPTIONS } from "./resOptions";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { log } from "../../state/logs";
@@ -147,7 +162,7 @@ import { closePip, openPip, pipPadsInBackground, pipSupport } from "./pip";
 import { PictureOffPlaceholder } from "./PictureHere";
 import { CaptureBarButtons, CaptureOverlay } from "./CaptureControls";
 import { LatencyLine, QualityNotice } from "./NetworkExtras";
-import { streamErrorFor, streamErrorMessage } from "./streamErrors";
+import { sameUserEndMessage, startNotPaired, streamErrorFor, streamErrorMessage } from "./streamErrors";
 import { CaptureVideo } from "./CaptureVideo";
 import { RpKeyboardBox } from "./RpKeyboardBox";
 import { RpPasscodeBox } from "./RpPasscodeBox";
@@ -393,6 +408,29 @@ function FitMenu({
 
 const nameOfConsole = (a: string) => useConsolesStore.getState().consoles.find((c) => c.addr === a)?.name || a;
 
+/** "Play as": which of the PS4's paired users Start plays as. */
+export function PlayAs({ addr, places, testId = "rp-play-as" }: { addr: string; places?: Map<string, RpUserPlace>; testId?: string }) {
+  const tr = useTr();
+  const { users, chosen } = useRpPairing(addr);
+  if (users.length < 2) return null;
+  return (
+    <Select
+      label={tr("rp_play_as", undefined, "Play as")}
+      block={false}
+      className="w-40"
+      value={chosen?.id ?? ""}
+      onChange={(e) =>
+        void useRpPairingStore
+          .getState()
+          .choose(addr, e.target.value)
+          .catch((err: unknown) => pushNotice("critical", remotePlayErrorText(tr, err)))
+      }
+      options={users.map((u, i) => ({ value: u.id, label: rpUserOption(u, i, tr, places?.get(u.id)) }))}
+      data-testid={testId}
+    />
+  );
+}
+
 /**
  * Remote Play: stream a console's screen into the app and play it with a controller, the
  * keyboard or touch. The session belongs to the app (state/remotePlay), not to this screen:
@@ -402,19 +440,15 @@ const nameOfConsole = (a: string) => useConsolesStore.getState().consoles.find((
 export function StreamPanel({
   addr,
   name,
-  paired,
   together = false,
   onTogether,
   goLiveOpen = false,
   onGoLive,
-  onSetup,
   tvFull = false,
 }: {
-  /** The PS4 this page is about (the one picked in the app), its name, and whether this app is
-   *  paired with it for Remote Play. */
+  /** The PS4 this page is about (the one picked in the app), and its name. */
   addr: string;
   name: string;
-  paired: boolean;
   /** TV mode: a stream fills the screen as soon as it starts here, and again each time this
    *  screen is opened while it plays (Resume). */
   tvFull?: boolean;
@@ -426,8 +460,6 @@ export function StreamPanel({
   /** The Go live panel under the stream, and its button on the bar (none: no Go live here). */
   goLiveOpen?: boolean;
   onGoLive?: () => void;
-  /** Opens the setup list. */
-  onSetup?: () => void;
 }) {
   const tr = useTr();
   const navigate = useNavigate();
@@ -490,14 +522,26 @@ export function StreamPanel({
   const canvasHost = useRef<HTMLDivElement>(null);
   const hideTimer = useRef(0);
   const touchFirst = useTouchFirst(prefs.touchControls);
+  // The PS4 users this console is paired as: with more than one, Start says which to play as (the
+  // engine keeps the choice, and Wake signs in the same user).
+  const pairing = useRpPairing(addr);
+  const paired = pairing.paired === true;
+  const rpUsers = pairing.users;
   // One stream at a time, for whichever console it plays. This page shows the selected console:
   // the stream when it is that console's, otherwise that console's own Start, with the other
   // stream offered (show it, or stop it and play this one).
   const streaming = !!stream && phase !== null && phase !== "ended";
   const running = streaming && target?.host === addr;
+  // Which paired users are still on this PS4: read once while the page waits to start.
+  const rpPlaces = useRpUserPlaces(addr, rpUsers, paired && !running);
+  const rpChosenIndex = rpUsers.findIndex((u) => u.chosen);
+  const rpChosenGone = rpChosenIndex >= 0 && rpPlaces.get(rpUsers[rpChosenIndex].id)?.state === "gone";
   // The last stream's error belongs to the console it streamed (`target` stays after it ends):
   // another console's page showed it too, with no name, beside that page's own blocker list.
   const errorHere = streamErrorFor(error, target?.host ?? null, addr);
+  // Remote Play off (80108b12): the PS4's switch is greyed out while the account is not signed in,
+  // so whether it is decides what the message says first.
+  const rpOffSignedIn = useConsoleSignedIn(addr, errorHere?.code === "rp_off" ? errorHere : null);
   // Phones playing along as controllers, and phones asking to (pad_link.rs).
   const [padLink, setPadLink] = usePadLink(running, addr);
   // Play Together on the console streaming (whichever it is): its friends, asks and invite.
@@ -543,6 +587,8 @@ export function StreamPanel({
   const playing = sessionPlaying && pictureHere;
   useGoLivePolling(running && goLive, goLiveOpen);
   const [homeTip, closeHomeTip] = useHomeTip(playing);
+  // Play a title on the stream (from a game's page, or the Game panel): stream, helper, launch.
+  const launcher = useGameLaunch(addr);
   // The running game's own controls (turbo, mouse aim, macros), else the ones for every game.
   const runningGame = useRunningGame(running ? addr : null);
   const setControlsTitle = useGameControlsStore((s) => s.setTitle);
@@ -615,6 +661,9 @@ export function StreamPanel({
     };
   }, [running]);
 
+  // A package dropped on the picture is installed on this console (when the stream ends, by
+  // default).
+  const dropZone = useStreamDropZone(running ? addr : null, running);
   // The web UI in a browser Remote Play is not made for says so, until dismissed.
   const [browserAdvice, setBrowserAdvice] = useState(() =>
     safeGetItem(BROWSER_ADVICE_KEY) ? null : rpBrowserAdvice(),
@@ -687,7 +736,8 @@ export function StreamPanel({
   // Start right after a stop: the PS4 holds its slot for a few seconds. Waited out with a countdown
   // and a Cancel, not an error that asks the player to count.
   useEffect(() => {
-    if (error?.code !== "busy" || !target || !justEnded(target.host)) return;
+    // Ours, still being let go: the engine says how long to wait (an older one only that it is busy).
+    if (error?.code !== "busy" || !target || !(error.retryS || justEnded(target.host))) return;
     void useRpQualityStore.getState().startWhenFree(target);
   }, [error, target]);
 
@@ -865,7 +915,7 @@ export function StreamPanel({
       // One thing at a time: a friend's game this app joined is left first (asked).
       if (!(await okToStartPlay(tr, confirm))) return;
       if (tvFull && !docFullscreen()) void setWindowFullscreen(true);
-      await startStream({ host: at, name: host ? nameOfConsole(host) : name }, { attach, quality });
+      await startStream({ host: at, name: host ? nameOfConsole(host) : name, ...streamUserTarget(at) }, { attach, quality });
       if (togetherOpen) return;
       stage.current?.focus();
       if (compact) stage.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
@@ -885,6 +935,26 @@ export function StreamPanel({
     }
     if (!useRemotePlayStore.getState().stream) await start(false, undefined, quality);
   }, [start, stopStream, okToStop]);
+
+  // Home's Play card asks for the stream here, so it starts behind the same guards as Start.
+  const streamAsked = useStreamLaunch((s) => s.streamOnly);
+  useEffect(() => {
+    if (streamAsked !== addr) return;
+    if (useStreamLaunch.getState().takeStream() && !useRemotePlayStore.getState().stream) void start();
+  }, [streamAsked, addr, start]);
+
+  useStreamLaunchRunner({
+    playingHost: sessionPlaying ? addr : null,
+    streamingHost: streaming && target ? target.host : null,
+    // "busy" is waited out (startWhenFree): not a failure yet.
+    streamFailed: !!error && error.code !== "busy",
+    // The console asked for is the selected one (the runner checks).
+    startStream: async () => {
+      if (streaming && !running) await switchHere();
+      else if (!streaming) await start(elsewhere === addr);
+    },
+    launch: launcher.launch,
+  });
 
   // Esc in full screen: a quick press is its button (Circle), held it leaves full screen. Its
   // button is sent on release, so holding to leave never presses Circle in the game.
@@ -1075,6 +1145,7 @@ export function StreamPanel({
       }}
     />
   );
+  const startAgain = () => void start(false, undefined, useRemotePlayStore.getState().lastQuality);
   const stopHere = () => {
     if (full) exitFull();
     setMenuOpen(false);
@@ -1165,6 +1236,7 @@ export function StreamPanel({
           } ${playing && !chrome && !(compact && full) ? "cursor-none" : ""}`}
           data-full={full ? (compact ? "immersive" : "bar") : undefined}
           data-testid="rp-stage"
+          {...dropZone.webProps}
         >
           <div
             ref={canvasHost}
@@ -1173,6 +1245,9 @@ export function StreamPanel({
             className="rp-place pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
             style={placeStyle}
           />
+          <LaunchStatus nameOf={(h) => consoles.find((c) => c.addr === h)?.name || h} />
+          <DropZone active={dropZone.active} />
+          <DropChoice consoleName={target?.name ?? ""} />
           {/* The host's Play Room over their full-screen game: talking, the mic, chat (Enter). */}
           {full && running && phase === "playing" && <HostRoomOverlay touch={coarse} />}
           {/* A capture device's picture in its place, the same size and shape. */}
@@ -1563,6 +1638,7 @@ export function StreamPanel({
               </div>
             </>
           )}
+          {launcher.dialogs}
           {full && settingsDrawer}
           {/* Over the picture: in full screen, and on a computer's page. */}
           {(full || !compact) && (
@@ -1594,6 +1670,7 @@ export function StreamPanel({
               ? tr("rp_switch_start", undefined, "Stop the other stream and start")
               : tr("rp_start", undefined, "Start")}
           </Button>
+          {rpUsers.length > 1 && <PlayAs addr={addr} places={rpPlaces} />}
           <Select
             label={tr("rp_quality", undefined, "Picture")}
             block={false}
@@ -1625,6 +1702,28 @@ export function StreamPanel({
             {tr("rp_settings", undefined, "Settings")}
           </Button>
         </div>
+      )}
+      {/* Which PS4 user Start streams as, and the way to a second one for playing on the couch. With
+          several users the Play as picker names it. */}
+      {!running && !togetherOpen && rpUsers.length > 0 && (
+        <StreamsAs name={rpUsers.length > 1 ? null : streamsAsName(rpUsers)} />
+      )}
+      {/* The chosen pairing is for a user no longer on this PS4: say so, never switch on the
+          user's behalf. */}
+      {!running && paired && rpChosenGone && (
+        <Callout
+          tone="warn"
+          title={tr(
+            "rp_user_gone_chosen",
+            { name: rpUserLabel(rpUsers[rpChosenIndex], rpChosenIndex, tr) },
+            `Play as is set to ${rpUserLabel(rpUsers[rpChosenIndex], rpChosenIndex, tr)}, who is no longer on this PS4. Pick another user under Play as, or forget this pairing in Set up.`,
+          )}
+          action={
+            <Button size="sm" onClick={() => void navigate("/play/setup")} data-testid="rp-user-gone-setup">
+              {tr("play_setup_title", undefined, "Set up Play")}
+            </Button>
+          }
+        />
       )}
       {otherStream && (
         <Callout
@@ -1724,23 +1823,66 @@ export function StreamPanel({
         </Callout>
       )}
 
+      {/* Play Room says so too: its Open room is greyed out. */}
+      {pairing.paired === false && !running && (
+        <Callout
+          tone="info"
+          title={tr("play_not_ready", undefined, "Set up Play for this console first")}
+          action={
+            <Button size="sm" variant="primary" onClick={() => void navigate("/play/setup")} data-testid="play-open-setup">
+              {tr("play_setup_title", undefined, "Set up Play")}
+            </Button>
+          }
+        >
+          {tr(
+            "play_not_ready_body",
+            undefined,
+            "A few steps, once per console: the checklist does what it can for you and ticks each step as it's done.",
+          )}
+        </Callout>
+      )}
+
       {errorHere && !startHeld && (
         <Callout
           tone="error"
-          title={streamErrorMessage(tr, errorHere)}
+          title={
+            errorHere.code === "rp_off" && rpOffSignedIn === false
+              ? rpOffNotSignedInText(tr)
+              : streamErrorMessage(tr, errorHere, target?.userName)
+          }
           onDismiss={() => useRemotePlayStore.setState({ error: null })}
           action={
-            errorHere.code === "refused" ? (
-              <Button size="sm" variant="primary" onClick={onSetup} data-testid="rp-err-pair-again">
+            errorHere.code === "rp_off" && rpOffSignedIn !== true ? (
+              <OpenSignInStep />
+            ) : errorHere.code === "keys" || startNotPaired(errorHere) ? (
+              <Button size="sm" variant="primary" onClick={() => void navigate("/play/setup")} data-testid="rp-err-pair-again">
                 {tr("play_setup_title", undefined, "Set up Play")}
               </Button>
-            ) : (
-              <Button size="sm" variant="primary" onClick={() => void start(false, undefined, useRemotePlayStore.getState().lastQuality)} data-testid="rp-stream-ended-start">
+            ) : errorHere.code === "pairing_unknown" ? (
+              // The PS4 forgot the pairing: Set up for this console, with the old pairing marked
+              // stale so the pair step opens. It stays until a new pairing replaces it.
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  if (pairing.chosen) usePlaySetupMarks.getState().markPairingStale(addr, pairing.chosen.id);
+                  void navigate("/play/setup?step=pair");
+                }}
+                data-testid="rp-err-pairing-unknown"
+              >
+                {tr("rp_err_pairing_unknown_action", undefined, "Pair again")}
+              </Button>
+            ) : sameUserEndMessage(tr, errorHere) ? (
+              <SameUserEndAction />
+            ) : errorHere.code === "refused" ? undefined : (
+              <Button size="sm" variant="primary" onClick={startAgain} data-testid="rp-stream-ended-start">
                 {tr("rp_start_again")}
               </Button>
             )
           }
         >
+          {/* A refusal: what the app knows to check first; the code stays below. */}
+          {errorHere.code === "refused" && <RefusalHints addr={addr} name={name} onRetry={startAgain} />}
           {/* The console's words are in the title already. */}
           {streamErrorHelp(tr, errorHere) ??
             (errorHere.code === "console_ended" || errorHere.code === "start" ? null : errorHere.detail)}
@@ -1756,6 +1898,14 @@ export function StreamPanel({
         </Callout>
       )}
 
+      {/* Hosting or going live with the picture off here, and the user in use on the PS4 at the
+          start is the stream's own: picking it on the couch ends everything. */}
+      {running &&
+        showSameUserHeadsUp({
+          sameUserInFront: stats?.sameUserInFront === true,
+          pictureHere,
+          couch: togetherOpen || goLiveOpen,
+        }) && <SameUserHeadsUp name={target?.userName ?? null} />}
       {confirmDialog}
 
       {phonesOpen && running && (

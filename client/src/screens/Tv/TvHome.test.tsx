@@ -73,7 +73,7 @@ describe("TV mode's card", () => {
     expect(tvPrimary("ready")).toBe("play");
     expect(tvPrimary("checking")).toBe("play");
     expect(tvPrimaryRoute("add")).toBe("/connection");
-    expect(tvPrimaryRoute("setup")).toBe("/play");
+    expect(tvPrimaryRoute("setup")).toBe("/play/setup");
     expect(tvPrimaryRoute("play")).toBe("/play");
     expect(tvFocusTarget("play")).toBe("tv-play");
   });
@@ -95,6 +95,7 @@ describe("TV mode's switch", () => {
   it("its own screens are the home and Remote Play", () => {
     expect(isTvRoute("/tv")).toBe(true);
     expect(isTvRoute("/play/")).toBe(true);
+    expect(isTvRoute("/play/setup")).toBe(true);
     expect(isTvRoute("/install")).toBe(false);
   });
 });

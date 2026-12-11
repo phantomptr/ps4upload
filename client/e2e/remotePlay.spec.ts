@@ -16,7 +16,7 @@ test("the pairing screen lists the recent pairing tries", async ({ page }) => {
         }
       : undefined,
   );
-  await openScreen(page, "/play", "Play");
+  await openScreen(page, "/play/setup?step=pair", "Set up Play");
   const tries = page.getByTestId("rp-pair-attempts");
   await expect(tries).toContainText("Did not pair");
   await expect(tries).toContainText("the number was wrong or had expired");

@@ -917,7 +917,7 @@ function RoomPanel({
             <ViewersTrustNote when={state.asks.some((a) => a.room?.role === "viewer" || (a.room?.canWatch && watchPlace))} testId="pt-ask-viewers-trust" />
             {state.asks.length > 0 && askSeat(state.asks[0]) && state.seatNext && <SeatNextNote name={friendName(tr, state.asks[0].name)} />}
           </Step>
-          <Step n={3} title={tr("rps_play", undefined, "Play")}>
+          <Step n={3} title={tr("play_setup_play_title", undefined, "Play")}>
             <p className="text-xs text-[var(--color-muted)]" data-testid="ps4-room-seats">
               {one
                 ? tr(

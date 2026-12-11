@@ -6,6 +6,7 @@ import { remotePlayErrorText } from "../../../lib/errorText";
 import { useConsolesStore } from "../../../state/consoles";
 import { useTr } from "../../../state/lang";
 import { useRemotePlayStore } from "../../../state/remotePlay";
+import { useRpPairing } from "../../../state/rpPairing";
 import { startRemotePlay } from "../../../state/rpStart";
 import { pushNotice } from "../../../state/toasts";
 import { FriendsPs4s } from "../FriendsPs4s";
@@ -14,6 +15,9 @@ import { okToStartPlay } from "../JoinAFriend";
 import { PhonePadsPanel, usePadLink } from "../PhonePads";
 import { PlayTogetherPanel, RoomClosedCard } from "../PlayTogether";
 import { PlayTogetherStart } from "../PlayTogetherStart";
+import { PlayAs } from "../StreamPanel";
+import { StreamsAs } from "../StreamUserNotes";
+import { streamsAsName } from "../streamUser";
 import { useJoinHost } from "../playTogetherState";
 import { useConfirm } from "../../../components/ConfirmDialog";
 
@@ -42,6 +46,7 @@ export function PlayRoomHere({ addr }: { addr: string }) {
   const [goOn, setGoOn] = useState(false);
   const [pad, setPad] = usePadLink(phones, addr);
   const { confirm, dialog } = useConfirm();
+  const { users } = useRpPairing(addr);
 
   useEffect(() => {
     let alive = true;
@@ -132,6 +137,15 @@ export function PlayRoomHere({ addr }: { addr: string }) {
             starting={startedAt !== null}
             startLabel={tr("room_open_go", undefined, "Open room")}
             onStart={() => (running ? setGoOn(true) : void start())}
+            playAs={
+              users.length > 0 && (
+                <>
+                  <PlayAs addr={addr} testId="pt-play-as" />
+                  {/* Hosting from the couch needs the stream on a second PS4 user. */}
+                  <StreamsAs name={users.length > 1 ? null : streamsAsName(users)} testId="pt-streams-as" />
+                </>
+              )
+            }
           />
           <FriendsPs4s addr={addr} open={false} />
         </>

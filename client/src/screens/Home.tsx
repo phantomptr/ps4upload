@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { getRunningApp, modelNameKey, needsNewerHelper, type RunningApp } from "../api/engine";
 import { Button } from "../components/Button";
-import { RpPlayCard } from "../components/RpSetup";
+import { PlayCard } from "../components/PlayCard";
 import { PowerCard } from "../components/PowerCard";
 import { Badge } from "../components/Badge";
 import { ThanksButton } from "../components/SupportButton";
@@ -163,7 +163,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
       <div className="@container">
         <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="@container min-w-0 space-y-6">
-            <RpPlayCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} />
+            <PlayCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} />
             {reads && volumes && <LowSpaceCard volumes={volumes} />}
             <section aria-label={tr("home_quick_actions")} className="grid grid-cols-1 gap-3 @sm:grid-cols-2 @xl:grid-cols-3">
               {ACTIONS.map((a) => (

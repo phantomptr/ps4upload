@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
-import { BadgeCheck, RefreshCw, Undo2, UserRound, Check, Copy, Download, FileText } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { BadgeCheck, Gamepad2, RefreshCw, Undo2, UserRound, Check, Copy, Download, FileText } from "lucide-react";
 import {
   activateUser,
   listAccountBackups,
@@ -11,13 +11,14 @@ import {
   type AccountBackup,
   type Ps4User,
 } from "../api/engine";
-import { Button, ErrorCard, Spinner } from "../components";
+import { Button, Callout, ErrorCard, Spinner } from "../components";
 import { NpSigninCard } from "../components/NpSignin";
 import { AvatarBackups, UserActions } from "../components/UserManage";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { forgetAccountId, keepAccountId } from "../lib/accountIdMemory";
 import { logAction } from "../lib/appLog";
 import { errorText, needsConnection } from "../lib/errorText";
 import { errorWords, useActivity } from "../state/activity";
@@ -191,6 +192,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
       </Card>
 
       {!unsupported && <NpSigninCard addr={ps4.addr} users={users} />}
+      <RemotePlaySection />
       <AvatarBackups addr={ps4.addr} users={users} reloadKey={pictures} />
 
       {backups.length > 0 && (
@@ -250,6 +252,8 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                 restoreAccountBackup(ps4.addr, b.name)
                   .then(() => {
                     finish(act, "done");
+                    const was = users?.find((u) => u.slot === b.slot);
+                    if (was) forgetAccountId(ps4.addr, was.userId);
                     setNotice(tr("users_undone"));
                     void load();
                   })
@@ -267,6 +271,42 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
         </Dialog>
       )}
     </>
+  );
+}
+
+/** The anchor of the Remote Play section: /users#remote-play scrolls here. */
+const REMOTE_PLAY_ANCHOR = "remote-play";
+
+/** Remote Play, where its accounts are: play here, or the checklist that gets the PS4 ready. */
+function RemotePlaySection() {
+  const tr = useTr();
+  const navigate = useNavigate();
+  const { hash } = useLocation();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (hash === `#${REMOTE_PLAY_ANCHOR}`) ref.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, [hash]);
+  return (
+    <section ref={ref} id={REMOTE_PLAY_ANCHOR} className="scroll-mt-4">
+      <Card
+        title={tr("remote_play", undefined, "Remote Play")}
+        actions={
+          <Button leftIcon={<Gamepad2 className="h-4 w-4" aria-hidden />} onClick={() => void navigate("/play")}>
+            {tr("play_here", undefined, "Play Here")}
+          </Button>
+        }
+      >
+        <Callout
+          tone="info"
+          title={tr("play_setup_from_accounts", undefined, "Setting up Play? Play › Set up walks through every step and ticks each one by itself.")}
+          action={
+            <Button size="sm" variant="primary" onClick={() => void navigate("/play/setup")} data-testid="users-play-setup">
+              {tr("play_setup_title", undefined, "Set up Play")}
+            </Button>
+          }
+        />
+      </Card>
+    </section>
   );
 }
 
@@ -297,6 +337,8 @@ function ActivateDialog({
     try {
       const r = await activateUser(addr, user.slot, id.trim() || undefined, replace, undefined, user.userId);
       finish(act, "done");
+      // Kept, so Play › Set up can put the same one back if a restart drops it.
+      keepAccountId(addr, user.userId, r.accountId, user.name);
       onDone(tr("users_activated_done", { name: user.name, id: r.accountId }));
     } catch (e) {
       finish(act, "failed", { error: errorWords(e) });
