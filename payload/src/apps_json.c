@@ -22,7 +22,7 @@ static const char *value_of(const char *body, const char *end, const char *pat, 
 /* The string value of "key" in body (no escapes), into out. 0, or -1 when absent/bad. */
 int apps_json_str(const char *body, size_t len, const char *key, char *out, size_t cap) {
     char pat[40];
-    const char *p, *end = body + len, *v;
+    const char *p, *end = body ? body + len : NULL, *v;
     size_t n;
     if (!body || !cap) return -1;
     n = (size_t)snprintf(pat, sizeof pat, "\"%s\"", key);
@@ -44,7 +44,7 @@ int apps_json_str(const char *body, size_t len, const char *key, char *out, size
  * negative. 0, or -1 when absent, not a whole number, or past +-2^53. */
 int apps_json_int(const char *body, size_t len, const char *key, long long *out) {
     char pat[40];
-    const char *p, *end = body + len;
+    const char *p, *end = body ? body + len : NULL;
     size_t n;
     int quoted = 0, neg = 0, digits = 0;
     long long v = 0;
