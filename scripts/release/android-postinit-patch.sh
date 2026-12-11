@@ -771,7 +771,7 @@ members = '''
   // A PlayStation controller's touchpad (DualShock 4, DualSense) is a device of its own on
   // Android, a touchpad or mouse rather than part of the pad, so it never comes as pad input.
   // While pads are forwarded, everything it sends goes to the page as the controller's touchpad
-  // (window.__ps4uPadTouch, lib/androidPadTouch.ts) and is never also a click, a cursor move or a
+  // (window.__ps4uPadTouch, lib/padTouchpad.ts) and is never also a click, a cursor move or a
   // mouse capture on the page (#1095): its press as {click}, and the fingers on it as
   // {fingers:[{id,x,y}]} (x and y 0-1 across and down the pad, at most two) where Android says
   // where they are. Android says that only while the app holds the pointer (View

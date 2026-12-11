@@ -10,7 +10,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ava1::send::Progress;
-use ava1::Ava1Error;
 use ps4upload_ava1::client::{not_in, NotIn};
 use ps4upload_ava1::{gen, upload, Client, Tuning};
 use ps4upload_ctest::{
@@ -355,11 +354,8 @@ async fn an_app_from_before_the_list_still_works() {
     old.node_status(CONSOLE).await.unwrap();
     let s = state(&mac).await;
     assert_eq!(listed(&s, &old).expect("listed")["app"], "");
-    let e = text(&old, gen::METHOD_MESH_DOC_GET, json!({"name": "x"}))
+    let doc = text(&old, gen::METHOD_MESH_DOC_GET, json!({"name": "x"}))
         .await
-        .expect_err("not on this helper");
-    assert!(
-        matches!(&e, Ava1Error::Refused { message, .. } if message.contains("unsupported")),
-        "{e}"
-    );
+        .expect("a document nobody saved yet");
+    assert_eq!(doc, json!({"ok": true, "rev": 0, "doc": null}));
 }

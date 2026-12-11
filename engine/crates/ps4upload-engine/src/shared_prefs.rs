@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn a_name_that_says_secret_is_never_kept() {
-        for secret in [
+        for name in [
             "ps4upload.rooms.passes",
             "ps4upload.join.token.abc",
             "ps4upload.pad.rt.room",
@@ -298,7 +298,7 @@ mod tests {
             "rp.passcode",
             "rooms.Password",
         ] {
-            assert!(is_secret(secret), "{secret}");
+            assert!(is_secret(name));
         }
         for fine in [
             "nav.pinned",

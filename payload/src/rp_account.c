@@ -57,14 +57,19 @@ int rp_readiness(uint8_t *out, size_t cap, size_t *out_len) {
     /* The user service's lock, then the registry's: never both at once. */
     if (apps_foreground_user(&fg) != 0) fg = -1;
     if (um_login_ids(ids) == 0) {
-        int i, k = snprintf(signed_in, sizeof signed_in, ",\"signed_in\":[");
-        int first = 1;
+        char list[64] = "";
+        size_t used = 0;
+        int i;
         for (i = 0; i < 4; i++) {
+            char one[16];
+            int len;
             if (ids[i] <= 0) continue;
-            k += snprintf(signed_in + k, sizeof signed_in - (size_t)k, "%s%d", first ? "" : ",", (int)ids[i]);
-            first = 0;
+            len = snprintf(one, sizeof one, "%s%d", used ? "," : "", (int)ids[i]);
+            if (len <= 0 || (size_t)len >= sizeof one || used + (size_t)len >= sizeof list) break;
+            memcpy(list + used, one, (size_t)len + 1);
+            used += (size_t)len;
         }
-        snprintf(signed_in + k, sizeof signed_in - (size_t)k, "]");
+        snprintf(signed_in, sizeof signed_in, ",\"signed_in\":[%s]", list);
     }
     acc_reg_lock();
     slots[0] = 0;
