@@ -22,7 +22,12 @@ describe("How to open Minion on your PS4 (Settings › Minion)", () => {
     const steps = [...h.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]);
     expect(steps).toHaveLength(4);
     expect(steps[1]).toContain("Library › Internet Browser");
+    // Seen on a PS4 Pro: the address bar is reached with the pointer and ✕; R2 is the keyboard's
+    // Go key; △ opens the search box instead, so it is never named.
+    expect(steps[2]).toContain("address bar");
+    expect(steps[2]).toContain("✕");
     expect(steps[2]).toContain("R2");
+    expect(h).not.toContain("△");
     expect(steps[3]).toContain("OPTIONS");
     expect(steps[3]).toContain("Add Bookmark");
     // The address, big and with a Copy button.

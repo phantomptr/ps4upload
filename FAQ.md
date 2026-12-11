@@ -308,7 +308,8 @@ Yes, with **Minion**: a page made for the controller that you open in the PS4's 
 1. Turn it on in **Settings › This PS4 › Minion** (off by default), with your PS4 selected on
    Connection. Settings then shows the address, such as `http://192.168.1.10:19310/minion`.
 2. On the PS4, open **Library › Internet Browser**.
-3. Press **R2** or **△** to enter an address, and type it.
+3. Move the pointer onto the address bar at the top with the left stick and press **✕**. Type the
+   address, then press **R2** (the keyboard's Go key).
 4. Add a bookmark (**OPTIONS › Add Bookmark**), so next time Minion is one press away.
 
 Or install the **PS4Upload Minion** app from the same Settings page: it opens Minion from the

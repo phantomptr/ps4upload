@@ -213,7 +213,7 @@
   "howto.minion.s1": "Dans l'application, sélectionnez votre PS4 dans <b>Connexion</b> et activez <b>Réglages › Minion</b>.",
   "howto.minion.s2": "Les paramètres affichent alors une adresse : saisissez-la dans le navigateur Internet de la PS4.",
   "howto.minion.s3": "Déplacez-vous avec le stick gauche ou les touches directionnelles, et appuyez sur ✕.",
-  "howto.minion.s4": "Sur la PS4, ouvrez <b>Bibliothèque › Navigateur Internet</b> et appuyez sur <b>R2</b> ou <b>△</b> pour saisir l'adresse.",
+  "howto.minion.s4": "Sur la PS4, ouvrez <b>Bibliothèque › Navigateur Internet</b>, placez le pointeur sur la barre d'adresse en haut et appuyez sur <b>✕</b>, puis tapez l'adresse et appuyez sur <b>R2</b>.",
   "howto.minion.s5": "Ajoutez un favori avec <b>OPTIONS › Ajouter un favori</b> : la prochaine fois, Minion sera à une pression.",
   "howto.minion.s6": "Ou installez l'app <b>PS4Upload Minion</b> depuis la même page des Réglages : elle ouvre Minion depuis l'écran d'accueil de la PS4.",
   "howto.minion.title": "L'utiliser depuis le navigateur de la PS4",
