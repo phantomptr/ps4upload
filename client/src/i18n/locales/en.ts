@@ -996,6 +996,7 @@ const en: Translations = {
   activity_stop_name: "Stop {name}",
   activity_history_title: "History",
   activity_clear: "Clear",
+  activity_clear_running: "Clear running",
   activity_clear_title: "Clear the history",
   activity_clear_confirm: "Remove the {count} entries shown from the history? Jobs still running stay.",
   activity_filter_kind: "Kind",

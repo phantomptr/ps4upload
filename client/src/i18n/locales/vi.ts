@@ -1061,6 +1061,7 @@ const vi: Translations = {
   activity_stop_name: "Dừng {name}",
   activity_history_title: "Lịch sử",
   activity_clear: "Xóa",
+  activity_clear_running: "Xóa mục đang chạy",
   activity_clear_title: "Xóa lịch sử",
   activity_clear_confirm: "Xóa {count} mục đang hiển thị khỏi lịch sử? Các việc đang chạy vẫn được giữ.",
   activity_filter_kind: "Loại",

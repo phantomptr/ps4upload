@@ -1061,6 +1061,7 @@ const it: Translations = {
   activity_stop_name: "Ferma {name}",
   activity_history_title: "Cronologia",
   activity_clear: "Cancella",
+  activity_clear_running: "Cancella in esecuzione",
   activity_clear_title: "Cancella la cronologia",
   activity_clear_confirm: "Togliere dalla cronologia le {count} voci mostrate? Le attività in corso restano.",
   activity_filter_kind: "Tipo",

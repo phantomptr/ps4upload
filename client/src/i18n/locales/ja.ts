@@ -1061,6 +1061,7 @@ const ja: Translations = {
   activity_stop_name: "{name} を停止",
   activity_history_title: "履歴",
   activity_clear: "消去",
+  activity_clear_running: "実行中をクリア",
   activity_clear_title: "履歴を消去",
   activity_clear_confirm: "表示中の {count} 件を履歴から削除しますか？実行中の作業は残ります。",
   activity_filter_kind: "種類",

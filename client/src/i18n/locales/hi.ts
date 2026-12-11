@@ -1061,6 +1061,7 @@ const hi: Translations = {
   activity_stop_name: "{name} रोकें",
   activity_history_title: "इतिहास",
   activity_clear: "साफ़ करें",
+  activity_clear_running: "रनिंग साफ़ करें",
   activity_clear_title: "इतिहास साफ़ करें",
   activity_clear_confirm: "दिखाई गई {count} प्रविष्टियाँ इतिहास से हटाएँ? चल रहे काम बने रहेंगे।",
   activity_filter_kind: "प्रकार",

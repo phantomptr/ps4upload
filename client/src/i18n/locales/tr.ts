@@ -1061,6 +1061,7 @@ const tr: Translations = {
   activity_stop_name: "{name} durdur",
   activity_history_title: "Geçmiş",
   activity_clear: "Temizle",
+  activity_clear_running: "Çalışanları temizle",
   activity_clear_title: "Geçmişi temizle",
   activity_clear_confirm: "Gösterilen {count} kayıt geçmişten silinsin mi? Çalışan işler kalır.",
   activity_filter_kind: "Tür",

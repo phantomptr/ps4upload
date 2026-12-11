@@ -1061,6 +1061,7 @@ const fr: Translations = {
   activity_stop_name: "Arrêter {name}",
   activity_history_title: "Historique",
   activity_clear: "Effacer",
+  activity_clear_running: "Effacer en cours",
   activity_clear_title: "Effacer l'historique",
   activity_clear_confirm: "Retirer de l'historique les {count} entrées affichées ? Les tâches en cours restent.",
   activity_filter_kind: "Type",

@@ -1061,6 +1061,7 @@ const id: Translations = {
   activity_stop_name: "Hentikan {name}",
   activity_history_title: "Riwayat",
   activity_clear: "Hapus",
+  activity_clear_running: "Hapus yang berjalan",
   activity_clear_title: "Hapus riwayat",
   activity_clear_confirm: "Hapus {count} entri yang ditampilkan dari riwayat? Tugas yang masih berjalan tetap ada.",
   activity_filter_kind: "Jenis",

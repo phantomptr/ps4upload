@@ -1061,6 +1061,7 @@ const hu: Translations = {
   activity_stop_name: "{name} leállítása",
   activity_history_title: "Előzmények",
   activity_clear: "Törlés",
+  activity_clear_running: "Futók törlése",
   activity_clear_title: "Előzmények törlése",
   activity_clear_confirm: "Eltávolítod a megjelenített {count} bejegyzést az előzményekből? A futó feladatok maradnak.",
   activity_filter_kind: "Típus",

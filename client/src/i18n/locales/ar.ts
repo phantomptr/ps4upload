@@ -1061,6 +1061,7 @@ const ar: Translations = {
   activity_stop_name: "إيقاف {name}",
   activity_history_title: "السجل",
   activity_clear: "مسح",
+  activity_clear_running: "مسح قيد التشغيل",
   activity_clear_title: "مسح السجل",
   activity_clear_confirm: "إزالة الإدخالات المعروضة ({count}) من السجل؟ تبقى المهام الجارية.",
   activity_filter_kind: "النوع",

@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Clear** the app's log, the helper's logs and the PS4's kernel log on the Logs screen, the install
+  history, and jobs stuck as running in Activity. Clearing a log only empties the view: bug reports
+  still have it.
 - **New icons.** PS4Upload Play's icon has a play button, and Minion's page has its own icon.
 
 ## 0.0.14

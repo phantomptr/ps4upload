@@ -1061,6 +1061,7 @@ const bn: Translations = {
   activity_stop_name: "{name} থামান",
   activity_history_title: "ইতিহাস",
   activity_clear: "মুছুন",
+  activity_clear_running: "চলমান সাফ করুন",
   activity_clear_title: "ইতিহাস মুছুন",
   activity_clear_confirm: "দেখানো {count}টি এন্ট্রি ইতিহাস থেকে সরাবেন? চলমান কাজগুলো থাকবে।",
   activity_filter_kind: "ধরন",

@@ -1061,6 +1061,7 @@ const ru: Translations = {
   activity_stop_name: "Остановить {name}",
   activity_history_title: "История",
   activity_clear: "Очистить",
+  activity_clear_running: "Очистить выполняющиеся",
   activity_clear_title: "Очистить историю",
   activity_clear_confirm: "Удалить из истории показанные записи ({count})? Выполняющиеся задачи останутся.",
   activity_filter_kind: "Тип",

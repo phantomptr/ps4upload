@@ -1061,6 +1061,7 @@ const zhTW: Translations = {
   activity_stop_name: "停止 {name}",
   activity_history_title: "歷史紀錄",
   activity_clear: "清除",
+  activity_clear_running: "清除執行中",
   activity_clear_title: "清除歷史紀錄",
   activity_clear_confirm: "從歷史紀錄中刪除顯示的 {count} 筆？正在進行的工作會保留。",
   activity_filter_kind: "類型",

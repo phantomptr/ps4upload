@@ -1061,6 +1061,7 @@ const pl: Translations = {
   activity_stop_name: "Zatrzymaj {name}",
   activity_history_title: "Historia",
   activity_clear: "Wyczyść",
+  activity_clear_running: "Wyczyść wykonywane",
   activity_clear_title: "Wyczyść historię",
   activity_clear_confirm: "Usunąć z historii pokazane wpisy ({count})? Trwające zadania zostają.",
   activity_filter_kind: "Rodzaj",

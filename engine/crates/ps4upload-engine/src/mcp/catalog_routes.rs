@@ -309,6 +309,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/install"),
     ("POST", "/api/ps4/install/cancel"),
     ("GET", "/api/ps4/install/history"),
+    ("POST", "/api/ps4/install/history/clear"),
     ("POST", "/api/ps4/install/preflight"),
     ("GET", "/api/ps4/install/probe"),
     ("GET", "/api/ps4/install/reach"),

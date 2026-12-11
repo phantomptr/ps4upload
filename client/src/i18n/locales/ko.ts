@@ -1061,6 +1061,7 @@ const ko: Translations = {
   activity_stop_name: "{name} 중지",
   activity_history_title: "기록",
   activity_clear: "지우기",
+  activity_clear_running: "실행 중 지우기",
   activity_clear_title: "기록 지우기",
   activity_clear_confirm: "표시된 {count}개 항목을 기록에서 지울까요? 실행 중인 작업은 남습니다.",
   activity_filter_kind: "종류",

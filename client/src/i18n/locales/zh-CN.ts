@@ -1061,6 +1061,7 @@ const zhCN: Translations = {
   activity_stop_name: "停止 {name}",
   activity_history_title: "历史记录",
   activity_clear: "清除",
+  activity_clear_running: "清除运行中",
   activity_clear_title: "清除历史记录",
   activity_clear_confirm: "从历史记录中删除显示的 {count} 条？正在进行的任务会保留。",
   activity_filter_kind: "类型",

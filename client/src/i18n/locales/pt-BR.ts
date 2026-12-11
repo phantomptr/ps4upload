@@ -1061,6 +1061,7 @@ const ptBR: Translations = {
   activity_stop_name: "Parar {name}",
   activity_history_title: "Histórico",
   activity_clear: "Limpar",
+  activity_clear_running: "Limpar em execução",
   activity_clear_title: "Limpar o histórico",
   activity_clear_confirm: "Remover do histórico as {count} entradas mostradas? As tarefas em andamento continuam.",
   activity_filter_kind: "Tipo",

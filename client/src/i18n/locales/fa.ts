@@ -1061,6 +1061,7 @@ const fa: Translations = {
   activity_stop_name: "توقف {name}",
   activity_history_title: "تاریخچه",
   activity_clear: "پاک کردن",
+  activity_clear_running: "پاک‌سازی در حال اجرا",
   activity_clear_title: "پاک کردن تاریخچه",
   activity_clear_confirm: "{count} مورد نمایش‌داده‌شده از تاریخچه حذف شوند؟ کارهای در حال اجرا می‌مانند.",
   activity_filter_kind: "نوع",

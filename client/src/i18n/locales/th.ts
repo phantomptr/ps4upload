@@ -1061,6 +1061,7 @@ const th: Translations = {
   activity_stop_name: "หยุด {name}",
   activity_history_title: "ประวัติ",
   activity_clear: "ล้าง",
+  activity_clear_running: "ล้างที่กำลังทำงาน",
   activity_clear_title: "ล้างประวัติ",
   activity_clear_confirm: "ลบ {count} รายการที่แสดงออกจากประวัติไหม? งานที่กำลังทำงานยังคงอยู่",
   activity_filter_kind: "ประเภท",

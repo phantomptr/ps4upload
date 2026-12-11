@@ -460,6 +460,24 @@ pub fn read_history(data_dir: &Path, addr: &str, limit: usize) -> Vec<Run> {
     out
 }
 
+/// Forgets the ended runs kept for `addr`; the running ones stay.
+pub fn clear_history(data_dir: Option<&Path>, addr: &str) -> std::io::Result<()> {
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|r| {
+            let r = r.lock().unwrap_or_else(|e| e.into_inner());
+            r.state == "running"
+                || ps4upload_ava1::client::host_of(&r.addr).to_ascii_lowercase() != host
+        });
+    let Some(dir) = data_dir else { return Ok(()) };
+    match std::fs::remove_file(history_file(dir, addr)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
 /// What the reach check found.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Reach {
@@ -632,6 +650,27 @@ pub async fn reach_route(State(st): State<AppState>, Query(q): Query<AddrQuery>)
     let mut v = serde_json::to_value(&r).unwrap_or(Value::Null);
     v["ok"] = json!(r.passable());
     Json(v).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct ClearBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+}
+
+/// `POST /api/ps4/install/history/clear {addr}` → `{ok:true}`: forgets this PS4's ended installs
+/// (the running ones stay). Nothing on the PS4 changes.
+pub async fn clear_route(State(st): State<AppState>, Json(b): Json<ClearBody>) -> Response {
+    let Some(addr) = crate::need_addr(b.addr) else {
+        return crate::missing_addr();
+    };
+    let dir = st.data_dir.clone();
+    let done = tokio::task::spawn_blocking(move || clear_history(dir.as_deref(), &addr)).await;
+    match done {
+        Ok(Ok(())) => Json(json!({ "ok": true })).into_response(),
+        Ok(Err(e)) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "io", e.to_string()),
+        Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
 }
 
 /// `GET /api/ps4/install/history?addr=&limit=` — this PS4's installs, newest first: the

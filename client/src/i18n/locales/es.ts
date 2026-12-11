@@ -1061,6 +1061,7 @@ const es: Translations = {
   activity_stop_name: "Detener {name}",
   activity_history_title: "Historial",
   activity_clear: "Borrar",
+  activity_clear_running: "Borrar en ejecución",
   activity_clear_title: "Borrar el historial",
   activity_clear_confirm: "¿Quitar del historial las {count} entradas mostradas? Las tareas en curso se quedan.",
   activity_filter_kind: "Tipo",

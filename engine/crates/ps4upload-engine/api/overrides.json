@@ -388,6 +388,7 @@
   "POST /api/ps4/fan/default": { "summary": "The PS4's own fan threshold again (79 C)" },
   "POST /api/ps4/toast": { "summary": "Show a notification on the PS4's screen" },
   "GET /api/ps4/notif/list": { "summary": "The notifications the helper showed on the PS4" },
+  "POST /api/ps4/install/history/clear": { "summary": "Forget a PS4's ended installs" },
   "POST /api/ps4/notif/clear": { "summary": "Empty the helper's list of notifications it showed" },
   "POST /api/ps4/pad/press": { "summary": "Press buttons on a virtual controller of the PS4's own (a helper with guest controllers), with no Remote Play session" },
   "POST /api/ps4/pad/release": { "summary": "Remove the virtual controller a press made" },

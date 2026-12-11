@@ -1061,6 +1061,7 @@ const de: Translations = {
   activity_stop_name: "{name} stoppen",
   activity_history_title: "Verlauf",
   activity_clear: "Leeren",
+  activity_clear_running: "Laufende löschen",
   activity_clear_title: "Verlauf leeren",
   activity_clear_confirm: "Die {count} angezeigten Einträge aus dem Verlauf entfernen? Laufende Vorgänge bleiben.",
   activity_filter_kind: "Art",
