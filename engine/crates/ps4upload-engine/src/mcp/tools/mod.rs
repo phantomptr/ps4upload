@@ -29,6 +29,7 @@ pub(crate) mod route;
 mod rp;
 mod rp_auto;
 mod saves;
+mod settings;
 mod share;
 mod sources;
 mod storage;
@@ -105,6 +106,7 @@ fn all() -> &'static [ToolDef] {
             games::tools(),
             golive::tools(),
             saves::tools(),
+            settings::tools(),
             storage::tools(),
             cheats::tools(),
             share::tools(),
@@ -729,6 +731,8 @@ mod tests {
             "health_fix",
             "health_junk",
             "hw_info",
+            "settings_get",
+            "settings_set",
             "saves_server_list",
             "saves_server_fetch",
             "together_status",

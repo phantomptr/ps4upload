@@ -84,6 +84,7 @@ mod update_fetch;
 mod update_files;
 mod update_signature;
 mod updates;
+mod user_config;
 // The window opens at the size and place it was left (desktop only).
 #[cfg(desktop)]
 mod window_state;
@@ -152,6 +153,9 @@ macro_rules! commands {
             picked_files::picked_cancel,
             picked_files::picked_release,
             tray::tray_configure,
+            user_config::user_config_load,
+            user_config::user_config_save,
+            user_config::user_config_path_resolved,
             updates::update_check,
             updates::update_download,
             update_fetch::update_download_cancel,

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { Button } from "../Button";
 import { Card } from "../Card";
@@ -6,10 +6,13 @@ import { Dialog } from "../Dialog";
 import { saveTextFile } from "../../lib/desktop";
 import { errorText } from "../../lib/errorText";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "../../lib/safeStorage";
-import { applyBackup, backupFileName, makeBackup, readBackup } from "../../lib/settingsBackup";
+import { applyBackup, backupBeforeChange, backupFileName, makeBackup, readBackup, RESTORED_KEY } from "../../lib/settingsBackup";
 import { logAction } from "../../lib/appLog";
 import { useTr } from "../../state/lang";
+import { userConfigPath } from "../../state/userConfig";
 import { useWorkRunning } from "../../state/workRunning";
+
+import { SettingsBackups } from "./SettingsBackups";
 
 type Note = { ok: boolean; text: string } | null;
 
@@ -19,6 +22,10 @@ export function BackupSettings() {
   const [note, setNote] = useState<Note>(null);
   const [pending, setPending] = useState<{ items: Record<string, string>; reset: string[] } | null>(null);
   const working = useWorkRunning();
+  const [file, setFile] = useState<string | null>(null);
+  useEffect(() => {
+    void userConfigPath().then(setFile);
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const exportNow = async () => {
@@ -47,9 +54,12 @@ export function BackupSettings() {
     }
   };
 
-  const restore = () => {
+  const restore = async () => {
     if (!pending) return;
+    // A copy of how they were, to go back to (the list below); the restore goes on without one.
+    await backupBeforeChange("before-restore").catch(() => undefined);
     applyBackup(pending, safeSetItem, safeRemoveItem);
+    safeSetItem(RESTORED_KEY, "1");
     logAction("settings restored from a backup");
     setPending(null);
     setNote({ ok: true, text: tr("backup_restored") });
@@ -89,6 +99,17 @@ export function BackupSettings() {
           {note.text}
         </p>
       )}
+      <div className="mt-4 border-t border-[var(--color-border)] pt-3">
+        <SettingsBackups />
+      </div>
+      {file && (
+        <p className="mt-3 text-xs text-[var(--color-muted)]">
+          {tr("settings_file_hint")}{" "}
+          <span dir="ltr" className="font-mono break-all">
+            {file}
+          </span>
+        </p>
+      )}
       {pending && (
         <Dialog title={tr("backup_restore_confirm_title")} onClose={() => setPending(null)}>
           <p className="text-sm text-[var(--color-muted)]">{tr("backup_restore_confirm")}</p>
@@ -98,7 +119,7 @@ export function BackupSettings() {
             <Button variant="ghost" onClick={() => setPending(null)}>
               {tr("cancel")}
             </Button>
-            <Button variant="primary" onClick={restore}>
+            <Button variant="primary" onClick={() => void restore()}>
               {tr("backup_restore")}
             </Button>
           </div>

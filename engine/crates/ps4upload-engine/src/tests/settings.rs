@@ -110,3 +110,54 @@ fn a_settings_file_from_before_versions_is_still_read() {
     let on_disk: serde_json::Value = serde_json::from_slice(&std::fs::read(&f).unwrap()).unwrap();
     assert_eq!(on_disk["schema_version"], 1);
 }
+
+/// The app's settings by name are the ones every browser shares, and a patch is all or nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_apps_settings_are_read_and_changed_by_name() {
+    let dir = TempDir::new("settings-api");
+    let mut st = state(None);
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let put = json!({"base_rev": 0, "keys": {"files.start": {"v": "/data", "at": 5}}});
+    let (code, v) = req(a, "PUT", "/api/shared/prefs", &body(put)).await;
+    assert_eq!(code, 200, "{v}");
+    let (_, v) = req(a, "GET", "/api/settings", b"").await;
+    assert_eq!(v["settings"]["start_folder"], "/data", "{v}");
+    assert_eq!(v["set"], json!(["start_folder"]));
+    assert_eq!(
+        v["schema"]["properties"]["rest_after_jobs"]["type"],
+        "boolean"
+    );
+    let bad = json!({"settings": {"rest_after_jobs": true, "start_folder": 7}});
+    let (code, v) = req(a, "PATCH", "/api/settings", &body(bad)).await;
+    assert_eq!((code, v["code"].as_str()), (400, Some("bad_settings")));
+    let good = json!({"settings": {"rest_after_jobs": true, "start_folder": null}});
+    let (code, v) = req(a, "PATCH", "/api/settings", &body(good)).await;
+    assert_eq!(code, 200, "{v}");
+    let (_, v) = req(a, "GET", "/api/shared/prefs", b"").await;
+    assert_eq!(v["rev"], 2);
+    assert_eq!(v["keys"]["power.rest_after_jobs"]["v"], "true");
+    assert!(v["keys"]["files.start"]["v"].is_null());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn copies_of_the_apps_settings_are_kept_and_given_back() {
+    let dir = TempDir::new("settings-copies");
+    let mut st = state(None);
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let save = json!({"reason": "daily", "bundle": {
+        "meta": {"generated_at_ms": 9, "reason": "daily", "device": "Mac"},
+        "local_storage": {"ps4upload.lang": "de", "ps4upload.join.token.x": "hush"},
+    }});
+    let (code, v) = req(a, "POST", "/api/settings-backup", &body(save)).await;
+    assert_eq!(code, 200, "{v}");
+    let (_, v) = req(a, "GET", "/api/settings-backup", b"").await;
+    assert_eq!(v["backups"][0]["device"], "Mac");
+    let id = v["backups"][0]["id"].as_str().unwrap();
+    let path = format!("/api/settings-backup/get?id={id}");
+    let (_, v) = req(a, "GET", &path, b"").await;
+    assert_eq!(v["local_storage"], json!({"ps4upload.lang": "de"}));
+    let (code, _) = req(a, "GET", "/api/settings-backup/get?id=../x.json", b"").await;
+    assert_eq!(code, 404);
+}

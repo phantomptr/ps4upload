@@ -1,6 +1,7 @@
 /* The devices that use this helper: see mesh.h. */
 #include "mesh.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -1437,6 +1438,152 @@ static int do_settings(const uint8_t caller[32], const char *body, size_t n, cha
     return b.err ? fail(out, cap, "reply_too_large") : (int)b.len;
 }
 
+static int doc_name_ok(const char *s) {
+    size_t i, n = strlen(s);
+    if (n == 0 || n > 40) return 0;
+    for (i = 0; i < n; i++)
+        if (!((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= '0' && s[i] <= '9') || s[i] == '-' || s[i] == '_')) return 0;
+    return 1;
+}
+
+/* A document file: "<rev>\n<json>". Under g_mu. 1: read (*doc, *len, *rev); 0: there is none (never
+ * written; *rev 0); -1: it is there but could not be read (an I/O error, no memory, too large, not
+ * a document). A file that could not be read is never answered as none: every device would then take
+ * this PS4 for one that keeps nothing, and its next write, on revision 0, would replace what is in
+ * it. */
+static int doc_load(const char *name, uint64_t *rev, char **doc, size_t *len) {
+    char path[512], file[64], *p, *nl;
+    size_t n, max = MESH_DOC_MAX + 32;
+    FILE *f;
+    int bad;
+    *rev = 0;
+    *len = 0;
+    *doc = NULL;
+    snprintf(file, sizeof file, "doc-%s", name);
+    path_of(path, sizeof path, file);
+    if (!(f = fopen(path, "rb"))) return errno == ENOENT ? 0 : -1;
+    if (!(p = malloc(max + 1))) {
+        fclose(f);
+        return -1;
+    }
+    n = fread(p, 1, max + 1, f);
+    bad = ferror(f) || n > max;
+    fclose(f);
+    if (bad) {
+        free(p);
+        return -1;
+    }
+    p[n] = 0;
+    nl = memchr(p, '\n', n);
+    if (!nl || !is_one(nl + 1, n - (size_t)(nl + 1 - p), '{')) {
+        free(p);
+        return -1;
+    }
+    *rev = strtoull(p, NULL, 10);
+    *len = n - (size_t)(nl + 1 - p);
+    memmove(p, nl + 1, *len);
+    p[*len] = 0;
+    *doc = p;
+    return 1;
+}
+
+static int doc_count(void) {
+    char v1[512];
+    DIR *dir;
+    struct dirent *e;
+    int n = 0;
+    snprintf(v1, sizeof v1, "%s/v1", M.dir);
+    if (!(dir = opendir(v1))) return 0;
+    while ((e = readdir(dir)) != NULL)
+        if (!strncmp(e->d_name, "doc-", 4) && !strstr(e->d_name, ".tmp")) n++;
+    closedir(dir);
+    return n;
+}
+
+static int do_doc_get(const char *body, size_t n, char *out, size_t cap) {
+    char name[48];
+    uint64_t rev;
+    size_t len;
+    char *doc;
+    int got;
+    buf_t b = { out, 0, cap, 0 };
+    if (j_str(body, n, "name", name, sizeof name) != 1 || !doc_name_ok(name)) return fail(out, cap, "bad_request");
+    pthread_mutex_lock(&g_mu);
+    got = doc_load(name, &rev, &doc, &len);
+    pthread_mutex_unlock(&g_mu);
+    /* Not "none": what is in it is unknown, and a caller keeps what it has. */
+    if (got < 0) return fail(out, cap, "doc_unreadable");
+    putf(&b, "{\"ok\":true,\"rev\":%llu,\"doc\":", (unsigned long long)rev);
+    if (doc) put(&b, doc, len);
+    else puts_(&b, "null");
+    puts_(&b, "}");
+    free(doc);
+    return b.err ? fail(out, cap, "reply_too_large") : (int)b.len;
+}
+
+static int do_doc_put(const char *body, size_t n, char *out, size_t cap) {
+    char name[48], path[512], file[64];
+    uint64_t base = 0, rev;
+    const char *v;
+    size_t vl, len;
+    char *cur, *text;
+    int saved = 0, found;
+    buf_t b = { out, 0, cap, 0 };
+    if (j_str(body, n, "name", name, sizeof name) != 1 || !doc_name_ok(name) ||
+        j_u64(body, n, "base", &base) != 1)
+        return fail(out, cap, "bad_request");
+    /* Stored only when it is JSON every reader takes: one that is not was kept, and from then on
+     * every device failed to read the whole answer, on every read. */
+    found = top_value(body, n, "doc", &v, &vl);
+    if (found < 0) return fail(out, cap, "invalid_json");
+    if (found == 0 || *v != '{') return fail(out, cap, "bad_request"); /* a document is an object */
+    if (!is_one(v, vl, '{')) return fail(out, cap, "invalid_json");
+    if (vl > MESH_DOC_MAX) return fail(out, cap, "too_large");
+    pthread_mutex_lock(&g_mu);
+    /* Never written over what could not be read: it may hold every device's settings. */
+    if (doc_load(name, &rev, &cur, &len) < 0) {
+        pthread_mutex_unlock(&g_mu);
+        return fail(out, cap, "doc_unreadable");
+    }
+    if (base == rev) {
+        if (!cur && doc_count() >= MESH_DOCS_MAX) {
+            pthread_mutex_unlock(&g_mu);
+            return fail(out, cap, "docs_full");
+        }
+        text = malloc(vl + 32);
+        if (!text) {
+            pthread_mutex_unlock(&g_mu);
+            free(cur);
+            return fail(out, cap, "out_of_memory");
+        }
+        len = (size_t)snprintf(text, 32, "%llu\n", (unsigned long long)(rev + 1));
+        memcpy(text + len, v, vl);
+        snprintf(file, sizeof file, "doc-%s", name);
+        path_of(path, sizeof path, file);
+        if (M.persist && write_atomic(path, text, len + vl) == 0) {
+            saved = 1;
+            rev++;
+            M.rev++;
+        }
+        free(text);
+        if (!saved) {
+            pthread_mutex_unlock(&g_mu);
+            free(cur);
+            return fail(out, cap, "io");
+        }
+        putf(&b, "{\"ok\":true,\"saved\":true,\"rev\":%llu}", (unsigned long long)rev);
+    } else {
+        /* Someone wrote since: here is what is there now, to merge into and try again. */
+        putf(&b, "{\"ok\":true,\"saved\":false,\"rev\":%llu,\"doc\":", (unsigned long long)rev);
+        if (cur) put(&b, cur, len);
+        else puts_(&b, "null");
+        puts_(&b, "}");
+    }
+    pthread_mutex_unlock(&g_mu);
+    free(cur);
+    return b.err ? fail(out, cap, "reply_too_large") : (int)b.len;
+}
+
 static int do_announce(const uint8_t caller[32], const char *body, size_t n, char *out, size_t cap) {
     char kind[24], text[EVENT_TEXT_MAX];
     device_t *me;
@@ -1463,7 +1610,7 @@ int mesh_call(int which, const uint8_t caller[32], const char *body, size_t n, c
         body = "{}";
         n = 2;
     }
-    if (n > MESH_REQ_MAX) return fail(out, cap, "too_large");
+    if (n > (which == MESH_DOC_PUT ? MESH_DOC_REQ_MAX : MESH_REQ_MAX)) return fail(out, cap, "too_large");
     if (which == MESH_HELLO || which == MESH_STATE || which == MESH_LOCK) {
         /* Heap: the RPC workers' stacks are small. */
         if (!(on = calloc(MESH_MAX_DEVICES, sizeof *on))) return fail(out, cap, "out_of_memory");
@@ -1476,6 +1623,8 @@ int mesh_call(int which, const uint8_t caller[32], const char *body, size_t n, c
     case MESH_LOCK: r = do_lock(caller, body, n, out, cap, on, non); break;
     case MESH_DEVICE: r = do_device(caller, body, n, out, cap); break;
     case MESH_SETTINGS: r = do_settings(caller, body, n, out, cap); break;
+    case MESH_DOC_GET: r = do_doc_get(body, n, out, cap); break;
+    case MESH_DOC_PUT: r = do_doc_put(body, n, out, cap); break;
     case MESH_ANNOUNCE: r = do_announce(caller, body, n, out, cap); break;
     default: r = fail(out, cap, "bad_method"); break;
     }

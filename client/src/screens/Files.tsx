@@ -61,7 +61,7 @@ import { namedDrive } from "../lib/driveNames";
 import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
 import { readSavedFolders, SAVED_FOLDERS_MAX, toggleSavedFolder } from "../lib/savedFolders";
-import { SHARED_EVENT } from "../state/sharedPrefs";
+import { SHARED_EVENT } from "../lib/sharedPrefs";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";

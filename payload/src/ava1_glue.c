@@ -269,7 +269,7 @@ static int play_rpc(const uint8_t *body, uint32_t body_len, uint8_t *out, size_t
     return AVA1_STATUS_OK;
 }
 
-/* mesh.hello .. mesh.settings (173..178) and mesh.announce (181), MgmtText (mesh.h). */
+/* mesh.hello .. mesh.announce (173..181), MgmtText (mesh.h). */
 static int mesh_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     const uint8_t *peer = ava1_server_rpc_peer();
     int which, n;
@@ -281,6 +281,8 @@ static int mesh_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uin
     case AVA1_METHOD_MESH_LOCK: which = MESH_LOCK; break;
     case AVA1_METHOD_MESH_DEVICE: which = MESH_DEVICE; break;
     case AVA1_METHOD_MESH_SETTINGS: which = MESH_SETTINGS; break;
+    case AVA1_METHOD_MESH_DOC_GET: which = MESH_DOC_GET; break;
+    case AVA1_METHOD_MESH_DOC_PUT: which = MESH_DOC_PUT; break;
     default: which = MESH_ANNOUNCE; break;
     }
     /* PS4Upload Play's part of the hello (where the app reaches this engine); the answer is mesh.c's. */
@@ -368,6 +370,8 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_MESH_LOCK:
     case AVA1_METHOD_MESH_DEVICE:
     case AVA1_METHOD_MESH_SETTINGS:
+    case AVA1_METHOD_MESH_DOC_GET:
+    case AVA1_METHOD_MESH_DOC_PUT:
     case AVA1_METHOD_MESH_ANNOUNCE: return mesh_rpc(method, body, body_len, out, cap, out_len);
     case AVA1_METHOD_TAILNET: {
         int n;
