@@ -3971,7 +3971,6 @@ const en: Translations = {
   mai_title: "PS4Upload Minion on this PS4",
   mai_none_here: "Not on this PS4. This build of PS4Upload doesn't include PS4Upload Minion.",
   mai_remove_title: "Remove PS4Upload Minion from this PS4?",
-  mai_remove_data_detail: "The address saved for it goes too. It's saved again while Minion is on.",
   mai_done_remove: "PS4Upload Minion was removed from this PS4.",
   mai_done_open: "PS4Upload Minion is starting on the PS4: it opens Minion in the Internet Browser.",
   pa_title: "PS4Upload Play",

@@ -3964,7 +3964,6 @@ const hu: Translations = {
   mai_title: "PS4Upload Minion ezen a PS4-en",
   mai_none_here: "Nincs ezen a PS4-en. A PS4Upload ezen változata nem tartalmazza a PS4Upload Miniont.",
   mai_remove_title: "Eltávolítod a PS4Upload Miniont erről a PS4-ről?",
-  mai_remove_data_detail: "A neki mentett cím is törlődik. Amíg a Minion be van kapcsolva, újra elmentődik.",
   mai_done_remove: "A PS4Upload Minion lekerült erről a PS4-ről.",
   mai_done_open: "A PS4Upload Minion elindul a PS4-en: megnyitja a Miniont az Internet Browserben.",
   pa_title: "PS4Upload Play",

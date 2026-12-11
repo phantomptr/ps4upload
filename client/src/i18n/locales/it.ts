@@ -3964,7 +3964,6 @@ const it: Translations = {
   mai_title: "PS4Upload Minion su questa PS4",
   mai_none_here: "Non è su questa PS4. Questa versione di PS4Upload non include PS4Upload Minion.",
   mai_remove_title: "Rimuovere PS4Upload Minion da questa PS4?",
-  mai_remove_data_detail: "Viene eliminato anche l'indirizzo salvato per l'app. Viene salvato di nuovo finché Minion è attivo.",
   mai_done_remove: "PS4Upload Minion è stato rimosso da questa PS4.",
   mai_done_open: "PS4Upload Minion si sta avviando sulla PS4: apre Minion nel browser Internet.",
   pa_title: "PS4Upload Play",

@@ -3964,7 +3964,6 @@ const id: Translations = {
   mai_title: "PS4Upload Minion di PS4 ini",
   mai_none_here: "Tidak ada di PS4 ini. Versi PS4Upload ini tidak menyertakan PS4Upload Minion.",
   mai_remove_title: "Hapus PS4Upload Minion dari PS4 ini?",
-  mai_remove_data_detail: "Alamat yang disimpan untuknya juga dihapus. Alamat disimpan lagi selama Minion menyala.",
   mai_done_remove: "PS4Upload Minion sudah dihapus dari PS4 ini.",
   mai_done_open: "PS4Upload Minion sedang dibuka di PS4: aplikasi ini membuka Minion di Internet Browser.",
   pa_title: "PS4Upload Play",

@@ -3964,7 +3964,6 @@ const vi: Translations = {
   mai_title: "PS4Upload Minion trên PS4 này",
   mai_none_here: "Không có trên PS4 này. Bản PS4Upload này không kèm PS4Upload Minion.",
   mai_remove_title: "Gỡ PS4Upload Minion khỏi PS4 này?",
-  mai_remove_data_detail: "Địa chỉ đã lưu cho nó cũng bị xóa. Địa chỉ được lưu lại khi Minion đang bật.",
   mai_done_remove: "Đã gỡ PS4Upload Minion khỏi PS4 này.",
   mai_done_open: "PS4Upload Minion đang mở trên PS4: nó mở Minion trong Trình duyệt Internet.",
   pa_title: "PS4Upload Play",

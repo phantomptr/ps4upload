@@ -3964,7 +3964,6 @@ const th: Translations = {
   mai_title: "PS4Upload Minion บน PS4 เครื่องนี้",
   mai_none_here: "ไม่มีบน PS4 เครื่องนี้ PS4Upload รุ่นนี้ไม่มี PS4Upload Minion มาด้วย",
   mai_remove_title: "ลบ PS4Upload Minion ออกจาก PS4 เครื่องนี้ไหม",
-  mai_remove_data_detail: "ที่อยู่ที่บันทึกไว้ให้แอปจะถูกลบด้วย และจะถูกบันทึกอีกครั้งขณะที่ Minion เปิดอยู่",
   mai_done_remove: "ลบ PS4Upload Minion ออกจาก PS4 เครื่องนี้แล้ว",
   mai_done_open: "PS4Upload Minion กำลังเริ่มบน PS4: จะเปิด Minion ในอินเทอร์เน็ตเบราว์เซอร์",
   pa_title: "PS4Upload Play",

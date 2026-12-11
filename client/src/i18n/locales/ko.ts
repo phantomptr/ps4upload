@@ -3964,7 +3964,6 @@ const ko: Translations = {
   mai_title: "이 PS4의 PS4Upload Minion",
   mai_none_here: "이 PS4에 없습니다. 이 PS4Upload 빌드에는 PS4Upload Minion이 포함되어 있지 않습니다.",
   mai_remove_title: "이 PS4에서 PS4Upload Minion을 제거할까요?",
-  mai_remove_data_detail: "앱용으로 저장된 주소도 삭제됩니다. Minion이 켜져 있는 동안 다시 저장됩니다.",
   mai_done_remove: "이 PS4에서 PS4Upload Minion을 제거했습니다.",
   mai_done_open: "PS4에서 PS4Upload Minion을 시작하는 중입니다: 인터넷 브라우저에서 Minion을 엽니다.",
   pa_title: "PS4Upload Play",

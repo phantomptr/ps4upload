@@ -3964,7 +3964,6 @@ const ru: Translations = {
   mai_title: "PS4Upload Minion на этой PS4",
   mai_none_here: "Не установлено на этой PS4. В эту сборку PS4Upload не входит PS4Upload Minion.",
   mai_remove_title: "Удалить PS4Upload Minion с этой PS4?",
-  mai_remove_data_detail: "Сохранённый для него адрес тоже удаляется. Пока Minion включён, он сохраняется снова.",
   mai_done_remove: "PS4Upload Minion удалён с этой PS4.",
   mai_done_open: "PS4Upload Minion запускается на PS4: он открывает Minion в интернет-браузере.",
   pa_title: "PS4Upload Play",

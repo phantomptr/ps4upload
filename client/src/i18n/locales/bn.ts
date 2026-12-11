@@ -3964,7 +3964,6 @@ const bn: Translations = {
   mai_title: "এই PS4-এ PS4Upload Minion",
   mai_none_here: "এই PS4-এ নেই। PS4Upload-এর এই বিল্ডে PS4Upload Minion নেই।",
   mai_remove_title: "এই PS4 থেকে PS4Upload Minion সরাবেন?",
-  mai_remove_data_detail: "এর জন্য সংরক্ষিত ঠিকানাটিও মুছে যায়। Minion চালু থাকলে এটি আবার সংরক্ষিত হয়।",
   mai_done_remove: "এই PS4 থেকে PS4Upload Minion সরানো হয়েছে।",
   mai_done_open: "PS4-এ PS4Upload Minion চালু হচ্ছে: এটি ইন্টারনেট ব্রাউজারে Minion খোলে।",
   pa_title: "PS4Upload Play",

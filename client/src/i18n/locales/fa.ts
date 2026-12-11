@@ -3964,7 +3964,6 @@ const fa: Translations = {
   mai_title: "PS4Upload Minion روی این PS4",
   mai_none_here: "روی این PS4 نیست. این نسخهٔ PS4Upload شامل PS4Upload Minion نیست.",
   mai_remove_title: "PS4Upload Minion از این PS4 حذف شود؟",
-  mai_remove_data_detail: "نشانی ذخیره‌شده برای آن هم حذف می‌شود. تا وقتی Minion روشن است، دوباره ذخیره می‌شود.",
   mai_done_remove: "PS4Upload Minion از این PS4 حذف شد.",
   mai_done_open: "PS4Upload Minion روی PS4 در حال اجراست: Minion را در مرورگر اینترنت باز می‌کند.",
   pa_title: "PS4Upload Play",

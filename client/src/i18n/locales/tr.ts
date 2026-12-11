@@ -3964,7 +3964,6 @@ const tr: Translations = {
   mai_title: "Bu PS4'te PS4Upload Minion",
   mai_none_here: "Bu PS4'te yok. PS4Upload'ın bu sürümünde PS4Upload Minion bulunmuyor.",
   mai_remove_title: "PS4Upload Minion bu PS4'ten kaldırılsın mı?",
-  mai_remove_data_detail: "Onun için kaydedilen adres de silinir. Minion açık olduğu sürece yeniden kaydedilir.",
   mai_done_remove: "PS4Upload Minion bu PS4'ten kaldırıldı.",
   mai_done_open: "PS4Upload Minion PS4'te başlıyor: Minion'u İnternet Tarayıcısında açar.",
   pa_title: "PS4Upload Play",

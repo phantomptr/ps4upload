@@ -327,7 +327,13 @@ pub async fn remove<const APP: u8>(
             Ok(b) => b,
             Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
         };
+    let minion = st.minion.clone();
     let gone = crate::api::fs_delete_job(State(st), Json(del)).await;
+    if APP == MINION_APP {
+        // Minion's address file went with the folder: written again the next time Minion's
+        // settings are read while it is on (minion/app_file.rs).
+        minion.forget_app_file();
+    }
     Json(json!({
         "ok": true,
         "title_id": which.title_id,

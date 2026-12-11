@@ -215,6 +215,12 @@ impl Minion {
         self.url().map(|u| (s.console.trim().to_string(), u))
     }
 
+    /// The app's address file is gone from the PS4 (its folder was deleted): written again when
+    /// it is next due.
+    pub(crate) fn forget_app_file(&self) {
+        *self.app_file.lock().unwrap_or_else(|e| e.into_inner()) = app_file::AppFile::default();
+    }
+
     /// The app's address file, as `GET /api/settings/minion` shows it.
     pub(crate) fn app_file_json(&self) -> Value {
         self.app_file

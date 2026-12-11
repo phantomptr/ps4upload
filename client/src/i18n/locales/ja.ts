@@ -3964,7 +3964,6 @@ const ja: Translations = {
   mai_title: "この PS4 の PS4Upload Minion",
   mai_none_here: "この PS4 にはありません。このビルドの PS4Upload には PS4Upload Minion が含まれていません。",
   mai_remove_title: "この PS4 から PS4Upload Minion を削除しますか？",
-  mai_remove_data_detail: "保存されたアドレスも削除されます。Minion がオンの間は、また保存されます。",
   mai_done_remove: "この PS4 から PS4Upload Minion を削除しました。",
   mai_done_open: "PS4 で PS4Upload Minion を起動しています。インターネットブラウザーで Minion を開きます。",
   pa_title: "PS4Upload Play",

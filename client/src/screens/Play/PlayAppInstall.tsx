@@ -17,8 +17,14 @@ const REFRESH_MS = 10000;
 type Busy = "install" | "remove" | "open" | null;
 type Tr = ReturnType<typeof useTr>;
 
+/** A key and its English. */
+type Words = [string, string];
+
 /** The words that name the app; the rest are the same for both. */
-const WORDS = {
+const WORDS: Record<
+  ConsoleAppKind,
+  { title: Words; none: Words; removeTitle: Words; dataDetail?: Words; doneRemove: Words; doneOpen: Words }
+> = {
   play: {
     title: ["pai_title", "PS4Upload Play on this PS4"],
     none: ["pai_none_here", "Not on this PS4. This build of PS4Upload doesn't include PS4Upload Play."],
@@ -31,13 +37,12 @@ const WORDS = {
     title: ["mai_title", "PS4Upload Minion on this PS4"],
     none: ["mai_none_here", "Not on this PS4. This build of PS4Upload doesn't include PS4Upload Minion."],
     removeTitle: ["mai_remove_title", "Remove PS4Upload Minion from this PS4?"],
-    dataDetail: ["mai_remove_data_detail", "The address saved for it goes too. It's saved again while Minion is on."],
     doneRemove: ["mai_done_remove", "PS4Upload Minion was removed from this PS4."],
     doneOpen: ["mai_done_open", "PS4Upload Minion is starting on the PS4: it opens Minion in the Internet Browser."],
   },
-} satisfies Record<ConsoleAppKind, Record<string, [string, string]>>;
+};
 
-const say = (tr: Tr, [key, english]: [string, string]) => tr(key, undefined, english);
+const say = (tr: Tr, [key, english]: Words) => tr(key, undefined, english);
 
 /** One line about the app on this PS4. */
 export function playAppStatusText(tr: Tr, s: PlayAppStatus, app: ConsoleAppKind = "play"): string {
@@ -128,6 +133,19 @@ export function PlayAppInstall({
     setAdding(true);
   };
   const remove = async () => {
+    const dataDetail = words.dataDetail;
+    if (!dataDetail) {
+      // PS4Upload Minion keeps nothing of its own to choose about: the address it opens is
+      // Minion's switch's, and stays while Minion is on.
+      const ok = await confirm({
+        title: say(tr, words.removeTitle),
+        message: tr("pai_remove_pkg", undefined, "It goes from the home screen and its package is uninstalled."),
+        destructive: true,
+        confirmLabel: tr("pai_remove_btn", undefined, "Remove"),
+      });
+      if (ok) await run("remove", () => consoleAppRemove(app, host, false), say(tr, words.doneRemove));
+      return;
+    }
     const choice = await choose({
       title: say(tr, words.removeTitle),
       message: tr("pai_remove_pkg", undefined, "It goes from the home screen and its package is uninstalled."),
@@ -138,7 +156,7 @@ export function PlayAppInstall({
         {
           value: "data",
           label: tr("pai_remove_data", undefined, "Also delete its settings and data"),
-          detail: say(tr, words.dataDetail),
+          detail: say(tr, dataDetail),
         },
       ],
     });

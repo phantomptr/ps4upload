@@ -3964,7 +3964,6 @@ const hi: Translations = {
   mai_title: "इस PS4 पर PS4Upload Minion",
   mai_none_here: "इस PS4 पर नहीं है। PS4Upload के इस बिल्ड में PS4Upload Minion शामिल नहीं है।",
   mai_remove_title: "इस PS4 से PS4Upload Minion हटाएँ?",
-  mai_remove_data_detail: "इसके लिए सहेजा गया पता भी हट जाता है। Minion चालू रहने पर यह फिर से सहेजा जाता है।",
   mai_done_remove: "PS4Upload Minion इस PS4 से हटा दिया गया।",
   mai_done_open: "PS4Upload Minion PS4 पर शुरू हो रहा है: यह Internet Browser में Minion खोलता है।",
   pa_title: "PS4Upload Play",

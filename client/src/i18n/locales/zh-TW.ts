@@ -3964,7 +3964,6 @@ const zhTW: Translations = {
   mai_title: "這台 PS4 上的 PS4Upload Minion",
   mai_none_here: "這台 PS4 上沒有。此版本的 PS4Upload 不包含 PS4Upload Minion。",
   mai_remove_title: "要從這台 PS4 移除 PS4Upload Minion 嗎？",
-  mai_remove_data_detail: "為它儲存的網址也會刪除。只要 Minion 開著，網址會再次儲存。",
   mai_done_remove: "已從這台 PS4 移除 PS4Upload Minion。",
   mai_done_open: "PS4Upload Minion 正在 PS4 上啟動：它會在網際網路瀏覽器中開啟 Minion。",
   pa_title: "PS4Upload Play",
