@@ -13,6 +13,7 @@ import {
   type Volume,
 } from "../api/engine";
 import { Badge, Button, useConfirm } from "../components";
+import { BringUpPanel } from "../components/BringUpPanel";
 import { NexhenLine } from "../components/NexhenLine";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
@@ -29,6 +30,7 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
+import { helperStoppedByHand } from "../state/bringUp";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleRuntime, lightFor } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
@@ -46,6 +48,8 @@ export default function Connection() {
   const consoles = useConsolesStore((s) => s.consoles);
   const add = useConsolesStore((s) => s.add);
   const [guideDismissed, setGuideDismissed] = useState(() => safeGetItem(GUIDE_DISMISSED_KEY) === "1");
+  const selected = useConsolesStore((s) => s.selected);
+  const shown = consoles.find((c) => c.addr === selected);
   const guideShown = consoles.length === 0 && !guideDismissed;
 
   return (
@@ -69,6 +73,7 @@ export default function Connection() {
           {consoles.map((c) => (
             <ConsoleCard key={c.addr} console={c} engineVersion={engine.state === "up" ? engine.version : undefined} />
           ))}
+          {shown && <BringUpPanel key={shown.addr} ps4={shown} />}
         </section>
       )}
 
@@ -374,6 +379,7 @@ function ConsoleCard({
           ? { ok: false, text: tr("remove_ps4u_partly", { removed: res.removed, failed: res.failed }) }
           : { ok: true, text: tr("remove_ps4u_done", { removed: res.removed }) },
       );
+      helperStoppedByHand(c.addr);
       void refresh();
     } catch (e) {
       setRemoveNote({ ok: false, text: errorText(tr, e) });

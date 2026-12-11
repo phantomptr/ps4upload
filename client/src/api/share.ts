@@ -5,7 +5,7 @@
 
 import { request } from "./engine";
 
-export type ShareKind = "save" | "media" | "cheats" | "note";
+export type ShareKind = "save" | "media" | "cheats" | "controls" | "note";
 
 /** One thing to share, as POST /api/share takes it. */
 export interface ShareItemSpec {
@@ -18,6 +18,8 @@ export interface ShareItemSpec {
   user?: string;
   name?: string;
   text?: string;
+  /** A game's controls. */
+  data?: unknown;
 }
 
 export interface ShareCreate {
@@ -177,6 +179,13 @@ export async function receiveNote(id: string, item: string): Promise<string> {
   const r = await request<{ files?: Record<string, unknown> }>(`/api/share/receive/${enc(id)}/data/${enc(item)}`);
   const note = r.files?.["note.txt"];
   return typeof note === "string" ? note : "";
+}
+
+/** A received game's controls as they came (shareModel's readSharedControls checks them); null for
+ *  none. */
+export async function receiveControls(id: string, item: string): Promise<unknown> {
+  const r = await request<{ files?: Record<string, unknown> }>(`/api/share/receive/${enc(id)}/data/${enc(item)}`);
+  return r.files?.["controls.json"] ?? null;
 }
 
 /** Whether `text` looks like a Share link (the website's or a home network's). */

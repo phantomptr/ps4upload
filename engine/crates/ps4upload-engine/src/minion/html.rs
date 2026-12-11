@@ -172,7 +172,7 @@ impl Frame<'_> {
              <link rel=\"icon\" type=\"image/svg+xml\" href=\"{icon_url}\"><style>{css}</style></head>\
              <body{body_attrs}><div class=\"top\"><div class=\"brand\">{ICON}{brand}</div>\
              <div class=\"nav\">{links}</div></div><div class=\"main\" id=\"main\"><h1>{title}</h1>\
-             {body}</div><div class=\"foot\">{controls}<br>{footer}</div>\
+             {body}</div><div class=\"foot\">{controls}<br>{tip}<br>{footer}</div>\
              <script src=\"{js}\"></script></body></html>",
             lang = esc(self.lang),
             dir = if rtl(self.lang) { "rtl" } else { "ltr" },
@@ -181,7 +181,9 @@ impl Frame<'_> {
             css = CSS,
             icon_url = self.href("/minion.svg"),
             controls = self.t("minion_controls"),
-            footer = self.tf("minion_footer", &[("version", crate::VERSION)]),
+            // How to come back in one press: a bookmark, or the PS4Upload Minion app.
+            tip = self.t("minion_footer_tip"),
+            footer =self.tf("minion_footer", &[("version", crate::VERSION)]),
             js = self.href("/minion.js"),
         )
     }

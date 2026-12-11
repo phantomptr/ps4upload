@@ -87,7 +87,7 @@ export const PLAY_KEYS: readonly string[] = [
  * dismissed, where each screen was left, a version skipped, and room passwords (nothing secret
  * goes in a file).
  */
-export const BACKUP_KEYS: readonly string[] = [
+const FORMAT_3_KEYS: readonly string[] = [
   ...FORMAT_2_KEYS,
   ...PLAY_KEYS,
   ...OLD_PLAY_KEYS,
@@ -98,9 +98,16 @@ export const BACKUP_KEYS: readonly string[] = [
   "ps4upload.package.gentle",
 ];
 
+export const BACKUP_KEYS: readonly string[] = [
+  ...FORMAT_3_KEYS,
+  // Since 0.0.16: a file made before does not know them, so one without them says nothing.
+  "ps4upload.console_settings.v1",
+  "ps4upload.payloads.playlists.v2",
+];
+
 /** What a file of `format` knew of: not in it, at its default when it was made. */
 function knownBy(format: number): readonly string[] {
-  if (format >= 3) return BACKUP_KEYS;
+  if (format >= 3) return FORMAT_3_KEYS;
   return format === 2 ? [...FORMAT_2_KEYS, ...OLD_PLAY_KEYS, "ps4upload.rp.keymap.v1"] : [];
 }
 

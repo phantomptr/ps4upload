@@ -80,7 +80,7 @@ Not tested on a phone with a PS4 yet.
 
 **Keep the app open while it works.** A phone stops an app it no longer shows: an upload or an
 install started on the phone can pause or stop when you switch to another app or the screen
-stays locked. Open PS4Upload again and resume it from Transfers or Install. On Android
+stays locked. Open PS4Upload again and resume it from Activity & Logs or Upload & Install. On Android
 the microphone (Remote Play's Mic, voice in a Play room) asks for permission the first time you
 turn it on.
 
@@ -108,8 +108,8 @@ runs PS4Upload serves it; the PS4 only needs its browser.
 
 - **Home:** the PS4, its helper, free space on each drive, temperatures, what is running and
   what just finished.
-- **Install:** packages on your network servers, in your Library folders, made with Make
-  packages, or at a link, with the same checks as the app before installing (space, firmware,
+- **Install:** packages on your network servers, in your game folders, made in the
+  Workshop, or at a link, with the same checks as the app before installing (space, firmware,
   already installed, its game). Installs go into the PS4's queue, the same one the app shows,
   and run one after another, page closed or not; pause, start again, move and remove them there.
 - **Collection:** every game you have, what the PS4 has of it, and **Install next** to queue what
@@ -124,6 +124,13 @@ with your PS4 selected on Connection. Settings then shows the address to type on
 `http://192.168.1.10:19310/minion`. Only that PS4 may open it, and only the Minion pages: the
 rest of the engine stays closed to it. Anything that removes or replaces something asks first.
 If the PS4 can't open the page, let PS4Upload through the computer's firewall.
+
+On the PS4, open **Library › Internet Browser**, move the pointer onto the address bar at the top
+with the left stick and press **✕**, type the address and press **R2** (the keyboard's Go key), then
+add a bookmark (**OPTIONS › Add Bookmark**) so next time it is one press. Or install the small
+**PS4Upload Minion** app from the same Settings page (`PS4Upload-Minion-<version>-ps4.pkg` on
+each release): it opens the Internet Browser on Minion from the PS4's home screen. Never install
+it on a PS5.
 
 What you do in Minion shows in the app's Activity too. Move with the left stick (the pointer) or
 the arrow buttons, and press ✕. Not tried on a PS4 yet.
@@ -158,8 +165,8 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   installs have the PS4 download the package from the server (port 19311). Neither works through
   Docker's default network, and Docker Desktop on macOS and Windows cannot do host networking.
 - **Files on the server.** A browser has no file picker for the server's files: type the path as
-  the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Install, Library,
-  Files, Cheats). Downloads from the PS4 go to your browser's downloads.
+  the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Upload &
+  Install, Games, Files, Cheats). Downloads from the PS4 go to your browser's downloads.
 - `/data` keeps the engine's own files (its key for the helper, its log, bug reports): keep it on
   a volume. Behind a reverse proxy at a path, set `PS4UPLOAD_BASE_URL=/ps4`; the proxy must pass
   the original `Host` (or `X-Forwarded-Host`). `PS4UPLOAD_ENGINE_PORT` moves the port.

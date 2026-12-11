@@ -1015,18 +1015,16 @@ impl Queue {
         }
     }
 
-    /// PS4Upload Play's own update: the PS4 takes no whole app over an installed one, so the old
-    /// one goes first (its settings are in a folder of their own and stay).
+    /// An update of PS4Upload's own apps (Play, Minion): the PS4 takes no whole app over an
+    /// installed one, so the old one goes first (its settings are in a folder of their own and
+    /// stay).
     async fn play_app_to_replace(&self, item: &Item) -> Option<String> {
         let src = item.request.get("src").and_then(Value::as_str)?;
-        if !crate::play_app_install::is_bundled(src) {
-            return None;
-        }
+        let app = crate::play_app_install::bundled_app(src)?;
         let addr = crate::mcp::encode_component(&item.addr);
-        let route = format!("/api/play/app/installed?addr={addr}");
+        let route = format!("{}?addr={addr}", app.installed_route);
         let (status, v) = self.call(Method::GET, &route, None).await;
-        (status.is_success() && v["action"] == "update")
-            .then(|| crate::play_app_install::TITLE_ID.to_string())
+        (status.is_success() && v["action"] == "update").then(|| app.title_id.to_string())
     }
 
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {

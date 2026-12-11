@@ -83,7 +83,7 @@ test("This PS4 is about the PS4 picked there, and says so with none", async ({ p
   // The other screens are about the selected PS4, so it is selected first.
   await page.getByRole("button", { name: "Fan threshold" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ps4upload.consoles.v1") ?? "{}").selected)).toBe("192.0.2.11");
-  await expect(page).toHaveURL(/\/console$/);
+  await expect(page).toHaveURL(/\/console/);
   expect(errors).toEqual([]);
 });
 

@@ -1,51 +1,46 @@
 /**
- * Pieces the Collection and a game's page share: a game's cover, a status pill, the folders the
- * Collection watches, and the extra copies dialog.
+ * Pieces the Games grid and a game's page share: a game's cover and the extra copies dialog.
  */
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { FolderPlus, Loader2, Trash2, X } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import {
   collectionCoverUrl,
   getExtras,
   removeExtras,
-  type CollectionSettings,
   type Extras,
   type RemoveResult,
 } from "../api/collection";
+import { gameIconUrl } from "../api/engine";
 import { Badge } from "./Badge";
-import { BrowseEngine } from "./BrowseEngine";
 import { Button } from "./Button";
-import { Card } from "./Card";
 import { useConfirm } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { ErrorCard } from "./ErrorCard";
 import { Toggle } from "./Toggle";
 import { logAction } from "../lib/appLog";
 import { defaultPicks, pickedBytes } from "../lib/collection";
-import { isDesktopApp, pickFolder } from "../lib/desktop";
-import { withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { useTr } from "../state/lang";
-
-export const fieldClass =
-  "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
 
 /** A game's picture (from a package, the PS4, or looked up online), else its initials. */
 export function CollectionCover({
   titleId,
   name,
   addr,
+  ps4Icon = false,
   className,
 }: {
   titleId: string;
   name: string;
   addr?: string;
+  /** The PS4's own icon for it: nothing of it on this computer to read a cover from. */
+  ps4Icon?: boolean;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const src = titleId ? collectionCoverUrl(titleId, addr) : "";
+  const src = !titleId ? "" : ps4Icon && addr ? gameIconUrl(addr, titleId) : collectionCoverUrl(titleId, addr);
   useEffect(() => setFailed(false), [src]);
   const box = clsx("aspect-square overflow-hidden bg-[var(--color-surface-3)]", className);
   if (!src || failed) {
@@ -67,114 +62,6 @@ export function CollectionCover({
       onError={() => setFailed(true)}
       className={clsx(box, "object-cover")}
     />
-  );
-}
-
-/** The folders the Collection watches, adding and removing them, and the online covers switch. */
-export function CollectionFolders({
-  settings,
-  onChange,
-  busy,
-}: {
-  settings: CollectionSettings;
-  onChange: (next: { folders?: string[]; onlineCovers?: boolean }) => void;
-  busy: boolean;
-}) {
-  const tr = useTr();
-  const [notice, setNotice] = useState("");
-  const [typed, setTyped] = useState("");
-  const desktop = isDesktopApp();
-  const add = (list: string[]) => {
-    const next = [...settings.folders];
-    for (const raw of list) {
-      const f = raw.trim();
-      if (f && !next.includes(f)) next.push(f);
-    }
-    if (next.length !== settings.folders.length) onChange({ folders: next });
-  };
-  const pick = async () => {
-    try {
-      add(await pickFolder(tr("library_pick_folder")));
-    } catch (e) {
-      setNotice(withDetails(tr, "dialog_failed", e));
-    }
-  };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!typed.trim()) return;
-    add([typed]);
-    setTyped("");
-  };
-  return (
-    <Card title={tr("library_folders_title")}>
-      <div className="flex flex-col gap-3">
-        {settings.folders.length > 0 ? (
-          <ul className="flex flex-wrap gap-2">
-            {settings.folders.map((f) => (
-              <li
-                key={f}
-                className="inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--color-surface-3)] py-1 ps-3 pe-1 text-sm"
-              >
-                <span className="truncate font-mono" dir="ltr" title={f}>
-                  {f}
-                </span>
-                <button
-                  type="button"
-                  className="shrink-0 rounded-full p-1.5 hover:bg-[var(--color-pill)]"
-                  disabled={busy}
-                  onClick={() => onChange({ folders: settings.folders.filter((x) => x !== f) })}
-                  aria-label={tr("library_remove_folder", { folder: f })}
-                  title={tr("library_remove_folder", { folder: f })}
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-[var(--color-muted)]">{tr("collection_no_folders")}</p>
-        )}
-        {desktop ? (
-          <div>
-            <Button variant="primary" onClick={() => void pick()} disabled={busy}>
-              <FolderPlus className="h-4 w-4" aria-hidden />
-              {tr("library_add_folder")}
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <label className="flex flex-1 flex-col gap-1 text-sm">
-              <span className="text-[var(--color-muted)]">{tr("library_folder_path")}</span>
-              <input
-                className={clsx(fieldClass, "w-full")}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                placeholder={tr("library_folder_placeholder")}
-                autoComplete="off"
-                spellCheck={false}
-                dir="ltr"
-              />
-            </label>
-            <BrowseEngine kind="folder" disabled={busy} onPick={(p) => add([p])} />
-            <Button type="submit" variant="primary" disabled={!typed.trim() || busy}>
-              {tr("library_add_folder")}
-            </Button>
-          </form>
-        )}
-        <Toggle
-          checked={settings.onlineCovers}
-          disabled={busy}
-          onChange={(on) => onChange({ onlineCovers: on })}
-          label={tr("collection_online_covers")}
-          hint={tr("collection_online_covers_hint")}
-        />
-        {notice && (
-          <p role="alert" className="text-sm text-[var(--color-bad)]">
-            {notice}
-          </p>
-        )}
-      </div>
-    </Card>
   );
 }
 

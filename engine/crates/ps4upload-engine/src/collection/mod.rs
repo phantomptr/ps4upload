@@ -6,11 +6,13 @@
 //! Routes: `GET`/`PUT /api/collection/settings`, `GET /api/collection/library`,
 //! `GET /api/collection/games/{id}`, `GET /api/collection/games/{id}/cover`,
 //! `GET /api/collection/extras`, `POST /api/collection/extras/remove`,
-//! `GET /api/collection/export`.
+//! `GET /api/collection/export`, `POST /api/collection/copies/remove`; checking copies:
+//! [`check`].
 //!
 //! Package files are read with the library's reader and cache (two small reads per file, kept
 //! while the file's size and time are unchanged), so a scan again is quick.
 
+pub mod check;
 pub mod group;
 pub mod online;
 
@@ -150,6 +152,96 @@ pub struct Gathered {
     pub source_errors: Vec<Value>,
 }
 
+/// Game folders listed at most, and how deep they are looked for.
+const MAX_GAME_FOLDERS: usize = 1000;
+const FOLDER_DEPTH: usize = 6;
+
+/// The game folders under `dir` (an `sce_sys/param.sfo` in each), hidden names skipped. A game
+/// folder is not looked into.
+fn find_game_folders(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    if depth > FOLDER_DEPTH || out.len() >= MAX_GAME_FOLDERS {
+        return;
+    }
+    if dir.join("sce_sys/param.sfo").is_file() {
+        out.push(dir.to_path_buf());
+        return;
+    }
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut dirs: Vec<PathBuf> = rd
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        .map(|e| e.path())
+        .collect();
+    dirs.sort();
+    for d in dirs {
+        find_game_folders(&d, depth + 1, out);
+    }
+}
+
+/// A game folder as a copy: what its param.sfo says, and the size of its files. Kept while the
+/// param.sfo is unchanged, since adding the files up can take a while.
+fn game_folder(dir: &Path) -> Option<Package> {
+    type Kept = Mutex<HashMap<PathBuf, (std::time::SystemTime, Package)>>;
+    static KEPT: OnceLock<Kept> = OnceLock::new();
+    let kept = KEPT.get_or_init(Mutex::default);
+    let sfo = dir.join("sce_sys/param.sfo");
+    let meta = std::fs::metadata(&sfo).ok()?;
+    let stamp = meta.modified().ok()?;
+    if let Some((at, p)) = kept.lock().unwrap_or_else(|e| e.into_inner()).get(dir) {
+        if *at == stamp {
+            return Some(p.clone());
+        }
+    }
+    if meta.len() > ps4upload_fpkg::source::MAX_PARAM_BYTES {
+        return None;
+    }
+    let fields = library::parse_sfo(&std::fs::read(&sfo).ok()?)?;
+    let get = |k: &str| fields.get(k).cloned().unwrap_or_default();
+    let category = get("CATEGORY");
+    let kind = match category.as_str() {
+        c if c.starts_with("gd") => "game",
+        "gp" => "update",
+        // An add-on's folder, or not a game's: nothing can be made of it.
+        _ => return None,
+    };
+    let (app_ver, pkg_ver) = (get("APP_VER"), get("VERSION"));
+    let p = Package {
+        path: dir.display().to_string(),
+        file: dir
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        size: ps4upload_fpkg::source::scan(dir)
+            .map(|f| f.iter().map(|f| f.size).sum())
+            .unwrap_or(0),
+        content_id: get("CONTENT_ID"),
+        title_id: get("TITLE_ID"),
+        title: get("TITLE"),
+        kind: kind.into(),
+        version: if app_ver.is_empty() {
+            pkg_ver.clone()
+        } else {
+            app_ver.clone()
+        },
+        category,
+        app_ver,
+        pkg_ver,
+        system_ver: library::firmware_from_sfo(get("SYSTEM_VER").parse().unwrap_or(0)),
+        folder: true,
+        modified: stamp
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+        ..Package::default()
+    };
+    kept.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(dir.to_path_buf(), (stamp, p.clone()));
+    Some(p)
+}
+
 /// The packages in the watched folders on this computer (`remote://` folders are left to
 /// [`gather_sources`]). Blocking: call it off the async threads.
 pub fn gather(folders: &[String], cache: &LibraryCache) -> Gathered {
@@ -184,6 +276,21 @@ pub fn gather(folders: &[String], cache: &LibraryCache) -> Gathered {
                 Err(why) => g
                     .unreadable
                     .push(json!({ "path": p.display().to_string(), "why": why })),
+            }
+        }
+        let mut games = Vec::new();
+        find_game_folders(&dir, 0, &mut games);
+        for p in games {
+            if !seen.insert(p.clone()) {
+                continue;
+            }
+            if let Some(pkg) = game_folder(&p) {
+                g.found.push(Found {
+                    pkg,
+                    origin: Origin::Folder,
+                    place: folder.clone(),
+                    place_rank: rank,
+                });
             }
         }
     }
@@ -280,6 +387,19 @@ async fn walk(st: &AppState) -> Result<(Settings, Gathered), Box<Response>> {
             gathered.found.iter().map(|f| f.pkg.clone()).collect(),
         );
     Ok((settings, gathered))
+}
+
+/// The packages the last scan found (a scan now, when there was none).
+pub async fn known_packages(st: &AppState) -> Result<Vec<Package>, Box<Response>> {
+    let known = last_found()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&st.data_dir)
+        .cloned();
+    match known {
+        Some(p) => Ok(p),
+        None => Ok(walk(st).await?.1.found.into_iter().map(|f| f.pkg).collect()),
+    }
 }
 
 /// Walks the watched folders and, with `addr`, reads the PS4's games list.
@@ -464,17 +584,9 @@ pub async fn get_cover(
         );
     }
     let id = id.to_ascii_uppercase();
-    let known = last_found()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&st.data_dir)
-        .cloned();
-    let pkgs = match known {
-        Some(p) => p,
-        None => match walk(&st).await {
-            Ok((_, g)) => g.found.into_iter().map(|f| f.pkg).collect(),
-            Err(r) => return *r,
-        },
+    let pkgs = match known_packages(&st).await {
+        Ok(p) => p,
+        Err(r) => return *r,
     };
     if let Some(p) = cover_package(&pkgs, &id) {
         let png = if crate::sources::path::is_remote(&p.path) {
@@ -629,7 +741,51 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
         Err(r) => return *r,
     };
     let sets = group::extra_sets(&b.titles);
-    let folders = b.settings.folders;
+    remove_copies(req, b.settings.folders, move |path| {
+        removal_refused(path, &sets)
+    })
+    .await
+}
+
+/// `POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies
+/// to this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only
+/// package files in the watched folders on this computer.
+pub async fn post_remove_copies(
+    State(st): State<AppState>,
+    Json(req): Json<RemoveReq>,
+) -> Response {
+    if req.paths.is_empty() {
+        return api_err(StatusCode::BAD_REQUEST, "bad_request", "paths is empty");
+    }
+    if !req.for_good && !trash_available() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_trash",
+            "this computer has no trash the engine can use; delete for good instead",
+        );
+    }
+    let (settings, gathered) = match walk(&st).await {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let listed: HashSet<String> = gathered
+        .found
+        .iter()
+        .filter(|f| f.origin == Origin::Folder && !f.pkg.folder)
+        .map(|f| f.pkg.path.clone())
+        .collect();
+    remove_copies(req, settings.folders, move |path| {
+        (!listed.contains(path)).then(|| "not a copy in the collection (scan again)".into())
+    })
+    .await
+}
+
+/// Removes the copies `refused` has nothing against; each must also be a [`removable_file`].
+async fn remove_copies(
+    req: RemoveReq,
+    folders: Vec<String>,
+    refused: impl Fn(&str) -> Option<String> + Send + 'static,
+) -> Response {
     let for_good = req.for_good;
     let paths = req.paths;
     let done = tokio::task::spawn_blocking(move || {
@@ -641,7 +797,7 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
             if !seen.insert(path.clone()) {
                 continue;
             }
-            if let Some(why) = removal_refused(&path, &sets) {
+            if let Some(why) = refused(&path) {
                 failed.push(json!({ "path": path, "why": why }));
                 continue;
             }
@@ -759,15 +915,44 @@ pub fn to_csv(titles: &[Title]) -> String {
     out
 }
 
-/// `GET /api/collection/export?format=csv|json[&addr=<PS4>]` → the list as a file to save
-/// (`ps4-games.csv` or `ps4-games.json`).
+/// One Markdown table cell.
+fn md_cell(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('|', "\\|")
+        .replace(['\n', '\r'], " ")
+}
+
+/// The list as a Markdown table: one row per title.
+pub fn to_md(titles: &[Title]) -> String {
+    let mut out = String::from(
+        "| Title | Title ID | On the PS4 | Newest here | Copies | Add-ons | Size (GB) |\n\
+         |---|---|---|---|---:|---:|---:|\n",
+    );
+    for t in titles {
+        let on_ps4 = t.installed.as_ref().map_or("", |i| i.version.as_str());
+        out.push_str(&format!(
+            "| {} | {} | {} | {} | {} | {} | {:.1} |\n",
+            md_cell(&t.name),
+            md_cell(&t.title_id),
+            md_cell(on_ps4),
+            md_cell(&t.newest_version),
+            t.copies.len(),
+            t.add_ons.len(),
+            t.size as f64 / 1e9,
+        ));
+    }
+    out
+}
+
+/// `GET /api/collection/export?format=csv|md|json[&addr=<PS4>]` → the list as a file to save
+/// (`ps4-games.csv`, `.md` or `.json`).
 pub async fn get_export(State(st): State<AppState>, Query(q): Query<ExportQuery>) -> Response {
     let format = q.format.as_deref().unwrap_or("csv").to_ascii_lowercase();
-    if format != "csv" && format != "json" {
+    if !["csv", "md", "json"].contains(&format.as_str()) {
         return api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
-            "format is csv or json",
+            "format is csv, md or json",
         );
     }
     let b = match build(&st, q.addr).await {
@@ -776,6 +961,8 @@ pub async fn get_export(State(st): State<AppState>, Query(q): Query<ExportQuery>
     };
     let (body, ctype) = if format == "csv" {
         (to_csv(&b.titles), "text/csv; charset=utf-8")
+    } else if format == "md" {
+        (to_md(&b.titles), "text/markdown; charset=utf-8")
     } else {
         let v = json!({ "ps4": b.ps4, "titles": b.titles });
         (
@@ -868,6 +1055,12 @@ mod tests {
     }
 
     #[test]
+    fn markdown_cells_stay_cells() {
+        assert_eq!(md_cell("a|b\nc"), "a\\|b c");
+        assert!(to_md(&[]).starts_with("| Title |"));
+    }
+
+    #[test]
     fn settings_keep_and_default() {
         let dir = library::fixture::temp_dir("collection-settings");
         assert_eq!(load_settings(Some(&dir)), Settings::default());
@@ -908,6 +1101,43 @@ mod tests {
         assert!(g.found.iter().all(|f| f.place_rank == 0));
         assert_eq!(g.unreadable.len(), 1);
         assert_eq!(g.missing, [dir.join("gone").display().to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn game_folders_are_found_and_read() {
+        use library::fixture;
+        let dir = fixture::temp_dir("collection-folders");
+        let make = |name: &str, category: &str| {
+            let sys = dir.join(name).join("sce_sys");
+            std::fs::create_dir_all(&sys).unwrap();
+            let sfo = fixture::sfo_with(
+                &[
+                    ("TITLE", "Folder Game"),
+                    ("TITLE_ID", "CUSA00042"),
+                    ("APP_VER", "01.02"),
+                    ("CATEGORY", category),
+                ],
+                &[("SYSTEM_VER", 0x0505_0000)],
+            );
+            std::fs::write(sys.join("param.sfo"), sfo).unwrap();
+        };
+        make("dumps/CUSA00042-app", "gd");
+        make("dumps/dlc", "ac");
+        std::fs::write(dir.join("dumps/CUSA00042-app/eboot.bin"), [0u8; 1000]).unwrap();
+        let g = gather(&[dir.display().to_string()], &LibraryCache::default());
+        assert_eq!(g.found.len(), 1, "the add-on's folder is left out");
+        let p = &g.found[0].pkg;
+        assert!(p.folder && p.kind == "game");
+        assert_eq!(
+            (
+                p.title_id.as_str(),
+                p.version.as_str(),
+                p.system_ver.as_str()
+            ),
+            ("CUSA00042", "01.02", "5.05")
+        );
+        assert!(p.size >= 1000, "{}", p.size);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

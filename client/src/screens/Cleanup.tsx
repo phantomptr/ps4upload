@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
-import { FileX, FolderX, Loader2, PackageX, Search, Sparkles, Square, SquareCheck, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { FileX, FolderX, Loader2, PackageX, Search, Sparkles, Square, SquareCheck, Trash2, Wand2 } from "lucide-react";
 import {
   cancelCleanupScan,
   cleanupScanStatus,
@@ -15,6 +15,8 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
 import { Dialog } from "../components/Dialog";
+import { GameUpdates } from "../components/GameUpdates";
+import { SpacePlanner } from "../components/SpacePlanner";
 import { NotPlayedCard } from "../components/NotPlayedCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
@@ -78,6 +80,25 @@ function Leftovers({ addr }: { addr: string }) {
   const [ask, setAsk] = useState(false);
   const [removal, setRemoval] = useState<Removal | null>(null);
 
+  // Looked for with the leftovers: the updates of installed games.
+  const [looks, setLooks] = useState(0);
+  const [updates, setUpdates] = useState(0);
+  // Make room (?plan=1, with the size a refused install needs in `need`).
+  const [params, setParams] = useSearchParams();
+  const planning = params.get("plan") === "1";
+  const need = Number(params.get("need") ?? "") || 0;
+  const plan = (on: boolean) =>
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("need");
+        if (on) q.set("plan", "1");
+        else q.delete("plan");
+        return q;
+      },
+      { replace: true },
+    );
+
   const running = scan?.state === "running";
   const removing = !!removal && !removal.finished;
 
@@ -110,6 +131,8 @@ function Leftovers({ addr }: { addr: string }) {
     setItems([]);
     setPicked(new Set());
     setRemoval(null);
+    setUpdates(0);
+    setLooks((n) => n + 1);
     logAction("cleanup: scan");
     try {
       const s = await startCleanupScan(addr);
@@ -132,6 +155,16 @@ function Leftovers({ addr }: { addr: string }) {
       setError({ error: e, connection: needsConnection(e) });
     }
   };
+
+  // A plan needs the list: opened without one, it is read.
+  const lookRef = useRef(look);
+  useEffect(() => {
+    lookRef.current = look;
+  });
+  const scanned = scan !== null;
+  useEffect(() => {
+    if (planning && !scanned) void lookRef.current();
+  }, [planning, scanned]);
 
   const groups = useMemo(() => groupLeftovers(items), [items]);
   const total = pickedTotal(items, picked);
@@ -217,14 +250,32 @@ function Leftovers({ addr }: { addr: string }) {
               {tr("du_stop")}
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => void look()} disabled={starting || removing}>
-              {starting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}
-              {tr(scan ? "cleanup_look_again" : "cleanup_look")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!planning && (
+                <Button onClick={() => plan(true)} disabled={removing}>
+                  <Wand2 className="h-4 w-4" aria-hidden />
+                  {tr("cleanup_plan_open")}
+                </Button>
+              )}
+              <Button variant="primary" onClick={() => void look()} disabled={starting || removing}>
+                {starting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}
+                {tr(scan ? "cleanup_look_again" : "cleanup_look")}
+              </Button>
+            </div>
           )
         }
       />
-      <NotPlayedCard addr={addr} />
+      {planning ? (
+        <SpacePlanner
+          addr={addr}
+          leftovers={scan && !running ? items : null}
+          neededBytes={need}
+          onClose={() => plan(false)}
+          onRan={() => void look()}
+        />
+      ) : (
+        <NotPlayedCard addr={addr} />
+      )}
       <Card>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="danger" disabled={!total.count || running || removing} onClick={() => setAsk(true)}>
@@ -300,8 +351,10 @@ function Leftovers({ addr }: { addr: string }) {
         </Card>
       )}
 
-      {done && groups.length === 0 && <EmptyState icon={Sparkles} title={tr("cleanup_nothing")} />}
+      {done && groups.length === 0 && updates === 0 && <EmptyState icon={Sparkles} title={tr("cleanup_nothing")} />}
       {!scan && !error && <EmptyState icon={Search} title={tr("cleanup_before", { button: tr("cleanup_look") })} />}
+
+      <GameUpdates addr={addr} look={looks} onFound={setUpdates} />
 
       {groups.map((g) => {
         const keys = KIND_KEYS[g.kind];

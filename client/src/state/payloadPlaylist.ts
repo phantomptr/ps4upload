@@ -5,17 +5,33 @@
 // its Stop.
 import { create } from "zustand";
 
+import type { PlaylistStep } from "../lib/playlists";
 import { setStopper, useActivity } from "./activity";
 
 export interface PlaylistRun {
+  /** Which playlist (lib/playlists). */
+  id: string;
   /** The payloads, in the order sent. */
   paths: string[];
   /** The one being sent now (or waited after), from 0. */
   at: number;
+  /** While it waits before the next one: until when (ms since the epoch). */
+  until?: number;
 }
 
-/** The running playlist per PS4 address. */
-export const usePlaylistRuns = create<{ runs: Record<string, PlaylistRun> }>(() => ({ runs: {} }));
+/** How a PS4's last playlist ended, until the next one or until it is put away. */
+export interface PlaylistEnd {
+  id: string;
+  outcome: "done" | "failed" | "stopped";
+  sent: number;
+  failures: { step: number; error: string }[];
+}
+
+/** The running playlist per PS4 address, and how the last one ended. */
+export const usePlaylistRuns = create<{ runs: Record<string, PlaylistRun>; ended: Record<string, PlaylistEnd> }>(() => ({
+  runs: {},
+  ended: {},
+}));
 
 /** What Stop does for each running playlist. */
 const stops = new Map<string, () => void>();
@@ -27,10 +43,13 @@ export function stopPlaylist(addr: string): void {
 
 export interface PlaylistOptions {
   addr: string;
-  paths: string[];
-  gapMs: number;
-  /** Sends one payload; false when it failed (the playlist ends there). */
-  send: (path: string) => Promise<boolean>;
+  /** Which playlist (lib/playlists). */
+  id: string;
+  steps: readonly PlaylistStep[];
+  /** Go on past a payload that could not be sent. */
+  continueOnFailure?: boolean;
+  /** Sends one payload; the reason when it could not be. */
+  send: (step: PlaylistStep) => Promise<string | null>;
   /** The Activity entry's name. */
   label: string;
   /** Tests: the wait between two payloads. Resolves early when `cancel` is called. */
@@ -48,8 +67,8 @@ const sleep: NonNullable<PlaylistOptions["wait"]> = (ms, onCancel) =>
 
 /** Runs a playlist to its end, a failed send or Stop. How it ended, and how many were sent.
  *  One playlist per PS4: a second start while one runs does nothing (null). */
-export async function runPlaylist(o: PlaylistOptions): Promise<{ outcome: "done" | "failed" | "stopped"; sent: number } | null> {
-  if (stops.has(o.addr) || o.paths.length === 0) return null;
+export async function runPlaylist(o: PlaylistOptions): Promise<PlaylistEnd | null> {
+  if (stops.has(o.addr) || o.steps.length === 0) return null;
   let stopped = false;
   let cancelWait: (() => void) | null = null;
   stops.set(o.addr, () => {
@@ -57,41 +76,62 @@ export async function runPlaylist(o: PlaylistOptions): Promise<{ outcome: "done"
     cancelWait?.();
   });
   const { start, finish } = useActivity.getState();
-  const id = start("payload", o.label, { addr: o.addr });
-  setStopper(id, () => stopPlaylist(o.addr));
-  const setAt = (at: number) => usePlaylistRuns.setState((s) => ({ runs: { ...s.runs, [o.addr]: { paths: o.paths, at } } }));
+  const activity = start("payload", o.label, { addr: o.addr });
+  setStopper(activity, () => stopPlaylist(o.addr));
+  const paths = o.steps.map((s) => s.path);
+  const setAt = (at: number, until?: number) =>
+    usePlaylistRuns.setState((s) => ({ runs: { ...s.runs, [o.addr]: { id: o.id, paths, at, ...(until ? { until } : {}) } } }));
+  const failures: PlaylistEnd["failures"] = [];
   let sent = 0;
-  let outcome: "done" | "failed" | "stopped" = "done";
+  let cut = false;
   try {
-    for (let i = 0; i < o.paths.length; i++) {
-      if (stopped) break;
+    for (let i = 0; i < o.steps.length && !stopped; i++) {
+      const step = o.steps[i];
       setAt(i);
-      let ok = false;
+      let error: string | null;
       try {
-        ok = await o.send(o.paths[i]);
-      } catch {
-        ok = false;
+        error = await o.send(step);
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
       }
-      if (!ok) {
-        outcome = "failed";
-        break;
+      if (error === null) sent++;
+      else {
+        failures.push({ step: i, error });
+        if (!o.continueOnFailure) {
+          cut = true;
+          break;
+        }
       }
-      sent++;
-      if (stopped) break;
-      if (i < o.paths.length - 1) {
-        await (o.wait ?? sleep)(o.gapMs, (cancel) => (cancelWait = cancel));
+      if (!stopped && step.sleepMs > 0 && i < o.steps.length - 1) {
+        setAt(i, Date.now() + step.sleepMs);
+        await (o.wait ?? sleep)(step.sleepMs, (cancel) => (cancelWait = cancel));
         cancelWait = null;
       }
     }
-    if (outcome === "done" && sent < o.paths.length) outcome = "stopped";
   } finally {
     stops.delete(o.addr);
+    const ended: PlaylistEnd = {
+      id: o.id,
+      // Stopped with nothing left to send is done.
+      outcome: cut ? "failed" : sent + failures.length < o.steps.length ? "stopped" : failures.length ? "failed" : "done",
+      sent,
+      failures,
+    };
     usePlaylistRuns.setState((s) => {
       const runs = { ...s.runs };
       delete runs[o.addr];
-      return { runs };
+      return { runs, ended: { ...s.ended, [o.addr]: ended } };
     });
-    finish(id, outcome);
+    finish(activity, ended.outcome, failures.length ? { error: failures[0].error } : undefined);
   }
-  return { outcome, sent };
+  return usePlaylistRuns.getState().ended[o.addr];
+}
+
+/** Puts away how a PS4's last playlist ended. */
+export function dismissPlaylistEnd(addr: string): void {
+  usePlaylistRuns.setState((s) => {
+    const ended = { ...s.ended };
+    delete ended[addr];
+    return { ended };
+  });
 }

@@ -9,6 +9,10 @@
 #                                               fetched and checked by the app's own script), read
 #                                               the package back, copy it to <out-dir> as
 #                                               PS4Upload-Play-<VERSION>-ps4.pkg
+#   scripts/play-app-ci.sh minion <out-dir>     make -C apps/minion ps4 (PS4Upload Minion, the
+#                                               PS4 app that opens Minion; Play's image and
+#                                               toolchain), read the package back, copy it to
+#                                               <out-dir> as PS4Upload-Minion-<VERSION>-ps4.pkg
 #   scripts/play-app-ci.sh ps5 <out-dir>        make -C apps/play release and pkg, check the zip and
 #                                               the package against VERSION, copy both to <out-dir>
 #                                               as PS4Upload-Play-<VERSION>-ps5.zip / -ps5.pkg
@@ -48,6 +52,15 @@ case "${1:-}" in
       check "../$pkg" --content-id UP9000-FAKE99264_00-PS4UPLOADPLAY000)
     cp -v "$pkg" "$out/"
     ;;
+  minion)
+    [ -n "${2:-}" ] || { echo "usage: $0 minion <out-dir>" >&2; exit 2; }
+    out="$(mkdir -p "$2" && cd "$2" && pwd)"
+    make -C apps/minion ps4
+    pkg="apps/minion/dist/PS4Upload-Minion-${version}-ps4.pkg"
+    (cd engine && cargo run -q --locked -p ps4upload-fpkg --bin ps4-app-pkg -- \
+      check "../$pkg" --content-id UP9000-FAKE99266_00-PS4UPLOADMINION0)
+    cp -v "$pkg" "$out/"
+    ;;
   ps5)
     [ -n "${2:-}" ] || { echo "usage: $0 ps5 <out-dir>" >&2; exit 2; }
     out="$(mkdir -p "$2" && cd "$2" && pwd)"
@@ -59,7 +72,7 @@ case "${1:-}" in
     cp -v "apps/play/dist/PS4Upload-Play-${version}-ps5.zip" "$pkg" "$out/"
     ;;
   *)
-    echo "usage: $0 images <file> | save <before> <tar> | ps4 <out-dir> | ps5 <out-dir>" >&2
+    echo "usage: $0 images <file> | save <before> <tar> | ps4 <out-dir> | minion <out-dir> | ps5 <out-dir>" >&2
     exit 2
     ;;
 esac

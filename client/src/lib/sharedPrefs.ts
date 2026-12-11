@@ -60,8 +60,10 @@ export const SHARED: readonly SharedSetting[] = [
   { id: "saves.folder", key: "ps4upload.saves.backupFolder", here: true },
   // Payloads (files on the engine's computer).
   { id: "payloads.playlist", key: "ps4upload.payloads.playlist.v1", here: true },
+  { id: "payloads.playlists", key: "ps4upload.payloads.playlists.v2", here: true },
   { id: "payloads", key: "ps4upload.payloads.v1", here: true },
-  // Rest mode.
+  // Each PS4's own settings, and what one without any has (rest mode).
+  { id: "consoles.settings", key: "ps4upload.console_settings.v1" },
   { id: "power.rest_after_jobs", key: APP_SETTINGS, field: "restAfterJobs", type: "bool" },
   { id: "power.keep_ps4_awake", key: APP_SETTINGS, field: "keepPs4Awake", type: "choice", off: "off" },
   // Make package.

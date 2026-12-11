@@ -86,8 +86,13 @@ async fn node_info_names_the_platform() {
 async fn an_unknown_method_is_refused_as_unsupported() {
     let h = helper(Trust::Launcher);
     let c = h.client();
+    // The shell is served now: a body without a command is a bad request, not an unknown method.
+    let r = text(&c, gen::METHOD_SHELL_EXEC, json!({}))
+        .await
+        .expect("shell.exec answers");
+    assert_eq!(r["err"], "bad_request", "{r}");
     for m in [
-        gen::METHOD_SHELL_EXEC,
+        gen::METHOD_SHOTS_LIST,
         gen::METHOD_HW_FPS,
         gen::METHOD_SAVES_LIST,
         4000u16,

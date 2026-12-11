@@ -26,11 +26,13 @@ import { isMobile } from "../../lib/platform";
 import { settingsMatches } from "../../lib/settingsSearch";
 import { isTauriEnv } from "../../lib/tauriEnv";
 import { useConsolesStore, type SavedConsole } from "../../state/consoles";
+import { useConsoleRuntime } from "../../state/consoleStatus";
 import { useTr } from "../../state/lang";
 import { useSelectedAddr } from "../../state/selectedConsole";
 import { trayPossible } from "../../state/tray";
+import { PlayAppInstall } from "../Play/PlayAppInstall";
 import { LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
-import { NoPs4, OnOtherScreens, Ps4Picker, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
+import { Connecting, NoPs4, OnOtherScreens, Ps4Picker, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
 import { SecureConnection } from "./SecureConnection";
 import { GroupHeading, Section } from "./SettingsLayout";
 import { settingsConsole, settingsPlace, type SettingsTab } from "./settingsTabs";
@@ -330,6 +332,7 @@ function ps4Groups(ps4: SavedConsole): Group[] {
       titleKey: "settings_group_general",
       entries: [
         { id: "minion", titleKey: "minion_title", words: ["minion", "phone", "browser"], full: true, node: <MinionSettings addr={ps4.addr} /> },
+        { id: "play-app", titleKey: "pa_title", words: ["play", "app", "install", "tv"], full: true, node: <PlayAppSection addr={ps4.addr} /> },
       ],
     },
     {
@@ -338,11 +341,18 @@ function ps4Groups(ps4: SavedConsole): Group[] {
       titleKey: "settings_group_console",
       entries: [
         {
+          id: "connect",
+          titleKey: "settings_card_console_connect",
+          words: ["bring up", "automatic", "helper", "loader", "playlist", "reconnect", "update"],
+          full: true,
+          node: <Connecting addr={ps4.addr} />,
+        },
+        {
           id: "rest",
           titleKey: "settings_card_console_rest",
           words: ["rest", "sleep", "power", "awake", "standby"],
           full: true,
-          node: <RestMode />,
+          node: <RestMode addr={ps4.addr} />,
         },
         {
           id: "ps4-tailscale",
@@ -358,7 +368,7 @@ function ps4Groups(ps4: SavedConsole): Group[] {
       tab: "ps4",
       titleKey: "settings_group_uploads",
       entries: [
-        { id: "wake", titleKey: "settings_card_upload_behavior", words: ["wake", "upload", "rest"], full: true, node: <WakeToggle /> },
+        { id: "wake", titleKey: "settings_card_upload_behavior", words: ["wake", "upload", "rest"], full: true, node: <WakeToggle addr={ps4.addr} /> },
       ],
     },
     {
@@ -383,6 +393,13 @@ function ps4Groups(ps4: SavedConsole): Group[] {
       ],
     },
   ];
+}
+
+/** PS4Upload Play on it: install, update, open, remove. */
+function PlayAppSection({ addr }: { addr: string }) {
+  const tr = useTr();
+  const { light } = useConsoleRuntime(addr);
+  return light === "up" ? <PlayAppInstall host={addr} bare /> : <p className="text-xs text-[var(--color-muted)]">{tr("err_helper_not_running")}</p>;
 }
 
 /** The phone app's engine is inside it. */

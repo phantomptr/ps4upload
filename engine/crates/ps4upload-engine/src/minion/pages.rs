@@ -1159,7 +1159,7 @@ async fn library(
         return pg.result(
             Nav::Install,
             "bad",
-            &pg.tf("minion_error", &[("error", "not a Library folder")]),
+            &pg.tf("minion_error", &[("error", "not a game folder")]),
             "/install",
         );
     }
@@ -1745,6 +1745,8 @@ async fn collection(
         ));
     }
     let mut titles = arr(&v["titles"]);
+    // Games only: there is nothing to install for an app.
+    titles.retain(|t| t["kind"] != "app");
     if titles.is_empty() {
         b.push_str(&format!(
             "<p class=\"muted\">{}</p>",

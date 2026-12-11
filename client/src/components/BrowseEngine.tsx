@@ -55,7 +55,7 @@ export function BrowseEngine({
 
 type Listing = { state: "loading" } | { state: "ok"; path: string; parent: string | null; entries: LocalEntry[] } | { state: "failed"; text: string };
 
-function BrowseDialog({ kind, types, onClose, onPick }: { kind: BrowseKind; types?: readonly string[]; onClose: () => void; onPick: (path: string) => void }) {
+export function BrowseDialog({ kind, types, onClose, onPick }: { kind: BrowseKind; types?: readonly string[]; onClose: () => void; onPick: (path: string) => void }) {
   const tr = useTr();
   const [roots, setRoots] = useState<LocalRoot[]>([]);
   const [path, setPath] = useState(() => safeGetItem(LAST_KEY) ?? "");

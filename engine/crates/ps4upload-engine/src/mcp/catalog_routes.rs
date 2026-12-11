@@ -61,6 +61,36 @@ pub(crate) fn reaches_minion_settings(path: &str) -> bool {
     reaches(path, crate::minion::ROUTE)
 }
 
+/// A document the PS4 keeps for its devices that holds keys or passwords: every saved PS4
+/// (`consoles`, `state`), a device's settings backup, the Mesh Drives with their password hashes.
+fn is_key_document(name: &str) -> bool {
+    let plain = plain_path(name);
+    let name = plain.trim_start_matches('/');
+    name.starts_with("backup-") || matches!(name, "state" | "consoles" | "drives")
+}
+
+/// This call reads or writes a document that holds keys ([`is_key_document`]) through
+/// `/api/mesh/doc`. The other documents stay readable.
+pub(crate) fn reaches_a_key_document(
+    path: &str,
+    query: &[(&str, String)],
+    body: Option<&Value>,
+) -> bool {
+    let path_part = path.split('?').next().unwrap_or(path);
+    if plain_path(path_part) != "/api/mesh/doc" {
+        return false;
+    }
+    // Fields put in the path itself: refused rather than taken apart.
+    path.contains('?')
+        || query
+            .iter()
+            .any(|(k, v)| *k == "name" && is_key_document(v))
+        || body
+            .and_then(|b| b.get("name"))
+            .and_then(Value::as_str)
+            .is_some_and(is_key_document)
+}
+
 /// `path` names a route only this computer may call ([`crate::net::STRICT_LOCAL`]), however it is
 /// written.
 pub(crate) fn reaches_strict_local(path: &str) -> bool {
@@ -129,6 +159,10 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/bugreport"),
     ("GET", "/api/cheats/repos"),
     ("GET", "/api/cheats/repos/search"),
+    ("GET", "/api/collection/check"),
+    ("POST", "/api/collection/check"),
+    ("POST", "/api/collection/check/cancel"),
+    ("POST", "/api/collection/copies/remove"),
     ("GET", "/api/collection/export"),
     ("GET", "/api/collection/extras"),
     ("POST", "/api/collection/extras/remove"),
@@ -140,12 +174,30 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/consoles/discover"),
     ("GET", "/api/consoles/shared"),
     ("PUT", "/api/consoles/shared"),
+    ("GET", "/api/drive"),
+    ("POST", "/api/drive/approve"),
+    ("POST", "/api/drive/check"),
+    ("POST", "/api/drive/confirm"),
+    ("GET", "/api/drive/conflicts"),
+    ("POST", "/api/drive/create"),
+    ("POST", "/api/drive/delete"),
+    ("POST", "/api/drive/join"),
+    ("POST", "/api/drive/leave"),
+    ("POST", "/api/drive/link"),
+    ("GET", "/api/drive/local"),
+    ("POST", "/api/drive/password"),
+    ("POST", "/api/drive/pause"),
+    ("POST", "/api/drive/resolve"),
+    ("POST", "/api/drive/sync"),
+    ("POST", "/api/drive/unlink"),
     ("GET", "/api/event-journal"),
     ("GET", "/api/events"),
     ("POST", "/api/fpkg/build"),
     ("GET", "/api/fpkg/builds"),
     ("GET", "/api/fpkg/builds/{id}"),
     ("POST", "/api/fpkg/builds/{id}/cancel"),
+    ("GET", "/api/fpkg/file"),
+    ("POST", "/api/fpkg/files"),
     ("POST", "/api/fpkg/inspect"),
     ("GET", "/api/jobs"),
     ("GET", "/api/join"),
@@ -219,6 +271,10 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/mesh/state"),
     ("POST", "/api/mgmt/call"),
     ("GET", "/api/minion/activity"),
+    ("POST", "/api/minion/app/install"),
+    ("GET", "/api/minion/app/installed"),
+    ("POST", "/api/minion/app/open"),
+    ("POST", "/api/minion/app/remove"),
     ("GET", "/api/net/doctor"),
     ("POST", "/api/net/speed-test"),
     ("GET", "/api/net/speed-test/{id}"),
@@ -253,6 +309,10 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/apps/running"),
     ("POST", "/api/ps4/apps/stop"),
     ("POST", "/api/ps4/backup"),
+    ("POST", "/api/ps4/backup/delete"),
+    ("GET", "/api/ps4/backup/list"),
+    ("POST", "/api/ps4/backup/restore"),
+    ("POST", "/api/ps4/backup/snapshot"),
     ("GET", "/api/ps4/backup/{id}"),
     ("POST", "/api/ps4/backup/{id}/cancel"),
     ("GET", "/api/ps4/captures"),
@@ -321,6 +381,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/log-level"),
     ("POST", "/api/ps4/log-level"),
     ("GET", "/api/ps4/logs"),
+    ("GET", "/api/ps4/net/interfaces"),
     ("GET", "/api/ps4/net/ports"),
     ("GET", "/api/ps4/nexhen"),
     ("POST", "/api/ps4/nexhen/autoload"),
@@ -331,11 +392,14 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/np/restore"),
     ("POST", "/api/ps4/np/signin"),
     ("GET", "/api/ps4/np/state"),
+    ("GET", "/api/ps4/packages"),
     ("POST", "/api/ps4/pad/press"),
     ("POST", "/api/ps4/pad/release"),
     ("POST", "/api/ps4/pair"),
     ("POST", "/api/ps4/payloads/send"),
+    ("POST", "/api/ps4/peripheral"),
     ("POST", "/api/ps4/power"),
+    ("GET", "/api/ps4/power/telemetry"),
     ("POST", "/api/ps4/power/tick"),
     ("POST", "/api/ps4/power/wake-login"),
     ("POST", "/api/ps4/power/wake-login/passcode"),
@@ -401,6 +465,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/search"),
     ("GET", "/api/ps4/search/{id}"),
     ("POST", "/api/ps4/search/{id}/cancel"),
+    ("POST", "/api/ps4/shell/run"),
     ("POST", "/api/ps4/shutdown"),
     ("GET", "/api/ps4/status"),
     ("GET", "/api/ps4/syslog"),
@@ -408,6 +473,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/tailnet"),
     ("GET", "/api/ps4/temps"),
     ("GET", "/api/ps4/time"),
+    ("POST", "/api/ps4/time/sync"),
     ("POST", "/api/ps4/toast"),
     ("GET", "/api/ps4/unfinished"),
     ("POST", "/api/ps4/unfinished/discard"),
@@ -626,6 +692,43 @@ mod tests {
             || path == super::super::access::ROUTE
             || path == crate::experimental::ROUTE
             || path == crate::minion::ROUTE
+    }
+
+    #[test]
+    fn a_document_that_holds_keys_never_reaches_an_agent() {
+        let q = |name: &str| {
+            vec![
+                ("addr", "192.0.2.1".to_string()),
+                ("name", name.to_string()),
+            ]
+        };
+        for (path, name) in [
+            ("/api/mesh/doc", "drives"),
+            ("/api//mesh/%64oc/", "Drives"),
+            ("/api/mesh/doc", " consoles "),
+            ("/api/mesh/doc", "backup-01"),
+        ] {
+            assert!(
+                reaches_a_key_document(path, &q(name), None),
+                "{path} {name}"
+            );
+        }
+        assert!(reaches_a_key_document(
+            "/api/mesh/doc",
+            &[],
+            Some(&json!({ "addr": "192.0.2.1", "name": "drives" }))
+        ));
+        assert!(reaches_a_key_document("/api/mesh/doc?name=x", &[], None));
+        assert!(!reaches_a_key_document(
+            "/api/mesh/doc",
+            &q("backups"),
+            None
+        ));
+        assert!(!reaches_a_key_document(
+            "/api/mesh/state",
+            &q("drives"),
+            None
+        ));
     }
 
     #[test]

@@ -215,6 +215,20 @@ pub(crate) async fn build_item(
                 item.files.push(f);
             }
         }
+        ItemKind::Controls => {
+            item.name = label("controls");
+            let data = spec
+                .data
+                .as_ref()
+                .filter(|d| d.is_object())
+                .ok_or("there are no controls to share")?;
+            let body = serde_json::to_vec(data).map_err(|e| e.to_string())?;
+            item.files.push(FileEntry {
+                path: "controls.json".into(),
+                size: body.len() as u64,
+                loc: Loc::Inline(Arc::new(body)),
+            });
+        }
         ItemKind::Note => {
             item.name = spec.name.clone().unwrap_or_else(|| "Note".into());
             let t: String = spec

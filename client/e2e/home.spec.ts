@@ -90,6 +90,7 @@ test("no games yet, and no activity yet, are each said so", async ({ page }) => 
   await expect(page.getByText("No games or apps installed yet.")).toBeVisible();
   await expect(page.getByText("Nothing yet. Uploads, installs and sends show up here.")).toBeVisible();
   await expect(page.getByText("Nothing is running right now.")).toBeVisible();
+  await expect(page.getByText("No notifications.")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -109,10 +110,10 @@ test("recent activity filters to the failed jobs", async ({ page }) => {
   await mockEngine(page);
   await openScreen(page, "/home", "Home");
   const main = page.getByRole("main");
-  await expect(main.getByText("good.pkg")).toBeVisible();
+  await expect(main.getByTitle("good.pkg")).toBeVisible();
   await page.getByRole("group", { name: "Show activity" }).getByRole("button", { name: "Failed" }).click();
-  await expect(main.getByText("bad.pkg")).toBeVisible();
-  await expect(main.getByText("good.pkg")).toHaveCount(0);
+  await expect(main.getByTitle("bad.pkg")).toBeVisible();
+  await expect(main.getByTitle("good.pkg")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -123,5 +124,35 @@ test("a PS4 that doesn't answer: Home says so", async ({ page }) => {
   await mockEngine(page, (path) => (path === "/api/ps4/status" ? INTERNAL : undefined));
   await openScreen(page, "/home", "Home");
   await expect(page.getByTestId("home-connection-badge")).toHaveText("No answer from this PS4");
+  expect(errors).toEqual([]);
+});
+
+test("a PS4 in rest mode needs a wake, not setting up", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/status"
+      ? { status: 502, body: { error: "The PS4 is in rest mode.", reason: "helper_not_running", power: "standby" } }
+      : undefined,
+  );
+  await openScreen(page, "/home", "Home");
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("In rest mode");
+  await expect(page.getByTestId("home-console").getByRole("button", { name: "Send helper" })).toHaveCount(0);
+});
+
+test("Home greets the user, and a game, a server and the bell are a press away", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page, (path) => {
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/sources") return { body: { sources: [{ id: "nas-1", name: "Home NAS", protocol: "smb", host: "192.0.2.20" }] } };
+    return undefined;
+  });
+  await openScreen(page, "/home", "Home");
+  await expect(page.getByTestId("home-greeting")).toContainText(", Player");
+  await expect(page.getByTestId("recent-games").getByRole("link", { name: /Game One/ })).toHaveAttribute("href", /games\/CUSA07211$/);
+  await expect(page.getByRole("main").getByRole("link", { name: "View all" })).toHaveAttribute("href", /notifications$/);
+  await page.getByTestId("home-servers").getByRole("button", { name: "Browse" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Shared Folders" })).toBeVisible();
+  await expect.poll(() => asked.includes("/api/sources/browse")).toBe(true);
   expect(errors).toEqual([]);
 });

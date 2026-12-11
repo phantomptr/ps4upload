@@ -18,6 +18,7 @@ mod games;
 mod golive;
 mod install;
 mod jobs;
+mod mesh;
 mod messages;
 mod packages;
 mod payloads;
@@ -113,6 +114,7 @@ fn all() -> &'static [ToolDef] {
             payloads::tools(),
             power::tools(),
             sources::tools(),
+            mesh::tools(),
             queue::tools(),
             processes::tools(),
             messages::tools(),
@@ -755,6 +757,7 @@ mod tests {
             "power_control",
             "processes_list",
             "processes_kill",
+            "shell_run",
             "net_ports",
             "notifications_send",
             "notifications_list",
@@ -860,6 +863,7 @@ mod tests {
             "saves_restore",
             "power_control",
             "processes_kill",
+            "shell_run",
             "profile_activate",
             "profile_restore",
             "hw_fan_threshold",

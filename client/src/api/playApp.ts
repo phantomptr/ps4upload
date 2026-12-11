@@ -1,6 +1,10 @@
-/** PS4Upload Play on a PS4: what is installed there and what this version would install
- *  (the engine's play_app_install.rs). */
+/** PS4Upload's own PS4 apps on a PS4 (PS4Upload Play, PS4Upload Minion): what is installed there
+ *  and what this version would install (the engine's play_app_install.rs, one set of routes per
+ *  app: /api/play/app/..., /api/minion/app/...). */
 import { request } from "./engine";
+
+/** Which app: its routes' first part. */
+export type ConsoleAppKind = "play" | "minion";
 
 export interface PlayAppStatus {
   /** The package this version installs: its version and where the PS4 downloads it from. */
@@ -26,11 +30,12 @@ export function readPlayApp(v: unknown): PlayAppStatus | null {
 }
 
 /** Null when the engine has nothing to say about it. */
-export async function playAppStatus(addr: string): Promise<PlayAppStatus | null> {
-  return readPlayApp(await request(`/api/play/app/installed?addr=${encodeURIComponent(addr)}`, { quiet: true }));
+export async function consoleAppStatus(app: ConsoleAppKind, addr: string): Promise<PlayAppStatus | null> {
+  return readPlayApp(await request(`/api/${app}/app/installed?addr=${encodeURIComponent(addr)}`, { quiet: true }));
 }
 
 const post = (path: string, body: object) => request(path, { method: "POST", json: body });
 
-export const playAppRemove = (addr: string, deleteData: boolean) => post("/api/play/app/remove", { addr, delete_data: deleteData });
-export const playAppOpen = (addr: string) => post("/api/play/app/open", { addr });
+export const consoleAppRemove = (app: ConsoleAppKind, addr: string, deleteData: boolean) =>
+  post(`/api/${app}/app/remove`, { addr, delete_data: deleteData });
+export const consoleAppOpen = (app: ConsoleAppKind, addr: string) => post(`/api/${app}/app/open`, { addr });

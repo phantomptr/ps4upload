@@ -266,9 +266,18 @@ pub struct Settings {
     /// MB/s (1 MB = 1,048,576 bytes) for each upload; none or 0: no limit.
     #[serde(default)]
     pub bandwidth_cap_mbps: Option<f64>,
-    /// A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`).
+    /// A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`): for a PS4 with no
+    /// choice of its own (the one value for all of them, before each had one).
     #[serde(default = "yes")]
     pub wake_for_uploads: bool,
+    /// The same for one PS4, by its address without a port ([`Settings::wakes`]).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub wake_by_ps4: std::collections::BTreeMap<String, bool>,
+}
+
+/// How a PS4 is named in [`Settings::wake_by_ps4`].
+pub fn ps4_key(addr: &str) -> String {
+    ps4upload_ava1::client::host_of(addr).to_ascii_lowercase()
 }
 
 fn yes() -> bool {
@@ -280,11 +289,20 @@ impl Default for Settings {
         Settings {
             bandwidth_cap_mbps: None,
             wake_for_uploads: true,
+            wake_by_ps4: Default::default(),
         }
     }
 }
 
 impl Settings {
+    /// Whether the PS4 at `addr` is woken for a waiting upload.
+    pub fn wakes(&self, addr: &str) -> bool {
+        self.wake_by_ps4
+            .get(&ps4_key(addr))
+            .copied()
+            .unwrap_or(self.wake_for_uploads)
+    }
+
     /// Bytes per second, when there is a limit.
     pub fn cap_bps(&self) -> Option<u64> {
         self.bandwidth_cap_mbps

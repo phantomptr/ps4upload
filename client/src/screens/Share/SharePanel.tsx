@@ -24,6 +24,7 @@ import { ProgressBar } from "../../components/ProgressBar";
 import { QrCode } from "../../components/QrCode";
 import { errorText } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
+import { useGameControlsStore } from "../../state/gameControls";
 import { useTr } from "../../state/lang";
 import { GrowingNote, ItemRow, NameField, ShareLabel } from "./ShareParts";
 import {
@@ -144,6 +145,8 @@ export function SharePick({
   const [withMedia, setWithMedia] = useState(start === "media");
   const [cheats, setCheats] = useState<string[]>([]);
   const [withCheats, setWithCheats] = useState(start === "cheats");
+  const controls = useGameControlsStore((s) => (titleId ? (s.byTitle[titleId.toUpperCase()] ?? null) : null));
+  const [withControls, setWithControls] = useState(false);
   const [looking, setLooking] = useState(!!titleId);
   const [note, setNote] = useState("");
   const [from, setFrom] = useState(() => savedShareName());
@@ -190,6 +193,7 @@ export function SharePick({
     saves: pickedSaves,
     media: withMedia ? media.map((m) => m.path) : [],
     cheats: withCheats ? cheats : [],
+    controls: withControls ? controls : null,
     note,
     expiresInS: expires,
     oneUse,
@@ -292,6 +296,16 @@ export function SharePick({
             line={tr("share_cheat_files", { n: cheats.length })}
             checked={withCheats}
             onChange={setWithCheats}
+          />
+        )}
+        {controls && (
+          <ItemRow
+            testId="share-controls"
+            kind="controls"
+            name={tr("share_controls_v2", undefined, "Controls")}
+            line={tr("share_controls_line", undefined, "Button remaps, keyboard and mouse, macros")}
+            checked={withControls}
+            onChange={setWithControls}
           />
         )}
         <GrowingNote

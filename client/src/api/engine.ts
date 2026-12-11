@@ -69,6 +69,8 @@ export class EngineError extends Error {
   titleId?: string;
   /** The engine's `why` beside `not_paired`: what lets this device in (see {@link NotPairedWhy}). */
   why?: string;
+  /** The engine's `power` beside `helper_not_running`: `standby` for a PS4 in rest mode. */
+  power?: string;
   /** Who is playing, when the engine refused to end their game (409 `friends_playing`). */
   friends?: string[];
   constructor(
@@ -130,6 +132,7 @@ function errorParts(body: string): {
   titleId?: string;
   code?: string;
   why?: string;
+  power?: string;
 } {
   const trimmed = body.trim();
   if (!trimmed) return { text: "" };
@@ -143,11 +146,12 @@ function errorParts(body: string): {
         typeof o.title_id === "string" && o.title_id ? o.title_id : undefined;
       const code = typeof o.code === "string" && o.code ? o.code : undefined;
       const why = typeof o.why === "string" && o.why ? o.why : undefined;
+      const power = typeof o.power === "string" ? o.power : undefined;
       for (const k of ["error", "message", "detail"]) {
         if (typeof o[k] === "string" && o[k])
-          return { text: o[k] as string, reason, titleId, code, why };
+          return { text: o[k] as string, reason, titleId, code, why, power };
       }
-      return { text: "", reason, titleId, code, why };
+      return { text: "", reason, titleId, code, why, power };
     }
   } catch {
     // Not JSON: the text itself.
@@ -236,7 +240,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     );
   }
   if (!res.ok) {
-    const { text, reason, titleId, code: bodyCode, why } = errorParts(body);
+    const { text, reason, titleId, code: bodyCode, why, power } = errorParts(body);
     // The body's copy first: a page on another origin cannot always read the header.
     const code = bodyCode || res.headers?.get("x-ps4-code") || undefined;
     const err = new EngineError(
@@ -248,6 +252,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     );
     if (titleId) err.titleId = titleId;
     if (why) err.why = why;
+    if (power) err.power = power;
     if (res.status === 409 && code === "friends_playing") err.friends = friendNames(body);
     throw err;
   }
@@ -364,6 +369,8 @@ export interface ConsoleStatus {
   busy?: HelperBusy;
   /** The engine's text when the helper did not answer. */
   detail?: string;
+  /** The PS4 is in rest mode. */
+  resting?: boolean;
 }
 
 /** The PS4's helper state. A helper that isn't running (502 `helper_not_running`) is an answer,
@@ -379,7 +386,7 @@ export async function getConsoleStatus(
     );
   } catch (e) {
     if (e instanceof EngineError && e.reason === "helper_not_running") {
-      return { helperUp: false, detail: e.message };
+      return { helperUp: false, detail: e.message, ...(e.power === "standby" ? { resting: true } : {}) };
     }
     // It answers, it only hasn't let this device in (an older engine's way of saying it).
     if (e instanceof EngineError && e.reason === "not_paired") {
@@ -1946,6 +1953,26 @@ export function parsePackage(v: unknown): LibraryPackage | null {
   };
 }
 
+/** A package already on the PS4: on a drive plugged into it, or a copy on its own storage. */
+export interface ConsolePackage extends LibraryPackage {
+  /** "/mnt/usb0", "/mnt/ext0" or "/data". */
+  drive: string;
+  /** Why its header could not be read ("" when it was). */
+  unread: string;
+}
+
+/** The packages on the PS4's drives and in its /data, each compared with what is installed. */
+export async function consolePackages(addr: string, opts?: RequestOptions): Promise<ConsolePackage[]> {
+  const json = obj(await request(`/api/ps4/packages?addr=${q(addr)}`, { timeoutMs: 240000, ...opts }));
+  const out: ConsolePackage[] = [];
+  for (const item of Array.isArray(json.packages) ? json.packages : []) {
+    const p = parsePackage(item);
+    const o = obj(item);
+    if (p) out.push({ ...p, drive: str(o, "drive") ?? "", unread: str(o, "unread") ?? "" });
+  }
+  return out;
+}
+
 export interface LibraryScan {
   dir: string;
   packages: LibraryPackage[];
@@ -2483,6 +2510,36 @@ export interface PackageInspection {
   free?: number;
   needed: number;
   room: boolean;
+  /** Its files can be written out as a game folder, at `folderOutput`. */
+  canFolder: boolean;
+  folderOutput: string;
+  folderExists: boolean;
+}
+
+/** A file inside a package (or game folder). */
+export interface PackagedFile {
+  path: string;
+  size: number;
+}
+
+/** What a package holds. */
+export async function listPackagedFiles(
+  source: string,
+  opts?: RequestOptions,
+): Promise<{ files: PackagedFile[]; count: number; bytes: number; truncated: boolean }> {
+  const o = obj(await request("/api/fpkg/files", { method: "POST", json: { source }, timeoutMs: 120000, ...opts }));
+  const files: PackagedFile[] = [];
+  for (const v of Array.isArray(o.files) ? o.files : []) {
+    const f = obj(v);
+    const path = str(f, "path");
+    if (path) files.push({ path, size: num(f.size) });
+  }
+  return { files, count: num(o.count), bytes: num(o.bytes), truncated: o.truncated === true };
+}
+
+/** One file of a package, to save. */
+export function packagedFileUrl(source: string, path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/fpkg/file?source=${q(source)}&path=${q(path)}`;
 }
 
 function packageBody(r: PackageRequest): Record<string, unknown> {
@@ -2533,6 +2590,9 @@ export function parseInspection(v: unknown): PackageInspection {
     free: typeof o.free === "number" ? o.free : undefined,
     needed: num(o.needed),
     room: o.room !== false,
+    canFolder: o.can_folder === true,
+    folderOutput: str(o, "folder_output") ?? "",
+    folderExists: o.folder_exists === true,
   };
 }
 
@@ -2550,6 +2610,8 @@ export type BuildStage = "write" | "hash" | "verify";
 /** A package build as the engine reports it. */
 export interface PackageBuild {
   id: string;
+  /** A package, or a game folder. */
+  make: "pkg" | "folder";
   state: BuildState;
   stage: BuildStage;
   /** 0 to 1 over writing, hashing and reading back. */
@@ -2575,6 +2637,7 @@ export function parseBuild(v: unknown): PackageBuild {
   const st = o.stage;
   return {
     id: str(o, "id") ?? "",
+    make: o.make === "folder" ? "folder" : "pkg",
     state: s === "done" || s === "failed" || s === "cancelled" ? s : "running",
     stage: st === "hash" || st === "verify" ? st : "write",
     progress: Math.min(1, Math.max(0, num(o.progress))),
@@ -2596,13 +2659,14 @@ export function parseBuild(v: unknown): PackageBuild {
  *  room (reason no_space), a file of that name (exists), another build (busy), or a source no
  *  package can be made of (its why_code). */
 export async function startPackageBuild(
-  r: PackageRequest & { keepBoth?: boolean; gentle?: boolean },
+  r: PackageRequest & { keepBoth?: boolean; gentle?: boolean; make?: "pkg" | "folder" },
   opts?: RequestOptions,
 ): Promise<PackageBuild> {
   const json = {
     ...packageBody(r),
     ...(r.keepBoth ? { keep_both: true } : {}),
     ...(r.gentle ? { gentle: true } : {}),
+    ...(r.make === "folder" ? { make: "folder" } : {}),
   };
   return parseBuild(await request("/api/fpkg/build", { method: "POST", json, timeoutMs: 120000, ...opts }));
 }
@@ -2643,7 +2707,7 @@ export interface Source {
   hostKey: string;
   /** WebDAV over HTTPS: a self-signed certificate is accepted. */
   insecureTls: boolean;
-  /** Library's Rename may rename package files here (off unless turned on). */
+  /** Games may rename package files here (off unless turned on). */
   allowRename: boolean;
   hasSecret: boolean;
 }
@@ -3213,8 +3277,9 @@ function parseTransferSettings(v: unknown): TransferSettings {
   };
 }
 
-export async function getTransferSettings(opts?: RequestOptions): Promise<TransferSettings> {
-  return parseTransferSettings(await request("/api/transfers/settings", opts));
+/** `addr`: whether that PS4 is woken (each has its own choice). */
+export async function getTransferSettings(opts?: RequestOptions, addr?: string): Promise<TransferSettings> {
+  return parseTransferSettings(await request(`/api/transfers/settings${addr ? `?addr=${q(addr)}` : ""}`, opts));
 }
 
 /** The speed limit (MB/s, null or 0 for none): uploads that start or resume from now on use it. */
@@ -3231,10 +3296,10 @@ export async function setTransferSettings(
   );
 }
 
-/** Wake a PS4 in rest mode when an upload waits for it, or not. */
-export async function setWakeForUploads(on: boolean, opts?: RequestOptions): Promise<TransferSettings> {
+/** Wake this PS4 when it is in rest mode and an upload waits for it, or not. */
+export async function setWakeForUploads(on: boolean, addr: string, opts?: RequestOptions): Promise<TransferSettings> {
   return parseTransferSettings(
-    await request("/api/transfers/settings", { method: "POST", json: { wake_for_uploads: on }, ...opts }),
+    await request("/api/transfers/settings", { method: "POST", json: { wake_for_uploads: on, addr }, ...opts }),
   );
 }
 
@@ -3874,6 +3939,43 @@ export async function killProcess(addr: string, pid: number, name: string, opts?
   await request("/api/ps4/process/kill", { method: "POST", json: { addr, pid, name }, ...opts });
 }
 
+export interface ShellResult {
+  exitCode: number | null;
+  timedOut: boolean;
+  /** What it printed, at most about 30 KiB (`truncated`: the rest was cut off). */
+  stdout: string;
+  truncated: boolean;
+  /** Where the next command runs. */
+  cwd: string;
+}
+
+/** One command of the helper's built-in shell. Another computer than the engine's: 403
+ *  `local_only`; an older helper: 501 `unsupported`. */
+export async function shellRun(
+  addr: string,
+  cmd: string,
+  sessionId: string,
+  cwd: string,
+  opts?: RequestOptions,
+): Promise<ShellResult> {
+  const o = obj(
+    await request("/api/ps4/shell/run", {
+      method: "POST",
+      json: { addr, cmd, session_id: sessionId, cwd, timeout_s: 60 },
+      // The engine answers first (a search in the helper stops after 30 s).
+      timeoutMs: 70_000,
+      ...opts,
+    }),
+  );
+  return {
+    exitCode: typeof o.exit_code === "number" ? o.exit_code : null,
+    timedOut: o.timed_out === true,
+    stdout: str(o, "stdout") ?? "",
+    truncated: o.truncated === true,
+    cwd: str(o, "cwd") ?? cwd,
+  };
+}
+
 export interface PortInUse {
   port: number;
   proto: "tcp" | "udp";
@@ -4399,6 +4501,71 @@ export async function extractZip(
   const job = str(json, "job");
   if (!job) throw new EngineError("bad_response", "the engine did not answer a job");
   return job;
+}
+
+// ---------------------------------------------------------------- Console snapshots
+
+/** A copy of files kept on the PS4 itself (Files › Snapshots). */
+export interface Snapshot {
+  tag: string;
+  /** When it was made, in seconds. */
+  timestamp: number;
+  files: number;
+  bytes: number;
+}
+
+export interface SnapshotResult {
+  files: number;
+  bytes: number;
+  /** Files that could not be copied, or put back. */
+  missed: number;
+}
+
+/** A snapshot can be many GB: the request answers when the PS4 is done. */
+const SNAPSHOT_TIMEOUT_MS = 12 * 3600_000;
+
+const snapshotResult = (v: unknown): SnapshotResult => {
+  const o = obj(v);
+  return { files: num(o.files), bytes: num(o.bytes), missed: num(o.skipped) + num(o.failed) };
+};
+
+/** The newest first. */
+export async function listSnapshots(addr: string, opts?: RequestOptions): Promise<Snapshot[]> {
+  const json = obj(await request(`/api/ps4/backup/list?addr=${q(addr)}`, { timeoutMs: 60000, ...opts }));
+  const list = Array.isArray(json.snapshots) ? json.snapshots : [];
+  return list
+    .map((v) => {
+      const o = obj(v);
+      return { tag: str(o, "tag") ?? "", timestamp: num(o.timestamp), files: num(o.files), bytes: num(o.bytes) };
+    })
+    .filter((s) => s.tag !== "" && s.timestamp > 0)
+    .sort((a, b) => b.timestamp - a.timestamp);
+}
+
+export async function makeSnapshot(addr: string, tag: string, path: string, opts?: RequestOptions): Promise<SnapshotResult> {
+  return snapshotResult(
+    await request("/api/ps4/backup/snapshot", { method: "POST", json: { addr, tag, path }, timeoutMs: SNAPSHOT_TIMEOUT_MS, ...opts }),
+  );
+}
+
+export async function restoreSnapshot(addr: string, s: Pick<Snapshot, "tag" | "timestamp">, opts?: RequestOptions): Promise<SnapshotResult> {
+  return snapshotResult(
+    await request("/api/ps4/backup/restore", {
+      method: "POST",
+      json: { addr, tag: s.tag, timestamp: s.timestamp },
+      timeoutMs: SNAPSHOT_TIMEOUT_MS,
+      ...opts,
+    }),
+  );
+}
+
+export async function deleteSnapshot(addr: string, s: Pick<Snapshot, "tag" | "timestamp">, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/backup/delete", {
+    method: "POST",
+    json: { addr, tag: s.tag, timestamp: s.timestamp },
+    timeoutMs: 120000,
+    ...opts,
+  });
 }
 
 // ---------------------------------------------------------------- Users and offline activation

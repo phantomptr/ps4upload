@@ -555,6 +555,7 @@ pub async fn build(
         // PS4Upload Play: paired apps, sockets, grants (counts only), and the package it installs.
         "play_app": crate::play_app::diag(),
         "play_app_package": crate::play_app_install::summary(),
+        "minion_app_package": crate::play_app_install::summary_of(&crate::play_app_install::MINION),
         "pad_link": crate::pad_link::diag_summary(),
     });
     let report_text = red.text(&serde_json::to_string_pretty(&report).unwrap_or_default());

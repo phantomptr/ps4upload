@@ -5,6 +5,7 @@ import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { busyOn, stopHelperFlow } from "../lib/stopHelper";
 import { useActivity } from "../state/activity";
+import { helperStoppedByHand } from "../state/bringUp";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { useConfirm } from "./ConfirmDialog";
@@ -39,6 +40,8 @@ export function StopHelperButton({ addr, onStopped }: { addr: string; onStopped:
       else if (out.kind === "failed") setMessage(tr("helper_stop_failed", { error: errorText(tr, out.error) }));
       else if (out.kind === "stopped") {
         logAction("stop helper");
+        // Not sent again by itself.
+        helperStoppedByHand(addr);
         onStopped();
       }
     } finally {

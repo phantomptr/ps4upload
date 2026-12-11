@@ -104,21 +104,6 @@
         ],
         "type": "object"
       },
-      "AddrQuery": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "AgentAccessChange": {
         "additionalProperties": false,
         "properties": {
@@ -405,6 +390,10 @@
               "keep_both": {
                 "description": "When a file of the package's name is in the output folder, name it ` (2)` (and so on)\ninstead of refusing with 409 `exists`.",
                 "type": "boolean"
+              },
+              "make": {
+                "$ref": "#/components/schemas/Make",
+                "description": "`pkg` (the default), or `folder`: the files of a package written out as a game folder."
               }
             },
             "type": "object"
@@ -444,6 +433,18 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CancelReq": {
+        "properties": {
+          "path": {
+            "description": "One copy's check; every queued and running check when absent.",
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -524,6 +525,70 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "CheckStatus": {
+        "properties": {
+          "bytes_done": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "damage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Damage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "method": {
+            "description": "`package` (against its own digests) or `bytes` (read from start to end); \"\" until known.",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array"
+          },
+          "started_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "description": "`queued`, `running`, `ok`, `problems`, `failed` (it could not be checked: `error` says\nwhy) or `cancelled`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "state",
+          "method",
+          "bytes_done",
+          "bytes_total",
+          "problems",
+          "started_ms",
+          "finished_ms"
+        ],
         "type": "object"
       },
       "ChmodBody": {
@@ -911,6 +976,86 @@
         },
         "type": "object"
       },
+      "CreateReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "hub": {
+            "description": "The home folder on the console, or (with `hub_name`) the folder to make it in.",
+            "type": "string"
+          },
+          "hub_name": {
+            "description": "Make a new folder of this name inside `hub`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "description": "A password other devices type to join (none: anyone on the network joins).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "This device's folder: required, the user chooses it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "hub",
+          "path"
+        ],
+        "type": "object"
+      },
+      "Damage": {
+        "description": "What the problems add up to, for a screen to say in plain words.",
+        "properties": {
+          "blocks_bad": {
+            "description": "`data`: blocks that don't match, of how many (0 when the package has no block table).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "blocks_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes_have": {
+            "description": "`truncated`: how long the file is, and how long its header says it should be.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes_need": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The worst of the problems' kinds.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "blocks_bad",
+          "blocks_total",
+          "bytes_have",
+          "bytes_need"
+        ],
+        "type": "object"
+      },
       "DecideBody": {
         "properties": {
           "allow": {
@@ -1246,6 +1391,172 @@
           "doc"
         ],
         "type": "object"
+      },
+      "Drive": {
+        "allOf": [
+          {
+            "properties": {
+              "by": {
+                "description": "The device that made it (key hex).",
+                "type": "string"
+              },
+              "created": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "hub": {
+                "description": "The hub: a folder on this console.",
+                "type": "string"
+              },
+              "hub_rev": {
+                "description": "Bumped by a pass that changed the home folder: the others list it again only then (or\nevery FULL_SCAN), instead of on every pass.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "links": {
+                "description": "Other consoles holding this drive: each is the master of its own circle, and the\ntwo masters keep their home folders the same. Listed on both consoles; links form a tree\n(a console joins a drive's masters at most once), so a change never comes back around.",
+                "items": {
+                  "$ref": "#/components/schemas/Link"
+                },
+                "type": "array"
+              },
+              "lock": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DriveLock"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set when the drive asks a password of a device joining it."
+              },
+              "lock_changed": {
+                "description": "When the password last changed (unix ms): between linked consoles that\ndisagree, the newer one stands and the next link pass copies it over.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "members": {
+                "items": {
+                  "$ref": "#/components/schemas/Member"
+                },
+                "type": "array"
+              },
+              "name": {
+                "type": "string"
+              },
+              "stats": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DriveStats"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The home folder, as the last pass that listed it saw it."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "hub",
+              "created",
+              "by",
+              "members",
+              "hub_rev"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        ]
+      },
+      "DriveLock": {
+        "allOf": [
+          {
+            "properties": {
+              "alg": {
+                "description": "\"argon2id\".",
+                "type": "string"
+              },
+              "hash": {
+                "type": "string"
+              },
+              "m": {
+                "description": "Memory (KiB), passes, lanes.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "p": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "salt": {
+                "type": "string"
+              },
+              "t": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "alg",
+              "salt",
+              "hash",
+              "m",
+              "t",
+              "p"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        ],
+        "description": "A drive's password, kept only as an Argon2id hash (hex) with its salt and cost. Every field\nhas a default: a lock another version wrote (other fields, an older or newer scheme) must\nnever make the whole drive list unreadable; a lock this version cannot check opens to no one."
+      },
+      "DriveStats": {
+        "allOf": [
+          {
+            "properties": {
+              "bytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "conflicts": {
+                "description": "Copies named \"(conflict from ...)\".",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "files": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "updated": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "files",
+              "bytes",
+              "conflicts",
+              "updated"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        ]
       },
       "EjectBody": {
         "properties": {
@@ -1601,6 +1912,18 @@
         },
         "type": "object"
       },
+      "FilesBody": {
+        "properties": {
+          "source": {
+            "description": "A game folder or a PS4 package on this computer: its full path.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Finding": {
         "properties": {
           "fix": {
@@ -1673,6 +1996,63 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "FolderCheck": {
+        "description": "What a folder choice would mean, for the app to show before anything is made.",
+        "properties": {
+          "detail": {
+            "description": "The other drive's name, or the system's words.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "files": {
+            "description": "Files already in it (they join the drive), counted up to COUNT_LIMIT.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "marker": {
+            "description": "It already holds a Mesh Drive marker (a drive's folder before, or this drive's).",
+            "type": "boolean"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "ok": {
+            "description": "It can be used as chosen.",
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "problem": {
+            "description": "Why it cannot be used: bad_name, not_absolute, no_parent, not_folder, exists (a new\nfolder's name is taken), taken (another drive's folder), inside / holds (inside, or holding,\nanother drive's folder), app_data, not_writable, unreadable.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "will_create": {
+            "description": "It does not exist yet and will be made.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "ok",
+          "exists",
+          "will_create",
+          "files",
+          "more",
+          "marker",
+          "problem",
+          "detail"
+        ],
         "type": "object"
       },
       "ForgetArg": {
@@ -2114,9 +2494,42 @@
           "save",
           "media",
           "cheats",
+          "controls",
           "note"
         ],
         "type": "string"
+      },
+      "JoinReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "drive": {
+            "type": "string"
+          },
+          "password": {
+            "description": "The drive's password, when it has one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "drive",
+          "path"
+        ],
+        "type": "object"
       },
       "JournalLine": {
         "description": "One line of the journal.",
@@ -2341,6 +2754,128 @@
         ],
         "type": "object"
       },
+      "Link": {
+        "allOf": [
+          {
+            "properties": {
+              "allow_deletes": {
+                "description": "A person let a held-back mass delete through this link run (consumed by the next pass).",
+                "type": "boolean"
+              },
+              "by_name": {
+                "type": "string"
+              },
+              "circle": {
+                "description": "Devices in that console's circle for this drive.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "console": {
+                "description": "The other console (address).",
+                "type": "string"
+              },
+              "console_name": {
+                "type": "string"
+              },
+              "created": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "error": {
+                "type": "string"
+              },
+              "error_args": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "error_code": {
+                "description": "Which of the engine's sentences `error` is, for the reader's language (none: a raw error).",
+                "type": "string"
+              },
+              "hub": {
+                "description": "The drive's home folder there.",
+                "type": "string"
+              },
+              "last_sync": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "console",
+              "console_name",
+              "hub",
+              "created",
+              "state",
+              "error",
+              "last_sync",
+              "by_name",
+              "circle",
+              "allow_deletes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        ],
+        "description": "One master link, as seen from this console."
+      },
+      "LinkReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host"
+            ]
+          },
+          "console": {
+            "description": "The other console.",
+            "type": "string"
+          },
+          "drive": {
+            "type": "string"
+          },
+          "here_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hub": {
+            "description": "The drive's home there: a folder, or (with `hub_name`) where a new one is made.",
+            "type": "string"
+          },
+          "hub_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "What the two consoles are called (shown on each side's card).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "drive",
+          "console",
+          "hub"
+        ],
+        "type": "object"
+      },
       "ListBody": {
         "properties": {
           "cursor": {
@@ -2443,6 +2978,14 @@
         },
         "type": "object"
       },
+      "Make": {
+        "description": "What a build makes of its source.",
+        "enum": [
+          "pkg",
+          "folder"
+        ],
+        "type": "string"
+      },
       "MeSet": {
         "properties": {
           "name": {
@@ -2480,6 +3023,142 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "Member": {
+        "allOf": [
+          {
+            "properties": {
+              "app": {
+                "type": "string"
+              },
+              "approved": {
+                "description": "False while it waits for a member to let it in.",
+                "type": "boolean"
+              },
+              "bytes": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "device": {
+                "description": "The device whose engine syncs this folder (key hex).",
+                "type": "string"
+              },
+              "device_name": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              },
+              "error_args": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "error_code": {
+                "description": "Which of the engine's sentences `error` is, for the reader's language (none: a raw error).",
+                "type": "string"
+              },
+              "files": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "joined": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "last_sync": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "os": {
+                "type": "string"
+              },
+              "path": {
+                "description": "The folder on that device.",
+                "type": "string"
+              },
+              "paused": {
+                "type": "boolean"
+              },
+              "reported": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "device",
+              "device_name",
+              "path",
+              "approved",
+              "paused",
+              "joined",
+              "kind",
+              "os",
+              "app",
+              "state",
+              "error",
+              "files",
+              "bytes",
+              "last_sync",
+              "reported"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        ]
+      },
+      "MemberReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "approve": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "drive": {
+            "type": "string"
+          },
+          "member": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "drive"
+        ],
         "type": "object"
       },
       "MicBody": {
@@ -2815,6 +3494,10 @@
           "file": {
             "type": "string"
           },
+          "folder": {
+            "description": "A game folder (`sce_sys/param.sfo` in it) rather than a package: what the Workshop makes a\npackage of; it is not installed as it is.",
+            "type": "boolean"
+          },
           "has_icon": {
             "description": "It carries an icon (icon0.png) that can be read.",
             "type": "boolean"
@@ -2822,6 +3505,11 @@
           "kind": {
             "description": "\"game\" | \"update\" | \"addon\" | \"other\"",
             "type": "string"
+          },
+          "modified": {
+            "description": "When the file last changed (Unix seconds; 0 when it is not known).",
+            "minimum": 0,
+            "type": "integer"
           },
           "path": {
             "type": "string"
@@ -2863,7 +3551,9 @@
           "pkg_ver",
           "system_ver",
           "content_type",
-          "has_icon"
+          "has_icon",
+          "folder",
+          "modified"
         ],
         "type": "object"
       },
@@ -2990,6 +3680,41 @@
         ],
         "type": "object"
       },
+      "PasswordReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "current": {
+            "description": "The current one, for a device that is not in the drive.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "drive": {
+            "type": "string"
+          },
+          "password": {
+            "description": "The new password; empty or absent removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "drive"
+        ],
+        "type": "object"
+      },
       "PathBody": {
         "properties": {
           "addr": {
@@ -3006,6 +3731,28 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "PeripheralBody": {
+        "properties": {
+          "action": {
+            "description": "`beep`, `eject_disc`, `bd_power_off` or `bd_power_on`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -3201,6 +3948,22 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "`truncated` (the file ends early), `data` (the game's data), `structure` (the package's\ntables) or `metadata` (its header only).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "error"
+        ],
         "type": "object"
       },
       "Protocol": {
@@ -3600,6 +4363,44 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ResolveReq": {
+        "properties": {
+          "action": {
+            "description": "keep_copy (it replaces the original), keep_original (the copy goes to the trash),\nkeep_both (the copy gets a name of its own).",
+            "type": "string"
+          },
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "copy": {
+            "description": "The conflict copy's path in the drive.",
+            "type": "string"
+          },
+          "drive": {
+            "type": "string"
+          },
+          "name": {
+            "description": "keep_both: the copy's new file name (default: \"<name> (from <device>)\").",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "drive",
+          "copy",
+          "action"
+        ],
         "type": "object"
       },
       "RestartBody": {
@@ -4407,9 +5208,12 @@
               "host"
             ]
           },
+          "data": {
+            "description": "A game's controls, as the app keeps them."
+          },
           "kind": {
             "$ref": "#/components/schemas/ItemKind",
-            "description": "`save`, `media` (screenshots and clips), `cheats` or `note`."
+            "description": "`save`, `media` (screenshots and clips), `cheats`, `controls` or `note`."
           },
           "name": {
             "description": "What the friend sees (the engine names it when left out).",
@@ -4603,6 +5407,52 @@
         ],
         "type": "object"
       },
+      "ShellBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "cmd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cwd": {
+            "description": "The folder it runs in (default `/`); a session's own folder wins over it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "description": "Keeps `cd` across calls.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeout_s": {
+            "description": "How long to wait for the answer (default 30, at most 120).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "x-aliases": [
+              "timeout_secs"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SigninBody": {
         "properties": {
           "addr": {
@@ -4632,6 +5482,63 @@
           },
           "slot": {
             "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SnapshotBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "path": {
+            "description": "The file or folder on the PS4.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tag": {
+            "description": "The snapshot's name: 1 to 32 letters, digits, `-` or `_`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SnapshotRef": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timestamp": {
+            "description": "When it was made, in seconds (as the list gives it).",
             "type": [
               "integer",
               "null"
@@ -5290,6 +6197,37 @@
         },
         "type": "object"
       },
+      "UnlinkReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host"
+            ]
+          },
+          "allow_deletes": {
+            "description": "Let a held-back mass delete through this link run (instead of unlinking).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "console": {
+            "type": "string"
+          },
+          "drive": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "drive",
+          "console"
+        ],
+        "type": "object"
+      },
       "UnpairBody": {
         "properties": {
           "id": {
@@ -5876,6 +6814,17 @@
         },
         "type": "object"
       },
+      "engine.collection.check.CheckReq": {
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "engine.console_backup.StartBody": {
         "properties": {
           "addr": {
@@ -5893,6 +6842,21 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.console_logs.AddrQuery": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -5945,6 +6909,21 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.fan.AddrQuery": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -6190,6 +7169,54 @@
             "description": "A new device waits until one already connected allows it.",
             "type": [
               "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.mesh_drive.CheckReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host"
+            ]
+          },
+          "console": {
+            "description": "Check `hub` on this other console instead (linking a drive to it).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "drive": {
+            "description": "Checked for this drive (joining it): its own folders are not \"taken\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hub": {
+            "description": "The console folder (or the folder a new one goes in, with `hub_name`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hub_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "This device's folder.",
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -6908,6 +7935,17 @@
       },
       "engine.transfer_controls.SettingsBody": {
         "properties": {
+          "addr": {
+            "description": "The PS4 `wake_for_uploads` is for; left out: every PS4 with no choice of its own.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
           "bandwidth_cap_mbps": {
             "description": "MB/s; null or 0 for no limit.",
             "x-rust-type": "Option<Option<f64>>"
@@ -6931,8 +7969,15 @@
               "null"
             ]
           },
+          "wake_by_ps4": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "The same for one PS4, by its address without a port ([`Settings::wakes`]).",
+            "type": "object"
+          },
           "wake_for_uploads": {
-            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`).",
+            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`): for a PS4 with no\nchoice of its own (the one value for all of them, before each had one).",
             "type": "boolean"
           }
         },
@@ -7280,9 +8325,223 @@
         }
       }
     },
+    "/api/collection/check": {
+      "get": {
+        "description": "`GET /api/collection/check` → `{checks:[…]}`: every check this engine has run or is running.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "items": {
+                        "$ref": "#/components/schemas/CheckStatus"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The checks of copies this engine ran or runs: where each stands and what it found",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/collection/check` `{paths}`: checks these copies, one after another, and answers\nas `GET` does. A copy whose check is queued or running is left to it; a path that is no copy\nin the Collection: 404 `not_found`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.collection.check.CheckReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "items": {
+                        "$ref": "#/components/schemas/CheckStatus"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Check copies against their own digests, one after another in the background",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/check/cancel": {
+      "post": {
+        "description": "`POST /api/collection/check/cancel` `{path?}`: stops a copy's check, or every check.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "items": {
+                        "$ref": "#/components/schemas/CheckStatus"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a copy's check, or every check",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/copies/remove": {
+      "post": {
+        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files in the watched folders on this computer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {},
+                    "freed": {
+                      "type": "integer"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "removed": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Move packages of the collection to this computer's trash, or delete them for good",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/collection/export": {
       "get": {
-        "description": "`GET /api/collection/export?format=csv|json[&addr=<PS4>]` → the list as a file to save\n(`ps4-games.csv` or `ps4-games.json`).",
+        "description": "`GET /api/collection/export?format=csv|md|json[&addr=<PS4>]` → the list as a file to save\n(`ps4-games.csv`, `.md` or `.json`).",
         "parameters": [
           {
             "in": "query",
@@ -7344,7 +8603,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The collection as a file to save: CSV (one line per game) or JSON",
+        "summary": "The collection as a file to save: CSV (one line per game), Markdown or JSON",
         "tags": [
           "collection"
         ],
@@ -7431,17 +8690,24 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "failed": {},
-                    "freed": {
-                      "type": "integer"
-                    },
-                    "mode": {
+                  "anyOf": [
+                    {
                       "type": "string"
                     },
-                    "removed": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "failed": {},
+                        "freed": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "removed": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -7474,7 +8740,7 @@
         ],
         "x-ps4upload": {
           "access": "loopback",
-          "response_schema": "literal"
+          "response_schema": "mixed"
         }
       }
     },
@@ -8007,6 +9273,1240 @@
         }
       }
     },
+    "/api/drive": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "drives": {
+                      "items": {
+                        "$ref": "#/components/schemas/Drive"
+                      },
+                      "type": "array"
+                    },
+                    "elsewhere": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "free": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "local": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "me": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "suggest": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Mesh Drive on one PS4: its drives, this device's folders, free space",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/approve": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Let a device that waits into a drive, or refuse it",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/check": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.mesh_drive.CheckReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "hub": {
+                      "$ref": "#/components/schemas/FolderCheck"
+                    },
+                    "local": {
+                      "$ref": "#/components/schemas/FolderCheck"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Check a folder before a drive is made, joined or linked with it (nothing is changed)",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/confirm": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Let the deletes a folder holds back go ahead",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/conflicts": {
+      "get": {
+        "description": "The drive's conflict copies, each with the file it is a copy of (read from the console's\nhome folder, which every device and linked console follows).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "drive",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "conflicts": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A drive's conflict copies, each with the file it is a copy of",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/create": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "drive": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Make a Mesh Drive: its home folder on the PS4 and this device's folder",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/delete": {
+      "post": {
+        "description": "Deletes the drive (its files stay). When the console does not answer and this device keeps a\nfolder of it, that folder stops syncing and the console deletes the drive once it answers:\nthe answer then has `later`, and a `note` saying so.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete a Mesh Drive (no files are deleted)",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/join": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "approved": {
+                      "type": "boolean"
+                    },
+                    "member": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Join a Mesh Drive with a folder on this device",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/leave": {
+      "post": {
+        "description": "Takes a folder out of the drive. When the console does not answer, this device's own folder\nstops syncing anyway (its files stay) and the console drops it once it answers: the answer\nthen has `later`, and a `note` saying so.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Take a folder out of a Mesh Drive (its files stay)",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/link": {
+      "post": {
+        "description": "Links `drive` (here) with another console: that console gets a home folder for it and\nbecomes the master of its own circle for the drive; an engine in the drive keeps the two\nhomes the same. A console holds a drive at most once, so links form a tree.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "hub": {},
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Link a drive with another PS4",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/local": {
+      "get": {
+        "description": "This device's folders on every console, with their status: read from this engine alone, so\nit answers while a console is asleep or off (the page shows them with what to do).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folders": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "This device's Mesh Drive folders on every PS4, with how each stands (answers while a PS4 is off)",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/password": {
+      "post": {
+        "description": "Sets, changes or removes a drive's password. Allowed to a device keeping the drive, or to\nanyone who knows the current password (the device that set it may be long gone).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "pending": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set, change or remove a drive's password",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/pause": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Pause or resume one folder of a drive",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/resolve": {
+      "post": {
+        "description": "Settles one conflict on the console's home folder; every device (and linked console) follows\non its next pass. Nothing is deleted outright: what goes, goes to the drive's trash.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "kept": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Settle a conflict: keep the copy, the original, or both",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/sync": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Look at both sides of this device's drives now",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/drive/unlink": {
+      "post": {
+        "description": "Ends a link (both sides keep their copy, each a drive of its own circle), or with\n`allow_deletes` lets a held-back mass delete through it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlinkReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "End a drive's link with another PS4, or let the deletes it holds back go ahead",
+        "tags": [
+          "shared-folders"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/event-journal": {
       "get": {
         "description": "`GET /api/event-journal?since=&until=&kinds=&since_seq=&limit=` — the journal's lines.",
@@ -8258,7 +10758,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Make a PS4 package of a game folder or package, optionally with its update merged in (a background build)",
+        "summary": "Make a PS4 package of a game folder or package, optionally with its update merged in, or write a package out as a game folder (a background build)",
         "tags": [
           "packages"
         ],
@@ -8396,6 +10896,146 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/fpkg/file": {
+      "get": {
+        "description": "`GET /api/fpkg/file?source=&path=` → one file of a package (or game folder), as a file to\nsave. Not in it: 404 `not_found`; more than 512 MiB: 400 `too_big` (make a folder instead).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file (Content-Disposition: attachment)."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One file inside a package (or game folder) on this computer, to save",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/fpkg/files": {
+      "post": {
+        "description": "`POST /api/fpkg/files` `{source}` → `{files:[{path, size}], count, bytes, empty_dirs,\ntruncated}`: what a package (or game folder) holds. Only packages made with the usual\nall-zero passcode can be read: 400 `unreadable` for another.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "count": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "empty_dirs": {},
+                    "files": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    },
+                    "truncated": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The files inside a package (or game folder) on this computer",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -13135,6 +15775,353 @@
         }
       }
     },
+    "/api/minion/app/install": {
+      "post": {
+        "description": "`POST /api/<app>/app/install {addr, replace?}`: installs or updates the app from its package.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.play_app_install.InstallBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "by": {},
+                        "by_name": {},
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "label": {},
+                        "reason": {},
+                        "until": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Install or update PS4Upload Minion (the app that opens Minion) on a PS4 from its package",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/minion/app/installed": {
+      "get": {
+        "description": "`GET /api/<app>/app/installed?addr=`: what is installed, what this engine would install.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "bundled": {
+                      "properties": {
+                        "app_ver": {},
+                        "local": {},
+                        "src": {},
+                        "version": {}
+                      },
+                      "type": "object"
+                    },
+                    "installed": {
+                      "properties": {
+                        "location": {},
+                        "name": {},
+                        "version": {}
+                      },
+                      "type": "object"
+                    },
+                    "title_id": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "PS4Upload Minion on a PS4: installed version and what this engine would install",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/minion/app/open": {
+      "post": {
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
+        "parameters": [
+          {
+            "description": "`1` (or `true`): stop even though friends are playing.",
+            "in": "query",
+            "name": "confirm_friends",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Start PS4Upload Minion on a PS4: it opens Minion in the Internet Browser",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/minion/app/remove": {
+      "post": {
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
+        "parameters": [
+          {
+            "description": "`1` (or `true`): stop even though friends are playing.",
+            "in": "query",
+            "name": "confirm_friends",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.play_app_install.RemoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "data_deleted": {},
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "title_id": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "job": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove PS4Upload Minion from a PS4",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/net/doctor": {
       "get": {
         "description": "`GET /api/net/doctor?addr=` → `{host:{iface, kind: wired|wifi|vpn|virtual|unknown, link_mbps,\nmtu, skip, detail}, in_container, reply_ms, reply_samples}`: this computer's link toward the\nPS4 and how long a connection to the PS4's helper takes to open. Nothing is sent to the PS4.",
@@ -14374,7 +17361,7 @@
     },
     "/api/play/app/install": {
       "post": {
-        "description": "`POST /api/play/app/install {addr, replace?}`: installs or updates the app from its package.",
+        "description": "`POST /api/<app>/app/install {addr, replace?}`: installs or updates the app from its package.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -14468,7 +17455,7 @@
     },
     "/api/play/app/installed": {
       "get": {
-        "description": "`GET /api/play/app/installed?addr=`: what is installed, what this engine would install.",
+        "description": "`GET /api/<app>/app/installed?addr=`: what is installed, what this engine would install.",
         "parameters": [
           {
             "in": "query",
@@ -14671,7 +17658,7 @@
     },
     "/api/play/app/open": {
       "post": {
-        "description": "`POST /api/play/app/open {addr}`: starts the app on the PS4.",
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -15081,7 +18068,7 @@
     },
     "/api/play/app/remove": {
       "post": {
-        "description": "`POST /api/play/app/remove {addr, delete_data?}`: the PS4's uninstall of the app.",
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -15709,6 +18696,273 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/backup/delete": {
+      "post": {
+        "description": "`POST /api/ps4/backup/delete {addr, tag, timestamp}` → `{ok:true}`: deletes one snapshot.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete a snapshot on the PS4",
+        "tags": [
+          "backup"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/backup/list": {
+      "get": {
+        "description": "`GET /api/ps4/backup/list?addr=&tag=` → `{snapshots: [{tag, timestamp, files, bytes}],\ntruncated?}`: the snapshots kept on the PS4.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "Only this name's snapshots.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The snapshots kept on the PS4",
+        "tags": [
+          "backup"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/backup/restore": {
+      "post": {
+        "description": "`POST /api/ps4/backup/restore {addr, tag, timestamp}` → `{ok, tag, timestamp, files, bytes,\nskipped, failed}` once done: a snapshot's files put back where they were, over what is there\nnow. `skipped` lines named a place the helper does not write to; `failed` files could not be\nwritten.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "Cannot be processed"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not enough space"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a snapshot's files back on the PS4 (over what is there)",
+        "tags": [
+          "backup"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/backup/snapshot": {
+      "post": {
+        "description": "`POST /api/ps4/backup/snapshot {addr, tag, path}` → `{ok, tag, timestamp, files, bytes,\nskipped, failed}` once made: a copy of a file or folder kept on the PS4 itself. Only the newest\nfive of a name are kept. `failed` files could not be copied.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "Cannot be processed"
+          },
+          "507": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not enough space"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copy a file or folder into a snapshot kept on the PS4",
+        "tags": [
+          "backup"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -17390,7 +20644,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddrQuery"
+                "$ref": "#/components/schemas/engine.fan.AddrQuery"
               }
             }
           },
@@ -20840,6 +24094,63 @@
         }
       }
     },
+    "/api/ps4/net/interfaces": {
+      "get": {
+        "description": "`GET /api/ps4/net/interfaces?addr=` → `{ok:true, interfaces:[{name, up, mtu, mac, ipv4}]}`:\nthe PS4's network interfaces.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's network interfaces",
+        "tags": [
+          "processes"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/net/ports": {
       "get": {
         "description": "`GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: \"tcp\"|\"udp\"}], checked:[ports],\ncomplete, elapsed_ms, names}`: which of a fixed list of ports that matter for PS4 homebrew and this\napp (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on\nthe PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).\n`names` says what holds a port several tools use, by its number, when that can be told:\n`{\"9028\": \"nexHEN\"}` or `\"Homebrew enabler\"` (only nexHEN's installer, on 12800, is asked).",
@@ -21552,6 +24863,79 @@
         }
       }
     },
+    "/api/ps4/packages": {
+      "get": {
+        "description": "`GET /api/ps4/packages?addr=` → `{\"packages\":[{path, drive, file, size, content_id, title_id,\ntitle, kind, version, ..., on_ps4?, unread?}],\"truncated\":bool}`: the .pkg files on the drives\nplugged into the PS4 (`drive` is `/mnt/usb0`, `/mnt/ext0`, ...) and in its own `/data`, each as\n`library/scan` gives it, compared with what is installed. `unread` says why a package's header\ncould not be read. Nothing is changed.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "packages": {},
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The packages already on the PS4: on its drives and in /data",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/pad/press": {
       "post": {
         "description": "`POST /api/ps4/pad/press`",
@@ -21910,6 +25294,60 @@
         }
       }
     },
+    "/api/ps4/peripheral": {
+      "post": {
+        "description": "`POST /api/ps4/peripheral {addr, action: \"beep\"|\"eject_disc\"|\"bd_power_off\"|\"bd_power_on\"}` →\n`{ok:true, action}`: the beeper and the disc drive. Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeripheralBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The beeper and the disc drive",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/power": {
       "post": {
         "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`. The PS4 does not do it:\n409 `refused` with its code.",
@@ -21987,6 +25425,63 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/power/telemetry": {
+      "get": {
+        "description": "`GET /api/ps4/power/telemetry?addr=` → `{ok:true, status: \"ok\"|\"partial\"|\"calls_failed\"|\n\"unsupported_firmware\", operating_seconds, boot_cycles, thermal_alert_flags, power_up_cause}`:\nthe PS4's own counters (null: not read). Asked for by hand only: not tested on a PS4 yet.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's own counters: hours on, starts, thermal alerts",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -27088,6 +30583,77 @@
         }
       }
     },
+    "/api/ps4/shell/run": {
+      "post": {
+        "description": "`POST /api/ps4/shell/run {addr, cmd, cwd?, session_id?, timeout_s?}` → `{ok:true, exit_code,\ntimed_out, stdout, cwd, session_id, truncated}`: one command of the helper's built-in shell\n(`help` lists them), in the helper's own process. It reads anything on the PS4 but the\nhelper's keys, and changes only what the file routes may. What it prints is cut at about\n30 KiB (`truncated`). This computer only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShellBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "$ref": "#/components/schemas/Client"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Run one command of the helper's built-in shell on the PS4",
+        "tags": [
+          "consoles",
+          "strict-local"
+        ],
+        "x-ps4upload": {
+          "access": "strict-local",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "struct"
+        }
+      }
+    },
     "/api/ps4/shutdown": {
       "post": {
         "description": "`POST /api/ps4/shutdown?addr=` — asks the helper to exit.",
@@ -27184,6 +30750,33 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "power": {
+                          "type": "string"
+                        },
+                        "reason": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -27580,6 +31173,56 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/time/sync": {
+      "post": {
+        "description": "`POST /api/ps4/time/sync {addr}` → `{ok:true, before, unix}`: sets the PS4's clock to this\ncomputer's. Saves and trophies made from then on carry the new time. Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.console_logs.AddrQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set the PS4's clock to this computer's",
+        "tags": [
+          "hardware"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -29886,7 +33529,7 @@
     },
     "/api/settings/minion": {
       "get": {
-        "description": "`GET /api/settings/minion` → `{enabled, console, allow, lang, library, url}`: `url` is what to\ntype on the PS4 (null while off or when it cannot be told).",
+        "description": "`GET /api/settings/minion` → `{enabled, console, allow, lang, library, url, app_file}`: `url`\nis what to type on the PS4 (null while off or when it cannot be told); `app_file` is the\naddress file the PS4Upload Minion app reads on the PS4, `{state, path, error?}` (`state`\n`pending`, `written`, `removed` or `failed`; null before anything was tried). A write that\nfailed or never happened is tried again now, in the background (at most every 30 s).",
         "responses": {
           "200": {
             "content": {
@@ -30378,7 +34021,7 @@
     },
     "/api/share/receive/{id}/data/{item}": {
       "get": {
-        "description": "`GET /api/share/receive/{id}/data/{item}`: a received note, as `{kind, files: {\"note.txt\"}}`.",
+        "description": "`GET /api/share/receive/{id}/data/{item}`: a received note or a game's controls, as\n`{kind, files: {\"note.txt\": \"…\"}}` or `{kind, files: {\"controls.json\": {…}}}`.",
         "parameters": [
           {
             "in": "path",
@@ -30437,7 +34080,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "A received note, as `{kind, files: {\"note.txt\"}}`",
+        "summary": "A received note or a game's controls, as `{kind, files: {\"note.txt\": \"…\"}}` or `{kind, files: {\"controls.json\": {…}}}`",
         "tags": [
           "share"
         ],
@@ -32821,15 +36464,35 @@
     },
     "/api/transfers/settings": {
       "get": {
-        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps, wake_for_uploads}`: the speed limit for\neach upload, in MB/s (null: none), and whether a PS4 in rest mode is woken when an upload waits\nfor it (one paired for Remote Play).",
+        "description": "`GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?}`:\nthe speed limit for each upload, in MB/s (null: none), and whether a PS4 in rest mode (one\npaired for Remote Play) is woken when an upload waits for it: the PS4 at `addr`, or, without\none, any PS4 with no choice of its own in `wake_by_ps4`.",
+        "parameters": [
+          {
+            "description": "The PS4 whose `wake_for_uploads` is asked for.",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/engine.transfers.Settings"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "403": {
             "$ref": "#/components/responses/Error",
@@ -32840,17 +36503,26 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The upload speed limit",
+        "summary": "The upload speed limit, and whether a resting PS4 is woken for an upload",
         "tags": [
           "transfers"
         ],
         "x-ps4upload": {
           "access": "loopback",
-          "response_schema": "json-unknown"
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "struct"
         }
       },
       "post": {
-        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?}` → the settings now. A\nfield left out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, addr?}` → the settings\nnow (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field\nleft out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -32889,12 +36561,21 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Set the upload speed limit",
+        "summary": "Set the upload speed limit, and whether a resting PS4 is woken for an upload",
         "tags": [
           "transfers"
         ],
         "x-ps4upload": {
           "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
           "response_schema": "struct"
         }
       }
@@ -33887,6 +37568,9 @@
     },
     {
       "name": "shared"
+    },
+    {
+      "name": "shared-folders"
     },
     {
       "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",

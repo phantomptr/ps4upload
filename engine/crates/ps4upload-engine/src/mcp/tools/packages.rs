@@ -71,6 +71,12 @@ pub(super) fn tools() -> Vec<ToolDef> {
                     "When a file of that name is there, name the new one ` (2)` instead of \
                      refusing.",
                 );
+                fields["make"] = json!({
+                    "type": "string",
+                    "enum": ["pkg", "folder"],
+                    "description": "`pkg` (the default), or `folder`: a package's files \
+                                    written out as a game folder.",
+                });
                 fields["gentle"] = flag("Use about half of the computer's cores, at low priority.");
                 object(fields, &["source"])
             },

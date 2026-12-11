@@ -48,6 +48,7 @@ pub mod collection;
 pub mod console_backup;
 pub mod console_copy;
 pub mod console_logs;
+pub mod console_packages;
 mod console_pad;
 pub mod console_tools;
 pub mod crash_reports;
@@ -94,6 +95,9 @@ pub mod local_fs;
 pub mod logs;
 mod mcp;
 pub mod mesh_api;
+mod mesh_drive;
+mod mesh_drive_io;
+mod mesh_drive_plan;
 pub mod messages;
 pub mod minion;
 pub mod missing_games;
@@ -143,6 +147,7 @@ pub mod settings_store;
 mod share;
 pub mod shared_consoles;
 pub mod shared_prefs;
+pub mod snapshots;
 pub mod sources;
 mod support_api;
 mod tailnet_api;
@@ -488,6 +493,23 @@ pub fn router(state: AppState) -> Router {
         .route("/api/mesh/device", post(mesh_api::device))
         .route("/api/mesh/settings", post(mesh_api::settings))
         .route("/api/mesh/announce", post(mesh_api::announce))
+        // Mesh Drive (mesh_drive.rs): folders kept the same on every device.
+        .route("/api/drive", get(mesh_drive::list))
+        .route("/api/drive/local", get(mesh_drive::local))
+        .route("/api/drive/create", post(mesh_drive::create))
+        .route("/api/drive/check", post(mesh_drive::check))
+        .route("/api/drive/join", post(mesh_drive::join))
+        .route("/api/drive/approve", post(mesh_drive::approve))
+        .route("/api/drive/password", post(mesh_drive::password))
+        .route("/api/drive/link", post(mesh_drive::link))
+        .route("/api/drive/unlink", post(mesh_drive::unlink))
+        .route("/api/drive/conflicts", get(mesh_drive::conflicts))
+        .route("/api/drive/resolve", post(mesh_drive::resolve))
+        .route("/api/drive/leave", post(mesh_drive::leave))
+        .route("/api/drive/delete", post(mesh_drive::delete))
+        .route("/api/drive/pause", post(mesh_drive::pause))
+        .route("/api/drive/sync", post(mesh_drive::sync_now))
+        .route("/api/drive/confirm", post(mesh_drive::confirm))
         .route(
             "/api/mesh/doc",
             get(shared_prefs::doc_get).post(shared_prefs::doc_put),
@@ -502,6 +524,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/local/roots", get(local_fs::roots_handler))
         .route("/api/local/list", get(local_fs::list_handler))
+        .route("/api/ps4/packages", get(console_packages::list))
         .route("/api/ps4/fs/list", get(fs_list))
         .route("/api/ps4/fs/stat", get(api::fs_stat))
         .route("/api/ps4/fs/freespace", get(api::fs_freespace))
@@ -517,6 +540,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/copy-to/check", post(console_copy::check))
         .route("/api/ps4/users", get(accounts::list))
         .route("/api/ps4/backup", post(console_backup::start))
+        .route("/api/ps4/backup/snapshot", post(snapshots::snapshot))
+        .route("/api/ps4/backup/list", get(snapshots::list))
+        .route("/api/ps4/backup/restore", post(snapshots::restore))
+        .route("/api/ps4/backup/delete", post(snapshots::delete))
         .route("/api/ps4/backup/{id}", get(console_backup::status))
         .route("/api/ps4/backup/{id}/cancel", post(console_backup::cancel))
         .route("/api/ps4/games/missing", get(missing_games::report))
@@ -571,6 +598,17 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/process/list", get(console_tools::process_list))
         .route("/api/ps4/process/kill", post(console_tools::process_kill))
         .route("/api/ps4/net/ports", get(console_tools::net_ports))
+        .route(
+            "/api/ps4/net/interfaces",
+            get(console_tools::net_interfaces),
+        )
+        .route(
+            "/api/ps4/power/telemetry",
+            get(console_tools::power_telemetry),
+        )
+        .route("/api/ps4/peripheral", post(console_tools::peripheral))
+        .route("/api/ps4/time/sync", post(console_logs::time_sync))
+        .route("/api/ps4/shell/run", post(console_tools::shell_run))
         .route("/api/ps4/toast", post(messages::toast))
         .route(
             "/api/ps4/install/cancel",
@@ -692,10 +730,40 @@ pub fn router(state: AppState) -> Router {
         .route("/api/play/app/paired", get(play_app::paired))
         .route("/api/play/app/moved", post(play_app::moved))
         .route("/api/play/app/pair_confirm", post(play_app::pair_confirm))
-        .route("/api/play/app/installed", get(play_app_install::installed))
-        .route("/api/play/app/install", post(play_app_install::install))
-        .route("/api/play/app/remove", post(play_app_install::remove))
-        .route("/api/play/app/open", post(play_app_install::open))
+        .route(
+            "/api/play/app/installed",
+            get(play_app_install::installed::<{ play_app_install::PLAY_APP }>),
+        )
+        .route(
+            "/api/play/app/install",
+            post(play_app_install::install::<{ play_app_install::PLAY_APP }>),
+        )
+        .route(
+            "/api/play/app/remove",
+            post(play_app_install::remove::<{ play_app_install::PLAY_APP }>),
+        )
+        .route(
+            "/api/play/app/open",
+            post(play_app_install::open::<{ play_app_install::PLAY_APP }>),
+        )
+        // PS4Upload Minion, the PS4 app that opens Minion in the Internet Browser: installed the
+        // same way as Play, by the same handlers (play_app_install.rs).
+        .route(
+            "/api/minion/app/installed",
+            get(play_app_install::installed::<{ play_app_install::MINION_APP }>),
+        )
+        .route(
+            "/api/minion/app/install",
+            post(play_app_install::install::<{ play_app_install::MINION_APP }>),
+        )
+        .route(
+            "/api/minion/app/remove",
+            post(play_app_install::remove::<{ play_app_install::MINION_APP }>),
+        )
+        .route(
+            "/api/minion/app/open",
+            post(play_app_install::open::<{ play_app_install::MINION_APP }>),
+        )
         .route("/api/join/bridge", get(join::bridge))
         .route("/api/support", get(support_api::support))
         .route("/api/ps4/rp/session", get(rp::session))
@@ -765,8 +833,22 @@ pub fn router(state: AppState) -> Router {
             post(collection::post_remove),
         )
         .route("/api/collection/export", get(collection::get_export))
+        .route(
+            "/api/collection/check",
+            get(collection::check::get_checks).post(collection::check::post_check),
+        )
+        .route(
+            "/api/collection/check/cancel",
+            post(collection::check::post_cancel),
+        )
+        .route(
+            "/api/collection/copies/remove",
+            post(collection::post_remove_copies),
+        )
         .route("/api/fpkg/inspect", post(fpkg::inspect))
         .route("/api/fpkg/build", post(fpkg::build))
+        .route("/api/fpkg/files", post(fpkg::files))
+        .route("/api/fpkg/file", get(fpkg::file))
         .route("/api/fpkg/builds", get(fpkg::list))
         .route("/api/fpkg/builds/{id}", get(fpkg::status))
         .route("/api/fpkg/builds/{id}/cancel", post(fpkg::cancel))
@@ -1285,6 +1367,8 @@ pub async fn serve_with(
     play_app::spawn_grants();
     // …this engine on each PS4's list of devices (mesh_api.rs)…
     mesh_api::spawn(state.clone());
+    // …the Mesh Drive folders kept in step with their PS4s (mesh_drive.rs)…
+    mesh_drive::spawn(state.clone());
     // …and a home-network responder so the app finds this engine without the helper (UDP 19262).
     if let Ok(at) = listener.local_addr() {
         play_app::set_listen(at);
@@ -1311,6 +1395,8 @@ pub async fn serve_with(
     // Minion on from an earlier run: its pages' own listener, when the engine has none on the
     // network (minion module).
     minion.apply().await;
+    // …and its app's address on the PS4, which may have changed since (minion/app_file.rs).
+    minion.sync_app_file(None);
     let served = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -1334,6 +1420,8 @@ pub async fn stopping() {
 /// (`into_make_service_with_connect_info`), which the guard reads.
 pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
     let minion = state.minion.clone();
+    // The PS4Upload Minion app's address file is written through the helper (minion/app_file.rs).
+    minion.attach_client(state.client.clone());
     let api = router(state);
     // Minion's pages (the PS4's browser) call the API in-process and have their own gate, which
     // lets Minion's PS4 into them and nothing else: they are merged after the guard's layer.
@@ -1567,9 +1655,31 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
         }
         Err(e) => match ps4upload_ava1::client::not_in(&e) {
             Some(n) => Json(not_in_json(&st, &addr, n).await).into_response(),
-            None => ava1_err(&e),
+            None => no_helper(&addr, &e).await,
         },
     }
+}
+
+/// A helper that does not answer: a PS4 in rest mode says so itself (`power`: `standby`), so the
+/// app does not take it for one that needs setting up.
+async fn no_helper(addr: &str, e: &ava1::Ava1Error) -> Response {
+    use ps4upload_ava1::client as c;
+    let reason = classify(e).reason;
+    if reason == c::HELPER_NOT_RUNNING || reason == c::UNREACHABLE {
+        let addr = addr.to_string();
+        let code = tokio::task::spawn_blocking(move || mesh_drive_io::standby(&addr)).await;
+        if code.ok().flatten() == Some(ps4upload_core::ddp::CODE_STANDBY) {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({
+                    "error": "The PS4 is in rest mode.", "reason": c::HELPER_NOT_RUNNING,
+                    "code": c::HELPER_NOT_RUNNING, "power": "standby",
+                })),
+            )
+                .into_response();
+        }
+    }
+    ava1_err(e)
 }
 
 /// The status of a helper that has not let this engine in. A helper that says its version keeps

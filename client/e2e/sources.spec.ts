@@ -1,4 +1,4 @@
-// Network sources in a real browser, against a made-up engine: no engine runs, no server or
+// Shared Folders in a real browser, against a made-up engine: no engine runs, no server or
 // console is contacted.
 import { expect, test } from "@playwright/test";
 import { mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { ChevronUp, Loader2, Zap } from "lucide-react";
 import { useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
+import { settingsOf, useConsoleSettingsStore } from "../state/consoleSettings";
 import { useConsolesStore } from "../state/consoles";
 import { lightColor, lightKey, useConsoleRuntime, useConsoleStatusStore, UNKNOWN } from "../state/consoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
@@ -19,9 +20,10 @@ function Dot({ color }: { color: string }) {
 /** Shown while a connected PS4 is kept awake all the time, so it is no mystery weeks later. */
 function KeepAwakeNote() {
   const tr = useTr();
-  const always = useSettings((s) => s.keepPs4Awake === "always");
-  const up = useConsoleStatusStore((s) => Object.values(s.byAddr).some((rt) => rt.light === "up"));
-  if (!always || !up) return null;
+  const byAddr = useConsoleStatusStore((s) => s.byAddr);
+  const own = useConsoleSettingsStore((s) => s.byConsole);
+  const app = useSettings();
+  if (!Object.entries(byAddr).some(([a, rt]) => rt.light === "up" && settingsOf(own, a, app).keepPs4Awake === "always")) return null;
   return (
     <span className="flex items-center gap-1 text-[var(--color-warn)]" title={tr("status_keep_awake_tooltip")}>
       <Zap size={11} aria-hidden />

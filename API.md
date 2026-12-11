@@ -26,7 +26,7 @@ Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
 | Access | Who |
 |---|---|
 | `loopback` | This computer, and the addresses in `PS4UPLOAD_ALLOW_IP`, with the browser origin and host checks above. Most routes. |
-| `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`. |
+| `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`, `POST /api/ps4/shell/run`. |
 | `host-checked` | A route that checks the name it was reached by itself. |
 | `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19311) and Minion's pages. |
 | `mcp` | The MCP endpoint `/mcp`: the same guard, and the owner's switch for what AI assistants may do. |
@@ -88,7 +88,7 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
 | `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file","fan_target"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its package installer answers on 12800); the helper is listed `?autoload` in its payloads.ini and its file is there; the fan target it holds in °C (null: none), which it puts back every few seconds, over the app's |
 | `POST /api/ps4/nexhen/autoload` `{"addr","on"}` | the same: on puts this engine's helper in /data/nexHEN/payloads/ps4upload.elf and lists it first in payloads.ini with `?autoload` (nexHEN starts it at every boot); off takes the line out. Other lines stay. No nexHEN folder: 404 `no_nexhen` |
-| `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
+| `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava` or the snapshots `backups`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
 | `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
 
@@ -236,6 +236,10 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/move` `{"addr","from","to","overwrite"?}` | on one drive `{"ok":true,"moved":true}` (a rename); to another drive `{"job":"<id>"}` (kind `move`: copied, then each file deleted from the first drive once its copy is safe) |
 | `POST /api/ps4/fs/chmod` `{"addr","path","mode":"755"}` | `{"ok":true,"mode":"755"}`: one file or folder, not what is inside it; `mode` is octal (text) or the bits (a number), at most 7777 |
 | `POST /api/ps4/fs/extract` `{"addr","path":"<a .zip on the PS4>","dest","overwrite"?}` | `{"job":"<id>"}` (a job, kind `extract`): the helper unpacks the zip into `dest` (made when missing). Stored and deflate entries, zip64 sizes; not encrypted, split or other methods. Every name (no absolute path, no `..`), the files already there (unless `overwrite`) and the free space are checked before anything is written; each file is checked against its CRC-32. Not a .zip: 400 `archive_unsupported`; `dest` in the helper's folder or save data: 403 `not_allowed`. Not tried on a PS4 yet |
+| `POST /api/ps4/backup/snapshot` `{"addr","tag","path"}` | `{"ok":true,"tag","timestamp","files","bytes","skipped","failed"}` once made: a copy of a file or folder kept on the PS4 itself (`/data/ps4upload/backups`). `tag` is its name: 1 to 32 letters, digits, `-` or `_`; the newest five of a name are kept, folders more than 8 levels down are left out, `failed` files could not be copied. Full drive: 507 `no_room`; outside the writable folders, the helper's own folder or save data: 403 `not_allowed`; an older helper: 501 `unsupported`. Not tried on a PS4 yet |
+| `GET /api/ps4/backup/list?addr=&tag=` | `{"snapshots":[{"tag","timestamp","files","bytes"}],"truncated"?}` |
+| `POST /api/ps4/backup/restore` `{"addr","tag","timestamp"}` | the same answer as a snapshot's, once done: its files put back where they were, **over what is there now**. `skipped` named a place the helper does not write to, `failed` could not be written. None of them: 422 `nothing_to_restore` |
+| `POST /api/ps4/backup/delete` `{"addr","tag","timestamp"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/write` `{"addr","path","text","overwrite"?}` | `{"ok":true,"bytes":n}`: a text file of at most 1 MiB (else 413 `too_large`), written to a temporary file and renamed over `path` when complete; there and no `overwrite`: 409 `exists` |
 
 | `POST /api/ps4/usb/eject` `{"addr","mount_point":"/mnt/usb0"}` | `{"ok":true}`: unmounts a USB drive (`/mnt/usb0` to `/mnt/usb7` only, never forced) so it can be pulled out; the PS4 says so on its screen. Something still uses it: 409 `busy`; not connected: 404 `not_found` |
@@ -325,6 +329,11 @@ both (`cleaned` says whether the PS4's copy went). It ignores the upload speed l
 |---|---|
 | `GET /api/ps4/process/list?addr=` | `{"ok":true,"procs":[{"pid","ppid","name","title_id","app_id","memory_mib","threads","kind":"app"\|"payload"\|"system","is_self":bool,"protected":null\|"helper"\|"kernel"\|"system"}],"self","truncated":bool}`. `kind`: `app` has a title id (sceKernelGetAppInfo) that is not Sony's NPXS; `payload` has no app id and a name ending `.elf` that is not one of Sony's (Sce*, mini-syscore, GnmCompositor, orbis_*, fs_cleaner) |
 | `POST /api/ps4/process/kill` `{"addr","pid","name"?}` | `{"ok":true,"pid","name"}` (SIGKILL). Only a game, app or homebrew payload: the helper refuses its own process, the kernel's and every other process of the PS4's own (403 `protected`); the pid now names another process than `name`: 409 `changed`; gone: 404 `not_found`; pid 0 or 1: 400 `bad_request` |
+| `GET /api/ps4/net/interfaces?addr=` | `{"ok":true,"interfaces":[{"name","up","mtu","mac","ipv4"}]}`: the PS4's network interfaces. Not tested on a PS4 yet |
+| `GET /api/ps4/power/telemetry?addr=` | `{"ok":true,"status":"ok"\|"partial"\|"calls_failed"\|"unsupported_firmware","operating_seconds","boot_cycles","thermal_alert_flags","power_up_cause"}` (null: not read): the PS4's own counters. Not tested on a PS4 yet |
+| `POST /api/ps4/peripheral` `{"addr","action":"beep"\|"eject_disc"\|"bd_power_off"\|"bd_power_on"}` | `{"ok":true,"action"}`. A PS4 without the call: 501 `unsupported`. Not tested on a PS4 yet |
+| `POST /api/ps4/time/sync` `{"addr"}` | `{"ok":true,"before","unix"}`: the PS4's clock set to this computer's. Not tested on a PS4 yet |
+| `POST /api/ps4/shell/run` `{"addr","cmd","cwd"?,"session_id"?,"timeout_s"?: 30}` | `{"ok":true,"exit_code","timed_out","stdout","cwd","session_id","truncated"}`: one command of the helper's built-in shell (`help` lists them; there is no `/bin/sh`). It reads anything on the PS4 but the helper's keys, changes only inside `/data` and the drives (never a save), and stops only what `process/kill` may. The output is cut at about 30 KiB (`truncated`). This computer only (403 `local_only`), whatever `PS4UPLOAD_ALLOW_IP` allows. Needs a helper from 0.0.16 on (501 `unsupported`). Not tested on a PS4 yet |
 | `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"checked":[ports],"complete":true,"elapsed_ms","names"}`: which of a fixed list of ports something holds (21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9028, 9090, 9130, 9131, 9295-9297, 12800: FTP, SSH, web, Remote Play, payload loaders, debug servers, the helper), TCP and UDP, found by the helper trying to bind each one (no connection, nothing sent). `names` says what holds a port several tools use: `{"9028":"nexHEN"}`, or `"Homebrew enabler"` when it can't tell |
 
 Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
@@ -640,7 +649,7 @@ loopback API (`127.0.0.1:9132/v1/mesh`) once the engine has said hello to it (AV
 
 ## Share
 
-Saves, screenshots and clips, cheat files and a note, sent to a friend. The sender makes a link;
+Saves, screenshots and clips, cheat files, a game's controls and a note, sent to a friend. The sender makes a link;
 the friend opens it and asks for some of the items; the sender allows or declines; only then do
 files go, directly between the two computers (a WebRTC data channel, DTLS-encrypted; the signalling
 hub only introduces them, and on the same network the friend may use the sender's
@@ -657,7 +666,7 @@ hub only introduces them, and on the same network the friend may use the sender'
 | `GET /api/share/receive/{id}` | `state` (connecting, offered, asking, receiving, reconnecting, done, declined, cancelled, failed, refused), `from`, `items`, and once done `received`: where each item is. |
 | `POST /api/share/receive/{id}/accept` `{items, dest?}` | Asks the sender for those. They go into a new folder of this receive's own in `dest` (default `PS4Upload/Received` in Downloads, else `received` in the data folder). 409 once it was accepted. |
 | `DELETE /api/share/receive/{id}` | Stops it. |
-| `GET /api/share/receive/{id}/data/{item}` | A received note: `{"files":{"note.txt"}}`. |
+| `GET /api/share/receive/{id}/data/{item}` | A received note or a game's controls: `{"files":{"note.txt"}}` or `{"files":{"controls.json":{...}}}`. |
 | `POST /api/share/receive/{id}/use-save` `{addr, user, item}` | A received save over that user's own save of the game, through `saves/restore` (so 409 `game_running`, and a safety backup first). 409 `no_matching_save` when the user has no save of those names. `left_out`: the received saves they have none of. |
 | `POST /api/share/receive/{id}/use-cheats` `{addr, item}` | Queues received cheat files to where the PS4 reads them: `{"files","transfers":[ids]}`. |
 
@@ -718,6 +727,7 @@ live feed with this ffmpeg (the next keyframe, at most one a second); without ff
 
 | Route | Answer |
 |---|---|
+| `GET /api/ps4/packages?addr=` | `{"packages":[...],"truncated"}`: the .pkg files on the drives plugged into the PS4 and in its own `/data`, each as `library/scan` gives it plus `"drive"` (`/mnt/usb0`, `/data`) and `"unread"` (why its header could not be read). At most 256, folders five deep; never the installed games on an extended-storage drive. Nothing is changed |
 | `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
 | `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
 | `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |
@@ -758,20 +768,26 @@ already there is never replaced (`exists`).
 | `GET /api/collection/games/{id}/cover[?addr=<PS4>]` | The game's picture (PNG or JPEG); none: 404 `not_found` |
 | `GET /api/collection/extras` | `{"sets":[{"title_id","name","kind","reason":"same"\|"older","keep","keep_version","extra":[{"path","version","size"}],"bytes"}],"same_bytes","older_bytes","trash"}` |
 | `POST /api/collection/extras/remove` `{"paths":[…],"for_good"?}` | `{"mode":"trash"\|"delete","removed":[path],"failed":[{"path","why"}],"freed"}`; no trash here and not `for_good`: 409 `no_trash` |
-| `GET /api/collection/export?format=csv\|json[&addr=<PS4>]` | The list as a file to save (`ps4-games.csv`, `ps4-games.json`); another format: 400 `bad_request` |
+| `POST /api/collection/copies/remove` `{"paths":[…],"for_good"?}` | As `extras/remove`, for any package in the watched folders on this computer (the last copy of a game too); a path the last scan did not find there: in `failed` |
+| `GET /api/collection/check` | `{"checks":[{"path","state":"queued"\|"running"\|"ok"\|"problems"\|"failed"\|"cancelled","method":"package"\|"bytes","bytes_done","bytes_total","problems":[{"kind","error"}],"damage"?:{"kind":"data"\|"truncated"\|"structure"\|"metadata","blocks_bad","blocks_total","bytes_have","bytes_need"},"error"?,"started_ms","finished_ms"}]}`: the checks this engine ran or runs |
+| `POST /api/collection/check` `{"paths":[…]}` | Checks these packages one after another, in the background; answers as `GET`. A path that is no package in the collection: 404 `not_found` |
+| `POST /api/collection/check/cancel` `{"path"?}` | Stops one check, or all; answers as `GET` |
+| `GET /api/collection/export?format=csv\|md\|json[&addr=<PS4>]` | The list as a file to save (`ps4-games.csv`, `.md`, `.json`); another format: 400 `bad_request` |
 
 The collection is the packages in the folders it watches (and their subfolders, read as
 `library/scan` reads them; a file under two watched folders counts once), on this computer or on
 a saved network source (`remote://<id>/<path>`; one that does not answer is in `source_errors`,
-the rest still counts), and, with a PS4, the
-games installed there, grouped by title ID: the game, its updates and add-ons. A `<title>` is
-`{"title_id","name","state","installed"?:{"version","location","size","add_ons"},"newest_version",
+the rest still counts), the game and update folders (an `sce_sys/param.sfo` in it) in the
+watched folders on this computer, and, with a PS4, the games and apps installed there, grouped
+by title ID: the game, its updates and add-ons. A `<title>` is
+`{"title_id","name","kind":"game"|"app","state","installed"?:{"version","location","size","add_ons","content_id","installed_at"},"newest_version",
 "has_package_icon","copies":[…],"add_ons":[{"content_id","title","owned","installed"?}],
 "missing_add_ons","size","reclaimable","install_next":[path],"install_next_size","merge"?:{"game",
 "update","version"}}`. `state`: `up_to_date`, `update_available` (an update here is newer than the
 PS4's version), `not_installed`, `needs_game` (only updates or add-ons here, the game not on the
 PS4), `on_ps4_only` (installed, no package here), `unknown` (no PS4 named or it did not answer:
-`ps4_error` says why). A copy is a package as `library/scan` gives it plus `"origin":"folder"|"source"`,
+`ps4_error` says why). A copy is a package as `library/scan` gives it (with `"modified"`, Unix seconds, and `"folder":true`
+for a game folder, which is never installed, extra or removed from here) plus `"origin":"folder"|"source"`,
 `"place"` (the watched folder), `"on_ps4"`, `"newest"` (the newest of its kind, or of its add-on),
 and, for an extra copy, `"extra":"same"|"older"` and `"kept"` (the copy kept). `install_next` is
 what to install, in order, so the PS4 has the newest of everything here: the game first when it
@@ -786,6 +802,14 @@ is on this computer too: a network source is never written to); the copy kept mu
 `same` copy must still be the same file (its size and header). Removed copies go to this
 computer's trash unless `for_good`.
 
+Checking a copy reads the whole package once and compares it with the SHA-256 digests in its
+header: of the header, of its tables and of the game's data, and, block by block, with the
+package's table of 64 KiB block digests to say how much is bad. `damage.kind`: `data` (the game's
+data is not what the package says), `truncated` (the file is shorter than its header says),
+`structure` (its tables), `metadata` (only the header's word; the data is right). A package whose
+data digest is blank is only read from start to end (`method` `bytes`). One check reads at a time;
+finished ones are kept for the app until the engine restarts.
+
 Covers: a package's icon (a game's first), else the PS4's icon for the title (with `addr`), else,
 with `online_covers` on, one looked up once on a public PS4 title site (no account) and kept in
 the engine's data folder; a title the site does not know is not asked about again for a day.
@@ -794,10 +818,12 @@ the engine's data folder; a title the site does not know is not asked about agai
 
 | Route | Answer |
 |---|---|
-| `POST /api/fpkg/inspect` `{"source","update"?,"whole_game"?,"output_dir"?,"name"?}` | `{"source","update","whole_game","kind":"game"\|"patch"\|"addon"\|"other","title","title_id","content_id","version","category","package","delta","addon_data","update_facts","merge":{"title_id","title","game_version","update_version","replaced","added"}?,"files","bytes","estimate","can_build","why"?,"why_code"?,"output_dir","name","output","output_exists","free","needed","room"}`: nothing is written |
-| `POST /api/fpkg/build` `{…as inspect,"keep_both"?,"gentle"?}` | 202 and the build's status (below), with its `id` |
+| `POST /api/fpkg/inspect` `{"source","update"?,"whole_game"?,"output_dir"?,"name"?}` | `{"source","update","whole_game","kind":"game"\|"patch"\|"addon"\|"other","title","title_id","content_id","version","category","package","delta","addon_data","update_facts","merge":{"title_id","title","game_version","update_version","replaced","added"}?,"files","bytes","estimate","can_build","why"?,"why_code"?,"output_dir","name","output","output_exists","can_folder","folder_output","folder_exists","free","needed","room"}`: nothing is written |
+| `POST /api/fpkg/build` `{…as inspect,"keep_both"?,"gentle"?,"make"?:"pkg"\|"folder"}` | 202 and the build's status (below), with its `id`. `make: "folder"`: the package's (or the merged game's) files are written out as a game folder, `folder_output` in `inspect`; a folder as it is: 400 `bad_request` |
+| `POST /api/fpkg/files` `{"source"}` | `{"files":[{"path","size"}],"count","bytes","empty_dirs","truncated"}`: the files inside a package (or game folder), at most 50 000 listed |
+| `GET /api/fpkg/file?source=&path=` | One of those files, to save; not in it: 404 `not_found`; over 512 MiB: 400 `too_big` |
 | `GET /api/fpkg/builds` | `{"builds":[status,…]}`, newest first |
-| `GET /api/fpkg/builds/{id}` | `{"id","state":"running"\|"done"\|"failed"\|"cancelled","stage":"write"\|"hash"\|"verify","done","total","progress","bytes","source","update","output","title","content_id","version","started_ms","elapsed_ms","size"?,"files"?,"error"?}` |
+| `GET /api/fpkg/builds/{id}` | `{"id","make":"pkg"\|"folder","state":"running"\|"done"\|"failed"\|"cancelled","stage":"write"\|"hash"\|"verify","done","total","progress","bytes","source","update","output","title","content_id","version","started_ms","elapsed_ms","size"?,"files"?,"error"?}` |
 | `POST /api/fpkg/builds/{id}/cancel` | the status; the build stops at its next block |
 
 Makes a PS4 fake package the PS4's installer takes, on this computer. `source` is a game: a folder
@@ -1077,7 +1103,7 @@ Copying from one PS4 to another directly is not in this version.
 `protocol` is `smb`, `ftp`, `ftps` (explicit TLS), `sftp`, `webdav`, `webdavs` (HTTPS) or `nfs`
 (NFSv3 over TCP: `share` is the export, empty for the server's exports as folders, and `user` a
 `uid:gid`, empty for 0:0; no password; the mount service is found through the portmapper on 111,
-over TCP or UDP). `allow_rename` (off by default) lets Library's Rename rename package files on
+over TCP or UDP). `allow_rename` (off by default) lets Rename in Games rename package files on
 the source; it is the only change the app ever makes on a source. A file
 on a source is named `remote://<source id>/<path>` everywhere the API takes a package or folder:
 `GET /api/library/scan?dir=`, `GET /api/library/package?path=` (and its icon),
@@ -1099,6 +1125,35 @@ changed one fails with reason `source_host_key` and its `host_key` fingerprint t
 failures: `source_auth` (sign-in refused), `source_unreachable`, `not_found` (no such source,
 file or folder); each has a plain `hint` when there is one. A session is kept per source for two
 minutes and signed in again after a dropped connection. Not tried with a PS4 yet.
+
+## Mesh Drive
+
+A folder kept the same on several devices, with its home in a folder on a PS4. Each device that
+joins picks a folder of its own; its engine compares that folder with the home every half minute
+while the helper answers and copies what changed. The PS4's list of drives is the document `drives`
+of `/api/mesh/doc`. A helper without that document answers `{"supported":false}`. Not tested on a
+PS4 yet.
+
+What keeps files safe: a folder or a home without its `.ps4upload-mesh` file is offline, never
+"everything deleted"; a deleted or replaced file goes to the folder's `.ps4upload-trash/<date>/` for
+30 days; a file changed on both sides is kept twice (`name (conflict from <device> <time>)`); a pass
+that would delete more than 50 files and more than half of the drive waits for
+`POST /api/drive/confirm`; one device at a time syncs a drive (the lock `drive:<id>` on the PS4).
+
+| Route | Answer |
+|---|---|
+| `GET /api/drive?addr=` | `{"supported":true,"me","kind","suggest","drives":[{"id","name","hub","members":[...],"links":[...],"stats","lock":{"alg"}?}],"local":[{"drive","member","path","status":{"state","detail","detail_code","files","bytes","todo","done","current","held_deletes","held_paths","skipped","away","last_ok"}}],"free":{"<drive>":bytes},"elsewhere":[...]}`. `state`: `idle`, `syncing`, `waiting`, `offline`, `paused`, `confirm`, `error`. `lock` only says a password is set |
+| `GET /api/drive/local` | `{"folders":[{"drive","member","name","console","path","links","status"}]}`: this device's folders on every PS4, answered while a PS4 is off too |
+| `POST /api/drive/check` `{"addr","hub"?,"hub_name"?,"path"?,"drive"?,"console"?}` | `{"hub","local"}`, each `{"path","ok","exists","will_create","files","more","marker","problem","detail"}`: whether a folder can be used; nothing is changed |
+| `POST /api/drive/create` `{"addr","name","hub","hub_name"?,"path","password"?}` | `{"ok":true,"drive"}`: `hub` is the home on the PS4 (`hub_name`: a new folder in it), `path` this device's folder |
+| `POST /api/drive/join` `{"addr","drive","path","password"?}` | `{"ok":true,"member"}`; 403 `password_needed:` or `wrong_password:` at the start of `error` |
+| `POST /api/drive/leave` `{"addr","drive","member"}`, `POST /api/drive/delete` `{"addr","drive"}` | `{"ok":true}`: no file is deleted. `"later":true`: the PS4 did not answer; done on this device, and there once it does |
+| `POST /api/drive/pause` `{"addr","drive","member","paused"}`, `POST /api/drive/sync` `{"addr","drive"}` | `{"ok":true}` |
+| `POST /api/drive/confirm` `{"addr","drive","member"}` | `{"ok":true}`: the deletes a folder holds back go ahead |
+| `POST /api/drive/password` `{"addr","drive","password"?,"current"?}` | `{"ok":true,"pending":[...]}`: no `password` removes it; `pending`: linked PS4s that did not answer |
+| `POST /api/drive/link` `{"addr","drive","console","hub","hub_name"?,"name"?,"here_name"?}`, `POST /api/drive/unlink` `{"addr","drive","console","allow_deletes"?}` | `{"ok":true}`: the drive is kept on a second PS4 too, the bytes going through this computer; `allow_deletes` lets the deletes a link holds back go ahead instead |
+| `GET /api/drive/conflicts?addr=&drive=` | `{"conflicts":[{"copy","original","device","stamp","copy_size","copy_mtime","original_size","original_mtime"}]}` |
+| `POST /api/drive/resolve` `{"addr","drive","copy","action":"keep_copy"\|"keep_original"\|"keep_both","name"?}` | `{"ok":true,"kept"}`; 409 `busy:` while the drive syncs |
 
 ## Cheats and patches (GoldHEN)
 
@@ -1242,8 +1297,8 @@ a week are removed when the next one starts.
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
 | `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
 | `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
-| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default) |
-| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?}` | the settings now (a field left out stays); out of range: 400 `bad_request` |
+| `GET /api/transfers/settings?addr=` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool,"wake_by_ps4"?:{"<address>":bool}}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default. With `addr`, as it is for that PS4; without, for every PS4 with no choice of its own in `wake_by_ps4`) |
+| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?,"addr"?}` (`addr`: `wake_for_uploads` for that PS4 only) | the settings now (a field left out stays); out of range: 400 `bad_request` |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 
@@ -1394,8 +1449,8 @@ data folder (phone), returned as `path`.
 
 Minion is a set of plain pages, made for the controller, that the engine serves to the PS4's own
 Internet Browser at `http://<engine host>:19310/minion` (below `PS4UPLOAD_BASE_URL` when set). They
-show the PS4, install packages (network sources, Library and Collection folders, packages made
-here, a link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
+show the PS4, install packages (saved servers, the game folders, packages made here, a
+link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
 shows, with its pause, resume, move and remove, and Stop install for an install the PS4 accepted:
 `POST /api/ps4/install/cancel`), show the Collection with each game's next step
 to install, list and uninstall games, add cheats from the repositories, send
@@ -1405,9 +1460,13 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 
 | Route | Answer |
 |---|---|
-| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19310/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
+| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19310/minion"\|null,"app_file":{"state","path","error"?}\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4; `app_file` is the address file the PS4Upload Minion app reads (below): `state` `pending`, `written`, `removed` or `failed` (null before anything was tried). A write that failed or never happened is tried again in the background when this is read (at most every 30 s) |
 | `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
+| `GET /api/minion/app/installed?addr=` | PS4Upload Minion on that PS4, as `GET /api/play/app/installed` answers for Play: `{"title_id": "FAKE99266", "bundled", "installed", "action"}` (the release's `PS4Upload-Minion-<version>-ps4.pkg`, or `PS4UPLOAD_MINION_PKG`) |
+| `POST /api/minion/app/install` `{addr, replace?}` | Installs or updates it, as `POST /api/play/app/install` does for Play (an installed one is uninstalled first). 409 `not_newer` when that version or a newer one is installed (unless `replace`) |
+| `POST /api/minion/app/remove` `{addr, delete_data?}` | The PS4's uninstall of it; `delete_data` also deletes `/data/ps4upload-minion` |
+| `POST /api/minion/app/open` `{addr}` | Starts it on the PS4 (the same launch as Games: 403 `experimental_off` until Settings › Experimental allows it); it opens the Internet Browser on Minion's address |
 
 - **Off by default:** every page answers 404. With Minion on, who may open the pages: this
   computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
@@ -1420,12 +1479,18 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
   power, the fan, ejecting a USB drive and stopping an install ask first on a page of their own, and so does "Uninstall and install again" for a queued
-  install the PS4 already had. A page can only name packages on saved sources, in the Library or
-  Collection folders, made by this engine or at an http(s) link (Collection's Install next uses
+  install the PS4 already had. A page can only name packages on saved sources, in the game folders
+  (Minion's `library` list and the Collection's folders), made by this engine or at an http(s) link (Collection's Install next uses
   only the collection's own list); backups in the engine's backup
   folder; and payloads downloaded from a payload source. Source passwords are never shown.
 - **Language.** The PS4's pick (Language page, a cookie), else the app's (`lang`), else the
   browser's, else English.
+- **The PS4Upload Minion app** (title `FAKE99266`, apps/minion) is a small PS4 app that opens the
+  PS4's Internet Browser on the address and closes. It reads the address from
+  `/data/ps4upload-minion/url.txt`, which the engine writes through the helper when Minion is
+  turned on or its PS4 or address changes, removes when Minion is turned off or moves to another
+  PS4, and writes again at start. No file: the app shows the PS4's notification saying to turn
+  Minion on. Nothing touches the PS4's app database: the app is installed like any package.
 
 ## AI assistants (MCP)
 
@@ -1469,8 +1534,9 @@ assistant connected to it can do whatever you can on your PS4.
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply`, `folder_sizes`, `folder_sizes_measure`, `health_scan`, `health_fix`, `health_junk` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
+| Mesh Drive | `drive_list`, `drive_sync`, `drive_pause` |
 | Temperatures and power | `hw_temps`, `power_control` |
-| Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
+| Processes, ports and the shell | `processes_list`, `processes_kill`, `net_ports`, `shell_run` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
 | Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write`, `files_extract` (a copy, an unpacking or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
 | Stopping an install | `install_cancel_on_console` |
@@ -1483,6 +1549,11 @@ assistant connected to it can do whatever you can on your PS4.
 | Play Together | `together_status`, `together_room`, `together_routes`, `together_open`, `together_invite`, `together_decide`, `together_kick`, `together_settings`, `together_close`, `room_test_guest`, `room_test_guest_status`, `room_test_guest_stop` |
 | The app's settings | `settings_get`, `settings_set` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
+
+What never reaches an agent: Tailscale's sign-in link, a Share link in a status read, and the
+documents a PS4 keeps that hold keys (`GET`/`POST /api/mesh/doc` for `state`, `consoles`, `drives`
+and the settings backups are refused; `drive_list` says what drives there are, never a password's
+hash).
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
 `ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:
@@ -1525,6 +1596,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `profile_set_local_username` | Rename a user on the PS4 |
 | `profile_apply_avatar`, `profile_avatar_restore` | Write a user's picture files in the PS4's system data (or put the old ones back) |
 | `user_delete` | Remove a user and their saves from the PS4; cannot be undone (Settings › Experimental) |
+| `shell_run` | One command of the helper's built-in shell on the PS4 (this computer only) |
 | `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_copy`, `files_extract` | Copy, or unpack a .zip, on the PS4 (with `overwrite`, replaces files of the same name) |

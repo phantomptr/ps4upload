@@ -27,7 +27,7 @@ import {
 import { Callout } from "./ui";
 
 export const MCP_DOC =
-  "https://github.com/phantomptr/ps4upload/blob/main/README.md#use-with-an-ai-assistant-mcp";
+  "https://github.com/phantomptr/ps4upload/blob/main/MCP.md";
 
 export default function ConnectTab() {
   const tr = useTr();

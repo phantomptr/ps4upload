@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import clsx from "clsx";
-import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Library, Loader2, PackagePlus, Pencil, Plus, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Loader2, Network, PackagePlus, Pencil, Plus, RefreshCw, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   acceptSourceKey,
   addSource,
@@ -22,12 +22,13 @@ import {
 } from "../api/engine";
 import { getCollectionSettings, putCollectionSettings } from "../api/collection";
 import { Button, EmptyState, ErrorCard, Spinner } from "../components";
-import { Card, PageHeader } from "../components/Card";
+import { Card } from "../components/Card";
+import { SectionHeading } from "../components/SectionHeading";
 import { Dialog } from "../components/Dialog";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
-import { gamesTabLink } from "../lib/gamesTab";
+import { GAMES_LINK } from "../lib/gamesTab";
 import { isPackagePath } from "../lib/install";
 import { parseFolders, uniqueFolders } from "../lib/library";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -38,7 +39,7 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { namesIn } from "../lib/folderNames";
 import { remoteName, sendFromSource } from "../state/sourceSend";
 
-/** Library's saved folders (screens/Library.tsx). */
+/** The game folders as saved on this device (Games keeps them the same as the engine's). */
 const LIBRARY_FOLDERS_KEY = "ps4upload.library.folders";
 
 const DEFAULT_PORTS: Record<SourceProtocol, number> = {
@@ -56,7 +57,7 @@ const fieldClass =
 
 type Notice = { tone: "good" | "bad"; text: string };
 
-export default function Sources() {
+export function ServersSection() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
   const [sources, setSources] = useState<Source[] | null>(null);
@@ -80,11 +81,50 @@ export default function Sources() {
     void load();
   }, [load]);
 
+  // Every server is looked at once the list is in, so the dots mean something. Quietly: a server
+  // that is off is the dot's to say, not a red line under each.
+  const [status, setStatus] = useState<Record<string, ServerStatus>>({});
+  const check = useCallback((list: readonly Source[]) => {
+    for (const s of list) {
+      testSource(s.id, { quiet: true }).then(
+        (r) => setStatus((m) => ({ ...m, [s.id]: serverStatus(r) })),
+        () => setStatus((m) => ({ ...m, [s.id]: "offline" })),
+      );
+    }
+  }, []);
+  const ids = sources?.map((s) => s.id).join(" ") ?? "";
+  const latest = useRef(sources);
+  useEffect(() => {
+    latest.current = sources;
+  }, [sources]);
+  useEffect(() => {
+    if (ids) check(latest.current ?? []);
+  }, [ids, check]);
+  const refresh = async () => {
+    setStatus({});
+    await load();
+    check(latest.current ?? []);
+  };
+
+  // /shared-folders?add=1 and ?edit=<id>: straight to the form.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (sources === null) return;
+    const edit = params.get("edit");
+    const browse = params.get("browse");
+    if (browse) setBrowsing(sources.find((s) => s.id === browse) ?? null);
+    else if (params.get("add")) setEditing("new");
+    else if (edit) setEditing(sources.find((s) => s.id === edit) ?? null);
+    else return;
+    setParams({}, { replace: true });
+  }, [sources, params, setParams]);
+
   const test = async (s: Source) => {
     setTests((t) => ({ ...t, [s.id]: "busy" }));
     try {
       const r = await testSource(s.id);
       setTests((t) => ({ ...t, [s.id]: r }));
+      setStatus((m) => ({ ...m, [s.id]: serverStatus(r) }));
     } catch (e) {
       setTests((t) => ({ ...t, [s.id]: { ok: false, error: errorText(tr, e), reason: "", hint: "", hostKey: "" } }));
     }
@@ -114,20 +154,29 @@ export default function Sources() {
   };
 
   return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_sources")} description={tr("sources_intro")} />
+    <section aria-labelledby="servers-heading" className="flex flex-col gap-4">
+      <SectionHeading
+        id="servers-heading"
+        icon={Network}
+        title={tr("sources_saved")}
+        description={tr("sources_intro")}
+        right={
+          <>
+            <Button variant="ghost" onClick={() => void refresh()}>
+              <RefreshCw className="h-4 w-4" aria-hidden />
+              {tr("refresh")}
+            </Button>
+            <Button variant="primary" onClick={() => setEditing("new")}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {tr("sources_add")}
+            </Button>
+          </>
+        }
+      />
 
       {notice && <NoticeLine notice={notice} onClose={() => setNotice(null)} />}
 
-      <Card
-        title={tr("sources_saved")}
-        actions={
-          <Button variant="primary" onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" aria-hidden />
-            {tr("sources_add")}
-          </Button>
-        }
-      >
+      <Card>
         {loadError !== null ? (
           <ErrorCard error={loadError} onRetry={() => void load()} />
         ) : sources === null ? (
@@ -144,6 +193,7 @@ export default function Sources() {
                 key={s.id}
                 source={s}
                 test={tests[s.id]}
+                status={status[s.id]}
                 onTest={() => void test(s)}
                 onTrust={(fp) => void trust(s, fp)}
                 onEdit={() => setEditing(s)}
@@ -191,7 +241,7 @@ export default function Sources() {
           </div>
         </Dialog>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -251,9 +301,37 @@ function TestResult({ result, onTrust }: { result: SourceTest; onTrust?: (finger
   );
 }
 
+type ServerStatus = "reachable" | "auth-failed" | "offline";
+
+/** What trying a server says of it: it answers; it answers but will not let this app in (the sign-in, or
+ *  a key not trusted yet); or it does not answer. */
+export function serverStatus(r: SourceTest): ServerStatus {
+  if (r.ok) return "reachable";
+  return r.hostKey || /auth|sign|login|password|denied|credential/i.test(`${r.reason} ${r.error}`) ? "auth-failed" : "offline";
+}
+
+function StatusLine({ status }: { status: ServerStatus | undefined }) {
+  const tr = useTr();
+  const [color, key] =
+    status === "reachable"
+      ? ["bg-[var(--color-good)]", "conn_status_ok"]
+      : status === "auth-failed"
+        ? ["bg-[var(--color-bad)]", "conn_status_auth"]
+        : status === "offline"
+          ? ["bg-[var(--color-muted)]", "conn_status_offline"]
+          : ["bg-[var(--color-border)]", "conn_status_unknown"];
+  return (
+    <span className="inline-flex min-h-9 items-center gap-1.5 text-xs text-[var(--color-muted)]">
+      <span className={clsx("h-2 w-2 rounded-full", color)} aria-hidden />
+      {tr(key)}
+    </span>
+  );
+}
+
 function SourceRow({
   source,
   test,
+  status,
   onTest,
   onTrust,
   onEdit,
@@ -262,6 +340,7 @@ function SourceRow({
 }: {
   source: Source;
   test?: SourceTest | "busy";
+  status?: ServerStatus;
   onTest: () => void;
   onTrust: (fingerprint: string) => void;
   onEdit: () => void;
@@ -283,6 +362,7 @@ function SourceRow({
             {source.user ? (source.hasSecret ? tr("sources_saved_password") : source.user) : tr("sources_guest")}
           </p>
         </div>
+        <StatusLine status={status} />
         <div className="flex flex-wrap items-center gap-1">
           <Button variant="primary" onClick={onBrowse}>
             <FolderSearch className="h-4 w-4" aria-hidden />
@@ -691,22 +771,16 @@ function Browser({
     onNotice({ tone: "good", text: tr("sources_install_added", { name: remoteName(remote) }) });
   };
 
-  const addToLibrary = () => {
+  /** Games watches this folder too: the engine keeps its folders, and the saved list Minion
+   *  reads gets it as well (Games keeps the two the same). */
+  const addToGames = async () => {
     const remote = sourcePath(source.id, dir);
-    const folders = uniqueFolders([...parseFolders(safeGetItem(LIBRARY_FOLDERS_KEY)), remote]);
-    safeSetItem(LIBRARY_FOLDERS_KEY, JSON.stringify(folders));
-    logAction(`sources: ${remote} added to Library`);
-    void navigate(gamesTabLink("library"));
-  };
-
-  /** The Collection watches this folder too (its folders are kept by the engine). */
-  const addToCollection = async () => {
-    const remote = sourcePath(source.id, dir);
+    safeSetItem(LIBRARY_FOLDERS_KEY, JSON.stringify(uniqueFolders([...parseFolders(safeGetItem(LIBRARY_FOLDERS_KEY)), remote])));
     try {
       const saved = await getCollectionSettings();
       await putCollectionSettings({ folders: uniqueFolders([...saved.folders, remote]) });
-      logAction(`sources: ${remote} added to Collection`);
-      void navigate(gamesTabLink("collection"));
+      logAction(`sources: ${remote} added to Games`);
+      void navigate(GAMES_LINK);
     } catch (e) {
       onNotice({ tone: "bad", text: errorText(tr, e) });
     }
@@ -740,13 +814,9 @@ function Browser({
       title={tr("sources_browsing", { name: source.name })}
       actions={
         <>
-          <Button onClick={addToLibrary}>
-            <Library className="h-4 w-4" aria-hidden />
-            {tr("sources_add_library")}
-          </Button>
-          <Button onClick={() => void addToCollection()}>
+          <Button onClick={() => void addToGames()}>
             <LayoutGrid className="h-4 w-4" aria-hidden />
-            {tr("sources_add_collection")}
+            {tr("sources_add_games")}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             <X className="h-4 w-4" aria-hidden />

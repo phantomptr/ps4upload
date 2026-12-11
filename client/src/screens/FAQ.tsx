@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Check, ChevronDown, Link2, Search } from "lucide-react";
-import { EmptyState, PageHeader } from "../components";
+import { Check, ChevronDown, Link2, Search, X } from "lucide-react";
+import { Button, EmptyState, PageHeader } from "../components";
 import { Tabs, tabId } from "../components/Tabs";
 import {
   FAQ_ENTRIES,
@@ -17,7 +17,7 @@ import {
 import { useTr } from "../state/lang";
 
 const fieldClass =
-  "min-h-11 w-full rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] ps-10 pe-4 text-sm placeholder:text-[var(--color-muted)]";
+  "min-h-11 w-full rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] ps-10 pe-11 [&::-webkit-search-cancel-button]:appearance-none text-sm placeholder:text-[var(--color-muted)]";
 
 /**
  * Help: the app's FAQ (the same questions as FAQ.md), translated, in topics. `/faq?item=<id>`
@@ -38,6 +38,9 @@ export default function FAQ() {
   }
   const topic = faqTopicFor(item, params.get("topic"));
   const searching = query.trim() !== "";
+  const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
+  // Open all / Close all, for the topic on show.
+  const [all, setAll] = useState<{ topic: string; open: boolean } | null>(null);
   const shown = useMemo(
     () => (searching ? searchFaq(FAQ_ENTRIES, (k) => tr(k), query) : FAQ_ENTRIES.filter((e) => e.topic === topic)),
     [tr, query, searching, topic],
@@ -52,7 +55,8 @@ export default function FAQ() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_help")} description={tr("faq_intro")} />
-      <label className="relative block max-w-md">
+      <div className="flex flex-wrap items-center gap-3">
+      <label className="relative block w-full max-w-md">
         <span className="sr-only">{tr("faq_search")}</span>
         <Search
           className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-muted)]"
@@ -65,7 +69,27 @@ export default function FAQ() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label={tr("faq_clear_search")}
+            className="absolute end-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-[var(--color-muted)] hover:text-[var(--color-text)]"
+          >
+            <X size={14} aria-hidden />
+          </button>
+        )}
       </label>
+      {searching ? (
+        <span className="text-xs text-[var(--color-muted)]" data-testid="faq-hit-count" role="status">
+          {tr("faq_results", { count: shown.length })}
+        </span>
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => setAll({ topic, open: !(all?.topic === topic && all.open) })}>
+          {all?.topic === topic && all.open ? tr("faq_collapse_all") : tr("faq_expand_all")}
+        </Button>
+      )}
+      </div>
       {!searching && (
         <Tabs
           tabs={FAQ_TOPICS.map((id) => ({
@@ -90,7 +114,7 @@ export default function FAQ() {
         ) : (
           <ul className="flex flex-col gap-2">
             {shown.map((e) => (
-              <Question key={e.id} entry={e} open={searching || e.id === item} />
+              <Question key={e.id} entry={e} words={words} open={searching || e.id === item || (all?.topic === e.topic && all.open)} />
             ))}
           </ul>
         )}
@@ -99,7 +123,26 @@ export default function FAQ() {
   );
 }
 
-function Question({ entry, open }: { entry: FaqEntry; open: boolean }) {
+/** Each search word found in `text`, marked. */
+function Marked({ text, words }: { text: string; words: readonly string[] }) {
+  if (words.length === 0) return <>{text}</>;
+  const escaped = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return (
+    <>
+      {text.split(new RegExp(`(${escaped.join("|")})`, "gi")).map((p, i) =>
+        words.includes(p.toLowerCase()) ? (
+          <mark key={i} className="rounded bg-[var(--color-accent-soft)] px-0.5 text-[var(--color-text)]">
+            {p}
+          </mark>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function Question({ entry, open, words }: { entry: FaqEntry; open: boolean; words: readonly string[] }) {
   const tr = useTr();
   const [copied, setCopied] = useState(false);
   const blocks = faqBlocks(tr(faqAnswerKey(entry.id)));
@@ -118,17 +161,23 @@ function Question({ entry, open }: { entry: FaqEntry; open: boolean }) {
       {/* A search opens every match; `key` resets the toggle when it does. */}
       <details key={String(open)} open={open} className="group rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-4 py-1 shadow-[var(--edge-highlight),var(--shadow-1)]">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-medium">
-          <span>{tr(faqQuestionKey(entry.id))}</span>
+          <span>
+            <Marked text={tr(faqQuestionKey(entry.id))} words={words} />
+          </span>
           <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <div className="flex flex-col gap-2 pb-3 text-sm text-[var(--color-muted)]">
           {blocks.map((b, i) =>
             b.kind === "para" ? (
-              <p key={i}>{b.text}</p>
+              <p key={i}>
+                <Marked text={b.text} words={words} />
+              </p>
             ) : (
               <ul key={i} className="flex list-disc flex-col gap-1 ps-5">
                 {b.items.map((it, j) => (
-                  <li key={j}>{it}</li>
+                  <li key={j}>
+                    <Marked text={it} words={words} />
+                  </li>
                 ))}
               </ul>
             ),

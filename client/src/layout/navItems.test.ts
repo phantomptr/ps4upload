@@ -34,7 +34,7 @@ describe("the sidebar's screens", () => {
       ["Files & Storage", "Files", "Shared Folders", "Volumes", "Clean Up"],
       ["Console", "Console", "Payloads", "Accounts", "Backup & Restore"],
       ["Connect", "Connection"],
-      ["Diagnostics", "Activity & Logs", "Notifications"],
+      ["Diagnostics", "Activity & Logs", "Notifications", "Shell"],
       ["App", "Settings", "MCP & API", "Help"],
     ]);
   });
@@ -48,7 +48,7 @@ describe("a screen that moved", () => {
       expect(ALL_NAV_ITEMS.some((i) => i.to === from), from).toBe(false);
       expect(appSource, from).toContain(`path="${from}" element={<`);
       // Every old address is sent on, to the screen the pins go to as well.
-      const route = new RegExp(`path="${from}" element=\\{<(?:MovedTo|Navigate) to="${to}[?"]`);
+      const route = new RegExp(`path="${from}" element=\\{<(?:MovedTo|Navigate) to="${to}[?#"]`);
       expect(route.test(appSource), `${from} opens ${to}`).toBe(true);
     }
   });

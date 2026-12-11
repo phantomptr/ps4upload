@@ -61,9 +61,9 @@ in, and add your PS4 on **Connection**.
   the port to your own computer only (`-p 127.0.0.1:19310:19310`), and treat anyone who can reach
   the port as allowed.
 - **Files on the server.** A browser has no file picker for the server's files: type the path as
-  the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Install, Library,
-  Files, Cheats). Read-only is enough to install. Downloads from the PS4 go to your browser's
-  downloads.
+  the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Upload &
+  Install, Games, Files, Cheats). Read-only is enough to install. Downloads from the PS4 go to
+  your browser's downloads.
 - **Keep `/data` on a volume.** It holds the engine's own files: its key for talking to the helper,
   its log, bug reports. With a new key (a fresh volume), a helper already running on the PS4 has to
   be sent again.

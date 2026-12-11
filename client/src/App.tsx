@@ -27,12 +27,12 @@ const Volumes = lazyWithReload(() => import("./screens/Volumes"));
 const ConsoleBackup = lazyWithReload(() => import("./screens/ConsoleBackup"));
 const BugReport = lazyWithReload(() => import("./screens/BugReport"));
 const GameHub = lazyWithReload(() => import("./screens/GameHub"));
-const GamesScreen = lazyWithReload(() => import("./screens/GamesScreen"));
+const GamesScreen = lazyWithReload(() => import("./screens/Games"));
 const Hardware = lazyWithReload(() => import("./screens/Hardware"));
 const RemotePlay = lazyWithReload(() => import("./screens/RemotePlay"));
 const PlaySetup = lazyWithReload(() => import("./screens/Play/setup"));
 const PadRemote = lazyWithReload(() => import("./screens/Play/PadRemote"));
-const MakePackage = lazyWithReload(() => import("./screens/MakePackage"));
+const Workshop = lazyWithReload(() => import("./screens/Workshop"));
 const Saves = lazyWithReload(() => import("./screens/Saves"));
 const Captures = lazyWithReload(() => import("./screens/Captures"));
 const Cheats = lazyWithReload(() => import("./screens/Cheats"));
@@ -47,7 +47,8 @@ const Payloads = lazyWithReload(() => import("./screens/Payloads"));
 const Settings = lazyWithReload(() => import("./screens/Settings"));
 const Send = lazyWithReload(() => import("./screens/Send"));
 const Share = lazyWithReload(() => import("./screens/Share"));
-const Sources = lazyWithReload(() => import("./screens/Sources"));
+const SharedFolders = lazyWithReload(() => import("./screens/SharedFolders"));
+const Shell = lazyWithReload(() => import("./screens/Shell"));
 const Thanks = lazyWithReload(() => import("./screens/Thanks"));
 const Accounts = lazyWithReload(() => import("./screens/Accounts"));
 const TvHome = lazyWithReload(() => import("./screens/Tv"));
@@ -177,6 +178,7 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/files" element={<Files />} />
         {/* Search and Disk usage are views of Files. */}
         <Route path="/search" element={<MovedTo to="/files" set={{ view: "search" }} />} />
+        <Route path="/backup" element={<MovedTo to="/files" set={{ view: "snapshots" }} />} />
         <Route path="/disk-usage" element={<MovedTo to="/files" set={{ view: "space" }} />} />
         {/* Activity & Logs: Tasks (now, history, stats), Logs and the Audit log are its tabs. */}
         <Route path="/tasks" element={<ActivityLogs />} />
@@ -184,16 +186,17 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/activity" element={<MovedTo to="/tasks" set={{ view: "history" }} />} />
         <Route path="/logs" element={<MovedTo to="/tasks" tab="logs" />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/shell" element={<Shell />} />
         {/* Uploads and installs are one screen. */}
         <Route path="/send" element={<Send />} />
         <Route path="/install" element={<MovedTo to="/send" />} />
         <Route path="/upload" element={<MovedTo to="/send" />} />
         {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
             is the Workshop. The old addresses still open them (saved links, old pins). */}
-        <Route path="/collection" element={<MovedTo to="/games" tab="collection" />} />
+        <Route path="/collection" element={<MovedTo to="/games" />} />
         <Route path="/collection/:titleId" element={<ToGamePage />} />
-        <Route path="/library" element={<MovedTo to="/games" tab="library" />} />
-        <Route path="/workshop" element={<MakePackage />} />
+        <Route path="/library" element={<MovedTo to="/games" />} />
+        <Route path="/workshop" element={<Workshop />} />
         <Route path="/make-package" element={<MovedTo to="/workshop" />} />
         <Route path="/games" element={<GamesScreen />} />
         <Route path="/games/:titleId" element={<GameHub />} />
@@ -226,8 +229,9 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/whats-new" element={<MovedTo to="/faq" tab="whats-new" />} />
         <Route path="/thanks" element={<Thanks />} />
         <Route path="/first-run" element={<FirstRun />} />
-        <Route path="/shared-folders" element={<Sources />} />
+        <Route path="/shared-folders" element={<SharedFolders />} />
         <Route path="/sources" element={<MovedTo to="/shared-folders" />} />
+        <Route path="/mesh-drive" element={<Navigate to="/shared-folders#mesh-drive" replace />} />
         <Route path="/tv" element={<TvHome />} />
         <Route path="*" element={<StartScreen />} />
       </Route>

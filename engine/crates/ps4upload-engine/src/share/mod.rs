@@ -34,7 +34,7 @@
 //!   `POST /api/share/receive/{id}/accept {items, dest?}`; `DELETE /api/share/receive/{id}`;
 //!   `POST /api/share/receive/{id}/use-save {addr, user, item}`;
 //!   `POST /api/share/receive/{id}/use-cheats {addr, item}`;
-//!   `GET /api/share/receive/{id}/data/{item}` a note's text.
+//!   `GET /api/share/receive/{id}/data/{item}` a note's text, or a game's controls.
 //!
 //! **Diagnostics**: what is shown is in memory and read when asked; one log line per share
 //! event (category `together`), nothing periodic, nothing on the hub. History is a small file.
@@ -452,7 +452,7 @@ pub(crate) async fn rtc_session(socket: crate::join_net::RtcSocket, _ip: IpAddr,
 /// One thing to share, as the app's page names it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ShareItemSpec {
-    /// `save`, `media` (screenshots and clips), `cheats` or `note`.
+    /// `save`, `media` (screenshots and clips), `cheats`, `controls` or `note`.
     pub kind: ItemKind,
     /// The PS4 it is on (a save, captures, cheat files).
     #[serde(default, alias = "addr", alias = "host")]
@@ -473,6 +473,9 @@ pub struct ShareItemSpec {
     /// A note's text.
     #[serde(default)]
     pub text: Option<String>,
+    /// A game's controls, as the app keeps them.
+    #[serde(default)]
+    pub data: Option<Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1252,19 +1255,28 @@ fn received_title(rx_id: &str, item: &str) -> Option<String> {
     })
 }
 
-/// `GET /api/share/receive/{id}/data/{item}`: a received note, as `{kind, files: {"note.txt"}}`.
+/// `GET /api/share/receive/{id}/data/{item}`: a received note or a game's controls, as
+/// `{kind, files: {"note.txt": "…"}}` or `{kind, files: {"controls.json": {…}}}`.
 pub async fn receive_data(AxPath((id, item)): AxPath<(String, String)>) -> Response {
     let (dir, kind) = match received_dir(&id, &item) {
         Ok(x) => x,
         Err(r) => return r,
     };
     let mut files = serde_json::Map::new();
-    let p = dir.join("note.txt");
-    if std::fs::symlink_metadata(&p)
-        .is_ok_and(|m| m.is_file() && m.len() <= manifest::MAX_INLINE as u64)
-    {
-        if let Ok(t) = std::fs::read_to_string(&p) {
-            files.insert("note.txt".into(), Value::String(t));
+    for name in ["note.txt", "controls.json"] {
+        let p = dir.join(name);
+        if !std::fs::symlink_metadata(&p)
+            .is_ok_and(|m| m.is_file() && m.len() <= manifest::MAX_INLINE as u64)
+        {
+            continue;
+        }
+        let Ok(t) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        if name == "note.txt" {
+            files.insert(name.into(), Value::String(t));
+        } else if let Ok(v) = serde_json::from_str::<Value>(&t) {
+            files.insert(name.into(), v);
         }
     }
     Json(json!({"kind": kind, "path": dir, "files": files})).into_response()

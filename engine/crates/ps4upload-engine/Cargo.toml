@@ -68,6 +68,10 @@ russh = { version = "0.66", default-features = false, features = ["ring", "rsa",
 russh-sftp = "4"
 async-trait = "0.1"
 thiserror.workspace = true
+# Mesh Drive (mesh_drive.rs): file hashes, and a drive's password kept as an Argon2id hash (the
+# same crates and versions as ps5upload's engine).
+blake3 = "1"
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 # Saved passwords are encrypted at rest with a per-install key (sources/store.rs), as ps5upload's.
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 getrandom = "0.4"

@@ -32,6 +32,7 @@ import {
   Send,
   Settings,
   Sparkles,
+  TerminalSquare,
   WandSparkles,
 } from "lucide-react";
 
@@ -91,6 +92,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
   { to: "/tasks", key: "nav_activity_logs", icon: Activity, section: "nav_section_diagnostics" },
   { to: "/notifications", key: "nav_notifications", icon: Bell },
+  // A console shell is for debugging: it sits with the other diagnostics.
+  { to: "/shell", key: "nav_shell", icon: TerminalSquare },
 
   { to: "/settings", key: "nav_settings", icon: Settings, section: "nav_section_app" },
   { to: "/mcp-api", key: "nav_mcp_api", icon: Plug },
@@ -168,8 +171,10 @@ const NAV_JOINED: Readonly<Record<string, string>> = {
 const NAV_INTO: Readonly<Record<string, string>> = {
   "/search": "/files",
   "/disk-usage": "/files",
+  "/backup": "/files",
   "/processes": "/payloads",
   "/upload": "/send",
+  "/mesh-drive": "/shared-folders",
 };
 
 /**

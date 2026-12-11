@@ -16,7 +16,7 @@ import { Toggle } from "./Toggle";
 /** How often an open card reads the list. */
 const EVERY_MS = 5000;
 
-const KIND_ICON: Record<string, LucideIcon> = { desktop: Monitor, android: Smartphone, ios: Smartphone, docker: Container };
+export const KIND_ICON: Record<string, LucideIcon> = { desktop: Monitor, android: Smartphone, ios: Smartphone, docker: Container };
 
 function Kind({ kind, online }: { kind: string; online: boolean }) {
   const Icon = KIND_ICON[kind] ?? MonitorSmartphone;
@@ -24,6 +24,16 @@ function Kind({ kind, online }: { kind: string; online: boolean }) {
     <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${online ? "text-[var(--color-good)]" : "text-[var(--color-muted)]"}`} aria-hidden />
   );
 }
+
+const KIND_KEY: Record<string, string> = {
+  desktop: "mesh_kind_desktop",
+  android: "mesh_kind_android",
+  ios: "mesh_kind_ios",
+  docker: "mesh_kind_docker",
+};
+
+/** How many browsers use the PS4 through this device (a web page's engine). */
+const browsers = (d: MeshDevice) => d.activity.find((a) => a.kind === "browsers")?.count ?? 0;
 
 /** This device, then those connected now, the others, and the blocked ones last. */
 export function sortDevices(devices: readonly MeshDevice[], you: string): MeshDevice[] {
@@ -149,7 +159,7 @@ export function DevicesSection({ addr, name }: { addr: string; name: string }) {
                     )}
                   </span>
                   <span className="block text-xs text-[var(--color-muted)]">
-                    {[d.os, d.app && `v${d.app}`, d.ip, d.first > 0 && tr("mesh_first_seen", { when: ago(d.first) })]
+                    {[tr(KIND_KEY[d.kind] ?? "mesh_kind_unknown"), d.os, d.app && `v${d.app}`, d.ip, d.first > 0 && tr("mesh_first_seen", { when: ago(d.first) })]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -158,6 +168,12 @@ export function DevicesSection({ addr, name }: { addr: string; name: string }) {
                       {itemText(tr, a)}
                     </span>
                   ))}
+                  {!d.blocked && browsers(d) > 0 && (
+                    <span className="block text-xs text-[var(--color-muted)]">{tr("mesh_browsers", { count: browsers(d) })}</span>
+                  )}
+                  {!d.blocked && d.online && work.length === 0 && browsers(d) === 0 && (
+                    <span className="block text-xs text-[var(--color-muted)]">{tr("mesh_idle")}</span>
+                  )}
                 </span>
               </span>
               <span className="flex flex-wrap gap-1">
@@ -184,6 +200,22 @@ export function DevicesSection({ addr, name }: { addr: string; name: string }) {
           );
         })}
       </ul>
+      {state.events.length > 0 && (
+        <div data-testid="devices-recent">
+          <h3 className="mb-1 text-sm font-semibold">{tr("mesh_recent")}</h3>
+          <ul className="space-y-1 text-sm">
+            {[...state.events]
+              .reverse()
+              .slice(0, 12)
+              .map((e) => (
+                <li key={e.seq} className="flex gap-2">
+                  <span className="shrink-0 text-xs text-[var(--color-muted)] tabular-nums">{ago(e.at)}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{e.text}</span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
       <Toggle
         checked={state.requireApproval}
         disabled={busy}

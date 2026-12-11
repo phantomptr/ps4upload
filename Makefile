@@ -19,7 +19,8 @@ PS4_FTP_PORT ?= 2121
 PS4_BOOT_PAYLOADS ?=
 
 .PHONY: all help setup install-sdk payload preflight send-payload hello send-hello ps4-log ps4-restore smoke-ps4 engine engine-release client run-client \
-        test test-engine test-client fmt lint clean hub test-hub hub-lock play play-ps4 play-pkg test-play
+        test test-engine test-client fmt lint clean hub test-hub hub-lock play play-ps4 play-pkg test-play \
+        minion test-minion
 
 all: payload engine client
 
@@ -41,7 +42,9 @@ help:
 	@echo "  make play            PS4Upload Play (apps/play): the PS4 package and the PS5 folder and zip (Docker)"
 	@echo "  make play-ps4        only the PS4 package: apps/play/dist/PS4Upload-Play-$(VERSION)-ps4.pkg"
 	@echo "  make play-pkg        both packages: apps/play/dist/PS4Upload-Play-$(VERSION)-ps4.pkg and -ps5.pkg"
-	@echo "  make test-play       PS4Upload Play's host tests (no Docker)"
+	@echo "  make test-play       PS4Upload Play's and PS4Upload Minion's host tests (no Docker)"
+	@echo "  make minion          PS4Upload Minion's PS4 package: apps/minion/dist/PS4Upload-Minion-$(VERSION)-ps4.pkg"
+	@echo "  make test-minion     PS4Upload Minion's host tests (no Docker)"
 	@echo "  make android-init / ios-init   the phone projects (gen/, gitignored), patched as CI does"
 	@echo "  make test            engine fmt/clippy/tests + client typecheck/lint/tests"
 	@echo "  make stress-new-tests  run each new or changed test 20 times (ASan + UBSan, CPU load, slowed)"
@@ -157,6 +160,15 @@ play-pkg: play
 
 test-play:
 	$(MAKE) -C apps/play unit
+	$(MAKE) -C apps/minion unit
+
+# PS4Upload Minion (apps/minion): the small PS4 app that opens Minion in the PS4's Internet
+# Browser. Built with Play's image and toolchain; never launch it on a PS5 either.
+minion:
+	$(MAKE) -C apps/minion ps4
+
+test-minion:
+	$(MAKE) -C apps/minion unit
 
 # The hub's container builds from deploy/Cargo.lock, pruned from engine/Cargo.lock: run after
 # the hub's dependencies or engine/Cargo.lock change (CI fails when it is stale).

@@ -15,14 +15,16 @@ export type KeepPs4Awake = "off" | "transfers" | "always";
 
 export const KEEP_PS4_AWAKE: readonly KeepPs4Awake[] = ["off", "transfers", "always"];
 
-/** Only a PS4 whose helper answers is asked: keeping one awake is not waking it. */
+/** Each by its own choice (`modeOf`). Only a PS4 whose helper answers is asked: keeping one awake is not waking it. */
 export function keepPs4AwakeTargets(
-  mode: KeepPs4Awake,
+  modeOf: (addr: string) => KeepPs4Awake,
   addrs: readonly string[],
   byAddr: Record<string, Pick<ConsoleRuntime, "light"> | undefined>,
   entries: readonly ActivityEntry[],
   queue: readonly Pick<QueueItem, "addr" | "console" | "status">[],
 ): string[] {
-  if (mode === "off") return [];
-  return addrs.filter((a) => byAddr[a]?.light === "up" && (mode === "always" || stillBusy(a, entries, queue)));
+  return addrs.filter((a) => {
+    const mode = modeOf(a);
+    return mode !== "off" && byAddr[a]?.light === "up" && (mode === "always" || stillBusy(a, entries, queue));
+  });
 }

@@ -100,6 +100,8 @@ export interface HwInfo {
   /** The system software as 0xMMmm0000. */
   sdkVersion: number | null;
   uptimeS: number | null;
+  /** The load over 1, 5 and 15 minutes; null from a helper that does not say. */
+  load: number[] | null;
 }
 
 const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -112,6 +114,7 @@ export function parseHwInfo(v: unknown): HwInfo {
     memory: numOrNull(o.memory),
     sdkVersion: numOrNull(o.sdk_version),
     uptimeS: numOrNull(o.uptime_s),
+    load: Array.isArray(o.load) && o.load.length === 3 && o.load.every((n) => numOrNull(n) !== null) ? (o.load as number[]) : null,
   };
 }
 

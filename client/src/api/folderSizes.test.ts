@@ -24,7 +24,7 @@ describe("folder sizes", () => {
 
   it("reads the hardware details and the system software", () => {
     const h = parseHwInfo({ ok: true, model: " AMD Jaguar ", cpus: 8, memory: 8_589_934_592, sdk_version: 0x09000000, uptime_s: 61 });
-    expect(h).toEqual({ model: "AMD Jaguar", cpus: 8, memory: 8_589_934_592, sdkVersion: 0x09000000, uptimeS: 61 });
+    expect(h).toEqual({ model: "AMD Jaguar", cpus: 8, memory: 8_589_934_592, sdkVersion: 0x09000000, uptimeS: 61, load: null });
     expect(systemSoftware(0x09000000)).toBe("9.00");
     expect(systemSoftware(0x07550000)).toBe("7.55");
     expect(systemSoftware(0x11000000)).toBe("11.00");

@@ -74,6 +74,60 @@ async fn processes_are_listed_and_only_unprotected_ones_stopped() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_console_screens_smaller_parts() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/net/interfaces?addr=127.0.0.1", b"").await;
+    assert_eq!(
+        (code, v["interfaces"][0]["name"].as_str()),
+        (200, Some("eth0")),
+        "{v}"
+    );
+    let (code, v) = req(a, "GET", "/api/ps4/power/telemetry?addr=127.0.0.1", b"").await;
+    assert_eq!((code, v["boot_cycles"].as_u64()), (200, Some(12)), "{v}");
+    let (code, v) = req(a, "POST", "/api/ps4/time/sync", br#"{"addr":"127.0.0.1"}"#).await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["unix"].as_u64().unwrap() > 1_700_000_000, "{v}");
+    for (action, want) in [("beep", 200), ("eject_disc", 501), ("format", 400)] {
+        let body = serde_json::json!({"addr": "127.0.0.1", "action": action}).to_string();
+        let (code, v) = req(a, "POST", "/api/ps4/peripheral", body.as_bytes()).await;
+        assert_eq!(code, want, "{action}: {v}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_command_runs_in_its_folder() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/shell/run",
+        br#"{"addr":"127.0.0.1","cmd":" cd /data ","cwd":"/user"}"#,
+    )
+    .await;
+    assert_eq!((code, v["cwd"].as_str()), (200, Some("/data")), "{v}");
+    assert_eq!(v["stdout"], "ran cd /data\n");
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/shell/run",
+        br#"{"addr":"127.0.0.1","cmd":"pwd","cwd":"data"}"#,
+    )
+    .await;
+    assert_eq!(v["cwd"], "/", "a folder that is not absolute is not used");
+    let long = serde_json::json!({"addr": "127.0.0.1", "cmd": "x".repeat(3000)}).to_string();
+    for bad in [r#"{"addr":"127.0.0.1","cmd":"  "}"#, long.as_str()] {
+        let (code, v) = req(a, "POST", "/api/ps4/shell/run", bad.as_bytes()).await;
+        assert_eq!(
+            (code, v["reason"].as_str()),
+            (400, Some("bad_request")),
+            "{v}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_ports_in_use_come_from_the_helpers_fixed_list() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;
@@ -1007,4 +1061,99 @@ async fn users_are_renamed_given_a_picture_with_an_undo_and_deleted_only_when_al
         (409, Some("unknown_format")),
         "{v}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn snapshots_are_made_listed_put_back_and_deleted() {
+    let node = TestNode::start().await;
+    node.put("/data/GoldHEN/cheats/a.json", b"{}".to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+    let post = |path: &'static str, v: serde_json::Value| async move {
+        let body = v.to_string();
+        req(a, "POST", path, body.as_bytes()).await
+    };
+    let (code, v) = post(
+        "/api/ps4/backup/snapshot",
+        json!({"addr": "127.0.0.1", "tag": "cheats", "path": "/data/GoldHEN/cheats/"}),
+    )
+    .await;
+    assert_eq!((code, v["files"].as_u64()), (200, Some(3)), "{v}");
+    let ts = v["timestamp"].as_i64().unwrap();
+    let (code, v) = req(a, "GET", "/api/ps4/backup/list?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["snapshots"][0]["tag"], "cheats", "{v}");
+
+    // A path no restore may write, a bad name, and one that is not there.
+    for (tag, path, want) in [
+        ("t", "/data/ps4upload/ava", 403),
+        ("t", "/system/x", 403),
+        ("t", "/data", 403),
+        ("../t", "/data/GoldHEN", 400),
+        ("t", "/data/gone", 404),
+    ] {
+        let (code, v) = post(
+            "/api/ps4/backup/snapshot",
+            json!({"addr": "127.0.0.1", "tag": tag, "path": path}),
+        )
+        .await;
+        assert_eq!(code, want, "{tag} {path}: {v}");
+    }
+
+    // What could not be put back is said.
+    let one = json!({"addr": "127.0.0.1", "tag": "cheats", "timestamp": ts});
+    let (code, v) = post("/api/ps4/backup/restore", one.clone()).await;
+    assert_eq!(
+        (code, v["files"].as_u64(), v["failed"].as_u64()),
+        (200, Some(2), Some(1)),
+        "{v}"
+    );
+    let (code, _) = post("/api/ps4/backup/delete", one.clone()).await;
+    assert_eq!(code, 200);
+    let (code, _) = post("/api/ps4/backup/delete", one.clone()).await;
+    assert_eq!(code, 404);
+    let (code, v) = post("/api/ps4/backup/restore", one).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn packages_on_the_ps4_are_listed_with_what_is_in_them() {
+    use crate::library::fixture;
+    let node = TestNode::start().await;
+    let pkg = || fixture::bytes(&fixture::Pkg::default());
+    node.put("/mnt/usb0/games/re2.pkg", pkg());
+    node.put("/mnt/usb0/broken.pkg", b"not a package".to_vec());
+    // An installed game on an extended-storage drive is not a copy to install or delete.
+    node.put("/mnt/ext0/user/app/CUSA00001/app.pkg", pkg());
+    node.put("/data/pkg/copy.pkg", pkg());
+    node.put("/data/ps4upload/x.pkg", pkg());
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/packages?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let got: Vec<_> = v["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["drive"].as_str().unwrap(),
+                p["path"].as_str().unwrap(),
+                p["title_id"].as_str().unwrap(),
+                p["unread"].is_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("/mnt/usb0", "/mnt/usb0/broken.pkg", "", true),
+            ("/mnt/usb0", "/mnt/usb0/games/re2.pkg", "CUSA33878", false),
+            ("/data", "/data/pkg/copy.pkg", "CUSA33878", false),
+        ],
+        "{v}"
+    );
+    assert_eq!(v["truncated"], false);
 }

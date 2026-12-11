@@ -364,7 +364,12 @@ static long long sysctl_num(const char *name) {
  * its cores, the memory in bytes, kern.sdk_version (the system software as 0xMMmm0000, e.g. 9.00
  * is 0x09000000) and the seconds since it booted. Any that do not answer are null. */
 int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len) {
-    char model[128], cpus[24], mem[24], sdk[24], up[24];
+    char model[128], cpus[24], mem[24], sdk[24], up[24], load[64];
+    struct { /* FreeBSD's struct loadavg (vm.loadavg) */
+        uint32_t ldavg[3];
+        long fscale;
+    } avg;
+    size_t alen = sizeof avg;
     struct timeval boot;
     size_t blen = sizeof boot;
     long long n;
@@ -385,12 +390,18 @@ int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len) {
     } else {
         snprintf(up, sizeof up, "null");
     }
+    if (sysctlbyname("vm.loadavg", &avg, &alen, NULL, 0) == 0 && alen == sizeof avg && avg.fscale > 0) {
+        double f = (double)avg.fscale;
+        snprintf(load, sizeof load, "[%.2f,%.2f,%.2f]", (double)avg.ldavg[0] / f, (double)avg.ldavg[1] / f, (double)avg.ldavg[2] / f);
+    } else {
+        snprintf(load, sizeof load, "null");
+    }
     PLOG(PLOG_DEBUG, PLOG_HELPER, "hw.info: model '%s' cpus %s mem %s sdk %s up %s", model, cpus, mem, sdk, up);
     if (model[0])
-        return reply(out, cap, out_len, "{\"ok\":true,\"model\":\"%s\",\"cpus\":%s,\"memory\":%s,\"sdk_version\":%s,\"uptime_s\":%s}",
-                     model, cpus, mem, sdk, up);
-    return reply(out, cap, out_len, "{\"ok\":true,\"model\":null,\"cpus\":%s,\"memory\":%s,\"sdk_version\":%s,\"uptime_s\":%s}",
-                 cpus, mem, sdk, up);
+        return reply(out, cap, out_len, "{\"ok\":true,\"model\":\"%s\",\"cpus\":%s,\"memory\":%s,\"sdk_version\":%s,\"uptime_s\":%s,\"load\":%s}",
+                     model, cpus, mem, sdk, up, load);
+    return reply(out, cap, out_len, "{\"ok\":true,\"model\":null,\"cpus\":%s,\"memory\":%s,\"sdk_version\":%s,\"uptime_s\":%s,\"load\":%s}",
+                 cpus, mem, sdk, up, load);
 }
 
 /* CPU usage (cpu_usage.h): the calls are looked up at run time, so a firmware without them only

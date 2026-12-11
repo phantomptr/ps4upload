@@ -36,6 +36,8 @@ struct FakeJob {
     state: u8,
     files: u32,
     cause: Option<String>,
+    /// The operation's answer (`Status.result`).
+    result: Option<Vec<u8>>,
 }
 
 /// A stand-in user's account keys: (account id, NP/env, login_flag).
@@ -44,6 +46,8 @@ type AccountKeys = (Option<String>, Option<String>, Option<i64>);
 #[derive(Default)]
 struct NodeState {
     jobs: Vec<FakeJob>,
+    /// The snapshots kept on it: (name, time, files).
+    snapshots: Vec<(String, i64, u64)>,
     /// Processes `proc.kill` stopped.
     killed: Vec<i64>,
     /// What `toast.send` showed, numbered from 1 (`notif.list`); `cleared` of them are gone.
@@ -122,6 +126,7 @@ fn extract_job(r: &gen::JobRun, root: &Path, state: &Mutex<NodeState>) -> RpcRep
         state: 1,
         files: 0,
         cause: None,
+        result: None,
     };
     let result = (|| -> Result<u32, String> {
         let zl = local(root, zp).ok_or("zip_path_not_allowed")?;
@@ -173,6 +178,56 @@ fn extract_job(r: &gen::JobRun, root: &Path, state: &Mutex<NodeState>) -> RpcRep
     ok(reply.to_bytes().unwrap())
 }
 
+/// `job.run` BACKUP_SNAPSHOT and BACKUP_RESTORE (payload/src/backup.c), done at once: the list is
+/// kept, no file is copied. A restore says one of its files could not be written.
+fn snapshot_job(r: &gen::JobRun, root: &Path, state: &Mutex<NodeState>) -> RpcReply {
+    let a: serde_json::Value = serde_json::from_slice(&r.args).unwrap_or_default();
+    let tag = a["tag"].as_str().unwrap_or_default().to_string();
+    let mut job = FakeJob {
+        id: r.job_id,
+        state: 1,
+        files: 0,
+        cause: None,
+        result: None,
+    };
+    let mut st = state.lock().unwrap();
+    let mut answer = |files: u64, ts: i64, failed: u64| {
+        let v = serde_json::json!({"ok": true, "tag": tag, "timestamp": ts, "files": files,
+            "bytes": files * 10, "skipped": 0, "failed": failed});
+        job.result = Some(v.to_string().into_bytes());
+    };
+    let missing = if r.op == gen::JOB_OP_BACKUP_SNAPSHOT {
+        match a["path"].as_str().and_then(|p| local(root, p)) {
+            Some(l) if l.exists() => {
+                let ts = 1_700_000_000 + st.snapshots.len() as i64;
+                st.snapshots.push((tag.clone(), ts, 3));
+                answer(3, ts, 0);
+                None
+            }
+            _ => Some("backup_nothing_copied"),
+        }
+    } else {
+        let ts = a["timestamp"].as_i64().unwrap_or(0);
+        if st.snapshots.iter().any(|(t, x, _)| *t == tag && *x == ts) {
+            answer(2, ts, 1);
+            None
+        } else {
+            Some("backup_not_found")
+        }
+    };
+    if let Some(why) = missing {
+        job.state = 2;
+        job.cause = Some(why.into());
+    }
+    let reply = gen::Status {
+        job_id: job.id,
+        state: Some(job.state),
+        ..Default::default()
+    };
+    st.jobs.push(job);
+    ok(reply.to_bytes().unwrap())
+}
+
 /// `job.copy`, `fs.chmod` and `fs.write` on the stand-in's folder (done at once).
 fn handle_files(
     method: u16,
@@ -197,6 +252,7 @@ fn handle_files(
                 state: 1,
                 files: 1,
                 cause: None,
+                result: None,
             };
             if to.exists() && q.flags & gen::JF_OVERWRITE == 0 {
                 job.state = 2;
@@ -447,6 +503,28 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                     text(json!({ "ok": true, "pid": pid, "name": name }))
                 }
             }
+        }
+        gen::METHOD_NET_INTERFACES => text(json!({
+            "ok": true,
+            "interfaces": [{ "name": "eth0", "up": true, "mtu": 1500, "mac": "00:11:22:33:44:55", "ipv4": "192.0.2.10" }],
+        })),
+        gen::METHOD_POWER_TELEMETRY => text(json!({
+            "ok": true, "status": "partial", "operating_seconds": 7200, "boot_cycles": 12,
+            "thermal_alert_flags": null, "power_up_cause": null,
+        })),
+        gen::METHOD_TIME_SET => text(json!({ "ok": true, "before": 1, "unix": b["unix"] })),
+        gen::METHOD_PERIPH_CONTROL if b["action"] == "beep" => {
+            text(json!({ "ok": true, "action": "beep" }))
+        }
+        gen::METHOD_PERIPH_CONTROL => text(json!({ "ok": false, "err": "unavailable" })),
+        // The shell: the command back, and `cd`.
+        gen::METHOD_SHELL_EXEC => {
+            let cmd = b["cmd"].as_str().unwrap_or("");
+            let cwd = cmd.strip_prefix("cd ").or(b["cwd"].as_str()).unwrap_or("/");
+            text(json!({
+                "ok": true, "exit_code": 0, "timed_out": false, "stdout": format!("ran {cmd}\n"),
+                "cwd": cwd, "session_id": b["session_id"], "truncated": false,
+            }))
         }
         // A real connect from this computer, as the helper's would be from the PS4.
         gen::METHOD_NET_REACH => {
@@ -702,6 +780,29 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             Some(_) => text(json!({ "ok": false, "err": "no_task" })),
             None => text(json!({ "ok": false, "err": "bad_request" })),
         },
+        gen::METHOD_BACKUP_LIST => {
+            let tag = b["tag"].as_str().unwrap_or("");
+            let st = state.lock().unwrap();
+            let list: Vec<_> = st
+                .snapshots
+                .iter()
+                .filter(|(t, _, _)| tag.is_empty() || t == tag)
+                .map(|(t, ts, n)| json!({"tag": t, "timestamp": ts, "files": n, "bytes": n * 10}))
+                .collect();
+            text(json!({ "snapshots": list }))
+        }
+        gen::METHOD_BACKUP_DELETE => {
+            let mut st = state.lock().unwrap();
+            let had = st.snapshots.len();
+            st.snapshots.retain(|(t, ts, _)| {
+                b["tag"] != t.as_str() || b["timestamp"].as_i64() != Some(*ts)
+            });
+            text(if st.snapshots.len() < had {
+                json!({ "ok": true })
+            } else {
+                json!({ "ok": false, "err": "not_found" })
+            })
+        }
         gen::METHOD_USB_EJECT => match b["mount_point"].as_str() {
             Some("/mnt/usb0") => text(json!({ "ok": true })),
             Some("/mnt/usb1") => text(json!({ "ok": false, "err": "busy" })),
@@ -1039,6 +1140,9 @@ fn handle(
             if r.op == gen::JOB_OP_ARCHIVE_EXTRACT {
                 return extract_job(&r, root, state);
             }
+            if r.op == gen::JOB_OP_BACKUP_SNAPSHOT || r.op == gen::JOB_OP_BACKUP_RESTORE {
+                return snapshot_job(&r, root, state);
+            }
             if r.op != gen::JOB_OP_DELETE {
                 return err(gen::ERR_UNKNOWN_METHOD, "unsupported");
             }
@@ -1050,6 +1154,7 @@ fn handle(
                 state: 1,
                 files: 0,
                 cause: None,
+                result: None,
             };
             match local(root, &path)
                 .filter(|_| (!protected(&path) || whole_delete_ok(&path)) && path != "/data")
@@ -1123,6 +1228,7 @@ fn handle(
                 state: Some(j.state),
                 current: j.cause.clone(),
                 code: (j.state == 2).then_some(gen::ERR_IO),
+                result: j.result.clone(),
                 ..Default::default()
             }
             .to_bytes()
