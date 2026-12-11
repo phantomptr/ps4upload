@@ -63,6 +63,10 @@ export const RULES = [
   { pattern: "deny.toml", lanes: [] },
   { pattern: "LICENSE", lanes: [] },
   { pattern: "logo.png", lanes: [] },
+  // Minion's page has a copy of its icon (an engine test compares them); the Play icon is the
+  // app's home-screen tile.
+  { pattern: "branding/icon-minion.svg", lanes: ["engine"] },
+  { pattern: "branding/png/icon-play-1024.png", lanes: ["play"] },
   { pattern: "branding/**", lanes: [] },
   // The hardware smoke test: run by hand against a PS4, never in ci.
   { pattern: "tests/**", lanes: [] },
