@@ -1014,7 +1014,7 @@ async fn snapshots_are_made_listed_put_back_and_deleted() {
     let node = TestNode::start().await;
     node.put("/data/GoldHEN/cheats/a.json", b"{}".to_vec());
     let a = start(state(Some(node.client.clone()))).await;
-    let post = |path: &'static str, v: Value| async move {
+    let post = |path: &'static str, v: serde_json::Value| async move {
         let body = v.to_string();
         req(a, "POST", path, body.as_bytes()).await
     };
