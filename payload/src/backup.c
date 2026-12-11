@@ -68,8 +68,9 @@ static int under(const char *p, const char *root) {
 static int make_dirs(const char *path) {
     char tmp[BK_PATH];
     char *p;
-    if (strlen(path) >= sizeof tmp) return -1;
-    strcpy(tmp, path);
+    size_t n = strlen(path);
+    if (n >= sizeof tmp) return -1;
+    memcpy(tmp, path, n + 1);
     for (p = tmp + 1; *p; p++) {
         if (*p != '/') continue;
         *p = 0;
