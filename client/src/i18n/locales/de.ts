@@ -4844,7 +4844,7 @@ const de: Translations = {
   rp_err_passcode_cancelled: "Start abgebrochen: Die PS4 braucht den Passcode dieses Benutzers, um Remote Play zu starten.",
   rp_err_passcode_too_many: "Zu viele falsche Passcodes; gib ihn an der PS4 ein.",
   rp_err_passcode_timeout: "Die PS4 hat aufgehört, auf den Passcode zu warten. Drücke Start und gib ihn erneut ein.",
-  rp_err_no_session_id: "Die PS4 hat den Stream angenommen, ihn aber nicht fertig gestartet. Sieh auf den Fernseher, falls die PS4 etwas fragt. Auch ein Spiel, das ein anderer PS4-Benutzer gestartet hat, kann ihn aufhalten: Wechsle zu deinem Benutzer oder schließe dieses Spiel und drücke dann Start.",
+  rp_err_no_session_id: "Die PS4 hat den Stream angenommen, ihn aber nicht fertig gestartet. Sieh auf den Fernseher, falls die PS4 etwas fragt. Auch ein Spiel, das ein anderer PS4-Benutzer gestartet hat, kann ihn aufhalten: Wechsle zu deinem Benutzer oder schließe dieses Spiel und drücke dann Start. Wurde die PS4 neu gestartet, führe zuerst den Jailbreak erneut aus.",
   rp_err_video: "Die PS4 hat diese Bildgröße abgelehnt. Versuche 720p.",
   rp_err_busy_other: "Remote Play streamt bereits {host}. Beende zuerst diesen Stream.",
   rp_err_lost: "Die Verbindung zur PS4 ist während des Streams abgebrochen. Starte ihn erneut; passiert das öfter, verbinde die PS4 oder dieses Gerät per Kabel.",

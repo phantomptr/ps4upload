@@ -4844,7 +4844,7 @@ const pl: Translations = {
   rp_err_passcode_cancelled: "Start anulowany: PS4 potrzebuje kodu dostępu tego użytkownika, aby uruchomić zdalną grę.",
   rp_err_passcode_too_many: "Za dużo błędnych kodów; wpisz go na PS4.",
   rp_err_passcode_timeout: "PS4 przestała czekać na kod. Naciśnij Start i wpisz go ponownie.",
-  rp_err_no_session_id: "PS4 przyjęła stream, ale nie dokończyła jego uruchamiania. Spójrz na telewizor, czy PS4 o coś nie pyta. Gra uruchomiona przez innego użytkownika PS4 też może go wstrzymać: przełącz się na swojego użytkownika lub zamknij tę grę, a potem naciśnij Start.",
+  rp_err_no_session_id: "PS4 przyjęła stream, ale nie dokończyła jego uruchamiania. Spójrz na telewizor, czy PS4 o coś nie pyta. Gra uruchomiona przez innego użytkownika PS4 też może go wstrzymać: przełącz się na swojego użytkownika lub zamknij tę grę, a potem naciśnij Start. Jeśli PS4 została uruchomiona ponownie, najpierw ponownie wykonaj jailbreak.",
   rp_err_video: "PS4 odrzuciła ten rozmiar obrazu. Spróbuj 720p.",
   rp_err_busy_other: "Remote Play już przesyła obraz z {host}. Najpierw zatrzymaj ten strumień.",
   rp_err_lost: "Połączenie z PS4 zerwało się w trakcie strumienia. Uruchom go ponownie; jeśli to się powtarza, podłącz PS4 lub to urządzenie kablem.",

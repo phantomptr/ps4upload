@@ -4844,7 +4844,7 @@ const it: Translations = {
   rp_err_passcode_cancelled: "Avvio annullato: la PS4 ha bisogno del codice di accesso di questo utente per avviare Riproduzione remota.",
   rp_err_passcode_too_many: "Troppi codici di accesso errati; inseriscilo sulla PS4.",
   rp_err_passcode_timeout: "La PS4 ha smesso di attendere il codice di accesso. Premi Avvia e inseriscilo di nuovo.",
-  rp_err_no_session_id: "La PS4 ha accettato lo stream ma non ha finito di avviarlo. Guarda la TV nel caso la PS4 stia chiedendo qualcosa. Anche un gioco avviato da un altro utente della PS4 può bloccarlo: passa al tuo utente o chiudi quel gioco, poi premi Avvia.",
+  rp_err_no_session_id: "La PS4 ha accettato lo stream ma non ha finito di avviarlo. Guarda la TV nel caso la PS4 stia chiedendo qualcosa. Anche un gioco avviato da un altro utente della PS4 può bloccarlo: passa al tuo utente o chiudi quel gioco, poi premi Avvia. Se la PS4 è stata riavviata, esegui prima di nuovo il jailbreak.",
   rp_err_video: "La PS4 ha rifiutato quella dimensione dell'immagine. Prova 720p.",
   rp_err_busy_other: "Remote Play sta già trasmettendo {host}. Interrompi prima quello stream.",
   rp_err_lost: "La connessione alla PS4 si è interrotta durante lo stream. Riavvialo; se succede ancora, collega la PS4 o questo dispositivo via cavo.",

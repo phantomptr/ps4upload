@@ -297,6 +297,13 @@ fn errors_have_their_own_codes() {
         code("the console refused the control session (HTTP 403)"),
         "keys"
     );
+    let held = error_status(&anyhow::anyhow!(
+        "the console refused the control session (HTTP 403) 80108bff"
+    ));
+    assert_eq!(
+        (&held["code"], &held["retry_s"]),
+        (&json!("busy"), &json!(36))
+    );
     assert_eq!(code("the PS4 did not wake within 60 s"), "wake_failed");
     assert_eq!(code(PASSCODE_CANCELLED), "passcode_cancelled");
     assert_eq!(code(PASSCODE_TOO_MANY), "passcode_too_many");

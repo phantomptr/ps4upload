@@ -687,6 +687,9 @@ fn ended_holding_the_slot(end: &Value, slot_taken: bool) -> bool {
     (end["stage"] == "ended" && slot_taken) || end["code"] == "lost"
 }
 
+/// How long to leave the console alone after it refused a control connection with 80108bff.
+const CONTROL_REFUSED_RETRY_S: u64 = 36;
+
 /// Session-init refusals that mean the console does not recognise this app's pairing.
 const PAIRING_UNKNOWN_REASONS: [&str; 2] = ["80108b26", "80108b02"];
 
@@ -704,6 +707,12 @@ pub(crate) fn error_status(e: &anyhow::Error) -> Value {
         Some(NotReady::InUse(d)) => ("in_use", Some(d.as_secs().max(1))),
         Some(NotReady::Standby) => ("asleep", None),
         Some(NotReady::Unreachable) => ("unreachable", None),
+        // 80108bff: the console hands out a session and then refuses its control connection while it
+        // is still letting go of the last one, or still starting (seen on a PS4 Pro, FW 9.00: the
+        // same keys were taken 35 s later). Waited out, not a wrong pairing.
+        None if text.contains("refused the control session") && text.contains("80108bff") => {
+            ("busy", Some(CONTROL_REFUSED_RETRY_S))
+        }
         None if text.contains("refused the control session") => ("keys", None),
         // Session init answers 80108b12 while the console's own Remote Play switch is off.
         None if text.contains("80108b12") => ("rp_off", None),

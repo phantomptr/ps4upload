@@ -4844,7 +4844,7 @@ const es: Translations = {
   rp_err_passcode_cancelled: "Inicio cancelado: la PS4 necesita el código de acceso de este usuario para iniciar Juego remoto.",
   rp_err_passcode_too_many: "Demasiados códigos de acceso incorrectos; introdúcelo en la PS4.",
   rp_err_passcode_timeout: "La PS4 dejó de esperar el código de acceso. Pulsa Iniciar y vuelve a introducirlo.",
-  rp_err_no_session_id: "La PS4 aceptó la transmisión pero no terminó de iniciarla. Mira la TV por si la PS4 está preguntando algo. Un juego iniciado por otro usuario de la PS4 también puede retenerla: cambia a tu usuario o cierra ese juego y pulsa Iniciar.",
+  rp_err_no_session_id: "La PS4 aceptó la transmisión pero no terminó de iniciarla. Mira la TV por si la PS4 está preguntando algo. Un juego iniciado por otro usuario de la PS4 también puede retenerla: cambia a tu usuario o cierra ese juego y pulsa Iniciar. Si la PS4 se reinició, vuelve a ejecutar antes el jailbreak.",
   rp_err_video: "La PS4 rechazó ese tamaño de imagen. Prueba 720p.",
   rp_err_busy_other: "Remote Play ya está transmitiendo {host}. Detén esa transmisión primero.",
   rp_err_lost: "La conexión con la PS4 se cortó durante la transmisión. Vuelve a iniciarla; si sigue pasando, conecta la PS4 o este dispositivo por cable.",

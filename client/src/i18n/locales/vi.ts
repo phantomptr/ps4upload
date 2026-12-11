@@ -4844,7 +4844,7 @@ const vi: Translations = {
   rp_err_passcode_cancelled: "Đã hủy bắt đầu: PS4 cần mật mã của người dùng này để bắt đầu Remote Play.",
   rp_err_passcode_too_many: "Nhập sai mật mã quá nhiều lần; hãy nhập trên PS4.",
   rp_err_passcode_timeout: "PS4 đã thôi chờ mật mã. Nhấn Bắt đầu và nhập lại.",
-  rp_err_no_session_id: "PS4 đã nhận luồng nhưng chưa khởi động xong. Hãy nhìn TV phòng khi PS4 đang hỏi gì đó. Một trò chơi do người dùng PS4 khác mở cũng có thể giữ nó lại: chuyển sang người dùng của bạn hoặc đóng trò chơi đó, rồi nhấn Bắt đầu.",
+  rp_err_no_session_id: "PS4 đã nhận luồng nhưng chưa khởi động xong. Hãy nhìn TV phòng khi PS4 đang hỏi gì đó. Một trò chơi do người dùng PS4 khác mở cũng có thể giữ nó lại: chuyển sang người dùng của bạn hoặc đóng trò chơi đó, rồi nhấn Bắt đầu. Nếu PS4 vừa khởi động lại, hãy chạy jailbreak lại trước.",
   rp_err_video: "PS4 từ chối kích thước hình đó. Hãy thử 720p.",
   rp_err_busy_other: "Remote Play đang phát {host}. Hãy dừng luồng đó trước.",
   rp_err_lost: "Kết nối với PS4 bị ngắt trong khi stream. Hãy bắt đầu lại; nếu vẫn xảy ra, hãy nối PS4 hoặc thiết bị này bằng cáp.",

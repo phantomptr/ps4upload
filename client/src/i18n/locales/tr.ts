@@ -4844,7 +4844,7 @@ const tr: Translations = {
   rp_err_passcode_cancelled: "Başlatma iptal edildi: PS4, Uzaktan Oynatma'yı başlatmak için bu kullanıcının parolasına ihtiyaç duyuyor.",
   rp_err_passcode_too_many: "Çok fazla yanlış parola; PS4'te girin.",
   rp_err_passcode_timeout: "PS4 parolayı beklemeyi bıraktı. Başlat'a basıp yeniden girin.",
-  rp_err_no_session_id: "PS4 yayını kabul etti ama başlatmayı bitirmedi. PS4 bir şey soruyor olabilir, TV'ye bak. Başka bir PS4 kullanıcısının başlattığı bir oyun da onu bekletebilir: kendi kullanıcına geç ya da o oyunu kapat, sonra Başlat'a bas.",
+  rp_err_no_session_id: "PS4 yayını kabul etti ama başlatmayı bitirmedi. PS4 bir şey soruyor olabilir, TV'ye bak. Başka bir PS4 kullanıcısının başlattığı bir oyun da onu bekletebilir: kendi kullanıcına geç ya da o oyunu kapat, sonra Başlat'a bas. PS4 yeniden başlatıldıysa önce jailbreak'i tekrar çalıştır.",
   rp_err_video: "PS4 bu görüntü boyutunu reddetti. 720p dene.",
   rp_err_busy_other: "Remote Play zaten {host} yayınlıyor. Önce o yayını durdurun.",
   rp_err_lost: "Yayın sırasında PS4 bağlantısı koptu. Yeniden başlatın; tekrarlanırsa PS4'ü veya bu cihazı kabloyla bağlayın.",

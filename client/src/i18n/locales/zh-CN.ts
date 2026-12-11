@@ -4844,7 +4844,7 @@ const zhCN: Translations = {
   rp_err_passcode_cancelled: "已取消开始：PS4 需要这个用户的密码才能开始遥控游戏。",
   rp_err_passcode_too_many: "密码错误次数过多；请在 PS4 上输入。",
   rp_err_passcode_timeout: "PS4 已不再等待密码。请按开始并重新输入。",
-  rp_err_no_session_id: "PS4 接受了串流，但没有完成启动。请看看电视，PS4 可能在询问什么。另一位 PS4 用户启动的游戏也可能卡住它：切换到你的用户或关闭那个游戏，然后按开始。",
+  rp_err_no_session_id: "PS4 接受了串流，但没有完成启动。请看看电视，PS4 可能在询问什么。另一位 PS4 用户启动的游戏也可能卡住它：切换到你的用户或关闭那个游戏，然后按开始。如果 PS4 重新启动过，请先重新越狱。",
   rp_err_video: "PS4 拒绝了该画面尺寸。请试试 720p。",
   rp_err_busy_other: "遥控游戏正在串流 {host}。请先停止该串流。",
   rp_err_lost: "串流过程中与 PS4 的连接断开了。请重新开始；如果反复出现，请用网线连接 PS4 或本设备。",

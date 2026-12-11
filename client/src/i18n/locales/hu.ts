@@ -4844,7 +4844,7 @@ const hu: Translations = {
   rp_err_passcode_cancelled: "Indítás megszakítva: a PS4-nek kell ennek a felhasználónak a jelkódja a távoli játék indításához.",
   rp_err_passcode_too_many: "Túl sok hibás jelkód; add meg a PS4-en.",
   rp_err_passcode_timeout: "A PS4 már nem vár a jelkódra. Nyomd meg az Indítást, és add meg újra.",
-  rp_err_no_session_id: "A PS4 elfogadta a streamet, de nem fejezte be az indítását. Nézz a tévére, hátha a PS4 kérdez valamit. Egy másik PS4-felhasználó által indított játék is feltarthatja: válts a saját felhasználódra, vagy zárd be azt a játékot, majd nyomd meg az Indítást.",
+  rp_err_no_session_id: "A PS4 elfogadta a streamet, de nem fejezte be az indítását. Nézz a tévére, hátha a PS4 kérdez valamit. Egy másik PS4-felhasználó által indított játék is feltarthatja: válts a saját felhasználódra, vagy zárd be azt a játékot, majd nyomd meg az Indítást. Ha a PS4 újraindult, előbb futtasd újra a jailbreaket.",
   rp_err_video: "A PS4 elutasította ezt a képméretet. Próbáld 720p-vel.",
   rp_err_busy_other: "A Remote Play már ezt streameli: {host}. Előbb állítsd le azt.",
   rp_err_lost: "A kapcsolat a PS4-tel megszakadt a stream közben. Indítsd újra; ha többször előfordul, csatlakoztasd a PS4-et vagy ezt az eszközt kábellel.",

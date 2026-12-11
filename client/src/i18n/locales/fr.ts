@@ -4844,7 +4844,7 @@ const fr: Translations = {
   rp_err_passcode_cancelled: "Démarrage annulé : la PS4 a besoin du code d'accès de cet utilisateur pour lancer la lecture à distance.",
   rp_err_passcode_too_many: "Trop de codes d'accès erronés ; saisissez-le sur la PS4.",
   rp_err_passcode_timeout: "La PS4 a cessé d'attendre le code d'accès. Appuyez sur Démarrer et saisissez-le à nouveau.",
-  rp_err_no_session_id: "La PS4 a accepté le flux mais n'a pas fini de le démarrer. Regardez la télé au cas où la PS4 demande quelque chose. Un jeu lancé par un autre utilisateur de la PS4 peut aussi le bloquer : passez à votre utilisateur ou fermez ce jeu, puis appuyez sur Démarrer.",
+  rp_err_no_session_id: "La PS4 a accepté le flux mais n'a pas fini de le démarrer. Regardez la télé au cas où la PS4 demande quelque chose. Un jeu lancé par un autre utilisateur de la PS4 peut aussi le bloquer : passez à votre utilisateur ou fermez ce jeu, puis appuyez sur Démarrer. Si la PS4 a redémarré, relancez d'abord le jailbreak.",
   rp_err_video: "La PS4 a refusé cette taille d'image. Essayez 720p.",
   rp_err_busy_other: "La Lecture à distance diffuse déjà {host}. Arrêtez d'abord ce flux.",
   rp_err_lost: "La connexion à la PS4 a été coupée pendant le flux. Relancez-le ; si cela se répète, branchez la PS4 ou cet appareil par câble.",

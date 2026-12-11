@@ -4844,7 +4844,7 @@ const id: Translations = {
   rp_err_passcode_cancelled: "Mulai dibatalkan: PS4 butuh kode sandi pengguna ini untuk memulai Remote Play.",
   rp_err_passcode_too_many: "Terlalu banyak kode sandi salah; masukkan di PS4.",
   rp_err_passcode_timeout: "PS4 berhenti menunggu kode sandi. Tekan Mulai dan masukkan lagi.",
-  rp_err_no_session_id: "PS4 menerima stream tetapi tidak selesai memulainya. Lihat TV, mungkin PS4 sedang menanyakan sesuatu. Game yang dimulai pengguna PS4 lain juga bisa menahannya: beralih ke pengguna Anda atau tutup game itu, lalu tekan Mulai.",
+  rp_err_no_session_id: "PS4 menerima stream tetapi tidak selesai memulainya. Lihat TV, mungkin PS4 sedang menanyakan sesuatu. Game yang dimulai pengguna PS4 lain juga bisa menahannya: beralih ke pengguna Anda atau tutup game itu, lalu tekan Mulai. Jika PS4 dimulai ulang, jalankan jailbreak lagi terlebih dahulu.",
   rp_err_video: "PS4 menolak ukuran gambar itu. Coba 720p.",
   rp_err_busy_other: "Remote Play sudah men-stream {host}. Hentikan stream itu dulu.",
   rp_err_lost: "Koneksi ke PS4 terputus saat streaming. Mulai lagi; jika terus terjadi, sambungkan PS4 atau perangkat ini dengan kabel.",

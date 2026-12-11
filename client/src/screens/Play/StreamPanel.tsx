@@ -1436,7 +1436,7 @@ export function StreamPanel({
               </Button>
             </div>
           )}
-          {!running && (
+          {!running && !startHeld && (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 text-sm text-white/60">
               <Gamepad2 size={28} />
               {tr("rp_idle", undefined, "Press Start to play this PS4 here.")}

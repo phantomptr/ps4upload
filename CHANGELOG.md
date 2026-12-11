@@ -8,7 +8,6 @@ What's new in PS4Upload, written for humans.
 
 - **Play** has a new player: a bar over the picture (stats, screenshot, record, sound, picture
   size, phones, room, go live, PS button, game menu, full screen), and full screen made for phones.
-  Not tested on a PS4 yet.
 - **Play over plain http** shows the picture now, through the browser's media player. When the engine
   has HTTPS on, one link opens the secure page.
 - **Play settings** have four tabs: Picture, Sound, Controls and Session. New: bitrate, video
@@ -67,13 +66,17 @@ What's new in PS4Upload, written for humans.
 - **Settings › Play Room.** Your own hub, join page and STUN servers can be set.
 - **Go live** works from the phone and iPad apps. Not tested on a PS4 yet.
 - **Remote Play** starts from Docker, and through a VPN or Tailscale relay: it said "the PS4 does
-  not answer on the network" there. Automatic wake for uploads too. Not tested on a PS4 yet.
+  not answer on the network" there. Automatic wake for uploads too; that part is not tested on a PS4
+  yet.
 - **Remote Play.** A window that falls behind skips to the newest picture, instead of playing a
   growing delay. Not tested on a PS4 yet.
 - **Remote Play** on a PS4 that is not a Pro asks for 720p when 1080p is chosen. Not tested on a
   PS4 yet.
 - **Remote Play** can be paired as several users of one PS4: pick who to play as, or forget one of
   them alone. Not tested on a PS4 yet.
+- **Play** waits by itself when the PS4 is still letting go of the last stream, and says to run the
+  jailbreak again when a restarted PS4 does not finish starting one.
+- **Switches.** On/off settings are switches.
 - **Play Together.** The host's own chat and voice work in the Remote Play window.
 - **Play Together.** Give a player one of the PS4's users, take their controller back and give it
   back, and start the stream again at a lower bitrate while the room stays open. Send the helper

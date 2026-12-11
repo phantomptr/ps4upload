@@ -4844,7 +4844,7 @@ const ptBR: Translations = {
   rp_err_passcode_cancelled: "Início cancelado: o PS4 precisa da senha de acesso deste usuário para iniciar a Reprodução Remota.",
   rp_err_passcode_too_many: "Senhas erradas demais; digite-a no PS4.",
   rp_err_passcode_timeout: "O PS4 parou de esperar pela senha. Pressione Iniciar e digite-a de novo.",
-  rp_err_no_session_id: "O PS4 aceitou o stream, mas não terminou de iniciá-lo. Olhe a TV caso o PS4 esteja perguntando algo. Um jogo iniciado por outro usuário do PS4 também pode segurá-lo: troque para o seu usuário ou feche esse jogo e pressione Iniciar.",
+  rp_err_no_session_id: "O PS4 aceitou o stream, mas não terminou de iniciá-lo. Olhe a TV caso o PS4 esteja perguntando algo. Um jogo iniciado por outro usuário do PS4 também pode segurá-lo: troque para o seu usuário ou feche esse jogo e pressione Iniciar. Se o PS4 foi reiniciado, execute o jailbreak de novo antes.",
   rp_err_video: "O PS4 recusou esse tamanho de imagem. Tente 720p.",
   rp_err_busy_other: "A Reprodução Remota já está transmitindo {host}. Pare essa transmissão primeiro.",
   rp_err_lost: "A conexão com o PS4 caiu durante a transmissão. Inicie de novo; se continuar acontecendo, ligue o PS4 ou este dispositivo por cabo.",
