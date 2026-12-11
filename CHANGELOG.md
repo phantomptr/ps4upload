@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 0.0.14
+
 Tried on a PS4 Pro: PS4Upload Play installs, updates, opens, lists the public rooms and closes. Joining a
 room is not tested on a PS4 yet. Send the helper again after updating.
 

@@ -44,6 +44,8 @@ test("one missed answer after the engine was up is not down; two in a row are", 
   await engineThatCanStop(page, state);
   await page.goto("/#/home");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Only the test moves the clock from here: on a slow computer its own running added a second miss.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await pass(page, 3000);
   state.up = false;
   // The next regular check (10 s) misses once: still not shown.
