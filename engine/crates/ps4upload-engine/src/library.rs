@@ -318,6 +318,32 @@ pub async fn link_package(url: &str) -> Result<Package, String> {
     read_file(file, crate::link::file_name(url), url).await
 }
 
+/// A package on a PS4, read through the cache under `key` (read again when `stamp`, its size and
+/// time, changed).
+pub(crate) async fn console_package(
+    cache: &LibraryCache,
+    key: &str,
+    stamp: Stamp,
+    path: &str,
+    file: std::sync::Arc<dyn crate::sources::RemoteFile>,
+) -> Result<Package, String> {
+    let key = PathBuf::from(key);
+    let hit = cache
+        .by_path
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        .filter(|(s, r)| *s == stamp && r.is_ok())
+        .map(|(_, r)| r.clone());
+    if let Some(hit) = hit {
+        return hit;
+    }
+    let name = path.rsplit('/').next().unwrap_or_default().to_string();
+    let r = read_file(file, name, path).await;
+    cache.keep(&key, stamp, &r);
+    r
+}
+
 async fn read_file(
     file: std::sync::Arc<dyn crate::sources::RemoteFile>,
     name: String,

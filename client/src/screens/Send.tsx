@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { CircleHelp, FilePlus, Files, FolderInput, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
-import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
+import { ArrowDown, ArrowUp, CircleHelp, FilePlus, Files, FolderInput, Info, Link2, Loader2, OctagonX, Pause, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { EngineError, cancelInstall, listGames, moveQueueItem, pauseQueueItem, resumeQueueItem } from "../api/engine";
+import { BatchReview } from "../components/BatchReview";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, ErrorCard, RateFigures, Spinner } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
@@ -11,8 +12,10 @@ import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
+import { OnPs4Packages } from "../components/OnPs4Packages";
 import { InstallHistory } from "../components/InstallHistory";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
+import { QueueControls } from "../components/QueueControls";
 import { PreflightDialog } from "../components/PreflightDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
@@ -23,6 +26,8 @@ import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
 import { localBaseName, normalize } from "../lib/ps4Path";
 import { safeGetItem } from "../lib/safeStorage";
 import { readSavedFolders } from "../lib/savedFolders";
+import { moves } from "../lib/queueControls";
+import { addRows, type BatchPlan, type BatchRow } from "../lib/uploadBatch";
 import { useSettings } from "../state/settings";
 import { uploadTo, type UploadSaid } from "../state/uploadTo";
 import { UploadList } from "./Transfers";
@@ -101,10 +106,12 @@ export default function Send() {
 function SendView({ addr }: { addr: string }) {
   const tr = useTr();
   const desktop = isDesktopApp();
-  const items = useInstallQueue((s) => s.items);
+  const everyItem = useInstallQueue((s) => s.items);
+  // This PS4's installs: another PS4's are on its own page (and on Tasks).
+  const items = useMemo(() => everyItem.filter((i) => i.addr === addr), [everyItem, addr]);
+  const queue = useInstallQueue((s) => s.queue);
   const add = useInstallQueue((s) => s.add);
   const remove = useInstallQueue((s) => s.remove);
-  const clearFinished = useInstallQueue((s) => s.clearFinished);
   const reinstall = useInstallQueue((s) => s.reinstall);
   const refresh = useInstallQueue((s) => s.refresh);
   const listError = useInstallQueue((s) => s.error);
@@ -117,11 +124,27 @@ function SendView({ addr }: { addr: string }) {
   const [pending, setPending] = useState<string[] | null>(null);
   /** Files and folders that are not packages, waiting for the folder they go into. */
   const [toUpload, setToUpload] = useState<string[]>([]);
-  const [archive, setArchive] = useState<ArchiveAsk | null>(null);
+  /** Archives to unpack, asked about one after another; the first is on screen. */
+  const [archives, setArchives] = useState<ArchiveAsk[]>([]);
+  const archive = archives.length > 0 ? archives[0] : null;
+  /** Several sources: reviewed on the page before anything starts. */
+  const [batch, setBatch] = useState<BatchRow[]>([]);
+  const [batchDest, setBatchDest] = useState(() => firstDest(addr));
   const { confirm: askFirst, dialog: confirmDialog } = useConfirm();
 
-  /** From this computer: the .pkg files go to the install checks, anything else is uploaded. */
+  const batchRef = useRef(batch);
+  useEffect(() => {
+    batchRef.current = batch;
+  }, [batch]);
+
+  /** From this computer. Several at once (or more for the list that is open) are reviewed first;
+   *  one package goes to the install checks, one of anything else is uploaded. */
   const addLocal = useCallback((paths: string[]) => {
+    if (paths.length > 1 || (paths.length > 0 && batchRef.current.length > 0)) {
+      setNotice(null);
+      setBatch((rows) => addRows(rows, paths));
+      return;
+    }
     const pkgs = paths.filter(isPackagePath);
     const others = paths.filter((p) => !isPackagePath(p));
     if (pkgs.length > 0) setPending((prev) => [...(prev ?? []), ...pkgs]);
@@ -134,6 +157,21 @@ function SendView({ addr }: { addr: string }) {
     setToUpload([]);
     const said = await uploadTo({ addr, dest, sources, confirm: askFirst, tr });
     if (said) setNotice(said);
+  };
+
+  const startBatch = async (plan: BatchPlan) => {
+    const dest = normalize(batchDest.trim());
+    // What was left out, and a copy a phone made of it, goes with the list.
+    const used = new Set([...plan.install, ...plan.upload, ...plan.unpack]);
+    for (const r of batch) if (!used.has(r.path)) releaseCopy(r.path);
+    setBatch([]);
+    setNotice(null);
+    if (plan.install.length > 0) setPending((prev) => [...(prev ?? []), ...plan.install]);
+    if (plan.unpack.length > 0) setArchives((prev) => [...prev, ...plan.unpack.map((src) => ({ src, dest }))]);
+    if (plan.upload.length > 0) {
+      const said = await uploadTo({ addr, dest, sources: plan.upload, confirm: askFirst, tr });
+      if (said) setNotice(said);
+    }
   };
 
   // A .pkg (or a package link) the app was opened with: into the checks, as if picked here.
@@ -252,6 +290,26 @@ function SendView({ addr }: { addr: string }) {
       <Card title={tr("install_link_title")} icon={Link2}>
         <AddByLink onAdd={(url) => setPending((prev) => [...(prev ?? []), url])} />
       </Card>
+      {batch.length > 0 && (
+        <BatchReview
+          addr={addr}
+          rows={batch}
+          folder={batchDest.trim().startsWith("/") ? normalize(batchDest.trim()) : null}
+          destination={<DestField value={batchDest} onChange={setBatchDest} />}
+          onRows={(rows) => {
+            for (const r of batch) if (!rows.some((x) => x.path === r.path)) releaseCopy(r.path);
+            setBatch(rows);
+          }}
+          onStart={(plan) => void startBatch(plan)}
+          onClear={() => {
+            for (const r of batch) releaseCopy(r.path);
+            setBatch([]);
+          }}
+        />
+      )}
+
+      <QueueControls addr={addr} />
+
       {listError && (
         <ErrorCard words={plainText(tr, listError)} onRetry={() => void refresh()} />
       )}
@@ -293,7 +351,7 @@ function SendView({ addr }: { addr: string }) {
                 : tr("install_summary_idle")}
             </p>
             {sum.done > 0 && (
-              <Button variant="ghost" onClick={clearFinished}>
+              <Button variant="ghost" onClick={() => items.filter((i) => i.state === "done").forEach((i) => remove(i.id))}>
                 {tr("install_clear_done")}
               </Button>
             )}
@@ -306,6 +364,9 @@ function SendView({ addr }: { addr: string }) {
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
                 onResume={() => void resumeQueueItem(item.id).then(refresh, refresh)}
+                onPause={() => void pauseQueueItem(item.id).then(refresh, refresh)}
+                onMove={(to) => void moveQueueItem(item.id, to).then(refresh, refresh)}
+                move={moves(queue, item.id)}
                 onDetails={item.source === "computer" ? () => setDetails(item.path) : undefined}
               />
             ))}
@@ -314,6 +375,8 @@ function SendView({ addr }: { addr: string }) {
       )}
 
       <UploadList addr={addr} />
+
+      <OnPs4Packages addr={addr} />
 
       <InstallHistory key={addr} addr={addr} />
 
@@ -329,21 +392,22 @@ function SendView({ addr }: { addr: string }) {
           onUpload={(dest) => void upload(dest)}
           onExtract={(src, dest) => {
             setToUpload([]);
-            setArchive({ src, dest });
+            setArchives([{ src, dest }]);
           }}
         />
       )}
-      {archive && (
+      {archive && !pending && (
         <ArchiveDialog
+          key={archive.src}
           addr={addr}
           ask={archive}
           onClose={() => {
             releaseCopy(archive.src);
-            setArchive(null);
+            setArchives((list) => list.slice(1));
           }}
           onStart={async (password, excludes) => {
             await startArchiveUpload(addr, archive, password, excludes);
-            setArchive(null);
+            setArchives((list) => list.slice(1));
             setNotice({ tone: "good", text: tr("archive_added", { name: localBaseName(archive.src) }), toTransfers: true });
           }}
         />
@@ -375,8 +439,48 @@ function SendView({ addr }: { addr: string }) {
   );
 }
 
-/** Where what is not a package goes: the folder on the PS4 it is uploaded into. Starts at the
- *  start folder from Settings, else the folder Files was left in. */
+/** Where an upload goes to start with: the start folder from Settings, else the folder Files was
+ *  left in. */
+function firstDest(addr: string): string {
+  const last = safeGetItem(filesPathKey(addr)) ?? "";
+  return useSettings.getState().startFolder || (last !== "/" ? last : "") || "/data";
+}
+
+/** The folder on the PS4 uploads go into, with the saved ones a press away. */
+function DestField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const tr = useTr();
+  const saved = readSavedFolders();
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <label className="flex flex-col gap-1">
+        <span className="text-[var(--color-muted)]">{tr("sources_send_dest")}</span>
+        <input
+          className={`${fieldClass} font-mono`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          dir="ltr"
+          data-testid="send-dest"
+        />
+      </label>
+      {saved.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {saved.map((f) => (
+            <button key={f} type="button" className="chip min-h-8 max-w-full px-3 text-xs" aria-pressed={f === normalize(value.trim())} onClick={() => onChange(f)}>
+              <span className="truncate" dir="ltr">
+                {f}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Where what is not a package goes: the folder on the PS4 it is uploaded into. */
 function UploadDialog({
   addr,
   sources,
@@ -392,11 +496,7 @@ function UploadDialog({
   onExtract: (src: string, dest: string) => void;
 }) {
   const tr = useTr();
-  const [dest, setDest] = useState(() => {
-    const last = safeGetItem(filesPathKey(addr)) ?? "";
-    return useSettings.getState().startFolder || (last !== "/" ? last : "") || "/data";
-  });
-  const saved = readSavedFolders();
+  const [dest, setDest] = useState(() => firstDest(addr));
   const ok = dest.trim().startsWith("/");
   const folder = normalize(dest.trim());
   const archive = sources.length === 1 && isArchivePath(sources[0]) ? sources[0] : null;
@@ -416,30 +516,7 @@ function UploadDialog({
             </li>
           ))}
         </ul>
-        <label className="flex flex-col gap-1">
-          <span className="text-[var(--color-muted)]">{tr("sources_send_dest")}</span>
-          <input
-            className={`${fieldClass} font-mono`}
-            value={dest}
-            onChange={(e) => setDest(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            dir="ltr"
-            data-testid="send-dest"
-          />
-        </label>
-        {saved.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {saved.map((f) => (
-              <button key={f} type="button" className="chip min-h-8 max-w-full px-3 text-xs" aria-pressed={f === folder} onClick={() => setDest(f)}>
-                <span className="truncate" dir="ltr">
-                  {f}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+        <DestField value={dest} onChange={setDest} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{tr("cancel")}</Button>
           {archive && (
@@ -461,6 +538,9 @@ function InstallRow({
   onRemove,
   onReinstall,
   onResume,
+  onPause,
+  onMove,
+  move,
   onDetails,
 }: {
   item: InstallItem;
@@ -468,6 +548,11 @@ function InstallRow({
   onReinstall: () => void;
   /** Back in line, for an item paused on the engine's queue. */
   onResume: () => void;
+  /** Waits until it is resumed, and lets the next one go. */
+  onPause: () => void;
+  onMove: (position: number) => void;
+  /** The places one up and one down its PS4's line, for an item that waits. */
+  move: { up: number | null; down: number | null };
   /** The package is on this computer: its details can be read. */
   onDetails?: () => void;
 }) {
@@ -540,6 +625,32 @@ function InstallRow({
             >
               <Info className="h-4 w-4" aria-hidden />
               {tr("pkg_details")}
+            </Button>
+          )}
+          {move.up !== null && (
+            <Button
+              variant="ghost"
+              onClick={() => onMove(move.up as number)}
+              aria-label={tr("queue_move_up_name", { name: item.name })}
+              title={tr("queue_move_up")}
+            >
+              <ArrowUp className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
+          {move.down !== null && (
+            <Button
+              variant="ghost"
+              onClick={() => onMove(move.down as number)}
+              aria-label={`${tr("queue_move_down")}: ${item.name}`}
+              title={tr("queue_move_down")}
+            >
+              <ArrowDown className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
+          {item.state === "waiting" && !item.paused && (
+            <Button variant="ghost" onClick={onPause}>
+              <Pause className="h-4 w-4" aria-hidden />
+              {tr("transfer_pause")}
             </Button>
           )}
           {item.paused && (

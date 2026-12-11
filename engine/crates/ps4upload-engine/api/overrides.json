@@ -125,6 +125,7 @@
    "summary": "A package's icon, read from the package on this computer",
    "responses": { "200": { "description": "The icon (PNG).", "content": { "image/png": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
   },
+  "GET /api/ps4/packages": { "summary": "The packages already on the PS4: on its drives and in /data" },
   "GET /api/library/scan": { "summary": "Find the packages in a folder on this computer" },
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },

@@ -1064,3 +1064,42 @@ async fn snapshots_are_made_listed_put_back_and_deleted() {
         "{v}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn packages_on_the_ps4_are_listed_with_what_is_in_them() {
+    use crate::library::fixture;
+    let node = TestNode::start().await;
+    let pkg = || fixture::bytes(&fixture::Pkg::default());
+    node.put("/mnt/usb0/games/re2.pkg", pkg());
+    node.put("/mnt/usb0/broken.pkg", b"not a package".to_vec());
+    // An installed game on an extended-storage drive is not a copy to install or delete.
+    node.put("/mnt/ext0/user/app/CUSA00001/app.pkg", pkg());
+    node.put("/data/pkg/copy.pkg", pkg());
+    node.put("/data/ps4upload/x.pkg", pkg());
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/packages?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let got: Vec<_> = v["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["drive"].as_str().unwrap(),
+                p["path"].as_str().unwrap(),
+                p["title_id"].as_str().unwrap(),
+                p["unread"].is_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("/mnt/usb0", "/mnt/usb0/broken.pkg", "", true),
+            ("/mnt/usb0", "/mnt/usb0/games/re2.pkg", "CUSA33878", false),
+            ("/data", "/data/pkg/copy.pkg", "CUSA33878", false),
+        ],
+        "{v}"
+    );
+    assert_eq!(v["truncated"], false);
+}

@@ -1946,6 +1946,26 @@ export function parsePackage(v: unknown): LibraryPackage | null {
   };
 }
 
+/** A package already on the PS4: on a drive plugged into it, or a copy on its own storage. */
+export interface ConsolePackage extends LibraryPackage {
+  /** "/mnt/usb0", "/mnt/ext0" or "/data". */
+  drive: string;
+  /** Why its header could not be read ("" when it was). */
+  unread: string;
+}
+
+/** The packages on the PS4's drives and in its /data, each compared with what is installed. */
+export async function consolePackages(addr: string, opts?: RequestOptions): Promise<ConsolePackage[]> {
+  const json = obj(await request(`/api/ps4/packages?addr=${q(addr)}`, { timeoutMs: 240000, ...opts }));
+  const out: ConsolePackage[] = [];
+  for (const item of Array.isArray(json.packages) ? json.packages : []) {
+    const p = parsePackage(item);
+    const o = obj(item);
+    if (p) out.push({ ...p, drive: str(o, "drive") ?? "", unread: str(o, "unread") ?? "" });
+  }
+  return out;
+}
+
 export interface LibraryScan {
   dir: string;
   packages: LibraryPackage[];

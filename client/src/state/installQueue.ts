@@ -7,6 +7,7 @@
 import { create } from "zustand";
 import {
   addToQueue,
+  deletePath,
   listGames,
   listQueue,
   removeQueueItem,
@@ -14,6 +15,7 @@ import {
   type QueueConsole,
   type QueueItem,
 } from "../api/engine";
+import { isCopy, readAutoRemove } from "../lib/onPs4Packages";
 import { logAction } from "../lib/appLog";
 import { watchInstallCopies } from "../lib/pickedFiles";
 import { explainError, type PlainError } from "../lib/errorText";
@@ -137,6 +139,11 @@ function follow(before: InstallItem[], now: InstallItem[]): void {
     const was = before.find((i) => i.id === item.id);
     if (item.state === "done" && was && was.state !== "done") {
       logAction(`install: ${item.name}: done`);
+      // "Auto-delete each package from the PS4 after it installs": only a copy on its own storage.
+      if (item.source === "console" && isCopy(item.path) && readAutoRemove()) {
+        logAction(`install: deleting the copy ${item.path}`);
+        void deletePath(item.addr, item.path, { quiet: true }).catch(() => undefined);
+      }
       void listGames(item.addr, true)
         .then(() => useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 })))
         .catch(() => {

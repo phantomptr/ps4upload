@@ -722,6 +722,7 @@ live feed with this ffmpeg (the next keyframe, at most one a second); without ff
 
 | Route | Answer |
 |---|---|
+| `GET /api/ps4/packages?addr=` | `{"packages":[...],"truncated"}`: the .pkg files on the drives plugged into the PS4 and in its own `/data`, each as `library/scan` gives it plus `"drive"` (`/mnt/usb0`, `/data`) and `"unread"` (why its header could not be read). At most 256, folders five deep; never the installed games on an extended-storage drive. Nothing is changed |
 | `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
 | `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
 | `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |

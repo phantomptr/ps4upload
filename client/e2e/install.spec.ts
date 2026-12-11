@@ -166,3 +166,151 @@ test("a change the engine's queue refused is said in plain words, and the list s
   await expect(page.getByText("Done.pkg", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("packages already on the PS4 are listed, installed from there, and deleted after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const added: Record<string, unknown>[] = [];
+  const deleted: Record<string, unknown>[] = [];
+  const pkg = (path: string, drive: string, o: Record<string, unknown>) => ({
+    path,
+    drive,
+    file: path.split("/").pop(),
+    size: 1 << 30,
+    title_id: "CUSA33878",
+    content_id: path,
+    version: "01.00",
+    on_ps4: "not_installed",
+    ...o,
+  });
+  let packages = [
+    pkg("/mnt/usb0/games/re2.pkg", "/mnt/usb0", { kind: "game", title: "Resident Evil 2" }),
+    pkg("/data/pkg/re2-patch.pkg", "/data", { kind: "update", version: "01.04", on_ps4: "needs_game" }),
+  ];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/packages") return { body: { packages, truncated: false } };
+    if (path === "/api/queue" && req.method() === "POST") {
+      added.push(bodyOf(req));
+      return { body: item({ id: "q1", status: "queued", label: "re2.pkg", request: { path: "/mnt/usb0/games/re2.pkg" } }) };
+    }
+    if (path === "/api/ps4/fs/delete") {
+      deleted.push(bodyOf(req));
+      packages = packages.slice(0, 1);
+      return { body: { job: "j1" } };
+    }
+    if (path === "/api/ps4/jobs") return { body: { jobs: [] } };
+    return undefined;
+  });
+  await openScreen(page, "/send", "Upload & Install");
+  await page.getByRole("button", { name: /Already on the PS4/ }).click();
+  const group = page.getByTestId("onps4-group");
+  await expect(group).toContainText("Resident Evil 2");
+  await expect(group).toContainText("/mnt/usb0");
+  // An update waits for its game: on its own it can't be installed, with the game it can.
+  await expect(group.getByRole("button", { name: "Install re2-patch.pkg" })).toBeDisabled();
+  await group.getByRole("button", { name: "Install re2.pkg" }).click();
+  await expect.poll(() => added.length).toBe(1);
+  expect(JSON.stringify(added[0])).toContain("/mnt/usb0/games/re2.pkg");
+
+  // Clear all asks, and takes only the copies on the PS4 itself, never what is on the drive.
+  await page.getByTestId("fold-send-on-ps4").getByRole("button", { name: "Clear all" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Delete re2-patch.pkg" });
+  await expect(ask.getByText("/data/pkg/re2-patch.pkg")).toBeVisible();
+  await expect(ask.getByText("/mnt/usb0/games/re2.pkg")).toHaveCount(0);
+  await ask.getByRole("button", { name: "Delete" }).click();
+  await expect(group.getByText("re2-patch.pkg")).toHaveCount(0);
+  expect(deleted).toEqual([{ addr: "192.0.2.10", path: "/data/pkg/re2-patch.pkg" }]);
+  expect(errors).toEqual([]);
+});
+
+test("several files are reviewed before anything starts", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: Record<string, unknown>[] = [];
+  const at = (name: string) => `/stage/u1/${name}`;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/upload/stage")
+      return { body: { upload_id: "u1", files: ["game.pkg", "mods.zip", "note.txt"].map((n) => ({ path: at(n) })), root: null } };
+    if (path === "/api/local/list")
+      return { body: { path: "/stage/u1", entries: [{ name: "note.txt", kind: "file", size: 2048, mtime: 1 }], truncated: false } };
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "note.txt", kind: "file", size: 1, mtime: 1 }], more: false } };
+    if (path === "/api/transfers" && req.method() === "POST") {
+      sent.push(bodyOf(req));
+      return { body: { id: `t${sent.length}` } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/send", "Upload & Install");
+  await page
+    .getByTestId("browser-pick")
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles(["game.pkg", "mods.zip", "note.txt"].map((name) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from("x") })));
+  const review = page.getByTestId("batch-review");
+  await expect(review.getByRole("heading", { name: "3 sources" })).toBeVisible();
+  // What each one is, and what is in the folder already.
+  await expect(review.getByText("PS4 package (.pkg)")).toBeVisible();
+  await expect(review.getByText("Already in this folder: you are asked before it is replaced.")).toBeVisible();
+  await expect(review.getByTestId("batch-start")).toHaveText("Stream & install 1");
+  // Left out, and sent as it is: two uploads, nothing installed or unpacked.
+  await review.getByRole("checkbox", { name: "Include game.pkg" }).uncheck();
+  await review.getByRole("radiogroup", { name: "mods.zip" }).getByRole("radio", { name: "Send as it is" }).click();
+  await expect(review.getByTestId("batch-start")).toHaveText("Upload 2 now");
+  expect(sent).toEqual([]);
+  await review.getByTestId("batch-start").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Leave these out" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ addr: TEST_PS4.addr, src: at("mods.zip"), dest: "/data" });
+  await expect(review).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the queue stops, starts again, moves a waiting package and is cleared after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: Record<string, unknown> }[] = [];
+  let paused = false;
+  let gone = false;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/queue" && req.method() === "GET") {
+      const status = paused ? "paused" : "queued";
+      const items = gone
+        ? []
+        : [
+            item({ id: "run", status: "running", phase: "installing", label: "run.pkg", request: { path: "/data/run.pkg" } }),
+            item({ id: "a", status, label: "a.pkg", position: 0, request: { path: "/data/a.pkg" } }),
+            item({ id: "b", status, label: "b.pkg", position: 1, request: { path: "/data/b.pkg" } }),
+          ];
+      return { body: { items, consoles: [] } };
+    }
+    const m = /^\/api\/queue\/(\w+)\/(\w+)$/.exec(path);
+    if (!m) return undefined;
+    posted.push({ path, body: bodyOf(req) });
+    if (m[2] === "pause") paused = true;
+    if (m[2] === "resume") paused = false;
+    if (m[2] === "remove") gone = true;
+    return { body: { ok: true } };
+  });
+  await openScreen(page, "/send", "Upload & Install");
+  const bar = page.getByTestId("queue-controls");
+  await expect(bar).toContainText("1 in progress");
+  await expect(bar).toContainText("2 waiting");
+  await page.getByRole("button", { name: "Move down: a.pkg" }).click();
+  await expect.poll(() => posted.map((p) => p.path)).toEqual(["/api/queue/a/move"]);
+  expect(posted[0].body).toMatchObject({ position: 1 });
+
+  // Stop pauses what waits; the install that runs goes on.
+  await bar.getByRole("button", { name: "Stop queue" }).click();
+  await expect(bar.getByRole("button", { name: "Start queue" })).toBeVisible();
+  expect(posted.slice(1).map((p) => p.path)).toEqual(["/api/queue/a/pause", "/api/queue/b/pause"]);
+  await bar.getByRole("button", { name: "Start queue" }).click();
+  await expect(bar.getByRole("button", { name: "Start queue" })).toHaveCount(0);
+
+  await bar.getByRole("button", { name: "Clear all" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Clear the queue?" });
+  await expect(ask).toContainText("2 items will be removed");
+  await ask.getByRole("button", { name: "Clear all" }).click();
+  await expect.poll(() => posted.filter((p) => p.path.endsWith("/remove")).map((p) => p.path)).toEqual(["/api/queue/a/remove", "/api/queue/b/remove"]);
+  expect(errors).toEqual([]);
+});

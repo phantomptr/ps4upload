@@ -335,6 +335,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/np/restore"),
     ("POST", "/api/ps4/np/signin"),
     ("GET", "/api/ps4/np/state"),
+    ("GET", "/api/ps4/packages"),
     ("POST", "/api/ps4/pad/press"),
     ("POST", "/api/ps4/pad/release"),
     ("POST", "/api/ps4/pair"),
