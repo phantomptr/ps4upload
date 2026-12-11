@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.15
 
 - **Pages and names.** The sidebar is shorter. Install is now Upload & Install, Saves is Save Data,
   Network sources is Shared Folders, Hardware is Console, Users is Accounts and Console backup is
