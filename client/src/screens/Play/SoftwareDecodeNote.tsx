@@ -45,18 +45,18 @@ export function SoftwareDecodeNote({
             ? tr(
                 "rp_software_decode_off_crash",
                 undefined,
-                "Hardware video decoding was turned off after Play crashed once, so the video is decoded on the processor and 1080p60 may stutter. Turn it back on in Settings › Messages & window › Graphics and restart the app.",
+                "Hardware video decoding was turned off after Play crashed once, so the video is decoded on the processor and 1080p60 may stutter. Turn it back on in Settings › Window › Graphics and restart the app.",
               )
             : tr(
                 "rp_software_decode_off",
                 undefined,
-                "Hardware video decoding is off in Settings › Messages & window › Graphics, so the video is decoded on the processor and 1080p60 may stutter. Turn it back on there and restart the app.",
+                "Hardware video decoding is off in Settings › Window › Graphics, so the video is decoded on the processor and 1080p60 may stutter. Turn it back on there and restart the app.",
               )}{" "}
           <button
             type="button"
             className="underline hover:text-white"
             data-testid="rp-software-decode-settings"
-            onClick={() => navigate("/settings?tab=messages")}
+            onClick={() => navigate("/settings#graphics")}
           >
             {tr("rp_software_decode_settings", undefined, "Open Settings")}
           </button>

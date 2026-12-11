@@ -85,7 +85,7 @@ export function StatusBar() {
           </span>
         )}
         {via && (
-          <Link to="/settings?tab=ps4#tailscale" className="rounded-full border border-[var(--color-accent)] px-2 text-[0.625rem]" data-testid="tailnet-chip">
+          <Link to="/settings#tailscale" className="rounded-full border border-[var(--color-accent)] px-2 text-[0.625rem]" data-testid="tailnet-chip">
             {via}
           </Link>
         )}

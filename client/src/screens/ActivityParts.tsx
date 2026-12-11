@@ -121,7 +121,7 @@ export function MissedSchedules() {
         </ul>
       )}
       <Link
-        to="/settings?tab=ps4"
+        to="/settings#schedules"
         className="mt-2 inline-flex text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
       >
         {tr("activity_missed_open")}

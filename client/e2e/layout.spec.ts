@@ -61,7 +61,7 @@ test("More leads to update status and refreshes the stable Docker instructions",
   await openScreen(page, "/more", "More");
   await page.getByRole("searchbox", { name: "Search screens" }).fill("update");
   await page.getByRole("main").getByRole("link", { name: "Updates", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Updates", exact: true })).toBeVisible();
+  await expect(page.locator("#settings-updates")).toBeInViewport();
   await page.getByRole("button", { name: "Check for updates" }).click();
   await expect(page.getByText("docker compose pull", { exact: false })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "0.0.4" })).toBeVisible();

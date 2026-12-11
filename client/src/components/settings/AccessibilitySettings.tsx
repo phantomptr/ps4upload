@@ -1,55 +1,37 @@
-import { Card } from "../Card";
+import { Type, Waves } from "lucide-react";
+import { SegmentedControl } from "../SegmentedControl";
 import { Toggle } from "../Toggle";
-import {
-  MOTION_MODES,
-  TRANSPARENCY_MODES,
-  useAccessibility,
-  type MotionMode,
-  type TransparencyMode,
-} from "../../state/accessibility";
+import { MOTION_MODES, transparencyReduced, useAccessibility, type MotionMode } from "../../state/accessibility";
 import { useTr } from "../../state/lang";
 
-const fieldClass =
-  "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
-
-/** Settings › Accessibility: motion, contrast, glass, a reading font and spoken job results. */
+/** Settings › Accessibility: motion, glass, contrast, a reading font and spoken job results. */
 export function AccessibilitySettings() {
   const tr = useTr();
   const a = useAccessibility();
   return (
-    <Card title={tr("a11y_title")}>
-      <div className="flex flex-col gap-4">
-        <label className="flex max-w-sm flex-col gap-1 text-sm">
-          <span>{tr("a11y_motion")}</span>
-          <span className="text-xs text-[var(--color-muted)]">{tr("a11y_motion_hint")}</span>
-          <select
-            className={fieldClass}
+      <div className="grid gap-5">
+        <div className="grid gap-1.5" data-testid="a11y-motion">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <Waves size={14} className="text-[var(--color-muted)]" aria-hidden />
+            {tr("a11y_motion")}
+          </p>
+          <SegmentedControl
+            className="self-start justify-self-start"
+            ariaLabel={tr("a11y_motion")}
             value={a.motion}
-            data-testid="a11y-motion"
-            onChange={(e) => a.set({ motion: e.target.value as MotionMode })}
-          >
-            {MOTION_MODES.map((m) => (
-              <option key={m} value={m}>
-                {tr(`a11y_motion_${m}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex max-w-sm flex-col gap-1 text-sm">
-          <span>{tr("a11y_transparency")}</span>
-          <span className="text-xs text-[var(--color-muted)]">{tr("a11y_transparency_hint")}</span>
-          <select
-            className={fieldClass}
-            value={a.transparency}
-            onChange={(e) => a.set({ transparency: e.target.value as TransparencyMode })}
-          >
-            {TRANSPARENCY_MODES.map((m) => (
-              <option key={m} value={m}>
-                {tr(`a11y_transparency_${m}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(v) => a.set({ motion: v as MotionMode })}
+            segments={MOTION_MODES.map((m) => ({ value: m, label: tr(`a11y_motion_${m}`) }))}
+          />
+          <p className="text-xs text-[var(--color-muted)]">{tr("a11y_motion_hint")}</p>
+        </div>
+        <div className="border-t border-[var(--color-border)]" />
+        <Toggle
+          checked={transparencyReduced(a.transparency)}
+          onChange={(on) => a.set({ transparency: on ? "reduced" : "full" })}
+          label={tr("a11y_transparency")}
+          hint={tr("a11y_transparency_hint")}
+          testId="a11y-transparency"
+        />
         <Toggle
           checked={a.contrast === "high"}
           onChange={(on) => a.set({ contrast: on ? "high" : "normal" })}
@@ -60,7 +42,12 @@ export function AccessibilitySettings() {
         <Toggle
           checked={a.dyslexia}
           onChange={(on) => a.set({ dyslexia: on })}
-          label={tr("a11y_dyslexia")}
+          label={
+            <span className="inline-flex items-center gap-1.5">
+              <Type size={14} className="text-[var(--color-muted)]" aria-hidden />
+              {tr("a11y_dyslexia")}
+            </span>
+          }
           hint={tr("a11y_dyslexia_hint")}
         />
         <Toggle
@@ -69,8 +56,6 @@ export function AccessibilitySettings() {
           label={tr("a11y_announce")}
           hint={tr("a11y_announce_hint")}
         />
-        <p className="text-xs text-[var(--color-muted)]">{tr("a11y_size_note")}</p>
       </div>
-    </Card>
   );
 }

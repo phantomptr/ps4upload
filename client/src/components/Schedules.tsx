@@ -11,7 +11,6 @@ import {
   type ScheduleRepeat,
 } from "../api/engine";
 import { Button } from "./Button";
-import { Card } from "./Card";
 import { useConfirm } from "./ConfirmDialog";
 import { errorText, plainText } from "../lib/errorText";
 import { logAction } from "../lib/appLog";
@@ -26,7 +25,7 @@ const fieldClass =
 
 /** Tasks the engine runs at a time of day: save backups, a look for leftovers, rest mode,
  *  reminders. */
-export function SchedulesCard() {
+export function Schedules() {
   const tr = useTr();
   const { confirm, dialog } = useConfirm();
   const lang = useLangStore((s) => s.lang);
@@ -85,19 +84,16 @@ export function SchedulesCard() {
   return (
     <>
     {dialog}
-    <Card
-      title={tr("schedules_title")}
-      actions={
-        !adding && (
-          <Button onClick={() => setAdding(true)}>
-            <Plus className="h-4 w-4" aria-hidden />
-            {tr("schedules_add")}
-          </Button>
-        )
-      }
-    >
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-xs text-[var(--color-muted)]">{tr("schedules_hint")}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className="min-w-0 flex-[1_1_16rem] text-xs text-[var(--color-muted)]">{tr("schedules_hint")}</p>
+          {!adding && (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {tr("schedules_add")}
+            </Button>
+          )}
+        </div>
         {adding && (
           <AddTask
             onCancel={() => setAdding(false)}
@@ -197,7 +193,6 @@ export function SchedulesCard() {
           </p>
         )}
       </div>
-    </Card>
     </>
   );
 }

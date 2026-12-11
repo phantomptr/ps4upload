@@ -7,7 +7,6 @@ import { isPhoneApp } from "../../lib/pickedFiles";
 import { useTr } from "../../state/lang";
 import { resetAllAppData } from "../../state/userConfig";
 import { Button } from "../Button";
-import { Card } from "../Card";
 import { useConfirm } from "../ConfirmDialog";
 
 /** A phone's web view writes its cleared storage a few seconds later: closed sooner, the old
@@ -66,9 +65,9 @@ export function ResetSettings() {
   };
 
   return (
-    <Card title={tr("settings_section_reset")}>
+    <>
       <div className="flex flex-col items-start gap-3">
-        <p className="text-sm text-[var(--color-muted)]">{unfinished ? tr("reset_mobile_finish_body") : what}</p>
+        <p className="text-xs text-[var(--color-muted)]">{unfinished ? tr("reset_mobile_finish_body") : what}</p>
         <Button variant="danger" onClick={() => void reset()} disabled={busy} data-testid="reset-all">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
           {tr(unfinished ? "reset_mobile_finish_action" : "reset_action")}
@@ -80,6 +79,6 @@ export function ResetSettings() {
         )}
       </div>
       {dialog}
-    </Card>
+    </>
   );
 }
