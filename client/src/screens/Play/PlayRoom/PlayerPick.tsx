@@ -1,5 +1,11 @@
+import { useState } from "react";
+
+import { Button } from "../../../components";
 import { useTr } from "../../../state/lang";
 import type { JoinGuest } from "../playTogetherState";
+import type { ConsoleUserFacts } from "./roomSetup";
+import { AssignUser } from "./AssignUser";
+import type { RoomActions } from "./useRoomActions";
 
 type Tr = ReturnType<typeof useTr>;
 
@@ -56,21 +62,101 @@ function warns(g: Pick<JoinGuest, "pick">): boolean {
   return g.pick === "host_pick" || g.pick === "taken_user" || g.pick === "stopped" || g.pick === "timed_out";
 }
 
+/** Which controller button the card shows: none, take back, or give back. */
+export function controllerButton(g: Pick<JoinGuest, "pick" | "status" | "streamSeat">): "take" | "give" | null {
+  if (g.status === "left" || g.streamSeat || !g.pick || g.pick === "stream_seat") return null;
+  return g.pick === "stopped" || g.pick === "taken_back" ? "give" : "take";
+}
+
 /**
- * On a player's card: what they are doing with their controller, in one line. (Giving a player
- * one of the PS4's users, and stopping their controller while they stay, need engine calls a PS4
- * does not have: the player menu's "Make a viewer" takes their controller.)
+ * On a player's card: what they are doing with their controller in one line, Take back controller
+ * / Give controller back, and a small "Give a PS4 user instead" (optional: for a host who wants a
+ * friend's saves kept with one user). Nothing is asked of the host by default. An older engine
+ * (no `pick`) still gets the user list while a player waits for one.
  */
-export function PlayerPick({ guest, name }: { guest: JoinGuest; name: string }) {
+export function PlayerPick({
+  addr,
+  guest,
+  guests,
+  users,
+  name,
+  actions,
+  takeBack,
+}: {
+  addr: string;
+  guest: JoinGuest;
+  guests: JoinGuest[];
+  /** The PS4's users (null: not known). */
+  users: ConsoleUserFacts[] | null;
+  name: string;
+  actions: RoomActions;
+  /** This engine can take a player's controller and give it back (`host_caps`). */
+  takeBack: boolean;
+}) {
   const tr = useTr();
+  const [give, setGive] = useState(false);
+  const [busy, setBusy] = useState(false);
   if (guest.status === "left" || guest.streamSeat) return null;
   const line = pickLine(tr, guest, name);
-  if (!line) return null;
+  const button = takeBack ? controllerButton(guest) : null;
+  // An older engine: a player waiting for a user gets the list as before.
+  const oldWait = !!users && !guest.pick && (guest.waitProfile || guest.userGone);
+  const run = async (f: () => Promise<boolean>) => {
+    setBusy(true);
+    try {
+      await f();
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="space-y-1.5" data-testid="pt-player-pick" data-pick={guest.pick ?? ""}>
-      <p className={`text-xs ${warns(guest) ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"}`} role="status" data-testid="pt-player-pick-line">
-        {line}
-      </p>
+      {line && (
+        <p className={`text-xs ${warns(guest) ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"}`} role="status" data-testid="pt-player-pick-line">
+          {line}
+        </p>
+      )}
+      {!guest.pick && guest.playsAs && !oldWait && !guest.autoGiven && (
+        <p className="truncate text-xs text-[var(--color-muted)]" data-testid="pt-player-plays-as">
+          {tr("room_assign_plays_as", { name, user: guest.playsAs }, `${name} plays as ${guest.playsAs}.`)}
+        </p>
+      )}
+      {(button || (takeBack && guest.pick === "timed_out")) && (
+        <div className="flex flex-wrap gap-1.5">
+          {takeBack && guest.pick === "timed_out" && (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => actions.retryPick(guest.id))} data-testid="pt-player-retry-pick">
+              {tr("room_pick_retry", undefined, "Try again")}
+            </Button>
+          )}
+          {button === "take" && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run(() => actions.takeBack(guest.id))} data-testid="pt-player-take-back">
+              {tr("room_take_back_controller", undefined, "Take back controller")}
+            </Button>
+          )}
+          {button === "give" && (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => actions.giveBack(guest.id))} data-testid="pt-player-give-back">
+              {tr("room_give_back_controller", undefined, "Give controller back")}
+            </Button>
+          )}
+        </div>
+      )}
+      {oldWait || give ? (
+        <AssignUser addr={addr} guest={guest} guests={guests} users={users} name={name} onDone={oldWait ? null : () => setGive(false)} />
+      ) : (
+        // Only an engine that names the PS4's users.
+        users &&
+        guest.pick &&
+        guest.pick !== "stream_seat" && (
+          <button
+            type="button"
+            className="text-xs text-[var(--color-muted)] underline hover:text-[var(--color-fg)]"
+            onClick={() => setGive(true)}
+            data-testid="pt-player-give-user"
+          >
+            {tr("room_give_user_instead", undefined, "Give a PS4 user instead")}
+          </button>
+        )
+      )}
     </div>
   );
 }

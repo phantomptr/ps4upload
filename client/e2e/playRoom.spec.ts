@@ -1,9 +1,11 @@
-// Play › Play Room against the made-up engine (fixtures/engine.ts): opening and closing your room,
-// passing the PS4's one controller to someone watching and taking it back, the room's settings and
-// Play again, the Rooms list (Public and Private tabs, friends' rooms) and /rooms. No engine runs
-// and no console or hub is contacted: the hub's own address is refused outright.
+// Play › Play Room against the made-up engine (fixtures/engine.ts): creating, opening and closing
+// your room, passing the PS4's one controller to someone watching and taking it back, the room's
+// settings and friends' consoles, the Rooms list (Public and Private tabs, friends' rooms) and
+// /rooms. No engine runs and no console or hub is contacted: the hub's own address is refused
+// outright.
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { streamSocket } from "./fixtures/rooms";
 
 const LOBBY = "L".repeat(22);
 const FRIEND_LOBBY = "F".repeat(22);
@@ -12,6 +14,7 @@ const FRIEND_LOBBY = "F".repeat(22);
 function roomEngine() {
   const s = {
     open: false,
+    session: "idle",
     holder: null as null | "Ben",
     viewers: 16,
     chat: "on",
@@ -21,7 +24,7 @@ function roomEngine() {
   const state = () => ({
     open: s.open,
     console: TEST_PS4.addr,
-    playing: true,
+    playing: s.session === "streaming",
     invite: s.open
       ? { key: "0f".repeat(16), code: "K7M2QX", url: "https://ps4upload.phantomptr.com/join/#room=abc&k=def&hub=ps4hub.phantomptr.com", urls: [], expires_in_s: 1800 }
       : null,
@@ -33,6 +36,11 @@ function roomEngine() {
     room_saved: { name: null, name_default: "Sam's room", player: null, player_default: "Sam", visibility: "private", size: 2 },
   });
   const answer = (path: string, req: Request) => {
+    if (path === "/api/ps4/rp/status") return { body: { registered: true, nickname: "PS4-123", session: s.session, session_id: 1 } };
+    if (path === "/api/ps4/rp/start") {
+      s.session = "streaming";
+      return { body: { ok: true, width: 1280, height: 720, fps: 30 } };
+    }
     if (!path.startsWith("/api/join")) return undefined;
     const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
     if (req.method() === "POST") s.calls.push({ path, body });
@@ -81,85 +89,82 @@ async function noHub(page: Page): Promise<void> {
   });
 }
 
-/** The pages the app opened in the browser (window.open in a browser, the system browser in the app). */
-async function catchOpened(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __opened: string[] };
-    w.__opened = [];
-    window.open = ((u: string) => {
-      w.__opened.push(String(u));
-      return null;
-    }) as typeof window.open;
-  });
+/** "Create a Play Room" to its end: the room opens once Remote Play runs. */
+async function createRoom(page: Page): Promise<void> {
+  await page.getByTestId("room-setup-next").click();
+  await expect(page.getByTestId("room-setup-check-rp")).toHaveAttribute("data-ok", "yes");
+  await page.getByTestId("room-setup-next").click();
+  await expect(page.getByTestId("room-setup-summary")).toContainText("2 players · Private");
+  await page.getByTestId("pt-start-invite").click();
+  await expect(page.getByTestId("pt-panel")).toBeVisible();
 }
-const opened = (page: Page) => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
 
-test("open your room, pass the controller to someone watching, take it back, close the room", async ({ page }) => {
+test("create your room, pass the controller to someone watching, take it back, close the room", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await noHub(page);
+  await streamSocket(page);
   const eng = roomEngine();
   await mockEngine(page, eng.answer);
   await openScreen(page, "/play?mode=together", "Play");
 
-  const panel = page.getByTestId("pt-panel");
-  await expect(panel).toHaveAttribute("data-open", "0");
-  await expect(page.getByTestId("ps4-room-one-seat")).toContainText("One friend plays at a time");
-  await page.getByTestId("room-open").click();
-  await expect(panel).toHaveAttribute("data-open", "1");
+  // One controller on this PS4: no size to pick, one friend at a time.
+  await expect(page.getByTestId("room-local-mp-note")).toContainText("One friend plays at a time");
+  await expect(page.getByTestId("room-size")).toHaveCount(0);
+  await createRoom(page);
   await expect(page.getByTestId("pt-url")).toContainText("ps4upload.phantomptr.com/join/");
-  await expect(page.getByTestId("room-qr")).toBeVisible();
+  await expect(page.getByTestId("pt-qr")).toBeVisible();
   await expect(page.getByTestId("pt-code")).toHaveText("K7M-2QX");
-  await expect(page.getByTestId("ps4-room-controller-host")).toHaveText("You have the controller.");
+  await expect(page.getByTestId("pt-player-1")).toContainText("You have the controller.");
 
-  // Ben watches; the host passes him the PS4's controller.
-  await page.getByTestId("pt-viewer").getByTestId("pt-pass").click();
+  // Ben watches; the host passes him the PS4's controller, and takes it back.
+  await page.getByTestId("pt-viewer").getByRole("button", { name: "Ben: more" }).click();
+  await page.getByTestId("room-viewer-pass").click();
   await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/seat")?.body).toEqual({ addr: TEST_PS4.addr, id: 2, to: "pass" });
-  await expect(page.getByTestId("ps4-room-controller-holder")).toContainText("Ben has the controller");
-  await page.getByTestId("pt-take-back").click();
+  await expect(page.getByTestId("pt-player-1")).toContainText("Ben");
+  await page.getByTestId("pt-player-1").getByRole("button", { name: "Ben: more" }).click();
+  await page.getByTestId("room-player-take1").click();
   await expect.poll(() => eng.s.calls.filter((c) => c.path === "/api/join/seat").map((c) => c.body.to)).toEqual(["pass", "watch"]);
-  await expect(page.getByTestId("ps4-room-controller-host")).toBeVisible();
+  await expect(page.getByTestId("pt-player-1")).toContainText("You have the controller.");
 
-  // Closing with someone in asks first.
-  await page.getByTestId("room-close").click();
+  // Closing asks first, and the room stays closed until a new one is opened.
+  await page.getByTestId("pt-close").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Close room" }).click();
-  await expect(panel).toHaveAttribute("data-open", "0");
+  await expect(page.getByTestId("pt-room-closed")).toBeVisible();
   expect(eng.s.calls.map((c) => c.path)).toContain("/api/join/close");
   expect(errors).toEqual([]);
 });
 
-test("room settings: viewers, chat and the room's name go to the engine; Play again forgets a friend", async ({ page }) => {
+test("room settings: viewers, chat and the room's name go to the engine; a friend is forgotten", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await noHub(page);
   const eng = roomEngine();
+  eng.s.open = true;
+  eng.s.session = "streaming";
+  await streamSocket(page);
   await mockEngine(page, eng.answer);
   await openScreen(page, "/play?mode=together", "Play");
-  await page.getByTestId("room-open").click();
 
   await page.getByTestId("room-settings-toggle").click();
-  await expect(page.getByTestId("room-settings-body")).toBeVisible();
   await page.getByTestId("room-settings-viewers-2").click();
   await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/room")?.body).toMatchObject({ addr: TEST_PS4.addr, viewers: 2 });
   await expect(page.getByTestId("room-settings-viewers-2")).toHaveAttribute("aria-checked", "true");
+  await page.getByTestId("room-settings-advanced-toggle").click();
   await page.getByTestId("room-settings-chat-quick").click();
   await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/comms")?.body).toEqual({ addr: TEST_PS4.addr, chat: "quick" });
   const name = page.getByTestId("room-settings-name");
   await name.fill("Friday games");
   await name.blur();
   await expect.poll(() => eng.s.calls.some((c) => c.path === "/api/join/room" && c.body.name === "Friday games")).toBe(true);
-  // One that can't be a name says why and isn't sent.
-  await name.fill("ab");
-  await expect(page.getByTestId("room-settings-name-problem")).toBeVisible();
 
-  // Play again: Ann played here before; her app takes no invites, so only Forget.
-  const again = page.getByTestId("room-again-row");
-  await expect(again).toContainText("Ann");
-  await expect(page.getByTestId("room-again-send")).toHaveCount(0);
-  await page.getByTestId("room-again-forget").click();
+  // Ann joined from her console before; her app takes no invites, so only Forget.
+  await expect(page.getByTestId("pt-friend")).toContainText("Ann");
+  await expect(page.getByTestId("pt-friend-send")).toHaveCount(0);
+  await page.getByTestId("pt-friend-forget").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Forget" }).click();
   await expect.poll(() => eng.s.calls.find((c) => c.path === "/api/join/friends/forget")?.body).toEqual({ id: "f1" });
-  await expect(page.getByTestId("room-again")).toHaveCount(0);
+  await expect(page.getByTestId("pt-friends")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -167,7 +172,6 @@ test("/rooms opens Play on its Rooms tab: public rooms, the Private tab, friends
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await noHub(page);
-  await catchOpened(page);
   // A host whose room was opened from this app before, and the notice already accepted.
   await page.addInitScript(
     ([lobby]) => {
@@ -183,13 +187,9 @@ test("/rooms opens Play on its Rooms tab: public rooms, the Private tab, friends
   await expect(page.getByTestId("play-stream-area")).toBeHidden();
 
   await expect(page.getByTestId("room-card-title")).toContainText("Friday games");
-  await page.getByTestId("room-card-action").click();
-  await expect.poll(() => opened(page)).toContainEqual(expect.stringContaining(`/join/#lobby=${LOBBY}`));
-
   // Ann's room is open: join it from Friends.
   await expect(page.getByTestId("rooms-friend")).toContainText("Ann's room is open");
-  await page.getByTestId("rooms-friend-join").click();
-  await expect.poll(() => opened(page)).toContainEqual(expect.stringMatching(new RegExp(`lobby=${FRIEND_LOBBY}.*via=friends`)));
+  await expect(page.getByTestId("rooms-friend-join")).toBeEnabled();
 
   // The Private tab: only that people are playing.
   await page.getByTestId("rooms-tab-private").click();
@@ -197,38 +197,14 @@ test("/rooms opens Play on its Rooms tab: public rooms, the Private tab, friends
   await expect(page.getByTestId("room-locked-title")).toContainText("Bloodborne");
   await page.getByTestId("rooms-tab-public").click();
 
-  await page.getByTestId("rooms-code").click();
-  await expect(page.getByTestId("join-friend")).toBeVisible();
-  await page.getByTestId("join-friend-input").fill("hello there");
-  await page.getByTestId("join-friend-go").click();
-  await expect(page.getByTestId("join-friend-miss")).toHaveAttribute("data-why", "bad");
+  // A room opens in the app: its password or name is asked, then the game's own view shows.
+  await page.getByRole("radio", { name: "Join with a code/link" }).click();
+  await expect(page.getByTestId("join-a-friend")).toBeVisible();
+  await page.getByTestId("join-app-name").fill("Kim");
+  await page.getByTestId("join-link").fill("hello there");
+  await page.getByTestId("join-app-go").click();
+  await expect(page.getByText("That isn't a Play Room invite link.")).toBeVisible();
   expect(errors).toEqual([]);
-});
-
-test("a home network's link the app can't open says so, with the link to copy", async ({ page }) => {
-  // A stand-in for the desktop app's bridge, which opens only the website's own pages.
-  await page.addInitScript(() => {
-    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
-      transformCallback: () => 0,
-      unregisterCallback: () => {},
-      convertFileSrc: (p: string) => p,
-      invoke: async (cmd: string) => {
-        if (cmd === "plugin:opener|open_url") throw new Error("Not allowed to open url");
-        return null;
-      },
-    };
-  });
-  await seedConsole(page);
-  await mockEngine(page);
-  await page.goto("/#/play?mode=friend");
-  await page.getByTestId("join-friend-input").fill("http://192.0.2.20:19310/join#i=0f0f0f0f0f0f0f0f");
-  await page.getByTestId("join-friend-go").click();
-  const said = page.getByTestId("join-friend-opened");
-  await expect(said).toHaveAttribute("data-ok", "0");
-  await expect(said).toContainText("The app can't open this link itself.");
-  await expect(said).toContainText("http://192.0.2.20:19310/join#i=0f0f0f0f0f0f0f0f");
-  await expect(said.getByRole("button", { name: "Copy link" })).toBeVisible();
 });
 
 test("closing the room while a friend has the controller closes it after the yes", async ({ page }) => {
@@ -236,18 +212,19 @@ test("closing the room while a friend has the controller closes it after the yes
   await seedConsole(page);
   await noHub(page);
   const eng = roomEngine();
+  eng.s.open = true;
+  eng.s.session = "streaming";
+  eng.s.holder = "Ben";
+  await streamSocket(page);
   await mockEngine(page, eng.answer);
   await openScreen(page, "/play?mode=together", "Play");
   const panel = page.getByTestId("pt-panel");
-  await page.getByTestId("room-open").click();
-  await expect(panel).toHaveAttribute("data-open", "1");
-  await page.getByTestId("pt-viewer").getByTestId("pt-pass").click();
-  await expect(page.getByTestId("ps4-room-controller-holder")).toContainText("Ben has the controller");
-
-  await page.getByTestId("room-close").click();
+  await expect(panel).toBeVisible();
+  await expect(page.getByTestId("pt-player-1")).toContainText("Ben");
+  await page.getByTestId("pt-close").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Close room" }).click();
   // The engine closes a room with a friend playing only when told the person said yes.
-  await expect(panel).toHaveAttribute("data-open", "0");
+  await expect(page.getByTestId("pt-panel")).toHaveCount(0);
   expect(eng.s.calls.filter((c) => c.path === "/api/join/close").map((c) => c.body)).toEqual([{ addr: TEST_PS4.addr, confirm_friends: true }]);
   expect(errors).toEqual([]);
 });

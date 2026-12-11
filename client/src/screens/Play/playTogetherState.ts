@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 
+import type { MeshJoin } from "../../api/mesh";
 import type { GuestState } from "../../lib/joinProtocol";
 import { getEngineUrl } from "../../state/engine";
 import { readTier, slowEnough, tierOfMs, type Tier } from "../../join/routeTier";
@@ -308,6 +309,12 @@ export interface JoinHostState {
   /** The most friends who can play at once on this PS4: 1 on its one Remote Play controller, up
    *  to 3 when its helper makes guest controllers. */
   maxGuests: number;
+  /** What more this engine (with the PS4's helper) can do for a room, as words (`host_caps`); a
+   *  control for one it does not name stays hidden. `console_users`: the PS4's signed-in users
+   *  (profiles, assign, host_user); `take_back`: a player's controller off and on again
+   *  (take_back, take_back_all, give_back, retry_pick); `restart`: the host's stream again at
+   *  another rate (restart with `bitrate_kbps`). */
+  hostCaps: readonly string[];
   /** The players (never the viewers). */
   guests: JoinGuest[];
   /** Who watches; empty from an engine before viewers. */
@@ -340,6 +347,36 @@ export interface JoinHostState {
   streamEnd?: StreamEnd | null;
 }
 
+/** A PS4 user signed in on the console (GET /api/join/profiles). */
+export interface ConsoleProfile {
+  id: number;
+  name: string;
+  /** The one in front on the TV (not always the host's: someone may have switched). */
+  foreground: boolean;
+}
+
+/** The user one player plays as, by their player number now. */
+export interface SeatProfile {
+  /** 2-4. */
+  player: number;
+  user: number;
+  name: string;
+  /** The user was in front when it was given (the helper needs to know). */
+  owner: boolean;
+}
+
+/** The PS4's signed-in users, the users the players have, and the host's own. */
+export interface ProfilesState {
+  users: ConsoleProfile[];
+  seats: SeatProfile[];
+  /** The helper's companion that seats players: "running", "starting", "no_bind", "unavailable",
+   *  "off", "old_helper", "unreachable"; null when not asked yet (Play Together closed). */
+  companion: string | null;
+  /** The host's own user as the host chose it before opening (POST /api/join/host_user); null:
+   *  not chosen (or an older engine). */
+  hostUser?: { id: number; name: string } | null;
+}
+
 /** Why and when the host's stream ended with a room open: `host_pick`, a player picked the host's
  *  profile on the PS5 (which ends Remote Play); `ended`, anything else. */
 export interface StreamEnd {
@@ -370,6 +407,7 @@ export function readStreamEnd(v: unknown): StreamEnd | null {
 export const EMPTY_JOIN: JoinHostState = {
   open: false,
   maxGuests: 1,
+  hostCaps: [],
   invite: null,
   guests: [],
   viewers: [],
@@ -609,6 +647,7 @@ export function readJoinState(v: unknown): JoinHostState {
     open: o.open === true,
     invite,
     maxGuests: Math.max(1, Math.min(3, num(o.max_guests) ?? 1)),
+    hostCaps: Array.isArray(o.host_caps) ? o.host_caps.filter((c): c is string => typeof c === "string") : [],
     guests,
     viewers: readViewers(o.viewers),
     playersTrouble: o.players_trouble === true,
@@ -744,12 +783,50 @@ function socketOf(url: string): string | null {
   }
 }
 
+const userId = (v: unknown): number | null => {
+  const n = num(v);
+  return n != null && Number.isInteger(n) && n > 0 && n < 0xffffffff ? n : null;
+};
+
+/** GET /api/join/profiles, checked field by field. */
+export function readProfiles(v: unknown): ProfilesState {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const users = (Array.isArray(o.users) ? o.users : [])
+    .filter((u): u is Record<string, unknown> => !!u && typeof u === "object" && userId(u.id) != null)
+    .map((u) => ({ id: userId(u.id)!, name: typeof u.name === "string" ? u.name : "", foreground: u.foreground === true }));
+  const seats = (Array.isArray(o.seats) ? o.seats : [])
+    .filter((s): s is Record<string, unknown> => !!s && typeof s === "object" && userId(s.user) != null)
+    .map((s) => ({
+      player: num(s.player) ?? 0,
+      user: userId(s.user)!,
+      name: typeof s.name === "string" ? s.name : "",
+      owner: s.owner === true,
+    }))
+    .filter((s) => s.player >= 2 && s.player <= 4);
+  return { users, seats, companion: str(o.companion), hostUser: readUserRef(o.host_user) };
+}
+
 /** The socket this app publishes (its own engine): never listed as "playing nearby". */
 let ownWs: string | null = null;
 export const ownJoinWs = () => ownWs;
 export const setOwnJoinWs = (ws: string | null) => {
   ownWs = ws;
 };
+
+/** What this app tells the other apps on the network while its Play Room is open (mesh presence,
+ *  layout/useMeshSync), or null when it is closed or the host keeps it off this network. */
+export function presenceJoin(s: JoinHostState, hostName: string, consoleName: string, game: string | null = null): MeshJoin | null {
+  if (!s.open || !s.ws || !s.helperOk) return null;
+  return {
+    code: s.invite?.code ?? "",
+    players: 1 + friendsIn(s).length,
+    max: 1 + Math.max(1, Math.min(3, s.settings.maxPlayers, s.maxGuests)),
+    host_name: hostName,
+    console_name: consoleName,
+    ...(game ? { game_title: game } : {}),
+    ws: s.ws,
+  };
+}
 
 /** Friends who are in the game (or keeping their place): what stopping Play would end. */
 export function friendsIn(s: JoinHostState): JoinGuest[] {
@@ -1102,6 +1179,49 @@ export const joinApi = {
   kick: (addr: string, player: number) => change("/api/join/kick", addr, { player }),
   settings: (addr: string, s: { block_system_buttons?: boolean; max_players?: number; stream_seat?: boolean }) =>
     change("/api/join/settings", addr, s),
+  /** Gives one player a PS4 user (POST /api/join/assign); a refusal says why (`signed_out`,
+   *  `host_user`, `host_unknown`, `in_use`, `not_waiting`, `no_guest`). */
+  assign: (addr: string, id: number, user: number) => changeOrWhy("/api/join/assign", addr, { id, user }),
+  /** Takes one player's controller back (POST /api/join/take_back): they stay and can watch. */
+  takeBack: (addr: string, id: number) => changeOrWhy("/api/join/take_back", addr, { id }),
+  /** Gives it back (POST /api/join/give_back): the PS4's picker shows again, or they are seated in
+   *  their user. */
+  giveBack: (addr: string, id: number) => changeOrWhy("/api/join/give_back", addr, { id }),
+  /** Every player's controller back (POST /api/join/take_back_all). */
+  takeBackAll: (addr: string) => changeOrWhy("/api/join/take_back_all", addr, {}),
+  /** Another turn on the PS4's picker for a player whose turn ran out (POST /api/join/retry_pick). */
+  retryPick: (addr: string, id: number) => changeOrWhy("/api/join/retry_pick", addr, { id }),
+  /** The host's own user (Player 1), before the room opens (POST /api/join/host_user); 409
+   *  `open` while a room is open. */
+  hostUser: async (addr: string, user: number): Promise<{ error: string | null }> => {
+    try {
+      const r = await request("/api/join/host_user", { addr, user });
+      return { error: r.ok ? null : errorOf(r.json) };
+    } catch {
+      return { error: "engine" };
+    }
+  },
+  /** The PS4's signed-in users, the players' users and the host's own; null when the engine or
+   *  the console didn't answer (or an engine from before it). Asking also tells the engine when a
+   *  player's user signed out. */
+  profiles: async (addr: string): Promise<ProfilesState | null> => {
+    try {
+      const r = await request(`/api/join/profiles?addr=${encodeURIComponent(addr)}`);
+      return r.ok ? readProfiles(r.json) : null;
+    } catch {
+      return null;
+    }
+  },
+  /** Starts the host's stream again at a lower rate (POST /api/join/restart): a page attaches to
+   *  it, and everyone in the room keeps their place. */
+  restart: async (addr: string, bitrateKbps: number): Promise<{ error: string | null }> => {
+    try {
+      const r = await request("/api/join/restart", { addr, bitrate_kbps: bitrateKbps });
+      return { error: r.ok ? null : errorOf(r.json) };
+    } catch {
+      return { error: "engine" };
+    }
+  },
   /** Internet invite settings; a refusal says which (`hub_url`, `stun`). */
   netSettings: (addr: string, s: NetSettingsBody) => changeOrWhy("/api/join/settings", addr, s),
 };

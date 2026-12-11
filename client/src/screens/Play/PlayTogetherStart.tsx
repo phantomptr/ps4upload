@@ -8,7 +8,7 @@ import { ownRegion } from "../../lib/room/regions";
 import { InternetHint } from "./NetworkChoice";
 import { clearPendingRoom, joinApi, setPendingRoom } from "./playTogetherState";
 import { createBody, draftProblem } from "./PlayRoom/CreateRoom";
-import { RoomSetupFlow } from "./PlayRoom/RoomSetupFlow";
+import { RoomSetupFlow, type OpenRoomHere } from "./PlayRoom/RoomSetupFlow";
 import type { SetupStage } from "./PlayRoom/roomSetup";
 import type { SavedRoom } from "../../lib/room/room";
 import { PlayAppTip } from "./PlayRoom/PlayAppTip";
@@ -26,7 +26,7 @@ import { PlayAppPairing } from "./PlayAppPairing";
 export function PlayTogetherStart({
   host,
   ...rest
-}: Omit<PlayTogetherStartViewProps, "invites" | "host" | "most"> & { host: string | null }) {
+}: Omit<PlayTogetherStartViewProps, "invites" | "host" | "most" | "users"> & { host: string | null }) {
   // Where invites work (Settings › Play Together): read once per console. null: an engine from
   // before internet invites; undefined: not known yet.
   // Kept with the console it was read from: another console's form never starts from it (nor
@@ -50,6 +50,7 @@ export function PlayTogetherStart({
           // The last room's settings, as the engine keeps them: the form starts from these.
           saved: s.roomSaved,
           most: 1 + s.maxGuests,
+          users: s.hostCaps.includes("console_users"),
         },
       );
     });
@@ -67,6 +68,7 @@ export function PlayTogetherStart({
         savedSize={now.savedSize}
         saved={now.saved}
         most={now.most}
+        users={now.users}
       />
       {/* A friend with a PS4 joins with PS4Upload Play (once per device, dismiss for good). */}
       <PlayAppTip />
@@ -86,6 +88,8 @@ export interface RoomRead {
   saved: SavedRoom | null;
   /** The most players a room takes on this PS4, the host included. */
   most?: number;
+  /** The engine names the PS4's users. */
+  users?: boolean;
 }
 
 /** What the form starts from for `host`: what was read from that console, else nothing (not
@@ -93,7 +97,7 @@ export interface RoomRead {
 export function readFor(
   got: RoomRead | null,
   host: string | null,
-): { invites: "anywhere" | "wifi" | null | undefined; savedSize: number; saved: SavedRoom | null; most?: number } {
+): { invites: "anywhere" | "wifi" | null | undefined; savedSize: number; saved: SavedRoom | null; most?: number; users?: boolean } {
   return got && host && got.host === host ? got : { invites: undefined, savedSize: 4, saved: null };
 }
 
@@ -129,6 +133,10 @@ export interface PlayTogetherStartViewProps {
   onStart: () => void;
   /** Remote Play runs on this PS4 but this page doesn't show it (another window, the API). */
   streamingHere?: boolean;
+  /** The room open on that stream, if any. */
+  openRoom?: OpenRoomHere | null;
+  /** Stops that stream. */
+  onStop?: () => void;
   /** The stage shown first (tests). */
   startAt?: SetupStage;
   /** Play as, or null. */
@@ -140,6 +148,8 @@ export interface PlayTogetherStartViewProps {
   savedSize?: number;
   /** The most players a room takes on this PS4, the host included. */
   most?: number;
+  /** The engine names the PS4's users. */
+  users?: boolean;
   /** The last room's settings (the engine keeps them); null: not known. */
   saved?: SavedRoom | null;
 }
@@ -156,7 +166,10 @@ export function PlayTogetherStartView({
   savedSize = 4,
   saved = null,
   streamingHere = false,
+  openRoom = null,
+  onStop = () => {},
   most = 4,
+  users = false,
   startAt,
 }: PlayTogetherStartViewProps) {
   const tr = useTr();
@@ -227,7 +240,10 @@ export function PlayTogetherStartView({
         saved={saved}
         netHints={netHints}
         streamingHere={streamingHere}
+        openRoom={openRoom}
+        onStop={onStop}
         most={most}
+        users={users}
         startAt={startAt}
         canStart={canStart && !draftBad}
         starting={starting}

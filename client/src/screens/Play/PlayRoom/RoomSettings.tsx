@@ -13,6 +13,7 @@ import { AdvancedFold, ChoiceRow, chatChoices, LanguageSelect, PlayedWithToggle,
 import type { RoomActions } from "./useRoomActions";
 import { viewersNeedNote } from "../../../lib/room/viewersNote";
 import { ViewersChoice, ViewersTrustNote } from "./Viewers";
+import { RoomReadyLive } from "./RoomReadyChecklist";
 
 type Tr = ReturnType<typeof useTr>;
 
@@ -45,8 +46,11 @@ export function RoomSettings({
   actions,
   askNotice,
   advanced = null,
+  addr = null,
 }: {
   state: JoinHostState;
+  /** The console (its users, the checklist of "Create a Play Room"). */
+  addr?: string | null;
   actions: RoomActions;
   askNotice: () => Promise<boolean>;
   /** More switches for Advanced that are the engine's join settings, not the room's (Player 1
@@ -163,6 +167,7 @@ export function RoomSettings({
             testId="room-settings-size"
           />
           )}
+          {addr && state.hostCaps.includes("console_users") && <RoomReadyLive host={addr} />}
           <PlayedWithToggle checked={room.approval.friends} onChange={(on) => set({ approval: { ...room.approval, friends: on } })} />
           {room.viewersMax != null && (
             <>
@@ -185,12 +190,20 @@ export function RoomSettings({
               {shown === "public" && <RegionSelect value={room.region} onChange={(r) => set({ region: r })} />}
             </div>
             {shown === "public" && (
+              <>
+                <Toggle
+                  checked={room.nearby}
+                  onChange={(on) => set({ nearby: on })}
+                  label={tr("room_nearby", undefined, "Show on this network")}
+                  hint={tr("room_nearby_hint", undefined, "PS4s and phones on your Wi-Fi can ask without a code.")}
+                />
                 <Toggle
                   checked={room.coverArt}
                   onChange={(on) => set({ cover_art: on })}
                   label={tr("room_cover_art", undefined, "Show the game's cover (blurred) in the Rooms list")}
                   hint={tr("room_cover_art_hint", undefined, "Only a small blur of the cover is sent, and only for a Public room.")}
                 />
+              </>
             )}
             <PreviewShows room={room} set={set} />
             {advanced}

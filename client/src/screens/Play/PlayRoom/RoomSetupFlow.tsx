@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, Play, Square } from "lucide-react";
 
-import { Button } from "../../../components";
+import { Button, Callout } from "../../../components";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import type { SavedRoom } from "../../../lib/room/room";
 import { useTr } from "../../../state/lang";
 import { useRoomDraft } from "../../../state/roomDraft";
@@ -10,6 +11,7 @@ import { ChoiceRow, visibilityText } from "./roomControls";
 import { RoomReadyChecklist, useRoomReadiness } from "./RoomReadyChecklist";
 import {
   canGoTo,
+  consoleUsers,
   draftFacts,
   readyChecks,
   setupNotes,
@@ -20,8 +22,16 @@ import {
 
 type Tr = ReturnType<typeof useTr>;
 
+/** A room open on the stream that runs now (stopping it closes the room). */
+export interface OpenRoomHere {
+  name: string;
+  people: number;
+}
+
 export function stageTitle(tr: Tr, s: SetupStage): string {
   switch (s) {
+    case "stop":
+      return tr("room_setup_stage_stop", undefined, "Stop first");
     case "room":
       return tr("room_setup_stage_room", undefined, "The room");
     case "ready":
@@ -46,11 +56,13 @@ export function noteText(tr: Tr, n: SetupNote): string {
   switch (n.kind) {
     case "rp":
       return tr("room_note_rp", undefined, "Remote Play isn't set up for this PS4 yet.");
+    case "front":
+      return tr("room_note_front", { name: n.name }, `Switch back to ${n.name} on the PS4 before you open.`);
   }
 }
 
 /**
- * "Create a Play Room" in stages: The room, Get your PS4 ready, and Check and open. Nothing here blocks opening: what is not
+ * "Create a Play Room" in stages: Stop first (only while Remote Play runs on this PS4), The room, Get your PS4 ready, and Check and open. Nothing here blocks opening: what is not
  * ready is said in yellow, and "Open anyway" opens it.
  */
 export function RoomSetupFlow({
@@ -62,7 +74,10 @@ export function RoomSetupFlow({
   saved,
   netHints,
   streamingHere,
+  openRoom,
+  onStop,
   most,
+  users,
   canStart,
   starting,
   startLabel,
@@ -79,8 +94,13 @@ export function RoomSetupFlow({
   netHints: ReactNode;
   /** Remote Play runs on this PS4 (started elsewhere: another window, the API). */
   streamingHere: boolean;
+  /** The room open on that stream, if any. */
+  openRoom: OpenRoomHere | null;
+  onStop: () => void;
   /** The most players a room takes on this PS4, the host included. */
   most: number;
+  /** The engine names the PS4's users (`host_caps`). */
+  users: boolean;
   canStart: boolean;
   starting: boolean;
   startLabel: string;
@@ -90,20 +110,41 @@ export function RoomSetupFlow({
   startAt?: SetupStage;
 }) {
   const tr = useTr();
+  const { confirm, dialog } = useConfirm();
   const draft = useRoomDraft((s) => s.draft);
   const setDraft = useRoomDraft((s) => s.set);
+  const [continued, setContinued] = useState(false);
+  const [stopping, setStopping] = useState(false);
   // Next pressed into Check and open: Next goes away there, so the focus moves on to Open room
   // (a keyboard user is not left on the page's start).
   const [nextToOpen, setNextToOpen] = useState(false);
-  const stages = setupStages();
+  const stages = setupStages({ streamingHere, continued });
   const [want, setWant] = useState<SetupStage>(startAt ?? stages[0]);
   const at = stages.includes(want) ? want : stages[0];
   const i = stages.indexOf(at);
-  const ready = useRoomReadiness(host, at === "ready" || at === "check");
+  const ready = useRoomReadiness(host, at === "ready" || at === "check", users);
   const facts = draftFacts(draft, saved, savedSize, most);
+  const stop = async () => {
+    if (openRoom) {
+      const ok = await confirm({
+        title: tr("room_setup_stop_room_title", undefined, "Stop and close your room?"),
+        message: tr(
+          "room_setup_stop_room_body",
+          { name: openRoom.name, n: openRoom.people },
+          `${openRoom.name} is open with ${openRoom.people} people in it. Stopping Remote Play closes it for everyone.`,
+        ),
+        confirmLabel: tr("room_setup_stop_room_go", undefined, "Stop and close"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setStopping(true);
+    onStop();
+  };
+
   // Nothing said about the PS4 before it is read.
-  const checks = ready.read && !ready.unread ? readyChecks(ready.paired) : undefined;
-  const notes = setupNotes({ checks });
+  const checks = ready.read && !ready.unread ? readyChecks(ready.paired, ready.join ? consoleUsers(ready.join) : null) : undefined;
+  const notes = setupNotes({ checks, streaming: streamingHere });
   const next = stages[i + 1];
   const back = i > 0 ? stages[i - 1] : null;
 
@@ -112,7 +153,8 @@ export function RoomSetupFlow({
       <ol className="flex flex-wrap gap-1.5" aria-label={tr("room_setup_steps", undefined, "Steps")}>
         {stages.map((s, n) => (
           <li key={s}>
-            {/* Back to an earlier step only: forward is Next. */}
+            {/* Back to an earlier step only: forward is Next (and Stop first is left by Stop or
+                Continue anyway). */}
             <button
               type="button"
               aria-current={s === at ? "step" : undefined}
@@ -133,6 +175,44 @@ export function RoomSetupFlow({
           </li>
         ))}
       </ol>
+
+      {at === "stop" && (
+        <Callout
+          tone="warn"
+          title={tr(
+            "room_setup_stop_title",
+            { name: consoleName ?? host ?? "" },
+            `Remote Play is running on ${consoleName ?? host ?? ""}`,
+          )}
+        >
+          <div className="space-y-2" data-testid="room-setup-stop">
+            <p>
+              {tr(
+                "room_setup_stop_why",
+                undefined,
+                "Stop it to get your PS4 ready: the PS4 doesn't let you switch or add users during Remote Play, and the picture format is set when a stream starts.",
+              )}
+            </p>
+            {openRoom && (
+              <p data-testid="room-setup-stop-room">
+                {tr(
+                  "room_setup_stop_room_open",
+                  { name: openRoom.name, n: openRoom.people },
+                  `Your room ${openRoom.name} is open with ${openRoom.people} people in it. Stopping closes it.`,
+                )}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="primary" leftIcon={<Square size={14} />} loading={stopping} onClick={() => void stop()} data-testid="room-setup-stop-go">
+                {tr("rp_stop", undefined, "Stop")}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setContinued(true)} data-testid="room-setup-continue">
+                {tr("room_setup_continue", undefined, "Continue anyway")}
+              </Button>
+            </div>
+          </div>
+        </Callout>
+      )}
 
       {at === "room" && (
         <>
@@ -155,7 +235,7 @@ export function RoomSetupFlow({
             testId="room-setup-size"
           />
           )}
-          <RoomReadyChecklist ready={ready} most={most} />
+          <RoomReadyChecklist host={host} ready={ready} most={most} />
         </div>
       )}
 
@@ -185,7 +265,7 @@ export function RoomSetupFlow({
             {tr("room_setup_back", undefined, "Back")}
           </Button>
         )}
-        {next && (
+        {at !== "stop" && next && (
           <Button
             size="md"
             variant="primary"
@@ -222,6 +302,7 @@ export function RoomSetupFlow({
             : tr("room_create_note", { console: consoleName }, `Starts Remote Play on ${consoleName} and opens your room.`)}
         </p>
       )}
+      {dialog}
     </div>
   );
 }

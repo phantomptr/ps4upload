@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { rpStatus, type RpStatus } from "../../../api/remotePlay";
+import { rpStatus, rpStop, type RpStatus } from "../../../api/remotePlay";
 import { remotePlayErrorText } from "../../../lib/errorText";
 import { useConsolesStore } from "../../../state/consoles";
 import { useTr } from "../../../state/lang";
+import { useRpLive } from "../../../state/rpLive";
 import { startRemotePlay } from "../../../state/rpStart";
 import { pushNotice } from "../../../state/toasts";
 import { FriendsPs4s } from "../FriendsPs4s";
+import { OtherPlayers } from "../OtherPlayers";
 import { okToStartPlay } from "../JoinAFriend";
 import { PhonePadsPanel, usePadLink } from "../PhonePads";
 import { PlayTogetherPanel, RoomClosedCard } from "../PlayTogether";
@@ -35,6 +37,9 @@ export function PlayRoomHere({ addr }: { addr: string }) {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [closed, setClosed] = useState(() => closedRooms.has(addr));
   const [phones, setPhones] = useState(false);
+  // A stream this app doesn't show (another window, the API): "Stop first", or go on with it.
+  const shownHere = useRpLive((s) => s.live?.addr === addr);
+  const [goOn, setGoOn] = useState(false);
   const [pad, setPad] = usePadLink(phones, addr);
   const { confirm, dialog } = useConfirm();
 
@@ -50,6 +55,7 @@ export function PlayRoomHere({ addr }: { addr: string }) {
         // Over: the next stream's room opens again.
         closedRooms.delete(addr);
         setClosed(false);
+        setGoOn(false);
         setStartedAt((at) => (at !== null && Date.now() - at > START_MS ? null : at));
       }
     };
@@ -81,11 +87,18 @@ export function PlayRoomHere({ addr }: { addr: string }) {
       pushNotice("critical", remotePlayErrorText(tr, e));
     }
   };
+  const stop = async () => {
+    try {
+      await rpStop(addr);
+    } catch (e) {
+      pushNotice("critical", remotePlayErrorText(tr, e));
+    }
+  };
   const running = !!status && status.session !== "idle";
 
   return (
     <div className="flex flex-col gap-4" data-testid="play-room-here">
-      {running || state.open ? (
+      {state.open || (running && (shownHere || goOn)) ? (
         closed ? (
           <RoomClosedCard
             onOpen={() => {
@@ -109,13 +122,16 @@ export function PlayRoomHere({ addr }: { addr: string }) {
         )
       ) : (
         <>
+          <OtherPlayers addr={addr} />
           <PlayTogetherStart
             host={addr}
             consoleName={name}
+            streamingHere={running}
+            onStop={() => void stop()}
             canStart={!!status?.registered && startedAt === null}
             starting={startedAt !== null}
             startLabel={tr("room_open_go", undefined, "Open room")}
-            onStart={() => void start()}
+            onStart={() => (running ? setGoOn(true) : void start())}
           />
           <FriendsPs4s addr={addr} open={false} />
         </>

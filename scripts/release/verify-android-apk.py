@@ -26,6 +26,8 @@ PERMISSIONS = {
     "android.permission.RECORD_AUDIO",
     "android.permission.MODIFY_AUDIO_SETTINGS",
     "android.permission.VIBRATE",
+    # Scan QR (a friend's Play Room invite).
+    "android.permission.CAMERA",
     # Work in the background (TransferService).
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",

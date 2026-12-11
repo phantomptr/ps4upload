@@ -8,6 +8,7 @@ import { ALL_NAV_ITEMS, HELP_ITEMS } from "../layout/navItems";
 import { isShareLink } from "../api/share";
 import { isPackageLink } from "./install";
 import { joinLinkFromAppLink } from "./joinProtocol";
+import { parsePadLink, type PadLink } from "./padLink";
 
 export interface LinkTarget {
   /** The screen to open (path and query). */
@@ -48,6 +49,11 @@ export function linkTarget(link: string): LinkTarget | null {
     const invite = joinLinkFromAppLink(`ps4upload://join${u.search}`);
     return invite ? { route: `/play?mode=friend&join=${encodeURIComponent(invite)}`, packages: [] } : null;
   }
+  // A phone controller's link (the /pad page's "Open in the app"): this device as the controller.
+  if (screen === "pad" && parts.length === 1) {
+    const pad = parsePadLink(new URLSearchParams(u.search).get("link") ?? "");
+    return pad ? { route: padRoute(pad), packages: [] } : null;
+  }
   // A friend's Share link (the website's share page): the Share screen, the link filled in.
   if (screen === "receive" && parts.length === 1) {
     const shared = new URLSearchParams(u.search).get("link")?.trim() ?? "";
@@ -61,4 +67,15 @@ export function linkTarget(link: string): LinkTarget | null {
   }
   const query = params.toString();
   return { route: `/${[screen, ...parts.slice(1)].join("/")}${query ? `?${query}` : ""}`, packages: [] };
+}
+
+/** The in-app screen for a controller link: /play/pad, through this app's engine relay. */
+export function padRoute(pad: PadLink): string {
+  const q = new URLSearchParams({
+    url: `ws://${pad.authority}${pad.prefix ?? ""}/api/pad/ws`,
+    name: pad.host,
+    t: pad.key,
+  });
+  if (pad.watch) q.set("w", "1");
+  return `/play/pad?${q}`;
 }

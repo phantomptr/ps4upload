@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Play Room.** Opening a room goes step by step: the room, a check that your PS4 is ready, then Open
+  room, which also starts Remote Play. Your room then shows the invite, who is asking, a card for each
+  player with how good their connection is, and the people watching, with everything you can do for each
+  of them. Not tested on a PS4 yet.
+- **Join a friend.** A friend's room plays inside PS4Upload instead of in your browser: from Rooms, a
+  room code, an invite link, or a QR code you scan. Rooms on your own network show up by themselves. An
+  invite opened in a browser can be opened in the app. Not tested on a PS4 yet.
+- **A phone as a controller.** A phone that has the app can be the controller of a game another device
+  plays. Not tested on a PS4 yet.
+- **Settings › Play Room.** Your own hub, join page and STUN servers can be set.
+
 ## 0.0.12
 
 - **Share.** A save a friend sent goes into the user you picked, also after a look at another screen.

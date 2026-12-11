@@ -468,6 +468,15 @@ export function PhonePadsPanel({
                   )}
                 </p>
               )}
+              {mode === "play" && !onInternet && (
+                <p className="text-xs text-[var(--color-muted)]">
+                  {tr(
+                    "rp_phone_app",
+                    undefined,
+                    "In the PS4Upload app on a phone, Remote Play shows this computer: tap Use this device as its controller, then allow it here.",
+                  )}
+                </p>
+              )}
               <p className="text-xs text-[var(--color-muted)]">{tr("ps4_room_not_tried", undefined, "Not tried on a PS4 yet.")}</p>
             </div>
           </div>

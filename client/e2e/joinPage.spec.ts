@@ -45,8 +45,7 @@ test("an internet invite opens the guest page, asks how to play and joins the hu
   const chooser = page.getByTestId("join-chooser");
   await expect(chooser).toBeVisible();
   await expect(page.getByTestId("choose-console")).toHaveText("Play on my PS4 / PS5");
-  // The PS4Upload app has no link of its own to open.
-  await expect(page.getByTestId("open-in-app")).toHaveCount(0);
+  await expect(page.getByTestId("open-in-app")).toHaveText("Open in the PS4Upload app");
   await page.getByTestId("open-in-browser").click();
   const step = page.getByTestId("join-name-step");
   await expect(step).toBeVisible();

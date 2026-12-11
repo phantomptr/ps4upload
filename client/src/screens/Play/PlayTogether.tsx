@@ -8,6 +8,8 @@ import { formatCode, playerColor } from "../../lib/joinProtocol";
 import { useTr } from "../../state/lang";
 import { useRpLive } from "../../state/rpLive";
 import { FriendsPs4s } from "./FriendsPs4s";
+import { PictureHereToggle } from "./PictureHere";
+import { usePictureHere } from "../../state/pictureHere";
 import { QrCode } from "./PhonePads";
 import {
   DEFAULT_HUB_HOST,
@@ -16,6 +18,7 @@ import {
   inviteOn,
   joinApi,
   linkGrade,
+  lowerForAll,
   openUntilPlaying,
   playerSlots,
   shareOf,
@@ -51,8 +54,13 @@ import { pushNotice } from "../../state/toasts";
 import { ViewersGroup, ViewersTrustNote } from "./PlayRoom/Viewers";
 import { PlayerPick } from "./PlayRoom/PlayerPick";
 import { PlayRoomHere } from "./PlayRoom/PlayRoomHere";
+import { useRoomReadiness } from "./PlayRoom/RoomReadyChecklist";
+import { consoleUsers, type ConsoleUserFacts } from "./PlayRoom/roomSetup";
 
 type Tr = ReturnType<typeof useTr>;
+
+/** The stream's rates (kbit/s), as "Lower to" offers them. */
+const RP_BITRATES: readonly number[] = [15000, 12000, 10000, 8000, 6000, 4500, 3000];
 
 // Shared with the phone link's panel (PhonePads): it lives beside the network choice.
 export { netInviteNote };
@@ -189,11 +197,22 @@ function deviceText(tr: Tr, g: JoinGuest): string | null {
 }
 
 function PlayerCard({
+  addr,
   player,
   guest,
+  guests,
+  users,
+  takeBack,
   actions,
   menu,
 }: {
+  addr: string;
+  /** Everyone in the room (who has which user). */
+  guests: JoinGuest[];
+  /** The PS4's users (null: not known). */
+  users: ConsoleUserFacts[] | null;
+  /** This engine can take a player's controller and give it back. */
+  takeBack: boolean;
   player: number;
   guest: JoinGuest | null;
   actions: RoomActions;
@@ -273,7 +292,7 @@ function PlayerCard({
             </p>
           )}
           {guest.status !== "left" && !onSeat && (
-            <PlayerPick guest={guest} name={friendName(tr, guest.name)} />
+            <PlayerPick addr={addr} guest={guest} guests={guests} users={users} name={friendName(tr, guest.name)} actions={actions} takeBack={takeBack} />
           )}
           {guest.padRefused && guest.status !== "left" && (
             <p className="text-xs text-[var(--color-warn)]" role="status" data-testid="pt-player-pad-refused">
@@ -417,12 +436,13 @@ function RoomPanel({
   onClose,
   onRoomClosed,
   onPhones,
-  focusOnOpen,
+  focusOnOpen: focusRef,
 }: PlayTogetherPanelProps) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   // This device shows the stream: its controller is Player 1's.
-  const pictureHere = useRpLive((s) => s.live?.addr === addr);
+  const pictureOn = usePictureHere((s) => s.on);
+  const pictureHere = useRpLive((s) => s.live?.addr === addr) && pictureOn;
   // One controller on this PS4 (no guest controllers): one friend plays at a time.
   const one = state.maxGuests <= 1;
   const notice = useRoomNotice();
@@ -460,10 +480,10 @@ function RoomPanel({
   const inviting = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!focusOnOpen?.current) return;
-    focusOnOpen.current = false;
+    if (!focusRef?.current) return;
+    focusRef.current = false;
     root.current?.focus({ preventScroll: false });
-  }, [focusOnOpen]);
+  }, [focusRef]);
   /** Asks the engine for the one link; `renew` voids the old link and makes a new one. */
   const askInvite = async (renew: boolean): Promise<void> => {
     if (inviting.current) return;
@@ -514,6 +534,10 @@ function RoomPanel({
   }, [addr, onState]);
 
   const helperOk = why !== "old_helper";
+  // The PS4's users for the players' "Plays as" lists, where the engine names them (the read
+  // also tells it when a player's user signed out).
+  const roomReady = useRoomReadiness(addr, state.open && state.hostCaps.includes("console_users"), true);
+  const roomUsers = roomReady.join ? consoleUsers(roomReady.join) : null;
   // The room closed: the host's room voice (mic) goes with it, whether or not a panel is open.
   useEffect(() => {
     if (!state.open) endHostVoice();
@@ -558,6 +582,12 @@ function RoomPanel({
   // Why the last friend could not connect, when the engine could tell.
   const failedWhy = hostWhyText(tr, [...peers.failed].reverse().find((p) => p.reason && p.reason !== "unknown")?.reason ?? null);
   const slow = slowFriend(state);
+  // A guest whose connection has stayed under the stream's rate: a lower rate that fits everyone,
+  // offered once per guest (never applied on its own: every guest shares the PS4's one stream).
+  const lower = lowerForAll(state.guests, RP_BITRATES);
+  const [lowerSeen, setLowerSeen] = useState<Set<number>>(() => new Set());
+  // Only an engine that can start the stream again at another rate.
+  const lowerOffer = state.hostCaps.includes("restart") && lower && !lowerSeen.has(lower.guest.id) ? lower : null;
   // Who has the stream's own controller.
   const holder = streamSeatFriend(state);
   // The system share sheet (Messages, WhatsApp…), where the device has one: phones mostly.
@@ -657,6 +687,15 @@ function RoomPanel({
         </p>
       )}
 
+      {helperOk && !failed && (
+        <PictureHereToggle
+          hint={tr(
+            "pt_picture_hint",
+            undefined,
+            "Off, this device only invites your friends: no picture, sound or controller here, and your friends' game carries on. For playing on your TV.",
+          )}
+        />
+      )}
       {helperOk && !failed && pictureHere && holder?.streamSeat && (
         // With one controller on the PS4 they go on watching.
         <PassedNote friend={holder} onTakeBack={() => void (one ? actions.toViewer(holder.id) : actions.seat(1, "back"))} />
@@ -912,8 +951,12 @@ function RoomPanel({
           {playerSlots(state).map(({ player, guest }) => (
             <PlayerCard
               key={player}
+              addr={addr}
               player={player}
               guest={guest}
+              guests={state.guests}
+              users={roomUsers}
+              takeBack={state.hostCaps.includes("take_back")}
               actions={actions}
               menu={{
                 size: roomSize,
@@ -968,6 +1011,7 @@ function RoomPanel({
 
       {helperOk && !failed && (
         <RoomSettings
+          addr={addr}
           state={state}
           actions={actions}
           askNotice={() => notice.ask("public")}
@@ -1032,7 +1076,43 @@ function RoomPanel({
         </div>
       )}
 
-      {slow && (
+      {lowerOffer && (
+        <div data-testid="pt-lower" data-to={lowerOffer.toKbps}>
+          <Callout
+            tone="warn"
+            title={tr(
+                  "pt_lower_for_all",
+                  {
+                    name: friendName(tr, lowerOffer.guest.name),
+                    got: Math.round(lowerOffer.gotKbps / 100) / 10,
+                    to: lowerOffer.toKbps / 1000,
+                  },
+                  `${friendName(tr, lowerOffer.guest.name)}'s connection carries about ${Math.round(lowerOffer.gotKbps / 100) / 10} Mbps. Lower the stream to ${lowerOffer.toKbps / 1000} Mbps so everyone keeps up? The picture restarts for a few seconds and everyone keeps their place.`,
+                )}
+          >
+              <div className="flex flex-wrap gap-2">
+                {pictureHere && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    data-testid="pt-lower-go"
+                    onClick={() => {
+                      setLowerSeen((s) => new Set([...s, lowerOffer.guest.id]));
+                      void joinApi.restart(addr, lowerOffer.toKbps);
+                    }}
+                  >
+                    {tr("pt_lower_to", { to: lowerOffer.toKbps / 1000 }, `Lower to ${lowerOffer.toKbps / 1000} Mbps`)}
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" data-testid="pt-lower-dismiss" onClick={() => setLowerSeen((s) => new Set([...s, lowerOffer.guest.id]))}>
+                  {tr("rp_phone_close", undefined, "Close")}
+                </Button>
+              </div>
+          </Callout>
+        </div>
+      )}
+
+      {slow && !lowerOffer && (
         <div data-testid="pt-slow">
           <Callout
             tone="warn"

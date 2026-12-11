@@ -31,6 +31,7 @@ const GamesScreen = lazyWithReload(() => import("./screens/GamesScreen"));
 const Hardware = lazyWithReload(() => import("./screens/Hardware"));
 const Install = lazyWithReload(() => import("./screens/Install"));
 const RemotePlay = lazyWithReload(() => import("./screens/RemotePlay"));
+const PadRemote = lazyWithReload(() => import("./screens/Play/PadRemote"));
 const MakePackage = lazyWithReload(() => import("./screens/MakePackage"));
 const Saves = lazyWithReload(() => import("./screens/Saves"));
 const Search = lazyWithReload(() => import("./screens/Search"));
@@ -190,6 +191,7 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/games" element={<GamesScreen />} />
         <Route path="/games/:titleId" element={<GameHub />} />
         <Route path="/play" element={<RemotePlay />} />
+        <Route path="/play/pad" element={<PadRemote />} />
         <Route path="/rooms" element={<Navigate to={ROOMS_ROUTE} replace />} />
         {/* Go live is a panel of Play now; old links and the palette still land on it. */}
         <Route path="/go-live" element={<Navigate to="/play?panel=go-live" replace />} />

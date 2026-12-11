@@ -12,7 +12,7 @@ import type { NetTier } from "../../../lib/room/netWhy";
 import { playedHosts } from "../../../lib/room/played";
 import { ownRegion } from "../../../lib/room/regions";
 import { APP_VERSION } from "../../../lib/room/version";
-import type { JoinLink } from "../../../lib/joinProtocol";
+import { linkFromSocket, type JoinLink } from "../../../lib/joinProtocol";
 import { canWatchNow, type RoomCard } from "../../../lib/room/rooms";
 import { roomCounts } from "../../../components/RoomCardView";
 import { engineIsOnThisDevice, getEngineUrl } from "../../../state/engine";
@@ -20,7 +20,8 @@ import { useSelectedAddr } from "../../../state/selectedConsole";
 import { useJoinStore } from "../../../state/joinSession";
 import { useTr } from "../../../state/lang";
 import { okToJoin } from "../JoinAFriend";
-import { DEFAULT_HUB_HOST } from "../playTogetherState";
+import { DEFAULT_HUB_HOST, ownJoinWs } from "../playTogetherState";
+import { deviceName, nearbyJoins, useMesh } from "../../../state/mesh";
 import { useRoomNotice } from "./RoomNotice";
 
 /** Where the Rooms list comes from in the apps: the engine's proxy (GET /api/join/rooms, one
@@ -151,7 +152,10 @@ export function RoomsTab({ onJoined, onCode, onCreate }: { onJoined?: () => void
         }
         cover={(c) => (c.game?.id && console_ && owned.has(c.game.id) ? <OwnCover src={gameIconUrl(console_, c.game.id)} label={c.game.title} /> : null)}
         groups={
-          <FriendsRooms source={source} hub={hub} onJoin={(link) => void join(link, lastName())} onLids={setLids} />
+          <>
+            <FriendsRooms source={source} hub={hub} onJoin={(link) => void join(link, lastName())} onLids={setLids} />
+            <NearbyGames onJoin={(link) => void join(link, lastName())} />
+          </>
         }
       />
       {notice.dialog}
@@ -261,4 +265,39 @@ function OwnCover({ src, label }: { src: string; label: string }) {
   const [bad, setBad] = useState(false);
   if (bad) return null;
   return <img src={src} alt={label} width={56} height={56} className="h-14 w-14 rounded-md object-cover" onError={() => setBad(true)} />;
+}
+
+/** "Nearby": Play Rooms on this network (mesh presence), asked without a code. */
+function NearbyGames({ onJoin }: { onJoin: (l: JoinLink) => void }) {
+  const tr = useTr();
+  const meshState = useMesh(useSelectedAddr()).state;
+  const nearby = useMemo(() => nearbyJoins(meshState, ownJoinWs()), [meshState]);
+  if (!nearby.length) return null;
+  return (
+    <section className="space-y-2" data-testid="rooms-nearby">
+      <h3 className="text-sm font-semibold">{tr("rooms_nearby", undefined, "Nearby")}</h3>
+      <ul className="space-y-1.5">
+        {nearby.map(({ device, join }) => {
+          const who = join.host_name || deviceName(device);
+          const link = linkFromSocket(join.ws, who);
+          return (
+            <li key={join.ws} className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] p-2.5 text-sm" data-testid="rooms-nearby-row">
+              <span className="min-w-0 flex-1 truncate">
+                {tr("rooms_nearby_game", { name: who }, `${who}'s game`)}
+                {join.game_title ? <span className="ms-1 text-xs text-[var(--color-muted)]">{join.game_title}</span> : null}
+              </span>
+              <button
+                type="button"
+                disabled={!link}
+                onClick={() => link && onJoin(link)}
+                className="rounded-full bg-[image:var(--accent-fill)] px-3 py-1 text-xs font-semibold text-[var(--color-on-accent,#fff)] disabled:opacity-40"
+              >
+                {tr("rooms_ask", undefined, "Ask to join")}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }

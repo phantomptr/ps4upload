@@ -240,12 +240,11 @@ const SHOTS: Shot[] = [
     name: "room",
     route: "/play?mode=together",
     before: async (p) => {
-      await p.getByTestId("room-open").click();
-      await expect(p.getByTestId("room-qr")).toBeVisible();
+      await expect(p.getByTestId("pt-qr")).toBeVisible();
       // The room's panel, not the empty picture above it.
       await p.getByTestId("pt-panel").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
-    ready: (p) => p.getByTestId("room-qr"),
+    ready: (p) => p.getByTestId("pt-qr"),
   },
   // Share, after the link is made: its QR code and a friend asking.
   {

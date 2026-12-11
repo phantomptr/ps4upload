@@ -213,14 +213,23 @@ export function CreateRoomFields({
           <LanguageSelect value={langValue} onChange={(l) => set({ lang: l })} />
           {shown === "public" && <RegionSelect value={regionValue} onChange={(r) => set({ region: r })} />}
         </div>
-        {/* The blurred cover in the list: Public rooms only. */}
+        {/* Asking without a code on the same Wi-Fi, and the blurred cover in the list: Public rooms
+            only (the engine keeps a Private room off this network's list). */}
         {shown === "public" && (
+          <>
+            <Toggle
+              checked={draft.nearby ?? saved?.nearby ?? true}
+              onChange={(on) => set({ nearby: on })}
+              label={tr("room_nearby", undefined, "Show on this network")}
+              hint={tr("room_nearby_hint", undefined, "PS4s and phones on your Wi-Fi can ask without a code.")}
+            />
             <Toggle
               checked={draft.cover_art ?? saved?.coverArt ?? true}
               onChange={(on) => set({ cover_art: on })}
               label={tr("room_cover_art", undefined, "Show the game's cover (blurred) in the Rooms list")}
               hint={tr("room_cover_art_hint", undefined, "Only a small blur of the cover is sent, and only for a Public room.")}
             />
+          </>
         )}
       </AdvancedFold>
       <RulesLink onShow={notice.show} />
@@ -267,6 +276,11 @@ export function ApprovalFields({
         onChange={(on) => onChange({ ...approval, password: on })}
         label={tr("room_approval_password", undefined, "The password lets people in without asking")}
         hint={hasPassword ? undefined : tr("room_approval_password_needs", undefined, "Set a password first.")}
+      />
+      <Toggle
+        checked={approval.household === true}
+        onChange={(on) => onChange({ ...approval, household: on })}
+        label={tr("room_approval_household", undefined, "Your own PS4s (the ones PS4Upload knows) get in without asking")}
       />
     </div>
   );

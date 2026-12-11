@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link2, ScanLine, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link2, Radar, ScanLine, Users } from "lucide-react";
 import { useSearchParams } from "react-router";
 
 import { Button, Input } from "../../components";
 import { useConfirm } from "../../components/ConfirmDialog";
-import { formatCode, parseJoinLink, type JoinLink } from "../../lib/joinProtocol";
+import { formatCode, linkFromSocket, normalizeCode, parseJoinLink, type JoinLink } from "../../lib/joinProtocol";
 import { JoinView, coarsePointer } from "../../join/JoinView";
 import { lastName, rememberName } from "../../join/guestName";
 import { useTr } from "../../state/lang";
@@ -12,10 +12,14 @@ import { useJoinPresence } from "../../state/joinPresence";
 import { tvNavActive } from "../../lib/tvNav";
 import { activeJoin, useJoinStore } from "../../state/joinSession";
 import { isFriendsPlaying, rpStop } from "../../api/remotePlay";
-import { isTauriEnv } from "../../lib/tauriEnv";
+import { isIOS } from "../../lib/platform";
 import { useConsolesStore } from "../../state/consoles";
 import { closeLive, useRpLive } from "../../state/rpLive";
 import { pushNotice } from "../../state/toasts";
+import { deviceName, nearbyJoins, useMesh } from "../../state/mesh";
+import { useSelectedAddr } from "../../state/selectedConsole";
+import { appFullscreen } from "../../lib/appFullscreen";
+import { ownJoinWs } from "./playTogetherState";
 import { RoomOverlay } from "../../join/RoomOverlay";
 import { useRoomNotice } from "./PlayRoom/RoomNotice";
 import { useRoomsSource } from "./PlayRoom/RoomsTab";
@@ -60,14 +64,19 @@ export function hubHost(hub: string): string {
   return h || DEFAULT_HUB;
 }
 
-/** What a typed code leads to: the room the hub finds by it (ROOM_CODES.md), else why not.
- *  `null` source: the hub isn't known yet. */
+/** What a typed code leads to: a host playing nearby (no hub needed), else the room the hub
+ *  finds by it (ROOM_CODES.md), else why not. `null` source: the hub isn't known yet. */
 export async function resolveCode(
   code: string,
+  nearby: ReturnType<typeof nearbyJoins>,
   source: RoomsSource | null,
   hub: string,
   find: typeof findRoom = findRoom,
 ): Promise<{ link: JoinLink; pw: boolean } | { miss: "code" | "none" | "busy" }> {
+  const c = normalizeCode(code);
+  const hit = c ? nearby.find((n) => normalizeCode(n.join.code) === c) : undefined;
+  const near = hit && c ? linkFromSocket(hit.join.ws, hit.join.host_name, c) : null;
+  if (near) return { link: near, pw: false };
   const rc = roomCodeOf(code);
   const a: FindAnswer = rc && source ? await find(source, rc) : { kind: "old_hub" };
   if (a.kind === "found" && rc) {
@@ -198,6 +207,9 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
   const { source, hub } = useRoomsSource();
   const [scanning, setScanning] = useState(false);
   const busy = useRef(false);
+  // Friends hosting a Play Room on this network (what the devices of the selected PS4 say).
+  const meshState = useMesh(useSelectedAddr()).state;
+  const nearby = useMemo(() => nearbyJoins(meshState, ownJoinWs()), [meshState]);
 
   const go = useCallback(
     async (link: JoinLink, who: string) => {
@@ -218,7 +230,7 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
   );
 
   /** The link if one is pasted (a code typed in its box counts as the code), else the short
-   *  code: the room the hub finds by it. */
+   *  code: a host playing nearby, else the room the hub finds by it. */
   const join = useCallback(
     async (raw: string, code: string, who: string) => {
       if (raw.trim()) {
@@ -230,14 +242,14 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
       setCodeInLink(!!raw.trim());
       if (busy.current || !rememberName(who)) return;
       setLooking(true);
-      const r = await resolveCode(code, source, hub).finally(() => setLooking(false));
+      const r = await resolveCode(code, nearby, source, hub).finally(() => setLooking(false));
       if ("miss" in r) return setBad(r.miss);
       // A room from the hub: the responsibility notice first, as for one from Rooms (design 7B).
       if (r.link.room && !(await notice.ask("rooms"))) return;
       if (r.pw) return setCodeRoom({ link: r.link, code: roomCodeOf(code) ?? code });
       return go(r.link, who);
     },
-    [go, source, hub, notice],
+    [go, nearby, source, hub, notice],
   );
 
   // A link opened in the app: the invite step (the name, filled in when one was used before,
@@ -502,6 +514,52 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
         </Button>
       </form>
 
+      <section
+        className="space-y-2 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4"
+        data-testid="join-nearby"
+      >
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Radar size={16} />
+          {tr("join_nearby_title", undefined, "Playing nearby")}
+        </h3>
+        {nearby.length === 0 ? (
+          <p className="text-xs text-[var(--color-muted)]">
+            {tr("join_nearby_none", undefined, "No one on this network is hosting a Play Room right now.")}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {nearby.map(({ device, join: j }) => {
+              const who = j.host_name || deviceName(device);
+              return (
+                <li key={j.ws} className="flex flex-wrap items-center gap-2 text-sm" data-testid="join-nearby-host">
+                  <span className="min-w-0 flex-1 basis-[12rem]">
+                    <span className="font-medium">
+                      {tr("join_nearby_host", { name: who, console: j.console_name }, `${who}'s ${j.console_name}`)}
+                    </span>
+                    <span className="text-[var(--color-muted)]">
+                      {j.game_title ? ` · ${j.game_title}` : ""}
+                      {" · "}
+                      {tr("join_nearby_players", { n: j.players, max: j.max }, `${j.players}/${j.max} players`)}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={!name.trim() || j.players >= j.max}
+                    onClick={() => {
+                      const link = linkFromSocket(j.ws, who);
+                      if (link) void go(link, name);
+                    }}
+                    data-testid="join-nearby-go"
+                  >
+                    {tr("join_button", undefined, "Join")}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
       <p className="text-xs text-[var(--color-muted)]" data-testid="join-elsewhere">
         {tr(
           "pt_elsewhere_guest_one_link",
@@ -525,31 +583,15 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
   );
 }
 
-/** Full screen for the joined game in the app: the window, sideways on a phone, held still. */
-async function appFullscreen(on: boolean): Promise<void> {
-  const held = screen.orientation as unknown as { lock?: (o: string) => Promise<void>; unlock?: () => void } | undefined;
-  if (on) {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
-    await held?.lock?.("landscape").catch(() => undefined);
-    return;
-  }
-  try {
-    held?.unlock?.();
-  } catch {
-    // Not held.
-  }
-  if (document.fullscreenElement) await document.exitFullscreen();
-}
-
 type Detector = { detect: (src: CanvasImageSource) => Promise<Array<{ rawValue: string }>> };
 type DetectorCtor = new (o: { formats: string[] }) => Detector;
 
 /** A camera QR scanner exists here (BarcodeDetector: Chrome on Android, some desktops). Never the
- *  apps, which don't ask for the camera (the phone's own Camera app scans the code and opens the
+ *  iPhone app: WebKit has no such API (the iPhone's own Camera app scans the code and opens the
  *  invite). */
 export function scanAvailable(): boolean {
   return (
-    !isTauriEnv() &&
+    !isIOS() &&
     typeof window !== "undefined" &&
     "BarcodeDetector" in window &&
     typeof navigator !== "undefined" &&
