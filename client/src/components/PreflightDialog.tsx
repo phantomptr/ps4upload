@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Loader2 } from "lucide-react";
 import { preflightInstall, type Preflight } from "../api/engine";
@@ -33,7 +33,11 @@ export function PreflightDialog({
   const tr = useTr();
   const [checked, setChecked] = useState<Checked>({ state: "checking" });
 
+  // Results the person is asked about stay as they are: this runs again when the screen is shown
+  // again, and packages that pass by then must not be added without the answer.
+  const answered = useRef(false);
   useEffect(() => {
+    if (answered.current) return;
     let gone = false;
     preflightInstall(addr, paths).then(
       (result) => {
@@ -44,10 +48,13 @@ export function PreflightDialog({
           onClose();
           return;
         }
+        answered.current = true;
         setChecked({ state: "done", result });
       },
       (err: unknown) => {
-        if (!gone) setChecked({ state: "failed", err });
+        if (gone) return;
+        answered.current = true;
+        setChecked({ state: "failed", err });
       },
     );
     return () => {

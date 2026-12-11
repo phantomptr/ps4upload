@@ -5,7 +5,7 @@
 // One panel, two faces: the choices, then (after Share) the link, the requests and the
 // transfers. Each face puts its buttons in the panel's footer, which stays in view.
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Clock, Copy, Share2, Users, X } from "lucide-react";
 
@@ -152,7 +152,9 @@ export function SharePick({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // What the PS4 has of this game: saves, captures, cheats.
+  // What the PS4 has of this game: saves, captures, cheats. Read again each time the screen is
+  // shown again: whose saves were picked stays picked then.
+  const startedFor = useRef("");
   useEffect(() => {
     if (!titleId) return;
     let live = true;
@@ -162,7 +164,11 @@ export function SharePick({
         if (!live) return;
         const mine = savesOf(l, titleId);
         setSaves(mine);
-        if (start === "save" && mine[0]) setPickedSaves([mine[0].user]);
+        const what = `${addr} ${titleId} ${start}`;
+        const again = startedFor.current === what;
+        startedFor.current = what;
+        if (again) setPickedSaves((p) => p.filter((u) => mine.some((s) => s.user === u)));
+        else if (start === "save" && mine[0]) setPickedSaves([mine[0].user]);
         if (mine.length > 1)
           listUsers(addr, quiet)
             .then((u) => live && setNames(Object.fromEntries(u.map((x) => [userFolder(x.userId), x.name]))))

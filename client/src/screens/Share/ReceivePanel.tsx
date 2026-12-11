@@ -27,6 +27,7 @@ import { useSelectedConsole } from "../../state/selectedConsole";
 import { useTr } from "../../state/lang";
 import { ItemRow, KIND_ICON, NameField } from "./ShareParts";
 import { userFolder } from "./SharePanel";
+import { keepPick } from "../../lib/keepPick";
 import { percent, savesOf, saveShareName, savedShareName } from "./shareModel";
 
 const POLL_MS = 1000;
@@ -479,7 +480,9 @@ function ReceivedSave({ rx, item, addr }: { rx: ReceiveView; item: OfferedItem; 
         if (!live) return;
         const mine = savesOf(l, titleId);
         setTargets(mine);
-        setTarget(mine[0]?.user ?? "");
+        // Read again each time the screen is shown: the user picked stays picked, or the save
+        // would replace somebody else's.
+        setTarget((cur) => keepPick(cur, mine.map((s) => s.user), mine[0]?.user ?? ""));
       })
       .catch((e: unknown) => live && setNote({ ok: false, text: errorText(tr, e) }));
     listUsers(addr, { quiet: true })
