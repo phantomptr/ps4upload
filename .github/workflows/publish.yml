@@ -1373,7 +1373,22 @@ jobs:
 
       # A signed record that each file was built by this workflow from this tag, so anyone can
       # check a download is ours and untouched: gh attestation verify <file> -R phantomptr/ps4upload
+      # Twice: the public log it writes to has answered 500 for a moment and failed the release.
       - name: Attest build provenance
+        id: attest
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: release/*
+
+      - name: Wait before attesting again
+        if: steps.attest.outcome == 'failure'
+        run: |
+          echo "::warning::could not record the build provenance; trying once more in a minute"
+          sleep 60
+
+      - name: Attest build provenance (again)
+        if: steps.attest.outcome == 'failure'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: release/*

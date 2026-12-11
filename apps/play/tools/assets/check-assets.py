@@ -74,14 +74,22 @@ def check_at9(path):
     return len(data)
 
 
+def check_logo(path):
+    """The screens draw the logo at x 1480, y 330 of a 1920x1080 picture."""
+    w, h = struct.unpack_from("<II", path.read_bytes())
+    if not 0 < w <= 1920 - 1480 - 60 or not 0 < h <= 400:
+        fail(f"{path} is {w}x{h}: it does not fit where the screens draw it")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: check-assets.py OUTDIR")
     root = Path(sys.argv[1])
-    for name in ("icon0.png", "pic0.dds", "pic1.dds", "snd0.at9"):
+    for name in ("icon0.png", "pic0.dds", "pic1.dds", "snd0.at9", "logo.rgba"):
         if not (root / name).is_file():
             fail(f"missing {root / name}")
     check_icon(root / "icon0.png")
+    check_logo(root / "logo.rgba")
     check_dds(root / "pic0.dds")
     check_dds(root / "pic1.dds")
     size = check_at9(root / "snd0.at9")
