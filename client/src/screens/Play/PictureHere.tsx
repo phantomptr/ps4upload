@@ -3,7 +3,7 @@
 
 import { MonitorOff } from "lucide-react";
 
-import { Button } from "../../components";
+import { Button, Toggle } from "../../components";
 import { useTr } from "../../state/lang";
 import { useRemotePlayStore } from "../../state/remotePlay";
 
@@ -36,6 +36,23 @@ export function PictureOffPlaceholder() {
       >
         {tr("rp_picture_turn_on", undefined, "Turn the picture on")}
       </Button>
+    </div>
+  );
+}
+
+/** The switch where Go live and Play Together are started, for this session. */
+export function PictureHereToggle({ hint }: { hint: string }) {
+  const tr = useTr();
+  const on = useRemotePlayStore((s) => s.pictureHere);
+  const setPictureHere = useRemotePlayStore((s) => s.setPictureHere);
+  return (
+    <div data-testid="rp-picture-toggle">
+      <Toggle
+        checked={on}
+        onChange={setPictureHere}
+        label={tr("rp_picture_here", undefined, "Picture on this device")}
+        hint={hint}
+      />
     </div>
   );
 }

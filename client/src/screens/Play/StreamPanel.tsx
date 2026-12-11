@@ -79,7 +79,7 @@ import { useConsolesStore } from "../../state/consoles";
 import { RES_OPTIONS } from "./resOptions";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { log } from "../../state/logs";
-import { GoLiveBarIcon, GoLiveChip, useGoLivePolling } from "./GoLiveBar";
+import { GoLiveBarIcon, GoLiveChip, useGoLivePolling } from "./GoLivePanel";
 import { GamePanel } from "./game/GamePanel";
 import { useRunningGame } from "./game/runningGame";
 import { ALL_GAMES, rpControls, useGameControlsStore } from "../../state/gameControls";
@@ -145,6 +145,7 @@ import { PictureOffPlaceholder } from "./PictureHere";
 import { CaptureBarButtons, CaptureOverlay } from "./CaptureControls";
 import { LatencyLine, QualityNotice } from "./NetworkExtras";
 import { streamErrorFor, streamErrorMessage } from "./streamErrors";
+import { CaptureVideo } from "./CaptureVideo";
 import { RpKeyboardBox } from "./RpKeyboardBox";
 import { RpPasscodeBox } from "./RpPasscodeBox";
 import { pressClosedSettings, SETTINGS_OPENER, SettingsDrawer } from "./SettingsDrawer";
@@ -537,7 +538,7 @@ export function StreamPanel({
   const pictureHere = useRemotePlayStore((s) => s.pictureHere);
   const setPictureHere = useRemotePlayStore((s) => s.setPictureHere);
   const playing = sessionPlaying && pictureHere;
-  useGoLivePolling(running && goLive);
+  useGoLivePolling(running && goLive, goLiveOpen);
   const [homeTip, closeHomeTip] = useHomeTip(playing);
   // The running game's own controls (turbo, mouse aim, macros), else the ones for every game.
   const runningGame = useRunningGame(running ? addr : null);
@@ -1165,6 +1166,8 @@ export function StreamPanel({
             className="rp-place pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
             style={placeStyle}
           />
+          {/* A capture device's picture in its place, the same size and shape. */}
+          {running && !pip && !androidPip && <CaptureVideo host={addr} fit={prefs.fit} placeStyle={placeStyle} />}
           {running && phase !== "playing" && phase !== "moved" && (
             <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-black/40 text-sm text-white/85">
               <Spinner size={16} tone="inherit" />

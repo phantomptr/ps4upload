@@ -42,6 +42,7 @@ import { pushNotice } from "./toasts";
 import { log } from "./logs";
 import { trStatic } from "../lib/trStatic";
 import { currentControls, rpControls } from "./gameControls";
+import { CAPTURE_LIGHT, captureWanted } from "../lib/capturePicture";
 import { readOldRpPrefs } from "./rpOldPrefs";
 
 /** How Remote Play looks and behaves on this device. */
@@ -218,9 +219,19 @@ export interface RpTarget {
   name: string;
 }
 
-/** Remote Play's volume: none while muted. */
+/** The capture device's sound plays in place of Remote Play's (state/capturePicture.ts). */
+let captureSound = false;
+
+/** Remote Play's volume: none while muted or while a capture device's sound plays instead. */
 function rpVolume(p: Pick<RpPrefs, "muted" | "volume">): number {
-  return p.muted ? 0 : p.volume;
+  return p.muted || captureSound ? 0 : p.volume;
+}
+
+/** The capture device's sound took over from Remote Play's (on) or gave it back (off). */
+export function setCaptureSound(on: boolean): void {
+  captureSound = on;
+  const s = useRemotePlayStore.getState();
+  s.stream?.setVolume(rpVolume(s.prefs));
 }
 
 /** The fixed-for-a-session settings a restart may change for that session alone. */
@@ -429,7 +440,17 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
     const cur = get().stream;
     if (cur && cur.currentPhase !== "ended") return;
     const { prefs } = get();
-    const quality: SessionQuality | null = opts?.quality ?? null;
+    // The picture from a capture device (state/capturePicture.ts): the console is asked for the
+    // lightest stream, which carries the controls and a picture to fall back to. A page joining a
+    // running session asks for nothing, as always.
+    const light = !opts?.attach && captureWanted(t.host);
+    const quality: SessionQuality | null = light
+      ? { ...(opts?.quality ?? {}), res: CAPTURE_LIGHT.res, bitrateKbps: CAPTURE_LIGHT.bitrateKbps }
+      : (opts?.quality ?? null);
+    if (light) {
+      log.info("remote-play", "picture from a capture device: Remote Play at 720p, 30 fps, 3 Mbps");
+      void import("./capturePicture").catch(() => {});
+    }
     const [width, height] = (quality?.res ?? prefs.res).split("x").map(Number);
     // A page joining a running session takes what the session has (the engine says).
     const pictureHere = opts?.attach ? undefined : (quality?.pictureHere ?? prefs.pictureHere);
@@ -444,7 +465,7 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
       host: t.host,
       width,
       height,
-      fps: prefs.fps,
+      fps: light ? CAPTURE_LIGHT.fps : prefs.fps,
       keepAliveS: prefs.keepAliveS,
       audioBufferMs: audioBufferFor(prefs),
       lowLatency: prefs.lowLatency,

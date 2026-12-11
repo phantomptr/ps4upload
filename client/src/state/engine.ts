@@ -6,6 +6,16 @@ export function getEngineUrl(): string {
   return ENGINE_URL;
 }
 
+/** Whether `url` is this device's own. */
+export function isLoopbackUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname;
+    return h === "localhost" || h === "[::1]" || /^127\./.test(h);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the engine runs on this device (the desktop app's own, or a page it serves here). */
 export function engineIsOnThisDevice(): boolean {
   try {

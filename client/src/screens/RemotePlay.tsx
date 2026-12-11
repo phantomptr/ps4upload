@@ -14,7 +14,7 @@ import { useTr } from "../state/lang";
 import { useRemotePlayStore } from "../state/remotePlay";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
-import { GoLivePanel } from "./GoLive";
+import { GoLivePanel } from "./Play/GoLivePanel";
 import { JoinAFriend } from "./Play/JoinAFriend";
 import { PlayTogetherPanel } from "./Play/PlayTogether";
 import { PlayAppInstallCard, PlayAppPairingCard } from "./Play/PlayAppCards";
@@ -239,7 +239,7 @@ function GoLiveSection({ panel: { open, asked, toggle } }: { panel: GoLivePanelS
       <p className="text-sm text-[var(--color-muted)]">{tr("golive_intro")}</p>
       {open && (
         <div id="go-live-panel">
-          <GoLivePanel />
+          <GoLivePanel onClose={toggle} />
         </div>
       )}
     </section>

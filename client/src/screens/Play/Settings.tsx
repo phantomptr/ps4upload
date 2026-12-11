@@ -10,6 +10,7 @@ import { mseAvailable } from "../../lib/remotePlayStream";
 import { AUTO_MAX_KBPS, RP_BITRATES, useRemotePlayStore, type RpPrefs, padsCannotVibrate } from "../../state/remotePlay";
 import { RpMotionSetup } from "../../components/RpMotionSetup";
 import { MicSetting } from "./MicControl";
+import { CaptureSetting } from "./CaptureSetting";
 import { ControllerSetup } from "./ControllerSetup";
 import { ButtonRemap } from "./ButtonRemap";
 import { KeyRemap, type KeyRemapButton } from "./KeyRemap";
@@ -310,6 +311,7 @@ export function SettingsBody({ tab, running }: { tab: SettingsTab; running: bool
   if (tab === "picture") {
     return (
       <div className="space-y-6">
+        <CaptureSetting running={running} />
         <Section>
           <ResFpsSetting running={running} />
           <Select

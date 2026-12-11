@@ -3,8 +3,8 @@ import { useLocation } from "react-router";
 
 import { useConfirm } from "../components/ConfirmDialog";
 import { friendsConfirmed } from "../lib/friendsGuard";
-import { isLive, presetLabel } from "../lib/goLive";
-import { goLiveCodeText } from "../lib/errorText";
+import { isLive } from "../lib/goLive";
+import { justFailed, problemText, runSite } from "../screens/Play/goLiveText";
 import { RpPasscodeBox } from "../screens/Play/RpPasscodeBox";
 import { streamErrorMessage } from "../screens/Play/streamErrors";
 import { useConsolesStore } from "../state/consoles";
@@ -103,13 +103,12 @@ function GoLiveWatch({ polling }: { polling: boolean }) {
   const live = isLive(run);
   const wasLive = useRef(false);
   useEffect(() => {
-    const failed = wasLive.current && run?.phase === "failed" ? run.error : null;
+    const failed = justFailed(wasLive.current, run);
     if (failed && run) {
-      const site = run.destinations.length === 1 ? presetLabel(run.destinations[0].preset, tr("golive_custom")) : tr("golive_the_site");
       pushNotification("error", {
         titleKey: "golive_stopped",
-        body: goLiveCodeText(tr, failed.code, failed.message, site),
-        link: "/play?panel=go-live",
+        body: problemText(tr, failed.code, failed.message, runSite(tr, run)),
+        link: "/play",
       });
     }
     wasLive.current = live;

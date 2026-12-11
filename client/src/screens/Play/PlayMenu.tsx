@@ -22,7 +22,7 @@ import { MicTile } from "./MicControl";
 import { useTr } from "../../state/lang";
 import { soundToggle, useRemotePlayStore } from "../../state/remotePlay";
 import { CaptureRow } from "./CaptureControls";
-import { GoLiveBarIcon } from "./GoLiveBar";
+import { GoLiveBarIcon } from "./GoLivePanel";
 import { useTouchFirst } from "./TouchControls";
 import { PsButton } from "./PsButton";
 
