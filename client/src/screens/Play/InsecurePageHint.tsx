@@ -27,6 +27,11 @@ export function insecurePageNeedsHint(win: WinLike | undefined = typeof window =
   return !Array.from(pads).some(Boolean);
 }
 
+/** The page itself is not secure, controller or not (the room's microphone needs it). */
+export function insecurePage(win: { isSecureContext?: boolean } | undefined = typeof window === "undefined" ? undefined : window): boolean {
+  return win?.isSecureContext === false;
+}
+
 /** The hint, or nothing on a secure page (or with a controller that works). */
 export function InsecurePageHint() {
   const tr = useTr();

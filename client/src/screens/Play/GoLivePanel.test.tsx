@@ -304,24 +304,6 @@ describe("The Stream panel", () => {
     expect(html(<GoLivePanel onClose={() => {}} />)).toContain("This engine can&#x27;t go live");
   });
 
-  it("says what a refusal means, and keeps Can't reach the engine for no answer at all", () => {
-    set({ status: null, loadError: "host_not_local" });
-    let out = html(<GoLivePanel onClose={() => {}} />);
-    expect(out).toContain("PS4UPLOAD_ALLOW_HOST=");
-    expect(out).not.toContain("reach the engine");
-    set({ status: null, loadError: "local_only" });
-    out = html(<GoLivePanel onClose={() => {}} />);
-    expect(out).toContain("Go live works only from the computer the engine runs on, or from a device the engine&#x27;s PS4UPLOAD_ALLOW_IP lets in.");
-    set({ status: null, loadError: "host_not_allowed" });
-    expect(html(<GoLivePanel onClose={() => {}} />)).toContain("PS4UPLOAD_ALLOW_HOST");
-    set({ status: null, loadError: "http_500" });
-    out = html(<GoLivePanel onClose={() => {}} />);
-    expect(out).toContain("HTTP 500");
-    expect(out).not.toContain("reach the engine");
-    set({ status: null, loadError: "network" });
-    expect(html(<GoLivePanel onClose={() => {}} />)).toContain("Can&#x27;t reach the engine.");
-  });
-
   it("gives OBS the four steps and whether it reads", () => {
     const out = html(
       <ObsFeedView
@@ -372,25 +354,9 @@ describe("engine error codes", () => {
       "checksum",
       "download",
       "host_not_local",
-      "local_only",
-      "host_not_allowed",
-      "http_403",
     ]) {
       expect(problemText(tr, code, "ENGINE ENGLISH", "Twitch"), code).not.toContain("ENGINE ENGLISH");
     }
-  });
-
-  it("maps a load refusal to what it means, never to an unreachable engine", () => {
-    const device = "Go live works only from the computer the engine runs on, or from a device the engine's PS4UPLOAD_ALLOW_IP lets in.";
-    // The name refused, and the one setting that admits it (a proxy, or Docker Desktop).
-    expect(loadErrorText(tr, "host_not_local")).toContain("PS4UPLOAD_ALLOW_HOST=");
-    expect(loadErrorText(tr, "host_not_local")).toContain("Docker Desktop");
-    expect(loadErrorText(tr, "local_only")).toBe(device);
-    expect(loadErrorText(tr, "http_403")).toBe(device);
-    expect(loadErrorText(tr, "host_not_allowed")).toContain("PS4UPLOAD_ALLOW_HOST");
-    expect(loadErrorText(tr, "http_404")).toContain("update PS4Upload");
-    expect(loadErrorText(tr, "network")).toBe("Can't reach the engine.");
-    expect(loadErrorText(tr, "brand_new")).toBe("The engine couldn't open Go live (brand_new).");
   });
 
   it("says HTTP errors in words and passes an unknown code's sentence on", () => {

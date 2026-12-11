@@ -31,6 +31,8 @@ export const PS5_OK = new Set([
   "rp_pad_background_win",
   // PS4Upload Play.
   "phone_text", "ps4_on_ps5", "host_asks_ps5", "card_no_ps5", "rooms_no_ps5",
+  // The Play Room: friends who join from a PS5.
+  "room_intro", "room_tip_play_app", "room_tip_play_app_how", "room_on_ps5", "pt_on_ps5", "pt_asks_ps5",
   // The website: PS4Upload Play's PS5 package.
   "all.play.console", "dl.play_pkg", "psplay.install.text", "psplay.lead",
 ]);

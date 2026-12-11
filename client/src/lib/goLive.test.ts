@@ -135,7 +135,7 @@ describe("Go live's API calls", () => {
     const e2 = await goLiveApi.status().catch((x: unknown) => x);
     expect((e2 as LiveApiError).code).toBe("http_404");
     // Go live's guard: a device the engine does not let in
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "host_not_local" }), { status: 403 })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Not from here", reason: "host_not_local" }), { status: 403 })));
     const e3 = await goLiveApi.status().catch((x: unknown) => x);
     expect((e3 as LiveApiError).code).toBe("host_not_local");
     // the address guard in front of every route: a sentence in error, the code beside it

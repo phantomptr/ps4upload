@@ -11,6 +11,22 @@ export interface MeshActivityItem {
   pct?: number | null;
   stage?: string;
   count?: number;
+  /** Remote Play: where a phone joins this device's session as a controller (pad_link.rs). */
+  pad?: string;
+  /** Remote Play with a Play Room open: people nearby may join (they are asked). */
+  join?: MeshJoin;
+}
+
+/** A Play Room's host as the other apps on the network see it. */
+export interface MeshJoin {
+  code: string;
+  players: number;
+  max: number;
+  host_name: string;
+  console_name: string;
+  game_title?: string | null;
+  /** The guest socket: ws://<host computer>:<port>/api/join/ws */
+  ws: string;
 }
 
 export interface MeshDevice {
@@ -71,6 +87,22 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0
 const list = (v: unknown): Record<string, unknown>[] =>
   Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
 
+/** A friend's Play Room, kept only when it can be joined (a socket and a code). */
+function toJoin(v: unknown): MeshJoin | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const j = v as Record<string, unknown>;
+  if (typeof j.ws !== "string" || !j.ws || typeof j.code !== "string" || !j.code) return undefined;
+  return {
+    code: j.code,
+    players: num(j.players),
+    max: num(j.max),
+    host_name: str(j.host_name),
+    console_name: str(j.console_name),
+    game_title: typeof j.game_title === "string" ? j.game_title : null,
+    ws: j.ws,
+  };
+}
+
 function toItems(v: unknown): MeshActivityItem[] {
   return list(v)
     .map((x) => ({
@@ -79,6 +111,8 @@ function toItems(v: unknown): MeshActivityItem[] {
       pct: typeof x.pct === "number" ? x.pct : null,
       stage: typeof x.stage === "string" ? x.stage : undefined,
       count: typeof x.count === "number" ? x.count : undefined,
+      pad: typeof x.pad === "string" ? x.pad : undefined,
+      join: toJoin(x.join),
     }))
     .filter((x) => x.kind);
 }

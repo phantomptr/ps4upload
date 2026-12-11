@@ -8,7 +8,7 @@ import {
   pairResultText,
   readPairing,
   readPairResult,
-} from "./playAppPairing";
+} from "./playAppPairingState";
 
 const tr = (key: string, vars?: Record<string, string | number>) => t("en", key, vars);
 

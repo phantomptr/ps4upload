@@ -142,7 +142,8 @@ else:
 
 # ACCESS_LOCAL_NETWORK: step 4. RECORD_AUDIO and MODIFY_AUDIO_SETTINGS: step 8 (asked for only
 # when the microphone is turned on). VIBRATE: step 8 (a normal permission, never asked for).
-for name in ("ACCESS_LOCAL_NETWORK", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE"):
+# CAMERA: Scan QR in Play › Play Room (asked for only when it is pressed).
+for name in ("ACCESS_LOCAL_NETWORK", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE", "CAMERA"):
     if f'android:name="android.permission.{name}"' in src:
         print(f"{name} already declared, skipping")
         continue
@@ -372,6 +373,8 @@ features = [
     "android.hardware.touchscreen",
     "android.hardware.faketouch",
     "android.hardware.microphone",
+    "android.hardware.camera",
+    "android.hardware.camera.autofocus",
     "android.hardware.wifi",
     "android.software.leanback",
 ]

@@ -1,15 +1,12 @@
-// "Play again" in Your room (apps/play/docs/EASY_JOIN.md, ways 3 and 5): people the host let in
-// whose browser or PS4Upload Play kept a friend pass, so they can ask again with one press (the
-// host still decides each time). Engine join_friends.rs: GET /api/join/friends, POST
-// /api/join/friends/forget, and POST /api/join/friends/send (the host's push of the current invite
-// to a friend's PS4Upload Play; an engine without that route answers 404, and the push says it
-// couldn't send).
+// "Friends' consoles" in Play Together (apps/play/docs/EASY_JOIN.md, way 5): friends who joined from
+// PS4Upload Play before, and the host's push of the current invite to their TV
+// (engine join_friends.rs: GET /api/join/friends, POST /api/join/friends/send and /forget).
 
 import { getEngineUrl } from "../../state/engine";
 
 type Tr = (key: string, vars: Record<string, string | number> | undefined, fallback: string) => string;
 
-export interface Friend {
+export interface FriendPs4 {
   id: string;
   /** The name they gave ("" for none). */
   name: string;
@@ -17,15 +14,15 @@ export interface Friend {
   console: string;
   madeUnix: number;
   lastUnix: number;
-  /** Their PS4Upload Play gave its waiting room: an invite can be sent to it. */
+  /** Their app gave its waiting room: an invite can be sent to it. */
   canInvite: boolean;
 }
 
-/** The engine's list; [] for anything else. */
-export function readFriends(v: unknown): Friend[] {
+/** The engine's list; [] for anything else (an engine from before it says 404). */
+export function readFriends(v: unknown): FriendPs4[] {
   const list = (v as { friends?: unknown } | null)?.friends;
   if (!Array.isArray(list)) return [];
-  const out: Friend[] = [];
+  const out: FriendPs4[] = [];
   for (const f of list as Record<string, unknown>[]) {
     if (!f || typeof f.id !== "string" || !f.id) continue;
     out.push({
@@ -52,9 +49,9 @@ export function sendOutcome(status: number, json: unknown): SendOutcome {
   return "hub";
 }
 
-/** "Send invite" shows for a friend whose app can take one, while the room is open, and not after
- *  the engine said it has no waiting room for them. */
-export function canSend(f: Friend, open: boolean, noInbox: ReadonlySet<string>): boolean {
+/** "Send invite" shows for a friend whose app can take one, while Play Together is open here, and
+ *  not after the engine said it has no waiting room for them. */
+export function canSend(f: FriendPs4, open: boolean, noInbox: ReadonlySet<string>): boolean {
   return open && f.canInvite && !noInbox.has(f.id);
 }
 
@@ -93,7 +90,7 @@ async function call(path: string, body?: object): Promise<{ status: number; json
 }
 
 export const friendsApi = {
-  list: async (): Promise<Friend[]> => {
+  list: async (): Promise<FriendPs4[]> => {
     try {
       const r = await call("/api/join/friends");
       return r.status === 200 ? readFriends(r.json) : [];

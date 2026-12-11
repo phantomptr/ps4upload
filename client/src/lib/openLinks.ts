@@ -7,6 +7,8 @@
 import { ALL_NAV_ITEMS, HELP_ITEMS } from "../layout/navItems";
 import { isShareLink } from "../api/share";
 import { isPackageLink } from "./install";
+import { joinLinkFromAppLink } from "./joinProtocol";
+import { parsePadLink, type PadLink } from "./padLink";
 
 export interface LinkTarget {
   /** The screen to open (path and query). */
@@ -28,7 +30,8 @@ const PART = /^[A-Za-z0-9_-]{1,64}$/;
 /** What a `ps4upload://` link opens, or null when it is not one of ours or names nothing the
  *  app has. `ps4upload://install?url=<a .pkg link>` opens Install with that package's checks;
  *  `ps4upload://games/CUSA00001` opens that game's page; `ps4upload://settings?tab=app` opens
- *  Settings on that tab; `ps4upload://receive?link=<a friend's Share link>` opens Share with it. */
+ *  Settings on that tab; `ps4upload://receive?link=<a friend's Share link>` opens Share with it;
+ *  `ps4upload://join?link=<a friend's Play Room invite>` opens Play with it. */
 export function linkTarget(link: string): LinkTarget | null {
   let u: URL;
   try {
@@ -41,6 +44,16 @@ export function linkTarget(link: string): LinkTarget | null {
   const parts = [u.host, ...u.pathname.split("/")].filter((p) => p !== "");
   if (parts.length === 0 || parts.length > 2 || !parts.every((p) => PART.test(p))) return null;
   const screen = parts[0].toLowerCase();
+  // A friend's Play Room invite (the guest page's "Open in the PS4Upload app"): Join with it.
+  if (screen === "join" && parts.length === 1) {
+    const invite = joinLinkFromAppLink(`ps4upload://join${u.search}`);
+    return invite ? { route: `/play?mode=friend&join=${encodeURIComponent(invite)}`, packages: [] } : null;
+  }
+  // A phone controller's link (the /pad page's "Open in the app"): this device as the controller.
+  if (screen === "pad" && parts.length === 1) {
+    const pad = parsePadLink(new URLSearchParams(u.search).get("link") ?? "");
+    return pad ? { route: padRoute(pad), packages: [] } : null;
+  }
   // A friend's Share link (the website's share page): the Share screen, the link filled in.
   if (screen === "receive" && parts.length === 1) {
     const shared = new URLSearchParams(u.search).get("link")?.trim() ?? "";
@@ -54,4 +67,15 @@ export function linkTarget(link: string): LinkTarget | null {
   }
   const query = params.toString();
   return { route: `/${[screen, ...parts.slice(1)].join("/")}${query ? `?${query}` : ""}`, packages: [] };
+}
+
+/** The in-app screen for a controller link: /play/pad, through this app's engine relay. */
+export function padRoute(pad: PadLink): string {
+  const q = new URLSearchParams({
+    url: `ws://${pad.authority}${pad.prefix ?? ""}/api/pad/ws`,
+    name: pad.host,
+    t: pad.key,
+  });
+  if (pad.watch) q.set("w", "1");
+  return `/play/pad?${q}`;
 }

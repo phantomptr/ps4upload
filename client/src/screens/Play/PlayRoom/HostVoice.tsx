@@ -1,18 +1,33 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Mic, MicOff } from "lucide-react";
 
-import { Button } from "../../components/Button";
-import { commsRefusedText, useRoomLink } from "../../join/roomLink";
-import { hostRoom } from "../../lib/room/hostRoom";
-import { hostVoice, setHostVoiceMode } from "../../lib/room/hostVoice";
-import { micAvailability } from "../../lib/room/roomVoice";
-import { useTr } from "../../state/lang";
+import { Button } from "../../../components";
+import { VoiceHowChoice, VoiceTrouble } from "../../../join/RoomOverlay";
+import { commsRefusedText, useRoomLink } from "../../../join/roomLink";
+import { hostRoom } from "../../../lib/room/hostRoom";
+import { hostVoice, setHostVoiceMode } from "../../../lib/room/hostVoice";
+import { micAvailability } from "../../../lib/room/roomVoice";
+import { useVoiceControls } from "../../../lib/room/voiceControls";
+import { useTr } from "../../../state/lang";
+import { insecurePage } from "../InsecurePageHint";
+
+/** The host on the engine's web page over plain http: the mic needs the secure page. */
+export function HostInsecureVoiceNote() {
+  const tr = useTr();
+  return (
+    <div className="space-y-1" data-testid="room-host-voice-insecure">
+      <p>{tr("room_voice_insecure_host", undefined, "Voice needs a secure page, and this one came over plain http.")}</p>
+      {insecurePage() && <p>{tr("rp_insecure_fix_engine")}</p>}
+      <p>{tr("room_voice_insecure_host_fix", undefined, "Open the web page as https, or as http://localhost on the engine's computer.")}</p>
+    </div>
+  );
+}
 
 /**
- * The host's own voice in their room: the mic (off until turned on), Hold to talk when the room
- * is push-to-talk, and each person's volume here. It rides the Remote Play socket of this app's
- * stream (lib/room/hostRoom.ts), so it works while Play shows this PS4. The voice lives as long as
- * the room (lib/room/hostVoice.ts).
+ * The host's own voice in their room (design 7A.5, desktop/phone host): the mic (off until turned
+ * on), Mic on/off or push to talk (` or TOUCHPAD + R1, or the Hold to talk button), who is
+ * talking, each person's volume here, and the voice numbers. The voice lives as long as the room
+ * (lib/room/hostVoice.ts): closing this panel leaves the mic as it is.
  */
 export function HostVoice({ ensureNotice, voiceMode }: { ensureNotice: () => Promise<boolean>; voiceMode: "off" | "ptt" | "open" }) {
   const tr = useTr();
@@ -21,33 +36,32 @@ export function HostVoice({ ensureNotice, voiceMode }: { ensureNotice: () => Pro
   const mic = useSyncExternalStore(voice.subscribe, voice.getState, voice.getState);
   useSyncExternalStore(voice.subscribe, voice.getVersion, voice.getVersion);
   useEffect(() => setHostVoiceMode(voiceMode), [voiceMode]);
-  if (voiceMode === "off") return null;
   const start = async () => {
     if (!(await ensureNotice())) return;
     hostRoom.acceptNotice();
     await voice.start();
   };
+  useVoiceControls({ on: voiceMode !== "off", voice, bus: hostRoom.chords, mayTalk: voiceMode !== "off", start, onChat: () => {} });
+  const [stats, setStats] = useState({ inKbps: 0, outKbps: 0 });
+  useEffect(() => {
+    const t = setInterval(() => setStats(voice.meter.read()), 1000);
+    return () => clearInterval(t);
+  }, [voice]);
+  if (voiceMode === "off") return null;
+  const ptt = voice.ptt;
   const toggle = async () => {
     if (mic === "live") return voice.stop();
     await start();
   };
   const refused = snap.refused ? commsRefusedText(tr, snap.refused) : null;
   const others = snap.people.filter((p) => p.sid !== snap.you);
-  const avail = micAvailability();
   return (
     <section className="space-y-2" data-testid="room-host-voice" data-state={mic}>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant={mic === "live" ? "primary" : "secondary"}
-          leftIcon={mic === "live" ? <Mic size={14} aria-hidden /> : <MicOff size={14} aria-hidden />}
-          disabled={avail !== "ok"}
-          onClick={() => void toggle()}
-          data-testid="room-host-mic"
-        >
+        <Button size="sm" variant={mic === "live" ? "primary" : "secondary"} leftIcon={mic === "live" ? <Mic size={14} /> : <MicOff size={14} />} onClick={() => void toggle()} data-testid="room-host-mic">
           {mic === "live" ? tr("room_mic_off", undefined, "Mic off") : tr("room_mic_on", undefined, "Mic on")}
         </Button>
-        {mic === "live" && voice.ptt && (
+        {mic === "live" && ptt && (
           <button
             type="button"
             className={`select-none rounded-full border border-[var(--color-border)] px-3 py-1 text-xs ${voice.talk.held ? "bg-[var(--color-good)] text-white" : ""}`}
@@ -60,15 +74,17 @@ export function HostVoice({ ensureNotice, voiceMode }: { ensureNotice: () => Pro
             {tr("room_hold_to_talk", undefined, "Hold to talk")}
           </button>
         )}
+        <span className="text-xs tabular-nums text-[var(--color-muted)]" data-testid="room-host-voice-stats">
+          {tr("room_voice_stats", { in: stats.inKbps, out: stats.outKbps }, `Voice ${stats.inKbps} kb/s in · ${stats.outKbps} out`)}
+        </span>
       </div>
-      {mic === "live" && !voice.ptt && (
+      <div className="text-xs text-[var(--color-muted)]">
+        <VoiceHowChoice voice={voice} />
+      </div>
+      {mic === "live" && !ptt && (
         <p className="text-xs text-[var(--color-muted)]">{tr("room_open_mic_hint", undefined, "Open mic. Use headphones so others don't hear the game twice.")}</p>
       )}
-      {(mic === "denied" || mic === "error" || avail !== "ok") && (
-        <p className="text-xs text-[var(--color-warn)]" data-testid="room-host-mic-trouble">
-          {tr("ps4_room_mic_trouble", undefined, "The microphone isn't available. Check that this app may use it in your system's settings.")}
-        </p>
-      )}
+      <VoiceTrouble state={mic} avail={micAvailability()} insecureNote={<HostInsecureVoiceNote />} className="text-xs text-[var(--color-warn)]" />
       {refused && <p className="text-xs text-[var(--color-warn)]">{refused}</p>}
       {others.length > 0 && (
         <ul className="space-y-1 text-sm">

@@ -24,6 +24,14 @@ describe("ps4upload:// links", () => {
     const share = "https://ps4upload.phantomptr.com/share/#room=AbCdEfGhIjKl&fp=AA&hub=h";
     expect(linkTarget(`ps4upload://receive?link=${encodeURIComponent(share)}`)?.route).toBe(`/share?receive=${encodeURIComponent(share)}`);
     expect(linkTarget("ps4upload://receive?link=https%3A%2F%2Fevil.example%2F")).toBeNull();
+    const invite = "https://ps4upload.phantomptr.com/join/#lobby=" + "B".repeat(22) + "&hub=ps4hub.phantomptr.com";
+    expect(linkTarget(`ps4upload://join?link=${encodeURIComponent(invite)}`)?.route).toBe(`/play?mode=friend&join=${encodeURIComponent(invite)}`);
+    expect(linkTarget("ps4upload://join?link=https%3A%2F%2Fexample.com%2F")).toBeNull();
+    const pad = "http://192.168.1.5:19310/pad#t=0f0f0f0f0f0f0f0f&w=1";
+    expect(linkTarget(`ps4upload://pad?link=${encodeURIComponent(pad)}`)?.route).toBe(
+      "/play/pad?url=ws%3A%2F%2F192.168.1.5%3A19310%2Fapi%2Fpad%2Fws&name=192.168.1.5&t=0f0f0f0f0f0f0f0f&w=1",
+    );
+    expect(linkTarget("ps4upload://pad?link=http%3A%2F%2Fexample.com%2F")).toBeNull();
     expect(linkTarget("ps4upload://games/a/b")).toBeNull();
     expect(linkTarget("ps4upload://games/..%2F..")).toBeNull();
     expect(linkTarget("ps4upload://")).toBeNull();

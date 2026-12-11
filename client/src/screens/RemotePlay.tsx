@@ -10,15 +10,15 @@ import { SegmentedControl } from "../components/SegmentedControl";
 import { pairedStep, RpSetupCard, setupDone, useSetup } from "../components/RpSetup";
 import { logAction } from "../lib/appLog";
 import { remotePlayErrorText } from "../lib/errorText";
+import { RoomsOpenLine } from "../components/RoomsOpenLine";
 import { useTr } from "../state/lang";
 import { useRemotePlayStore } from "../state/remotePlay";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
 import { GoLivePanel } from "./Play/GoLivePanel";
 import { JoinAFriend } from "./Play/JoinAFriend";
-import { PlayTogetherPanel } from "./Play/PlayTogether";
-import { PlayAppInstallCard, PlayAppPairingCard } from "./Play/PlayAppCards";
-import { RoomsTab } from "./Play/RoomsTab";
+import { PlayRoomHere } from "./Play/PlayRoom/PlayRoomHere";
+import { RoomsTab } from "./Play/PlayRoom/RoomsTab";
 import { StreamPanel } from "./Play/StreamPanel";
 import { PairAttempts, StatusFailed } from "./RemotePlayParts";
 
@@ -38,7 +38,12 @@ export default function RemotePlay() {
   // Rooms and Join with a code/link need no PS4 of yours; the stream stays mounted (hidden) while
   // they show, so switching never ends a session.
   const roomMode = mode === "rooms" || mode === "friend";
-  const modes = tv ? null : <PlayModes mode={mode} onChange={setMode} />;
+  const modes = tv ? null : (
+    <>
+      <PlayModes mode={mode} onChange={setMode} />
+      <RoomsOpenLine testId="play-rooms-open" />
+    </>
+  );
   return (
     <div className="app-page flex flex-col gap-4">
       {ps4 ? (
@@ -56,13 +61,7 @@ export default function RemotePlay() {
               onGoLive={tv ? undefined : goLive.toggle}
             />
           </div>
-          {mode === "together" && (
-            <>
-              <PlayTogetherPanel key={ps4.addr} addr={ps4.addr} />
-              <PlayAppInstallCard key={`app-${ps4.addr}`} addr={ps4.addr} />
-              <PlayAppPairingCard />
-            </>
-          )}
+          {mode === "together" && <PlayRoomHere key={ps4.addr} addr={ps4.addr} />}
         </>
       ) : (
         <>
@@ -75,7 +74,7 @@ export default function RemotePlay() {
         <>
           {ps4 && <PageHeader title={tr("nav_remote_play")} description={tr("rp_intro")} />}
           {ps4 && modes}
-          {mode === "rooms" ? <RoomsTab onCode={() => setMode("friend")} /> : <JoinAFriend />}
+          {mode === "rooms" ? <RoomsTab onCode={() => setMode("friend")} onCreate={() => setMode("together")} /> : <JoinAFriend />}
         </>
       )}
       {!tv && !roomMode && <GoLiveSection panel={goLive} />}

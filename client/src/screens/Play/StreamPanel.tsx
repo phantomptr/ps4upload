@@ -72,8 +72,11 @@ import { MicBarButton } from "./MicControl";
 import { fitName, PlayMenu, VolumeSlider } from "./PlayMenu";
 import { rpBrowserAdvice } from "./browserAdvice";
 import { InsecurePageHint } from "./InsecurePageHint";
-import { PhonePads } from "./PhonePads";
-import { usePadLink } from "./padLink";
+import { PhonePadsPanel, usePadLink } from "./PhonePads";
+import { okToStartPlay } from "./JoinAFriend";
+import { OtherPlayers } from "./OtherPlayers";
+import { HostRoomOverlay } from "./PlayRoom/HostRoomOverlay";
+import { setRpStarter } from "../../state/rpStart";
 import { friendsIn, useJoinHost } from "./playTogetherState";
 import { useConsolesStore } from "../../state/consoles";
 import { RES_OPTIONS } from "./resOptions";
@@ -859,14 +862,18 @@ export function StreamPanel({
   const start = useCallback(
     async (attach = false, host?: string, quality: SessionQuality | null = null) => {
       const at = host ?? addr;
+      // One thing at a time: a friend's game this app joined is left first (asked).
+      if (!(await okToStartPlay(tr, confirm))) return;
       if (tvFull && !docFullscreen()) void setWindowFullscreen(true);
       await startStream({ host: at, name: host ? nameOfConsole(host) : name }, { attach, quality });
       if (togetherOpen) return;
       stage.current?.focus();
       if (compact) stage.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
     },
-    [addr, name, startStream, compact, togetherOpen, tvFull],
+    [addr, name, startStream, compact, togetherOpen, tvFull, tr, confirm],
   );
+  // The Play Room's Open room starts the stream here, so its picture shows.
+  useEffect(() => setRpStarter(addr, () => start()), [addr, start]);
 
   // Another console is streaming: stop it, wait for it to end (the store takes one stream at a
   // time), then start the selected one.
@@ -1166,6 +1173,8 @@ export function StreamPanel({
             className="rp-place pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
             style={placeStyle}
           />
+          {/* The host's Play Room over their full-screen game: talking, the mic, chat (Enter). */}
+          {full && running && phase === "playing" && <HostRoomOverlay touch={coarse} />}
           {/* A capture device's picture in its place, the same size and shape. */}
           {running && !pip && !androidPip && <CaptureVideo host={addr} fit={prefs.fit} placeStyle={placeStyle} />}
           {running && phase !== "playing" && phase !== "moved" && (
@@ -1569,7 +1578,8 @@ export function StreamPanel({
 
   return (
     <div className="space-y-3">
-      {!running && (
+      {!running && !togetherOpen && <OtherPlayers addr={addr} />}
+      {!running && !togetherOpen && (
         // Start first (10.0.1); the console is the one selected in the app (no picker of its own).
         <div className="flex flex-wrap items-end gap-2">
           <Button
@@ -1749,7 +1759,7 @@ export function StreamPanel({
       {confirmDialog}
 
       {phonesOpen && running && (
-        <PhonePads addr={addr} link={padLink} onLink={setPadLink} onClose={() => setPhonesOpen(false)} />
+        <PhonePadsPanel consoleHost={addr} link={padLink} onLink={setPadLink} onClose={() => setPhonesOpen(false)} />
       )}
 
       {!full && settingsDrawer}

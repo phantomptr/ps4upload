@@ -9,6 +9,7 @@ import type { JoinTransport } from "./rtcTransport";
 import type { NetPath } from "./netPath";
 import { defaultName, lastName, rememberName } from "./guestName";
 import { OpenOnWifi, useHubDown } from "./OpenOnWifi";
+import { joinAppLink } from "../lib/joinProtocol";
 import { JoinChooser, choiceNeeded } from "./JoinChooser";
 import { ConsoleStep } from "./ConsolePage";
 import { SITE, handoffLink, playOnConsoleUrl, saveInvite } from "./consoleHandoff";
@@ -369,6 +370,7 @@ export function JoinFlow({
   if (step === "choose") {
     return (
       <JoinChooser
+        appLink={joinAppLink(location.href)}
         canWatch={canWatch}
         onChoose={(c) => {
           if (c === "console") {

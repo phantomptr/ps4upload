@@ -26,6 +26,9 @@ import { Dialog } from "./Dialog";
 export interface ConfirmOptions {
   title: string;
   body?: ReactNode;
+  /** The same as `body` and `danger`, for screens shared with the sibling app. */
+  message?: ReactNode;
+  destructive?: boolean;
   /** What it acts on (file names), listed and scrolled when long. */
   details?: string[];
   danger?: boolean;
@@ -101,7 +104,7 @@ export function useConfirm(): {
       new Promise<ConfirmResult>((resolve) => {
         setPending((prev) => {
           prev?.resolve(CANCELLED);
-          return { ...opts, id: ++nextId.current, resolve };
+          return { ...opts, body: opts.body ?? opts.message, danger: opts.danger ?? opts.destructive, id: ++nextId.current, resolve };
         });
       }),
     [],
@@ -249,6 +252,9 @@ function ConfirmBody({ opts, onSettle }: { opts: ConfirmOptions; onSettle: (r: C
 export interface AlertOptions {
   title: string;
   body?: ReactNode;
+  /** The same as `body` and `danger`, for screens shared with the sibling app. */
+  message?: ReactNode;
+  destructive?: boolean;
   /** "OK" by default. */
   okLabel?: string;
   /** Closes by itself after this long. */
@@ -316,6 +322,9 @@ function AlertBody({ opts, onClose }: { opts: AlertOptions; onClose: () => void 
 export interface PromptOptions {
   title: string;
   body?: ReactNode;
+  /** The same as `body` and `danger`, for screens shared with the sibling app. */
+  message?: ReactNode;
+  destructive?: boolean;
   /** What the field starts with. */
   defaultValue?: string;
   placeholder?: string;

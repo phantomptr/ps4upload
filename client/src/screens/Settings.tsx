@@ -11,7 +11,7 @@ import { UpdateRow } from "../layout/UpdateToast";
 import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
-import { PlayRoomSettings } from "../components/settings/PlayRoomSettings";
+import { PlayRoomSettings } from "../components/settings/PlayTogetherSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TailscaleSettings } from "../components/tailscale/TailscaleSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
