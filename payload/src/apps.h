@@ -21,6 +21,8 @@ void apps_sony_lock(void);
 void apps_sony_unlock(void);
 /* Whether one of those calls (a launch, a close, ...) runs right now. */
 int apps_sony_busy(void);
+/* The app id of the game or app in front, 0 when none is (the read app.lifecycle "running" makes). */
+uint32_t apps_big_app(void);
 int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_volumes(uint8_t *out, size_t cap, size_t *out_len);

@@ -91,6 +91,36 @@ int proc_title_running(const char *title_id) {
     return found;
 }
 
+int proc_game_in_front(int *pid, char *title, size_t cap) {
+    uint32_t big = apps_big_app();
+    size_t len = 0, off;
+    uint8_t *tab;
+    int found = 0;
+    if (!big) return 0;
+    if (!(tab = proc_table(&len))) return -1;
+    for (off = 0; off + sizeof(int) <= len;) {
+        const struct kinfo_proc *ki = (const struct kinfo_proc *)(tab + off);
+        int size = ki->ki_structsize;
+        proc_app_info_t ai;
+        char comm[48], tid[sizeof ai.title_id + 1];
+        if (size <= 0 || off + (size_t)size > len || (size_t)size < KI_NEED) break;
+        off += (size_t)size;
+        memset(&ai, 0, sizeof ai);
+        if (sceKernelGetAppInfo(ki->ki_pid, &ai) != 0 || ai.app_id != big) continue;
+        proc_rules_escape(ki->ki_comm, (unsigned)sizeof ki->ki_comm, comm, (unsigned)sizeof comm);
+        memcpy(tid, ai.title_id, sizeof ai.title_id);
+        tid[sizeof ai.title_id] = 0;
+        if (strcmp(comm, "eboot.bin") != 0 || !apps_title_id_ok(tid) ||
+            strcmp(proc_rules_kind(comm, ai.app_id, tid), "app") != 0)
+            continue;
+        found++;
+        *pid = (int)ki->ki_pid;
+        snprintf(title, cap, "%s", tid);
+    }
+    free(tab);
+    return found == 1 ? 1 : found == 0 ? 0 : -1; /* two of them: which one is not known */
+}
+
 int proc_list_rpc(uint8_t *out, size_t cap, size_t *out_len) {
     size_t len = 0, at, off;
     uint8_t *tab = proc_table(&len);

@@ -539,6 +539,7 @@ void vpad_stop(const vpad_env_t *env) {
 #include <ps4/kernel.h>
 
 #include "ava1_app_gen.h"
+#include "cred_lock.h"
 
 int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
 int sceKernelDlsym(int handle, const char *symbol, void **addr);
@@ -622,6 +623,7 @@ static void creds_raise(void) {
                                     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
     pid_t pid = getpid();
     if (V.raised) return;
+    cred_lock();
     V.old_authid = kernel_get_ucred_authid(pid);
     kernel_get_ucred_caps(pid, V.old_caps);
     step_in("raise authid and caps", 0);
@@ -631,15 +633,18 @@ static void creds_raise(void) {
     V.raised = 1;
     vpad_log("authid 0x%llx -> 0x%llx (caps all ff)", (unsigned long long)V.old_authid,
              (unsigned long long)kernel_get_ucred_authid(pid));
+    cred_unlock();
 }
 
 static void creds_restore(void) {
     pid_t pid = getpid();
     if (!V.raised) return;
+    cred_lock();
     kernel_set_ucred_authid(pid, V.old_authid);
     kernel_set_ucred_caps(pid, V.old_caps);
     V.raised = 0;
     vpad_log("authid back to 0x%llx", (unsigned long long)kernel_get_ucred_authid(pid));
+    cred_unlock();
 }
 
 static int load(const char *what, const char *const *paths, size_t n) {

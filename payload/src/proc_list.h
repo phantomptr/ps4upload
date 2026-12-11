@@ -16,6 +16,9 @@
 /* Whether title `title_id` (CUSA12345) runs now: 1 yes, 0 no, -1 when the process table cannot
  * be read. */
 int proc_title_running(const char *title_id);
+/* The game in front (the eboot.bin of what the PS4 calls its big app): 1 with its process and
+ * title id, 0 when there is none, -1 when the PS4 did not say. */
+int proc_game_in_front(int *pid, char *title, size_t cap);
 int proc_list_rpc(uint8_t *out, size_t cap, size_t *out_len);
 int proc_kill_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int net_ports_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
