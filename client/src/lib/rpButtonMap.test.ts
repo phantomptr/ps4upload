@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_BUTTON_MAP, isDefaultMap, readButtonMap, remapPad, setMapping } from "./rpButtonMap";
-import { IDLE_PAD, PadButton } from "./rpPad";
+import { IDLE_PAD, PadButton } from "./remotePlayStream";
 
 describe("controller button remap", () => {
   it("leaves the pad alone with the default map", () => {

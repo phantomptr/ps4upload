@@ -7,7 +7,7 @@
 // to see whether L1, R1 or △ follows. When one does, none of the chord's buttons reach the game
 // (each is kept back until it is let go). Pure logic: the pad loops feed it their button bits.
 
-import { PadButton } from "../rpPad";
+import { PadButton } from "../remotePlayStream";
 
 /** How long a TOUCHPAD press is held back to see whether a chord follows. */
 export const CHORD_WAIT_MS = 100;

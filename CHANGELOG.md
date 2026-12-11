@@ -6,6 +6,20 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Play** works as in PS5Upload: a bar over the picture (stats, screenshot, record, sound, picture
+  size, phones, room, go live, PS button, game menu, full screen), and full screen made for phones.
+  Not tested on a PS4 yet.
+- **Play over plain http** shows the picture now, through the browser's media player. When the engine
+  has HTTPS on, one link opens the secure page.
+- **Play settings** have four tabs: Picture, Sound, Controls and Session. New: bitrate, video
+  decoding, low delay, lower quality on a busy network, sharpening and upscaling, crop to 21:9, sound
+  buffer, dead zones for each stick, touchpad swipes on a button, stats on the picture. Your settings
+  are kept.
+- **Play comes back by itself** when the connection to the engine drops for a moment, and says what
+  ended a stream, on any screen.
+- **Game menu** in Play: start another game, see the temperatures, set turbo buttons, macros and
+  mouse aim. Not tested on a PS4 yet.
+
 ## 0.0.12
 
 - **Share.** A save a friend sent goes into the user you picked, also after a look at another screen.

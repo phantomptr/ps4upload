@@ -8,6 +8,7 @@ export function Toggle({
   hint,
   disabled,
   testId,
+  className = "",
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -15,9 +16,10 @@ export function Toggle({
   hint?: ReactNode;
   disabled?: boolean;
   testId?: string;
+  className?: string;
 }) {
   return (
-    <label className="flex items-start gap-3 text-sm has-[:disabled]:opacity-60">
+    <label className={`flex items-start gap-3 text-sm has-[:disabled]:opacity-60 ${className}`}>
       <input
         type="checkbox"
         className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"

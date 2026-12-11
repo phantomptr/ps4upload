@@ -27,6 +27,8 @@ export const PS5_OK = new Set([
   // The app: running beside PS5Upload, the PS5 build of a file, and a friend who plays on a PS5
   // (PS4Upload Play runs there too).
   "faq_ps5_q", "faq_ps5_a", "np_wrong_ps5", "join_ps5_play", "join_ps5_scan", "join_ps5_need_invite",
+  // A DualSense connected to this computer.
+  "rp_pad_background_win",
   // PS4Upload Play.
   "phone_text", "ps4_on_ps5", "host_asks_ps5", "card_no_ps5", "rooms_no_ps5",
   // The website: PS4Upload Play's PS5 package.

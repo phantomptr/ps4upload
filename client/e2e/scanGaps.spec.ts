@@ -44,7 +44,7 @@ test("Check the games lists what is broken and clears a kind after asking", asyn
   expect(errors).toEqual([]);
 });
 
-test("leaving Play keeps the stream in a small window; a tap goes back, × closes it", async ({ page }) => {
+test("leaving Play keeps the stream in a small window; a tap goes back, × hides it", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) =>
@@ -58,8 +58,8 @@ test("leaving Play keeps the stream in a small window; a tap goes back, × close
     ws.send(JSON.stringify({ stage: "streaming" }));
   });
   await openScreen(page, "/play", "Play");
-  await page.getByRole("button", { name: "Show the stream" }).click();
-  await expect(page.getByTestId("rp-stream").getByTestId("rp-canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Show it here" }).click();
+  await expect(page.getByTestId("rp-stage").getByTestId("rp-canvas")).toBeVisible();
   await expect(page.getByTestId("rp-mini")).toHaveCount(0);
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Files", exact: true }).click();
@@ -74,13 +74,15 @@ test("leaving Play keeps the stream in a small window; a tap goes back, × close
   await expect(mini).toHaveAttribute("data-corner", "tl");
   await mini.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("rp-stream").getByTestId("rp-canvas")).toBeVisible();
+  await expect(page.getByTestId("rp-stage").getByTestId("rp-canvas")).toBeVisible();
   await expect(mini).toHaveCount(0);
   expect([opened, closed]).toEqual([1, 0]);
   await nav.getByRole("link", { name: "Saves", exact: true }).click();
   await mini.getByTestId("rp-mini-close").click();
   await expect(mini).toHaveCount(0);
-  await expect.poll(() => closed).toBe(1);
+  // Hidden, not stopped: the bar on every screen still has it.
+  await expect(page.getByTestId("rp-banner")).toBeVisible();
+  expect(closed).toBe(0);
   expect(errors).toEqual([]);
 });
 

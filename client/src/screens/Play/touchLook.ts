@@ -1,7 +1,8 @@
+
 /** The on-screen controller's look: how big and how solid it is drawn. Pure, so it is tested
  *  without a page. */
 
-/** The size setting: small, medium, large. */
+/** The on-screen controller's size. */
 export type TouchSize = "s" | "m" | "l";
 
 /** Size setting → scale of the drawing, on top of the fit to the screen. */

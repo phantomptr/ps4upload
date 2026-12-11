@@ -2,7 +2,7 @@
 // app's controls, Cross presses one and Circle goes back. A TV box turns a controller into arrow
 // keys by itself (lib/tvNav); a computer does not. Off while Play has the controller.
 import { useTvModeStore } from "../state/tvMode";
-import { useRpLive } from "../state/rpLive";
+import { useRemotePlayStore } from "../state/remotePlay";
 import { candidates, handleTvKey, isTvDevice, navRoot, nextFocus, type Direction } from "./tvNav";
 
 export type MenuPress = Direction | "ok" | "back";
@@ -108,13 +108,19 @@ function act(p: MenuPress): void {
   if (!e.defaultPrevented) handleTvKey(e);
 }
 
+/** A stream is on show: the controllers are the game's. */
+function playHasPads(): boolean {
+  const s = useRemotePlayStore.getState();
+  return !!s.stream && s.onScreen;
+}
+
 /** Once, at start-up. */
 export function installPadMenu(): void {
   if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function" || isTvDevice()) return;
   let count = pressCounter();
   let idle = true;
   setInterval(() => {
-    const on = useTvModeStore.getState().pref === true && !useRpLive.getState().held && document.hasFocus();
+    const on = useTvModeStore.getState().pref === true && !playHasPads() && document.hasFocus();
     if (!on) {
       // Started over: what is held when it comes on again (Circle that left Play) is no press.
       if (!idle) count = pressCounter();

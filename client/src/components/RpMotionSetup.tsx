@@ -12,23 +12,22 @@ import {
   reopenMotionControllers,
   webHidMotionAvailable,
 } from "../lib/rpMotion";
-import type { ControllerPrefs } from "../lib/rpControllerPrefs";
 import { useTr } from "../state/lang";
 
-export function RpMotionSetup({ prefs, onChange }: { prefs: ControllerPrefs; onChange: (p: ControllerPrefs) => void }) {
+export function RpMotionSetup({ on: motion, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const tr = useTr();
   const hid = webHidMotionAvailable();
   const phone = phoneMotionAvailable();
   const [connected, setConnected] = useState(motionControllerConnected);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (prefs.motion && hid) void reopenMotionControllers().then(setConnected);
-  }, [prefs.motion, hid]);
+    if (motion && hid) void reopenMotionControllers().then(setConnected);
+  }, [motion, hid]);
   const toggle = (on: boolean) => {
-    if (!on) return onChange({ ...prefs, motion: false });
+    if (!on) return onChange(false);
     // A phone asks the person first (iOS); a computer's browser asks when the controller is picked.
-    if (phone) void askPhoneMotion().then((ok) => ok && onChange({ ...prefs, motion: true }));
-    else onChange({ ...prefs, motion: true });
+    if (phone) void askPhoneMotion().then((ok) => ok && onChange(true));
+    else onChange(true);
   };
   const pick = async () => {
     const ok = await connectMotionController();
@@ -38,7 +37,7 @@ export function RpMotionSetup({ prefs, onChange }: { prefs: ControllerPrefs; onC
   return (
     <div className="flex flex-col gap-2" data-testid="rp-motion">
       <Toggle
-        checked={prefs.motion}
+        checked={motion}
         onChange={toggle}
         label={tr("rp_motion")}
         hint={tr("rp_motion_hint")}
@@ -46,7 +45,7 @@ export function RpMotionSetup({ prefs, onChange }: { prefs: ControllerPrefs; onC
         testId="rp-motion-toggle"
       />
       {!hid && !phone && <p className="text-xs text-[var(--color-muted)]">{tr("rp_motion_unavailable")}</p>}
-      {prefs.motion && hid && (
+      {motion && hid && (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" onClick={() => void pick()} data-testid="rp-motion-pick">
             {tr("rp_motion_pick")}

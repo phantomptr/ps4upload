@@ -59,6 +59,8 @@ export { OverflowMenu, type OverflowMenuItem, type OverflowMenuProps } from "./O
 export { RateFigures } from "./RateFigures";
 export { SegmentedControl, type Segment, type SegmentedControlProps } from "./SegmentedControl";
 export { Skeleton, SkeletonRows } from "./Skeleton";
+export { Select, type SelectOption, type SelectProps } from "./Select";
 export { SkipNav } from "./SkipNav";
 export { Spinner, type SpinnerProps } from "./Spinner";
+export { Toggle } from "./Toggle";
 export { Tabs, tabId, type Tab, type TabsProps } from "./Tabs";

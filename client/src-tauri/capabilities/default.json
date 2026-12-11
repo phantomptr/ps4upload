@@ -1,12 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window. The page talks to the engine over HTTP on 127.0.0.1:19310; through Tauri it only opens file dialogs, writes a download to the path picked in the save dialog (the dialog adds that one path to the fs scope; no static fs scope), shows a file in its folder, shows a system notification when a job ends while the app is in the background, and opens the project's GitHub pages, its Discord invite, its Ko-fi page, the author's X page, the project's website (with its Play Room pages: a room to join or watch), Tailscale's sign-in and devices pages, the pages of the coding agents MCP & API can set up, and the project pages of the payloads in Payloads › Library (the engine's payload_catalog.rs; lib/webLink.test.ts holds the two lists together). Any other page is not opened: the app copies its link instead (lib/webLink.ts).",
+  "description": "The main window. The page talks to the engine over HTTP on 127.0.0.1:19310; through Tauri it only puts its window in full screen and holds the mouse in it while Remote Play is played, opens file dialogs, writes a download to the path picked in the save dialog (the dialog adds that one path to the fs scope; no static fs scope), shows a file in its folder, shows a system notification when a job ends while the app is in the background, and opens the project's GitHub pages, its Discord invite, its Ko-fi page, the author's X page, the project's website (with its Play Room pages: a room to join or watch), Tailscale's sign-in and devices pages, the pages of the coding agents MCP & API can set up, and the project pages of the payloads in Payloads › Library (the engine's payload_catalog.rs; lib/webLink.test.ts holds the two lists together). Any other page is not opened: the app copies its link instead (lib/webLink.ts).",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-set-cursor-grab",
+    "core:window:allow-set-cursor-visible",
     "dialog:allow-open",
     "dialog:allow-save",
     "fs:allow-open",

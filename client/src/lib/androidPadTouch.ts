@@ -3,7 +3,9 @@
 // (MainActivity, step 12 of scripts/release/android-postinit-patch.sh), so it is the controller's
 // touchpad in the game instead of a cursor on the page.
 
-import { TOUCH_H, TOUCH_W } from "./rpTouch";
+/** The PS4 touchpad's space. */
+const TOUCH_W = 1920;
+const TOUCH_H = 942;
 
 interface Finger {
   id: number;
@@ -32,6 +34,12 @@ export interface PadTouch {
 
 let now: PadTouch = { touch: null, click: false };
 let following: number | null = null;
+let changed: (() => void) | null = null;
+
+/** Called on every change, so a quick tap is sent at once. */
+export function onPadTouch(fn: () => void): void {
+  changed = fn;
+}
 
 export function padTouch(): PadTouch {
   return now;
@@ -40,11 +48,12 @@ export function padTouch(): PadTouch {
 /** Follows the first finger until it lifts, so a second one never makes the point jump. */
 export function applyPadTouch(m: PadTouchMessage): void {
   if (typeof m?.click === "boolean") now = { ...now, click: m.click };
-  if (!Array.isArray(m?.fingers)) return;
+  if (!Array.isArray(m?.fingers)) return changed?.();
   const f = m.fingers.find((g) => g.id === following) ?? m.fingers[0];
   following = f ? f.id : null;
   const at = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.round(v * (n - 1))));
   now = { ...now, touch: f ? [at(f.x, TOUCH_W), at(f.y, TOUCH_H)] : null };
+  changed?.();
 }
 
 export function installPadTouch(): void {

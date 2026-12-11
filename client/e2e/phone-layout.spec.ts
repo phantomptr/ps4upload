@@ -267,8 +267,8 @@ test("your room with players, viewers and someone asking fits a phone", async ({
   await page.goto("/#/play?mode=together");
   await expect(shown(page).getByText("Robin wants to play with you")).toBeVisible();
   await expect(shown(page).getByText("Viewers (2 of 16)")).toBeVisible();
-  // A session that runs with its picture hidden: the stage names the button that shows it.
-  await expect(shown(page).getByTestId("rp-stage-empty")).toHaveText("The session is running. Press Show the stream to see it here.");
+  // A session that runs with its picture not shown here is offered.
+  await expect(shown(page).getByRole("button", { name: "Show it here" })).toBeVisible();
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });

@@ -103,7 +103,7 @@ export default function PlayAsks() {
     again();
   };
   const box = (
-    <div className="pointer-events-none fixed inset-x-3 top-[calc(var(--safe-top)_+_0.75rem)] z-50 flex justify-center">
+    <div className="pointer-events-none fixed inset-x-3 top-[calc(var(--safe-top)_+_0.75rem)] z-[210] flex justify-center">
       <div
         role="alertdialog"
         aria-labelledby="play-ask-title"

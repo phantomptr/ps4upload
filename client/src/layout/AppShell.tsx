@@ -29,7 +29,9 @@ import { useOpenedWithApp } from "./OpenedWithApp";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
-import { RemotePlayMini } from "./RemotePlayMini";
+import RemotePlayBanner from "./RemotePlayBanner";
+import { RemotePlayHost } from "./RemotePlayHost";
+import { AndroidPipPicture, RemotePlayMini } from "./RemotePlayMini";
 import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
 import { usePlayTimeTracking } from "../state/playTime";
@@ -364,6 +366,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <Toaster />
+        <RemotePlayHost />
+        <AndroidPipPicture />
         <LiveAnnouncer />
         <PhoneFiles />
         <DeviceDialogs />
@@ -380,6 +384,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <DesktopTopRow />
           <UpdateBanner />
           <ShellBanners />
+          <RemotePlayBanner />
           <TvModeReturnBar />
           {/* Each screen is its own scroll area inside (layout/KeptScreens). */}
           <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none">
@@ -390,6 +395,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <StatusBar />
       <PhoneRunningPill />
       <RemotePlayMini />
+      <RemotePlayHost />
+      <AndroidPipPicture />
       <Toaster />
       <CommandPalette />
       <ShortcutsOverlay />

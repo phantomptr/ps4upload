@@ -98,7 +98,17 @@ for (const width of [1440, 390]) {
       return streaming(path);
     });
     await openScreen(page, "/play", "Play");
-    await page.getByTestId("rp-phones-open").click();
+    await page.getByRole("button", { name: "Show it here" }).click();
+    // On the stream's bar, or in the menu under the picture on a phone.
+    const more = page.getByTestId("rp-more");
+    await expect(page.getByTestId("rp-toolbar")).toBeVisible();
+    if (await more.isVisible()) {
+      await more.click();
+      await page.getByTestId("rp-menu-phones").click();
+    } else {
+      await page.getByTestId("rp-stage").hover();
+      await page.getByTestId("rp-phones").click();
+    }
     const panel = page.getByTestId("phone-pads");
     await expect(panel.getByTestId("phone-pads-qr")).toBeVisible();
     await expect(panel.getByTestId("phone-pads-url")).toHaveText("http://192.168.1.5:19310/pad#t=abc");

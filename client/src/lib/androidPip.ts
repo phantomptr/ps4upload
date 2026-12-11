@@ -1,39 +1,44 @@
 /**
- * Android's picture in picture for Remote Play: leaving the Android app (home button or gesture)
- * while a stream plays keeps the picture floating over other apps.
+ * Android's picture in picture for Remote Play: leaving the Android app (home button or
+ * gesture) while a stream plays keeps the picture floating over other apps.
  *
  * The Android app's MainActivity (scripts/release/android-postinit-patch.sh, step 15) exposes
- * `window.PS4UploadPip`. The page tells it whether a stream is playing and the picture's shape;
+ * `window.PS4UploadPip`. This page tells it whether a stream is playing and the picture's shape;
  * the activity goes into picture in picture on leaving only then, and dispatches a
- * `ps4upload-pip` window event (`detail.inPip`) on the way in and out. While in it, the stream
- * takes the whole (tiny) window.
+ * `ps4upload-pip` window event (`detail.inPip`) on the way in and out. While in it, the page
+ * shows only the picture (layout/RemotePlayMini AndroidPipPicture).
  *
- * Everywhere else there is no bridge and all of this does nothing.
+ * Everywhere else (desktop, iOS, a browser, an older Android app) there is no bridge and all of
+ * this does nothing.
  */
 import { create } from "zustand";
-import { safeGetItem, safeSetItem } from "./safeStorage";
 
-interface PipBridge {
+import { useRemotePlayStore, type RpPrefs } from "../state/remotePlay";
+
+/** The activity's JavaScript interface (MainActivity, step 15 of android-postinit-patch.sh). */
+export interface AndroidPipBridge {
   setActive(active: boolean, aspectW: number, aspectH: number): void;
+  /** Whether the activity is in picture in picture now. */
   inPip?(): boolean;
   /** Whether this device has picture in picture at all (Android 8+, and not every device). */
   supported?(): boolean;
 }
 
+/** The window event the activity dispatches on entering and leaving picture in picture. */
 export const PIP_EVENT = "ps4upload-pip";
-const WANTED_KEY = "ps4upload.rp.androidPip.v1";
+
 /** Android allows shapes between 1:2.39 and 2.39:1. */
 const MAX_SHAPE = 2.39;
 
-function bridge(): PipBridge | null {
+export function androidPipBridge(): AndroidPipBridge | null {
   if (typeof window === "undefined") return null;
-  const b = (window as unknown as { PS4UploadPip?: PipBridge }).PS4UploadPip;
+  const b = (window as unknown as { PS4UploadPip?: AndroidPipBridge }).PS4UploadPip;
   return b && typeof b.setActive === "function" ? b : null;
 }
 
 /** Whether this is the Android app with picture in picture (for the setting). */
 export function androidPipAvailable(): boolean {
-  const b = bridge();
+  const b = androidPipBridge();
   if (!b) return false;
   try {
     return b.supported ? !!b.supported() : true;
@@ -42,50 +47,81 @@ export function androidPipAvailable(): boolean {
   }
 }
 
-/** `inPip`: the page is in the small window now. `wanted`: the setting (on unless turned off). */
-export const useAndroidPip = create<{ inPip: boolean; wanted: boolean }>(() => ({
-  inPip: false,
-  wanted: safeGetItem(WANTED_KEY) !== "0",
-}));
+/** The page is in Android's picture in picture: only the picture shows. */
+export const useAndroidPipStore = create<{ inPip: boolean }>(() => ({ inPip: false }));
 
-export function setAndroidPipWanted(wanted: boolean): void {
-  safeSetItem(WANTED_KEY, wanted ? "1" : "0");
-  useAndroidPip.setState({ wanted });
-}
-
-/** The picture's shape as whole numbers for Android, within what it allows; 16:9 when unknown. */
-export function pipAspect(width: number, height: number): [number, number] {
-  const shape = width / height;
+/** The picture's shape as whole numbers for Android (width, height), within what it allows;
+ *  16:9 when the shape is unknown. */
+export function aspectOf(shape: number): [number, number] {
   if (!Number.isFinite(shape) || shape <= 0) return [16, 9];
   const s = Math.min(MAX_SHAPE, Math.max(1 / MAX_SHAPE, shape));
   if (Math.abs(s - 16 / 9) < 0.001) return [16, 9];
   return [Math.round(s * 1000), 1000];
 }
 
-/** A stream with a picture is on: leaving the app floats it, until the returned function is
- *  called. */
-export function floatOnLeaving(width: number, height: number): () => void {
-  const b = bridge();
-  if (!b) return () => {};
-  const tell = (active: boolean) => {
+/** The shape the stream's canvas is drawn at (lib/remotePlayStream sets --rp-shape). */
+function canvasShape(canvas: HTMLCanvasElement | null | undefined): number {
+  const v = canvas?.style?.getPropertyValue("--rp-shape");
+  return v ? Number.parseFloat(v) : NaN;
+}
+
+/** What the activity is told: picture in picture on leaving only while a stream plays and the
+ *  setting is on. */
+export function pipRequest(s: {
+  stream: { canvas: HTMLCanvasElement } | null;
+  phase: string | null;
+  prefs: Pick<RpPrefs, "systemPip">;
+  /** False: nothing to float (the picture is off on this device). */
+  pictureHere?: boolean;
+}): { active: boolean; w: number; h: number } {
+  const active = !!s.stream && s.phase === "playing" && s.prefs.systemPip !== false && s.pictureHere !== false;
+  const [w, h] = aspectOf(canvasShape(s.stream?.canvas));
+  return { active, w, h };
+}
+
+let installed: (() => void) | null = null;
+
+/** Keep the activity told about the stream, and the page told about picture in picture. Once
+ *  per page; returns the undo (tests). A no-op without the bridge. */
+export function installAndroidPip(): () => void {
+  if (installed) return installed;
+  const bridge = androidPipBridge();
+  if (!bridge) return () => {};
+  let last = "";
+  const push = () => {
+    const r = pipRequest(useRemotePlayStore.getState());
+    const key = `${r.active}:${r.w}:${r.h}`;
+    if (key === last) return;
+    last = key;
     try {
-      b.setActive(active, ...pipAspect(width, height));
+      bridge.setActive(r.active, r.w, r.h);
     } catch {
-      // An activity going away.
+      // An activity going away: the next change tries again.
+      last = "";
     }
   };
-  const onPip = (e: Event) =>
-    useAndroidPip.setState({ inPip: !!(e as CustomEvent<{ inPip?: boolean }>).detail?.inPip });
-  window.addEventListener(PIP_EVENT, onPip);
-  tell(true);
-  try {
-    useAndroidPip.setState({ inPip: b.inPip?.() === true });
-  } catch {
-    // The event says it when it changes.
-  }
-  return () => {
-    window.removeEventListener(PIP_EVENT, onPip);
-    tell(false);
-    useAndroidPip.setState({ inPip: false });
+  push();
+  const unsub = useRemotePlayStore.subscribe(push);
+  const onPip = (e: Event) => {
+    const inPip = !!(e as CustomEvent<{ inPip?: boolean }>).detail?.inPip;
+    useAndroidPipStore.setState({ inPip });
   };
+  window.addEventListener(PIP_EVENT, onPip);
+  try {
+    if (bridge.inPip?.()) useAndroidPipStore.setState({ inPip: true });
+  } catch {
+    // Not answered: the event says it when it changes.
+  }
+  installed = () => {
+    installed = null;
+    unsub();
+    window.removeEventListener(PIP_EVENT, onPip);
+    try {
+      bridge.setActive(false, 16, 9);
+    } catch {
+      // Gone already.
+    }
+    useAndroidPipStore.setState({ inPip: false });
+  };
+  return installed;
 }
