@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.11
 
 - **PS4Upload Play is back in the downloads.** 0.0.10 came out without its PS4 and PS5 packages.
 - **Play rooms.** Typing a room's name while the last one is still being saved no longer loses it.
