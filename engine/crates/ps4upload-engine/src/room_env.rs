@@ -334,8 +334,8 @@ pub(crate) fn bridged_container() -> bool {
 // ------------------------------------------------------------------------- The console
 
 /// The users signed in on the PS4 as the room code would name them: not read on a PS4 (None).
-pub(crate) fn local_users(_console: &str) -> Option<Vec<(u32, String)>> {
-    None
+pub(crate) fn local_users(console: &str) -> Option<Vec<(u32, String)>> {
+    crate::vpad::local_users(console)
 }
 
 /// The game running on the PS4 and its name there (for the room card). None: nothing, or the

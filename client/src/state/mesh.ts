@@ -10,6 +10,7 @@ import {
   type MeshActivityItem,
   type MeshDevice,
   type MeshEvent,
+  type MeshJoin,
   type MeshState,
 } from "../api/mesh";
 import type { ActivityEntry } from "../lib/activity";
@@ -140,6 +141,36 @@ export function othersBusy(state: MeshState | null): { device: MeshDevice; items
     .filter((d) => d.online && d.id !== state.you)
     .map((device) => ({ device, items: device.activity.filter((a) => a.kind !== "browsers") }))
     .filter((x) => x.items.length > 0);
+}
+
+/** The presence kind of a device that plays Remote Play on the PS4. */
+export const RP_ACTIVITY = "Remote Play";
+
+/** The other devices playing Remote Play on this PS4 right now (it takes one at a time). */
+export function othersRemotePlaying(state: MeshState | null): MeshDevice[] {
+  return othersBusy(state)
+    .filter((x) => x.items.some((a) => a.kind === RP_ACTIVITY))
+    .map((x) => x.device);
+}
+
+/** The other devices playing Remote Play that take a phone as a controller, and where. */
+export function remotePlayPads(state: MeshState | null): Array<{ device: MeshDevice; pad: string }> {
+  return othersBusy(state).flatMap((x) => {
+    const pad = x.items.find((a) => a.kind === RP_ACTIVITY)?.pad;
+    return typeof pad === "string" && pad.startsWith("ws://") ? [{ device: x.device, pad }] : [];
+  });
+}
+
+/** The other devices hosting a Play Room, each once; never this app's own engine (`ownWs`: the
+ *  socket this app publishes). */
+export function nearbyJoins(state: MeshState | null, ownWs: string | null = null): Array<{ device: MeshDevice; join: MeshJoin }> {
+  const seen = new Set<string>();
+  return othersBusy(state).flatMap((x) => {
+    const join = x.items.find((a) => a.kind === RP_ACTIVITY)?.join;
+    if (!join || !/^wss?:\/\//.test(join.ws) || join.ws === ownWs || seen.has(join.ws)) return [];
+    seen.add(join.ws);
+    return [{ device: x.device, join }];
+  });
 }
 
 type Tr = (key: string, vars?: Record<string, string | number>) => string;

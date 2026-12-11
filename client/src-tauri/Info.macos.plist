@@ -33,6 +33,9 @@
 	<!-- Remote Play voice chat: the page asks for the mic when it is turned on; macOS shows this. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Talk to other players through your PS4 while you use Remote Play.</string>
+	<!-- Play from a capture device (Settings › Picture): its picture is a camera to macOS. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Show the picture of a capture device your PS4 is connected to.</string>
 	<!-- Game Mode for Remote Play (macOS 14 and later): the system turns it on by itself while the app fills the
 	     screen. LSSupportsGameMode is the 26 systems' key; GCSupportsGameMode is what the ones
 	     before read. -->

@@ -18,6 +18,9 @@
 #include "np_signin.h"
 #include "users_manage.h"
 #include "apps.h"
+#include "cheats_mem.h"
+#include "rp_pair.h"
+#include "rp_probe.h"
 #include "heap.h"
 #include "install.h"
 #include "mesh.h"
@@ -125,7 +128,7 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     static const char version[] = PS4UPLOAD_VERSION;
     ava1_node_status_t st;
     ava1_w_t w;
-    char caps[128];
+    char caps[160];
     memset(&st, 0, sizeof st);
     st.version = (const uint8_t *)version;
     st.version_len = (uint16_t)(sizeof version - 1);
@@ -138,7 +141,7 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     st.ucred_elevated = (uint8_t)(G.elevated ? 1 : 0);
     st.max_transfer_streams = 4;
     /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
-    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1}", G.firmware,
+    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1,\"cheats\":1}", G.firmware,
              g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4");
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
@@ -269,7 +272,7 @@ static int play_rpc(const uint8_t *body, uint32_t body_len, uint8_t *out, size_t
     return AVA1_STATUS_OK;
 }
 
-/* mesh.hello .. mesh.settings (173..178) and mesh.announce (181), MgmtText (mesh.h). */
+/* mesh.hello .. mesh.announce (173..181), MgmtText (mesh.h). */
 static int mesh_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     const uint8_t *peer = ava1_server_rpc_peer();
     int which, n;
@@ -281,6 +284,8 @@ static int mesh_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uin
     case AVA1_METHOD_MESH_LOCK: which = MESH_LOCK; break;
     case AVA1_METHOD_MESH_DEVICE: which = MESH_DEVICE; break;
     case AVA1_METHOD_MESH_SETTINGS: which = MESH_SETTINGS; break;
+    case AVA1_METHOD_MESH_DOC_GET: which = MESH_DOC_GET; break;
+    case AVA1_METHOD_MESH_DOC_PUT: which = MESH_DOC_PUT; break;
     default: which = MESH_ANNOUNCE; break;
     }
     /* PS4Upload Play's part of the hello (where the app reaches this engine); the answer is mesh.c's. */
@@ -331,6 +336,15 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_HW_TEMPS: return text_rc(apps_temps(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_HW_INFO: return text_rc(apps_hw_info(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_RP_READINESS: return text_rc(rp_readiness(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_RP_REQUEST:
+        return text_rc(rp_request_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_RP_CANCEL:
+        return text_rc(rp_cancel_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_RP_STATUS:
+        return text_rc(rp_status_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_CHEATS_STATUS: return text_rc(cheats_status_rpc(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_CHEATS_TOGGLE:
+        return text_rc(cheats_toggle_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_FS_VOLUMES: return text_rc(apps_volumes(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_POWER_CONTROL: return text_rc(apps_power((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_PROC_LIST: return text_rc(proc_list_rpc(out, cap, out_len), out, cap, out_len);
@@ -368,6 +382,8 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_MESH_LOCK:
     case AVA1_METHOD_MESH_DEVICE:
     case AVA1_METHOD_MESH_SETTINGS:
+    case AVA1_METHOD_MESH_DOC_GET:
+    case AVA1_METHOD_MESH_DOC_PUT:
     case AVA1_METHOD_MESH_ANNOUNCE: return mesh_rpc(method, body, body_len, out, cap, out_len);
     case AVA1_METHOD_TAILNET: {
         int n;

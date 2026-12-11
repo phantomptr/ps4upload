@@ -185,7 +185,7 @@ test("the page gets the screen's edges and the controllers, under the names it u
     assert.equal(count(kt, '}, "PS4UploadPad")'), 1);
     assert.ok(kt.includes("new Event('ps4upload-insets')") && page("androidInsets.ts").includes('"ps4upload-insets"'));
     assert.ok(kt.includes("window.__ps4uNativePad(") && page("nativePad.ts").includes("window.__ps4uNativePad ="));
-    assert.ok(kt.includes("window.__ps4uPadTouch(") && page("androidPadTouch.ts").includes("window.__ps4uPadTouch ="));
+    assert.ok(kt.includes("window.__ps4uPadTouch(") && page("padTouchpad.ts").includes("window.__ps4uPadTouch ="));
     assert.ok(page("androidPadBridge.ts").includes("PS4UploadPad"));
     assert.equal(count(readFileSync(p.manifest, "utf8"), 'android:windowSoftInputMode="adjustResize"'), 1);
     assert.equal(count(kt, "{"), count(kt, "}"));

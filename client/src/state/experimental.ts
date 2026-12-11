@@ -4,6 +4,7 @@
  * follow it too, and an agent cannot turn it on. Today: launching and closing games, which once
  * crashed the PS4's shell (it then had to be restarted by hand), and deleting users (Users).
  */
+import { useEffect } from "react";
 import { create } from "zustand";
 import { ENGINE_URL, EngineError, request } from "../api/engine";
 
@@ -85,3 +86,14 @@ export const useExperimental = create<Store>((set, get) => {
     setDeleteUsers: (on) => change({ deleteUsers: on }),
   };
 });
+
+/** Whether the app shows what launches and closes games. They are only with Settings ›
+ *  Experimental › "Launch and close games" on: a past launch crashed the PS4's shell
+ *  (payload/src/apps.c). */
+export function useShowLaunch(): boolean {
+  const on = useExperimental((s) => s.launchGames === true);
+  useEffect(() => {
+    void useExperimental.getState().load();
+  }, []);
+  return on;
+}

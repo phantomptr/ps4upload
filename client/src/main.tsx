@@ -25,9 +25,11 @@ import { startKeepPs4Awake } from "./state/keepPs4Awake";
 import { startKeepAwake } from "./state/keepAwake";
 import { installNativePad } from "./lib/nativePad";
 import { startNativePads } from "./lib/nativePadDesktop";
-import { installPadTouch } from "./lib/androidPadTouch";
+import { installPadTouchReceiver } from "./lib/padTouchpad";
 import { installKeyboardScroll } from "./lib/keyboardScroll";
-import { startSharedPrefs } from "./state/sharedPrefs";
+import { openSharedPrefs } from "./lib/sharedPrefs";
+import { startMeshShare } from "./lib/meshShare";
+import { hydrateFromUserConfig, startUserConfig } from "./state/userConfig";
 import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
@@ -36,10 +38,9 @@ import { installTvNav } from "./lib/tvNav";
 import { installAccidentalReloadGuard } from "./lib/preventAccidentalReload";
 import { installNumberInputWheelGuard } from "./lib/numberInputWheel";
 import { installSystemBack } from "./lib/systemBack";
+import { announceGpuRendererRevert, announceVideoRecovery } from "./lib/videoDecoderNotice";
 import "./index.css";
 
-// The saved PS4s are the same in every app and browser of this engine.
-startConsolesShare();
 // The bell's notifications: jobs that ended, a newer version, a helper that does not match.
 startNotificationFeeds();
 // This device stays awake, and on Android the app keeps going in the background, while a job runs.
@@ -60,7 +61,7 @@ installAccidentalReloadGuard();
 // A controller the Android app reads itself, and its touchpad.
 installNativePad();
 void startNativePads();
-installPadTouch();
+installPadTouchReceiver();
 // Android's Back closes an open dialog or menu before it changes the screen.
 installSystemBack();
 // A mouse wheel over a focused number box (the upload speed limit) must not change it.
@@ -68,10 +69,25 @@ installNumberInputWheelGuard();
 // A phone's keyboard must not cover the box being typed in.
 installKeyboardScroll();
 
+// The Linux app: Play crashed while starting the picture last time, so this launch decodes video
+// in software; or Faster video was turned off after two crashes in a row. Said once.
+announceVideoRecovery();
+announceGpuRendererRevert();
+
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".
-// In a browser, after the settings every browser of this engine shares.
-void startSharedPrefs().finally(() =>
+// First the settings: the app's own file (an app), then the ones every browser of this engine
+// shares. Neither holds the app up for more than a moment.
+async function openSettings(): Promise<void> {
+  startUserConfig();
+  await Promise.race([hydrateFromUserConfig(), new Promise((r) => setTimeout(r, 1500))]).catch(() => undefined);
+  await openSharedPrefs();
+  // The saved PS4s are the same in every app and browser of this engine...
+  startConsolesShare();
+  // ...and on every device that uses the same PS4, with the settings they share.
+  startMeshShare();
+}
+void openSettings().finally(() =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <HashRouter>

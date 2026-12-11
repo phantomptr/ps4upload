@@ -36,7 +36,7 @@ export function tvFocusTarget(primary: TvPrimary): string {
   return `tv-${primary}`;
 }
 
-/** Where the main button goes: Remote Play for everything but adding a PS4. */
+/** Where the main button goes: Remote Play, its setup, or adding a PS4. */
 export function tvPrimaryRoute(primary: TvPrimary): string {
-  return primary === "add" ? "/connection" : "/play";
+  return primary === "add" ? "/connection" : primary === "setup" ? "/play/setup" : "/play";
 }

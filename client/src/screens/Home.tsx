@@ -20,13 +20,14 @@ import {
 } from "lucide-react";
 import { getRunningApp, modelNameKey, needsNewerHelper, type RunningApp } from "../api/engine";
 import { Button } from "../components/Button";
-import { RpPlayCard } from "../components/RpSetup";
+import { PlayCard } from "../components/PlayCard";
 import { PowerCard } from "../components/PowerCard";
 import { Badge } from "../components/Badge";
 import { ThanksButton } from "../components/SupportButton";
 import { Card, StatusDot } from "../components/Card";
 import { DriveSpace } from "../components/DriveSpace";
 import { PairButton } from "../components/PairingDialog";
+import { RoomsOpenLine } from "../components/RoomsOpenLine";
 import { NeedConsole } from "../components/NeedConsole";
 import { RunningRow, useRunning } from "../components/RunningJobs";
 import { helperSendError } from "../lib/errorText";
@@ -35,6 +36,7 @@ import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
 import { useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
+import { TvJoinCard } from "./Play/TvJoinCard";
 import { useTr } from "../state/lang";
 import { sendHelperTo } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -62,6 +64,7 @@ export default function Home() {
       ) : (
         <>
           <HomeHeader badge={null} />
+          <TvJoinCard className="mb-4" />
           <NeedConsole />
         </>
       )}
@@ -81,6 +84,7 @@ function HomeHeader({ badge }: { badge: HomeBadge }) {
         </p>
         <h1 className="text-[2.25rem] leading-[1.05] font-bold tracking-[-0.035em] sm:text-[3rem]">{tr("nav_home")}</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--color-muted)]">{tr("home_intro")}</p>
+        <RoomsOpenLine testId="home-rooms-open" />
       </div>
       <div className="flex flex-col items-start gap-2 sm:items-end">
         {badge && (
@@ -159,7 +163,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
       <div className="@container">
         <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="@container min-w-0 space-y-6">
-            <RpPlayCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} />
+            <PlayCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} />
             {reads && volumes && <LowSpaceCard volumes={volumes} />}
             <section aria-label={tr("home_quick_actions")} className="grid grid-cols-1 gap-3 @sm:grid-cols-2 @xl:grid-cols-3">
               {ACTIONS.map((a) => (

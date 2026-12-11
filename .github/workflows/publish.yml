@@ -312,7 +312,8 @@ jobs:
         run: |
           bash scripts/ci-apt-latest.sh libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libfuse2 patchelf \
-            build-essential file xdg-utils
+            build-essential file xdg-utils gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-gl
 
       # The engine's TLS library (aws-lc-sys, under ureq's rustls) assembles with clang on Windows
       # ARM64, where MSVC's own tools cannot read its assembly. windows-11-arm ships an arm64

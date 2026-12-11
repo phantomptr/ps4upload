@@ -9,7 +9,8 @@ import {
   resetMotionForTest,
   setMotionForTest,
 } from "./rpMotion";
-import { PAD_RECORD_LEN, PAD_RECORD_LEN_MOTION, IDLE_PAD, encodePad, samePad } from "./rpPad";
+import { IDLE_PAD } from "./remotePlayStream";
+import { PAD_RECORD_LEN, PAD_RECORD_LEN_MOTION, encodePad } from "./rpPad";
 
 function ds4Usb(gyro: number[], accel: number[], ticks: number): Uint8Array {
   const b = new Uint8Array(64);
@@ -95,6 +96,5 @@ describe("controller motion", () => {
     expect([20, 24, 28, 32, 36, 40].map((o) => b.getInt32(o, true))).toEqual([1500, -2, 3, 0, 1000, -7]);
     expect(b.getUint32(44, true)).toBe(99);
     // A new reading is a new pad, so it is sent.
-    expect(samePad({ ...IDLE_PAD, motion }, { ...IDLE_PAD, motion: { ...motion, t: 100 } })).toBe(false);
   });
 });

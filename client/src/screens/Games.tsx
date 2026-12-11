@@ -14,6 +14,7 @@ import {
 import { Button } from "../components/Button";
 import { ErrorCard, OpenConnectionLink } from "../components/ErrorCard";
 import { SkeletonRows } from "../components/Skeleton";
+import { PlayControl, type PlayState } from "../components/PlayControl";
 import { GamesCheck } from "../components/GamesCheck";
 import { MissingGames } from "../components/MissingGames";
 import { Dialog } from "../components/Dialog";
@@ -22,6 +23,7 @@ import { logAction } from "../lib/appLog";
 import { errorWords, useActivity } from "../state/activity";
 import { errorText, needsConnection } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { useGameLaunch } from "../lib/useGameLaunch";
 import {
   filterGames,
   formatInstalled,
@@ -30,25 +32,16 @@ import {
   type GameKindFilter,
   type GameSort,
 } from "../lib/games";
-import { useExperimental } from "../state/experimental";
+import { useShowLaunch } from "../state/experimental";
 import { recentlyPlayed, usePlayTime } from "../state/playTime";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { formatDate } from "../lib/formatDate";
+import { useRunningGame } from "./Play/game/runningGame";
 
 const fieldClass =
   "min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
-
-// Launch / Close the running game show only with Settings › Experimental › "Launch and close games"
-// on (state/experimental.ts): a past launch crashed the PS4's shell (payload/src/apps.c).
-export function useShowLaunch(): boolean {
-  const on = useExperimental((s) => s.launchGames === true);
-  useEffect(() => {
-    void useExperimental.getState().load();
-  }, []);
-  return on;
-}
 
 type ListState =
   | { state: "loading" }
@@ -133,6 +126,22 @@ function GamesView({ addr }: { addr: string }) {
   const markUnavailable = useCallback((a: Action) => {
     setUnavailable((prev) => new Set(prev).add(a));
   }, []);
+
+  // Play and Close game on the cards, where launching is turned on (Settings › Experimental).
+  const showLaunch = useShowLaunch();
+  const runningId = useRunningGame(showLaunch ? addr : null);
+  const nameOf = useCallback((id: string) => games.find((g) => g.titleId === id)?.name || id, [games]);
+  const launcher = useGameLaunch(addr, { nameOf });
+  const playState = (id: string): PlayState =>
+    launcher.stoppingId === id
+      ? "closing"
+      : launcher.launchingId === id
+        ? "starting"
+        : runningId === id
+          ? "running"
+          : launcher.launchingId
+            ? "wait"
+            : "play";
 
   const counts = {
     all: games.length,
@@ -241,7 +250,20 @@ function GamesView({ addr }: { addr: string }) {
       {shown.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
           {shown.map((g) => (
-            <li key={g.titleId}>
+            <li key={g.titleId} className="relative">
+              {showLaunch && (
+                // Over the cover's bottom corner, beside the card's button, not in it.
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex aspect-square items-end justify-end p-2">
+                  <span className="pointer-events-auto">
+                    <PlayControl
+                      state={playState(g.titleId)}
+                      title={g.name}
+                      onPlay={() => void launcher.launch({ titleId: g.titleId, titleName: g.name })}
+                      onStop={() => void launcher.stop({ titleId: g.titleId, titleName: g.name })}
+                    />
+                  </span>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setOpen(g)}
@@ -267,6 +289,7 @@ function GamesView({ addr }: { addr: string }) {
         </ul>
       )}
 
+      {launcher.dialogs}
       {open && (
         <GameDetails
           addr={addr}

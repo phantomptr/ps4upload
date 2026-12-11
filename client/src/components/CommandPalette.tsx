@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { useBackDismiss } from "../lib/systemBack";
 import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
+import { listGames, type Game } from "../api/engine";
 import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
 import { MAX_PINNED, isArrangeable, togglePin } from "../layout/navPrefs";
 import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
 import { sendHelperTo } from "../state/helperSend";
 import { useConsolesStore } from "../state/consoles";
+import { useExperimental } from "../state/experimental";
 import { useTr } from "../state/lang";
 import { resolveTheme, useSettings } from "../state/settings";
 import { openShortcuts } from "./ShortcutsOverlay";
@@ -53,7 +55,30 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/settings?tab=app": ["check for updates", "update", "version", "release"],
 };
 
-function useCommands(close: () => void): PaletteCommand[] {
+/** The games of the selected PS4 that Play can start: read when the palette opens, and only where
+ *  launching is turned on (Settings › Experimental). */
+function usePlayable(open: boolean): Game[] {
+  const selected = useConsolesStore((s) => s.selected);
+  const on = useExperimental((s) => s.launchGames === true);
+  const [got, setGot] = useState<{ addr: string; games: Game[] } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    void useExperimental.getState().load();
+    if (!on || !selected) return;
+    let live = true;
+    listGames(selected, false, { quiet: true })
+      .then((games) => live && setGot({ addr: selected, games: games.filter((g) => g.kind === "game") }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [open, on, selected]);
+  return on && got && got.addr === selected ? got.games : NO_GAMES;
+}
+
+const NO_GAMES: Game[] = [];
+
+function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
   const navigate = useNavigate();
   const tr = useTr();
   const pinned = useSettings((s) => s.pinnedNav);
@@ -187,8 +212,20 @@ function useCommands(close: () => void): PaletteCommand[] {
         };
       },
     );
-    return [...screens, ...extraScreens, ...actions, ...switchPs4, ...pins];
-  }, [navigate, close, tr, pinned, theme, setSettings, consoles, selected, select]);
+    // Play a game on the selected PS4, streamed here. Listed only when searching.
+    const play = playable.map(
+      (g): PaletteCommand => ({
+        id: `play:${g.titleId}`,
+        label: tr("cmdpalette_play_game", { title: g.name || g.titleId }, `Play ${g.name || g.titleId}`),
+        keywords: [g.titleId, "play", "stream"],
+        hint: g.titleId,
+        group: "play",
+        searchOnly: true,
+        run: go(`/play?launch=${encodeURIComponent(g.titleId)}&name=${encodeURIComponent(g.name || g.titleId)}`),
+      }),
+    );
+    return [...screens, ...extraScreens, ...actions, ...switchPs4, ...play, ...pins];
+  }, [navigate, close, tr, pinned, theme, setSettings, consoles, selected, select, playable]);
 }
 
 /** Cmd/Ctrl+K: every screen and a few actions, found by typing. Arrow keys move, Enter runs,
@@ -211,7 +248,7 @@ export function CommandPalette() {
     },
     [],
   );
-  const commands = useCommands(close);
+  const commands = useCommands(close, usePlayable(open));
   const grouped = useMemo(() => groupCommands(filterCommands(commands, query)), [commands, query]);
   // In the order shown: the arrow keys and Enter follow the rows on screen.
   const filtered = useMemo(() => grouped.flatMap((g) => g.items), [grouped]);
@@ -320,9 +357,9 @@ export function CommandPalette() {
             <p className="px-3 py-6 text-center text-sm text-[var(--color-muted)]">{tr("cmd_no_match", { query })}</p>
           ) : (
             grouped.map(({ group, items }) => (
-              <div key={group} role="group" aria-label={tr(`cmd_group_${group}`)}>
+              <div key={group} role="group" aria-label={tr(group === "play" ? "nav_play_short" : `cmd_group_${group}`)}>
                 <div className="px-3 pt-2 pb-1 text-xs font-medium text-[var(--color-muted)]">
-                  {tr(`cmd_group_${group}`)}
+                  {tr(group === "play" ? "nav_play_short" : `cmd_group_${group}`)}
                 </div>
                 {items.map((c) => {
                   flat++;

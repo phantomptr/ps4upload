@@ -5,7 +5,7 @@
 // every second and `{"leave":1}`. Engine → guest: stages, status, rumble/light, bye, and the
 // picture and sound as binary messages (the watch party's kinds, pad/watchPlayer.ts).
 
-import type { PadState as RpPadState } from "./rpPad";
+import type { PadState as RpPadState } from "./remotePlayStream";
 
 /** A controller's state as a guest sends it: the session's pad, and a phone's motion sensors in
  *  the controller's axes when it has them (mrad/s, thousandths of g, µs). */

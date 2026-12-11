@@ -854,6 +854,39 @@ int vpad_rpc(uint16_t method, const char *body, size_t len, uint8_t *out, size_t
 
 void vpad_console_stop(void) {}
 
+/* ---- cheats and automatic pairing (cheats_mem.c and rp_pair.c are not built here) ---------- */
+
+static int console_only(uint8_t *out, size_t cap, size_t *out_len) {
+    static const char no[] = "{\"ok\":false,\"err\":\"not_supported\"}";
+    if (sizeof no - 1 > cap) return -1;
+    memcpy(out, no, sizeof no - 1);
+    *out_len = sizeof no - 1;
+    return 0;
+}
+
+int cheats_status_rpc(uint8_t *out, size_t cap, size_t *out_len);
+int cheats_status_rpc(uint8_t *out, size_t cap, size_t *out_len) {
+    return console_only(out, cap, out_len);
+}
+
+int cheats_toggle_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+int cheats_toggle_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    (void)body, (void)len;
+    return console_only(out, cap, out_len);
+}
+
+int rp_request_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+int rp_request_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    (void)body, (void)len;
+    return console_only(out, cap, out_len);
+}
+
+int rp_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+int rp_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    (void)body, (void)len;
+    return console_only(out, cap, out_len);
+}
+
 /* ---- the console's Tailscale (tailnet_node.c is not built here): off, and turning it on fails - */
 
 int tailnet_node_call(const char *body, size_t len, char *out, size_t cap) {

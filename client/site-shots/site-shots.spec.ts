@@ -240,12 +240,12 @@ const SHOTS: Shot[] = [
     name: "room",
     route: "/play?mode=together",
     before: async (p) => {
-      await p.getByTestId("room-open").click();
-      await expect(p.getByTestId("room-qr")).toBeVisible();
+      room.open = true;
+      await expect(p.getByTestId("pt-qr")).toBeVisible();
       // The room's panel, not the empty picture above it.
       await p.getByTestId("pt-panel").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
-    ready: (p) => p.getByTestId("room-qr"),
+    ready: (p) => p.getByTestId("pt-qr"),
   },
   // Share, after the link is made: its QR code and a friend asking.
   {
@@ -264,9 +264,8 @@ const SHOTS: Shot[] = [
   // Play › Set up: the checklist, with the steps the PS4 answers ticked.
   {
     name: "setup",
-    route: "/play",
-    before: (p) => p.locator("button:has(svg.lucide-list-checks)").click(),
-    ready: (p) => p.locator("button:has(svg.lucide-list-checks)[aria-expanded=true]"),
+    route: "/play/setup",
+    ready: (p) => p.getByTestId("play-setup"),
   },
   // TV mode's one screen: the PS4 and a big Play button.
   { name: "tv", route: "/", tv: true, ready: (p) => p.getByTestId("tv-play") },

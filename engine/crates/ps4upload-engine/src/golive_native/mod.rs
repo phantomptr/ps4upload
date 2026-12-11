@@ -21,6 +21,10 @@
 //! where AudioToolbox is; elsewhere there is no sound converter and ffmpeg stays).
 
 mod amf;
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_vendor = "apple")]
+mod apple;
 pub(crate) mod audio;
 mod flv;
 pub(crate) mod relay;

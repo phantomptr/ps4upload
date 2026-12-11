@@ -13,6 +13,7 @@ import {
   renameStateWarns,
   toRename,
 } from "../lib/pkgRename";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -27,6 +28,8 @@ type Preview =
   | { state: "failed"; err: unknown };
 
 type Phase = { state: "preview" } | { state: "renaming" } | { state: "done"; items: RenameItem[]; renamed: number };
+
+const PATTERN_KEY = "ps4upload.library.rename_pattern";
 
 /**
  * Rename package files on this computer to a readable pattern: a choice of patterns (or one
@@ -45,8 +48,10 @@ export function RenameDialog({
   onRenamed: () => void;
 }) {
   const tr = useTr();
-  const [choice, setChoice] = useState<number | "custom">(0);
-  const [custom, setCustom] = useState(RENAME_PATTERNS[0]);
+  const [saved] = useState(() => safeGetItem(PATTERN_KEY) || RENAME_PATTERNS[0]);
+  const known = RENAME_PATTERNS.indexOf(saved);
+  const [choice, setChoice] = useState<number | "custom">(known < 0 ? "custom" : known);
+  const [custom, setCustom] = useState(saved);
   const [preview, setPreview] = useState<Preview>({ state: "idle" });
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<Phase>({ state: "preview" });
@@ -93,6 +98,8 @@ export function RenameDialog({
     if (send.length === 0) return;
     setPhase({ state: "renaming" });
     setFailure(null);
+    // The next Rename starts with it.
+    safeSetItem(PATTERN_KEY, pattern);
     try {
       const r = await renamePackages(send, pattern, true, { folders });
       logAction(`library: renamed ${r.renamed} package file(s)`);

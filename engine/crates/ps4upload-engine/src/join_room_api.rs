@@ -690,6 +690,221 @@ pub(crate) fn ready_start(addr: &str) -> Result<serde_json::Value, &'static str>
 }
 
 #[derive(serde::Deserialize)]
+pub struct AssignBody {
+    #[serde(alias = "console", alias = "host")]
+    pub(crate) addr: String,
+    #[serde(default)]
+    pub(crate) player: Option<u8>,
+    #[serde(default)]
+    pub(crate) id: Option<u64>,
+    pub(crate) user: u32,
+}
+
+/// The users signed in on `console` now.
+async fn signed_in(console: &str) -> Result<Vec<vpad::ConsoleUser>, &'static str> {
+    let c = console.to_string();
+    match tokio::task::spawn_blocking(move || link::port_for(&c).users(&c)).await {
+        Ok(Ok(u)) => {
+            users_seen(console, &u);
+            Ok(u)
+        }
+        _ => Err("unreachable"),
+    }
+}
+
+/// `POST /api/join/assign {addr, player | id, user}` → `{ok, player, seated}`: the host gives
+/// this one player a PS4 user ("Give a PS4 user instead", optional: players pick Quick Play on
+/// the TV by default since 13.1.12), so their saves stay with one user. Also while they pick or
+/// play: their pad is made again, seated in it (or, while the helper's companion starts, as soon
+/// as it runs: `seated` false). The user is theirs while they stay, also away within the return
+/// window; free again once they leave or move to watching. 400 `player`, 404 `no_guest`, 409
+/// `not_waiting` (a viewer, or on the stream's own controller), `signed_out`, `host_user`,
+/// `host_unknown`, `in_use`; 502 `unreachable`.
+pub async fn assign(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<AssignBody>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    let Some(who) = Sel::from(b.id, b.player) else {
+        return bad(StatusCode::BAD_REQUEST, "player");
+    };
+    match assign_sel(&b.addr, who, b.user).await {
+        Ok((player, seated)) => {
+            Json(serde_json::json!({ "ok": true, "player": player, "seated": seated }))
+                .into_response()
+        }
+        Err("no_guest") => bad(StatusCode::NOT_FOUND, "no_guest"),
+        Err("unreachable") => bad(StatusCode::BAD_GATEWAY, "unreachable"),
+        Err(why) => bad(StatusCode::CONFLICT, why),
+    }
+}
+
+/// [`assign`] once the request is checked: their player, and whether they are seated now.
+pub(crate) async fn assign_sel(
+    addr: &str,
+    who: Sel,
+    user: u32,
+) -> Result<(u8, bool), &'static str> {
+    let key = host_key(addr);
+    let users = signed_in(addr).await?;
+    let host = host_user(addr).map(|(id, _)| id);
+    let given = with_party(&key, |p| {
+        let id = who.pick(p)?.id;
+        let console = p.console.clone();
+        let taken = p.taken_users(id);
+        let g = p.guest_mut(id)?;
+        if !g.active() || g.viewer() || !(vpad::FIRST_SLOT..=vpad::LAST_SLOT).contains(&g.player) {
+            return Some(Err("not_waiting"));
+        }
+        if g.on_seat() {
+            return Some(Err("not_waiting"));
+        }
+        let (name, front) = match assign_check(&users, host, &taken, user) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        g.assigned = Some(Assigned {
+            user,
+            name: name.clone(),
+            owner: front,
+            by: By::Host,
+        });
+        // Quick Play (13.1.12): giving a user is optional, also while they pick or play (their
+        // pad is made again in it) or after a take back (the host's choice gives it back).
+        g.qp.fresh();
+        g.qp.had = None;
+        g.awaits_seat = !g.slot_open;
+        Some(Ok((
+            g.id,
+            g.player,
+            g.slot_open,
+            g.pad_token.clone(),
+            console,
+            name,
+        )))
+    })
+    .flatten();
+    let (id, player, had_pad, token, console, name) = match given {
+        None => return Err("no_guest"),
+        Some(Err(e)) => return Err(e),
+        Some(Ok(v)) => v,
+    };
+    crate::log_at!(
+        Info,
+        "together",
+        "join: the host gave Player {player} (guest {id}) on {console} the user {name}"
+    );
+    if had_pad {
+        // Their user signed out mid-game and the host gave another one: the pad is made again in
+        // it (the old one goes first).
+        link::send(
+            &console,
+            link::Cmd::Close {
+                slot: player,
+                token,
+            },
+        );
+        with_party(&key, |p| {
+            if let Some(g) = p.guest_mut(id).filter(|g| g.active()) {
+                g.slot_open = false;
+                g.awaits_seat = true;
+                g.user_gone = false;
+            }
+        });
+    }
+    // Seated now if the helper's companion runs; else as soon as it does (companion_seen).
+    seat_waiting(&console).await;
+    let seated = with_party(&key, |p| {
+        p.guests
+            .iter()
+            .any(|g| g.id == id && g.active() && !g.awaits_seat && g.slot_open)
+    })
+    .unwrap_or(false);
+    Ok((player, seated))
+}
+
+#[derive(serde::Deserialize)]
+pub struct HostUserBody {
+    #[serde(alias = "console", alias = "host")]
+    pub(crate) addr: String,
+    pub(crate) user: u32,
+}
+
+/// `POST /api/join/host_user {addr, user}` → `{ok, host_user: {id, name}}`: the host's own user
+/// on that PS4 (Player 1, the one the stream plays as), chosen and confirmed by the host before
+/// the room opens. Never given to a player. 409 `open` to change it while a room is open on it
+/// (choosing it the first time is fine then), `signed_out`; 502 `unreachable`.
+pub async fn host_user_set(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<HostUserBody>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    match host_user_sel(&b.addr, b.user).await {
+        Ok((id, name)) => Json(serde_json::json!({
+            "ok": true,
+            "host_user": {"id": id, "name": name},
+        }))
+        .into_response(),
+        Err("unreachable") => bad(StatusCode::BAD_GATEWAY, "unreachable"),
+        Err(why) => bad(StatusCode::CONFLICT, why),
+    }
+}
+
+/// [`host_user_set`] once the request is checked.
+pub(crate) async fn host_user_sel(addr: &str, user: u32) -> Result<(u32, String), &'static str> {
+    let had = host_user(addr).map(|(id, _)| id);
+    if with_party(&host_key(addr), |_| ()).is_some() && had.is_some_and(|h| h != user) {
+        return Err("open");
+    }
+    let users = signed_in(addr).await?;
+    let Some(u) = users.iter().find(|u| u.id == user) else {
+        return Err("signed_out");
+    };
+    let name = clean_name(Some(&u.name));
+    set_host_user(addr, Some((user, name.clone())));
+    crate::log_at!(
+        Info,
+        "together",
+        "join: the host's own user on {addr} is {name}"
+    );
+    Ok((user, name))
+}
+
+#[derive(serde::Deserialize, Default)]
+pub struct ConsolesFindQuery {
+    /// A console code's fingerprint (`cc`, 22 base64url characters).
+    #[serde(default)]
+    k: Option<String>,
+}
+
+/// The hub path of the console lookup for the fingerprint `k` (None: not one).
+pub(crate) fn console_find_path(k: &str) -> Option<String> {
+    ps4upload_hub::rooms::valid_cc(k).then(|| format!("/consoles/find?k={k}"))
+}
+
+/// `GET /api/join/consoles/find?k=<cc>` (13.1.13): the hub's `/consoles/find` (the PS4Upload
+/// Play waiting room showing this console code, and the console's key), its answers passed on as
+/// they are: 200 `{"room","pk"}`, 404 `no_console`, 429 `rate_limited` (with `Retry-After`; its
+/// misses share the hub's buckets with `/rooms/find`; a hub before 13.1.13: its own 404). 400
+/// `bad` for anything that is not a fingerprint. Never cached.
+pub async fn consoles_find_proxy(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Query(q): Query<ConsolesFindQuery>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    hub_proxy(q.k.as_deref().and_then(console_find_path), Ask::Find).await
+}
+
+#[derive(serde::Deserialize)]
 pub struct KickBody {
     #[serde(alias = "console", alias = "host")]
     pub(crate) addr: String,

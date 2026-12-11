@@ -142,7 +142,8 @@ else:
 
 # ACCESS_LOCAL_NETWORK: step 4. RECORD_AUDIO and MODIFY_AUDIO_SETTINGS: step 8 (asked for only
 # when the microphone is turned on). VIBRATE: step 8 (a normal permission, never asked for).
-for name in ("ACCESS_LOCAL_NETWORK", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE"):
+# CAMERA: Scan QR in Play › Play Room (asked for only when it is pressed).
+for name in ("ACCESS_LOCAL_NETWORK", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "VIBRATE", "CAMERA"):
     if f'android:name="android.permission.{name}"' in src:
         print(f"{name} already declared, skipping")
         continue
@@ -372,6 +373,8 @@ features = [
     "android.hardware.touchscreen",
     "android.hardware.faketouch",
     "android.hardware.microphone",
+    "android.hardware.camera",
+    "android.hardware.camera.autofocus",
     "android.hardware.wifi",
     "android.software.leanback",
 ]
@@ -768,7 +771,7 @@ members = '''
   // A PlayStation controller's touchpad (DualShock 4, DualSense) is a device of its own on
   // Android, a touchpad or mouse rather than part of the pad, so it never comes as pad input.
   // While pads are forwarded, everything it sends goes to the page as the controller's touchpad
-  // (window.__ps4uPadTouch, lib/androidPadTouch.ts) and is never also a click, a cursor move or a
+  // (window.__ps4uPadTouch, lib/padTouchpad.ts) and is never also a click, a cursor move or a
   // mouse capture on the page (#1095): its press as {click}, and the fingers on it as
   // {fingers:[{id,x,y}]} (x and y 0-1 across and down the pad, at most two) where Android says
   // where they are. Android says that only while the app holds the pointer (View

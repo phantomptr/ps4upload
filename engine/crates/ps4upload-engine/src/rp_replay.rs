@@ -7,8 +7,10 @@
 //!
 //! The snapshot's wire form (`GET /api/ps4/rp/replay`), all integers big-endian:
 //! `"PSRP1"`, then records `[kind u8][t_us u64][len u32][bytes]`: kind 0 = video codec header,
-//! 3 = audio header (both at t 0, first), 1 = video access unit, 4 = one Opus packet (as the
-//! pages get it); then for kind 1 one more byte before the bytes: 1 for a keyframe, 0 otherwise.
+//! 3 = audio header (both at t 0, first), 1 = video access unit, 4 = audio frame as the session
+//! carries it (`[u16 BE index][Opus packet]`; a recovered copy can arrive late), or the packet
+//! alone for a page that asks so ([`without_index`]); then for kind 1 one more byte before the
+//! bytes: 1 for a keyframe, 0 otherwise.
 //! Not tried on a PS4 yet.
 
 use std::collections::VecDeque;
@@ -145,6 +147,13 @@ impl Replay {
     #[cfg(test)]
     pub fn bytes(&self) -> usize {
         self.bytes
+    }
+}
+
+/// The frames with the sound's index left out.
+pub fn without_index(frames: &mut [Frame]) {
+    for f in frames.iter_mut().filter(|f| f.kind == KIND_AUDIO) {
+        f.data = f.data.slice(2.min(f.data.len())..);
     }
 }
 

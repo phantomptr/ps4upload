@@ -3,9 +3,11 @@ import { explainError, explainRemotePlayError } from "../lib/errorText";
 import { ENGINE_URL, EngineError } from "./engine";
 import {
   remotePlayWsUrl,
+  rpChooseUser,
   rpForget,
   rpPairAttempts,
   rpRegister,
+  rpSignedIn,
   rpStart,
   rpStatus,
   rpStop,
@@ -42,6 +44,8 @@ describe("remote play API", () => {
     const { calls, fetchImpl } = answering(200, '{"registered":true,"nickname":"PS4-123","session":"streaming"}');
     await expect(rpStatus("192.168.1.50", { fetchImpl })).resolves.toEqual({
       registered: true,
+      users: [],
+      autoPair: false,
       nickname: "PS4-123",
       session: "streaming",
       error: null,
@@ -49,6 +53,34 @@ describe("remote play API", () => {
       passcode: false,
     });
     expect(calls[0].url).toBe(`${ENGINE_URL}/api/ps4/rp/status?addr=192.168.1.50`);
+  });
+
+  it("reads the paired users, and picks or forgets one", async () => {
+    const status = answering(200, '{"registered":true,"users":[{"id":"0a1b2c3d","name":"Alice","chosen":true},{"name":"no id"}]}');
+    expect((await rpStatus("ps4", { fetchImpl: status.fetchImpl })).users).toEqual([
+      { id: "0a1b2c3d", name: "Alice", chosen: true, accountKnown: false },
+    ]);
+    const pick = answering(200, '{"ok":true,"users":[]}');
+    await rpChooseUser("ps4", "0a1b2c3d", { fetchImpl: pick.fetchImpl });
+    expect(pick.calls[0]).toMatchObject({ url: `${ENGINE_URL}/api/ps4/rp/user`, body: { addr: "ps4", user: "0a1b2c3d" } });
+    const forget = answering(200, '{"ok":true,"forgotten":true}');
+    await rpForget("ps4", "0a1b2c3d", { fetchImpl: forget.fetchImpl });
+    expect(forget.calls[0].body).toEqual({ addr: "ps4", user: "0a1b2c3d" });
+  });
+
+  it("reads who is using the PS4", async () => {
+    const { fetchImpl } = answering(
+      200,
+      '{"ok":true,"signed_in":true,"user_id":5,"name":"Alice","has_account":true,"paired":"0a1b2c3d","users":[{"user_id":5,"name":"Alice","in_front":true,"has_account":true,"paired":"0a1b2c3d"},{}]}',
+    );
+    expect(await rpSignedIn("ps4", { fetchImpl })).toEqual({
+      signedIn: true,
+      userId: 5,
+      name: "Alice",
+      hasAccount: true,
+      paired: "0a1b2c3d",
+      users: [{ userId: 5, name: "Alice", inFront: true, hasAccount: true, paired: "0a1b2c3d" }],
+    });
   });
 
   it("reads a passcode ask and why a session ended", async () => {
@@ -78,7 +110,7 @@ describe("remote play API", () => {
   it("an unknown session word is idle", async () => {
     const { fetchImpl } = answering(200, '{"registered":false,"session":"odd","error":"gone"}');
     const s = await rpStatus("ps4", { fetchImpl });
-    expect(s).toEqual({ registered: false, nickname: null, session: "idle", error: "gone", code: null, passcode: false });
+    expect(s).toEqual({ registered: false, users: [], autoPair: false, nickname: null, session: "idle", error: "gone", code: null, passcode: false });
   });
 
   it("pairs with the PIN", async () => {
@@ -86,6 +118,7 @@ describe("remote play API", () => {
     await expect(rpRegister("192.168.1.50", "1234 5678", { fetchImpl })).resolves.toEqual({
       nickname: "PS4-123",
       mac: "aabbccddeeff",
+      userName: "",
     });
     expect(calls[0]).toEqual({
       url: `${ENGINE_URL}/api/ps4/rp/regist`,
@@ -134,7 +167,7 @@ describe("remote play API", () => {
     expect(wake.calls[0]).toMatchObject({ method: "POST", body: { addr: "ps4" } });
 
     const forget = answering(200, '{"ok":true,"forgotten":false}');
-    await expect(rpForget("ps4", { fetchImpl: forget.fetchImpl })).resolves.toBe(false);
+    await expect(rpForget("ps4", undefined, { fetchImpl: forget.fetchImpl })).resolves.toBe(false);
   });
 
   it("a start without a pairing says so", async () => {

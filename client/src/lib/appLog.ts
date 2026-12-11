@@ -4,6 +4,7 @@
  * engine writes them to logs/app.jsonl).
  */
 import { onEngineFailure } from "../api/engine";
+import { setLogSink } from "../state/logs";
 
 export type AppLogLevel = "info" | "warn" | "error";
 
@@ -51,6 +52,11 @@ export type ReportRange = (typeof REPORT_RANGES)[number]["key"];
 export function clearAppLog(): void {
   lines.length = 0;
 }
+
+// Play's own lines (state/logs.ts); its debug ones are left out.
+setLogSink((level, message) => {
+  if (level !== "debug") appLog(level, message);
+});
 
 // Every failed engine call lands here.
 onEngineFailure((method, path, err) => {

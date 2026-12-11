@@ -39,8 +39,10 @@ pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;
+pub mod cheat_files;
 pub mod cheat_repos;
 pub mod cheats;
+pub mod cheats_live;
 pub mod cleanup;
 pub mod collection;
 pub mod console_backup;
@@ -124,7 +126,9 @@ pub mod rp_auto;
 pub(crate) mod rp_golive;
 pub mod rp_live;
 pub(crate) mod rp_live_ts;
+pub(crate) mod rp_page;
 pub mod rp_replay;
+pub(crate) mod rp_users;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
@@ -133,6 +137,8 @@ pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
+pub mod settings_api;
+pub mod settings_backup;
 pub mod settings_store;
 mod share;
 pub mod shared_consoles;
@@ -228,6 +234,8 @@ pub struct AppState {
     pub queue: Arc<queue::Queue>,
     /// The automatic save backups (settings and state kept in the data folder).
     pub saves_auto: Arc<saves_auto::AutoBackup>,
+    /// The cheats that are on, per PS4 and game (kept in the data folder).
+    pub cheats_live: Arc<cheats_live::Live>,
     /// Scheduled tasks (kept in the data folder).
     pub schedules: Arc<schedules::Schedules>,
     /// Speed tests to a PS4, running or just ended.
@@ -304,6 +312,9 @@ impl AppState {
             fpkg: Arc::default(),
             queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
             saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            cheats_live: Arc::new(cheats_live::Live::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
             schedules: Arc::new(schedules::Schedules::from_data_dir(
@@ -478,6 +489,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/mesh/settings", post(mesh_api::settings))
         .route("/api/mesh/announce", post(mesh_api::announce))
         .route(
+            "/api/mesh/doc",
+            get(shared_prefs::doc_get).post(shared_prefs::doc_put),
+        )
+        .route(
             "/api/upload/stage",
             post(browser_upload::stage).layer(axum::extract::DefaultBodyLimit::disable()),
         )
@@ -576,6 +591,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/notif/clear", post(messages::clear))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))
         .route("/api/ps4/rp/regist", post(rp::regist))
+        .route("/api/ps4/rp/pair", post(rp::pair))
         .route("/api/ps4/rp/status", get(rp::status))
         .route(
             "/api/ps4/rp/forget",
@@ -629,6 +645,18 @@ pub fn router(state: AppState) -> Router {
         .route("/api/join/room", post(join::room))
         .route("/api/join/unblock", post(join::unblock))
         .route("/api/join/seat", post(join::seat))
+        .route("/api/join/assign", post(join::assign))
+        .route("/api/join/host_user", post(join::host_user_set))
+        .route("/api/join/profiles", get(join::profiles))
+        .route("/api/join/take_back", post(join::quickplay::take_back))
+        .route("/api/join/give_back", post(join::quickplay::give_back))
+        .route(
+            "/api/join/take_back_all",
+            post(join::quickplay::take_back_all_route),
+        )
+        .route("/api/join/retry_pick", post(join::quickplay::retry_pick))
+        .route("/api/join/restart", post(join::quickplay::restart_route))
+        .route("/api/join/consoles/find", get(join::consoles_find_proxy))
         .route("/api/join/viewer", post(join::viewer_set))
         .route("/api/join/ready", post(join::ready))
         .route("/api/join/history", get(join_history::get))
@@ -675,6 +703,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/passcode", post(rp::passcode))
         .route("/api/ps4/rp/keyboard", post(rp::keyboard))
         .route("/api/ps4/rp/settings", post(rp::settings))
+        .route("/api/ps4/rp/picture", post(rp::picture))
+        .route("/api/ps4/rp/mic", post(rp::mic))
+        .route(
+            "/api/ps4/rp/capabilities",
+            get(rp::capabilities).post(rp::look_up),
+        )
+        .route("/api/ps4/rp/user", post(rp_users::choose))
+        .route("/api/ps4/rp/signed-in", get(rp_users::signed_in))
         .route("/api/ps4/rp/frame", get(rp_auto::frame))
         .route("/api/ps4/rp/input", post(rp_auto::input))
         .route("/api/ps4/rp/input/release", post(rp_auto::release))
@@ -760,6 +796,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
         .route("/api/ps4/cheats/remove", post(cheats::remove))
+        .route("/api/ps4/cheats/status", get(cheats_live::status))
+        .route("/api/ps4/cheats/get", get(cheats_live::get))
+        .route("/api/ps4/cheats/toggle", post(cheats_live::toggle))
+        .route("/api/ps4/cheats/engine-set", post(cheats_live::engine_set))
+        .route("/api/ps4/cheats/reload", post(cheats_live::reload))
         .route("/api/ps4/saves/backup", post(saves::backup))
         .route(
             "/api/ps4/saves/backup/progress",
@@ -1072,6 +1113,37 @@ pub fn router(state: AppState) -> Router {
                 move || settings_store::backup(State(st))
             }),
         )
+        // The app's settings by name (settings_api.rs), and the copies of them kept here
+        // (settings_backup.rs).
+        .route(
+            "/api/settings",
+            get({
+                let st = later_state.clone();
+                move || settings_api::get(State(st))
+            })
+            .patch({
+                let st = later_state.clone();
+                move |b| settings_api::patch(State(st), b)
+            }),
+        )
+        .route(
+            "/api/settings-backup",
+            get({
+                let st = later_state.clone();
+                move || settings_backup::list(State(st))
+            })
+            .post({
+                let st = later_state.clone();
+                move |b| settings_backup::save(State(st), b)
+            }),
+        )
+        .route(
+            "/api/settings-backup/get",
+            get({
+                let st = later_state.clone();
+                move |q| settings_backup::get(State(st), q)
+            }),
+        )
         .route(
             "/api/shared/prefs",
             get({
@@ -1140,8 +1212,14 @@ fn cors() -> tower_http::cors::CorsLayer {
                 .collect::<Vec<_>>(),
         )
         // PUT: the app's switches for what agents may do (`/api/mcp/access`) and experimental
-        // features (`/api/settings/experimental`); DELETE: `/mcp`.
-        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
+        // features (`/api/settings/experimental`); PATCH: `/api/settings`; DELETE: `/mcp`.
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
         .allow_headers([header::CONTENT_TYPE])
         // The app reads the PS4's refusal code from it (also in the JSON body).
         .expose_headers([header::HeaderName::from_static("x-ps4-code")])
@@ -1174,6 +1252,8 @@ pub async fn serve_with(
         state.pkg_host.go_on().await;
         install_runs::go_on(&state);
         keep_awake::start(state.clone());
+        // Cheats that are on are applied when their game starts.
+        state.cheats_live.start(state.clone());
         // A PS4 in rest mode is woken for an upload that waits for it.
         wake_waiting::start(state.clone());
     }
@@ -1283,6 +1363,9 @@ async fn version() -> Json<serde_json::Value> {
         "version": VERSION,
         // The helper is built into this engine (build.rs); the Docker release checks it.
         "helper_bundled": bundled_helper().is_some(),
+        // The web UI over HTTPS: its port and the certificate's SHA-256, for the "Open the secure
+        // version" link. Null while it is off.
+        "https": https_serve::info(),
     }))
 }
 

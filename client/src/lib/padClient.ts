@@ -10,7 +10,8 @@ import { backoffMs, netFailure } from "./joinProtocol";
 import type { MotionReading } from "./motion";
 import { gamepadsOf } from "./nativePad";
 import { deadzonesFor, profileFor } from "./padProfiles";
-import { IDLE_PAD, mergePads, padFromGamepads, type PadState } from "./remotePlayStream";
+import { IDLE_PAD, mergePads, PadButton, padFromGamepads, type PadState } from "./remotePlayStream";
+import { padTouchState } from "./padTouchpad";
 
 /** Keepalive: the pad is sent at least this often (the engine lets go after a second of nothing). */
 export const PAD_KEEPALIVE_MS = 250;
@@ -336,7 +337,11 @@ export class PadClient {
   current(): PadState {
     const pads = padFromGamepads(gamepadsOf(typeof navigator === "undefined" ? undefined : navigator), profileFor, deadzonesFor);
     const touch = this.o.touchPad();
-    return { ...mergePads(pads, touch), touch: touch.touch ?? null, motion: this.o.motion?.() ?? null };
+    // A controller's own touchpad (lib/padTouchpad.ts), else the strip on the screen.
+    const pt = padTouchState();
+    const merged = mergePads(pads, touch);
+    const buttons = pt.click ? merged.buttons | PadButton.TOUCHPAD : merged.buttons;
+    return { ...merged, buttons, touch: pt.touch ?? touch.touch ?? null, motion: this.o.motion?.() ?? null };
   }
 
   /** Send the pad when it changed, the keepalive is due, or always (`force`). The on-screen

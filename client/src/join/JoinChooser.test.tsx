@@ -7,19 +7,22 @@ vi.mock("../state/lang", () => ({
 
 import { JoinChooser, choiceNeeded } from "./JoinChooser";
 
-const chooser = (canWatch: boolean) => renderToStaticMarkup(<JoinChooser canWatch={canWatch} onChoose={() => {}} />);
+const chooser = (canWatch: boolean) => renderToStaticMarkup(<JoinChooser appLink="ps4upload://join?link=x" canWatch={canWatch} onChoose={() => {}} />);
 
 describe("How do you want to play?", () => {
-  it("offers this browser, then the friend's own console", () => {
+  it("offers the app, this browser and the console, in that order, then where to get the app", () => {
     const html = chooser(false);
     expect(html).toContain("How do you want to play?");
     const at = (id: string) => html.indexOf(`data-testid="${id}"`);
-    expect(at("open-in-browser")).toBeGreaterThan(0);
+    expect(at("open-in-app")).toBeGreaterThan(0);
+    expect(at("open-in-app")).toBeLessThan(at("open-in-browser"));
     expect(at("open-in-browser")).toBeLessThan(at("choose-console"));
+    expect(at("choose-console")).toBeLessThan(at("choose-download"));
+    expect(html).toContain("Open in the PS4Upload app");
+    expect(html).toContain("Don&#x27;t have it? Download");
+    expect(html).toContain('href="https://ps4upload.phantomptr.com/#download"');
     expect(html).toContain("Play in this browser");
     expect(html).toContain("Play on my PS4 / PS5");
-    // The PS4Upload app has no link of its own to open.
-    expect(html).not.toContain('data-testid="open-in-app"');
     expect(html).not.toContain('data-testid="choose-watch"');
   });
 
@@ -40,6 +43,9 @@ describe("How do you want to play?", () => {
       vi.stubGlobal("sessionStorage", storage({}));
       vi.stubGlobal("window", { localStorage: storage({ "ps4upload.openIn": "browser" }) });
       expect(choiceNeeded()).toBe(false);
+      // A remembered "app" still shows the choices (for when the app doesn't open).
+      vi.stubGlobal("window", { localStorage: storage({ "ps4upload.openIn": "app" }) });
+      expect(choiceNeeded()).toBe(true);
     });
   });
 });

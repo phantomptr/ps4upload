@@ -412,12 +412,22 @@ test("Users signs in offline after showing the file, then says to restart", asyn
 test("Play lists its setup steps, ticked from the PS4", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  await mockEngine(page);
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/rp/signed-in"
+      ? { body: { ok: true, signed_in: true, user_id: 268435457, name: "Player", has_account: true, paired: null, users: [] } }
+      : path === "/api/ps4/np/state"
+        ? { body: { ok: true, slot: 1, user_id: 268435457, activated: true, signed_in: true, online_id: "x", files: {} } }
+        : undefined,
+  );
   await openScreen(page, "/play", "Play");
-  await expect(page.getByText("Set up Remote Play")).toBeVisible();
-  await expect(page.getByText("The user is activated")).toBeVisible();
-  await page.getByLabel("I turned it on").check();
-  await expect(page.getByLabel("I turned it on")).toBeChecked();
+  await page.getByTestId("play-open-setup").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up Play" })).toBeVisible();
+  const step = (key: string) => page.locator(`[data-step="${key}"]`);
+  await expect(step("signin")).toHaveAttribute("data-state", "ok");
+  // Only the PS4 shows that Remote Play is on: ticked by hand, and the next step opens.
+  await step("service").getByRole("button", { name: "I turned it on" }).click();
+  await expect(step("service")).toHaveAttribute("data-state", "ok");
+  await expect(step("pair").getByTestId("pin-pair")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -577,6 +587,7 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
   await page.getByRole("button", { name: "Test Game" }).click();
   await expect(page.getByRole("dialog", { name: "Test Game" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Launch", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("card-play")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await openScreen(page, "/settings", "Settings");
@@ -589,7 +600,9 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
   expect(launchGames).toBe(true);
 
   await openScreen(page, "/games", "Games");
-  await page.getByRole("button", { name: "Test Game" }).click();
+  // On, the game's card has its own Play; the card itself still opens the details.
+  await expect(page.getByTestId("card-play")).toHaveAccessibleName("Play: Test Game");
+  await page.getByRole("button", { name: /^PS4 Test Game/ }).click();
   await page.getByRole("button", { name: "Launch", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("Start Test Game on the PS4?");

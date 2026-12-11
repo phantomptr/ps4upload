@@ -1,7 +1,7 @@
 //! The sound for Go live without ffmpeg: the console's Opus decoded and encoded to AAC-LC (no
 //! streaming site takes Opus over RTMP) by the device's own codecs, behind two small traits:
-//! none in PS4Upload yet (PS5Upload has AudioToolbox and MediaCodec ones). Tests use a pretend
-//! pair (`fake`). No sound is ever played.
+//! AudioToolbox on iPhone, iPad and Mac (apple.rs), MediaCodec on Android (android.rs). Tests
+//! use a pretend pair (`fake`). No sound is ever played.
 //!
 //! `AudioTrack` does the rest, the same everywhere: the console's 10 ms packets put back in
 //! order (a window of two, as the TS feed does), their times from the same smoothed clock as
@@ -65,9 +65,18 @@ pub(crate) trait AudioCodecs: Send + Sync {
 
 /// This device's codecs, when it has them.
 pub(crate) fn platform() -> Option<Arc<dyn AudioCodecs>> {
-    // No device sound converters are ported (PS5Upload's AudioToolbox and MediaCodec parts):
-    // a computer goes live with ffmpeg, and a phone cannot go live yet.
-    None
+    #[cfg(target_vendor = "apple")]
+    {
+        super::apple::codecs()
+    }
+    #[cfg(target_os = "android")]
+    {
+        super::android::codecs()
+    }
+    #[cfg(not(any(target_vendor = "apple", target_os = "android")))]
+    {
+        None
+    }
 }
 
 /// The device's codecs open (checked once): Go live without ffmpeg can run here.

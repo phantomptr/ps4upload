@@ -1,0 +1,43 @@
+//! Pairing with a number the PS4 makes, against the stand-in helper: only when asked for.
+
+use super::*;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_number_is_made_only_when_asked_for() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("rp-pair");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let pair = |more: serde_json::Value| async move {
+        let mut b = json!({ "addr": "127.0.0.1" });
+        for (k, v) in more.as_object().unwrap() {
+            b[k] = v.clone();
+        }
+        req(a, "POST", "/api/ps4/rp/pair", &body(b)).await
+    };
+
+    // As the app asks: the number is typed.
+    let (code, v) = pair(json!({})).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (501, Some("unsupported")),
+        "{v}"
+    );
+    assert!(node.rp_calls().iter().all(|c| c["experimental"] != true));
+
+    // A test that stops before any number.
+    let (code, v) = pair(json!({ "experimental": true, "stop_after": "init" })).await;
+    assert_eq!((code, &v["ok"]), (200, &json!(true)), "{v}");
+    assert_eq!(v["steps"][0]["call"], "init");
+    assert!(v.get("pin").is_none() && v.get("account_id").is_none());
+    let last = node.rp_calls().pop().unwrap();
+    assert_eq!(last, json!({ "cancel": { "done": false } }));
+
+    // A try that went wrong says how, and where.
+    let (code, v) = pair(json!({ "experimental": true })).await;
+    assert_eq!((code, v["err"].as_str()), (409, Some("hung")), "{v}");
+    assert!(v["steps"][0]["rc"].is_null());
+    let asked = node.rp_calls().pop().unwrap();
+    assert_eq!(asked, json!({ "experimental": true, "again": false }));
+}

@@ -932,15 +932,27 @@ pub async fn app_stop(State(st): State<AppState>, Json(b): Json<AddrBody>) -> Re
     .await
 }
 
-/// `GET /api/ps4/apps/running?addr=` → `{ok:true, running, app_id}`.
+/// `GET /api/ps4/apps/running?addr=` → `{ok:true, running, app_id, title_id}` (`title_id` null
+/// when nothing runs, or the PS4 does not say).
 pub async fn app_running(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
-    text_call(
+    let addr = q.addr.clone();
+    let mut v = match text_call_value(
         &st,
         q.addr,
         gen::METHOD_APP_LIFECYCLE,
         json!({ "op": "running" }),
     )
     .await
+    {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    v["title_id"] = Value::Null;
+    if let (true, Some(c), Some(a)) = (v["running"] == true, &st.client, &addr) {
+        let titles = crate::console_tools::running_titles(c, a).await;
+        v["title_id"] = json!(titles.ok().and_then(|t| t.into_iter().next()));
+    }
+    Json(v).into_response()
 }
 
 /// `GET /api/ps4/rp/readiness?addr=` → `{ok, foreground, slot, account_id, slots:[{slot, user_id}]}`:

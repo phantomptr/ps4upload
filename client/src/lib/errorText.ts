@@ -6,7 +6,6 @@
  */
 import { EngineError } from "../api/engine";
 import { PACKAGE_REASON_KEYS } from "./packageBuild";
-import { GOLIVE_CODE_KEYS } from "./goLive";
 
 export type Params = Record<string, string | number>;
 
@@ -120,6 +119,9 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
  *  stream already running and "refused" is the PS4 turning the pairing down. */
 const RP_REASON_KEYS: Readonly<Record<string, string>> = {
   busy: "rp_err_busy",
+  // Several paired users of one PS4 (the engine's rp_users.rs).
+  busy_user: "rp_err_busy",
+  no_such_user: "rp_err_not_registered",
   refused: "rp_err_refused",
   no_session: "rp_err_no_session",
   no_passcode_asked: "rp_err_no_passcode_asked",
@@ -367,23 +369,6 @@ export function remotePlayErrorText(tr: Tr, err: unknown): string {
   return plainText(tr, explainRemotePlayError(err));
 }
 
-/** A Go live code (a refusal's `reason`, or a run's or a site's `error.code`) in words, with the
- *  engine's own sentence as details; `site` names the site for the codes that say which. */
-export function goLiveCodeText(tr: Tr, code: string, engineWords: string, site: string): string {
-  const key = GOLIVE_CODE_KEYS[code];
-  if (!key) return engineWords || tr("err_request_failed");
-  return plainText(tr, { key, params: { site }, details: engineWords });
-}
-
-/** A failed Go live call in words: the engine's `reason` when it is one of Go live's, else as any
- *  other failure. */
-export function goLiveErrorText(tr: Tr, err: unknown, site: string): string {
-  if (err instanceof EngineError && err.kind === "http" && err.reason && GOLIVE_CODE_KEYS[err.reason]) {
-    return goLiveCodeText(tr, err.reason, err.message, site);
-  }
-  return errorText(tr, err);
-}
-
 /** A helper send that failed, in words. The engine's "not now" answers get their own sentence
  *  and no details line: its text offers a "send with force" the app has no button for. */
 export function helperSendError(tr: Tr, err: unknown): string {
@@ -408,7 +393,6 @@ export const ALL_ERROR_KEYS: readonly string[] = [
     ...Object.values(INSTALL_KEYS),
     ...Object.values(RP_REASON_KEYS),
     ...Object.values(RP_END_KEYS),
-    ...Object.values(GOLIVE_CODE_KEYS),
     "rp_ended_error",
     "err_engine_unreachable",
     "err_timeout",

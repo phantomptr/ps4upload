@@ -113,11 +113,11 @@ test("Play Room settings: where invites work and the router's port are saved in 
   await openScreen(page, "/settings", "Settings");
   const card = page.getByTestId("play-room-settings");
   await card.getByRole("radio", { name: "Only on my Wi-Fi" }).click();
-  await expect(card.getByTestId("connection-check")).toHaveCount(0);
-  await card.getByTestId("play-room-port").fill("80");
-  await expect(card.getByRole("alert")).toHaveText("Use a number from 1024 to 65535.");
-  await card.getByTestId("play-room-port").fill("50200");
-  await card.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByTestId("pt-check")).toHaveCount(0);
+  await card.getByTestId("pt-set-port-input").fill("80");
+  await expect(card.getByText("Use a number from 1024 to 65535.")).toBeVisible();
+  await card.getByTestId("pt-set-port-input").fill("50200");
+  await card.getByTestId("pt-set-port-save").click();
   await expect(card.getByText("Saved. It takes effect the next time PS4Upload starts.")).toBeVisible();
   expect(saved).toEqual([
     { addr: "192.0.2.10", invites: "wifi", internet_invites: false },

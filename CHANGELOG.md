@@ -6,6 +6,49 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+Play was tried on a PS4 Pro: 720p and 1080p at 60 fps, the keyboard, the stats and the settings.
+Everything else here is not tested on a PS4 yet. Send the helper again after updating.
+
+**Play**
+- **A new player.** A bar over the picture has stats, screenshot, record, sound, picture size, phones,
+  your room, go live, the PS button, the game menu and full screen. Reconnects by itself, and says what
+  ended a stream.
+- **Docker and VPN.** Play starts from Docker, and through a VPN or Tailscale relay. It said "the PS4
+  does not answer on the network" there.
+- **Plain http pages** show the picture too. When the engine has HTTPS on, one link opens the secure
+  page.
+- **More settings**, in four tabs: bitrate, video decoding, low delay, sharpening and upscaling, crop
+  to 21:9, sound buffer, dead zones for each stick and more. Your settings are kept.
+- **Set up Play** goes one step at a time and ticks what it can read from the PS4.
+- **Play as another user.** Pair several users of one PS4 and pick who to play as.
+- **Game menu.** Turbo buttons, macros, mouse aim, cheats, save backup, temperatures and Fan boost.
+- **Drop a package on the picture** to install it, now or when you stop playing.
+- **Play a game from its page**, the Games list, the search box or Home, with Settings › Experimental ›
+  Launch and close games on.
+- **In the apps.** Picture in picture that stays on top, full screen made for phones, screenshots and
+  clips saved to Photos or Downloads, a capture device's picture, and your controller's touchpad,
+  rumble and light bar. Linux gets switches for video problems.
+
+**Play with friends**
+- **Play Room.** Opening a room goes step by step. Your room shows who is asking, the players and how
+  good their connection is, and who is watching.
+- **Join a friend** inside PS4Upload: from Rooms, a code, a link or a QR code. Rooms on your own network
+  show up by themselves.
+- **Phones as controllers** work from the app too.
+- **Go live** has a new panel, and works from the phone and iPad apps.
+
+**Cheats**
+- **Switch a running game's cheats on and off**, in Play's game menu or on the Cheats screen. If a cheat
+  doesn't match your game's version, nothing is changed.
+
+**Settings**
+- **Saved as you change them**, also in a file on your computer, so they come back after a reinstall.
+  More of them are the same in every browser and on every device that uses the same PS4.
+- **Backups.** A copy of your settings is kept each day: Settings › Backup. Passwords and pairings are
+  never in it.
+- **Reset all settings & data** starts over on this device. Your backups stay, and nothing on your
+  PS4 changes.
+
 ## 0.0.12
 
 - **Share.** A save a friend sent goes into the user you picked, also after a look at another screen.

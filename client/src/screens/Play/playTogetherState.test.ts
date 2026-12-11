@@ -115,13 +115,13 @@ describe("Play Together host state", () => {
   });
 
   it("lays out P2–P4 with the friend in each", () => {
-    const slots = playerSlots(readJoinState(engine));
+    const slots = playerSlots(readJoinState({ ...engine, max_guests: 3 }));
     expect(slots.map((s) => [s.player, s.guest?.name ?? null])).toEqual([
       [2, "Ann"],
       [3, "Ben"],
       [4, "Cy"],
     ]);
-    expect(playerSlots(readJoinState({ settings: { max_players: 1 } })).map((s) => s.player)).toEqual([2]);
+    expect(playerSlots(readJoinState({ max_guests: 3, settings: { max_players: 1 } })).map((s) => s.player)).toEqual([2]);
   });
 
   it("puts the friend on the stream's controller first, within the friends allowed", () => {
@@ -129,16 +129,22 @@ describe("Play Together host state", () => {
       { id: 1, name: "Ann", player: 1, status: "playing" },
       { id: 2, name: "Ben", player: 2, status: "playing" },
     ];
-    const slots = playerSlots(readJoinState({ settings: { max_players: 3 }, guests }));
+    const slots = playerSlots(readJoinState({ max_guests: 3, settings: { max_players: 3 }, guests }));
     expect(slots.map((s) => [s.player, s.guest?.name ?? null])).toEqual([
       [1, "Ann"],
       [2, "Ben"],
       [3, null],
     ]);
     const left = [{ id: 1, name: "Ann", player: 1, status: "left" }];
-    const after = readJoinState({ settings: { max_players: 1 }, guests: left });
+    const after = readJoinState({ max_guests: 3, settings: { max_players: 1 }, guests: left });
     expect(streamSeatFriend(after)).toBeNull();
     expect(playerSlots(after).map((s) => s.player)).toEqual([2]);
+  });
+
+  it("one place on a PS4 with one controller: the host's, or the friend's it was passed to", () => {
+    const slots = (guests: unknown[]) => playerSlots(readJoinState({ max_guests: 1, settings: { max_players: 3 }, guests })).map((s) => [s.player, s.guest?.name ?? null]);
+    expect(slots([])).toEqual([[1, null]]);
+    expect(slots([{ id: 1, name: "Ann", player: 1, state: "playing" }])).toEqual([[1, "Ann"]]);
   });
 
   it("moves an invite to another address of this computer", () => {
@@ -150,7 +156,7 @@ describe("Play Together host state", () => {
     const tr = ((_k: string, a?: unknown, b?: string) => (typeof a === "string" ? a : (b ?? _k))) as never;
     const s = readJoinState(engine);
     expect(s.guests.map((g) => guestStatusText(tr, g))).toEqual(["Playing", "Reconnecting 0:42", "Left"]);
-    expect(guestStatusText(tr, { ...s.guests[0], status: "picking_user" })).toBe("Waiting");
+    expect(guestStatusText(tr, { ...s.guests[0], status: "picking_user", pick: "queued" })).toBe("Waiting");
     expect(guestStatusText(tr, { ...s.guests[0], status: "asking" })).toBe("Asking");
   });
 

@@ -163,3 +163,56 @@ test("a PS4 with only nexHEN is not told that GoldHEN's folder is missing", asyn
   await expect(page.getByText("GoldHEN's folder was not found on this PS4.")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("a game's cheats are switched while it runs, and one that doesn't match says so", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let running = false;
+  let on = false;
+  let asked: Record<string, unknown> | null = null;
+  const mod = (id: string, name: string, more = {}) => ({ id, name, desc: "", type: "checkbox", on: false, other_version: false, ...more });
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/cheats") return CHEATS;
+    if (path === "/api/ps4/cheats/status")
+      return {
+        body: { supported: true, enabled: on, game_running: running, game_title_id: running ? "CUSA07211" : "", game_pid: running ? 80 : 0, held: false },
+      };
+    if (path === "/api/ps4/cheats/get")
+      return {
+        body: {
+          title_id: "CUSA07211",
+          mods: [
+            mod("CUSA07211_01.03.json#0", "Full health", on ? { on, applied: "applied" } : {}),
+            mod("CUSA07211_01.03.json#1", "More money"),
+            mod("CUSA07211_01.00.json#0", "Old one", { other_version: true }),
+          ],
+        },
+      };
+    if (path === "/api/ps4/cheats/toggle") {
+      asked = bodyOf(req);
+      if (asked?.id === "CUSA07211_01.03.json#1") return { status: 409, body: { error: "no", reason: "mismatch" } };
+      on = asked?.on === true;
+      return { body: { ok: true, changed: 1 } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/cheats", "Cheats");
+  await page.getByTestId("cheats-switches").locator("summary").click();
+  await expect(page.getByTestId("cheats-start-game")).toBeVisible();
+  await expect(page.getByTestId("cheat-0")).toBeDisabled();
+
+  // The game starts: the screen sees it by itself.
+  running = true;
+  await expect(page.getByTestId("cheat-0")).toBeEnabled({ timeout: 10_000 });
+  await expect(page.getByTestId("cheat-2")).toBeDisabled();
+  await page.getByTestId("cheat-0").click();
+  await expect(page.getByText("Applied ✓")).toBeVisible();
+  await expect(page.getByTestId("cheat-0")).toBeChecked();
+  await expect(page.getByText("Cheat engine is on")).toBeVisible();
+  expect(asked).toMatchObject({ title_id: "CUSA07211", id: "CUSA07211_01.03.json#0", on: true });
+
+  await page.getByTestId("cheat-1").click();
+  await expect(page.getByText("This cheat doesn't match your game, so nothing was changed.")).toBeVisible();
+  await expect(page.getByTestId("cheat-1")).not.toBeChecked();
+  expect(errors.filter((e) => !e.includes("409"))).toEqual([]);
+});

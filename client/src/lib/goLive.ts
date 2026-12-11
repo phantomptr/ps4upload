@@ -1,11 +1,11 @@
-// Go live: the Remote Play picture straight to YouTube, Twitch, Kick, Facebook or a custom
-// RTMP(S)/SRT server, run by the engine (engine rp_golive.rs, API.md "Go live and the live feed"),
-// and the live feed for OBS (rp_live.rs). The types and the pure logic the screen uses; the calls
-// are api/goLive.ts and the screen screens/GoLive.tsx. Not tried on a PS4 yet.
+// Go live (#635): the Remote Play stream straight to YouTube, Twitch, Kick, Facebook or a
+// custom RTMP(S)/SRT server, run by the engine (engine rp_golive.rs), and the local feed for
+// OBS (rp_live.rs). This file is the API and the pure logic the panel uses; the panel is
+// screens/Play/GoLivePanel.tsx.
+
+import { getEngineUrl } from "../state/engine";
 
 export type PresetId = "youtube" | "twitch" | "kick" | "facebook" | "custom";
-
-export const PRESET_IDS: readonly PresetId[] = ["youtube", "twitch", "kick", "facebook", "custom"];
 
 /** A limit check of the session against a site (engine golive_dest.rs `Check`). */
 export interface LiveCheck {
@@ -39,7 +39,7 @@ export interface LiveDestination {
   enabled: boolean;
   /** "…abcd": the key's last four characters (the key itself never leaves the engine). */
   key_hint: string;
-  /** The saved key can't be read any more: the site must be added again. */
+  /** The saved key can't be read any more (the key file changed): the site must be added again. */
   key_lost?: boolean;
   name: string;
   checks?: LiveCheck[];
@@ -47,7 +47,7 @@ export interface LiveDestination {
 
 export interface LiveSession {
   host: string;
-  codec: string;
+  codec: "h264" | "h265" | "h265_hdr";
   width: number;
   height: number;
   fps: number;
@@ -81,19 +81,25 @@ export interface LiveRun {
   retry_in_s: number | null;
   kbps: number;
   fps: number;
+  speed: number | null;
+  frames: number;
+  dropped_frames: number;
   upload_skips: number;
   slow_upload: boolean;
   audio_kbps: number;
   destinations: LiveDestStatus[];
+  session: LiveSession | null;
 }
 
 export interface FfmpegStatus {
   installed: boolean;
   version: string;
   supported: boolean;
-  /** A download exists for this OS and CPU, but it can't run here (a Docker image). */
+  /** There is a download for this system's OS and CPU, but it can't run here (a Docker image):
+   *  the engine needs its own ffmpeg (`PS4UPLOAD_FFMPEG`). */
   needs_own?: boolean;
   download_bytes: number | null;
+  source: string | null;
   install: {
     running: boolean;
     step: "downloading" | "verifying" | "unpacking" | null;
@@ -104,16 +110,74 @@ export interface FfmpegStatus {
   };
 }
 
+/** What the engine streams with: ffmpeg (a computer), the engine itself with the device's own
+ *  sound converter (the phone apps, #763), or neither (a phone without that converter). Absent
+ *  from older engines: ffmpeg. */
+export type LivePipeline = "ffmpeg" | "native" | "none";
+
 export interface StreamStatus {
   ffmpeg: FfmpegStatus;
-  /** "none": a phone, which can't go live yet. */
-  pipeline?: "ffmpeg" | "native" | "none";
+  pipeline?: LivePipeline;
   session: LiveSession | null;
   presets: LivePreset[];
   destinations: LiveDestination[];
   store_error: string | null;
   live: LiveRun | null;
 }
+
+/** An engine refusal: its stable code and its sentence. */
+export class LiveApiError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public body: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(`${getEngineUrl()}${path}`, {
+    ...init,
+    headers: init?.body ? { "content-type": "application/json" } : undefined,
+  });
+  const text = await r.text();
+  let body: Record<string, unknown>;
+  try {
+    body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    body = {};
+  }
+  if (!r.ok) {
+    // Go live's refusals: `{"error": <sentence>, "reason": <code>}`.
+    throw new LiveApiError(
+      typeof body.reason === "string" ? body.reason : typeof body.code === "string" ? body.code : `http_${r.status}`,
+      typeof body.error === "string" ? body.error : `HTTP ${r.status}`,
+      body,
+    );
+  }
+  return body as T;
+}
+
+export const goLiveApi = {
+  status: () => call<StreamStatus>("/api/stream/status"),
+  start: (ids: string[], audioKbps = 160) =>
+    call<{ ok: boolean; live: LiveRun }>("/api/stream/start", {
+      method: "POST",
+      body: JSON.stringify({ destinations: ids.map((key_id) => ({ key_id })), audio_kbps: audioKbps }),
+    }),
+  stop: () => call<{ ok: boolean }>("/api/stream/stop", { method: "POST" }),
+  add: (d: DestinationDraft) =>
+    call<LiveDestination>("/api/stream/destinations", { method: "POST", body: JSON.stringify(draftBody(d)) }),
+  update: (id: string, patch: Partial<DestinationDraft> & { enabled?: boolean }) =>
+    call<LiveDestination>(`/api/stream/destinations/${encodeURIComponent(id)}`, {
+      method: "POST",
+      body: JSON.stringify(patch),
+    }),
+  remove: (id: string) =>
+    call<{ ok: boolean }>(`/api/stream/destinations/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  installFfmpeg: () => call<{ ok: boolean; ffmpeg: FfmpegStatus }>("/api/stream/tools/ffmpeg/install", { method: "POST" }),
+};
 
 /** What the Add form holds. */
 export interface DestinationDraft {
@@ -129,8 +193,7 @@ export function emptyDraft(preset: PresetId): DestinationDraft {
   return { preset, key: "", server: "", label: "", bandwidth_test: preset === "twitch" };
 }
 
-/** The body the engine takes for an add (`POST /api/stream/destinations`). */
-export function draftBody(d: DestinationDraft): Record<string, unknown> {
+function draftBody(d: DestinationDraft): Record<string, unknown> {
   const b: Record<string, unknown> = { preset: d.preset, key: d.key.trim() };
   if (d.label.trim()) b.label = d.label.trim();
   if (d.preset === "custom") b.url = d.server.trim();
@@ -139,7 +202,7 @@ export function draftBody(d: DestinationDraft): Record<string, unknown> {
   return b;
 }
 
-/** Why the Add form can't be saved yet (the engine's own rules), or null. */
+/** Why the Add form can't be saved yet (same rules as the engine's), or null. */
 export type DraftProblem = "key_missing" | "key_invalid" | "server_missing" | "url_invalid";
 
 const BAD_CHARS = /[\s|[\]\\'"]/;
@@ -181,9 +244,36 @@ export function formatRate(kbps: number, fps: number): string {
   return `${formatKbps(kbps)} · ${Math.round(fps)} fps`;
 }
 
+/** "1080p 60 fps". */
+export function formatMode(height: number, fps: number): string {
+  return `${height}p ${fps} fps`;
+}
+
 /** A run that still goes (or tries to). */
 export function isLive(run: LiveRun | null | undefined): boolean {
   return !!run && run.phase !== "ended" && run.phase !== "failed";
+}
+
+/** What Play would have to restart with so every chosen site takes the stream: H.264 when
+ *  one refuses HEVC/HDR, and the lowest bitrate limit among them when the session is above it.
+ *  Null when nothing needs changing. */
+export function playFix(
+  session: LiveSession | null,
+  chosen: Array<{ checks?: LiveCheck[] }>,
+): { codec: "h264" | null; bitrateKbps: number | null } | null {
+  if (!session) return null;
+  let codec: "h264" | null = null;
+  let bitrate: number | null = null;
+  for (const d of chosen) {
+    for (const c of d.checks ?? []) {
+      if (c.code === "codec" || c.code === "hdr") codec = "h264";
+      if (c.code === "bitrate" && typeof c.limit === "number") {
+        bitrate = bitrate === null ? c.limit : Math.min(bitrate, c.limit);
+      }
+    }
+  }
+  if (!codec && bitrate === null) return null;
+  return { codec, bitrateKbps: bitrate };
 }
 
 /** Roughly how much upload Go live needs: the video's bitrate, the sound, plus a margin. */
@@ -192,53 +282,17 @@ export function uploadNeededKbps(session: LiveSession | null, destinations: numb
   return Math.round((session.bitrate_kbps + audioKbps) * 1.2 * Math.max(1, destinations));
 }
 
-/** Where OBS (Media Source, input format mpegts) on the engine's computer reads the stream. */
+/** Where OBS on this computer reads the stream: the engine's live feed. */
 export function liveFeedUrl(engineUrl: string): string {
   return `${engineUrl.replace(/\/+$/, "")}/api/ps4/rp/live.ts`;
 }
 
-/** The site's name: the four sites by their own names, a custom server in the user's language. */
-export function presetLabel(id: PresetId, custom: string): string {
-  return id === "custom" ? custom : ({ youtube: "YouTube", twitch: "Twitch", kick: "Kick", facebook: "Facebook" } as const)[id];
-}
-
-/** The i18n key for an engine code (a refusal's `reason`, or a run's or a site's `error.code`),
- *  or null when the engine's own sentence is all there is. Keys with `{site}` take the site's name. */
-export const GOLIVE_CODE_KEYS: Readonly<Record<string, string>> = {
-  unreachable: "golive_err_unreachable",
-  tls: "golive_err_tls",
-  rejected: "golive_err_rejected",
-  codec_not_allowed: "golive_err_codec",
-  dropped: "golive_err_dropped",
-  stopped: "golive_err_stopped",
-  all_failed: "golive_err_all_failed",
-  ffmpeg_failed: "golive_err_ffmpeg_failed",
-  audio_unavailable: "golive_err_audio_unavailable",
-  srt_unsupported: "golive_err_srt_unsupported",
-  destination_missing: "golive_err_destination_missing",
-  not_found: "golive_err_destination_missing",
-  preset_unknown: "golive_err_preset_unknown",
-  key_lost: "golive_err_key_lost",
-  key_missing: "golive_err_key_missing",
-  key_invalid: "golive_err_key_invalid",
-  server_missing: "golive_err_server_missing",
-  url_invalid: "golive_err_url",
-  store: "golive_err_store",
-  disk: "golive_err_disk",
-  unsupported: "golive_ffmpeg_unsupported",
-  unpack: "golive_err_unpack",
-  checksum: "golive_err_checksum",
-  download: "golive_err_download",
-  play_ended: "golive_err_play_ended",
-  no_session: "golive_err_no_session",
-  ffmpeg_missing: "golive_err_ffmpeg_missing",
-  no_destinations: "golive_err_no_destinations",
-  already_live: "golive_err_already_live",
-};
-
-/** The download's progress, 0-100. */
-export function installPercent(f: FfmpegStatus): number {
-  const { done_bytes, total_bytes } = f.install;
-  if (!total_bytes) return 0;
-  return Math.max(0, Math.min(100, Math.round((done_bytes / total_bytes) * 100)));
+/** `GET /api/ps4/rp/live/status` (engine rp_live.rs). */
+export interface LiveFeedStatus {
+  running: boolean;
+  consumers: number;
+  codec?: string;
+  width?: number | null;
+  height?: number | null;
+  fps?: number | null;
 }

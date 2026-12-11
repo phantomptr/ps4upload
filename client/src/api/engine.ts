@@ -1413,6 +1413,8 @@ export async function stopApp(
 export interface RunningApp {
   running: boolean;
   appId: number;
+  /** The game's title ID (CUSA12345), where the helper tells it. */
+  titleId?: string;
 }
 
 export async function getRunningApp(
@@ -1422,7 +1424,8 @@ export async function getRunningApp(
   const json = obj(
     await request(`/api/ps4/apps/running?addr=${q(addr)}`, opts),
   );
-  return { running: json.running === true, appId: num(json.app_id) };
+  const titleId = typeof json.title_id === "string" && json.title_id ? json.title_id : undefined;
+  return { running: json.running === true, appId: num(json.app_id), ...(titleId ? { titleId } : {}) };
 }
 
 /** Rest mode, a reboot or power off. A reboot or power off ends the jailbreak. */

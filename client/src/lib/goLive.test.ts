@@ -1,32 +1,30 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EngineError } from "../api/engine";
-import { goLiveAdd, goLiveStart } from "../api/goLive";
-import en from "../i18n/locales/en";
-import { goLiveCodeText, goLiveErrorText } from "./errorText";
 import {
-  GOLIVE_CODE_KEYS,
-  draftBody,
   draftProblem,
   emptyDraft,
   formatElapsed,
   formatKbps,
-  formatRate,
-  installPercent,
+  goLiveApi,
   isLive,
+  LiveApiError,
   liveFeedUrl,
-  presetLabel,
+  playFix,
   uploadNeededKbps,
-  type FfmpegStatus,
+  type LiveCheck,
   type LiveRun,
   type LiveSession,
 } from "./goLive";
 
-const session: LiveSession = { host: "10.0.0.9", codec: "h264", width: 1920, height: 1080, fps: 60, bitrate_kbps: 15000 };
+const session: LiveSession = { host: "10.0.0.9", codec: "h265", width: 1920, height: 1080, fps: 60, bitrate_kbps: 15000 };
 
-/** A translator that shows the key and its params, so a test reads what was chosen. */
-const tr = (key: string, vars?: Record<string, string | number>) =>
-  vars ? `${key}(${Object.entries(vars).map(([k, v]) => `${k}=${v}`).join(",")})` : key;
+const check = (code: LiveCheck["code"], limit: number | string = 0, blocking = false): LiveCheck => ({
+  code,
+  blocking,
+  have: 0,
+  limit,
+  message: "",
+});
 
 describe("Go live's Add form", () => {
   it("needs a key for the sites, and a server for Kick", () => {
@@ -52,21 +50,9 @@ describe("Go live's Add form", () => {
     expect(draftProblem({ ...emptyDraft("custom"), server: "rtmp://h/live", key: "a b" })).toBe("key_invalid");
   });
 
-  it("starts Twitch in test mode, and sends each site only what it takes", () => {
+  it("starts Twitch in test mode", () => {
     expect(emptyDraft("twitch").bandwidth_test).toBe(true);
     expect(emptyDraft("youtube").bandwidth_test).toBe(false);
-    expect(draftBody({ preset: "kick", key: " sk_1 ", server: "rtmps://k/app", label: "", bandwidth_test: false })).toEqual({
-      preset: "kick",
-      key: "sk_1",
-      server: "rtmps://k/app",
-    });
-    expect(draftBody({ preset: "custom", key: "", server: "srt://h:9000", label: "Mine", bandwidth_test: true })).toEqual({
-      preset: "custom",
-      key: "",
-      url: "srt://h:9000",
-      label: "Mine",
-    });
-    expect(draftBody({ ...emptyDraft("twitch"), key: "live_x" })).toEqual({ preset: "twitch", key: "live_x", bandwidth_test: true });
   });
 });
 
@@ -78,7 +64,6 @@ describe("Go live's numbers", () => {
     expect(formatKbps(6123)).toBe("6.1 Mbps");
     expect(formatKbps(850.4)).toBe("850 kbps");
     expect(formatKbps(NaN)).toBe("0 kbps");
-    expect(formatRate(6123, 59.6)).toBe("6.1 Mbps · 60 fps");
   });
 
   it("estimates the upload needed per site", () => {
@@ -90,75 +75,79 @@ describe("Go live's numbers", () => {
   it("is live until ended or failed", () => {
     const run = (phase: LiveRun["phase"]) => ({ phase }) as LiveRun;
     expect(isLive(null)).toBe(false);
-    expect(["starting", "live", "reconnecting", "waiting_for_play", "stopping"].every((p) => isLive(run(p as LiveRun["phase"])))).toBe(true);
+    expect(["starting", "live", "reconnecting", "waiting_for_play"].every((p) => isLive(run(p as LiveRun["phase"])))).toBe(true);
     expect(isLive(run("ended")) || isLive(run("failed"))).toBe(false);
   });
 
-  it("shows the download's progress", () => {
-    const f = (done: number, total: number) => ({ install: { done_bytes: done, total_bytes: total } }) as FfmpegStatus;
-    expect(installPercent(f(0, 0))).toBe(0);
-    expect(installPercent(f(50, 200))).toBe(25);
-    expect(installPercent(f(300, 200))).toBe(100);
+  it("works out the Play restart the chosen sites need", () => {
+    expect(playFix(null, [{ checks: [check("codec", 0, true)] }])).toBeNull();
+    expect(playFix(session, [{ checks: [] }, {}])).toBeNull();
+    // Twitch (H.264, 6 Mbps) and Kick (8 Mbps): H.264 at the lower of the two.
+    expect(
+      playFix(session, [
+        { checks: [check("codec", 0, true), check("bitrate", 6000)] },
+        { checks: [check("codec", 0, true), check("bitrate", 8000)] },
+      ]),
+    ).toEqual({ codec: "h264", bitrateKbps: 6000 });
+    expect(playFix(session, [{ checks: [check("hdr", 0, true)] }])).toEqual({ codec: "h264", bitrateKbps: null });
+    expect(playFix(session, [{ checks: [check("bitrate", 9000)] }])).toEqual({ codec: null, bitrateKbps: 9000 });
   });
 
-  it("gives OBS the engine's live.ts, and names the sites", () => {
-    expect(liveFeedUrl("http://127.0.0.1:19310/")).toBe("http://127.0.0.1:19310/api/ps4/rp/live.ts");
-    expect(presetLabel("twitch", "Custom")).toBe("Twitch");
-    expect(presetLabel("custom", "Eigener Server")).toBe("Eigener Server");
-  });
-});
-
-describe("Go live's words", () => {
-  it("has an English sentence for every code it words", () => {
-    const keys = new Set(Object.values(GOLIVE_CODE_KEYS));
-    expect([...keys].filter((k) => !(k in en))).toEqual([]);
-  });
-
-  it("words the engine's codes, naming the site, and keeps the engine's sentence as details", () => {
-    expect(goLiveCodeText(tr, "rejected", "Twitch said no", "Twitch")).toBe(
-      "golive_err_rejected(site=Twitch)\nerr_details(details=Twitch said no)",
-    );
-    expect(goLiveCodeText(tr, "no_session", "", "x")).toBe("golive_err_no_session(site=x)");
-    // A code nobody words: the engine's own sentence.
-    expect(goLiveCodeText(tr, "something_new", "The engine says so.", "x")).toBe("The engine says so.");
-    expect(goLiveCodeText(tr, "something_new", "", "x")).toBe("err_request_failed");
-  });
-
-  it("words a refused call by its reason, and any other failure as usual", () => {
-    const refused = new EngineError("http", "Streaming needs ffmpeg: download it first.", 412, "ffmpeg_missing");
-    expect(goLiveErrorText(tr, refused, "x")).toContain("golive_err_ffmpeg_missing");
-    const down = new EngineError("unreachable", "fetch failed");
-    expect(goLiveErrorText(tr, down, "x")).not.toContain("golive_");
+  it("gives OBS the engine's live.ts", () => {
+    expect(liveFeedUrl("http://127.0.0.1:19113/")).toBe("http://127.0.0.1:19113/api/ps4/rp/live.ts");
   });
 });
 
-describe("Go live's calls", () => {
-  it("starts with saved destinations by id, never keys", async () => {
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ ok: true, live: {} }), { status: 200 }));
-    await goLiveStart(["twitch-abc123", "youtube-def456"], 160, { fetchImpl, baseUrl: "http://e" });
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://e/api/stream/start");
+describe("Go live's API calls", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends saved destinations by id, never keys", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, live: {} }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await goLiveApi.start(["twitch-abc123", "youtube-def456"], 160);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/api\/stream\/start$/);
     expect(JSON.parse(init.body as string)).toEqual({
       destinations: [{ key_id: "twitch-abc123" }, { key_id: "youtube-def456" }],
       audio_kbps: 160,
     });
   });
 
-  it("adds a destination with only the fields its site takes", async () => {
-    const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));
-    await goLiveAdd({ preset: "kick", key: " sk_1 ", server: "rtmps://k/app", label: "", bandwidth_test: false }, { fetchImpl, baseUrl: "http://e" });
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://e/api/stream/destinations");
-    expect(JSON.parse(init.body as string)).toEqual({ preset: "kick", key: "sk_1", server: "rtmps://k/app" });
+  it("adds a Kick destination with its server, a custom one with its URL", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await goLiveApi.add({ preset: "kick", key: " sk_1 ", server: "rtmps://k/app", label: "", bandwidth_test: false });
+    await goLiveApi.add({ preset: "custom", key: "", server: "srt://h:9000", label: "Mine", bandwidth_test: true });
+    const bodies = (fetchMock.mock.calls as unknown as Array<[string, RequestInit]>).map((c) => JSON.parse(c[1].body as string));
+    expect(bodies[0]).toEqual({ preset: "kick", key: "sk_1", server: "rtmps://k/app" });
+    expect(bodies[1]).toEqual({ preset: "custom", key: "", url: "srt://h:9000", label: "Mine" });
   });
 
-  it("turns a refusal into the engine's reason", async () => {
-    const fetchImpl = vi.fn(
-      async () => new Response(JSON.stringify({ error: "Already live: stop first.", reason: "already_live" }), { status: 409 }),
+  it("turns a refusal into its code and sentence", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "Download it", reason: "ffmpeg_missing" }), { status: 412 })),
     );
-    const e = await goLiveStart(["x"], 160, { fetchImpl, baseUrl: "http://e" }).catch((x: unknown) => x);
-    expect(e).toBeInstanceOf(EngineError);
-    expect((e as EngineError).reason).toBe("already_live");
-    expect((e as EngineError).message).toBe("Already live: stop first.");
+    const e = await goLiveApi.start(["x"]).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(LiveApiError);
+    expect((e as LiveApiError).code).toBe("ffmpeg_missing");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("not json", { status: 404 })));
+    const e2 = await goLiveApi.status().catch((x: unknown) => x);
+    expect((e2 as LiveApiError).code).toBe("http_404");
+    // Go live's guard: a device the engine does not let in
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Not from here", reason: "host_not_local" }), { status: 403 })));
+    const e3 = await goLiveApi.status().catch((x: unknown) => x);
+    expect((e3 as LiveApiError).code).toBe("host_not_local");
+    // the address guard in front of every route: a sentence in error, the code beside it
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "This engine does not answer to the name x.", code: "host_not_allowed" }), { status: 403 })),
+    );
+    const e4 = await goLiveApi.status().catch((x: unknown) => x);
+    expect((e4 as LiveApiError).code).toBe("host_not_allowed");
+    // the allowlist guard answers in plain text
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("loopback only: this engine refused 10.0.0.5.", { status: 403 })));
+    const e5 = await goLiveApi.status().catch((x: unknown) => x);
+    expect((e5 as LiveApiError).code).toBe("http_403");
   });
 });

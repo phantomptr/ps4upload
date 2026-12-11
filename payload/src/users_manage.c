@@ -460,6 +460,15 @@ static int c_destroy(int32_t uid) {
     return rc;
 }
 
+int um_login_ids(int32_t ids[4]) {
+    int rc = -1;
+    acc_reg_lock(); /* resolve() runs under it everywhere */
+    resolve();
+    acc_reg_unlock();
+    if (U.login) rc = c_login(ids);
+    return rc;
+}
+
 static const um_env_t *console_env(void) {
     static um_env_t env;
     resolve();

@@ -1,0 +1,609 @@
+import { Button, Select, Toggle } from "../../components";
+import { DEFAULT_PICTURE, type Enhance, type PictureTools } from "../../lib/rpPicture";
+import { useTr } from "../../state/lang";
+import { isMobile, isWindows } from "../../lib/platform";
+import { backgroundPadsAvailable } from "../../lib/nativePad";
+import { androidPipAvailable } from "../../lib/androidPip";
+import { appSavesToPhotos } from "../../lib/rpCapture";
+import { gameModeKind } from "../../lib/gameMode";
+import { mseAvailable } from "../../lib/remotePlayStream";
+import { AUTO_MAX_KBPS, RP_BITRATES, useRemotePlayStore, type RpPrefs, padsCannotVibrate } from "../../state/remotePlay";
+import { RpMotionSetup } from "../../components/RpMotionSetup";
+import { MicSetting } from "./MicControl";
+import { CaptureSetting } from "./CaptureSetting";
+import { PadTouchpadNote } from "./PadTouchpadNote";
+import { ControllerSetup } from "./ControllerSetup";
+import { ButtonRemap } from "./ButtonRemap";
+import { KeyRemap, type KeyRemapButton } from "./KeyRemap";
+import { RpNetworkSettings } from "./NetworkExtras";
+import { RES_OPTIONS } from "./resOptions";
+import { DEFAULT_SHORTCUTS, shortcutLabel } from "../../lib/kbmShortcuts";
+
+/** Remote Play's settings, one tab at a time (in the settings drawer, SettingsDrawer.tsx). */
+export type SettingsTab = "picture" | "sound" | "controls" | "session";
+
+/** The keyboard list's buttons in the app's look. */
+const appButton: KeyRemapButton = ({ label, onClick, primary, testId }) => (
+  <Button size="sm" variant={primary ? "secondary" : "ghost"} onClick={onClick} data-testid={testId}>
+    {label}
+  </Button>
+);
+
+/** Sharpening and upscaling (Settings › Picture, and TV mode's Play settings). */
+export function EnhanceSetting() {
+  const tr = useTr();
+  const pic = useRemotePlayStore((s) => s.prefs.picture);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  return (
+    <div className="space-y-1">
+      <Select
+        label={tr("rp_picture_enhance", undefined, "Sharpening and upscaling")}
+        block={false}
+        className="w-64"
+        value={pic.enhance}
+        onChange={(e) => setPrefs({ picture: { ...pic, enhance: e.target.value as Enhance } })}
+        data-testid="rp-picture-enhance"
+        options={[
+          { value: "off", label: tr("rp_picture_enhance_off", undefined, "Off") },
+          { value: "sharpen", label: tr("rp_picture_enhance_sharpen", undefined, "Sharpen (AMD FidelityFX RCAS)") },
+          { value: "fsr", label: tr("rp_picture_enhance_fsr", undefined, "Upscale to the screen (AMD FSR 1)") },
+        ]}
+      />
+      <p className="text-xs text-[var(--color-muted)]">
+        {tr(
+          "rp_picture_enhance_hint",
+          undefined,
+          "Done on the graphics card, on any GPU. Sharpen makes the picture crisper. Upscale also brings it up to your screen's own resolution: best on a big or 4K screen. Off with Sharp pixels.",
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** Settings › Picture: sharpening and upscaling, colour, a 21:9 crop and sharp pixels
+ *  (lib/rpPicture.ts). They apply at once; with all of them off the picture is drawn exactly as
+ *  the console sends it. */
+function PictureToolsSetting() {
+  const tr = useTr();
+  const pic = useRemotePlayStore((s) => s.prefs.picture);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  const set = (p: Partial<PictureTools>) => setPrefs({ picture: { ...pic, ...p } });
+  const slider = (which: "sharpen" | "brightness" | "contrast" | "saturation", label: string, min: number) => (
+    <label className="flex items-center gap-3 text-sm">
+      <span className="w-28 shrink-0">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={min === 0 ? 100 : 50}
+        value={pic[which]}
+        onChange={(e) => set({ [which]: Number(e.target.value) })}
+        className="w-40 accent-[var(--color-accent)]"
+        aria-label={label}
+        data-testid={`rp-picture-${which}`}
+      />
+      <span className="w-8 text-xs tabular-nums text-[var(--color-muted)]">{pic[which]}</span>
+    </label>
+  );
+  return (
+    <fieldset className="space-y-2" data-testid="rp-picture">
+      <legend className="mb-1 text-sm font-semibold">{tr("rp_picture_tools", undefined, "Picture tools")}</legend>
+      <EnhanceSetting />
+      {pic.enhance !== "off" && slider("sharpen", tr("rp_picture_sharpen", undefined, "Sharpen"), 0)}
+      {slider("brightness", tr("rp_picture_brightness", undefined, "Brightness"), -50)}
+      {slider("contrast", tr("rp_picture_contrast", undefined, "Contrast"), -50)}
+      {slider("saturation", tr("rp_picture_saturation", undefined, "Colour"), -50)}
+      <Toggle
+        checked={pic.crop219}
+        onChange={(v) => set({ crop219: v })}
+        label={tr("rp_picture_crop", undefined, "Crop to 21:9")}
+        hint={tr(
+          "rp_picture_crop_hint",
+          undefined,
+          "Cuts the top and bottom off the picture to make it 21:9. Only for a game made for ultrawide screens, which has black bars there: any other game loses part of its picture.",
+        )}
+      />
+      <Toggle
+        checked={pic.pixelated}
+        onChange={(v) => set({ pixelated: v })}
+        label={tr("rp_picture_pixelated", undefined, "Sharp pixels")}
+        hint={tr("rp_picture_pixelated_hint", undefined, "Scales with hard edges instead of smoothing: for retro games.")}
+      />
+      <button
+        type="button"
+        onClick={() => setPrefs({ picture: DEFAULT_PICTURE })}
+        className="text-xs text-[var(--color-muted)] underline-offset-2 hover:underline"
+        data-testid="rp-picture-reset"
+      >
+        {tr("rp_picture_reset", undefined, "Reset the picture")}
+      </button>
+    </fieldset>
+  );
+}
+
+/** What the app asks of this device's OS while a stream plays (only the app can ask). */
+function GameModeNote() {
+  const tr = useTr();
+  const kind = gameModeKind();
+  if (!kind) return null;
+  const text = {
+    mac: tr(
+      "rp_game_mode_mac",
+      undefined,
+      "While you play, the computer and screen stay awake. Full screen also turns on Game Mode (macOS 14 and later).",
+    ),
+    ios: tr(
+      "rp_game_mode_ios",
+      undefined,
+      "Game Mode turns on while the app fills the screen (iOS and iPadOS 18 and later).",
+    ),
+    // Windows lets no app turn on its Game Mode.
+    windows: tr("rp_awake_note", undefined, "While you play, the computer and screen stay awake."),
+    linux: tr(
+      "rp_game_mode_linux",
+      undefined,
+      "While you play, the computer and screen stay awake, and GameMode (gamemoded) turns on if it is installed.",
+    ),
+    android: tr(
+      "rp_game_mode_android",
+      undefined,
+      "While you play, the screen stays on, the device keeps a steady speed where it can, and a TV on HDMI is asked for its game mode.",
+    ),
+  }[kind];
+  return (
+    <p className="text-xs text-[var(--color-muted)]" data-testid="rp-game-mode">
+      {text}
+    </p>
+  );
+}
+
+/** A group of settings in a tab, under its own small heading. */
+function Section({ title, children }: { title?: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3">
+      {title && <h3 className="text-sm font-semibold">{title}</h3>}
+      {children}
+    </section>
+  );
+}
+
+/** "~14.6 Mbps" or "~31 Mbps": what the PS4 sends, as rough as it is. */
+function mbpsLabel(mbps: number): string {
+  return mbps >= 10 ? String(Math.round(mbps)) : mbps.toFixed(1);
+}
+
+/** Under Bitrate: what a high one needs, and while streaming what the PS4 actually sends (its
+ *  encoder's aim from its stream report), so a choice it does not honour shows. */
+function BitrateNote({ chosenKbps }: { chosenKbps: number }) {
+  const tr = useTr();
+  const ps4Mbps = useRemotePlayStore((s) => (s.stream ? (s.stats?.ps4Mbps ?? null) : null));
+  return (
+    <>
+      {chosenKbps > AUTO_MAX_KBPS && (
+        <Hint>
+          {tr(
+            "rp_bitrate_high_hint",
+            undefined,
+            "Higher needs a fast, wired network. The PS4 may send less than you pick.",
+          )}
+        </Hint>
+      )}
+      {ps4Mbps != null && ps4Mbps > 0 && (
+        <p className="text-xs text-[var(--color-muted)]" data-testid="rp-bitrate-now">
+          {tr("rp_bitrate_now", { mbps: mbpsLabel(ps4Mbps) }, "The PS4 is sending ~{mbps} Mbps.")}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Hint({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs text-[var(--color-muted)]">{children}</p>;
+}
+
+/** One tab of Remote Play's settings. While a stream runs, what only applies on the next start
+ *  says so; everything else applies at once. */
+/** Picture size and frame rate, side by side (Settings › Picture, TV mode's Play settings). */
+export function ResFpsSetting({ running }: { running: boolean }) {
+  const tr = useTr();
+  const res = useRemotePlayStore((s) => s.prefs.res);
+  const fps = useRemotePlayStore((s) => s.prefs.fps);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  const later = running ? tr("rp_set_applies_next", undefined, "Applies when you start again") : undefined;
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Select
+        label={tr("rp_quality", undefined, "Picture")}
+        value={res}
+        hint={later}
+        onChange={(e) => setPrefs({ res: e.target.value as RpPrefs["res"] })}
+        data-testid="rp-res"
+        options={RES_OPTIONS}
+      />
+      <Select
+        label={tr("rp_fps", undefined, "Frame rate")}
+        value={String(fps)}
+        hint={later}
+        onChange={(e) => setPrefs({ fps: Number(e.target.value) as RpPrefs["fps"] })}
+        data-testid="rp-fps"
+        options={[
+          { value: "60", label: tr("rp_fps_60", undefined, "60 fps (smooth)") },
+          { value: "30", label: tr("rp_fps_30", undefined, "30 fps (light network)") },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** The video bitrate asked of the console, and what it sends while streaming. */
+export function BitrateSetting() {
+  const tr = useTr();
+  const bitrateKbps = useRemotePlayStore((s) => s.prefs.bitrateKbps);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  return (
+    <>
+      <Select
+        label={tr("rp_bitrate", undefined, "Bitrate")}
+        value={String(bitrateKbps)}
+        hint={tr(
+          "rp_bitrate_hint",
+          undefined,
+          "Lower uses less network. Going live sends this on as it is: Twitch takes up to 6 Mbps, Kick 8. Applies the next time you start.",
+        )}
+        onChange={(e) => setPrefs({ bitrateKbps: Number(e.target.value) })}
+        data-testid="rp-bitrate"
+        options={RP_BITRATES.map((b) => ({
+          value: String(b),
+          label: b
+            ? `${b / 1000} Mbps`
+            : tr("rp_bitrate_auto", undefined, "Auto (15 Mbps at 1080p)"),
+        }))}
+      />
+      <BitrateNote chosenKbps={bitrateKbps} />
+    </>
+  );
+}
+
+/** The sound buffer and the volume (Settings › Sound, TV mode's Play settings). */
+export function SoundSetting() {
+  const tr = useTr();
+  const audioBufferMs = useRemotePlayStore((s) => s.prefs.audioBufferMs);
+  const volume = useRemotePlayStore((s) => s.prefs.volume);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  return (
+    <>
+      <Select
+        label={tr("rp_audio_buffer", undefined, "Sound buffer")}
+        value={String(audioBufferMs)}
+        onChange={(e) => setPrefs({ audioBufferMs: Number(e.target.value) })}
+        data-testid="rp-audio-buffer"
+        options={[
+          { value: "40", label: tr("rp_audio_low", undefined, "Lowest delay (40 ms)") },
+          { value: "60", label: tr("rp_audio_normal", undefined, "Balanced (60 ms)") },
+          { value: "120", label: tr("rp_audio_stable", undefined, "Steady on Wi-Fi (120 ms)") },
+        ]}
+      />
+      <Hint>
+        {tr(
+          "rp_audio_hint",
+          undefined,
+          "Crackles or gaps on a busy network: choose Steady. On a wired network Lowest delay is best.",
+        )}
+      </Hint>
+      <label className="flex flex-col gap-1 text-xs font-medium">
+        {tr("rp_volume", undefined, "Volume")}
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={Math.round(volume * 100)}
+          onChange={(e) => setPrefs({ volume: Number(e.target.value) / 100, muted: false })}
+          className="accent-[var(--color-accent)]"
+          data-testid="rp-volume"
+        />
+      </label>
+    </>
+  );
+}
+
+/** Controller vibration, and why it can't be when the controller has no way to. */
+export function RumbleSetting() {
+  const tr = useTr();
+  const rumble = useRemotePlayStore((s) => s.prefs.rumble);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  return (
+    <Toggle
+      checked={rumble}
+      onChange={(v) => setPrefs({ rumble: v })}
+      label={tr("rp_rumble", undefined, "Controller vibration")}
+      hint={
+        padsCannotVibrate()
+          ? tr("rp_rumble_none", undefined, "This controller can't vibrate here: this app reads it without the browser, which has no way to reach its motors.")
+          : undefined
+      }
+    />
+  );
+}
+
+export function SettingsBody({ tab, running }: { tab: SettingsTab; running: boolean }) {
+  const tr = useTr();
+  const prefs = useRemotePlayStore((s) => s.prefs);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  const keymap = useRemotePlayStore((s) => s.keymap);
+  const setKeymap = useRemotePlayStore((s) => s.setKeymap);
+  const num = (v: string) => Number(v);
+  const releaseKey = shortcutLabel(DEFAULT_SHORTCUTS.release);
+  const later = running ? tr("rp_set_applies_next", undefined, "Applies when you start again") : undefined;
+
+  if (tab === "picture") {
+    return (
+      <div className="space-y-6">
+        <CaptureSetting running={running} />
+        <Section>
+          <ResFpsSetting running={running} />
+          <Select
+            label={tr("rp_fit", undefined, "Picture size")}
+            value={prefs.fit}
+            onChange={(e) => setPrefs({ fit: e.target.value as RpPrefs["fit"] })}
+            data-testid="rp-fit"
+            options={[
+              { value: "fit", label: tr("rp_fit_fit", undefined, "Fit (whole picture)") },
+              { value: "fill", label: tr("rp_fit_fill", undefined, "Fill (crop the edges)") },
+              { value: "stretch", label: tr("rp_fit_stretch", undefined, "Stretch") },
+            ]}
+          />
+          <Select
+            label={tr("rp_decoding", undefined, "Video decoding")}
+            value={prefs.decoding}
+            hint={later}
+            onChange={(e) => setPrefs({ decoding: e.target.value as RpPrefs["decoding"] })}
+            data-testid="rp-decoding"
+            options={[
+              { value: "auto", label: tr("rp_decoding_auto", undefined, "Graphics card (auto)") },
+              { value: "software", label: tr("rp_decoding_software", undefined, "Software") },
+              // Straight to MSE, WebCodecs never tried (#720). Only where there is one (or already
+              // chosen, to show what is set).
+              ...(mseAvailable() || prefs.decoding === "mse"
+                ? [{ value: "mse", label: tr("rp_decoding_mse", undefined, "System media player") }]
+                : []),
+            ]}
+          />
+          <BitrateSetting />
+          <Hint>
+            {tr(
+              "rp_decoding_hint2",
+              undefined,
+              "If the picture shows cut off or wrong on this device, try Software or the system media player. It applies the next time you start.",
+            )}
+          </Hint>
+          <Toggle
+            checked={prefs.showStats}
+            onChange={(v) => setPrefs({ showStats: v })}
+            label={tr("rp_show_stats", undefined, "Show stats on the picture")}
+            hint={tr("rp_show_stats_hint", undefined, "Frame rate, bitrate, decode time, loss and sound delay.")}
+          />
+          <RpNetworkSettings />
+        </Section>
+        <PictureToolsSetting />
+      </div>
+    );
+  }
+
+  if (tab === "sound") {
+    return (
+      <div className="space-y-6">
+        <Section>
+          <SoundSetting />
+        </Section>
+        <Section>
+          <MicSetting />
+        </Section>
+      </div>
+    );
+  }
+
+  if (tab === "session") {
+    return (
+      <div className="space-y-6">
+        <Section>
+          <Select
+            label={tr("rp_keep_alive", undefined, "Keep playing after you leave this screen or the app")}
+            value={String(prefs.keepAliveS)}
+            hint={later}
+            onChange={(e) => setPrefs({ keepAliveS: num(e.target.value) })}
+            data-testid="rp-keep-alive"
+            options={[
+              { value: "30", label: tr("rp_keep_30s", undefined, "30 seconds") },
+              { value: "60", label: tr("rp_keep_1m", undefined, "1 minute") },
+              { value: "300", label: tr("rp_keep_5m", undefined, "5 minutes") },
+              { value: "600", label: tr("rp_keep_10m", undefined, "10 minutes") },
+            ]}
+          />
+          <Hint>
+            {tr(
+              "rp_keep_hint",
+              undefined,
+              "Other screens keep the stream running; this is how long it waits when no window shows it (closed or reloaded) before it ends.",
+            )}
+          </Hint>
+          <GameModeNote />
+        </Section>
+        <Section>
+          <Toggle
+            checked={prefs.pictureHere !== false}
+            onChange={(v) => setPrefs({ pictureHere: v })}
+            label={tr("rp_picture_here", undefined, "Picture on this device")}
+            hint={tr(
+              "rp_picture_here_hint",
+              undefined,
+              "Off, new streams start with no picture, sound or controller here, which saves this device's CPU and battery. Friends in your Play Room and Go live still get the stream, and you can turn it on from the stream at any time.",
+            )}
+          />
+        </Section>
+        <Section>
+          <Toggle
+            checked={prefs.miniPlayer !== false}
+            onChange={(v) => setPrefs({ miniPlayer: v })}
+            label={tr("rp_mini_setting", undefined, "Mini player on other screens")}
+            hint={tr(
+              "rp_mini_setting_hint",
+              undefined,
+              "While you use other screens of the app, the picture stays in a small window you can drag to any corner. Tap it to come back here.",
+            )}
+          />
+          {androidPipAvailable() && (
+            <Toggle
+              checked={prefs.systemPip !== false}
+              onChange={(v) => setPrefs({ systemPip: v })}
+              label={tr("rp_system_pip_setting", undefined, "Keep the picture floating when you leave the app")}
+              hint={tr(
+                "rp_system_pip_setting_hint",
+                undefined,
+                "Going to the home screen while you play keeps the picture in a small window over other apps. Tap it to come back.",
+              )}
+            />
+          )}
+        </Section>
+        <Section>
+          <Select
+            label={tr("rp_replay_setting", undefined, "Instant replay")}
+            value={String(prefs.replayS)}
+            onChange={(e) => setPrefs({ replayS: Number(e.target.value) })}
+            data-testid="rp-replay-setting"
+            options={[
+              { value: "0", label: tr("rp_replay_off", undefined, "Off") },
+              ...[15, 30, 60].map((n) => ({
+                value: String(n),
+                label: tr("rp_replay_last", { n }, `Keep the last ${n} seconds`),
+              })),
+            ]}
+          />
+          <Hint>
+            {tr(
+              "rp_replay_hint",
+              undefined,
+              "While you play, the last seconds are kept on this computer; Save replay (on the bar) saves them as a video. Nothing is saved until you press it.",
+            )}
+          </Hint>
+          {isMobile() && (
+            <Toggle
+              checked={prefs.toPhotos}
+              onChange={(v) => setPrefs({ toPhotos: v })}
+              label={tr("rp_to_photos", undefined, "Save screenshots and clips to Photos")}
+              hint={
+                appSavesToPhotos()
+                  ? tr(
+                      "rp_to_photos_hint_app",
+                      undefined,
+                      "Straight into Photos (on Android, the gallery's PS4Upload album). Off, they go to Downloads.",
+                    )
+                  : tr(
+                      "rp_to_photos_hint_web",
+                      undefined,
+                      "After each one, tap Save to Photos and choose Save Image or Save Video. Off, they download.",
+                    )
+              }
+            />
+          )}
+        </Section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Section>
+        <Toggle
+          checked={prefs.capturePointer}
+          onChange={(v) => setPrefs({ capturePointer: v })}
+          label={tr("rp_capture_pointer", undefined, "Clicking the picture hides the pointer")}
+          hint={tr("rp_capture_pointer_hint2", { key: releaseKey }, `${releaseKey} shows it again.`)}
+        />
+        <RumbleSetting />
+        {backgroundPadsAvailable() && (
+          <Toggle
+            checked={prefs.padInBackground}
+            onChange={(v) => setPrefs({ padInBackground: v })}
+            label={tr("rp_pad_background", undefined, "Controller keeps playing when PS4Upload is not in front")}
+            hint={[
+              tr(
+                "rp_pad_background_hint",
+                undefined,
+                "For the stream on a second screen while you use other apps. The keyboard and mouse still need PS4Upload in front.",
+              ),
+              isWindows() ? tr("rp_pad_background_win", undefined, "On Windows this works with a DUALSHOCK 4 or DualSense.") : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          />
+        )}
+        <RpMotionSetup on={prefs.motion} onChange={(motion) => setPrefs({ motion })} />
+        <Toggle
+          checked={prefs.mouseTouchpad}
+          onChange={(v) => setPrefs({ mouseTouchpad: v })}
+          label={tr("rp_ctrl_mouse_touchpad")}
+          testId="rp-mouse-touchpad"
+        />
+        <Select
+          label={tr("rp_touch_controls", undefined, "On-screen controller")}
+          value={prefs.touchControls}
+          onChange={(e) => setPrefs({ touchControls: e.target.value as RpPrefs["touchControls"] })}
+          options={[
+            { value: "auto", label: tr("rp_touch_auto", undefined, "On touch screens") },
+            { value: "on", label: tr("rp_touch_on", undefined, "Always") },
+            { value: "off", label: tr("rp_touch_off", undefined, "Never") },
+          ]}
+        />
+        {prefs.touchControls !== "off" && (
+          <div className="grid grid-cols-2 items-end gap-3">
+            <Select
+              label={tr("rp_touch_size", undefined, "Controller size")}
+              value={prefs.touchSize}
+              onChange={(e) => setPrefs({ touchSize: e.target.value as RpPrefs["touchSize"] })}
+              options={[
+                { value: "s", label: tr("rp_touch_size_s", undefined, "Small") },
+                { value: "m", label: tr("rp_touch_size_m", undefined, "Medium") },
+                { value: "l", label: tr("rp_touch_size_l", undefined, "Large") },
+              ]}
+            />
+            <label className="flex flex-col gap-1 text-xs font-medium">
+              {tr("rp_touch_opacity", undefined, "Controller opacity")}
+              <input
+                type="range"
+                min={25}
+                max={100}
+                step={5}
+                value={Math.round(prefs.touchOpacity * 100)}
+                onChange={(e) => setPrefs({ touchOpacity: num(e.target.value) / 100 })}
+                className="h-9 accent-[var(--color-accent)]"
+                data-testid="rp-touch-opacity"
+              />
+            </label>
+          </div>
+        )}
+        <Hint>
+          {tr(
+            "rp_controls_hint",
+            undefined,
+            "A controller works too: plug it in or pair it with this device. Shift + drag on the picture is a finger on the touchpad.",
+          )}
+        </Hint>
+      </Section>
+
+      <Section title={tr("rp_pads_title", undefined, "Controllers")}>
+        <ControllerSetup />
+        <PadTouchpadNote />
+        <Hint>
+          {tr("rp_ps_button")}
+        </Hint>
+      </Section>
+
+      <Section title={tr("rp_buttons_title", undefined, "Controller buttons")}>
+        <ButtonRemap />
+      </Section>
+
+      <Section title={tr("rp_keys_title", undefined, "Keyboard controls")}>
+        <KeyRemap keymap={keymap} onChange={setKeymap} button={appButton} />
+      </Section>
+    </div>
+  );
+}

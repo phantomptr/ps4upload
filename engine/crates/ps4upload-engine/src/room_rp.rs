@@ -80,7 +80,7 @@ pub fn attach(st: AppState) {
     }
 }
 
-fn rp() -> Option<Arc<RpState>> {
+pub(crate) fn rp() -> Option<Arc<RpState>> {
     APP.lock().ok()?.as_ref().map(|(s, _)| s.rp.clone())
 }
 
@@ -212,7 +212,7 @@ pub(crate) fn live_state() -> serde_json::Value {
         "playing": s.shared.phase() == Phase::Streaming,
         "attached": s.shared.viewer_count() > 0,
         "passcode": s.shared.passcode_asked().is_some(),
-        "picture": true,
+        "picture": !s.shared.picture_off(),
         "stopping": s.shared.stop_requested(),
         "stats": s.shared.stats(),
     })
@@ -314,6 +314,61 @@ fn seat_session(host: &str) -> Option<Arc<Session>> {
 /// A phone's keyboard & mouse for the page: a PS4 session takes none (dropped).
 pub(crate) fn push_pad_kbm(_v: serde_json::Value) {}
 
+/// Starts the host's stream on `console` again as the last session there was (its size, rate and
+/// user; at `bitrate_kbps` when given), with no page attached: a page of the host's that comes
+/// back joins it. With a bitrate, one that runs is stopped first and the new one starts once the
+/// PS4 has let go (a quarter of a minute): `None`. Err: `running` (a session runs), `no_start`
+/// (none started here before), `no_keys` (that user's pairing is gone).
+pub(crate) fn restart_for_friends(
+    console: &str,
+    bitrate_kbps: Option<u32>,
+) -> Result<Option<u64>, &'static str> {
+    if cfg!(test) {
+        return Err("test");
+    }
+    let (st, rt) = APP.lock().ok().and_then(|g| g.clone()).ok_or("no_start")?;
+    let host = ps4upload_rp::net::console_host(console);
+    let mut ask = st.rp.last_start(&host).ok_or("no_start")?;
+    if bitrate_kbps.is_some() {
+        ask.bitrate_kbps = bitrate_kbps;
+    }
+    let running = st.rp.get(&host).filter(|s| s.shared.phase() != Phase::Idle);
+    if let Some(s) = running {
+        let rt = rt.filter(|_| bitrate_kbps.is_some()).ok_or("running")?;
+        s.stop();
+        rt.spawn(async move {
+            let until = Instant::now() + RESTART_WAIT;
+            let free = || {
+                st.rp
+                    .get(&host)
+                    .is_none_or(|s| s.shared.phase() == Phase::Idle)
+                    && ps4upload_rp::rp_stream::guard::held_for(&host).is_none()
+            };
+            while !free() {
+                if Instant::now() >= until {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            let _ = crate::rp::begin(&st, &host, ask);
+        });
+        return Ok(None);
+    }
+    match crate::rp::begin(&st, &host, ask) {
+        Ok(s) => Ok(Some(s.id)),
+        Err(crate::rp::NoStart::Busy(_)) => Err("running"),
+        Err(
+            crate::rp::NoStart::NotPaired
+            | crate::rp::NoStart::NoSuchUser(_)
+            | crate::rp::NoStart::Damaged,
+        ) => Err("no_keys"),
+        Err(_) => Err("failed"),
+    }
+}
+
+/// The longest a restart waits for the session before it to be over and let go.
+const RESTART_WAIT: Duration = Duration::from_secs(50);
+
 /// Nobody on the host's side uses the session's controller: no page of the host's shows the
 /// session, no phone holds anything on it, and no guest has it.
 pub(crate) fn stream_seat_free(host: &str) -> bool {
@@ -394,7 +449,7 @@ fn seat_state(host: &str) -> Option<SeatState> {
     }
     let s = session_on(host)?;
     Some(SeatState {
-        no_page: s.shared.viewer_count() == 0,
+        no_page: s.shared.viewer_count() == 0 || s.shared.picture_off(),
         phones: phones_playing(),
         guest: s.guest_seat(),
         passed: s.seat_passed(),
@@ -811,7 +866,7 @@ fn fan() -> Option<Arc<Fan>> {
 async fn feed(f: Arc<Fan>, mut rx: broadcast::Receiver<Out>) {
     loop {
         match rx.recv().await {
-            Ok(Out::Bin(b)) => {
+            Ok(Out::Bin(b)) | Ok(Out::Audio(b, _)) => {
                 if let Some((kind, flags, payload)) = split_record(&b) {
                     let key = kind == crate::rp_ws::KIND_VIDEO
                         && (flags & crate::rp_ws::FLAG_KEYFRAME != 0);
@@ -819,6 +874,7 @@ async fn feed(f: Arc<Fan>, mut rx: broadcast::Receiver<Out>) {
                 }
             }
             Ok(Out::Lost) | Err(broadcast::error::RecvError::Lagged(_)) => f.lost(Instant::now()),
+            Ok(Out::Old(_)) | Ok(Out::Page(_)) => {}
             Ok(Out::Text(t)) => {
                 // The controller's rumble goes to the guest who has it.
                 if let Some(r) = serde_json::from_str::<serde_json::Value>(&t)

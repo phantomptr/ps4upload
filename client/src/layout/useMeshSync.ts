@@ -1,16 +1,57 @@
 import { useEffect } from "react";
+import { meshMyName } from "../api/mesh";
+import { isDesktopApp } from "../lib/desktop";
+import { syncId } from "../lib/meshShare";
+import { dailyBackup } from "../lib/settingsBackup";
 import { busyOn } from "../lib/stopHelper";
 import { useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useConsoleRuntime } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
-import { deviceName, onMeshEvent, pollMesh, presenceItems, publishPresence } from "../state/mesh";
+import type { MeshActivityItem, MeshJoin } from "../api/mesh";
+import { deviceName, meshFor, onMeshEvent, pollMesh, presenceItems, publishPresence, RP_ACTIVITY } from "../state/mesh";
+import { useRemotePlayStore } from "../state/remotePlay";
 import { pushNotice } from "../state/toasts";
+
+/** This app shows the stream of the PS4 at `addr`. */
+function streamsHere(addr: string): boolean {
+  const s = useRemotePlayStore.getState();
+  return !!s.stream && s.target?.host === addr;
+}
 
 /** How often the devices of the PS4 on show are read while the window shows. */
 export const MESH_POLL_MS = 4_000;
 /** The same while data moves to it: every call then costs the transfer speed. */
 export const MESH_BUSY_MS = 30_000;
+
+/** This window plays Remote Play on the PS4: where a phone joins it as a controller, and the Play
+ *  Room people nearby may ask to join. Read from the engine at most every 5 s. */
+const playCache = new Map<string, { at: number; pad?: string; join?: MeshJoin }>();
+async function playPresence(addr: string): Promise<MeshActivityItem> {
+  let c = playCache.get(addr);
+  if (!c || Date.now() - c.at > 5000) {
+    const [{ joinApi, presenceJoin, setOwnJoinWs }, { padStatus }] = await Promise.all([
+      import("../screens/Play/playTogetherState"),
+      import("../screens/Play/PhonePads"),
+    ]);
+    const [room, pads] = await Promise.all([joinApi.read(addr), padStatus(addr)]);
+    const name = useConsolesStore.getState().consoles.find((x) => x.addr === addr)?.name ?? "PS4";
+    const join = room ? presenceJoin(room, room.roomSaved?.player || room.roomSaved?.playerDefault || "PS4Upload", name, room.room.game?.title ?? null) : null;
+    setOwnJoinWs(join?.ws ?? null);
+    c = { at: Date.now(), pad: pads?.pad_ws ?? undefined, join: join ?? undefined };
+    playCache.set(addr, c);
+  }
+  return { kind: RP_ACTIVITY, ...(c.pad ? { pad: c.pad } : {}), ...(c.join ? { join: c.join } : {}) };
+}
+
+/** The daily settings backup is looked at this often (it runs once a day; lib/settingsBackup). */
+const BACKUP_CHECK_MS = 60 * 60 * 1000;
+
+/** How a backup names the app that made it: a browser says so (several share the engine's name). */
+export async function backupLabel(): Promise<string> {
+  const name = (await meshMyName({ quiet: true }).catch(() => "")) || "PS4Upload";
+  return isDesktopApp() ? name : `${name} (browser)`;
+}
 
 /**
  * The devices that share a PS4, app-wide: reads the ones of the PS4 on show, tells the PS4 what
@@ -37,9 +78,10 @@ export function useMeshSync(): void {
         lastRead = Date.now();
         await pollMesh(addr);
       }
-      const items = presenceItems(entries, addr);
+      const own = presenceItems(entries, addr);
+      const items = streamsHere(addr) ? [await playPresence(addr), ...own] : own;
       // While data moves only a change of work is worth a call, not each percent.
-      const work = JSON.stringify(items.map((i) => [i.kind, i.title]));
+      const work = JSON.stringify(items.map((i) => [i.kind, i.title, i.pad, i.join]));
       if (!busy || work !== working || Date.now() - sentAt >= MESH_BUSY_MS) {
         working = work;
         sentAt = Date.now();
@@ -58,6 +100,22 @@ export function useMeshSync(): void {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [addr, up]);
+
+  // The daily settings backup: to the engine, and to the PS4 on show. The first look waits a
+  // minute, so a start is not slowed.
+  useEffect(() => {
+    const run = async () => {
+      const shown = useConsolesStore.getState().selected;
+      const ok = !!shown && meshFor(shown).supported === true;
+      await dailyBackup(ok ? shown : null, syncId(), await backupLabel());
+    };
+    const first = setTimeout(() => void run(), 60_000);
+    const every = setInterval(() => void run(), BACKUP_CHECK_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+    };
+  }, []);
 
   useEffect(
     () =>

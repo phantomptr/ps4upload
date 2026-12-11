@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319 ws://127.0.0.1:19310 ws://127.0.0.1:19314 ws://127.0.0.1:19315 ws://127.0.0.1:19316 ws://127.0.0.1:19317 ws://127.0.0.1:19318 ws://127.0.0.1:19319; img-src 'self' data: blob: http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319; media-src 'self' data: blob: http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319; style-src 'self' 'unsafe-inline'",
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319 ws://127.0.0.1:19310 ws://127.0.0.1:19314 ws://127.0.0.1:19315 ws://127.0.0.1:19316 ws://127.0.0.1:19317 ws://127.0.0.1:19318 ws://127.0.0.1:19319 https://ps4hub.phantomptr.com wss:; img-src 'self' data: blob: http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319; media-src 'self' data: blob: http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319; style-src 'self' 'unsafe-inline'",
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319 ws://127.0.0.1:19310 ws://127.0.0.1:19314 ws://127.0.0.1:19315 ws://127.0.0.1:19316 ws://127.0.0.1:19317 ws://127.0.0.1:19318 ws://127.0.0.1:19319 ws://127.0.0.1:1431; img-src 'self' data: blob: http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319; media-src 'self' data: blob: http://127.0.0.1:19310 http://127.0.0.1:19314 http://127.0.0.1:19315 http://127.0.0.1:19316 http://127.0.0.1:19317 http://127.0.0.1:19318 http://127.0.0.1:19319; style-src 'self' 'unsafe-inline'"
     }
   },
@@ -47,6 +47,32 @@
     "license": "GPL-3.0-or-later",
     "publisher": "PhantomPtr",
     "homepage": "https://github.com/phantomptr/ps4upload",
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "deb": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-ps4upload-controllers.rules": "70-ps4upload-controllers.rules"
+        },
+        "recommends": [
+          "gstreamer1.0-libav",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-plugins-bad"
+        ]
+      },
+      "rpm": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-ps4upload-controllers.rules": "70-ps4upload-controllers.rules"
+        },
+        "recommends": [
+          "gstreamer1-plugin-openh264",
+          "gstreamer1-plugin-libav",
+          "gstreamer1-plugins-good",
+          "gstreamer1-plugins-bad-free"
+        ]
+      }
+    },
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-",

@@ -126,6 +126,14 @@ int apps_sony_busy(void) {
     return 0;
 }
 
+uint32_t apps_big_app(void) {
+    int app;
+    pthread_mutex_lock(&g_sony);
+    app = sceSystemServiceGetAppIdOfBigApp();
+    pthread_mutex_unlock(&g_sony);
+    return is_app_id(app) ? (uint32_t)app : 0;
+}
+
 int apps_foreground_user(int32_t *user) {
     int u;
     pthread_mutex_lock(&g_sony);

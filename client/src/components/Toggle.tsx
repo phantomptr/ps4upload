@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** A checkbox with its label and a line saying what it does. */
+/** A switch with its label and a line saying what it does. */
 export function Toggle({
   checked,
   onChange,
@@ -8,6 +8,7 @@ export function Toggle({
   hint,
   disabled,
   testId,
+  className = "",
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -15,12 +16,13 @@ export function Toggle({
   hint?: ReactNode;
   disabled?: boolean;
   testId?: string;
+  className?: string;
 }) {
   return (
-    <label className="flex items-start gap-3 text-sm has-[:disabled]:opacity-60">
+    <label className={`flex items-center gap-3 text-sm has-[:disabled]:opacity-60 ${className}`}>
       <input
         type="checkbox"
-        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+        className="switch"
         checked={checked}
         disabled={disabled}
         data-testid={testId}

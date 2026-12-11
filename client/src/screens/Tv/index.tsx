@@ -19,6 +19,7 @@ import { useConsolesStore, type SavedConsole } from "../../state/consoles";
 import { useTr } from "../../state/lang";
 import { useSelectedConsole } from "../../state/selectedConsole";
 import { useTvModeStore } from "../../state/tvMode";
+import { useStreamLaunch } from "../Play/game/streamLaunch";
 import { tvCardState, tvFocusTarget, tvPrimary, tvPrimaryRoute, type TvCardState } from "./tvCard";
 
 /** How often the card reads the Remote Play state while it is on show. */
@@ -220,7 +221,17 @@ export default function TvHome() {
             </TvButton>
           )}
           {primary === "play" && (
-            <TvButton primary icon={<PlayIcon size={26} />} onClick={() => go(tvPrimaryRoute(primary))} testId="tv-play">
+            <TvButton
+              primary
+              icon={<PlayIcon size={26} />}
+              onClick={() => {
+                // Asked of the Play screen, not started here: its Start has the guards (a friend's
+                // game this app joined is left first).
+                if (state === "ready") useStreamLaunch.getState().requestStream(addr);
+                go(tvPrimaryRoute(primary));
+              }}
+              testId="tv-play"
+            >
               {tr("nav_remote_play")}
             </TvButton>
           )}

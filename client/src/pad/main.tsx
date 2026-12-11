@@ -11,6 +11,8 @@
 import "../lib/polyfills";
 import { createRoot } from "react-dom/client";
 import "../index.css";
+import { OpenInAppGate } from "../components/OpenInAppGate";
+import { padAppLink } from "../lib/padLink";
 import { PadApp } from "./PadApp";
 import { padDeviceId } from "../lib/padClient";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -59,6 +61,10 @@ if (net) {
   const prefix = location.pathname.replace(/\/pad\/?$/, "");
   const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${prefix}/api/pad/ws?t=${encodeURIComponent(key)}&name=${name}&d=${device}${watch ? "&w=1" : ""}`;
 
-  // The page itself is the controller: the PS4Upload app has no controller page of its own.
-  root.render(<PadApp url={url} computer={location.hostname} watch={watch} />);
+  // A link opened in a browser: offer the PS4Upload app first.
+  root.render(
+    <OpenInAppGate appLink={padAppLink(location.href)}>
+      <PadApp url={url} computer={location.hostname} watch={watch} />
+    </OpenInAppGate>,
+  );
 }

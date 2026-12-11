@@ -39,7 +39,7 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(TAILNET_DIR)/include -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 # NDEBUG: a release build. An assert (AVA1's, BLAKE3's) that fired would abort the whole process,
@@ -69,8 +69,8 @@ HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wil
 
 all: $(ELF)
 
-$(ELF): $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(TAILNET_LIBS) Makefile
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(AVA1_OBJS) $(BLAKE3_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
+$(ELF): $(OBJS) build/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(TAILNET_LIBS) Makefile
+	$(CC) $(CFLAGS) -o $@ $(OBJS) build/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
 
 # Always asks the core's Makefile (it knows its sources); the archives change only when they did.
 .PHONY: FORCE
@@ -120,6 +120,16 @@ $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
 
+# The pairing program (rppair/, src/rp_pair_wire.h): stripped, and carried inside the helper, which
+# sends it to the PS4's ELF loader when a pairing asks for it (src/rp_pair.c).
+build/rppair.elf: rppair/main.c src/start_trace.c $(HEADERS) Makefile ../VERSION
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Os -o $@ rppair/main.c src/start_trace.c -lpthread
+	$(STRIP) $@
+
+build/rp_pair_elf.o: src/rp_pair_elf.S build/rppair.elf
+	$(CC) -c -o $@ $<
+
 # hello.elf: the smallest payload built the same way, to tell loader problems from helper ones.
 HELLO := hello.elf
 hello: $(HELLO)
@@ -128,7 +138,7 @@ $(HELLO): hello/hello.c src/notify.c src/notify_ring.c src/proc_self.c src/notif
 
 # padprobe.elf (read only) and padtest.elf (adds one guest pad for 60 s): the PS4 guest-pad spike's
 # console test (payload/padtest/README.md). Not part of `all`: built and sent by hand, one at a time.
-PADTEST_SRCS := padtest/padtest.c src/vpad_ps4.c src/apps_json.c src/notify.c src/notify_ring.c src/proc_self.c
+PADTEST_SRCS := padtest/padtest.c src/vpad_ps4.c src/cred_lock.c src/apps_json.c src/notify.c src/notify_ring.c src/proc_self.c
 PADTEST_DEPS := $(PADTEST_SRCS) src/vpad_ps4.h src/notify.h src/config.h Makefile
 padprobe: padprobe.elf
 padtest: padtest.elf
@@ -194,6 +204,12 @@ host-test:
 	./build/host/tailnet_node_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DVPAD_HOST_TEST -o build/host/vpad_ps4_selftest tests/vpad_ps4_selftest.c src/vpad_ps4.c src/apps_json.c
 	./build/host/vpad_ps4_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DCHEATS_MEM_HOST_TEST -o build/host/cheats_mem_selftest tests/cheats_mem_selftest.c src/cheats_mem.c src/apps_json.c
+	./build/host/cheats_mem_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DRP_PROBE_HOST_TEST -o build/host/rp_probe_selftest tests/rp_probe_selftest.c src/rp_probe.c src/apps_json.c -lpthread
+	./build/host/rp_probe_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Wno-missing-field-initializers -g -fsanitize=address,undefined $(if $(filter Darwin,$(shell uname)),,-D_DEFAULT_SOURCE -DRP_PAIR_NO_SIN_LEN) -Isrc -DRP_PAIR_HOST_TEST -o build/host/rp_pair_selftest tests/rp_pair_selftest.c src/rp_pair.c src/apps_json.c -lpthread
+	./build/host/rp_pair_selftest
 
 clean:
 	rm -rf build $(ELF) $(HELLO) padprobe.elf padtest.elf

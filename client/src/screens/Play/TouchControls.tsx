@@ -1,10 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 
+import { gamepadsOf } from "../../lib/nativePad";
 import { IDLE_PAD, PadButton, touchAt, type PadState } from "../../lib/remotePlayStream";
 import { useTr } from "../../state/lang";
 import { rpInput } from "../../state/rpInput";
 import { controllerScale, deckIsShort, stickDoubleTap, thumbOffset, touchOpacity, type TouchSize } from "./touchLook";
+
+/** True when the on-screen controller should show: set on, or (auto) a touch screen with no
+ *  controller connected. A controller connecting hides it, as PS Remote Play does. */
+export function useTouchFirst(mode: "auto" | "on" | "off"): boolean {
+  const coarse = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+  const padConnected = () =>
+    typeof navigator !== "undefined" && gamepadsOf(navigator).some((g) => !!g?.connected);
+  const [state, setState] = useState(() => ({ coarse: coarse(), pad: padConnected() }));
+  useEffect(() => {
+    const update = () => setState({ coarse: coarse(), pad: padConnected() });
+    window.addEventListener("gamepadconnected", update);
+    window.addEventListener("gamepaddisconnected", update);
+    return () => {
+      window.removeEventListener("gamepadconnected", update);
+      window.removeEventListener("gamepaddisconnected", update);
+    };
+  }, []);
+  if (mode === "on") return true;
+  if (mode === "off") return false;
+  return state.coarse && !state.pad;
+}
 
 /** The middle of the part of the screen clear of the system's insets: with an iPhone Duo's column
  *  of system icons on one side, that isn't the middle of the screen. */

@@ -265,10 +265,13 @@ test("your room with players, viewers and someone asking fits a phone", async ({
   await streamSocket(page);
   await mockEngine(page, (path, req) => streaming(path) ?? busyRoom(path, req));
   await page.goto("/#/play?mode=together");
-  await expect(shown(page).getByText("Robin wants to play with you")).toBeVisible();
+  // Asking is a step of the room's card: the name, with Let in beside it.
+  const ask = shown(page).getByTestId("pt-ask-row");
+  await expect(ask).toContainText("Robin");
+  await expect(ask.getByRole("button", { name: "Let in" })).toBeVisible();
   await expect(shown(page).getByText("Viewers (2 of 16)")).toBeVisible();
-  // A session that runs with its picture hidden: the stage names the button that shows it.
-  await expect(shown(page).getByTestId("rp-stage-empty")).toHaveText("The session is running. Press Show the stream to see it here.");
+  // A session that runs with its picture not shown here is offered.
+  await expect(shown(page).getByRole("button", { name: "Show it here" })).toBeVisible();
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });

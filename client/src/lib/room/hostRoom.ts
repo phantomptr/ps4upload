@@ -5,7 +5,7 @@
 
 import { readServerMessage } from "../joinProtocol";
 import { RoomLink } from "../../join/roomLink";
-import { setRoomTap } from "../rpStream";
+import { setRoomTap } from "../remotePlayStream";
 
 export const hostRoom = new RoomLink();
 hostRoom.micKey = "room_mic";

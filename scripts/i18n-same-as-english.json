@@ -1,7 +1,7 @@
 {
-  "*": ["rp_q_1080_60", "minion_title", "pa_title"],
+  "*": ["rp_q_1080_60", "minion_title", "pa_title", "remote_play"],
   "de": ["console_name_optional", "golive_label", "nav_remote_play"],
-  "fr": ["nav_remote_play"],
+  "fr": ["nav_remote_play", "pt_way_internet"],
   "id": ["nav_remote_play"],
   "it": ["rp_pip"]
 }

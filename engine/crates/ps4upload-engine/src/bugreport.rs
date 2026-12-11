@@ -550,6 +550,8 @@ pub async fn build(
         // address.
         "play_together": crate::join::diag_summary(),
         "play_together_feeds": crate::room_rp::diag_summary(),
+        // Remote Play: how the last sessions started, what the page's decoder did, how they ended.
+        "remote_play": crate::room_rp::rp().map(|rp| rp.diag_summary()),
         // PS4Upload Play: paired apps, sockets, grants (counts only), and the package it installs.
         "play_app": crate::play_app::diag(),
         "play_app_package": crate::play_app_install::summary(),
