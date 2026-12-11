@@ -48,6 +48,7 @@ const Settings = lazyWithReload(() => import("./screens/Settings"));
 const Send = lazyWithReload(() => import("./screens/Send"));
 const Share = lazyWithReload(() => import("./screens/Share"));
 const SharedFolders = lazyWithReload(() => import("./screens/SharedFolders"));
+const Shell = lazyWithReload(() => import("./screens/Shell"));
 const Thanks = lazyWithReload(() => import("./screens/Thanks"));
 const Accounts = lazyWithReload(() => import("./screens/Accounts"));
 const TvHome = lazyWithReload(() => import("./screens/Tv"));
@@ -185,6 +186,7 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/activity" element={<MovedTo to="/tasks" set={{ view: "history" }} />} />
         <Route path="/logs" element={<MovedTo to="/tasks" tab="logs" />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/shell" element={<Shell />} />
         {/* Uploads and installs are one screen. */}
         <Route path="/send" element={<Send />} />
         <Route path="/install" element={<MovedTo to="/send" />} />

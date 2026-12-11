@@ -213,11 +213,10 @@ describe("settings backup", () => {
 
 describe("rest after jobs", () => {
   it("a finished upload or install rests its PS4 when turned on", () => {
-    expect(restTrigger(entry({}), true, null)).toBe("10.0.0.5");
-    expect(restTrigger(entry({ kind: "install", addr: undefined }), true, "10.0.0.9")).toBe("10.0.0.9");
-    expect(restTrigger(entry({}), false, null)).toBeNull();
-    expect(restTrigger(entry({ outcome: "failed" }), true, null)).toBeNull();
-    expect(restTrigger(entry({ kind: "helper" }), true, null)).toBeNull();
+    expect(restTrigger(entry({}), null)).toBe("10.0.0.5");
+    expect(restTrigger(entry({ kind: "install", addr: undefined }), "10.0.0.9")).toBe("10.0.0.9");
+    expect(restTrigger(entry({ outcome: "failed" }), null)).toBeNull();
+    expect(restTrigger(entry({ kind: "helper" }), null)).toBeNull();
   });
 
   it("not while another job runs or an install waits on that PS4", () => {

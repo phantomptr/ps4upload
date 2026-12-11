@@ -34,7 +34,7 @@ describe("the sidebar's screens", () => {
       ["Files & Storage", "Files", "Shared Folders", "Volumes", "Clean Up"],
       ["Console", "Console", "Payloads", "Accounts", "Backup & Restore"],
       ["Connect", "Connection"],
-      ["Diagnostics", "Activity & Logs", "Notifications"],
+      ["Diagnostics", "Activity & Logs", "Notifications", "Shell"],
       ["App", "Settings", "MCP & API", "Help"],
     ]);
   });

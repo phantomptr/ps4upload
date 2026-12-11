@@ -19,6 +19,7 @@ import { Dialog } from "../components/Dialog";
 import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { forgetAccountId, keepAccountId } from "../lib/accountIdMemory";
+import { accountIdToPairingB64 } from "../lib/remoteplay";
 import { logAction } from "../lib/appLog";
 import { errorText, needsConnection } from "../lib/errorText";
 import { errorWords, useActivity } from "../state/activity";
@@ -160,6 +161,16 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                               {u.accountId}
                             </span>
                             <CopyId value={u.accountId} />
+                            {accountIdToPairingB64(u.accountId) && (
+                              <>
+                                {" · "}
+                                {tr("account_id_b64_label")}{" "}
+                                <span className="font-mono" dir="ltr">
+                                  {accountIdToPairingB64(u.accountId)}
+                                </span>
+                                <CopyId value={accountIdToPairingB64(u.accountId) ?? ""} />
+                              </>
+                            )}
                           </>
                         )}
                       </p>

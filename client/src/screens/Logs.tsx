@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { ArrowUpDown, Check, Copy, Loader2, MessageSquareText, RefreshCw, Rocket, ScrollText, Terminal, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, Check, Copy, Download, Loader2, Pause, Play, MessageSquareText, RefreshCw, Rocket, ScrollText, Terminal, Trash2, type LucideIcon } from "lucide-react";
 import {
   EngineError,
   getDetailedLogs,
@@ -23,6 +23,7 @@ import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { Tabs } from "../components/Tabs";
 import { formatBytes } from "../lib/format";
 import { afterMark, clearMark, setClearMark } from "../lib/logClear";
+import { saveTextFile } from "../lib/desktop";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -379,8 +380,11 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
   );
 }
 
+/** How often Play reads the kernel log again. */
+const KERNEL_LIVE_MS = 3000;
+
 /** The PS4 kernel's log (its message buffer), read through the helper; reading it takes nothing
- *  away. */
+ *  away. Play reads it again every few seconds; the box shows only the lines with what is typed. */
 function KernelLogView({ addr }: { addr: string }) {
   const tr = useTr();
   const [full, setText] = useState<string | null>(null);
@@ -402,25 +406,54 @@ function KernelLogView({ addr }: { addr: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+  // Live: read again every few seconds while shown (reading takes nothing away from the PS4).
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => document.visibilityState === "visible" && void load(), KERNEL_LIVE_MS);
+    return () => clearInterval(t);
+  }, [live, load]);
+  const [filter, setFilter] = useState("");
+  const lines = (text ?? "").split("\n");
+  const kept = filter.trim() ? lines.filter((l) => l.toLowerCase().includes(filter.trim().toLowerCase())) : lines;
+  const shownText = kept.join("\n");
+  const save = () => void saveTextFile(`ps4-kernel-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.log`, tr("logs_download"), shownText);
   return (
     <Card
       title={tr("logs_tab_kernel")}
       actions={
         <>
+          <Button onClick={() => setLive((v) => !v)} aria-pressed={live} data-testid="kernel-live">
+            {live ? <Pause className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+            {tr(live ? "klog_pause" : "klog_play")}
+          </Button>
+          <Button onClick={save} disabled={!shownText}>
+            <Download className="h-4 w-4" aria-hidden />
+            {tr("logs_download")}
+          </Button>
           <Button onClick={() => void load()} disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
             {tr("logs_refresh")}
           </Button>
-          <CopyButton text={text ?? ""} />
+          <CopyButton text={shownText} />
           <ClearButton onClear={clear} disabled={!text} />
         </>
       }
     >
       <p className="mb-3 text-xs text-[var(--color-muted)]">{tr("logs_kernel_hint")}</p>
+      <input
+        type="search"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        placeholder={tr("logs_filter_text")}
+        aria-label={tr("logs_filter_text")}
+        dir="ltr"
+        className="mb-3 min-h-9 w-full max-w-sm rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm"
+      />
       {error !== null && <ErrorCard error={error} onRetry={() => void load()} retrying={loading} />}
       {text === null && error === null && <p className="text-sm text-[var(--color-muted)]">{tr("checking")}</p>}
       {text !== null && (
-        <LogBox version={text}>{text ? text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}</LogBox>
+        <LogBox version={shownText}>{shownText ? shownText : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}</LogBox>
       )}
     </Card>
   );

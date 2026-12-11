@@ -6,6 +6,7 @@ import { Button } from "../components/Button";
 import { logAction } from "../lib/appLog";
 import { findMovedConsole, hostIdOf, moveHostId, rememberHostIds, shouldLook } from "../lib/movedConsole";
 import { usePayloadsStore } from "../lib/payloads";
+import { moveConsoleSettings } from "../state/consoleSettings";
 import { useConsolesStore } from "../state/consoles";
 import { useConsoleStatusStore } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
@@ -74,6 +75,7 @@ export function MovedConsoleBanner() {
         logAction(`console moved: ${from} -> ${to}`);
         useMovedStore.setState({ offer: null });
         moveHostId(from, to);
+        moveConsoleSettings(from, to);
         // The loader port saved for it goes with it.
         const payloads = usePayloadsStore.getState();
         if (payloads.ports[from]) payloads.setPort(to, payloads.ports[from]);

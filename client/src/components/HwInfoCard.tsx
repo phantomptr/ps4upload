@@ -30,6 +30,7 @@ export function HwInfoCard({ addr, enabled }: { addr: string; enabled: boolean }
   if (info.cpus) rows.push([tr("hw_info_cores"), String(info.cpus)]);
   if (info.memory) rows.push([tr("hw_info_memory"), formatBytes(info.memory)]);
   if (info.uptimeS !== null) rows.push([tr("hw_info_uptime"), formatDuration(info.uptimeS)]);
+  if (info.load) rows.push([tr("hw_load_avg"), info.load.map((n) => n.toFixed(2)).join(" / ")]);
   if (rows.length === 0) return null;
   return (
     <Card title={tr("hw_info_title")} icon={Cpu}>

@@ -504,6 +504,28 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 }
             }
         }
+        gen::METHOD_NET_INTERFACES => text(json!({
+            "ok": true,
+            "interfaces": [{ "name": "eth0", "up": true, "mtu": 1500, "mac": "00:11:22:33:44:55", "ipv4": "192.0.2.10" }],
+        })),
+        gen::METHOD_POWER_TELEMETRY => text(json!({
+            "ok": true, "status": "partial", "operating_seconds": 7200, "boot_cycles": 12,
+            "thermal_alert_flags": null, "power_up_cause": null,
+        })),
+        gen::METHOD_TIME_SET => text(json!({ "ok": true, "before": 1, "unix": b["unix"] })),
+        gen::METHOD_PERIPH_CONTROL if b["action"] == "beep" => {
+            text(json!({ "ok": true, "action": "beep" }))
+        }
+        gen::METHOD_PERIPH_CONTROL => text(json!({ "ok": false, "err": "unavailable" })),
+        // The shell: the command back, and `cd`.
+        gen::METHOD_SHELL_EXEC => {
+            let cmd = b["cmd"].as_str().unwrap_or("");
+            let cwd = cmd.strip_prefix("cd ").or(b["cwd"].as_str()).unwrap_or("/");
+            text(json!({
+                "ok": true, "exit_code": 0, "timed_out": false, "stdout": format!("ran {cmd}\n"),
+                "cwd": cwd, "session_id": b["session_id"], "truncated": false,
+            }))
+        }
         // A real connect from this computer, as the helper's would be from the PS4.
         gen::METHOD_NET_REACH => {
             let host = b["host"].as_str().unwrap_or("");

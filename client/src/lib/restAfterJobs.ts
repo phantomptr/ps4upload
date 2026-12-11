@@ -31,8 +31,8 @@ const KEEPS_AWAKE: ReadonlySet<ActivityKind> = new Set([
 export const REST_DELAY_MS = 30_000;
 
 /** The PS4 a finished entry should put to rest, or null. */
-export function restTrigger(entry: ActivityEntry, enabled: boolean, fallbackAddr: string | null): string | null {
-  if (!enabled || entry.outcome !== "done" || !TRIGGERS.has(entry.kind)) return null;
+export function restTrigger(entry: ActivityEntry, fallbackAddr: string | null): string | null {
+  if (entry.outcome !== "done" || !TRIGGERS.has(entry.kind)) return null;
   return entry.addr || fallbackAddr || null;
 }
 

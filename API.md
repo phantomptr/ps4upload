@@ -26,7 +26,7 @@ Each route's `x-ps4upload.access` in the OpenAPI document says who may call it:
 | Access | Who |
 |---|---|
 | `loopback` | This computer, and the addresses in `PS4UPLOAD_ALLOW_IP`, with the browser origin and host checks above. Most routes. |
-| `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`. |
+| `strict-local` | This computer only, whatever `PS4UPLOAD_ALLOW_IP` allows (403 `local_only`): `POST /api/mgmt/call`, `POST /api/ps4/shell/run`. |
 | `host-checked` | A route that checks the name it was reached by itself. |
 | `lan-open` | Served to the local network on purpose, each with its own gate: the PS4's package downloads (port 19311) and Minion's pages. |
 | `mcp` | The MCP endpoint `/mcp`: the same guard, and the owner's switch for what AI assistants may do. |
@@ -329,6 +329,11 @@ both (`cleaned` says whether the PS4's copy went). It ignores the upload speed l
 |---|---|
 | `GET /api/ps4/process/list?addr=` | `{"ok":true,"procs":[{"pid","ppid","name","title_id","app_id","memory_mib","threads","kind":"app"\|"payload"\|"system","is_self":bool,"protected":null\|"helper"\|"kernel"\|"system"}],"self","truncated":bool}`. `kind`: `app` has a title id (sceKernelGetAppInfo) that is not Sony's NPXS; `payload` has no app id and a name ending `.elf` that is not one of Sony's (Sce*, mini-syscore, GnmCompositor, orbis_*, fs_cleaner) |
 | `POST /api/ps4/process/kill` `{"addr","pid","name"?}` | `{"ok":true,"pid","name"}` (SIGKILL). Only a game, app or homebrew payload: the helper refuses its own process, the kernel's and every other process of the PS4's own (403 `protected`); the pid now names another process than `name`: 409 `changed`; gone: 404 `not_found`; pid 0 or 1: 400 `bad_request` |
+| `GET /api/ps4/net/interfaces?addr=` | `{"ok":true,"interfaces":[{"name","up","mtu","mac","ipv4"}]}`: the PS4's network interfaces. Not tested on a PS4 yet |
+| `GET /api/ps4/power/telemetry?addr=` | `{"ok":true,"status":"ok"\|"partial"\|"calls_failed"\|"unsupported_firmware","operating_seconds","boot_cycles","thermal_alert_flags","power_up_cause"}` (null: not read): the PS4's own counters. Not tested on a PS4 yet |
+| `POST /api/ps4/peripheral` `{"addr","action":"beep"\|"eject_disc"\|"bd_power_off"\|"bd_power_on"}` | `{"ok":true,"action"}`. A PS4 without the call: 501 `unsupported`. Not tested on a PS4 yet |
+| `POST /api/ps4/time/sync` `{"addr"}` | `{"ok":true,"before","unix"}`: the PS4's clock set to this computer's. Not tested on a PS4 yet |
+| `POST /api/ps4/shell/run` `{"addr","cmd","cwd"?,"session_id"?,"timeout_s"?: 30}` | `{"ok":true,"exit_code","timed_out","stdout","cwd","session_id","truncated"}`: one command of the helper's built-in shell (`help` lists them; there is no `/bin/sh`). It reads anything on the PS4 but the helper's keys, changes only inside `/data` and the drives (never a save), and stops only what `process/kill` may. The output is cut at about 30 KiB (`truncated`). This computer only (403 `local_only`), whatever `PS4UPLOAD_ALLOW_IP` allows. Needs a helper from 0.0.16 on (501 `unsupported`). Not tested on a PS4 yet |
 | `GET /api/ps4/net/ports?addr=` | `{"ports":[{"port","proto":"tcp"\|"udp"}],"checked":[ports],"complete":true,"elapsed_ms","names"}`: which of a fixed list of ports something holds (21, 22, 80, 443, 987, 1337, 2121, 3232, 8080, 9020, 9021, 9028, 9090, 9130, 9131, 9295-9297, 12800: FTP, SSH, web, Remote Play, payload loaders, debug servers, the helper), TCP and UDP, found by the helper trying to bind each one (no connection, nothing sent). `names` says what holds a port several tools use: `{"9028":"nexHEN"}`, or `"Homebrew enabler"` when it can't tell |
 
 Not tried on a PS4 yet. An older helper answers these with 501 `unsupported`.
@@ -1292,8 +1297,8 @@ a week are removed when the next one starts.
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
 | `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
 | `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
-| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default) |
-| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?}` | the settings now (a field left out stays); out of range: 400 `bad_request` |
+| `GET /api/transfers/settings?addr=` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool,"wake_by_ps4"?:{"<address>":bool}}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default. With `addr`, as it is for that PS4; without, for every PS4 with no choice of its own in `wake_by_ps4`) |
+| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?,"addr"?}` (`addr`: `wake_for_uploads` for that PS4 only) | the settings now (a field left out stays); out of range: 400 `bad_request` |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 
@@ -1521,7 +1526,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Mesh Drive | `drive_list`, `drive_sync`, `drive_pause` |
 | Temperatures and power | `hw_temps`, `power_control` |
-| Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
+| Processes, ports and the shell | `processes_list`, `processes_kill`, `net_ports`, `shell_run` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
 | Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write`, `files_extract` (a copy, an unpacking or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
 | Stopping an install | `install_cancel_on_console` |
@@ -1581,6 +1586,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 | `profile_set_local_username` | Rename a user on the PS4 |
 | `profile_apply_avatar`, `profile_avatar_restore` | Write a user's picture files in the PS4's system data (or put the old ones back) |
 | `user_delete` | Remove a user and their saves from the PS4; cannot be undone (Settings › Experimental) |
+| `shell_run` | One command of the helper's built-in shell on the PS4 (this computer only) |
 | `processes_kill` | Stop a game, app or homebrew payload on the PS4 (anything unsaved in it is lost) |
 | `files_move` | Move a file or folder on the PS4 (the old path is gone) |
 | `files_copy`, `files_extract` | Copy, or unpack a .zip, on the PS4 (with `overwrite`, replaces files of the same name) |

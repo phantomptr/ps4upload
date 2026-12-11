@@ -104,21 +104,6 @@
         ],
         "type": "object"
       },
-      "AddrQuery": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "AgentAccessChange": {
         "additionalProperties": false,
         "properties": {
@@ -3751,6 +3736,28 @@
         },
         "type": "object"
       },
+      "PeripheralBody": {
+        "properties": {
+          "action": {
+            "description": "`beep`, `eject_disc`, `bd_power_off` or `bd_power_on`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Phase": {
         "properties": {
           "ended_at_ms": {
@@ -5400,6 +5407,52 @@
         ],
         "type": "object"
       },
+      "ShellBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "cmd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cwd": {
+            "description": "The folder it runs in (default `/`); a session's own folder wins over it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "description": "Keeps `cd` across calls.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeout_s": {
+            "description": "How long to wait for the answer (default 30, at most 120).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "x-aliases": [
+              "timeout_secs"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SigninBody": {
         "properties": {
           "addr": {
@@ -6794,6 +6847,21 @@
         },
         "type": "object"
       },
+      "engine.console_logs.AddrQuery": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.console_tools.CancelBody": {
         "properties": {
           "addr": {
@@ -6841,6 +6909,21 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.fan.AddrQuery": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -7852,6 +7935,17 @@
       },
       "engine.transfer_controls.SettingsBody": {
         "properties": {
+          "addr": {
+            "description": "The PS4 `wake_for_uploads` is for; left out: every PS4 with no choice of its own.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
           "bandwidth_cap_mbps": {
             "description": "MB/s; null or 0 for no limit.",
             "x-rust-type": "Option<Option<f64>>"
@@ -7875,8 +7969,15 @@
               "null"
             ]
           },
+          "wake_by_ps4": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "The same for one PS4, by its address without a port ([`Settings::wakes`]).",
+            "type": "object"
+          },
           "wake_for_uploads": {
-            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`).",
+            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`): for a PS4 with no\nchoice of its own (the one value for all of them, before each had one).",
             "type": "boolean"
           }
         },
@@ -20196,7 +20297,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddrQuery"
+                "$ref": "#/components/schemas/engine.fan.AddrQuery"
               }
             }
           },
@@ -23646,6 +23747,63 @@
         }
       }
     },
+    "/api/ps4/net/interfaces": {
+      "get": {
+        "description": "`GET /api/ps4/net/interfaces?addr=` → `{ok:true, interfaces:[{name, up, mtu, mac, ipv4}]}`:\nthe PS4's network interfaces.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's network interfaces",
+        "tags": [
+          "processes"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/net/ports": {
       "get": {
         "description": "`GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: \"tcp\"|\"udp\"}], checked:[ports],\ncomplete, elapsed_ms, names}`: which of a fixed list of ports that matter for PS4 homebrew and this\napp (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on\nthe PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).\n`names` says what holds a port several tools use, by its number, when that can be told:\n`{\"9028\": \"nexHEN\"}` or `\"Homebrew enabler\"` (only nexHEN's installer, on 12800, is asked).",
@@ -24789,6 +24947,60 @@
         }
       }
     },
+    "/api/ps4/peripheral": {
+      "post": {
+        "description": "`POST /api/ps4/peripheral {addr, action: \"beep\"|\"eject_disc\"|\"bd_power_off\"|\"bd_power_on\"}` →\n`{ok:true, action}`: the beeper and the disc drive. Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeripheralBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The beeper and the disc drive",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/power": {
       "post": {
         "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`. The PS4 does not do it:\n409 `refused` with its code.",
@@ -24866,6 +25078,63 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/power/telemetry": {
+      "get": {
+        "description": "`GET /api/ps4/power/telemetry?addr=` → `{ok:true, status: \"ok\"|\"partial\"|\"calls_failed\"|\n\"unsupported_firmware\", operating_seconds, boot_cycles, thermal_alert_flags, power_up_cause}`:\nthe PS4's own counters (null: not read). Asked for by hand only: not tested on a PS4 yet.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's own counters: hours on, starts, thermal alerts",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -29967,6 +30236,77 @@
         }
       }
     },
+    "/api/ps4/shell/run": {
+      "post": {
+        "description": "`POST /api/ps4/shell/run {addr, cmd, cwd?, session_id?, timeout_s?}` → `{ok:true, exit_code,\ntimed_out, stdout, cwd, session_id, truncated}`: one command of the helper's built-in shell\n(`help` lists them), in the helper's own process. It reads anything on the PS4 but the\nhelper's keys, and changes only what the file routes may. What it prints is cut at about\n30 KiB (`truncated`). This computer only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShellBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "$ref": "#/components/schemas/Client"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Run one command of the helper's built-in shell on the PS4",
+        "tags": [
+          "consoles",
+          "strict-local"
+        ],
+        "x-ps4upload": {
+          "access": "strict-local",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "struct"
+        }
+      }
+    },
     "/api/ps4/shutdown": {
       "post": {
         "description": "`POST /api/ps4/shutdown?addr=` — asks the helper to exit.",
@@ -30486,6 +30826,56 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/time/sync": {
+      "post": {
+        "description": "`POST /api/ps4/time/sync {addr}` → `{ok:true, before, unix}`: sets the PS4's clock to this\ncomputer's. Saves and trophies made from then on carry the new time. Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.console_logs.AddrQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set the PS4's clock to this computer's",
+        "tags": [
+          "hardware"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -35727,15 +36117,35 @@
     },
     "/api/transfers/settings": {
       "get": {
-        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps, wake_for_uploads}`: the speed limit for\neach upload, in MB/s (null: none), and whether a PS4 in rest mode is woken when an upload waits\nfor it (one paired for Remote Play).",
+        "description": "`GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?}`:\nthe speed limit for each upload, in MB/s (null: none), and whether a PS4 in rest mode (one\npaired for Remote Play) is woken when an upload waits for it: the PS4 at `addr`, or, without\none, any PS4 with no choice of its own in `wake_by_ps4`.",
+        "parameters": [
+          {
+            "description": "The PS4 whose `wake_for_uploads` is asked for.",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/engine.transfers.Settings"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "403": {
             "$ref": "#/components/responses/Error",
@@ -35746,17 +36156,26 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The upload speed limit",
+        "summary": "The upload speed limit, and whether a resting PS4 is woken for an upload",
         "tags": [
           "transfers"
         ],
         "x-ps4upload": {
           "access": "loopback",
-          "response_schema": "json-unknown"
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "struct"
         }
       },
       "post": {
-        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?}` → the settings now. A\nfield left out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, addr?}` → the settings\nnow (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field\nleft out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35795,12 +36214,21 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Set the upload speed limit",
+        "summary": "Set the upload speed limit, and whether a resting PS4 is woken for an upload",
         "tags": [
           "transfers"
         ],
         "x-ps4upload": {
           "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
           "response_schema": "struct"
         }
       }

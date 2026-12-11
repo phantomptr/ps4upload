@@ -1,14 +1,14 @@
 //! Upload controls beyond cancel and retry: pause, resume, "send now" and the speed limit
 //! (`transfers` module for how each behaves).
 
-use axum::extract::{Path as UrlPath, State};
+use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::transfers::{Change, Settings};
+use crate::transfers::{ps4_key, Change, Settings};
 use crate::{api_err, AppState};
 
 /// The highest speed limit taken, in MB/s.
@@ -51,11 +51,27 @@ pub async fn send_now(State(st): State<AppState>, UrlPath(id): UrlPath<String>) 
     answer(st.transfers.send_now(&id), "go first")
 }
 
-/// `GET /api/transfers/settings` → `{bandwidth_cap_mbps, wake_for_uploads}`: the speed limit for
-/// each upload, in MB/s (null: none), and whether a PS4 in rest mode is woken when an upload waits
-/// for it (one paired for Remote Play).
-pub async fn settings_get(State(st): State<AppState>) -> Response {
-    Json(st.transfers.settings()).into_response()
+#[derive(Deserialize)]
+pub struct SettingsQuery {
+    /// The PS4 whose `wake_for_uploads` is asked for.
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+}
+
+/// The settings, as they are for the PS4 at `addr` when one is named.
+fn settings_for(mut s: Settings, addr: Option<&str>) -> Response {
+    if let Some(a) = addr.map(str::trim).filter(|a| !a.is_empty()) {
+        s.wake_for_uploads = s.wakes(a);
+    }
+    Json(s).into_response()
+}
+
+/// `GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?}`:
+/// the speed limit for each upload, in MB/s (null: none), and whether a PS4 in rest mode (one
+/// paired for Remote Play) is woken when an upload waits for it: the PS4 at `addr`, or, without
+/// one, any PS4 with no choice of its own in `wake_by_ps4`.
+pub async fn settings_get(State(st): State<AppState>, Query(q): Query<SettingsQuery>) -> Response {
+    settings_for(st.transfers.settings(), q.addr.as_deref())
 }
 
 #[derive(Deserialize)]
@@ -64,6 +80,9 @@ pub struct SettingsBody {
     #[serde(default, deserialize_with = "some_or_null")]
     bandwidth_cap_mbps: Option<Option<f64>>,
     wake_for_uploads: Option<bool>,
+    /// The PS4 `wake_for_uploads` is for; left out: every PS4 with no choice of its own.
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
 }
 
 /// A field given as `null` is `Some(None)`, one left out `None` (leave it as it is).
@@ -75,8 +94,9 @@ where
     Option::<T>::deserialize(d).map(Some)
 }
 
-/// `POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?}` → the settings now. A
-/// field left out stays as it is. Uploads that start or
+/// `POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, addr?}` → the settings
+/// now (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field
+/// left out stays as it is. Uploads that start or
 /// resume from now on use the limit; one running now keeps its own until it is paused and
 /// resumed.
 pub async fn settings_set(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
@@ -93,12 +113,20 @@ pub async fn settings_set(State(st): State<AppState>, Json(b): Json<SettingsBody
             )
         }
     };
-    let s = Settings {
+    let mut s = Settings {
         bandwidth_cap_mbps: cap,
-        wake_for_uploads: b.wake_for_uploads.unwrap_or(now.wake_for_uploads),
+        ..now
     };
+    let addr = b.addr.as_deref().map(str::trim).filter(|a| !a.is_empty());
+    match (b.wake_for_uploads, addr) {
+        (Some(on), Some(a)) => {
+            s.wake_by_ps4.insert(ps4_key(a), on);
+        }
+        (Some(on), None) => s.wake_for_uploads = on,
+        (None, _) => {}
+    }
     match st.transfers.set_settings(s.clone()) {
-        Ok(()) => Json(s).into_response(),
+        Ok(()) => settings_for(s, addr),
         Err(e) => api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal",

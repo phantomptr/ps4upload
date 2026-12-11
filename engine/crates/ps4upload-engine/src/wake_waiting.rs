@@ -1,7 +1,7 @@
 //! A PS4 in rest mode is woken when an upload waits for it: one on the engine's queue, one that
 //! stopped moving, or one that waits to go on by itself. On by default, and only a PS4 paired
-//! for Remote Play is woken (the pairing holds what a wake needs); Settings turns it off
-//! (`POST /api/transfers/settings {wake_for_uploads}`).
+//! for Remote Play is woken (the pairing holds what a wake needs); Settings turns it off for each
+//! PS4 (`POST /api/transfers/settings {wake_for_uploads, addr}`).
 //!
 //! Only a PS4 that says it rests is sent anything. One that woke and whose helper never came
 //! back goes to sleep again by itself: after [`MOST`] wakes with nothing answering it is left
@@ -59,15 +59,13 @@ pub fn start(st: AppState) {
         let mut sent = HashMap::new();
         loop {
             tokio::time::sleep(EVERY).await;
-            if !st.transfers.settings().wake_for_uploads {
-                sent.clear();
-                continue;
-            }
+            let settings = st.transfers.settings();
             let waiting: HashSet<String> = st
                 .queue
                 .waits_for()
                 .into_iter()
                 .chain(st.transfers.waits_for())
+                .filter(|host| settings.wakes(host))
                 .collect();
             look(waiting, &mut sent, Instant::now(), rests, |host| {
                 wake(st.clone(), host)

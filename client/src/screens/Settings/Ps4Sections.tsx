@@ -4,14 +4,18 @@ import { ArrowRight, Cable, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { removeHelperFromPs4 } from "../../api/engine";
 import { Button, Callout, Select, Toggle, useConfirm } from "../../components";
+import { NexhenLine } from "../../components/NexhenLine";
 import { KeepPs4AwakeSettings } from "../../components/settings/KeepPs4AwakeSettings";
 import { Ps4Tailscale } from "../../components/tailscale/Ps4Tailscale";
 import { logAction } from "../../lib/appLog";
 import { errorText } from "../../lib/errorText";
+import { isTauriEnv } from "../../lib/tauriEnv";
 import { useConsolesStore, type SavedConsole } from "../../state/consoles";
+import { helperStoppedByHand } from "../../state/bringUp";
+import { useConsoleSettings, useConsoleSettingsStore } from "../../state/consoleSettings";
 import { recheckSoon, useConsoleRuntime } from "../../state/consoleStatus";
 import { useTr } from "../../state/lang";
-import { useSettings } from "../../state/settings";
+import { AutoBringUpToggle, BringUpPlaylistSelect } from "./ConsoleBringUp";
 import { Section } from "./SettingsLayout";
 
 /** In place of the sections while no PS4 is saved. */
@@ -47,16 +51,51 @@ export function Ps4Picker({ addr, onPick }: { addr: string; onPick: (addr: strin
   );
 }
 
-export function RestMode() {
+/** Getting the helper onto it: by itself, and what goes with it. The app only (state/bringUp),
+ *  but for what the PS4 does itself (nexHEN starting the helper). */
+export function Connecting({ addr }: { addr: string }) {
   const tr = useTr();
-  const restAfterJobs = useSettings((s) => s.restAfterJobs);
-  const set = useSettings((s) => s.set);
+  const { light } = useConsoleRuntime(addr);
+  const { reconnect, updateHelper } = useConsoleSettings(addr);
+  const set = useConsoleSettingsStore((s) => s.set);
+  const untested = (hint: string) => `${tr(hint)} ${tr("np_untested")}`;
   return (
     <div className="grid gap-3">
-      <KeepPs4AwakeSettings />
+      {isTauriEnv() && (
+        <>
+          <AutoBringUpToggle addr={addr} hint={untested("auto_bringup_hint")} />
+          <Toggle
+            checked={reconnect}
+            onChange={(on) => set(addr, { reconnect: on })}
+            label={tr("auto_reconnect_label")}
+            hint={untested("auto_reconnect_hint")}
+            testId="auto-reconnect"
+          />
+          <Toggle
+            checked={updateHelper}
+            onChange={(on) => set(addr, { updateHelper: on })}
+            label={tr("helper_auto_update_label")}
+            hint={untested("helper_auto_update_hint")}
+            testId="helper-auto-update"
+          />
+        </>
+      )}
+      <BringUpPlaylistSelect addr={addr} />
+      <NexhenLine addr={addr} ready={light === "up"} />
+    </div>
+  );
+}
+
+export function RestMode({ addr }: { addr: string }) {
+  const tr = useTr();
+  const { restAfterJobs } = useConsoleSettings(addr);
+  const set = useConsoleSettingsStore((s) => s.set);
+  return (
+    <div className="grid gap-3">
+      <KeepPs4AwakeSettings addr={addr} />
       <Toggle
         checked={restAfterJobs}
-        onChange={(on) => set({ restAfterJobs: on })}
+        onChange={(on) => set(addr, { restAfterJobs: on })}
         label={tr("rest_after_label")}
         hint={tr("rest_after_hint")}
         testId="rest-after-jobs"
@@ -87,7 +126,8 @@ export function OnOtherScreens({ addr }: { addr: string }) {
     navigate(to);
   };
   const links = [
-    { to: "/hardware", key: "settings_ps4_fan_link" },
+    { to: "/console", key: "settings_ps4_fan_link" },
+    { to: "/shared-folders", key: "settings_ps4_shares_link" },
     { to: "/connection", key: "settings_ps4_connection_link" },
   ];
   return (
@@ -131,6 +171,7 @@ export function RemovePs4Upload({ console: c }: { console: SavedConsole }) {
           ? { ok: false, text: tr("remove_ps4u_partly", { removed: res.removed, failed: res.failed }) }
           : { ok: true, text: tr("remove_ps4u_done", { removed: res.removed }) },
       );
+      helperStoppedByHand(c.addr);
       recheckSoon(c.addr);
     } catch (e) {
       setNote({ ok: false, text: errorText(tr, e) });

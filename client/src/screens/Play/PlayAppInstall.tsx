@@ -31,7 +31,7 @@ export function playAppStatusText(tr: Tr, s: PlayAppStatus): string {
  * through the install list like any package (the PS4 downloads it from this version's release).
  * Hidden until the helper answers.
  */
-export function PlayAppInstall({ host }: { host: string | null }) {
+export function PlayAppInstall({ host, bare = false }: { host: string | null; /** Without its own card and title (Settings). */ bare?: boolean }) {
   const tr = useTr();
   const { light } = useConsoleRuntime(host);
   const up = light === "up";
@@ -117,11 +117,11 @@ export function PlayAppInstall({ host }: { host: string | null }) {
   return (
     <section
       aria-labelledby="pai-title"
-      className="space-y-2 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4"
+      className={bare ? "space-y-2" : "space-y-2 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4"}
       data-testid="play-app"
       data-action={s.action}
     >
-      <h2 id="pai-title" className="flex items-center gap-2 text-sm font-semibold">
+      <h2 id="pai-title" className={bare ? "sr-only" : "flex items-center gap-2 text-sm font-semibold"}>
         <Tv size={16} aria-hidden />
         {tr("pai_title", undefined, "PS4Upload Play on this PS4")}
       </h2>

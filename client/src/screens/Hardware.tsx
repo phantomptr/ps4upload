@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Thermometer } from "lucide-react";
+import { ScrollText, Thermometer } from "lucide-react";
 import { getTemps, needsNewerHelper } from "../api/engine";
 import { EmptyState, Spinner } from "../components";
 import { Card, PageHeader } from "../components/Card";
+import { NetworkInterfacesCard, PeripheralCard, SystemTimeCard, TelemetryCard } from "../components/ConsoleHwCards";
 import { HwInfoCard } from "../components/HwInfoCard";
 import { FanThreshold } from "../components/FanThreshold";
 import { RegistryCompare } from "../components/RegistryCompare";
@@ -63,7 +64,19 @@ function HardwareView({ ps4 }: { ps4: SavedConsole }) {
       </p>
 
       {reads && <FanThreshold addr={ps4.addr} />}
+      {reads && <SystemTimeCard addr={ps4.addr} />}
+      {reads && <NetworkInterfacesCard addr={ps4.addr} />}
+      {reads && <TelemetryCard addr={ps4.addr} />}
+      {reads && <PeripheralCard addr={ps4.addr} />}
       {reads && <RegistryCompare addr={ps4.addr} />}
+
+      {/* The kernel log has its own tab under Logs. */}
+      <p className="text-sm lg:col-span-2">
+        <Link to="/tasks?tab=logs&log=kernel" className="inline-flex items-center gap-1 font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+          <ScrollText size={13} aria-hidden />
+          {tr("hw_kernel_log_link")}
+        </Link>
+      </p>
     </div>
   );
 }

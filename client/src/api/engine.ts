@@ -3277,8 +3277,9 @@ function parseTransferSettings(v: unknown): TransferSettings {
   };
 }
 
-export async function getTransferSettings(opts?: RequestOptions): Promise<TransferSettings> {
-  return parseTransferSettings(await request("/api/transfers/settings", opts));
+/** `addr`: whether that PS4 is woken (each has its own choice). */
+export async function getTransferSettings(opts?: RequestOptions, addr?: string): Promise<TransferSettings> {
+  return parseTransferSettings(await request(`/api/transfers/settings${addr ? `?addr=${q(addr)}` : ""}`, opts));
 }
 
 /** The speed limit (MB/s, null or 0 for none): uploads that start or resume from now on use it. */
@@ -3295,10 +3296,10 @@ export async function setTransferSettings(
   );
 }
 
-/** Wake a PS4 in rest mode when an upload waits for it, or not. */
-export async function setWakeForUploads(on: boolean, opts?: RequestOptions): Promise<TransferSettings> {
+/** Wake this PS4 when it is in rest mode and an upload waits for it, or not. */
+export async function setWakeForUploads(on: boolean, addr: string, opts?: RequestOptions): Promise<TransferSettings> {
   return parseTransferSettings(
-    await request("/api/transfers/settings", { method: "POST", json: { wake_for_uploads: on }, ...opts }),
+    await request("/api/transfers/settings", { method: "POST", json: { wake_for_uploads: on, addr }, ...opts }),
   );
 }
 
@@ -3936,6 +3937,43 @@ export async function listProcesses(addr: string, opts?: RequestOptions): Promis
  *  than `name` now: 409 `changed`; gone: 404 `not_found`. */
 export async function killProcess(addr: string, pid: number, name: string, opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/process/kill", { method: "POST", json: { addr, pid, name }, ...opts });
+}
+
+export interface ShellResult {
+  exitCode: number | null;
+  timedOut: boolean;
+  /** What it printed, at most about 30 KiB (`truncated`: the rest was cut off). */
+  stdout: string;
+  truncated: boolean;
+  /** Where the next command runs. */
+  cwd: string;
+}
+
+/** One command of the helper's built-in shell. Another computer than the engine's: 403
+ *  `local_only`; an older helper: 501 `unsupported`. */
+export async function shellRun(
+  addr: string,
+  cmd: string,
+  sessionId: string,
+  cwd: string,
+  opts?: RequestOptions,
+): Promise<ShellResult> {
+  const o = obj(
+    await request("/api/ps4/shell/run", {
+      method: "POST",
+      json: { addr, cmd, session_id: sessionId, cwd, timeout_s: 60 },
+      // The engine answers first (a search in the helper stops after 30 s).
+      timeoutMs: 70_000,
+      ...opts,
+    }),
+  );
+  return {
+    exitCode: typeof o.exit_code === "number" ? o.exit_code : null,
+    timedOut: o.timed_out === true,
+    stdout: str(o, "stdout") ?? "",
+    truncated: o.truncated === true,
+    cwd: str(o, "cwd") ?? cwd,
+  };
 }
 
 export interface PortInUse {

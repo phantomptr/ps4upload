@@ -518,7 +518,10 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await page.getByRole("tab", { name: "This PS4" }).click();
   await page.getByTestId("rest-after-jobs").check();
   const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.settings.v1"));
-  expect(JSON.parse(saved ?? "{}")).toMatchObject({ restAfterJobs: true, uiScale: 1.25 });
+  expect(JSON.parse(saved ?? "{}")).toMatchObject({ restAfterJobs: false, uiScale: 1.25 });
+  // This PS4's own: no other has it.
+  const own = await page.evaluate(() => window.localStorage.getItem("ps4upload.console_settings.v1"));
+  expect(Object.values(JSON.parse(own ?? "{}"))).toEqual([{ restAfterJobs: true }]);
   expect(errors).toEqual([]);
 });
 
@@ -1222,7 +1225,7 @@ test("a folder's Properties can measure its size on the PS4", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test("a payload playlist keeps the picked order", async ({ page }) => {
+test("a payload playlist is made, put in order and kept", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await page.addInitScript(() => {
@@ -1239,13 +1242,25 @@ test("a payload playlist keeps the picked order", async ({ page }) => {
   });
   await mockEngine(page);
   await page.goto("/#/payloads?tab=send");
-  const list = page.getByTestId("payload-playlist");
-  await list.getByRole("button", { name: "hen.bin" }).click();
-  await list.getByRole("button", { name: "ftp.elf" }).click();
-  await expect(list.getByRole("button", { name: "1. hen.bin" })).toHaveAttribute("aria-pressed", "true");
-  await expect(list.getByRole("button", { name: "2. ftp.elf" })).toBeVisible();
+  await page.getByRole("button", { name: "New playlist" }).click();
+  const list = page.getByTestId("playlist");
+  // Nothing to send yet.
+  await expect(list.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
+  await list.getByRole("combobox", { name: "Recent payloads" }).selectOption({ label: "ftp.elf" });
+  await list.getByRole("combobox", { name: "Recent payloads" }).selectOption({ label: "hen.bin" });
+  const steps = list.getByRole("listitem");
+  await expect(steps).toHaveText([/01.*ftp\.elf/, /02.*hen\.bin/]);
+  await steps.nth(1).getByRole("button", { name: "Move up" }).click();
+  await expect(steps).toHaveText([/01.*hen\.bin/, /02.*ftp\.elf/]);
   // The web page sends them too: they are files on the engine's computer.
-  await expect(list.getByRole("button", { name: "Send 2 in order" })).toBeEnabled();
+  await expect(list.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  // Kept, name and all.
+  await list.getByRole("button", { name: "New playlist" }).click();
+  await list.getByRole("textbox", { name: "Playlist name" }).fill("Every start");
+  await list.getByRole("textbox", { name: "Playlist name" }).press("Enter");
+  await page.reload();
+  await expect(list.getByRole("button", { name: "Every start" })).toBeVisible();
+  await expect(steps).toHaveText([/01.*hen\.bin/, /02.*ftp\.elf/]);
   expect(errors).toEqual([]);
 });
 

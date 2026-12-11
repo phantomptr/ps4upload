@@ -1,6 +1,6 @@
 //! The PS4 kernel's log and clock, read through the helper: `log.syslog` (the kernel's message
 //! buffer, what dmesg shows; reading it takes nothing away), `log.klog` (/dev/klog: what is queued
-//! there, taken from it) and `time.get`. Nothing is set.
+//! there, taken from it) `time.get` and `time.set`.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -126,6 +126,17 @@ pub async fn time(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Res
         "uptime_s": v.get("uptime_s").and_then(Value::as_i64),
     }))
     .into_response()
+}
+
+/// `POST /api/ps4/time/sync {addr}` → `{ok:true, before, unix}`: sets the PS4's clock to this
+/// computer's. Saves and trophies made from then on carry the new time. Not tested on a PS4 yet.
+pub async fn time_sync(State(st): State<AppState>, Json(q): Json<AddrQuery>) -> Response {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    ps4upload_core::clog!(Info, "helper", "the PS4's clock is set to this computer's");
+    crate::api::text_call_pub(&st, q.addr, gen::METHOD_TIME_SET, json!({ "unix": now })).await
 }
 
 #[cfg(test)]

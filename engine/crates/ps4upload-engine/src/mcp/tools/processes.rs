@@ -1,5 +1,5 @@
 //! The PS4's processes and ports: `processes_list`, `processes_kill`, `net_ports`; and
-//! `install_cancel_on_console` and `files_eject`; `logs_kernel` and `hw_clock`.
+//! `install_cancel_on_console` and `files_eject`; `logs_kernel` and `hw_clock`; and `shell_run`.
 
 use serde_json::json;
 
@@ -37,6 +37,27 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["console", "pid", "name"],
             ),
             run: route!(method: "POST", path: "/api/ps4/process/kill", done: "The process was stopped."),
+        },
+        ToolDef {
+            name: "shell_run",
+            title: "Run a command on a PS4",
+            description: "Runs one command of the PS4Upload helper's built-in shell on a PS4 \
+                          (`help` lists them). It can change and delete files in /data and on the \
+                          drives, which cannot be undone, and read almost any file there: only \
+                          what the user asked for, and show them the command first. Only from the \
+                          computer the engine runs on. Not tested on a PS4 yet.",
+            kind: Kind::Destructive { idempotent: false },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "cmd": text("The command."),
+                    "cwd": text("The folder to run it in (default /)."),
+                    "session_id": text("Keeps `cd` across calls."),
+                    "timeout_s": whole("Longest to wait for it, in seconds (default 30)."),
+                }),
+                &["console", "cmd"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/shell/run", done: "The command ran."),
         },
         ToolDef {
             name: "net_ports",
