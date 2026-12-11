@@ -67,6 +67,33 @@ async fn an_install_on_the_ps4_goes_through_its_steps_and_is_kept() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_install_is_over() {
+    let node = TestNode::start().await;
+    let st = state(Some(node.client.clone()));
+    // The route says so to whoever follows it.
+    let a = start(st.clone()).await;
+    let b = body(json!({"addr": "127.0.0.1", "task": 7}));
+    let (code, v) = req(a, "POST", "/api/ps4/install/cancel", &b).await;
+    assert_eq!(code, 200, "{v}");
+    assert!(st.queue.install_was_stopped("127.0.0.1", 7));
+    // Its run ends as cancelled, at once.
+    let run = crate::install_runs::RunHandle::begin(&st, "127.0.0.1", "console", "/data/x.pkg");
+    run.update(|r| r.task = Some("7".into()));
+    crate::install_runs::follow(st.clone(), run.clone());
+    for _ in 0..400 {
+        if run.snapshot().state != "running" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let r = run.snapshot();
+    assert_eq!(
+        (r.state.as_str(), r.reason.as_deref()),
+        ("failed", Some("cancelled"))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_install_whose_folder_is_missing_is_not_verified() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;
