@@ -1447,8 +1447,38 @@ data folder (phone), returned as `path`.
 
 ## Minion (the PS4's browser)
 
-Minion is a set of plain pages, made for the controller, that the engine serves to the PS4's own
-Internet Browser at `http://<engine host>:19310/minion` (below `PS4UPLOAD_BASE_URL` when set). They
+Minion is a set of plain pages, made for the controller, opened in the PS4's own Internet Browser.
+
+### Minion on the PS4 itself
+
+The PS4Upload helper serves Minion's pages on the PS4, on port **9133**: no computer is needed.
+
+- **On by default**, on every PS4 with a helper that has it (`node.status` caps `"minion":1`). The
+  owner turns it off or on per PS4 (Settings › This PS4 › Minion); the helper keeps the choice in
+  `/data/ps4upload/minion.json`, so it outlives a restart of the helper.
+- **Who may open it.** By default only the PS4's own browser: `http://127.0.0.1:9133/`. Any other
+  device is closed at connect, unanswered. With `lan` on (off by default; the owner's switch),
+  other devices on the network may open it too, at `http://<PS4 address>:9133/`.
+- **Protection.** Every request must name this PS4 in its `Host` (127.0.0.1, localhost or the
+  PS4's own address, with the port), so a page that re-pointed its own name here is refused; a
+  request that carries an `Origin` must come from the page itself. Every change is a POST form
+  carrying the session's token; answers forbid framing (`X-Frame-Options: DENY`, a
+  Content-Security-Policy with `frame-ancestors 'none'`). Only Minion's pages and files are
+  served there: never the helper's keys or its methods.
+- **The PS4Upload Minion app** (below) opens `http://127.0.0.1:9133/` in the Internet Browser.
+- The helper's pages link to the engine's own pages (below) through
+  `/data/ps4upload-minion/url.txt` when those are on, for what only the computer has.
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/minion?addr=` | `{"supported":true,"enabled":bool,"lan":bool,"lang":"de","port":9133,"running":bool,"addrs":["192.168.1.50"],"urls":{"ps4":"http://127.0.0.1:9133/","lan":"http://192.168.1.50:9133/"\|null}}`: Minion on that PS4, from the helper's `minion.tile` (method 152). `running`: the pages answer now; `addrs`: the PS4's own addresses; `urls.ps4` is what the PS4's browser opens; `urls.lan` what other devices open, from the address the engine reaches the PS4 at (null while `lan` is off). An older helper without it: `{"supported":false}` (send the helper again) |
+| `PUT /api/ps4/minion` `{addr, "enabled"?, "lan"?, "lang"?}` | The owner's switches for Minion on that PS4; what is left out stays; `lang` is one of the app's languages or `""` (the PS4 browser's own), anything else 400 `bad_request`. The same answer as GET, after the change. A choice the PS4 could not keep: 500 `save_failed`, nothing changed. The MCP server refuses this route (it may read it): an agent cannot let devices in |
+
+### Minion from this computer
+
+The engine also serves Minion's pages itself, for what only the computer has (packages made
+here, the game folders on this computer). Off by default. They are at
+`http://<engine host>:19310/minion` (below `PS4UPLOAD_BASE_URL` when set), and they
 show the PS4, install packages (saved servers, the game folders, packages made here, a
 link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
 shows, with its pause, resume, move and remove, and Stop install for an install the PS4 accepted:
@@ -1486,11 +1516,13 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 - **Language.** The PS4's pick (Language page, a cookie), else the app's (`lang`), else the
   browser's, else English.
 - **The PS4Upload Minion app** (title `FAKE99266`, apps/minion) is a small PS4 app that opens the
-  PS4's Internet Browser on the address and closes. It reads the address from
-  `/data/ps4upload-minion/url.txt`, which the engine writes through the helper when Minion is
-  turned on or its PS4 or address changes, removes when Minion is turned off or moves to another
-  PS4, and writes again at start. No file: the app shows the PS4's notification saying to turn
-  Minion on. Nothing touches the PS4's app database: the app is installed like any package.
+  PS4's Internet Browser on Minion and closes. It opens Minion on the PS4 itself,
+  `http://127.0.0.1:9133/`, when something answers there; otherwise the engine's pages, from
+  `/data/ps4upload-minion/url.txt`, which the engine writes through the helper when its Minion is
+  turned on or its PS4 or address changes, removes when it is turned off or moves to another
+  PS4, and writes again at start. Neither: the app shows the PS4's notification saying to start
+  the helper and check that Minion is on. Nothing touches the PS4's app database: the app is
+  installed like any package.
 
 ## AI assistants (MCP)
 

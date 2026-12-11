@@ -1,6 +1,51 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineError, LOCAL_ENGINE_URL } from "../api/engine";
-import { minionAddress, parseMinion, setMinion } from "./minion";
+import {
+  getPs4Minion,
+  minionAddress,
+  parseMinion,
+  parsePs4Minion,
+  PS4_MINION_URL,
+  setMinion,
+  setPs4Minion,
+} from "./minion";
+
+describe("Minion on the PS4 itself", () => {
+  it("is not there on an older helper", () => {
+    expect(parsePs4Minion({ supported: false })).toEqual({ supported: false });
+    expect(parsePs4Minion(null)).toEqual({ supported: false });
+  });
+
+  it("reads the helper's switches and the addresses to open", () => {
+    const answer = {
+      supported: true,
+      enabled: true,
+      lan: true,
+      lang: "de",
+      port: 9133,
+      running: true,
+      urls: { ps4: "http://127.0.0.1:9133/", lan: "http://192.168.1.50:9133/" },
+    };
+    expect(parsePs4Minion(answer)).toEqual(answer);
+    // Other devices not let in: no address for them, whatever was sent.
+    const off = parsePs4Minion({ supported: true, enabled: true, lan: false, urls: { lan: "http://x:9133/" } });
+    expect(off.supported && off.urls).toEqual({ ps4: PS4_MINION_URL, lan: null });
+  });
+
+  it("asks the engine about one PS4, and changes it with a PUT", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ supported: true, enabled: false }), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    await getPs4Minion("192.168.1.50", "http://e");
+    const [getUrl] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(getUrl).toBe("http://e/api/ps4/minion?addr=192.168.1.50");
+    const s = await setPs4Minion("192.168.1.50", { enabled: false }, "http://e");
+    expect(s).toMatchObject({ supported: true, enabled: false });
+    const [url, init] = fetch.mock.calls[1] as unknown as [string, RequestInit];
+    expect(url).toBe("http://e/api/ps4/minion");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual({ addr: "192.168.1.50", enabled: false });
+  });
+});
 
 afterEach(() => vi.unstubAllGlobals());
 

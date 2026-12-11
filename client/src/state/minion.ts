@@ -1,7 +1,14 @@
 /**
- * Settings › Minion: pages made for the controller that the engine serves to the PS4's own
- * Internet Browser. Off by default; turning it on names the PS4 that may open them. The engine
- * keeps the switch (`/api/settings/minion`), and an agent cannot change it.
+ * Settings › This PS4 › Minion: pages made for the controller, opened in the PS4's own Internet
+ * Browser.
+ *
+ * - On the PS4 itself (below, `/api/ps4/minion`): the helper serves them on port 9133, on by
+ *   default, for the PS4's own browser only unless the owner lets other devices in.
+ * - From this computer (`/api/settings/minion`): the engine's own pages, for what only the
+ *   computer has (packages and game folders on it). Off by default; turning it on names the PS4
+ *   that may open them.
+ *
+ * An agent cannot change either.
  */
 import { ENGINE_URL, EngineError, LOCAL_ENGINE_URL } from "../api/engine";
 
@@ -71,9 +78,13 @@ function isThisComputerOnly(url: string): boolean {
 }
 
 async function call(method: "GET" | "PUT", body?: unknown, baseUrl = ENGINE_URL): Promise<MinionSettings> {
+  return parseMinion(await request(`${baseUrl}/api/settings/minion`, method, body));
+}
+
+async function request(url: string, method: "GET" | "PUT", body?: unknown): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(`${baseUrl}/api/settings/minion`, {
+    res = await fetch(url, {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -91,7 +102,7 @@ async function call(method: "GET" | "PUT", body?: unknown, baseUrl = ENGINE_URL)
       typeof o.reason === "string" ? o.reason : undefined,
     );
   }
-  return parseMinion(doc);
+  return doc;
 }
 
 export function getMinion(baseUrl = ENGINE_URL): Promise<MinionSettings> {
@@ -103,4 +114,58 @@ export function setMinion(
   baseUrl = ENGINE_URL,
 ): Promise<MinionSettings> {
   return call("PUT", change, baseUrl);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Minion on the PS4 itself: the helper serves the pages on port 9133 (`/api/ps4/minion`).
+
+/** The PS4's own browser opens Minion here. */
+export const PS4_MINION_URL = "http://127.0.0.1:9133/";
+
+/** Minion on one PS4, as its helper tells it. `supported: false`: a helper from before it. */
+export type Ps4Minion =
+  | { supported: false }
+  | {
+      supported: true;
+      /** The pages answer (on by default). */
+      enabled: boolean;
+      /** Other devices on the network may open them too (off by default). */
+      lan: boolean;
+      /** The pages' language ("" for the PS4 browser's own). */
+      lang: string;
+      port: number;
+      /** The pages answer right now. */
+      running: boolean;
+      /** What the PS4's browser opens, and what other devices open (null while they may not). */
+      urls: { ps4: string; lan: string | null };
+    };
+
+export type Ps4MinionChange = Partial<{ enabled: boolean; lan: boolean; lang: string }>;
+
+export function parsePs4Minion(v: unknown): Ps4Minion {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  if (o.supported !== true) return { supported: false };
+  const urls = o.urls && typeof o.urls === "object" ? (o.urls as Record<string, unknown>) : {};
+  const port = typeof o.port === "number" && o.port > 0 ? o.port : 9133;
+  const lan = o.lan === true;
+  return {
+    supported: true,
+    enabled: o.enabled === true,
+    lan,
+    lang: typeof o.lang === "string" ? o.lang : "",
+    port,
+    running: o.running === true,
+    urls: {
+      ps4: typeof urls.ps4 === "string" && urls.ps4 !== "" ? urls.ps4 : `http://127.0.0.1:${port}/`,
+      lan: lan && typeof urls.lan === "string" && urls.lan !== "" ? urls.lan : null,
+    },
+  };
+}
+
+export async function getPs4Minion(addr: string, baseUrl = ENGINE_URL): Promise<Ps4Minion> {
+  return parsePs4Minion(await request(`${baseUrl}/api/ps4/minion?addr=${encodeURIComponent(addr)}`, "GET"));
+}
+
+export async function setPs4Minion(addr: string, change: Ps4MinionChange, baseUrl = ENGINE_URL): Promise<Ps4Minion> {
+  return parsePs4Minion(await request(`${baseUrl}/api/ps4/minion`, "PUT", { addr, ...change }));
 }

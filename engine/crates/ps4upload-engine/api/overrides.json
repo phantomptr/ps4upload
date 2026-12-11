@@ -187,6 +187,8 @@
   "GET /api/ps4/jobs": { "summary": "The jobs the helper runs on the PS4" },
   "GET /api/ps4/log-level": { "summary": "The helper's log levels" },
   "GET /api/ps4/logs": { "summary": "The end of one of the helper's logs" },
+  "GET /api/ps4/minion": { "summary": "Minion on the PS4 itself: on or off, who may open it, and the addresses to open" },
+  "PUT /api/ps4/minion": { "summary": "Turn Minion on the PS4 on or off, or let other devices open it (the owner's; agents cannot)" },
   "GET /api/ps4/rp/controller": { "summary": "What the Remote Play session sends the PS4's controller: the app's, the held input, both merged" },
   "GET /api/ps4/rp/frame": {
    "summary": "The Remote Play picture now (from the app's screen showing it), as PNG or JPEG, or JSON with json=1",
