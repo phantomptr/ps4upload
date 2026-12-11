@@ -37,7 +37,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     await mockEngine(page);
     await openScreen(page, "/captures", "Screenshots & Clips");
 
-    await page.getByRole("button", { name: "Video clips" }).click();
+    await page.getByRole("tab", { name: "Video clips" }).click();
     const open = page.getByRole("button", { name: "Open clip.mp4" });
     const card = page.getByRole("listitem").filter({ has: open });
     await expect(card).toHaveCSS("border-radius", "15.75px");
