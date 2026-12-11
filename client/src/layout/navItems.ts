@@ -168,6 +168,7 @@ const NAV_JOINED: Readonly<Record<string, string>> = {
 const NAV_INTO: Readonly<Record<string, string>> = {
   "/search": "/files",
   "/disk-usage": "/files",
+  "/backup": "/files",
   "/processes": "/payloads",
   "/upload": "/send",
 };

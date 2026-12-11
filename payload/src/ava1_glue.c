@@ -18,6 +18,7 @@
 #include "np_signin.h"
 #include "users_manage.h"
 #include "apps.h"
+#include "backup.h"
 #include "cheats_mem.h"
 #include "rp_pair.h"
 #include "rp_probe.h"
@@ -394,6 +395,10 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
         return AVA1_STATUS_OK;
     }
     case AVA1_METHOD_PLAY_GRANT: return play_rpc(body, body_len, out, cap, out_len);
+    case AVA1_METHOD_BACKUP_LIST:
+        return text_rc(backup_list_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_BACKUP_DELETE:
+        return text_rc(backup_delete_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_VPAD_OPEN:
     case AVA1_METHOD_VPAD_STATE:
@@ -476,6 +481,7 @@ static void start_data_layer(ava1_server_cfg_t *cfg) {
     cfg->caps = AVA1_CAP_DATA_PLANE | AVA1_CAP_SHARED_JOBS | AVA1_CAP_READBACK | AVA1_CAP_JOB_RECOVERY;
     g_data_on = 1;
     fs_delete_register(); /* job.run DELETE */
+    backup_register();      /* job.run BACKUP_SNAPSHOT, BACKUP_RESTORE (backup.h) */
     zip_extract_register(); /* job.run ARCHIVE_EXTRACT (a .zip on the PS4) */
     start_trace("DATA layer up");
 }

@@ -1008,3 +1008,59 @@ async fn users_are_renamed_given_a_picture_with_an_undo_and_deleted_only_when_al
         "{v}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn snapshots_are_made_listed_put_back_and_deleted() {
+    let node = TestNode::start().await;
+    node.put("/data/GoldHEN/cheats/a.json", b"{}".to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+    let post = |path: &'static str, v: Value| async move {
+        let body = v.to_string();
+        req(a, "POST", path, body.as_bytes()).await
+    };
+    let (code, v) = post(
+        "/api/ps4/backup/snapshot",
+        json!({"addr": "127.0.0.1", "tag": "cheats", "path": "/data/GoldHEN/cheats/"}),
+    )
+    .await;
+    assert_eq!((code, v["files"].as_u64()), (200, Some(3)), "{v}");
+    let ts = v["timestamp"].as_i64().unwrap();
+    let (code, v) = req(a, "GET", "/api/ps4/backup/list?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["snapshots"][0]["tag"], "cheats", "{v}");
+
+    // A path no restore may write, a bad name, and one that is not there.
+    for (tag, path, want) in [
+        ("t", "/data/ps4upload/ava", 403),
+        ("t", "/system/x", 403),
+        ("t", "/data", 403),
+        ("../t", "/data/GoldHEN", 400),
+        ("t", "/data/gone", 404),
+    ] {
+        let (code, v) = post(
+            "/api/ps4/backup/snapshot",
+            json!({"addr": "127.0.0.1", "tag": tag, "path": path}),
+        )
+        .await;
+        assert_eq!(code, want, "{tag} {path}: {v}");
+    }
+
+    // What could not be put back is said.
+    let one = json!({"addr": "127.0.0.1", "tag": "cheats", "timestamp": ts});
+    let (code, v) = post("/api/ps4/backup/restore", one.clone()).await;
+    assert_eq!(
+        (code, v["files"].as_u64(), v["failed"].as_u64()),
+        (200, Some(2), Some(1)),
+        "{v}"
+    );
+    let (code, _) = post("/api/ps4/backup/delete", one.clone()).await;
+    assert_eq!(code, 200);
+    let (code, _) = post("/api/ps4/backup/delete", one.clone()).await;
+    assert_eq!(code, 404);
+    let (code, v) = post("/api/ps4/backup/restore", one).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+}

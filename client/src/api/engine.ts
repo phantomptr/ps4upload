@@ -4401,6 +4401,71 @@ export async function extractZip(
   return job;
 }
 
+// ---------------------------------------------------------------- Console snapshots
+
+/** A copy of files kept on the PS4 itself (Files › Snapshots). */
+export interface Snapshot {
+  tag: string;
+  /** When it was made, in seconds. */
+  timestamp: number;
+  files: number;
+  bytes: number;
+}
+
+export interface SnapshotResult {
+  files: number;
+  bytes: number;
+  /** Files that could not be copied, or put back. */
+  missed: number;
+}
+
+/** A snapshot can be many GB: the request answers when the PS4 is done. */
+const SNAPSHOT_TIMEOUT_MS = 12 * 3600_000;
+
+const snapshotResult = (v: unknown): SnapshotResult => {
+  const o = obj(v);
+  return { files: num(o.files), bytes: num(o.bytes), missed: num(o.skipped) + num(o.failed) };
+};
+
+/** The newest first. */
+export async function listSnapshots(addr: string, opts?: RequestOptions): Promise<Snapshot[]> {
+  const json = obj(await request(`/api/ps4/backup/list?addr=${q(addr)}`, { timeoutMs: 60000, ...opts }));
+  const list = Array.isArray(json.snapshots) ? json.snapshots : [];
+  return list
+    .map((v) => {
+      const o = obj(v);
+      return { tag: str(o, "tag") ?? "", timestamp: num(o.timestamp), files: num(o.files), bytes: num(o.bytes) };
+    })
+    .filter((s) => s.tag !== "" && s.timestamp > 0)
+    .sort((a, b) => b.timestamp - a.timestamp);
+}
+
+export async function makeSnapshot(addr: string, tag: string, path: string, opts?: RequestOptions): Promise<SnapshotResult> {
+  return snapshotResult(
+    await request("/api/ps4/backup/snapshot", { method: "POST", json: { addr, tag, path }, timeoutMs: SNAPSHOT_TIMEOUT_MS, ...opts }),
+  );
+}
+
+export async function restoreSnapshot(addr: string, s: Pick<Snapshot, "tag" | "timestamp">, opts?: RequestOptions): Promise<SnapshotResult> {
+  return snapshotResult(
+    await request("/api/ps4/backup/restore", {
+      method: "POST",
+      json: { addr, tag: s.tag, timestamp: s.timestamp },
+      timeoutMs: SNAPSHOT_TIMEOUT_MS,
+      ...opts,
+    }),
+  );
+}
+
+export async function deleteSnapshot(addr: string, s: Pick<Snapshot, "tag" | "timestamp">, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/backup/delete", {
+    method: "POST",
+    json: { addr, tag: s.tag, timestamp: s.timestamp },
+    timeoutMs: 120000,
+    ...opts,
+  });
+}
+
 // ---------------------------------------------------------------- Users and offline activation
 
 export interface Ps4User {

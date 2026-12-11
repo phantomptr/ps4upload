@@ -4,6 +4,7 @@ import { takeOpenedArchives, useOpenedArchives } from "../layout/OpenedWithApp";
 import { canBrowsePhone } from "../lib/androidStorage";
 import clsx from "clsx";
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
   ChartPie,
@@ -123,6 +124,7 @@ import {
   type SortKey,
   type SortOrder,
 } from "./files/filesView";
+import { SnapshotsPanel, type SnapshotPrefill } from "./files/Snapshots";
 import { SelectionBar, type SelectionAction } from "./files/SelectionBar";
 import { useFolderSizes } from "../lib/useFolderSizes";
 import { formatDate } from "../lib/formatDate";
@@ -191,8 +193,8 @@ export default function Files() {
   );
 }
 
-/** The listing, and the views Files opens over it (`?view=`): finding files by name, and what
- *  takes the space. The listing stays as it was left underneath, and so does a search. */
+/** The listing, and the views Files opens over it (`?view=`): finding files by name, what takes
+ *  the space, and the snapshots kept on the PS4. The listing stays as it was left underneath, and so does a search. */
 function FilesViews({ addr }: { addr: string }) {
   const tr = useTr();
   const [params, setParams] = useSearchParams();
@@ -201,6 +203,19 @@ function FilesViews({ addr }: { addr: string }) {
   useEffect(() => {
     if (view === "search") setSearched(true);
   }, [view]);
+  // What "Snapshot…" asked to copy: the snapshots view fills its form with it.
+  const [prefill, setPrefill] = useState<SnapshotPrefill | null>(null);
+  const openSnapshots = () =>
+    setParams((p) => {
+      const q = new URLSearchParams(p);
+      q.set("view", "snapshots");
+      return q;
+    });
+  const snapshotOf = (paths: string[]) => {
+    if (paths.length === 0) return;
+    setPrefill((cur) => ({ n: (cur?.n ?? 0) + 1, paths }));
+    openSnapshots();
+  };
   const back = () =>
     setParams((p) => {
       const q = new URLSearchParams(p);
@@ -221,14 +236,35 @@ function FilesViews({ addr }: { addr: string }) {
           <DiskUsagePanel addr={addr} />
         </FilesViewFrame>
       )}
+      {view === "snapshots" && (
+        <FilesViewFrame
+          icon={Archive}
+          title={tr("snap_title")}
+          description={`${tr("snap_desc")} ${tr("np_untested")}`}
+          backLabel={tr("fs_view_back")}
+          onBack={back}
+        >
+          <SnapshotsPanel addr={addr} prefill={prefill} />
+        </FilesViewFrame>
+      )}
       <div hidden={view !== null}>
-        <Browser addr={addr} shown={view === null} />
+        <Browser addr={addr} shown={view === null} onSnapshot={snapshotOf} onSnapshots={openSnapshots} />
       </div>
     </>
   );
 }
 
-function Browser({ addr, shown }: { addr: string; shown: boolean }) {
+function Browser({
+  addr,
+  shown,
+  onSnapshot,
+  onSnapshots,
+}: {
+  addr: string;
+  shown: boolean;
+  onSnapshot: (paths: string[]) => void;
+  onSnapshots: () => void;
+}) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
@@ -901,6 +937,7 @@ function Browser({ addr, shown }: { addr: string; shown: boolean }) {
       ? [{ label: tr("copyto_action"), icon: MonitorUp, onClick: () => setAsk({ kind: "copy_to", entries: picked }) }]
       : []),
     { label: tr("files_cut"), icon: Scissors, onClick: () => toClip("cut", pickedNames) },
+    { label: tr("snap_action"), icon: Archive, onClick: () => onSnapshot(pickedNames.map((n) => join(path, n))) },
     { label: tr("delete"), icon: Trash2, onClick: () => void askDelete(pickedNames), disabled: !!delJob, danger: true },
   ];
 
@@ -945,6 +982,7 @@ function Browser({ addr, shown }: { addr: string; shown: boolean }) {
       ...(otherPs4s.length > 0
         ? [{ label: tr("copyto_action"), icon: <MonitorUp className={menuIcon} />, onSelect: () => setAsk({ kind: "copy_to", entries: [e] }) }]
         : []),
+      { label: tr("snap_action"), icon: <Archive className={menuIcon} />, onSelect: () => onSnapshot([full]) },
       { label: tr("fileops_chmod"), icon: <KeyRound className={menuIcon} />, onSelect: () => setAsk({ kind: "chmod", entry: e }) },
       { label: tr("fileops_properties"), icon: <Info className={menuIcon} />, onSelect: () => setAsk({ kind: "props", entry: e }) },
       {
@@ -1040,6 +1078,18 @@ function Browser({ addr, shown }: { addr: string; shown: boolean }) {
           <Ruler size={15} aria-hidden />
           {folderSizes.measuring ? tr("files_measure_stop") : tr("files_measure")}
         </button>
+        <OverflowMenu
+          size="sm"
+          items={[
+            {
+              label: tr("snap_folder"),
+              icon: <Archive className={menuIcon} />,
+              onSelect: () => onSnapshot([path]),
+              disabled: path === "/",
+            },
+            { label: tr("snap_see"), icon: <Archive className={menuIcon} />, onSelect: onSnapshots },
+          ]}
+        />
       </div>
       {folderSizes.error ? (
         <p role="alert" className="text-xs text-[var(--color-bad)]">

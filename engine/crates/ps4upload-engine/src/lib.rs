@@ -143,6 +143,7 @@ pub mod settings_store;
 mod share;
 pub mod shared_consoles;
 pub mod shared_prefs;
+pub mod snapshots;
 pub mod sources;
 mod support_api;
 mod tailnet_api;
@@ -517,6 +518,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/copy-to/check", post(console_copy::check))
         .route("/api/ps4/users", get(accounts::list))
         .route("/api/ps4/backup", post(console_backup::start))
+        .route("/api/ps4/backup/snapshot", post(snapshots::snapshot))
+        .route("/api/ps4/backup/list", get(snapshots::list))
+        .route("/api/ps4/backup/restore", post(snapshots::restore))
+        .route("/api/ps4/backup/delete", post(snapshots::delete))
         .route("/api/ps4/backup/{id}", get(console_backup::status))
         .route("/api/ps4/backup/{id}/cancel", post(console_backup::cancel))
         .route("/api/ps4/games/missing", get(missing_games::report))

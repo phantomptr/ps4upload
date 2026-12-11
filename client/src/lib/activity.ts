@@ -46,6 +46,9 @@ export type ActivityKind =
   | "copy_to_ps4"
   /** A .zip on the PS4 unpacked there (Files). */
   | "unzip"
+  /** Files copied into a snapshot on the PS4, or put back from one (Files). */
+  | "snapshot"
+  | "snapshot_restore"
   /** A user activated offline on the PS4, or its old account keys put back (Users). */
   | "account_activate"
   | "account_restore"
@@ -86,6 +89,8 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "move",
   "copy_to_ps4",
   "unzip",
+  "snapshot",
+  "snapshot_restore",
   "account_activate",
   "account_restore",
   "np_signin",
@@ -185,6 +190,8 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   move: "files",
   copy_to_ps4: "files",
   unzip: "files",
+  snapshot: "files",
+  snapshot_restore: "files",
   account_activate: "console",
   account_restore: "console",
   np_signin: "console",

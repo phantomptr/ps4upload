@@ -373,3 +373,64 @@ test("Refresh while a folder is still being read shows the newer answer, not the
   await expect(files(page).getByText("after.txt")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a snapshot of a folder is made, put back after asking, and deleted after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: { path: string; body: Record<string, unknown> }[] = [];
+  let kept: unknown[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/backup/list") return { body: { snapshots: kept } };
+    if (path === "/api/ps4/backup/snapshot") {
+      sent.push({ path, body: bodyOf(req) });
+      kept = [{ tag: "pkg-keep", timestamp: 1765000000, files: 2, bytes: 12288 }];
+      return { body: { ok: true, files: 2, bytes: 12288, skipped: 0, failed: 1 } };
+    }
+    if (path === "/api/ps4/backup/restore") {
+      sent.push({ path, body: bodyOf(req) });
+      return { body: { ok: true, files: 2, bytes: 12288, skipped: 0, failed: 0 } };
+    }
+    if (path === "/api/ps4/backup/delete") {
+      sent.push({ path, body: bodyOf(req) });
+      kept = [];
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata%2Fpkg");
+  await expect(files(page).getByText("one.pkg")).toBeVisible();
+  await page.getByRole("toolbar", { name: "File actions" }).getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Make a snapshot of this folder" }).click();
+  await expect(page.getByRole("heading", { name: "Console snapshots" })).toBeVisible();
+  await expect(page.getByLabel("What to copy")).toHaveValue("/data/pkg");
+  await page.getByLabel("Name for this snapshot").fill("pkg-keep");
+  await page.getByRole("button", { name: "Create snapshot" }).click();
+  // What could not be copied is said.
+  await expect(page.getByText(/Copied 2 files into the snapshot .* 1 files could not be copied\./)).toBeVisible();
+  const row = page.getByTestId("snapshot-row");
+  await expect(row).toContainText("pkg-keep");
+  expect(sent).toEqual([
+    { path: "/api/ps4/backup/snapshot", body: { addr: "192.0.2.10", tag: "pkg-keep", path: "/data/pkg" } },
+  ]);
+
+  // Putting it back asks first; Cancel changes nothing.
+  await row.getByRole("button", { name: "Restore: pkg-keep" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Restore this snapshot?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(sent).toHaveLength(1);
+  await row.getByRole("button", { name: "Restore: pkg-keep" }).click();
+  await ask.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(page.getByText("Restored 2 files")).toBeVisible();
+
+  await row.getByRole("button", { name: "Delete: pkg-keep" }).click();
+  await page.getByRole("alertdialog", { name: "Delete this snapshot?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("No snapshots yet")).toBeVisible();
+  expect(sent.slice(1)).toEqual([
+    { path: "/api/ps4/backup/restore", body: { addr: "192.0.2.10", tag: "pkg-keep", timestamp: 1765000000 } },
+    { path: "/api/ps4/backup/delete", body: { addr: "192.0.2.10", tag: "pkg-keep", timestamp: 1765000000 } },
+  ]);
+  await page.getByRole("button", { name: "Back to files" }).click();
+  await expect(files(page).getByText("one.pkg")).toBeVisible();
+  expect(errors).toEqual([]);
+});
