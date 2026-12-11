@@ -96,14 +96,24 @@ static int read_ifs(const unsigned char *buf, size_t len, net_if_t *ifs) {
         memcpy(&h, m, sizeof h);
         if (h.ifam_msglen < sizeof h || at + h.ifam_msglen > len) break;
         at += h.ifam_msglen;
-        if (h.ifam_type == RTM_IFINFO && h.ifam_msglen >= sizeof(struct if_msghdr) + sizeof(struct sockaddr_dl) &&
+        if (h.ifam_type == RTM_IFINFO && h.ifam_msglen >= sizeof(struct if_msghdr) &&
             count < NET_IFS) {
             struct if_msghdr f;
             struct sockaddr_dl dl;
             net_if_t *n = &ifs[count];
             size_t k;
             memcpy(&f, m, sizeof f);
-            memcpy(&dl, m + sizeof f, sizeof dl);
+            /* The link address follows the header, whose size is the kernel's own (its interface
+             * data differs between system versions): found by what it is, not by an offset. */
+            {
+                size_t o;
+                dl.sdl_family = 0;
+                for (o = 4; o + sizeof dl <= h.ifam_msglen; o += 4) {
+                    memcpy(&dl, m + o, sizeof dl);
+                    if (dl.sdl_family == AF_LINK && dl.sdl_len >= 8 && dl.sdl_index == f.ifm_index) break;
+                    dl.sdl_family = 0;
+                }
+            }
             if (dl.sdl_family != AF_LINK || dl.sdl_nlen == 0 || dl.sdl_nlen >= IFNAMSIZ || dl.sdl_nlen > sizeof dl.sdl_data) continue;
             memset(n, 0, sizeof *n);
             for (k = 0; k < dl.sdl_nlen; k++) {
@@ -195,6 +205,8 @@ int power_telemetry_rpc(uint8_t *out, size_t cap, size_t *out_len) {
         start_tracef("SONY %s end rc=0x%x", names[i], (unsigned)rc);
         if (rc != 0) continue;
         memcpy(&n, v[i], width[i]); /* little-endian: the low bytes are the value */
+        /* A PS4 Pro (9.00) answers 0 for the hours and the boots of a years-old console: not read. */
+        if (n == 0 && i < 2) continue;
         snprintf(text[i], sizeof text[i], "%u", n);
         read++;
     }
