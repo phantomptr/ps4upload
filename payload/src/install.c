@@ -352,7 +352,9 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", B.why);
     }
-    if (sceAppInstUtilAppExists(tid, &exists) == 0 && !exists) {
+    /* An update can be left behind by a game that is gone: the installer then has no such game, and
+     * asking about it here refused the only way to remove that update. */
+    if (!patch && sceAppInstUtilAppExists(tid, &exists) == 0 && !exists) {
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_installed\"}");
     }

@@ -12,6 +12,7 @@ import { cleanHidden, cleanPinned } from "../layout/navItems";
 import { isDesktopApp } from "../lib/desktop";
 import { parseStored, PAYLOADS_STORAGE_KEY, usePayloadsStore } from "../lib/payloads";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
+import { SAVED_FOLDERS_KEY } from "../lib/savedFolders";
 import { cleanNavList, cleanStartFolder, useSettings } from "./settings";
 
 const META_KEY = "ps4upload.shared_prefs.v1";
@@ -65,6 +66,7 @@ const ITEMS: Items = {
     get: () => useSettings.getState().startFolder || null,
     set: (v) => useSettings.getState().set({ startFolder: cleanStartFolder(v ?? "") }),
   },
+  "files.folders": stored(SAVED_FOLDERS_KEY),
   "library.folders": stored("ps4upload.library.folders"),
   "payloads.playlist": stored("ps4upload.payloads.playlist.v1"),
   payloads: {

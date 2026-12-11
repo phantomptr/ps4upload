@@ -1,8 +1,9 @@
 // Small pieces shared by the PS4's Tailscale panel and Settings › Tailscale (this device).
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "../Button";
+import { useOnChange } from "../../lib/useOnChange";
 import { useTr } from "../../state/lang";
 import { openLink } from "../../lib/webLink";
 
@@ -63,7 +64,7 @@ export function NameField({
 }) {
   const tr = useTr();
   const [name, setName] = useState(current);
-  useEffect(() => setName(current), [current]);
+  useOnChange(current, () => setName(current));
   const changed = name.trim() !== "" && name.trim() !== current;
   return (
     <div className="flex flex-wrap items-end gap-2" data-testid={testId}>

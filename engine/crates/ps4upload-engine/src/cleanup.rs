@@ -272,10 +272,20 @@ fn without_what_is_in_use(items: Vec<Item>, dests: &[String], installing: &[Stri
         .into_iter()
         .filter(|i| match i.kind {
             Kind::Partial => !in_progress(&i.path, dests),
-            Kind::Package => !installing.contains(&i.path),
+            Kind::Package => !is_installing(&i.path, installing),
             Kind::EmptyFolder => true,
         })
         .collect()
+}
+
+/// Whether an install needs the package `path`; `/user/data` is `/data` under another name.
+fn is_installing(path: &str, installing: &[String]) -> bool {
+    fn plain(p: &str) -> &str {
+        p.strip_prefix("/user")
+            .filter(|r| r.starts_with("/data/"))
+            .unwrap_or(p)
+    }
+    installing.iter().any(|p| plain(p) == plain(path))
 }
 
 /// The packages on the PS4 that an install reads now, or that one waiting in the queue will
@@ -290,7 +300,11 @@ pub(crate) fn packages_in_use(st: &AppState, addr: &str) -> Vec<String> {
             .items()
             .into_iter()
             .filter(|i| i.kind == Q::Install && i.console == host)
-            .filter(|i| matches!(i.status, Status::Queued | Status::Running | Status::Paused))
+            // An interrupted one too: its Resume installs the file again.
+            .filter(|i| {
+                use Status::{Interrupted, Paused, Queued, Running};
+                matches!(i.status, Queued | Running | Paused | Interrupted)
+            })
             .filter_map(|i| {
                 i.request
                     .get("path")?
@@ -458,7 +472,7 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
         // the folder one goes into.
         if (ends_with_ci(&path, PART_SUFFIX) && in_progress(&path, &dests))
             || dests.iter().any(|d| under(d, &path, false))
-            || installing.contains(&path)
+            || is_installing(&path, &installing)
         {
             refused.push(json!({ "path": path, "reason": "busy" }));
             continue;
@@ -669,6 +683,14 @@ mod tests {
                 "/data/pkg/old.pkg"
             ]
         );
+    }
+
+    #[test]
+    fn a_package_an_install_needs_is_known_by_either_of_its_names() {
+        let installing = ["/user/data/pkg/now.pkg".to_string()];
+        assert!(is_installing("/data/pkg/now.pkg", &installing));
+        assert!(is_installing("/user/data/pkg/now.pkg", &installing));
+        assert!(!is_installing("/data/pkg/old.pkg", &installing));
     }
 
     #[test]

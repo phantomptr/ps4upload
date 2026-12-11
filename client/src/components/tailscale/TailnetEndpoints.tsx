@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "../Button";
+import { useOnChange } from "../../lib/useOnChange";
 import { useTr } from "../../state/lang";
 import { parseExtraEndpoints, type TailnetEnable, type TailnetExtraEndpoints } from "../../api/tailnet";
 
@@ -38,7 +39,7 @@ export function ExtraEndpointsSection({
   const saved = endpoints?.list ?? "";
   const [text, setText] = useState(saved);
   const [open, setOpen] = useState(saved !== "");
-  useEffect(() => setText(saved), [saved]);
+  useOnChange(saved, () => setText(saved));
   if (!endpoints) return null;
   const parsed = parseExtraEndpoints(text);
   const problem = endpointsProblem(tr, text);

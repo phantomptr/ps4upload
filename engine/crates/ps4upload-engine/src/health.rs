@@ -22,6 +22,7 @@
 //! Nothing outside what [`crate::path_policy::cleanup_may_delete`] allows is ever deleted.
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -39,6 +40,15 @@ use crate::{api_err, ava1_err, is_missing, AppState};
 pub const LEFTOVER_DIRS: &[&str] = &["/data", "/data/pkg"];
 /// Names that mark a leftover.
 pub const LEFTOVER_SUFFIXES: &[&str] = &[".ava-part", ".ps4upload.tmp"];
+
+/// Where the PS4 keeps updates.
+const PATCH_ROOTS: [&str; 3] = [
+    "/user/patch",
+    "/mnt/ext0/user/patch",
+    "/mnt/ext1/user/patch",
+];
+/// How long updates the PS4 was told to remove are watched, all of them together.
+const PATCH_GONE_WAIT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Finding {
@@ -217,11 +227,7 @@ async fn look(st: &AppState, c: &Client, addr: &str) -> Result<Seen, Box<Respons
     for (root, _) in crate::missing_games::APP_ROOTS {
         s.app_folders.extend(folder_names(c, addr, root).await?);
     }
-    for root in [
-        "/user/patch",
-        "/mnt/ext0/user/patch",
-        "/mnt/ext1/user/patch",
-    ] {
+    for root in PATCH_ROOTS {
         s.patch_folders.extend(folder_names(c, addr, root).await?);
     }
     for root in [
@@ -287,8 +293,19 @@ pub struct FixBody {
     pub ids: Vec<String>,
 }
 
+/// Whether the PS4 still has an update of `title`.
+async fn has_patch(c: &Client, addr: &str, title: &str) -> bool {
+    for root in PATCH_ROOTS {
+        if c.fs_stat(addr, &join(root, title)).await.is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
 /// `POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans
-/// again first: an id that is no longer found is `not_found`, one with no fix `no_fix`.
+/// again first: an id that is no longer found is `not_found`, one with no fix `no_fix`. An update
+/// the PS4 took the removal of and still has half a minute later is `still_there`.
 pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response {
     let (c, addr) = match crate::api::client_and_addr_pub(&st, b.addr) {
         Ok(v) => v,
@@ -307,6 +324,8 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
     };
     let now = findings(&s);
     let mut results = Vec::new();
+    // The updates the PS4 said it removes: `(place in results, title)`.
+    let mut patches: Vec<(usize, String)> = Vec::new();
     for id in &b.ids {
         let Some(f) = now.iter().find(|f| &f.id == id) else {
             results.push(json!({ "id": id, "ok": false, "error": "not_found" }));
@@ -323,7 +342,12 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
                 )
                 .await
                 {
-                    Ok(_) => json!({ "id": id, "ok": true, "fix": how }),
+                    Ok(_) => {
+                        if what == "patch" {
+                            patches.push((results.len(), t.clone()));
+                        }
+                        json!({ "id": id, "ok": true, "fix": how })
+                    }
                     Err(_) => json!({ "id": id, "ok": false, "fix": how, "error": "refused" }),
                 }
             }
@@ -345,6 +369,30 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
         };
         ps4upload_core::clog!(Info, "health", "fix {id} on {addr}: {r}");
         results.push(r);
+    }
+    // The PS4 can answer yes to the removal of an update and never do it.
+    let until = std::time::Instant::now() + PATCH_GONE_WAIT;
+    while !patches.is_empty() {
+        let mut left = Vec::new();
+        for (at, t) in patches {
+            if has_patch(&c, &addr, &t).await {
+                left.push((at, t));
+            }
+        }
+        patches = left;
+        if patches.is_empty() || std::time::Instant::now() >= until {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    for (at, t) in patches {
+        ps4upload_core::clog!(
+            Warn,
+            "health",
+            "the update of {t} is still on {addr} after its removal"
+        );
+        results[at]["ok"] = false.into();
+        results[at]["error"] = "still_there".into();
     }
     Json(json!({ "results": results })).into_response()
 }

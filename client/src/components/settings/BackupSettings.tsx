@@ -9,6 +9,7 @@ import { safeGetItem, safeRemoveItem, safeSetItem } from "../../lib/safeStorage"
 import { applyBackup, backupFileName, makeBackup, readBackup } from "../../lib/settingsBackup";
 import { logAction } from "../../lib/appLog";
 import { useTr } from "../../state/lang";
+import { useWorkRunning } from "../../state/workRunning";
 
 type Note = { ok: boolean; text: string } | null;
 
@@ -17,6 +18,7 @@ export function BackupSettings() {
   const tr = useTr();
   const [note, setNote] = useState<Note>(null);
   const [pending, setPending] = useState<{ items: Record<string, string>; reset: string[] } | null>(null);
+  const working = useWorkRunning();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const exportNow = async () => {
@@ -90,6 +92,8 @@ export function BackupSettings() {
       {pending && (
         <Dialog title={tr("backup_restore_confirm_title")} onClose={() => setPending(null)}>
           <p className="text-sm text-[var(--color-muted)]">{tr("backup_restore_confirm")}</p>
+          {/* The app reloads to use the restored settings. */}
+          {working && <p className="mt-2 text-sm text-[var(--color-warn)]">{tr("topbar_reload_confirm_body")}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setPending(null)}>
               {tr("cancel")}

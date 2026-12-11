@@ -16,7 +16,7 @@
 //!   answer: the set is read to the computer as a backup folder (under `save-backups`), then
 //!   restored the usual way (`saves/restore`: never while a game runs, a safety backup first, only
 //!   into a user that already has saves for the game). The user is the one on this PS4 with that
-//!   account, or `to_user`.
+//!   account, or `to_user` (409 `wrong_user` when that user is known to have another account).
 //! - `POST /api/ps4/saves/usb/export {addr, usb, title_id}` → `{ok, folder, transfers, skipped}`:
 //!   the game's saves are backed up to the computer, then uploaded to the drive in that layout
 //!   (follow them in `/api/transfers`); a user without an account id is skipped.
@@ -249,6 +249,13 @@ pub fn users_from(v: &serde_json::Value) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
+/// Whether the user `folder` is known to have another account than `account`.
+fn belongs_to_another(users: &[(String, Option<String>)], folder: &str, account: &str) -> bool {
+    users
+        .iter()
+        .any(|(u, a)| u == folder && a.as_deref().is_some_and(|a| a != account))
+}
+
 /// Writes `backup.json` the way saves/backup does, so the folder restores like any backup.
 fn write_manifest(
     folder: &Path,
@@ -318,7 +325,22 @@ pub async fn import(State(st): State<AppState>, Json(b): Json<ImportBody>) -> Re
     };
     let to_user =
         match b.to_user.filter(|u| !u.is_empty()) {
-            Some(u) if is_user_dir(&u) => u,
+            Some(u) if is_user_dir(&u) => {
+                // A save only loads for the account inside it: put over another user's, it does
+                // not load and theirs is gone. (A user whose account is not known is let through:
+                // that is what `to_user` is for.)
+                let of_another = users_of(&c, &addr)
+                    .await
+                    .is_ok_and(|users| belongs_to_another(&users, &u, &account));
+                if of_another {
+                    return api_err(
+                    StatusCode::CONFLICT,
+                    "wrong_user",
+                    "these saves belong to another account than that user's: nothing was restored",
+                );
+                }
+                u
+            }
             Some(_) => return bad("to_user is a PS4 user folder (8 hex digits)"),
             None => match users_of(&c, &addr).await {
                 Ok(users) => match users
@@ -619,6 +641,10 @@ pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Res
             Some(o) => {
                 if std::fs::rename(&src, folder.join(format!("{o}.tmp"))).is_ok() {
                     matched += 1;
+                } else {
+                    // (Two users with one account.) Left under its own name, it would go to
+                    // whoever has that user number on the other PS4.
+                    let _ = std::fs::remove_dir_all(&src);
                 }
             }
             None => {
@@ -769,6 +795,19 @@ mod tests {
                 ("10000002".to_string(), None)
             ]
         );
+    }
+
+    #[test]
+    fn a_save_set_is_only_put_in_a_user_of_its_account() {
+        let users = [
+            ("10000001".to_string(), Some("1234567890abcdef".to_string())),
+            ("10000002".to_string(), None),
+        ];
+        assert!(!belongs_to_another(&users, "10000001", "1234567890abcdef"));
+        assert!(belongs_to_another(&users, "10000001", "fedcba0987654321"));
+        // Not known: the person picked the user.
+        assert!(!belongs_to_another(&users, "10000002", "fedcba0987654321"));
+        assert!(!belongs_to_another(&users, "10000003", "fedcba0987654321"));
     }
 
     /// A set read from a drive for a restore that then restores nothing (here: the user has no

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "../Button";
+import { useOnChange } from "../../lib/useOnChange";
 import { useTr } from "../../state/lang";
 import { parseExtraPorts, type TailnetEnable, type TailnetExtraPorts } from "../../api/tailnet";
 
@@ -29,7 +30,7 @@ export function ExtraPortsSection({
   const tr = useTr();
   const saved = ports?.list ?? "";
   const [text, setText] = useState(saved);
-  useEffect(() => setText(saved), [saved]);
+  useOnChange(saved, () => setText(saved));
   if (!ports) return null;
   const parsed = parseExtraPorts(text);
   const problem = portsProblem(tr, text);

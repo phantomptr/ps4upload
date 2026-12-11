@@ -30,7 +30,7 @@ import { useTr } from "../state/lang";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { lightColor, lightKey, recheckConsoles, useConsoleRuntime } from "../state/consoleStatus";
 import { isDarkTheme, resolveTheme, useSettings } from "../state/settings";
-import { useActivity } from "../state/activity";
+import { useWorkRunning } from "../state/workRunning";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { openCommandPalette } from "../components/CommandPalette";
 import { useConfirm } from "../components/ConfirmDialog";
@@ -420,7 +420,7 @@ export function ConsoleTabs() {
 export function ReloadButton() {
   const tr = useTr();
   const { confirm, dialog } = useConfirm();
-  const running = useActivity((s) => s.entries.some((e) => e.outcome === "running"));
+  const running = useWorkRunning();
   const reload = async () => {
     void recheckConsoles();
     if (running) {

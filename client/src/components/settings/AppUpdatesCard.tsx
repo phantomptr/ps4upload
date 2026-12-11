@@ -215,7 +215,7 @@ function UpdatesPanel() {
                 type="button"
                 disabled={installing || phase.kind === "downloading"}
                 onClick={() => void confirmInstall().then((go) => (go ? retryInstall() : undefined))}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-card)] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-contrast)] disabled:opacity-60 max-md:min-h-11"
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-card)] bg-[image:var(--accent-fill)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-contrast)] disabled:opacity-60 max-md:min-h-11"
               >
                 {installing || phase.kind === "downloading" ? (
                   <Spinner size={12} tone="inherit" />
@@ -291,7 +291,7 @@ function UpdatesPanel() {
                 type="button"
                 disabled={installing}
                 onClick={() => void confirmInstall().then((go) => (go ? install() : undefined))}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-card)] bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-contrast)] disabled:opacity-60 max-md:min-h-11"
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-card)] bg-[image:var(--accent-fill)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-contrast)] disabled:opacity-60 max-md:min-h-11"
               >
                 {installing ? <Spinner size={12} tone="inherit" /> : <RefreshCw size={12} />}
                 {tr("update_install_restart")}

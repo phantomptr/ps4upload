@@ -63,7 +63,7 @@ pub(crate) const PEER_PING_EVERY: Duration =
 /// Pings in a row with nothing back at all: a device that vanished without closing.
 pub(crate) const PEER_QUIET_PINGS: u32 = 5;
 /// A write this slow: nothing has drained the socket for that long.
-const PEER_SEND_STALL: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
+pub(crate) const PEER_SEND_STALL: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
 /// The binary kind of a picture with the engine's time first.
 const KIND_VIDEO_TIMED: u8 = 7;
 

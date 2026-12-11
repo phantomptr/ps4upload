@@ -17324,7 +17324,7 @@
     },
     "/api/ps4/health/fix": {
       "post": {
-        "description": "`POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans\nagain first: an id that is no longer found is `not_found`, one with no fix `no_fix`.",
+        "description": "`POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans\nagain first: an id that is no longer found is `not_found`, one with no fix `no_fix`. An update\nthe PS4 took the removal of and still has half a minute later is `still_there`.",
         "requestBody": {
           "content": {
             "application/json": {

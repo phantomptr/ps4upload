@@ -317,9 +317,8 @@ async fn a_decline_and_a_cancel_and_a_used_link() {
     tx.send(RxCmd::Cancel).unwrap();
     t.await.unwrap();
     assert_eq!(sh.lock().unwrap().state, "cancelled");
-    // The sender reads the cancel, or sees the link close first on a slow machine (`Left`):
-    // either way the request is over for a receiver who quit.
-    let over = |s: ReqState| matches!(s, ReqState::Cancelled | ReqState::Left);
+    // The sender reads the cancel, also when the link closed right after it.
+    let over = |s: ReqState| s == ReqState::Cancelled;
     for _ in 0..200 {
         if over(with_share(&id, |e| e.m.request(rid_b).unwrap().state).unwrap()) {
             break;

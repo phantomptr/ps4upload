@@ -16,6 +16,7 @@ import { consoleOf, INTERVAL_CHOICES, intervalKey, isOnFor, KEEP_CHOICES, passWo
 import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
 import { errorText, plainText } from "../lib/errorText";
 import { logAction } from "../lib/appLog";
+import { useOnChange } from "../lib/useOnChange";
 import { useLangStore, useTr } from "../state/lang";
 import { formatDate } from "../lib/formatDate";
 
@@ -60,9 +61,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
     };
   }, [load]);
 
-  useEffect(() => {
-    if (state) setDir(state.settings.dir);
-  }, [state?.settings.dir]); // eslint-disable-line react-hooks/exhaustive-deps
+  useOnChange(state?.settings.dir, () => setDir(state?.settings.dir ?? ""));
 
   const change = async (c: AutoBackupChange, what: string) => {
     setBusy(true);
