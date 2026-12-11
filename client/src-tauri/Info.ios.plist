@@ -44,6 +44,9 @@
 	<true/>
 	<key>GCSupportsGameMode</key>
 	<true/>
+	<!-- Remote Play screenshots and clips saved to Photos (add-only: the app never reads them). -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save your Remote Play screenshots and clips to Photos.</string>
 	<!-- The app's Documents folder shows in the Files app. -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>

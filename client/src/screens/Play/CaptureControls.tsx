@@ -226,7 +226,26 @@ function noticeText(tr: Tr, n: CaptureNotice): string {
       ? tr("rp_shot_ready", undefined, "Screenshot taken")
       : tr("rp_clip_ready", undefined, "Clip recorded");
   }
+  if (n.photos) {
+    // iPhone/iPad: Photos; Android: the gallery's PS4Upload album.
+    if (n.path === "Photos") {
+      return n.kind === "shot"
+        ? tr("rp_shot_photos", undefined, "Screenshot saved to Photos")
+        : tr("rp_clip_photos", undefined, "Clip saved to Photos");
+    }
+    const album = n.path ?? "";
+    return n.kind === "shot"
+      ? tr("rp_shot_gallery", { album }, `Screenshot saved to the gallery (${album})`)
+      : tr("rp_clip_gallery", { album }, `Clip saved to the gallery (${album})`);
+  }
   const where = n.path ?? n.name;
+  if (n.denied) {
+    return tr(
+      "rp_capture_photos_denied",
+      { where },
+      `PS4Upload may not add to Photos (Settings › PS4Upload › Photos), so it was saved here: ${where}`,
+    );
+  }
   return n.kind === "shot"
     ? tr("rp_shot_saved", { where }, `Screenshot saved: ${where}`)
     : tr("rp_clip_saved", { where }, `Clip saved: ${where}`);

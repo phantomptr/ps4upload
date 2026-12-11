@@ -51,6 +51,13 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "process", "time",
 # macOS: Cmd+H with closing to the menu bar on hides to the menu bar too (tray.rs: the
 # app-hidden notification's block). Already in the tree through wry and objc2's AppKit crates.
 [target.'cfg(target_os = "macos")'.dependencies]
+# Also: the controllers' PS button for a stream (system_bars.rs).
+objc2 = "0.6"
+block2 = "0.6"
+
+# iOS: controllers and the status bar for a stream (system_bars.rs), captures into Photos
+# (save_photos.rs). Already in the tree through wry and objc2's UIKit crates.
+[target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
 
@@ -74,8 +81,21 @@ jni = "0.21"
 # Linux: controllers, read from the kernel for a web view that sees none (pad_native.rs).
 [target.'cfg(target_os = "linux")'.dependencies]
 evdev = "0.13"
+# Ask gamemoded for full speed while Remote Play plays (game_mode.rs). Already in the tree through
+# tauri-plugin-notification.
+zbus = "5"
+# The WebKitGTK version this process runs with (linux_gpu.rs), and reloading the page when the
+# window's web process dies (linux_webview.rs; v2_20 is that signal's own minimum). Already in the
+# tree through wry.
+webkit2gtk-sys = "3"
+webkit2gtk = { version = "3", features = ["v2_20"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# A DualSense's or DualShock 4's touchpad, motion, rumble and light bar for Remote Play
+# (pad_touchpad.rs, pad_dualsense.rs): the web view gives a page none of them. No system library
+# is needed at build time: hid.dll on Windows, hidraw and a pure-Rust udev on Linux, IOKit on
+# macOS (opened shared, so the system's own controller support keeps the pad).
+hidapi = { version = "2.6", default-features = false, features = ["windows-native", "linux-native-basic-udev", "macos-shared-device"] }
 # One app at a time: a second launch focuses the first and hands it its .pkg file or
 # ps4upload:// link (`deep-link`: on Windows and Linux a link arrives as a second launch).
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }

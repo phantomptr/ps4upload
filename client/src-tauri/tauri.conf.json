@@ -47,6 +47,32 @@
     "license": "GPL-3.0-or-later",
     "publisher": "PhantomPtr",
     "homepage": "https://github.com/phantomptr/ps4upload",
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "deb": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-ps4upload-controllers.rules": "70-ps4upload-controllers.rules"
+        },
+        "recommends": [
+          "gstreamer1.0-libav",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-plugins-bad"
+        ]
+      },
+      "rpm": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-ps4upload-controllers.rules": "70-ps4upload-controllers.rules"
+        },
+        "recommends": [
+          "gstreamer1-plugin-openh264",
+          "gstreamer1-plugin-libav",
+          "gstreamer1-plugins-good",
+          "gstreamer1-plugins-bad-free"
+        ]
+      }
+    },
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-",

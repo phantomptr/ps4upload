@@ -34,6 +34,21 @@ What's new in PS4Upload, written for humans.
   invite opened in a browser can be opened in the app. Not tested on a PS4 yet.
 - **A phone as a controller.** A phone that has the app can be the controller of a game another device
   plays. Not tested on a PS4 yet.
+- **Picture in picture on a computer.** In the app, Play's picture can go into a small window of its
+  own that stays on top, keeps the picture's shape and opens where you left it.
+- **Screenshots and clips** from Play are saved without asking: into Photos or the gallery on a
+  phone, into Downloads on a computer.
+- **Full screen on phones.** Android hides its bars and turns the screen sideways; iPhone hides the
+  clock. On iPhone and Mac the PS button goes to the game.
+- **Your controller on a computer.** The app reads the touchpad of a DualSense or DUALSHOCK 4, a
+  DualSense's motion, and shows the game's rumble and light bar on it. On Windows, "Controller keeps
+  playing when PS4Upload is not in front" works. Not tested on a PS4 yet.
+- **Game menu** in Play: back up the running game's save, see its cheat files, and Fan boost, which
+  cools the PS4 for half an hour. Not tested on a PS4 yet.
+- **Game mode** while you play, where the system has one.
+- **Linux.** Settings › Messages & window › Graphics has switches for a window that stays white, for
+  decoding on the graphics card and for faster video. Play says when the picture is decoded without
+  the graphics card. A crashed page reloads by itself.
 - **Settings › Play Room.** Your own hub, join page and STUN servers can be set.
 - **Go live** works from the phone and iPad apps. Not tested on a PS4 yet.
 - **Remote Play** starts from Docker, and through a VPN or Tailscale relay: it said "the PS4 does
