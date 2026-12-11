@@ -35,6 +35,7 @@
 //   screen                             aria-labelledby={tabId(idPrefix, value)}.
 //   A view switch       SegmentedControl  list / grid, all / failed.
 //   Extra row actions   OverflowMenu   the ⋯ button; keep the row's main action a Button.
+//   Fields              Input, Select, Textarea, Toggle   labelled, with a hint and an error line.
 //   Buttons             Button         variant primary | secondary | ghost | danger; size sm | md |
 //                                      lg; loading, leftIcon, rightIcon.
 export { Badge, type BadgeProps, type BadgeTone } from "./Badge";
@@ -52,6 +53,10 @@ export {
   type PromptOptions,
 } from "./ConfirmDialog";
 export { Dialog } from "./Dialog";
+export { Input, type InputProps } from "./Input";
+export { Select, type SelectProps } from "./Select";
+export { Textarea, type TextareaProps } from "./Textarea";
+export { Toggle } from "./Toggle";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorCard, OpenConnectionLink, SuccessCard, WarningCard, type ErrorCardProps } from "./ErrorCard";
 export { RootErrorBoundary, SectionErrorBoundary } from "./ErrorBoundary";

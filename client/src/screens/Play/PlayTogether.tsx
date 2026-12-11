@@ -1,39 +1,103 @@
-// Play › Play Room › Your room: friends join the PS4's Remote Play from a browser (engine
-// /api/join/*). A PS4 carries one controller over Remote Play, so one guest plays at a time on
-// it and everyone else watches until the host passes it to them (POST /api/join/seat).
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Copy, DoorClosed, DoorOpen, Eye, Gamepad2, RefreshCw, Share2, Users } from "lucide-react";
+import { writeClipboard } from "../../lib/clipboard";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BadgeCheck, Check, Copy, Gamepad2, RefreshCw, Share2, Smartphone, TriangleAlert, UserPlus, Users, X } from "lucide-react";
 
-import { Button } from "../../components/Button";
-import { Callout } from "../../components/Callout";
-import { Card } from "../../components/Card";
-import { useConfirm } from "../../components/ConfirmDialog";
-import { QrCode } from "../../components/QrCode";
-import { RoomChatBox, type ChatBoxLine } from "../../components/RoomChatBox";
-import { SegmentedControl } from "../../components/SegmentedControl";
-import { RoomNoticeText, useRoomNoticeTitle } from "../../components/RoomNoticeText";
-import { clock } from "../../lib/clockText";
-import { formatCode } from "../../lib/joinProtocol";
-import { acceptNotice, noticeAccepted } from "../../lib/room/notice";
-import { refusalOf, roomApi, shownVisibility, type RoomRefusal, type VoiceMode } from "../../lib/room/room";
-import { endHostVoice } from "../../lib/room/hostVoice";
+import { Button, Callout, Toggle } from "../../components";
+import { OpenConnectionLink } from "../../components/ErrorCard";
+import { formatCode, playerColor } from "../../lib/joinProtocol";
 import { useTr } from "../../state/lang";
+import { useRpLive } from "../../state/rpLive";
+import { FriendsPs4s } from "./FriendsPs4s";
+import { QrCode } from "./PhonePads";
+import {
+  DEFAULT_HUB_HOST,
+  friendsIn,
+  guestTier,
+  inviteOn,
+  joinApi,
+  linkGrade,
+  openUntilPlaying,
+  playerSlots,
+  shareOf,
+  slowFriend,
+  streamSeatFriend,
+  viewersIn,
+  type JoinAsk,
+  type JoinGuest,
+  type JoinHostState,
+  type JoinViewer,
+  type NetPeer,
+} from "./playTogetherState";
+import { InternetHint, netInviteNote, NetworkChoice, routerNote, saveNetwork, savedNetwork, splitByNetwork, urlHost, type NetworkKind } from "./NetworkChoice";
+import { clock } from "../../lib/clockText";
+import { tierLabel } from "../../join/routeTier";
+import { hostWhyText } from "../../lib/room/netWhyText";
+import { PingBars } from "../../components/PingBars";
+import { RoomChatBox, type ChatBoxLine } from "../../components/RoomChatBox";
+import { askTrust, peopleIn, roomApi } from "../../lib/room/room";
+import { useLangStore } from "../../state/lang";
+import { PlayerMenu } from "./PlayRoom/PlayerMenu";
+import { PlayAppPairing } from "./PlayAppPairing";
+import { RoomHeader } from "./PlayRoom/RoomHeader";
+import { HostVoice } from "./PlayRoom/HostVoice";
+import { endHostVoice } from "../../lib/room/hostVoice";
+import { useRoomNotice } from "./PlayRoom/RoomNotice";
+import { HubStatusPill } from "../../components/HubStatusPill";
+import { hubHttpBase, type RoomsSource } from "../../lib/room/hubRooms";
+import { getEngineUrl } from "../../state/engine";
+import { RoomSettings, viaText } from "./PlayRoom/RoomSettings";
+import { refusalText, useRoomActions, type RoomActions } from "./PlayRoom/useRoomActions";
 import { pushNotice } from "../../state/toasts";
-import { HostVoice } from "./HostVoice";
-import { PlayersList } from "./PlayersList";
-import { PlayAgain, RoomSettings } from "./RoomSettings";
-import { joinApi, shareOf, viewersIn, type JoinAsk, type JoinGuest, type JoinHostState, type JoinViewer, useJoinHost } from "./playTogetherState";
-import { refusalText } from "./roomRefusal";
+import { ViewersGroup, ViewersTrustNote } from "./PlayRoom/Viewers";
+import { PlayerPick } from "./PlayRoom/PlayerPick";
+import { PlayRoomHere } from "./PlayRoom/PlayRoomHere";
 
 type Tr = ReturnType<typeof useTr>;
 
-/** A player's state in words, with the reconnect countdown. */
+// Shared with the phone link's panel (PhonePads): it lives beside the network choice.
+export { netInviteNote };
+
+/** Internet friends not in the game: those still connecting, and whether one failed that the
+ *  host has not dismissed (one notice, never a list). */
+export function netPeersView(peers: NetPeer[], dismissed: ReadonlySet<string>): { connecting: NetPeer[]; failed: NetPeer[] } {
+  return {
+    connecting: peers.filter((p) => p.path === "connecting"),
+    failed: peers.filter((p) => p.path === "failed" && !dismissed.has(p.gid)),
+  };
+}
+
+/** How a friend is connected, in words (null: nothing to say, as for a LAN friend on an older
+ *  engine). The engine's `link.path` from ICE's selected pair; an internet friend still
+ *  connecting says so. */
+export function guestWayText(tr: Tr, g: JoinGuest): string | null {
+  if (g.via === "internet" && g.path === "connecting") return tr("pt_net_connecting", undefined, "Connecting…");
+  switch (g.netPath) {
+    case "lan":
+      return tr("pt_way_lan", undefined, "Home network");
+    case "tailscale":
+      return tr("net_tailscale", undefined, "Tailscale");
+    case "internet": {
+      const way = tr("pt_way_internet", undefined, "Internet direct");
+      return g.ipv6 ? `${way} · IPv6` : way;
+    }
+  }
+  // An older engine names only an internet friend's connection.
+  if (g.via === "internet")
+    return g.path === "direct" ? `${tr("net_internet", undefined, "Internet")} · ${tr("pt_path_direct", undefined, "Direct")}` : tr("net_internet", undefined, "Internet");
+  return null;
+}
+
+/** What a friend is doing, in words. */
 export function guestStatusText(tr: Tr, g: JoinGuest): string {
   switch (g.status) {
     case "asking":
       return tr("pt_status_asking", undefined, "Asking");
     case "picking_user":
-      return tr("pt_status_waiting", undefined, "Waiting");
+      // No controller yet: waiting their turn, or for the user the host gave; or the host took it.
+      if (g.pick === "stopped" || g.pick === "taken_back") return tr("pt_status_no_controller", undefined, "No controller");
+      if (g.waitProfile || g.pick === "queued" || g.pick === "waiting_user" || g.pick === "timed_out")
+        return tr("pt_status_waiting", undefined, "Waiting");
+      return tr("pt_status_picking", undefined, "Picking a user on the TV");
     case "reconnecting": {
       const time = clock(g.reconnectingLeftS ?? 0);
       return tr("pt_status_reconnecting", { time }, `Reconnecting ${time}`);
@@ -45,478 +109,1268 @@ export function guestStatusText(tr: Tr, g: JoinGuest): string {
   }
 }
 
-/** The room's chat as the box shows it (the engine keeps the last lines). */
-export function hostChatLines(state: JoinHostState): ChatBoxLine[] {
-  return state.room.chatLog.map((l) => ({ n: l.n, from: l.from, mine: l.host, quick: l.quick, text: l.text, times: l.x }));
+const CHIP: Record<JoinGuest["status"], string> = {
+  asking: "bg-[var(--color-warn-soft)] text-[var(--color-warn)]",
+  picking_user: "bg-[var(--color-warn-soft)] text-[var(--color-warn)]",
+  playing: "bg-[var(--color-good-soft)] text-[var(--color-good)]",
+  reconnecting: "bg-[var(--color-warn-soft)] text-[var(--color-warn)]",
+  left: "bg-[var(--color-surface-3)] text-[var(--color-muted)]",
+};
+
+const rgb = (c: [number, number, number]) => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="min-w-0 flex-1 space-y-2 rounded-lg bg-[var(--color-surface)] p-3" data-testid={`pt-step-${n}`}>
+      <h4 className="flex items-center gap-2 text-sm font-semibold">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[image:var(--accent-fill)] text-xs font-bold text-[var(--color-on-accent,#fff)]">
+          {n}
+        </span>
+        {title}
+      </h4>
+      {children}
+    </section>
+  );
 }
 
-/** The guest who has the PS4's controller now (one at a time), or null: the host has it. */
-export function controllerGuest(state: Pick<JoinHostState, "guests">): JoinGuest | null {
-  return state.guests.find((g) => g.status === "playing" || g.status === "reconnecting") ?? null;
+/** A friend's name, or "Friend" in this app's language when they gave none. */
+function friendName(tr: ReturnType<typeof useTr>, name: string): string {
+  return name || tr("pt_friend_fallback", undefined, "Friend");
 }
 
-/** An ask in words: to watch, for the controller (someone watching), or to come in. */
-export function askLine(tr: Tr, a: JoinAsk): string {
-  if (a.room?.kind === "seat") return tr("ps4_room_asks_controller", { name: a.name }, `${a.name} asks for the controller`);
-  if (a.room?.role === "viewer") return tr("pt_asks_watch", { name: a.name }, `${a.name} wants to watch`);
-  return tr("pt_asks", { name: a.name }, `${a.name} wants to play with you`);
-}
-
-/** The responsibility notice, asked once per device before chat, voice or a public room. */
-export function useRoomNotice(): { ask: () => Promise<boolean>; dialog: ReactNode } {
+/** Under an ask, when allowing it gives the friend this stream's controller (#720). */
+function SeatNextNote({ name, className = "text-xs text-[var(--color-muted)]" }: { name: string; className?: string }) {
   const tr = useTr();
-  const title = useRoomNoticeTitle();
-  const { confirm, dialog } = useConfirm();
-  const ask = useCallback(async (): Promise<boolean> => {
-    if (noticeAccepted()) return true;
-    const ok = await confirm({
-      title,
-      body: <RoomNoticeText />,
-      confirmLabel: tr("room_notice_accept", undefined, "I understand"),
-      cancelLabel: tr("room_notice_later", undefined, "Not now"),
-    });
-    if (ok) acceptNotice();
-    return ok;
-  }, [confirm, title, tr]);
-  return { ask, dialog };
+  return (
+    <p className={className} data-testid="pt-ask-seat">
+      {tr(
+        "pt_ask_seat_stream",
+        { name },
+        `If you allow ${name}, they get this stream's controller as Player 1 and play as your PS4 user.`,
+      )}
+    </p>
+  );
 }
 
-/** Your room for the PS4 being played (`addr`): open or close it, who can find it, the invite,
- *  who plays and who watches, asks, the controller, chat and voice. */
-export function PlayTogetherPanel({ addr }: { addr: string }) {
+/** A friend has this stream's controller while the picture is on here: the host's controller
+ *  doesn't play. Passed by the host (they watch): "Take back control", at once. */
+function PassedNote({ friend, onTakeBack }: { friend: JoinGuest | null; onTakeBack: () => void }) {
   const tr = useTr();
-  const [state, setState] = useJoinHost(true, addr);
-  const { confirm, ask: askConfirm, dialog } = useConfirm();
+  if (!friend?.passed) {
+    return (
+      <p className="text-xs text-[var(--color-muted)]" data-testid="pt-stream-seat-note">
+        {tr(
+          "pt_stream_seat_note",
+          undefined,
+          "A friend is using this stream's controller, so your controller here doesn't play until they leave.",
+        )}
+      </p>
+    );
+  }
+  const name = friendName(tr, friend.name);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] p-2" data-testid="pt-passed-note">
+      <p className="min-w-0 flex-1 text-sm">
+        {tr("pt_passed_note", { name }, `${name} has your controller. Your controller here doesn't play until you take it back.`)}
+      </p>
+      <Button size="sm" variant="primary" onClick={onTakeBack} data-testid="pt-take-back">
+        {tr("pt_take_back", undefined, "Take back control")}
+      </Button>
+    </div>
+  );
+}
+
+
+/** "on a PS5" / "on a PS4" for a player's card (null: a computer or a phone, not told apart). */
+function deviceText(tr: Tr, g: JoinGuest): string | null {
+  if (g.onPs5) return tr("room_on_ps5", undefined, "on a PS5");
+  if (g.onPs4) return tr("room_on_ps4", undefined, "on a PS4");
+  return null;
+}
+
+function PlayerCard({
+  player,
+  guest,
+  actions,
+  menu,
+}: {
+  player: number;
+  guest: JoinGuest | null;
+  actions: RoomActions;
+  /** What the player menu may offer (room size, seats taken, permissions). */
+  menu: Parameters<typeof PlayerMenu>[0]["options"];
+}) {
+  const tr = useTr();
+  const onSeat = !!guest && guest.streamSeat && guest.status !== "left";
+  const way = guest ? guestWayText(tr, guest) : null;
+  return (
+    <li
+      className={`flex min-w-0 flex-1 basis-40 flex-col gap-1.5 rounded-lg border p-3 ${
+        guest && guest.status !== "left" ? "border-[var(--color-border)] bg-[var(--color-surface)]" : "border-dashed border-[var(--color-border)]"
+      }`}
+      data-testid={`pt-player-${player}`}
+    >
+      <div className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
+        <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: rgb(playerColor(player)) }} />
+        {onSeat
+          ? tr("pt_player_stream_seat", undefined, "Player 1 – plays as your PS4 user")
+          : tr("pt_player", { n: player }, `Player ${player}`)}
+      </div>
+      {guest ? (
+        <>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className={`min-w-0 truncate text-sm font-semibold ${guest.room.speaking ? "rounded px-1 ring-2 ring-[var(--color-good)]" : ""}`}
+              data-testid="pt-player-name"
+              data-speaking={guest.room.speaking ? "1" : undefined}
+            >
+              {friendName(tr, guest.name)}
+            </span>
+            {guest.room.tag && (
+              <span className="shrink-0 font-mono text-xs text-[var(--color-muted)]" data-testid="pt-player-tag">
+                {guest.room.tag}
+              </span>
+            )}
+            {guest.room.muted.voice && (
+              <span className="shrink-0 text-xs" title={tr("room_muted_voice", undefined, "Voice muted")} data-testid="pt-player-muted-voice">
+                🔇
+              </span>
+            )}
+            {guest.status !== "left" && (
+              <span className="ms-auto shrink-0">
+                <PlayerMenu guest={guest} name={friendName(tr, guest.name)} actions={actions} options={menu} />
+              </span>
+            )}
+          </div>
+          {/* "Played with you before" only with the engine's proof (their friend pass); "Friends"
+              and "played before" as mere words of their app are not repeated here. */}
+          {guest.room.friend ? (
+            <p className="text-xs text-[var(--color-muted)]" data-testid="pt-player-friend">
+              {tr("room_ask_friend", undefined, "Played with you before")}
+            </p>
+          ) : (
+            guest.room.source &&
+            guest.room.source !== "invite" &&
+            guest.room.source !== "friends" &&
+            guest.room.source !== "again" && (
+              <p className="text-xs text-[var(--color-muted)]" data-testid="pt-player-source" data-source={guest.room.source}>
+                {viaText(tr, guest.room.source)}
+              </p>
+            )
+          )}
+          {onSeat && (
+            <p className="text-xs text-[var(--color-muted)]" data-testid="pt-player-stream-seat">
+              {tr(
+                "pt_seat_stream",
+                { name: friendName(tr, guest.name) },
+                `${friendName(tr, guest.name)} is using this stream's controller and plays as your PS4 user`,
+              )}
+            </p>
+          )}
+          {deviceText(tr, guest) && guest.status !== "left" && (
+            <p className="text-xs text-[var(--color-muted)]" data-testid="pt-player-device">
+              {deviceText(tr, guest)}
+            </p>
+          )}
+          {guest.status !== "left" && !onSeat && (
+            <PlayerPick guest={guest} name={friendName(tr, guest.name)} />
+          )}
+          {guest.padRefused && guest.status !== "left" && (
+            <p className="text-xs text-[var(--color-warn)]" role="status" data-testid="pt-player-pad-refused">
+              {tr(
+                "pt_pad_refused",
+                { name: friendName(tr, guest.name) },
+                `Your PS4 isn't taking ${friendName(tr, guest.name)}'s controller: their presses don't reach the TV. Older PS4 firmware may not support extra controllers.`,
+              )}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${CHIP[guest.status]}`} data-testid="pt-player-status">
+              {guestStatusText(tr, guest)}
+            </span>
+            {way && guest.status !== "left" && (
+              <span
+                className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium"
+                data-testid="pt-player-via"
+                data-path={guest.path ?? ""}
+                data-way={guest.netPath ?? ""}
+              >
+                {way}
+              </span>
+            )}
+            {guest.onPs5 && guest.status !== "left" && (
+              <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium" data-testid="pt-player-ps5">
+                {tr("pt_on_ps5", undefined, "On a PS5")}
+              </span>
+            )}
+            {guest.onPs4 && guest.status !== "left" && (
+              <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium" data-testid="pt-player-ps4">
+                {tr("pt_on_ps4", undefined, "On a PS4")}
+              </span>
+            )}
+            {/* How good their connection is: bars, the word and ms, one table everywhere
+                (design 6.1, apps/play/docs/ROUTES.md). */}
+            {guest.tier && guest.status !== "left" && (
+              <span
+                className={`text-xs ${guest.tier === "poor" ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"}`}
+                data-testid="pt-player-tier"
+                data-tier={guest.tier}
+              >
+                {tierLabel(tr, guest.tier)}
+              </span>
+            )}
+            {guest.rttMs != null && guest.status !== "left" && (
+              <PingBars
+                compact
+                tier={guestTier(guest)}
+                ms={guest.rttMs}
+                testId="pt-player-delay"
+                detail={guest.behind ? tr("pt_player_behind", undefined, "Connection can't keep up") : undefined}
+              />
+            )}
+            {guest.behind && guest.status === "playing" && (
+              <span className="text-xs text-[var(--color-warn)]" data-testid="pt-player-behind">
+                {tr("pt_player_behind", undefined, "Connection can't keep up")}
+              </span>
+            )}
+            {/* Their video track's estimate stays under the stream's bitrate: only a lower quality
+                helps (the PS4 can't change it mid-stream). */}
+            {guest.carries && guest.status === "playing" && (
+              <span className="text-xs text-[var(--color-warn)]" data-testid="pt-player-carries">
+                {tr(
+                  "pt_player_carries",
+                  { got: (guest.carries.kbps / 1000).toFixed(1), need: (guest.carries.streamKbps / 1000).toFixed(1) },
+                  `Their connection carries ${(guest.carries.kbps / 1000).toFixed(1)} of ${(guest.carries.streamKbps / 1000).toFixed(1)} Mbit/s: lower the stream's quality`,
+                )}
+              </span>
+            )}
+            {/* The connection check (their video track's estimate, loss, round trip): a word and
+                about how much it carries, live; under the rate, the line above says it. */}
+            {(() => {
+              const lg = guest.status === "playing" && !guest.carries ? linkGrade(guest.link) : null;
+              if (!lg) return null;
+              const mbps = lg.mbps ?? 0;
+              const text =
+                lg.grade === "measuring"
+                  ? tr("pt_link_checking", undefined, "Checking the connection…")
+                  : lg.grade === "good"
+                    ? tr("pt_link_good", { mbps }, `Good connection, about ${mbps} Mbps`)
+                    : lg.grade === "ok"
+                      ? tr("pt_link_ok", { mbps }, `OK connection, about ${mbps} Mbps`)
+                      : tr("pt_link_slow", { mbps }, `Slow connection, about ${mbps} Mbps`);
+              return (
+                <span
+                  className={`text-xs ${lg.grade === "slow" ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"}`}
+                  data-testid="pt-player-link"
+                  data-grade={lg.grade}
+                >
+                  {text}
+                </span>
+              );
+            })()}
+            {/* What their own page says: the picture stands still at times on their side. */}
+            {!guest.behind && !guest.carries && guest.status === "playing" && (guest.quality === "stutters" || guest.quality === "poor") && (
+              <span className="text-xs text-[var(--color-warn)]" data-testid="pt-player-stutter" data-quality={guest.quality}>
+                {tr("pt_player_stutter", undefined, "Their picture stutters")}
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="text-sm text-[var(--color-muted)]" data-testid="pt-player-free">
+          {menu.oneController ? tr("ps4_room_you_have_controller", undefined, "You have the controller.") : tr("pt_free", undefined, "Free")}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export interface PlayTogetherPanelProps {
+  /** The console being played. */
+  addr: string;
+  /** Set (Start and invite): the panel takes the keyboard focus when it shows, once. */
+  focusOnOpen?: { current: boolean };
+  state: JoinHostState;
+  onState: (s: JoinHostState) => void;
+  onClose: () => void;
+  /** The host closed the room (Close room, confirmed): showing the panel again must not open a
+   *  new one by itself. */
+  onRoomClosed?: () => void;
+  /** Open the phones panel (a phone as your controller, or to watch). */
+  onPhones: () => void;
+}
+
+/**
+ * Play Together (#641): friends play along on this PS4 as Player 2, 3 and 4 from their own
+ * device. Three steps (invite, allow, who has a controller), the friends playing, and the way to
+ * stop. Phones as this computer's own controller and watchers stay in their panel (link).
+ */
+export function PlayTogetherPanel(props: PlayTogetherPanelProps | { addr: string }) {
+  // Named alone, a PS4's whole Play Room: create it, then the room (PlayRoom/PlayRoomHere).
+  return "state" in props ? <RoomPanel {...props} /> : <PlayRoomHere addr={props.addr} />;
+}
+
+function RoomPanel({
+  addr,
+  state,
+  onState,
+  onClose,
+  onRoomClosed,
+  onPhones,
+  focusOnOpen,
+}: PlayTogetherPanelProps) {
+  const tr = useTr();
+  const lang = useLangStore((s) => s.lang);
+  // This device shows the stream: its controller is Player 1's.
+  const pictureHere = useRpLive((s) => s.live?.addr === addr);
+  // One controller on this PS4 (no guest controllers): one friend plays at a time.
+  const one = state.maxGuests <= 1;
   const notice = useRoomNotice();
-  const ensureNotice = notice.ask;
-  const [busy, setBusy] = useState(false);
+  const actions = useRoomActions(addr, onState, peopleIn(state.guests));
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const [failed, setFailed] = useState(false);
+  // Why opening failed (`old_helper` shows the update callout; others are named in the text).
   const [why, setWhy] = useState<string | null>(null);
-  const [copied, setCopied] = useState<"link" | "code" | null>(null);
-  const [password, setPassword] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  // A new link the engine would not make (shown, never swallowed: #657).
+  const [linkFailed, setLinkFailed] = useState(false);
+  // The home network's address the Wi-Fi link is for, on a computer with more than one (this
+  // device remembers the last one picked: "tailscale" or the home network).
+  const [network, setNetwork] = useState<NetworkKind>(savedNetwork);
+  // Internet friends whose failed connection the host dismissed.
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  // An engine from before internet invites says nothing of them: the home network's link only.
+  const netOffered = state.settings.internetInvites !== null;
+  // One link (Settings › Play Together › Invites work): the engine makes the internet invite
+  // when that says Anywhere, and the home network's link while the invite service can't be reached.
+  const anywhere = netOffered && state.settings.invites !== "wifi";
+  // The rooms server's status comes from the engine (its probe, and what the invite's own socket
+  // learnt); an engine from before that route: the hub in the settings, asked from here.
+  const hubUrl = state.settings.hubUrl;
+  const hubSource = useMemo<RoomsSource>(() => {
+    const base = hubHttpBase(hubUrl || `wss://${DEFAULT_HUB_HOST}/ws`);
+    return { base: getEngineUrl(), viaEngine: true, fallback: base ? { base, viaEngine: false } : undefined };
+  }, [hubUrl]);
+  const inviting = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusOnOpen?.current) return;
+    focusOnOpen.current = false;
+    root.current?.focus({ preventScroll: false });
+  }, [focusOnOpen]);
+  /** Asks the engine for the one link; `renew` voids the old link and makes a new one. */
+  const askInvite = async (renew: boolean): Promise<void> => {
+    if (inviting.current) return;
+    inviting.current = true;
+    try {
+      const s = anywhere ? await joinApi.inviteShare(addr, renew) : await joinApi.invite(addr, renew);
+      setLinkFailed(!s);
+      if (s) onState(s);
+    } finally {
+      inviting.current = false;
+    }
+  };
+  const pickNetwork = (kind: NetworkKind) => {
+    setNetwork(kind);
+    saveNetwork(kind);
+  };
 
-  // The room closed (here or by itself): the host's mic goes with it.
+  // Opening the panel opens Play Together with a fresh invite (the engine keeps an open one). While
+  // the stream is still starting (a restart at a new bitrate) it asks again (#720).
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      // A refusal is shown; `not_playing` is asked again for as long as the panel is up, so a
+      // session that comes up late opens it (it stayed on "could not start" over a running picture).
+      const opened = await openUntilPlaying(
+        addr,
+        () => alive,
+        (reply) => {
+          setWhy(reply.found ? `${reply.error}: ${reply.found}` : reply.error);
+          setFailed(reply.error !== "old_helper");
+        },
+      );
+      if (!alive || !opened) return;
+      setWhy(null);
+      setFailed(false);
+      onState(opened);
+      // The one link: the internet invite when invites work anywhere (the engine keeps to the
+      // home network's when they work only on the Wi-Fi, or it can't make one).
+      const net = opened.settings.internetInvites !== null && opened.settings.invites !== "wifi";
+      if (net ? !opened.invite?.internet : !opened.invite) {
+        const s = net ? await joinApi.inviteShare(addr) : await joinApi.invite(addr);
+        if (alive && s) onState(s);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [addr, onState]);
+
+  const helperOk = why !== "old_helper";
+  // The room closed: the host's room voice (mic) goes with it, whether or not a panel is open.
   useEffect(() => {
     if (!state.open) endHostVoice();
   }, [state.open]);
-
-  const reread = useCallback(async () => {
-    const s = await joinApi.read(addr);
-    if (s) setState(s);
-  }, [addr, setState]);
-
-  /** A room call: a refusal is told, then the whole state is read again. */
-  const act = useCallback(
-    async (r: Promise<{ ok: true } | { ok: false; error: RoomRefusal }>): Promise<boolean> => {
-      const a = await r;
-      if (!a.ok) pushNotice("critical", refusalText(tr, a.error));
-      await reread();
-      return a.ok;
-    },
-    [reread, tr],
-  );
-
-  const open = async () => {
-    setBusy(true);
-    try {
-      const r = await joinApi.open(addr);
-      if (!r.state) {
-        setWhy(r.error);
-        return;
-      }
-      setWhy(null);
-      setState(r.state);
-      const net = r.state.settings.internetInvites !== null && r.state.settings.invites !== "wifi";
-      if (net ? !r.state.invite?.internet : !r.state.invite) {
-        const s = net ? await joinApi.inviteShare(addr) : await joinApi.invite(addr);
-        if (s) setState(s);
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const close = async () => {
-    const people = state.guests.filter((g) => g.status !== "left").length + viewersIn(state).length;
-    const sure = (n: number) =>
-      confirm({
-        title: tr("ps4_room_close_title", undefined, "Close your room?"),
-        body: tr("ps4_room_close_body", { n }, `Everyone in it leaves now (${n}).`),
-        confirmLabel: tr("room_close", undefined, "Close room"),
-        danger: true,
-      });
-    if (people > 0 && !(await sure(people))) return;
-    setBusy(true);
-    try {
-      // The yes above is the one the engine waits for while friends are playing (its "friends
-      // playing" guard): without it the room stayed open and nothing said why.
-      let r = await joinApi.close(addr, people > 0);
-      if (r.error === "friends_playing") {
-        // Someone came in after this panel last looked: ask now.
-        if (!(await sure(Math.max(1, people)))) return;
-        r = await joinApi.close(addr, true);
-      }
-      if (r.state) {
-        setState(r.state);
-        endHostVoice();
-      } else {
-        pushNotice("critical", refusalText(tr, refusalOf(0, { error: r.error })));
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const newLink = async () => {
-    const anywhere = state.settings.internetInvites !== null && state.settings.invites !== "wifi";
-    const s = anywhere ? await joinApi.inviteShare(addr, true) : await joinApi.invite(addr, true);
-    if (s) setState(s);
-    else pushNotice("critical", tr("room_err_engine", undefined, "That didn't work. Try again."));
-  };
-
-  // The invite lapses after a while: ask for the next one while the room is open.
-  const lapsed = state.open && !state.invite;
-  const asking = useRef(false);
+  // An invite lasts 30 minutes: when it lapses while the panel is open, make the next one
+  // (otherwise the panel showed "…" with no link and no way to get one).
+  const lapsed = state.open && !state.invite && helperOk && !failed;
   useEffect(() => {
-    if (!lapsed || asking.current) return;
-    asking.current = true;
-    void joinApi
-      .invite(addr)
-      .then((s) => s && setState(s))
-      .finally(() => {
-        asking.current = false;
-      });
-  }, [lapsed, addr, setState]);
-
+    if (lapsed) void askInvite(false);
+    // askInvite reads the latest addr/onState; only a lapse starts it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lapsed]);
   const invite = state.invite;
-  const one = invite ? shareOf(invite) : null;
-  const link = one?.url ?? invite?.url ?? null;
-  const code = invite?.code ?? null;
-  const copy = async (what: "link" | "code", text: string | null) => {
-    if (!text) return;
+  const addresses = invite?.urls ?? [];
+  const netInvite = invite?.internet ?? null;
+  // The internet link went missing (a new invite, the engine restarted, the setting turned back
+  // to Anywhere): ask for the one link again, once per invite.
+  const needNet = anywhere && !!invite && !netInvite && helperOk && !failed;
+  useEffect(() => {
+    if (needNet) void askInvite(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needNet, invite?.code]);
+  const shareLink = invite ? shareOf(invite) : null;
+  // The internet link (works anywhere, the same Wi-Fi included), or the Wi-Fi's own.
+  const onNet = shareLink?.works === "anywhere" && !!shareLink.url;
+  // Tailscale, when that was the last choice and this computer still has it.
+  const lanPick = picked ?? (network === "tailscale" ? splitByNetwork(addresses, invite?.tailscale ?? null).tailnet : null);
+  const lanLink = invite ? (lanPick ? inviteOn(invite.url, lanPick) : invite.url) : null;
+  const link = onNet ? (shareLink?.url ?? null) : lanLink;
+  // While the invite service answers: "Connecting to the invite service…" (muted).
+  const netNote = onNet ? netInviteNote(tr, null, netInvite) : null;
+  // What the router did for friends on other networks (#822).
+  const router = onNet ? routerNote(tr, netInvite) : null;
+  // The Wi-Fi's link although invites work anywhere: no internet here right now (or the invite
+  // service is down); or the settings keep invites on the Wi-Fi.
+  const wifiWhy = !onNet && netOffered && invite ? (anywhere ? (shareLink?.why === "offline" ? "offline" : null) : "setting") : null;
+  const peers = netPeersView(state.netPeers, dismissed);
+  // Players with the host (the room's size counts them too).
+  const roomSize = state.room.known ? state.room.size : 1 + state.settings.maxPlayers;
+  // A viewer's place is free (never with an engine from before viewers).
+  const watchPlace = state.room.viewersMax != null && viewersIn(state).length < state.room.viewersMax;
+  // Why the last friend could not connect, when the engine could tell.
+  const failedWhy = hostWhyText(tr, [...peers.failed].reverse().find((p) => p.reason && p.reason !== "unknown")?.reason ?? null);
+  const slow = slowFriend(state);
+  // Who has the stream's own controller.
+  const holder = streamSeatFriend(state);
+  // The system share sheet (Messages, WhatsApp…), where the device has one: phones mostly.
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const share = async () => {
+    if (!link) return;
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(what);
-      window.setTimeout(() => setCopied(null), 1500);
+      await navigator.share({ title: tr("pt_button", undefined, "Play Room"), text: tr("pt_share_text", undefined, "Join my game on my PS4"), url: link });
     } catch {
-      // No clipboard here: the text is on screen to copy by hand.
+      // Closed without sharing.
     }
   };
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-
-  // A helper that makes guest controllers: friends play beside the host instead of in turns.
-  const coop = state.maxGuests > 1;
-  const holder = coop ? null : controllerGuest(state);
-  const size = Math.max(1, Math.min(state.maxGuests, state.settings.maxPlayers));
-  const roomFull = coop && state.guests.filter((g) => g.status !== "left").length >= size;
-  const watching = viewersIn(state);
-  const seatAsks = watching.filter((v) => v.asksSeat);
-  const visibility = shownVisibility(state.room.visibility);
-
-  const setVisibility = async (v: "private" | "public") => {
-    if (v === "public" && !(await ensureNotice())) return;
-    await act(roomApi.update(addr, v === "public" ? { visibility: v, public_ok: true } : { visibility: v }));
+  const copyCode = async () => {
+    const code = invite?.code;
+    if (code && (await writeClipboard(formatCode(code)))) {
+      setCodeCopied(true);
+      window.setTimeout(() => setCodeCopied(false), 1500);
+    }
   };
-  const savePassword = async (remove: boolean) => {
-    const ok = await act(roomApi.update(addr, { password: remove ? "" : password }));
-    if (ok) setPassword("");
-  };
-  const pass = (v: JoinViewer) => act(roomApi.toSeat(addr, v.id, coop ? "seat" : "pass"));
-  const passLabel = coop ? tr("room_give_seat") : tr("ps4_room_pass", undefined, "Pass the controller");
-  const setSize = async (n: number) => {
-    const s = await joinApi.settings(addr, { max_players: n });
-    if (s) setState(s);
-    else pushNotice("critical", tr("room_err_engine", undefined, "That didn't work. Try again."));
-  };
-  const takeBack = (g: JoinGuest) => act(roomApi.toViewer(addr, g.id));
-  const remove = async (name: string, go: (block: "always" | null) => Promise<boolean>) => {
-    const r = await askConfirm({
-      title: tr("room_remove_title", { name }, `Remove ${name}? They leave the game now.`),
-      confirmLabel: tr("room_remove_go", undefined, "Remove"),
-      danger: true,
-      checkbox: { label: tr("ps4_room_block_too", undefined, "Block them on this computer too") },
-    });
-    if (!r.confirmed) return;
-    await go(r.checked ? "always" : null);
+  const copy = async () => {
+    if (!link) return;
+    // writeClipboard also works on plain http, where the browser has no navigator.clipboard.
+    if (await writeClipboard(link)) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    }
   };
 
   return (
-    <Card
-      title={state.room.name ? tr("room_your_room_named", { name: state.room.name }, `Your room · ${state.room.name}`) : tr("room_your_room", undefined, "Your room")}
-      icon={Users}
-      actions={
-        state.open ? (
-          <Button variant="secondary" size="sm" leftIcon={<DoorClosed size={14} aria-hidden />} onClick={() => void close()} disabled={busy} data-testid="room-close">
-            {tr("room_close", undefined, "Close room")}
-          </Button>
-        ) : (
-          <Button variant="primary" size="sm" leftIcon={<DoorOpen size={14} aria-hidden />} onClick={() => void open()} disabled={busy} data-testid="room-open">
-            {tr("room_open_go", undefined, "Open room")}
-          </Button>
-        )
-      }
+    <div
+      ref={root}
+      tabIndex={-1}
+      aria-labelledby="pt-panel-title"
+      role="region"
+      className="space-y-4 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+      data-testid="pt-panel"
     >
-      <div className="space-y-4" data-testid="pt-panel" data-open={state.open ? "1" : "0"}>
-        <p className="text-sm text-[var(--color-muted)]" data-testid="ps4-room-one-seat">
-          {coop ? tr("ps4_room_coop", { n: state.maxGuests }) : tr(
-            "ps4_room_one_seat",
+      <div className="flex items-start gap-2">
+        <Users size={16} className="mt-0.5 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <RoomHeader
+            state={state}
+            actions={actions}
+            lang={lang}
+            now={now}
+            onRules={notice.show}
+            onClose={() => {
+              void joinApi.close(addr, true).then((r) => r.state && onState(r.state));
+              onRoomClosed?.();
+              onClose();
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={tr("rp_phone_close", undefined, "Close")}
+          className="rounded p-1 hover:bg-[var(--color-surface-3)]"
+        >
+          <X size={16} />
+        </button>
+      </div>
+      {/* PS4Upload Play on the TV asking to pair (or a paired PS4 at a new address): answered
+          here too while the room is open, not only before it starts. */}
+      <PlayAppPairing onlyWhenAsked />
+      {state.open && friendsIn(state).length === 0 && (
+        <p className="text-sm text-[var(--color-muted)]" data-testid="room-empty">
+          {tr(
+            "room_empty",
             undefined,
-            "One friend plays at a time, on the PS4's controller. Everyone else watches until you pass it to them. Playing together on more controllers isn't available on a PS4 yet.",
-          )}{" "}
-          {tr("ps4_room_not_tried", undefined, "Not tried on a PS4 yet.")}
+            "Share your room link or room code, or make the room Public so people can find it.",
+          )}
         </p>
-        {why && (
-          <Callout tone="warn" title={tr("ps4_room_open_failed", undefined, "The room didn't open")}>
-            <span data-testid="room-open-failed" data-why={why}>
-              {why === "not_playing"
-                ? tr("ps4_room_need_stream", undefined, "Start Remote Play with this PS4 first (Play my PS4), then open your room.")
-                : tr("room_err_engine", undefined, "That didn't work. Try again.")}
-            </span>
+      )}
+
+      {!helperOk && (
+        <div data-testid="pt-helper-old">
+          <Callout
+            tone="warn"
+            title={tr("pt_helper_old", undefined, "Update the helper to play together")}
+            action={<OpenConnectionLink />}
+          >
+            {tr(
+              "pt_helper_old_body",
+              undefined,
+              "The helper running on the PS4 is older than Play Rooms. Send the new one, then open this again.",
+            )}
           </Callout>
-        )}
-        {!state.open ? (
-          <p className="text-sm" data-testid="room-closed">
-            {tr("ps4_room_closed", undefined, "Your room is closed. Open it while you play to invite friends.")}
-          </p>
-        ) : (
-          <>
-            {/* Who can find it, and a password. */}
-            <section className="flex flex-wrap items-end gap-3">
-              <SegmentedControl
-                ariaLabel={tr("ps4_room_who_can_find", undefined, "Who can find your room")}
-                value={visibility}
-                onChange={(v) => void setVisibility(v as "private" | "public")}
-                segments={[
-                  { value: "private", label: tr("room_vis_private", undefined, "Private") },
-                  { value: "public", label: tr("room_vis_public", undefined, "Public") },
-                ]}
-              />
-              <span className="text-xs text-[var(--color-muted)]" data-testid="room-vis-hint">
-                {visibility === "public"
-                  ? tr("room_vis_public_hint", undefined, "Anyone can find it in Rooms")
-                  : tr("room_vis_private_hint", undefined, "Only people you invite")}
-              </span>
-            </section>
-            <section className="flex flex-wrap items-center gap-2">
-              <label className="text-sm" htmlFor="room-password">
-                {tr("room_password", undefined, "Password")}
-              </label>
-              <input
-                id="room-password"
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="min-h-9 w-48 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm"
-                data-testid="room-password"
-              />
-              <Button size="sm" variant="secondary" disabled={!password} onClick={() => void savePassword(false)} data-testid="room-password-set">
-                {tr("room_password_set", undefined, "Set password")}
-              </Button>
-              {state.room.password && (
-                <Button size="sm" variant="ghost" onClick={() => void savePassword(true)} data-testid="room-password-remove">
-                  {tr("room_password_remove", undefined, "Remove password")}
-                </Button>
-              )}
-            </section>
+        </div>
+      )}
+      {failed && (
+        <p className="text-sm text-[var(--color-warn)] [overflow-wrap:anywhere]" data-testid="pt-failed">
+          {why?.startsWith("not_playing")
+            ? tr("ps4_room_need_stream", undefined, "Start Remote Play with this PS4 first (Play my PS4), then open your room.")
+            : tr("pt_unavailable", undefined, "Your Play Room could not start. Check that the engine is up to date.")}
+          {why ? ` (${why})` : ""}
+        </p>
+      )}
 
-            <RoomSettings state={state} update={(b) => act(roomApi.update(addr, b))} comms={(m) => act(roomApi.comms(addr, m))} />
-
-            {/* The invite: link, QR code and room code. */}
-            <section className="flex flex-wrap items-start gap-4" data-testid="room-invite">
-              {link && <QrCode text={link} label={tr("pt_qr_label", undefined, "QR code to join the game")} testId="room-qr" />}
-              <div className="min-w-0 flex-1 space-y-2">
-                {link ? (
-                  <p className="break-all font-mono text-xs" data-testid="pt-url">
-                    {link}
-                  </p>
-                ) : (
-                  <p className="text-xs text-[var(--color-muted)]">…</p>
-                )}
+      {helperOk && !failed && pictureHere && holder?.streamSeat && (
+        // With one controller on the PS4 they go on watching.
+        <PassedNote friend={holder} onTakeBack={() => void (one ? actions.toViewer(holder.id) : actions.seat(1, "back"))} />
+      )}
+      {helperOk && !failed && (
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <Step n={1} title={tr("pt_step_invite", undefined, "Invite")}>
+            {link ? (
+              <div className="space-y-2">
+                <div className="flex justify-center">
+                  <QrCode text={link} size={160} testId="pt-qr" label={tr("pt_qr_label", undefined, "QR code to join the game")} />
+                </div>
+                <p className="text-xs text-[var(--color-muted)]">
+                  {tr("pt_step_invite_pick", undefined, "Friends scan this with their phone, then pick how they want to play.")}
+                </p>
+                <p className="break-all font-mono text-xs" data-testid="pt-url">
+                  {link}
+                </p>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" leftIcon={<Copy size={14} aria-hidden />} disabled={!link} onClick={() => void copy("link", link)} data-testid="pt-copy">
-                    {copied === "link" ? tr("pt_copied", undefined, "Copied") : tr("pt_copy", undefined, "Copy link")}
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    leftIcon={copied ? <Check size={14} /> : <Copy size={14} />}
+                    onClick={() => void copy()}
+                    data-testid="pt-copy"
+                  >
+                    {copied ? tr("pt_copied", undefined, "Copied") : tr("pt_copy", undefined, "Copy link")}
                   </Button>
-                  {canShare && link && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      leftIcon={<Share2 size={14} aria-hidden />}
-                      onClick={() => void navigator.share({ title: tr("pt_title", undefined, "Play Room"), text: tr("pt_share_text", undefined, "Join my game on my PS4"), url: link }).catch(() => undefined)}
-                      data-testid="pt-share"
-                    >
+                  {canShare && (
+                    <Button size="sm" variant="secondary" leftIcon={<Share2 size={14} />} onClick={() => void share()} data-testid="pt-share">
                       {tr("pt_share", undefined, "Share")}
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" leftIcon={<RefreshCw size={14} aria-hidden />} onClick={() => void newLink()} data-testid="pt-new-link">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leftIcon={<RefreshCw size={14} />}
+                    onClick={() => void askInvite(true)}
+                    data-testid="pt-new-link"
+                  >
                     {tr("pt_new_link", undefined, "New link")}
                   </Button>
                 </div>
-                {code && (
-                  <p className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="text-[var(--color-muted)]">{tr("pt_code_label", undefined, "Room code")}</span>
-                    <span className="font-mono text-lg font-semibold tracking-wider" data-testid="pt-code">
-                      {formatCode(code)}
-                    </span>
-                    <Button size="sm" variant="ghost" onClick={() => void copy("code", formatCode(code))} data-testid="pt-copy-code">
-                      {copied === "code" ? tr("pt_copied", undefined, "Copied") : tr("pt_copy_code", undefined, "Copy room code")}
-                    </Button>
+                {linkFailed && (
+                  <p className="text-xs text-[var(--color-warn)]" data-testid="pt-new-link-failed">
+                    {tr("pt_new_link_failed", undefined, "A new link could not be made. Try again.")}
                   </p>
                 )}
-              </div>
-            </section>
-
-            {/* Asks: to come in, to watch, or (someone watching) for the controller. */}
-            {(state.asks.length > 0 || seatAsks.length > 0) && (
-              <ul className="space-y-2" data-testid="pt-asks">
-                {state.asks.map((a) => (
-                  <li key={`a${a.id}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="pt-ask-row">
-                    <span className="min-w-0 flex-1">{askLine(tr, a)}</span>
-                    <Button size="sm" variant="primary" onClick={() => void joinApi.decide(addr, a.id, true).then((s) => s && setState(s))} data-testid="pt-ask-allow">
-                      {tr("room_let_in", undefined, "Let in")}
+                {invite?.code && (
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
+                      {tr("pt_code_label", undefined, "Room code")}
+                      <span className="font-mono text-lg font-semibold tracking-wider text-[var(--color-text)]" data-testid="pt-code">
+                        {formatCode(invite.code)}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        leftIcon={codeCopied ? <Check size={14} /> : <Copy size={14} />}
+                        onClick={() => void copyCode()}
+                        data-testid="pt-copy-code"
+                      >
+                        {codeCopied ? tr("pt_copied", undefined, "Copied") : tr("pt_copy_code", undefined, "Copy room code")}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-[var(--color-muted)]">
+                      {tr("pt_code_hint_any", undefined, "A friend can type it in Play › Play Room › Join with a code/link, from any network.")}
+                    </p>
+                  </div>
+                )}
+                {/* Someone keeps guessing: a new code stops it (the engine clears the warning). */}
+                {state.room.manyWrongCodes && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 rounded-lg bg-[var(--color-warn-soft)] px-3 py-2 text-xs text-[var(--color-warn)]"
+                    data-testid="pt-many-wrong-codes"
+                  >
+                    <span className="min-w-0 flex-1 basis-[12rem]">
+                      {tr("room_many_wrong_codes", undefined, "Many wrong room codes were tried. Make a new code?")}
+                    </span>
+                    <Button size="sm" variant="secondary" leftIcon={<RefreshCw size={14} />} onClick={() => void askInvite(true)} data-testid="pt-many-wrong-codes-new">
+                      {tr("room_new_code", undefined, "New code")}
                     </Button>
-                    {a.room?.role !== "viewer" && a.room?.canWatch && (
-                      <Button size="sm" variant="secondary" onClick={() => void act(roomApi.letWatch(addr, a.id))} data-testid="pt-ask-let-watch">
+                  </div>
+                )}
+              </div>
+            ) : linkFailed ? (
+              <div className="space-y-2">
+                <p className="text-xs text-[var(--color-warn)]" data-testid="pt-new-link-failed">
+                  {tr("pt_new_link_failed", undefined, "A new link could not be made. Try again.")}
+                </p>
+                <Button size="sm" variant="ghost" leftIcon={<RefreshCw size={14} />} onClick={() => void askInvite(true)} data-testid="pt-new-link">
+                  {tr("pt_new_link", undefined, "New link")}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--color-muted)]">…</p>
+            )}
+            {netNote && (
+              <p
+                className={`text-xs ${netNote.tone === "warn" ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"}`}
+                data-testid={netNote.id}
+              >
+                {netNote.text}
+              </p>
+            )}
+            {link && onNet && (
+              <p className="text-xs text-[var(--color-muted)]" data-testid="pt-works-anywhere">
+                {tr("pt_works_anywhere", undefined, "Works anywhere: on your Wi-Fi and over the internet.")}
+              </p>
+            )}
+            {link && router && (
+              <p
+                className={`text-xs ${router.tone === "warn" ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"}`}
+                data-testid={router.id}
+              >
+                {router.text}
+              </p>
+            )}
+            {/* #720: Play Together never sets up Tailscale; it only uses the Tailscale app's
+                network when both have it and it is the shorter way (join/pathRace, ICE). */}
+            {link && onNet && (
+              <p className="text-xs text-[var(--color-muted)]" data-testid="pt-no-tailscale">
+                {tr(
+                  "pt_no_tailscale_needed",
+                  undefined,
+                  "No Tailscale needed. The link takes the shortest way: your Wi-Fi, Tailscale if you both use the Tailscale app, or the internet.",
+                )}
+              </p>
+            )}
+            {link && onNet && <InternetHint testId="pt-addresses" />}
+            {/* The rooms server internet invites go through: online, unreachable, or this app
+                too old for it (hub_status.rs). Only while invites work anywhere. */}
+            {netOffered && anywhere && <HubStatusPill source={hubSource} testId="pt-hub" />}
+            {link && wifiWhy && (
+              <p
+                className={`text-xs ${wifiWhy === "offline" ? "text-[var(--color-warn)]" : "text-[var(--color-muted)]"}`}
+                data-testid="pt-wifi-only"
+                data-why={wifiWhy}
+              >
+                {wifiWhy === "offline"
+                  ? tr("pt_wifi_only_offline", undefined, "Works on your Wi-Fi only (no internet right now).")
+                  : tr(
+                      "pt_wifi_only_setting",
+                      undefined,
+                      "Invites work only on your Wi-Fi. For friends somewhere else, set Invites work to Anywhere in Settings › Play Room.",
+                    )}
+              </p>
+            )}
+            {/* The Wi-Fi's link on a computer with more than one network: which one. The one
+                link needs no choice (ICE finds the way). */}
+            {invite && !onNet && (
+              <NetworkChoice
+                urls={addresses}
+                tailscale={invite.tailscale ?? null}
+                current={link}
+                onPick={(u) => {
+                  setPicked(u);
+                  pickNetwork(u && invite.tailscale && urlHost(u) === invite.tailscale ? "tailscale" : "home");
+                }}
+                otherNetwork={tr("pt_other_network", undefined, "This computer is on more than one network: pick the one your friend is on.")}
+                testId="pt-addresses"
+                addressTestId="pt-address"
+              />
+            )}
+          </Step>
+          <Step n={2} title={tr("room_asks", { n: state.asks.length }, `Asks (${state.asks.length})`)}>
+            <p className="text-xs text-[var(--color-muted)]">
+              {tr("room_asks_body", undefined, "When someone asks, Let in appears over the picture too. Only people you let in can play.")}
+            </p>
+            {state.asks.length > 0 && (
+              <ul className="space-y-1.5" data-testid="pt-asks">
+                {state.asks.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="pt-ask-row">
+                    <span className="min-w-0 flex-1 truncate font-medium">{friendName(tr, a.name)}</span>
+                    <AskWhat ask={a} />
+                    <AskFacts ask={a} />
+                    {a.onPs5 && (
+                      <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium" data-testid="pt-ask-ps5">
+                        {tr("pt_on_ps5", undefined, "On a PS5")}
+                      </span>
+                    )}
+                    {a.onPs4 && (
+                      <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium" data-testid="pt-ask-ps4">
+                        {tr("pt_on_ps4", undefined, "On a PS4")}
+                      </span>
+                    )}
+                    {a.room?.own && (
+                      <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium" data-testid="pt-ask-own">
+                        {tr("room_ask_own", undefined, "Your device")}
+                      </span>
+                    )}
+                    {a.room?.own && askSeat(a) && (
+                      <Button size="sm" variant="primary" onClick={() => void actions.itsMe(a.id)} data-testid="pt-ask-its-me">
+                        {tr("room_its_me", undefined, "It's me (Player 1)")}
+                      </Button>
+                    )}
+                    {a.room?.group && a.room.group > 1 && askSeat(a) ? (
+                      <Button size="sm" variant="primary" onClick={() => void actions.allowGroup(a.id)} data-testid="pt-ask-allow-group">
+                        {tr("room_let_all_in", undefined, "Let all from that PS4 in")}
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="primary" onClick={() => void joinApi.decide(addr, a.id, true)} data-testid="pt-ask-allow">
+                        {tr("room_let_in", undefined, "Let in")}
+                      </Button>
+                    )}
+                    {a.room?.canWatch && watchPlace && (
+                      // They asked to play: a viewer's place instead (no seat, no controller).
+                      <Button size="sm" variant="secondary" onClick={() => void actions.letWatch(a.id)} data-testid="pt-ask-let-watch">
                         {tr("room_let_watch", undefined, "Let them watch")}
                       </Button>
                     )}
-                    <Button size="sm" variant="ghost" onClick={() => void joinApi.decide(addr, a.id, false).then((s) => s && setState(s))} data-testid="pt-ask-deny">
+                    <Button size="sm" variant="ghost" onClick={() => void joinApi.decide(addr, a.id, false)} data-testid="pt-ask-deny">
                       {tr("room_say_no", undefined, "Say no")}
-                    </Button>
-                  </li>
-                ))}
-                {seatAsks.map((v) => (
-                  <li key={`v${v.id}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid="pt-seat-ask">
-                    <span className="min-w-0 flex-1">{tr("ps4_room_asks_controller", { name: v.name }, `${v.name} asks for the controller`)}</span>
-                    <Button size="sm" variant="primary" onClick={() => void pass(v)} data-testid="pt-seat-ask-give">
-                      {passLabel}
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => void act(roomApi.declineSeat(addr, v.id))} data-testid="pt-seat-ask-no">
-                      {tr("room_seat_not_now", undefined, "Not now")}
                     </Button>
                   </li>
                 ))}
               </ul>
             )}
-
-            {/* The controller: who has it, and the way to take it back. */}
-            {coop && (
-              <PlayersList
-                guests={state.guests}
-                size={size}
-                most={state.maxGuests}
-                statusText={(g) => guestStatusText(tr, g)}
-                onSize={(n) => void setSize(n)}
-                onTakeBack={(g) => void act(roomApi.seat(addr, g.player, "back"))}
-                onWatch={(g) => void act(roomApi.toViewer(addr, g.id))}
-                onRemove={(g) => void remove(g.name, (b) => act(roomApi.kick(addr, g.player, b)))}
-              />
-            )}
-            {!coop && (
-            <section className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] p-3" data-testid="ps4-room-controller">
-              <Gamepad2 size={16} aria-hidden className="shrink-0" />
-              {holder ? (
-                <>
-                  <span className="min-w-0 flex-1 text-sm" data-testid="ps4-room-controller-holder">
-                    {tr("ps4_room_has_controller", { name: holder.name }, `${holder.name} has the controller`)} · {guestStatusText(tr, holder)}
-                  </span>
-                  <Button size="sm" variant="primary" onClick={() => void takeBack(holder)} data-testid="pt-take-back">
-                    {tr("ps4_room_take_back", undefined, "Take it back")}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => void remove(holder.name, (b) => act(roomApi.kick(addr, holder.player, b)))} data-testid="pt-player-remove">
-                    {tr("room_remove", undefined, "Remove…")}
-                  </Button>
-                </>
-              ) : (
-                <span className="text-sm" data-testid="ps4-room-controller-host">
-                  {tr("ps4_room_you_have_controller", undefined, "You have the controller.")}
-                </span>
-              )}
-            </section>
-            )}
-
-            {/* Who watches. */}
-            <section className="space-y-2">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <Eye size={14} aria-hidden />
-                {state.room.viewersMax != null
-                  ? tr("room_viewers_count", { n: watching.length, max: state.room.viewersMax }, `Viewers (${watching.length} of ${state.room.viewersMax})`)
-                  : tr("room_viewers", undefined, "Viewers")}
-              </h3>
-              {watching.length === 0 ? (
-                <p className="text-sm text-[var(--color-muted)]" data-testid="room-viewers-none">
-                  {tr("room_viewers_none", undefined, "Nobody is watching.")}
-                </p>
-              ) : (
-                <ul className="space-y-1.5" data-testid="pt-viewers">
-                  {watching.map((v) => (
-                    <li key={v.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="pt-viewer">
-                      <span className="min-w-0 flex-1 truncate">{v.name}</span>
-                      <span className="text-xs text-[var(--color-muted)]">
-                        {v.status === "paused"
-                          ? v.pause === "host"
-                            ? tr("room_viewer_paused_host", undefined, "Paused by you")
-                            : tr("room_viewer_paused_players", undefined, "Paused to keep the game smooth")
-                          : tr("room_viewer_watching", undefined, "Watching")}
-                      </span>
-                      <Button size="sm" variant="secondary" disabled={!!holder || roomFull} onClick={() => void pass(v)} data-testid="pt-pass">
-                        {passLabel}
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => void remove(v.name, (b) => act(roomApi.kickViewer(addr, v.id, b)))} data-testid="pt-viewer-remove">
-                        {tr("room_remove", undefined, "Remove…")}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+            <ViewersTrustNote when={state.asks.some((a) => a.room?.role === "viewer" || (a.room?.canWatch && watchPlace))} testId="pt-ask-viewers-trust" />
+            {state.asks.length > 0 && askSeat(state.asks[0]) && state.seatNext && <SeatNextNote name={friendName(tr, state.asks[0].name)} />}
+          </Step>
+          <Step n={3} title={tr("rps_play", undefined, "Play")}>
+            <p className="text-xs text-[var(--color-muted)]" data-testid="ps4-room-seats">
+              {one
+                ? tr(
+                    "ps4_room_one_seat",
+                    undefined,
+                    "One friend plays at a time, on the PS4's controller. Everyone else watches until you pass it to them. Playing together on more controllers isn't available on a PS4 yet.",
+                  )
+                : tr("ps4_room_coop", { n: state.maxGuests }, `Friends you let in play along, each with their own controller (up to ${state.maxGuests}). Everyone else watches.`)}
+            </p>
+            {!one && (
               <p className="text-xs text-[var(--color-muted)]">
-                {tr("room_viewers_trust", undefined, "A viewer sees everything on your PS4's screen, including the home screen and messages. Only let in people you trust.")}
+                {tr(
+                  "pt_step_tv_menus",
+                  undefined,
+                  "On the home screen only you control the menus; your friend's controller plays inside games.",
+                )}
               </p>
-            </section>
-
-            {state.room.blocked.length > 0 && (
-              <details className="text-sm" data-testid="room-blocked">
-                <summary>{tr("room_blocked", { n: state.room.blocked.length }, `Blocked (${state.room.blocked.length})`)}</summary>
-                <ul className="mt-1 space-y-1">
-                  {state.room.blocked.map((b) => (
-                    <li key={b.tag} className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate">{b.name}</span>
-                      <Button size="sm" variant="ghost" onClick={() => void act(roomApi.unblock(addr, b.tag))}>
-                        {tr("room_unblock", undefined, "Unblock")}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
             )}
+            <p className="text-xs text-[var(--color-muted)]">{tr("ps4_room_not_tried", undefined, "Not tried on a PS4 yet.")}</p>
+          </Step>
+        </div>
+      )}
 
-            {/* Chat and voice. */}
-            <RoomChatBox
-              lines={hostChatLines(state)}
-              mode={state.room.chat}
-              publicRoom={visibility === "public"}
-              rude={visibility === "public"}
-              onSend={(m) => act(roomApi.chat(addr, m))}
-              ensureNotice={ensureNotice}
+      {helperOk && !failed && (
+        <h3 className="text-sm font-semibold" data-testid="pt-players-title">
+          {tr("room_players_count", { n: 1 + friendsIn(state).length, max: roomSize }, `Players (${1 + friendsIn(state).length} of ${roomSize})`)}
+        </h3>
+      )}
+      {helperOk && !failed && (
+        <ul className="flex flex-wrap gap-2" data-testid="pt-players">
+          {playerSlots(state).map(({ player, guest }) => (
+            <PlayerCard
+              key={player}
+              player={player}
+              guest={guest}
+              actions={actions}
+              menu={{
+                size: roomSize,
+                viewerPlace: watchPlace,
+                taken: friendsIn(state).map((g) => g.player),
+                streamSeatAllowed: state.settings.streamSeat,
+                pictureHere,
+                oneController: one,
+                voice: state.room.known && state.room.voice !== "off",
+                chat: state.room.known && state.room.chat !== "off",
+              }}
             />
-            <section className="space-y-2">
-              <SegmentedControl
-                ariaLabel={tr("room_voice", undefined, "Voice")}
-                value={state.room.voice}
-                onChange={(v) => void act(roomApi.comms(addr, { voice: v as VoiceMode }))}
-                segments={[
-                  { value: "off", label: tr("room_voice_off", undefined, "Off") },
-                  { value: "ptt", label: tr("room_voice_ptt", undefined, "Push-to-talk only") },
-                  { value: "open", label: tr("room_voice_open", undefined, "Open mic allowed") },
-                ]}
+          ))}
+        </ul>
+      )}
+
+      {helperOk && !failed && state.hostFix && (
+        <p className="text-sm text-[var(--color-warn)]" role="status" data-testid="room-host-fix">
+          {state.hostFix.user
+            ? tr(
+                "room_host_fix",
+                { name: state.hostFix.user },
+                `Your controller may have lost its user. At the PS4 or in Remote Play, press PS and pick ${state.hostFix.user}.`,
+              )
+            : tr("room_host_fix_unnamed", undefined, "Your controller may have lost its user. At the PS4 or in Remote Play, press PS and pick your own user.")}
+        </p>
+      )}
+      {helperOk && !failed && state.usersFull && (
+        <p className="text-xs text-[var(--color-warn)]" role="status" data-testid="room-users-full">
+          {tr(
+            "room_users_full",
+            undefined,
+            "The PS4 has 4 users signed in. A player can't get a guest until one signs out (PS button › your profile › Log out on that guest), or make them a viewer.",
+          )}
+        </p>
+      )}
+
+      {helperOk && !failed && <ViewersGroup state={state} actions={actions} />}
+
+      {helperOk && !failed && state.room.known && <HostVoice voiceMode={state.room.voice} ensureNotice={() => notice.ask("voice")} />}
+
+      {helperOk && !failed && state.room.known && (
+        <RoomChatBox
+          lines={hostChatLines(state)}
+          mode={state.room.chat}
+          publicRoom={state.room.visibility === "public"}
+          rude={state.room.visibility === "public"}
+          onSend={(m) => actions.chat(m)}
+          ensureNotice={() => notice.ask("chat")}
+        />
+      )}
+
+      {helperOk && !failed && (
+        <RoomSettings
+          state={state}
+          actions={actions}
+          askNotice={() => notice.ask("public")}
+          advanced={
+            one ? null : <div data-testid="pt-stream-seat">
+              <Toggle
+                checked={state.settings.streamSeat}
+                onChange={(on) => {
+                  onState({ ...state, settings: { ...state.settings, streamSeat: on } });
+                  void joinApi.settings(addr, { stream_seat: on }).then((s) => s && onState(s));
+                }}
+                label={tr("room_friends_may_p1", undefined, "Friends may get Player 1 (when this device shows no picture)")}
+                hint={tr("pt_stream_seat_hint", undefined, "Off: friends always get their own controller and pick a user on the TV.")}
               />
-              <HostVoice ensureNotice={ensureNotice} voiceMode={state.room.voice} />
-            </section>
-          </>
-        )}
-        <PlayAgain addr={addr} open={state.open} />
+            </div>
+          }
+        />
+      )}
+
+      {/* Friends who joined from PS4Upload Play before: an invite to their TV in one click. */}
+      {helperOk && !failed && <FriendsPs4s addr={addr} open={state.open} />}
+
+      {helperOk && !failed && peers.connecting.length > 0 && (
+        <ul className="space-y-1" data-testid="pt-net-peers">
+          {peers.connecting.map((p) => (
+            <li key={p.gid} className="flex items-center gap-2 text-xs" data-testid="pt-net-peer">
+              <span className="font-medium">{tr("pt_net_friend", undefined, "A friend on the internet")}</span>
+              <span className="text-[var(--color-muted)]">{tr("pt_net_connecting", undefined, "Connecting…")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {helperOk && !failed && peers.failed.length > 0 && (
+        <div
+          className="flex items-start gap-2 rounded-lg bg-[var(--color-warn-soft)] px-3 py-2 text-xs text-[var(--color-warn)]"
+          data-testid="pt-net-peer-failed"
+        >
+          <span className="flex-1">
+            {tr("pt_net_peer_failed", undefined, "Couldn't connect from their network")}
+            {failedWhy && (
+              <span className="mt-0.5 block" data-testid="pt-net-peer-failed-why">
+                {failedWhy}
+              </span>
+            )}
+            <span className="mt-0.5 block text-[var(--color-muted)]" data-testid="pt-net-peer-failed-hint">
+              {tr(
+                "pt_net_peer_failed_hint",
+                undefined,
+                "Your networks couldn't reach each other directly. Tailscale always gets through: both of you join one Tailscale network, then send the link again.",
+              )}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setDismissed((d) => new Set([...d, ...peers.failed.map((p) => p.gid)]))}
+            aria-label={tr("rp_phone_close", undefined, "Close")}
+            className="rounded p-0.5 hover:bg-[var(--color-surface-3)]"
+            data-testid="pt-net-peer-failed-dismiss"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {slow && (
+        <div data-testid="pt-slow">
+          <Callout
+            tone="warn"
+            title={tr(
+              "pt_slow",
+              { name: friendName(tr, slow.name), ms: Math.round(slow.rttMs ?? 0) },
+              `${friendName(tr, slow.name)}'s connection is slow (${Math.round(slow.rttMs ?? 0)} ms).`,
+            )}
+          >
+            {tr(
+              "pt_slow_body2",
+              undefined,
+              "Lower Play quality in Settings › Picture (720p or 30 fps) for a smoother picture for everyone.",
+            )}
+          </Callout>
+        </div>
+      )}
+
+      {helperOk && !failed && (
+        <div data-testid="pt-block">
+          <Toggle
+            checked={state.settings.blockSystemButtons}
+            onChange={(on) => {
+              onState({ ...state, settings: { ...state.settings, blockSystemButtons: on } });
+              void joinApi.settings(addr, { block_system_buttons: on }).then((s) => s && onState(s));
+            }}
+            label={tr("pt_block", undefined, "Block PS & Create for friends")}
+            hint={tr(
+              "pt_block_hint",
+              undefined,
+              "Friends get one press of PS to pick a user when they join; after that PS and Create are off.",
+            )}
+          />
+        </div>
+      )}
+
+      {/* An engine from before internet invites: Tailscale is the way for a friend elsewhere. */}
+      {!netOffered && (
+        <p className="flex items-start gap-2 text-xs text-[var(--color-muted)]" data-testid="pt-tailscale">
+          <Gamepad2 size={14} className="mt-0.5 shrink-0" />
+          {tr(
+            "pt_tailscale",
+            undefined,
+            "Playing from somewhere else? Both of you join the same Tailscale network, then share the link.",
+          )}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {/* A long label: on a phone it wraps inside the panel (a button is one line and keeps its
+            width by default, so this one ran past the right edge). */}
+        <Button
+          size="sm"
+          variant="ghost"
+          leftIcon={<Smartphone size={14} className="shrink-0" />}
+          onClick={onPhones}
+          data-testid="pt-phones"
+          className="max-w-full shrink! rounded-2xl! text-start whitespace-normal! [&>span]:overflow-visible [&>span]:whitespace-normal"
+        >
+          {tr("pt_phones_link", undefined, "Use a phone as your controller, or let someone watch")}
+        </Button>
       </div>
-      {dialog}
       {notice.dialog}
-    </Card>
+    </div>
+  );
+}
+
+/** The host's chat as the box shows it. */
+export function hostChatLines(state: JoinHostState): ChatBoxLine[] {
+  return state.room.chatLog.map((l) => ({ n: l.n, from: l.from, mine: l.host, quick: l.quick, text: l.text, times: l.x }));
+}
+
+/**
+ * Who is asking, as far as it can be known. "Played with you before" shows only when their
+ * device proved it with the friend pass this computer gave it (the engine checks; a name, a tag
+ * or a word in the ask never counts), with when they last played and what. A name like a
+ * friend's without that proof is pointed out; anyone else who found the room by themselves
+ * (Rooms, Friends, Nearby) is "New here". An invite the host handed out, the host's own device
+ * and another controller of a PS4 already in get no note.
+ */
+export function AskTrustChip({ ask, onDark = false }: { ask: JoinAsk; onDark?: boolean }) {
+  const tr = useTr();
+  const t = askTrust(ask.room);
+  if (!t) return null;
+  const base = "inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium";
+  if (t.kind === "friend") {
+    const when = t.proof.lastUnix ? new Date(t.proof.lastUnix * 1000).toLocaleDateString() : null;
+    const more = [when, t.proof.game].filter(Boolean).join(" · ");
+    return (
+      <span
+        className={`${base} ${onDark ? "bg-emerald-400/20 text-emerald-200" : "bg-[var(--color-good-soft)] text-[var(--color-good)]"}`}
+        title={tr("room_ask_friend_hint", undefined, "Their device showed the pass your PS4Upload gave it the last time you let them in. A name alone never gets this mark.")}
+        data-testid="pt-ask-friend"
+      >
+        <BadgeCheck size={12} className="shrink-0" aria-hidden />
+        <span className="min-w-0 truncate">
+          {tr("room_ask_friend", undefined, "Played with you before")}
+          {more ? ` · ${more}` : ""}
+        </span>
+      </span>
+    );
+  }
+  if (t.kind === "impostor") {
+    return (
+      <span
+        className={`${base} ${onDark ? "bg-amber-400/20 text-amber-200" : "bg-[var(--color-warn-soft)] text-[var(--color-warn)]"}`}
+        title={tr("room_ask_new_hint", undefined, "Nothing shows this device played with you before. Anyone can type any name.")}
+        data-testid="pt-ask-not-friend"
+      >
+        <TriangleAlert size={12} className="shrink-0" aria-hidden />
+        <span className="min-w-0 truncate">{tr("room_ask_not_friend", { name: t.name }, `Not the ${t.name} you played with`)}</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`${base} ${onDark ? "bg-white/15 text-white/85" : "bg-[var(--color-surface)] text-[var(--color-muted)]"}`}
+      title={tr("room_ask_new_hint", undefined, "Nothing shows this device played with you before. Anyone can type any name.")}
+      data-testid="pt-ask-new"
+    >
+      <UserPlus size={12} className="shrink-0" aria-hidden />
+      {tr("room_ask_new", undefined, "New here")}
+    </span>
+  );
+}
+
+/** The ask is for a player's seat from outside the room (the plain ask): what "It's me", "Let all
+ *  from that PS4 in" and the next seat's notes are about. Not an ask to watch, nor one of a kind
+ *  this app does not know. */
+export function askSeat(a: JoinAsk): boolean {
+  return a.room?.role !== "viewer" && !a.room?.kind;
+}
+
+/** What an ask is for, in a line over the picture. Any ask is told by its `role`, so one of a
+ *  `kind` the engine adds later still shows, and is answered yes or no like the rest. (A viewer's
+ *  ask for a seat is no ask to come in: it is on their viewer row, [`seatAskLine`].) */
+export function askLine(tr: Tr, a: JoinAsk): string {
+  const name = friendName(tr, a.name);
+  if (a.room?.role === "viewer") return tr("pt_asks_watch", { name }, `${name} wants to watch`);
+  if (a.onPs4) return tr("pt_asks_ps4", { name }, `${name} wants to play with you on a PS4`);
+  return a.onPs5 ? tr("pt_asks_ps5", { name }, `${name} wants to play with you on a PS5`) : tr("pt_asks", { name }, `${name} wants to play with you`);
+}
+
+/** "Wants to watch" / "Asks for a seat" on an ask's row (nothing for a plain ask to play). */
+function AskWhat({ ask }: { ask: JoinAsk }) {
+  const tr = useTr();
+  const r = ask.room;
+  const text = r?.role === "viewer" ? tr("room_ask_watch", undefined, "Wants to watch") : null;
+  if (!text) return null;
+  return (
+    <span className="rounded-full bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs font-medium" data-testid="pt-ask-what" data-role={r?.role} data-kind={r?.kind ?? ""}>
+      {text}
+    </span>
+  );
+}
+
+/** "Jo · 9C11 · from Rooms · password ✓ · about 70 ms" (design 5). */
+function AskFacts({ ask }: { ask: JoinAsk }) {
+  const tr = useTr();
+  const r = ask.room;
+  if (!r) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-muted)]" data-testid="pt-ask-facts">
+      {r.tag && <span className="font-mono">{r.tag}</span>}
+      <AskTrustChip ask={ask} />
+      {/* "Friends" and "played before" are words anyone's app can say: the mark above is what
+          was checked, so only the other ways in are named here. */}
+      {r.source && r.source !== "invite" && r.source !== "friends" && r.source !== "again" && (
+        <span data-testid="pt-ask-source">{viaText(tr, r.source)}</span>
+      )}
+      {r.passwordOk === true && <span data-testid="pt-ask-password">{tr("room_password_ok", undefined, "password ✓")}</span>}
+      {r.group && r.group > 1 && <span>{tr("room_group_n", { n: r.group }, `${r.group} players`)}</span>}
+      {r.rttHint != null && <PingBars compact estimate tier={null} ms={r.rttHint} testId="pt-ask-ping" />}
+    </span>
+  );
+}
+
+/** "Vic is watching and asks for a seat": a viewer's ask, in a line (over the picture, and as a
+ *  notification). */
+export function seatAskLine(tr: Tr, v: Pick<JoinViewer, "name">): string {
+  const name = friendName(tr, v.name);
+  return tr("pt_asks_seat", { name }, `${name} is watching and asks for a seat`);
+}
+
+/** The host's answers to a viewer's ask for a seat: the lowest free seat, or "not now" (they are
+ *  told, and may ask again after a while). A refusal is told; an ask that is already gone needs
+ *  no "not now". */
+export async function answerSeatAsk(tr: Tr, addr: string, id: number, yes: boolean): Promise<boolean> {
+  const r = yes ? await roomApi.toSeat(addr, id, "seat") : await roomApi.declineSeat(addr, id);
+  if (!r.ok && r.error !== "no_ask") pushNotice("warn", refusalText(tr, r.error));
+  return r.ok;
+}
+
+/** A viewer's ask for a seat over the picture: Give a seat, or Not now. */
+function SeatAskOverlay({ addr, viewer }: { addr: string; viewer: JoinViewer }) {
+  const tr = useTr();
+  return (
+    <div
+      className="pointer-events-auto absolute left-1/2 top-28 z-40 flex w-max max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 rounded-full bg-black/85 px-4 py-2 text-sm text-white shadow-lg phone:top-2 phone:max-w-[calc(100%-1rem)] phone:justify-center phone:gap-x-2 phone:gap-y-1 phone:rounded-2xl phone:px-3 phone:py-1.5 phone:text-xs"
+      data-testid="pt-seat-ask"
+      data-viewer={viewer.id}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <Users size={14} />
+      <span data-testid="pt-seat-ask-line">{seatAskLine(tr, viewer)}</span>
+      <button
+        type="button"
+        className="rounded-full bg-white px-3 py-1 text-xs font-medium text-black"
+        onClick={() => void answerSeatAsk(tr, addr, viewer.id, true)}
+        data-testid="pt-seat-ask-give"
+      >
+        {tr("room_give_seat", undefined, "Give a seat")}
+      </button>
+      <button
+        type="button"
+        className="rounded-full bg-white/15 px-3 py-1 text-xs"
+        onClick={() => void answerSeatAsk(tr, addr, viewer.id, false)}
+        data-testid="pt-seat-ask-no"
+      >
+        {tr("room_seat_not_now", undefined, "Not now")}
+      </button>
+    </div>
+  );
+}
+
+/** A friend asking to play: shown over the picture, full screen included. */
+export function JoinAsks({
+  addr,
+  asks,
+  seatNext = false,
+  seatAsks = [],
+}: {
+  addr: string | null;
+  asks: JoinHostState["asks"];
+  /** Allowing the first one gives them this stream's controller (Player 1, as the host's user). */
+  seatNext?: boolean;
+  /** Viewers asking for a seat ([`seatAsks`]): shown once no ask to come in waits. */
+  seatAsks?: JoinViewer[];
+}) {
+  const tr = useTr();
+  if (!addr) return null;
+  if (!asks.length) return seatAsks.length ? <SeatAskOverlay addr={addr} viewer={seatAsks[0]} /> : null;
+  const a = asks[0];
+  const seat = askSeat(a);
+  return (
+    <div
+      // On a phone the picture is small (about 190 px tall): the request starts at its top and
+      // may be nearly as wide, so its two buttons stay inside the picture (German wrapped them
+      // out of it).
+      className={`pointer-events-auto absolute left-1/2 top-28 z-40 flex w-max max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center gap-2 bg-black/85 px-4 py-2 text-sm text-white shadow-lg phone:top-2 phone:max-w-[calc(100%-1rem)] phone:justify-center phone:gap-x-2 phone:gap-y-1 phone:rounded-2xl phone:px-3 phone:py-1.5 phone:text-xs ${
+        seatNext || askTrust(a.room) || a.room?.role === "viewer" ? "rounded-2xl" : "rounded-full"
+      }`}
+      data-testid="pt-ask"
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <Users size={14} />
+      <span data-testid="pt-ask-line">{askLine(tr, a)}</span>
+      <ViewersTrustNote when={a.room?.role === "viewer"} onDark testId="pt-ask-overlay-viewers-trust" />
+      {askTrust(a.room) && (
+        // Who it is, as far as it was checked, before the host presses Let in.
+        <span className="order-last flex w-full" data-testid="pt-ask-overlay-trust">
+          <AskTrustChip ask={a} onDark />
+        </span>
+      )}
+      {seat && seatNext && <SeatNextNote name={friendName(tr, a.name)} className="order-last w-full text-xs text-white/75" />}
+      {a.room?.own && seat && (
+        // The host's own device (another screen of theirs): in as Player 1.
+        <button
+          type="button"
+          className="rounded-full bg-white px-3 py-1 text-xs font-medium text-black"
+          onClick={() => void roomApi.itsMe(addr, a.id)}
+          data-testid="pt-allow-its-me"
+        >
+          {tr("room_its_me", undefined, "It's me (Player 1)")}
+        </button>
+      )}
+      {a.room?.group && a.room.group > 1 && seat ? (
+        // Another controller of a PS4 already in: the same choice as in the panel.
+        <button
+          type="button"
+          className="rounded-full bg-white px-3 py-1 text-xs font-medium text-black"
+          onClick={() => void roomApi.allowGroup(addr, a.id)}
+          data-testid="pt-allow-group"
+        >
+          {tr("room_let_all_in", undefined, "Let all from that PS4 in")}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={`rounded-full px-3 py-1 text-xs font-medium ${a.room?.own && seat ? "bg-white/15 text-white" : "bg-white text-black"}`}
+          onClick={() => void joinApi.decide(addr, a.id, true)}
+          data-testid="pt-allow"
+        >
+          {tr("room_let_in", undefined, "Let in")}
+        </button>
+      )}
+      <button
+        type="button"
+        className="rounded-full bg-white/15 px-3 py-1 text-xs"
+        onClick={() => void joinApi.decide(addr, a.id, false)}
+        data-testid="pt-deny"
+      >
+        {tr("room_say_no", undefined, "Say no")}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Where the room panel shows after the host closed the room: it stays closed (the panel opens a
+ * room whenever it shows, so Your room used to start a new one at once and Close room seemed to do
+ * nothing) until the host opens a new one here.
+ */
+export function RoomClosedCard({ onOpen, onHide }: { onOpen: () => void; onHide: () => void }) {
+  const tr = useTr();
+  return (
+    <div
+      role="region"
+      className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4"
+      data-testid="pt-room-closed"
+    >
+      <Users size={16} className="shrink-0" />
+      <span className="min-w-0 flex-1 text-sm">{tr("room_no_closed", undefined, "This room is closed.")}</span>
+      <Button size="sm" variant="secondary" onClick={onOpen} data-testid="pt-room-reopen">
+        {tr("room_reopen", undefined, "Open a new room")}
+      </Button>
+      <button
+        type="button"
+        onClick={onHide}
+        aria-label={tr("rp_phone_close", undefined, "Close")}
+        className="rounded p-1 hover:bg-[var(--color-surface-3)]"
+      >
+        <X size={16} />
+      </button>
+    </div>
   );
 }

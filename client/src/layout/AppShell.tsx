@@ -29,6 +29,7 @@ import { useOpenedWithApp } from "./OpenedWithApp";
 import { TvHomeButton, TvModeReturnBar, useTvFrame } from "./TvModeFrame";
 import { DesktopTopRow, PhoneTopBar } from "./TopBar";
 import { StatusBar } from "./StatusBar";
+import { JoinBanner } from "./JoinBanner";
 import { RemotePlayMini } from "./RemotePlayMini";
 import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
@@ -380,6 +381,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <DesktopTopRow />
           <UpdateBanner />
           <ShellBanners />
+          <JoinBanner />
           <TvModeReturnBar />
           {/* Each screen is its own scroll area inside (layout/KeptScreens). */}
           <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none">

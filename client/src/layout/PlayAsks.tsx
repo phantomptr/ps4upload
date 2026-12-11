@@ -5,11 +5,10 @@ import { Smartphone, Users } from "lucide-react";
 import { Button } from "../components/Button";
 import { appIsForeground, sendOsNotification } from "../lib/osNotify";
 import { roomApi } from "../lib/room/room";
-import { askLine } from "../screens/Play/PlayTogether";
-import { PadAskButtons } from "../screens/Play/PhonePads";
-import { askText, padStatus, type PadLinkState } from "../screens/Play/padLink";
+import { AskTrustChip, askLine, askSeat, seatAskLine } from "../screens/Play/PlayTogether";
+import { AllowPad, askText, decidePad, padStatus, type PadLinkState } from "../screens/Play/PhonePads";
+import { refusalText } from "../screens/Play/PlayRoom/useRoomActions";
 import { joinApi, seatAsks, type JoinAsk, type JoinHostState, type JoinViewer } from "../screens/Play/playTogetherState";
-import { refusalText } from "../screens/Play/roomRefusal";
 import { useTr } from "../state/lang";
 import { pushNotification } from "../state/notifications";
 import { useSelectedAddr } from "../state/selectedConsole";
@@ -84,7 +83,7 @@ export default function PlayAsks() {
       if (useSettings.getState().systemNotify && !appIsForeground()) void sendOsNotification(words);
     };
     for (const a of room?.asks ?? []) say(`j${a.id}`, askLine(tr, a));
-    for (const v of room ? seatAsks(room) : []) say(`s${v.id}`, tr("ps4_room_asks_controller", { name: v.name }));
+    for (const v of room ? seatAsks(room) : []) say(`s${v.id}`, seatAskLine(tr, v));
     for (const p of pads?.pending ?? []) say(`p${p.id}`, askText(tr, p));
     // An ask that ended is told again if it comes again.
     if (seen) told.current = now;
@@ -114,15 +113,20 @@ export default function PlayAsks() {
       >
         <p id="play-ask-title" className="flex items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
           {ask || seat ? <Users size={16} className="shrink-0" aria-hidden /> : <Smartphone size={16} className="shrink-0" aria-hidden />}
-          {ask ? askLine(tr, ask) : seat ? tr("ps4_room_asks_controller", { name: seat.name }) : pad ? askText(tr, pad) : ""}
+          {ask ? askLine(tr, ask) : seat ? seatAskLine(tr, seat) : pad ? askText(tr, pad) : ""}
         </p>
+        {ask && (
+          <div className="flex flex-wrap">
+            <AskTrustChip ask={ask} />
+          </div>
+        )}
         <div className="flex flex-wrap justify-end gap-2">
           {ask ? (
             <RoomAskButtons addr={addr} ask={ask} answer={answer} />
           ) : seat ? (
             <SeatAskButtons addr={addr} viewer={seat} coop={(room?.maxGuests ?? 1) > 1} answer={answer} />
           ) : pad ? (
-            <PadAskButtons key={pad.id} p={pad} />
+            <PadAskButtons key={pad.id} p={pad} answer={answer} />
           ) : null}
         </div>
       </div>
@@ -145,9 +149,32 @@ function RoomAskButtons({ addr, ask, answer }: { addr: string; ask: JoinAsk; ans
           {tr("room_let_watch")}
         </Button>
       )}
+      {ask.room?.own && askSeat(ask) && (
+        <Button size="sm" variant="primary" onClick={() => void answer(roomApi.itsMe(addr, ask.id))}>
+          {tr("room_its_me", undefined, "It's me (Player 1)")}
+        </Button>
+      )}
       <Button size="sm" variant="primary" onClick={() => void answer(joinApi.decide(addr, ask.id, true))} data-testid="play-ask-yes">
         {tr("room_let_in")}
       </Button>
+    </>
+  );
+}
+
+function PadAskButtons({ p, answer }: { p: PadLinkState["pending"][number]; answer: Answer }) {
+  const tr = useTr();
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => void answer(decidePad(p.id, false))} data-testid="pad-ask-deny">
+        {tr("rp_phone_deny", undefined, "No")}
+      </Button>
+      <AllowPad p={p}>
+        {(label, onClick, armed) => (
+          <Button size="sm" variant={armed ? "danger" : "primary"} onClick={onClick} data-testid="pad-ask-allow">
+            {label}
+          </Button>
+        )}
+      </AllowPad>
     </>
   );
 }

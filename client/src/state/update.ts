@@ -38,6 +38,7 @@ import { isIOS, isMobile } from "../lib/platform";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
 import { shellErrorCode, shellErrorText } from "../lib/shellError";
 import { openExternal } from "../lib/desktop";
+import { useJoinPresence } from "./joinPresence";
 import { useActivity } from "./activity";
 import { apkUpdaterAvailable, downloadAndInstallApk } from "./apkUpdate";
 import { useConsolesStore } from "./consoles";
@@ -103,6 +104,8 @@ function loadAutoInstall(): boolean {
  *  counts as busy. */
 export async function appIdle(): Promise<boolean> {
   if (useActivity.getState().entries.some((e) => e.outcome === "running")) return false;
+  // A friend's game this app is in.
+  if (useJoinPresence.getState().leave) return false;
   const quiet = { quiet: true };
   try {
     const [transfers, queue, live, ...streams] = await Promise.all([

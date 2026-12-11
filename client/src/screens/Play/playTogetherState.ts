@@ -783,6 +783,8 @@ export function streamSeatFriend(s: JoinHostState): JoinGuest | null {
 export function playerSlots(s: JoinHostState): Array<{ player: number; guest: JoinGuest | null }> {
   const n = Math.max(1, Math.min(3, s.settings.maxPlayers));
   const onStream = streamSeatFriend(s);
+  // A PS4 with one controller: the host's own, or the friend's it was passed to.
+  if (s.maxGuests <= 1) return [{ player: 1, guest: onStream }];
   const first = onStream ? 1 : 2;
   return Array.from({ length: n }, (_, i) => {
     const player = first + i;
