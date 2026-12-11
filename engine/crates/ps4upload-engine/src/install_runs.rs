@@ -363,7 +363,7 @@ impl RunHandle {
         let msg = v["error"]
             .as_str()
             .map_or_else(|| format!("the engine answered {status}"), str::to_string);
-        let code = v["code"].as_str().map(str::to_string);
+        let code = crate::queue::ps4_code(&v);
         self.fail(&reason, &msg, code);
         Response::from_parts(parts, axum::body::Body::from(bytes))
     }
@@ -763,7 +763,12 @@ pub fn follow(st: AppState, run: RunHandle) {
                     );
                 }
             }
-            let s = match crate::api::install_state(&st, Some(addr.clone()), task).await {
+            let s = crate::api::install_state(&st, Some(addr.clone()), task).await;
+            if st.queue.install_was_stopped(&addr, task) {
+                run.fail("cancelled", "the install was cancelled", None);
+                return;
+            }
+            let s = match s {
                 Ok(s) => s,
                 Err(_) => {
                     failures += 1;
@@ -871,6 +876,9 @@ pub fn started(st: &AppState, run: &RunHandle, answer: &Value) {
         }
         r.url = s("url").or(r.url.take());
     });
+    if let Some(t) = answer.get("task").and_then(Value::as_i64) {
+        st.queue.install_began(&run.snapshot().addr, t);
+    }
     save_running(st.data_dir.as_deref());
     crate::messages::install_started(&run.snapshot().addr, answer);
     follow(st.clone(), run.clone());

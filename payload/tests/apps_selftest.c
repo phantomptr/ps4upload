@@ -27,6 +27,14 @@ int main(void) {
     CHECK(get("{\"op\":\"0123456789abcdefXYZ\"}", "op", v, sizeof v) == -1); /* too long */
     CHECK(get("{\"op\":\"stop", "op", v, sizeof v) == -1);           /* cut */
     CHECK(apps_json_str(NULL, 0, "op", v, sizeof v) == -1);
+    /* A key's name as another's value (a user renamed "slot", a device called "grant"). */
+    CHECK(get("{\"engine\":\"grant\",\"grant\":\"abc\"}", "grant", v, sizeof v) == 0 && strcmp(v, "abc") == 0);
+    CHECK(get("{\"engine\":\"grant\"}", "grant", v, sizeof v) == -1);
+    {
+        static const char b[] = "{\"name\":\"slot\",\"slot\":3}";
+        long long n = 0;
+        CHECK(apps_json_int(b, sizeof b - 1, "slot", &n) == 0 && n == 3);
+    }
     CHECK(apps_title_id_ok("CUSA07211"));
     CHECK(apps_title_id_ok("NPXS20102"));
     CHECK(!apps_title_id_ok("cusa07211"));

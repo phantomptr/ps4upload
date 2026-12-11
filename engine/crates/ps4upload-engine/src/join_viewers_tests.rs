@@ -26,6 +26,10 @@ async fn set_room(console: &str, set: serde_json::Value) -> (StatusCode, serde_j
     let (ci, h) = local();
     let mut set = set;
     set["addr"] = console.into();
+    // As every screen of the app sends it.
+    if set["visibility"] == "public" && set.get("public_ok").is_none() {
+        set["public_ok"] = true.into();
+    }
     let b: room_api::RoomBody = serde_json::from_value(set).unwrap();
     let r = room(ci, h, Json(b)).await;
     let code = r.status();

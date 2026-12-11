@@ -379,7 +379,14 @@ pub struct Queue {
     probe: Probe,
     timing: Timing,
     written: Mutex<u64>,
+    /// Installs stopped on a PS4 (its host, the install's number): nothing more comes of them.
+    stopped: Mutex<HashSet<(String, i64)>>,
     next: std::sync::atomic::AtomicU64,
+}
+
+fn install_key(addr: &str, task: i64) -> (String, i64) {
+    let host = ps4upload_ava1::client::host_of(addr);
+    (host.to_ascii_lowercase(), task)
 }
 
 fn now_ms() -> u64 {
@@ -506,12 +513,31 @@ impl Queue {
             probe,
             timing,
             written: Mutex::new(0),
+            stopped: Mutex::default(),
             next: std::sync::atomic::AtomicU64::new(0),
         };
         if changed {
             q.save_now();
         }
         q
+    }
+
+    fn stopped(&self) -> MutexGuard<'_, HashSet<(String, i64)>> {
+        self.stopped.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The install `task` on `addr` was stopped: whoever follows it lets go of it.
+    pub fn install_stopped(&self, addr: &str, task: i64) {
+        self.stopped().insert(install_key(addr, task));
+    }
+
+    /// An install `task` began on `addr` (a PS4 hands numbers out again).
+    pub fn install_began(&self, addr: &str, task: i64) {
+        self.stopped().remove(&install_key(addr, task));
+    }
+
+    pub fn install_was_stopped(&self, addr: &str, task: i64) -> bool {
+        self.stopped().contains(&install_key(addr, task))
     }
 
     /// For tests: in memory, every PS4 answers, short waits.
@@ -1013,7 +1039,7 @@ impl Queue {
             // Already gone is what was wanted.
             if !status.is_success() && reply.get("reason") != Some(&json!("not_found")) {
                 let mut end = End::refused(status, &reply);
-                end.ps4_code = reply.get("code").and_then(Value::as_str).map(String::from);
+                end.ps4_code = ps4_code(&reply);
                 end.error = Some(format!(
                     "The uninstall before installing again failed: {}",
                     end.error.unwrap_or_default()
@@ -1064,9 +1090,7 @@ impl Queue {
                 .map(String::from);
             let mut end = End::refused(status, &reply);
             end.title_id = title;
-            if !code.is_empty() {
-                end.ps4_code = Some(code.to_string());
-            }
+            end.ps4_code = ps4_code(&reply);
             if ALREADY_CODES.contains(&normalize_code(code).as_str()) {
                 end.code = Some("already_installed".into());
             }
@@ -1113,6 +1137,14 @@ impl Queue {
         loop {
             tokio::time::sleep(self.timing.install_poll).await;
             let (status, s) = self.call(Method::GET, &path, None).await;
+            // Cancelled: the PS4 may not know it any more, or show it where it stopped for ever.
+            let number = task.parse::<i64>().ok();
+            if number.is_some_and(|n| self.install_was_stopped(&item.addr, n)) {
+                return End {
+                    code: Some("cancelled".into()),
+                    ..End::with_status(Status::Cancelled)
+                };
+            }
             if !status.is_success() {
                 failures += 1;
                 if failures >= MAX_POLL_FAILURES {
@@ -1162,6 +1194,13 @@ impl Queue {
             }
         }
     }
+}
+
+/// The PS4's own code in a route's refusal. Every other refusal has its reason there.
+pub(crate) fn ps4_code(reply: &Value) -> Option<String> {
+    let code = reply.get("code").and_then(Value::as_str)?;
+    (!code.is_empty() && reply.get("reason").and_then(Value::as_str) != Some(code))
+        .then(|| code.to_string())
 }
 
 /// `0x80990088`, `80990088` → `0x80990088`; anything else lower-cased.

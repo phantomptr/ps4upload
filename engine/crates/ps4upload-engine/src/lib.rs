@@ -533,7 +533,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/users/create", post(users_manage::create))
         .route(
             "/api/ps4/users/avatar",
-            get(users_manage::avatar_files).post(users_manage::avatar_apply),
+            get(users_manage::avatar_files)
+                .post(users_manage::avatar_apply)
+                .layer(DefaultBodyLimit::max(users_manage::AVATAR_BODY_MAX)),
         )
         .route(
             "/api/ps4/users/avatar/backups",

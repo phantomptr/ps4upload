@@ -1845,6 +1845,14 @@ async fn handle(
     Some(done(kind, req, r))
 }
 
+/// The app asks its player before it makes a room public (apps/play room_host.cpp, `public_ok`)
+/// and does not say so in the message: a public room it asks for was accepted there.
+fn public_accepted(set: &mut Value) {
+    if set["visibility"] == "public" {
+        set["public_ok"] = true.into();
+    }
+}
+
 /// How long a couch start waits for the first picture (or the passcode typed in PS4Upload)
 /// before it gives up and says so.
 const HOST_START_WAIT: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 90 });
@@ -1882,6 +1890,7 @@ async fn host(
     };
     let start_helper = b.get("start_helper").and_then(Value::as_bool) == Some(true);
     set["addr"] = console.into();
+    public_accepted(&mut set);
     let body: crate::join::room_api::RoomBody =
         serde_json::from_value(set).map_err(|_| "set".to_string())?;
     let key = host_key(console);
@@ -2263,6 +2272,7 @@ pub(crate) async fn act(kind: &str, b: &Value, console: &str) -> Result<Value, S
                 return Err("set".into());
             }
             set["addr"] = console.into();
+            public_accepted(&mut set);
             let body: crate::join::room_api::RoomBody =
                 serde_json::from_value(set).map_err(|_| "set".to_string())?;
             tokio::task::spawn_blocking(move || crate::join::room_api::apply_room(&body))
