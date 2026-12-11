@@ -5184,6 +5184,13 @@ const zhTW: Translations = {
   more_no_results_desc: "換個字詞試試——畫面名稱也可用英文標題比對。",
   more_description: "所有畫面，以及你的主機與應用程式設定。",
   logged_error_count: "已記錄的錯誤：{count}",
+  faq_mesh_drive_q: "同步磁碟 是什麼？",
+  faq_mesh_drive_a: "一個在你的電腦、手機與 Docker 上保持一致的資料夾，主目錄在此主機上。在任何位置加入檔案，它都會到達此磁碟中的每台裝置。\n\n- 主機的小幫手執行時，此磁碟中的每台裝置每半分鐘與主機上的主目錄同步一次。Docker 無需開啟應用程式也會持續同步。\n- 任何裝置都可從此分頁加入。若要擋住其他人，請為磁碟設定密碼；主機上只會保存密碼的雜湊值。\n- 兩處同時修改：兩份都會保留，其中一份重新命名為「(conflict from …)」。\n- 被刪除的檔案會進入此磁碟的 .ps4upload-trash 資料夾並保留 30 天。一次刪除大量檔案時會等待你確認。\n- 缺少 .ps4upload-mesh 檔案的資料夾（例如已拔除的硬碟）會被視為離線，絕不會被視為已刪除。",
+  // Help (screens/FAQ)
+  faq_results: "{count} 則解答",
+  faq_expand_all: "全部展開",
+  faq_collapse_all: "全部收合",
+  faq_clear_search: "清除搜尋",
 };
 
 export default zhTW;

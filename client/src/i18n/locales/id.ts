@@ -5184,6 +5184,13 @@ const id: Translations = {
   more_no_results_desc: "Coba kata lain — nama layar juga cocok dengan judul bahasa Inggrisnya.",
   more_description: "Semua layar, plus konsol dan pengaturan aplikasi Anda.",
   logged_error_count: "Kesalahan tercatat: {count}",
+  faq_mesh_drive_q: "Apa itu Drive Mesh?",
+  faq_mesh_drive_a: "Folder yang sama di komputer, ponsel, dan Docker Anda, dengan rumahnya di konsol ini. Tambahkan file di mana saja dan file itu sampai ke setiap perangkat di drive.\n\n- Setiap perangkat di drive menyinkronkan dengan folder rumahnya di konsol setiap setengah menit selama helper konsol berjalan. Docker tetap jalan tanpa aplikasi terbuka.\n- Perangkat mana pun bisa bergabung dari tab ini. Untuk mencegah yang lain, beri drive kata sandi; hanya hash-nya yang disimpan di konsol.\n- Diubah di dua tempat sekaligus: keduanya disimpan, satu diberi nama \"(konflik dari …)\".\n- File yang dihapus masuk ke folder .ps4upload-trash milik drive selama 30 hari. Menghapus banyak file sekaligus menunggu konfirmasi Anda.\n- Folder yang tidak memiliki file .ps4upload-mesh (drive yang dicabut) dianggap offline, tidak pernah dianggap terhapus.",
+  // Help (screens/FAQ)
+  faq_results: "{count} jawaban",
+  faq_expand_all: "Buka semua",
+  faq_collapse_all: "Tutup semua",
+  faq_clear_search: "Hapus pencarian",
 };
 
 export default id;

@@ -5184,6 +5184,13 @@ const es: Translations = {
   more_no_results_desc: "Prueba con otra palabra: los nombres también coinciden con sus títulos en inglés.",
   more_description: "Todas las pantallas, además de tus consolas y los ajustes de la app.",
   logged_error_count: "Errores registrados: {count}",
+  faq_mesh_drive_q: "¿Qué es Unidad Mesh?",
+  faq_mesh_drive_a: "Una carpeta que se mantiene igual en tus ordenadores, teléfonos y Docker, con su hogar en esta consola. Añade un archivo en cualquier sitio y llega a todos los dispositivos del drive.\n\n- Cada dispositivo del drive se sincroniza con su carpeta hogar en la consola cada medio minuto mientras el asistente de la consola está en marcha. Docker sigue funcionando sin ninguna app abierta.\n- Cualquier dispositivo puede unirse desde esta pestaña. Para dejar fuera a otros, ponle una contraseña al drive; en la consola solo se guarda su hash.\n- Cambiado en dos sitios a la vez: se conservan ambos y uno se renombra \"(conflicto de …)\".\n- Los archivos borrados van a la carpeta .ps4upload-trash del drive durante 30 días. Borrar muchos archivos a la vez espera tu confirmación.\n- Una carpeta sin su archivo .ps4upload-mesh (una unidad desconectada) se trata como sin conexión, nunca como borrada.",
+  // Help (screens/FAQ)
+  faq_results: "{count} respuestas",
+  faq_expand_all: "Abrir todas",
+  faq_collapse_all: "Cerrar todas",
+  faq_clear_search: "Borrar búsqueda",
 };
 
 export default es;

@@ -5184,6 +5184,13 @@ const zhCN: Translations = {
   more_no_results_desc: "换个词试试——页面名称也可用英文标题匹配。",
   more_description: "所有页面，以及你的主机和应用设置。",
   logged_error_count: "已记录的错误：{count}",
+  faq_mesh_drive_q: "同步盘 是什么？",
+  faq_mesh_drive_a: "一个在你的电脑、手机和 Docker 上保持一致的文件夹，主目录在此主机上。在任意位置添加文件，它都会到达此盘中的每台设备。\n\n- 主机的助手运行时，此盘中的每台设备每半分钟与主机上的主目录同步一次。Docker 无需打开应用也会持续同步。\n- 任何设备都可以在此标签页加入。若要阻止其他设备，请为此盘设置密码；主机只保存它的哈希值。\n- 两处同时修改：两份都会保留，其中一份重命名为“(conflict from …)”。\n- 被删除的文件会进入此盘的 .ps4upload-trash 文件夹并保留 30 天。一次删除大量文件时会等待你确认。\n- 缺少 .ps4upload-mesh 文件的文件夹（例如已拔出的硬盘）会被视为离线，绝不会被视为已删除。",
+  // Help (screens/FAQ)
+  faq_results: "{count} 条回答",
+  faq_expand_all: "全部展开",
+  faq_collapse_all: "全部收起",
+  faq_clear_search: "清除搜索",
 };
 
 export default zhCN;

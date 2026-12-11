@@ -5191,6 +5191,13 @@ const en: Translations = {
   more_no_results_desc: "Try a different word — screen names also match their English titles.",
   more_description: "Every screen, plus your consoles and app settings.",
   logged_error_count: "Logged errors: {count}",
+  faq_mesh_drive_q: "What is Mesh Drive?",
+  faq_mesh_drive_a: "A folder kept the same on your computers, phones and Docker, with its home on this console. Add a file anywhere and it reaches every device in the drive.\n\n- Every device in the drive syncs with its home folder on the console every half minute while the console's helper runs. Docker keeps going with no app open.\n- Any device can join from this page. To keep others out, give the drive a password; only its hash is kept on the console.\n- Changed in two places at once: both are kept, one renamed \"(conflict from …)\".\n- Deleted files go to the drive's .ps4upload-trash folder for 30 days. Deleting many files at once waits for you to confirm.\n- A folder missing its .ps4upload-mesh file (an unplugged drive) is treated as offline, never as deleted.",
+  // Help (screens/FAQ)
+  faq_results: "{count} answers",
+  faq_expand_all: "Open all",
+  faq_collapse_all: "Close all",
+  faq_clear_search: "Clear search",
 };
 
 export default en;

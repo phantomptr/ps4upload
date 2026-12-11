@@ -293,7 +293,7 @@ export function HealthCard({
       title={tr("home_health_title")}
       actions={
         <Link to="/console" className={linkClass}>
-          {tr("home_health_open")}
+          {tr("nav_console")}
         </Link>
       }
     >

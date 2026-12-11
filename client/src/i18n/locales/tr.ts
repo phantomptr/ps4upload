@@ -5184,6 +5184,13 @@ const tr: Translations = {
   more_no_results_desc: "Başka bir kelime deneyin — ekran adları İngilizce başlıklarıyla da eşleşir.",
   more_description: "Tüm ekranlar, ayrıca konsollarınız ve uygulama ayarları.",
   logged_error_count: "Kaydedilen hata: {count}",
+  faq_mesh_drive_q: "Mesh Sürücü nedir?",
+  faq_mesh_drive_a: "Bilgisayarlarınızda, telefonlarınızda ve Docker'da aynı tutulan, ana konumu bu konsolda olan bir klasör. Herhangi bir yere dosya ekleyin, sürücüdeki her cihaza ulaşır.\n\n- Konsolun yardımcısı çalışırken sürücüdeki her cihaz, konsoldaki ana klasörüyle yarım dakikada bir eşitlenir. Docker hiçbir uygulama açık olmadan da devam eder.\n- Her cihaz bu sekmeden katılabilir. Diğerlerini dışarıda tutmak için sürücüye parola verin; konsolda yalnızca özeti (hash) saklanır.\n- Aynı anda iki yerde değiştirildiyse: ikisi de tutulur, biri \"(conflict from …)\" olarak yeniden adlandırılır.\n- Silinen dosyalar 30 gün boyunca sürücünün .ps4upload-trash klasörüne gider. Aynı anda çok sayıda dosya silmek onayınızı bekler.\n- .ps4upload-mesh dosyası eksik olan bir klasör (çıkarılmış bir disk) silinmiş değil, çevrimdışı sayılır.",
+  // Help (screens/FAQ)
+  faq_results: "{count} yanıt",
+  faq_expand_all: "Tümünü aç",
+  faq_collapse_all: "Tümünü kapat",
+  faq_clear_search: "Aramayı temizle",
 };
 
 export default tr;

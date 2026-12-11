@@ -5184,6 +5184,13 @@ const de: Translations = {
   more_no_results_desc: "Versuch ein anderes Wort – Namen passen auch zu ihren englischen Titeln.",
   more_description: "Alle Bildschirme sowie deine Konsolen und App-Einstellungen.",
   logged_error_count: "Protokollierte Fehler: {count}",
+  faq_mesh_drive_q: "Was ist Mesh-Laufwerk?",
+  faq_mesh_drive_a: "Ein Ordner, der auf deinen Computern, Handys und Docker gleich bleibt, mit seinem Zuhause auf dieser Konsole. Füge irgendwo eine Datei hinzu, und sie erreicht jedes Gerät im Drive.\n\n- Jedes Gerät im Drive synchronisiert sich alle halbe Minute mit seinem Zuhause-Ordner auf der Konsole, solange der Helfer der Konsole läuft. Docker macht auch ohne geöffnete App weiter.\n- Jedes Gerät kann über diesen Tab beitreten. Um andere fernzuhalten, gib dem Drive ein Passwort; auf der Konsole wird nur dessen Hash gespeichert.\n- An zwei Stellen gleichzeitig geändert: Beide werden behalten, eine umbenannt in \"(Konflikt von …)\".\n- Gelöschte Dateien landen 30 Tage im Ordner .ps4upload-trash des Drives. Werden viele Dateien auf einmal gelöscht, wartet es auf deine Bestätigung.\n- Ein Ordner ohne seine Datei .ps4upload-mesh (ein abgestecktes Laufwerk) gilt als offline, nie als gelöscht.",
+  // Help (screens/FAQ)
+  faq_results: "{count} Antworten",
+  faq_expand_all: "Alle öffnen",
+  faq_collapse_all: "Alle schließen",
+  faq_clear_search: "Suche löschen",
 };
 
 export default de;

@@ -5184,6 +5184,13 @@ const fr: Translations = {
   more_no_results_desc: "Essayez un autre mot — les noms d'écrans correspondent aussi à leur titre anglais.",
   more_description: "Tous les écrans, ainsi que vos consoles et les réglages de l'app.",
   logged_error_count: "Erreurs enregistrées : {count}",
+  faq_mesh_drive_q: "Qu'est-ce que Disque Mesh ?",
+  faq_mesh_drive_a: "Un dossier identique sur tes ordinateurs, téléphones et Docker, avec sa base sur cette console. Ajoute un fichier n’importe où et il arrive sur chaque appareil du drive.\n\n- Chaque appareil du drive se synchronise avec son dossier de base sur la console toutes les 30 secondes tant que l’assistant de la console tourne. Docker continue sans app ouverte.\n- Tout appareil peut le rejoindre depuis cet onglet. Pour en écarter d'autres, donne un mot de passe au drive ; seul son hash est conservé sur la console.\n- Modifié à deux endroits en même temps : les deux sont gardés, l’un renommé \"(conflit de …)\".\n- Les fichiers supprimés vont dans le dossier .ps4upload-trash du drive pendant 30 jours. Supprimer beaucoup de fichiers d’un coup attend ta confirmation.\n- Un dossier sans son fichier .ps4upload-mesh (un disque débranché) est considéré comme hors ligne, jamais comme supprimé.",
+  // Help (screens/FAQ)
+  faq_results: "{count} réponses",
+  faq_expand_all: "Tout ouvrir",
+  faq_collapse_all: "Tout fermer",
+  faq_clear_search: "Effacer la recherche",
 };
 
 export default fr;

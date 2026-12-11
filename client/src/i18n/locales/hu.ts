@@ -5184,6 +5184,13 @@ const hu: Translations = {
   more_no_results_desc: "Próbálj más szót — a képernyőnevek az angol címükre is illeszkednek.",
   more_description: "Minden képernyő, plusz a konzolaid és az alkalmazás beállításai.",
   logged_error_count: "Naplózott hibák: {count}",
+  faq_mesh_drive_q: "Mi az a Mesh-meghajtó?",
+  faq_mesh_drive_a: "Egy mappa, amely ugyanaz marad a számítógépeiden, telefonjaidon és a Dockeren, otthona pedig ez a konzol. Adj hozzá egy fájlt bárhol, és eljut a meghajtó minden eszközére.\n\n- A meghajtó minden eszköze félpercenként szinkronizál a konzolon lévő otthoni mappájával, amíg a konzol segédprogramja fut. A Docker nyitott alkalmazás nélkül is folytatja.\n- Bármelyik eszköz csatlakozhat erről a lapról. Mások kizárásához adj jelszót a meghajtónak; a konzolon csak a hash-e van tárolva.\n- Egyszerre két helyen módosítva: mindkettő megmarad, az egyik átnevezve \"(ütközés innen: …)\" névre.\n- A törölt fájlok 30 napra a meghajtó .ps4upload-trash mappájába kerülnek. Sok fájl egyszerre történő törlése a megerősítésedre vár.\n- Az a mappa, amelyből hiányzik a .ps4upload-mesh fájl (kihúzott meghajtó), offline-nak számít, sosem töröltnek.",
+  // Help (screens/FAQ)
+  faq_results: "{count} válasz",
+  faq_expand_all: "Összes megnyitása",
+  faq_collapse_all: "Összes bezárása",
+  faq_clear_search: "Keresés törlése",
 };
 
 export default hu;

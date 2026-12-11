@@ -5184,6 +5184,13 @@ const ptBR: Translations = {
   more_no_results_desc: "Tente outra palavra — os nomes também correspondem aos títulos em inglês.",
   more_description: "Todas as telas, além dos seus consoles e ajustes do app.",
   logged_error_count: "Erros registrados: {count}",
+  faq_mesh_drive_q: "O que é o Drive Mesh?",
+  faq_mesh_drive_a: "Uma pasta mantida igual nos seus computadores, celulares e Docker, com seu local principal neste console. Adicione um arquivo em qualquer lugar e ele chega a todos os dispositivos do drive.\n\n- Cada dispositivo do drive sincroniza com a pasta principal no console a cada meio minuto enquanto o assistente do console estiver em execução. O Docker continua sem nenhum app aberto.\n- Qualquer dispositivo pode entrar por esta aba. Para manter os outros de fora, dê uma senha ao drive; só o hash dela fica guardado no console.\n- Alterado em dois lugares ao mesmo tempo: os dois são mantidos, um renomeado \"(conflict from …)\".\n- Arquivos excluídos vão para a pasta .ps4upload-trash do drive por 30 dias. Excluir muitos arquivos de uma vez aguarda sua confirmação.\n- Uma pasta sem o arquivo .ps4upload-mesh (um disco desconectado) é tratada como offline, nunca como excluída.",
+  // Help (screens/FAQ)
+  faq_results: "{count} respostas",
+  faq_expand_all: "Abrir todas",
+  faq_collapse_all: "Fechar todas",
+  faq_clear_search: "Limpar pesquisa",
 };
 
 export default ptBR;

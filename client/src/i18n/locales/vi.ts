@@ -5184,6 +5184,13 @@ const vi: Translations = {
   more_no_results_desc: "Thử từ khác — tên màn hình cũng khớp với tiêu đề tiếng Anh.",
   more_description: "Tất cả màn hình, cùng với máy của bạn và cài đặt ứng dụng.",
   logged_error_count: "Số lỗi đã ghi: {count}",
+  faq_mesh_drive_q: "Ổ đồng bộ là gì?",
+  faq_mesh_drive_a: "Một thư mục được giữ giống nhau trên máy tính, điện thoại và Docker của bạn, với thư mục gốc trên console này. Thêm tệp ở bất kỳ đâu, nó sẽ đến mọi thiết bị trong drive.\n\n- Mỗi thiết bị trong drive đồng bộ với thư mục gốc trên console mỗi nửa phút khi trình hỗ trợ của console đang chạy. Docker vẫn tiếp tục mà không cần mở ứng dụng.\n- Thiết bị nào cũng có thể tham gia từ tab này. Để chặn người khác, hãy đặt mật khẩu cho drive; console chỉ lưu mã băm của nó.\n- Bị sửa ở hai nơi cùng lúc: cả hai đều được giữ, một bản được đổi tên \"(conflict from …)\".\n- Tệp đã xóa vào thư mục .ps4upload-trash của drive trong 30 ngày. Xóa nhiều tệp cùng lúc sẽ chờ bạn xác nhận.\n- Thư mục thiếu tệp .ps4upload-mesh (ổ đĩa đã rút ra) được coi là ngoại tuyến, không bao giờ coi là đã xóa.",
+  // Help (screens/FAQ)
+  faq_results: "{count} câu trả lời",
+  faq_expand_all: "Mở tất cả",
+  faq_collapse_all: "Đóng tất cả",
+  faq_clear_search: "Xóa tìm kiếm",
 };
 
 export default vi;

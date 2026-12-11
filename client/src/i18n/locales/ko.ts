@@ -5184,6 +5184,13 @@ const ko: Translations = {
   more_no_results_desc: "다른 단어로 검색해 보세요 — 화면 이름은 영문 제목으로도 검색됩니다.",
   more_description: "모든 화면과 콘솔 및 앱 설정.",
   logged_error_count: "기록된 오류: {count}",
+  faq_mesh_drive_q: "메시 드라이브는 무엇인가요?",
+  faq_mesh_drive_a: "컴퓨터, 휴대폰, Docker에서 똑같이 유지되며 이 본체를 기본 위치로 하는 폴더입니다. 어디서든 파일을 추가하면 드라이브의 모든 기기에 전달됩니다.\n\n- 본체의 헬퍼가 실행되는 동안 드라이브의 각 기기는 30초마다 본체의 기본 폴더와 동기화합니다. Docker는 앱을 열지 않아도 계속 동기화합니다.\n- 어느 기기든 이 탭에서 참가할 수 있습니다. 다른 기기를 막으려면 드라이브에 비밀번호를 설정하세요. 본체에는 해시만 저장됩니다.\n- 두 곳에서 동시에 변경된 경우: 둘 다 유지하고 하나의 이름을 \"(conflict from …)\"로 바꿉니다.\n- 삭제된 파일은 드라이브의 .ps4upload-trash 폴더로 이동해 30일 동안 보관됩니다. 많은 파일을 한꺼번에 삭제하면 확인을 기다립니다.\n- .ps4upload-mesh 파일이 없는 폴더(분리된 드라이브)는 오프라인으로 처리되며, 삭제된 것으로 보지 않습니다.",
+  // Help (screens/FAQ)
+  faq_results: "답변 {count}개",
+  faq_expand_all: "모두 펼치기",
+  faq_collapse_all: "모두 접기",
+  faq_clear_search: "검색 지우기",
 };
 
 export default ko;

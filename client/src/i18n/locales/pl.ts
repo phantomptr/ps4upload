@@ -5184,6 +5184,13 @@ const pl: Translations = {
   more_no_results_desc: "Spróbuj innego słowa — nazwy ekranów pasują też do angielskich tytułów.",
   more_description: "Wszystkie ekrany, a także twoje konsole i ustawienia aplikacji.",
   logged_error_count: "Zapisane błędy: {count}",
+  faq_mesh_drive_q: "Czym jest Dysk Mesh?",
+  faq_mesh_drive_a: "Folder utrzymywany jednakowo na komputerach, telefonach i w Dockerze, z głównym miejscem na tej konsoli. Dodaj plik gdziekolwiek, a trafi na każde urządzenie w dysku.\n\n- Gdy działa pomocnik konsoli, każde urządzenie w dysku synchronizuje się z jego folderem na konsoli co pół minuty. Docker działa dalej bez otwartej aplikacji.\n- Każde urządzenie może dołączyć z tej karty. Aby nikogo nie wpuszczać, ustaw dla dysku hasło; na konsoli przechowywany jest tylko jego skrót.\n- Zmiana w dwóch miejscach naraz: obie wersje zostają, jedna z nazwą zmienioną na \"(conflict from …)\".\n- Usunięte pliki trafiają na 30 dni do folderu .ps4upload-trash dysku. Usunięcie wielu plików naraz czeka na Twoje potwierdzenie.\n- Folder bez pliku .ps4upload-mesh (odłączony dysk) jest traktowany jako offline, nigdy jako usunięty.",
+  // Help (screens/FAQ)
+  faq_results: "Odpowiedzi: {count}",
+  faq_expand_all: "Rozwiń wszystkie",
+  faq_collapse_all: "Zwiń wszystkie",
+  faq_clear_search: "Wyczyść wyszukiwanie",
 };
 
 export default pl;
