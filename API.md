@@ -1100,6 +1100,35 @@ failures: `source_auth` (sign-in refused), `source_unreachable`, `not_found` (no
 file or folder); each has a plain `hint` when there is one. A session is kept per source for two
 minutes and signed in again after a dropped connection. Not tried with a PS4 yet.
 
+## Mesh Drive
+
+A folder kept the same on several devices, with its home in a folder on a PS4. Each device that
+joins picks a folder of its own; its engine compares that folder with the home every half minute
+while the helper answers and copies what changed. The PS4's list of drives is the document `drives`
+of `/api/mesh/doc`. A helper without that document answers `{"supported":false}`. Not tested on a
+PS4 yet.
+
+What keeps files safe: a folder or a home without its `.ps4upload-mesh` file is offline, never
+"everything deleted"; a deleted or replaced file goes to the folder's `.ps4upload-trash/<date>/` for
+30 days; a file changed on both sides is kept twice (`name (conflict from <device> <time>)`); a pass
+that would delete more than 50 files and more than half of the drive waits for
+`POST /api/drive/confirm`; one device at a time syncs a drive (the lock `drive:<id>` on the PS4).
+
+| Route | Answer |
+|---|---|
+| `GET /api/drive?addr=` | `{"supported":true,"me","kind","suggest","drives":[{"id","name","hub","members":[...],"links":[...],"stats","lock":{"alg"}?}],"local":[{"drive","member","path","status":{"state","detail","detail_code","files","bytes","todo","done","current","held_deletes","held_paths","skipped","away","last_ok"}}],"free":{"<drive>":bytes},"elsewhere":[...]}`. `state`: `idle`, `syncing`, `waiting`, `offline`, `paused`, `confirm`, `error`. `lock` only says a password is set |
+| `GET /api/drive/local` | `{"folders":[{"drive","member","name","console","path","links","status"}]}`: this device's folders on every PS4, answered while a PS4 is off too |
+| `POST /api/drive/check` `{"addr","hub"?,"hub_name"?,"path"?,"drive"?,"console"?}` | `{"hub","local"}`, each `{"path","ok","exists","will_create","files","more","marker","problem","detail"}`: whether a folder can be used; nothing is changed |
+| `POST /api/drive/create` `{"addr","name","hub","hub_name"?,"path","password"?}` | `{"ok":true,"drive"}`: `hub` is the home on the PS4 (`hub_name`: a new folder in it), `path` this device's folder |
+| `POST /api/drive/join` `{"addr","drive","path","password"?}` | `{"ok":true,"member"}`; 403 `password_needed:` or `wrong_password:` at the start of `error` |
+| `POST /api/drive/leave` `{"addr","drive","member"}`, `POST /api/drive/delete` `{"addr","drive"}` | `{"ok":true}`: no file is deleted. `"later":true`: the PS4 did not answer; done on this device, and there once it does |
+| `POST /api/drive/pause` `{"addr","drive","member","paused"}`, `POST /api/drive/sync` `{"addr","drive"}` | `{"ok":true}` |
+| `POST /api/drive/confirm` `{"addr","drive","member"}` | `{"ok":true}`: the deletes a folder holds back go ahead |
+| `POST /api/drive/password` `{"addr","drive","password"?,"current"?}` | `{"ok":true,"pending":[...]}`: no `password` removes it; `pending`: linked PS4s that did not answer |
+| `POST /api/drive/link` `{"addr","drive","console","hub","hub_name"?,"name"?,"here_name"?}`, `POST /api/drive/unlink` `{"addr","drive","console","allow_deletes"?}` | `{"ok":true}`: the drive is kept on a second PS4 too, the bytes going through this computer; `allow_deletes` lets the deletes a link holds back go ahead instead |
+| `GET /api/drive/conflicts?addr=&drive=` | `{"conflicts":[{"copy","original","device","stamp","copy_size","copy_mtime","original_size","original_mtime"}]}` |
+| `POST /api/drive/resolve` `{"addr","drive","copy","action":"keep_copy"\|"keep_original"\|"keep_both","name"?}` | `{"ok":true,"kept"}`; 409 `busy:` while the drive syncs |
+
 ## Cheats and patches (GoldHEN)
 
 | Route | Answer |
@@ -1469,6 +1498,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply`, `folder_sizes`, `folder_sizes_measure`, `health_scan`, `health_fix`, `health_junk` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
+| Mesh Drive | `drive_list`, `drive_sync`, `drive_pause` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Processes and ports | `processes_list`, `processes_kill`, `net_ports` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
@@ -1483,6 +1513,11 @@ assistant connected to it can do whatever you can on your PS4.
 | Play Together | `together_status`, `together_room`, `together_routes`, `together_open`, `together_invite`, `together_decide`, `together_kick`, `together_settings`, `together_close`, `room_test_guest`, `room_test_guest_status`, `room_test_guest_stop` |
 | The app's settings | `settings_get`, `settings_set` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
+
+What never reaches an agent: Tailscale's sign-in link, a Share link in a status read, and the
+documents a PS4 keeps that hold keys (`GET`/`POST /api/mesh/doc` for `state`, `consoles`, `drives`
+and the settings backups are refused; `drive_list` says what drives there are, never a password's
+hash).
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
 `ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:

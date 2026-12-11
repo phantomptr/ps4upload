@@ -18,6 +18,7 @@ mod games;
 mod golive;
 mod install;
 mod jobs;
+mod mesh;
 mod messages;
 mod packages;
 mod payloads;
@@ -113,6 +114,7 @@ fn all() -> &'static [ToolDef] {
             payloads::tools(),
             power::tools(),
             sources::tools(),
+            mesh::tools(),
             queue::tools(),
             processes::tools(),
             messages::tools(),

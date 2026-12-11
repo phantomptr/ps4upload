@@ -119,6 +119,13 @@ impl McpState {
                  decide, in the app under Settings."
             ));
         }
+        // Nor what a PS4 keeps that holds keys: saved PS4s, settings backups, drive passwords.
+        if catalog_routes::reaches_a_key_document(path, query, body) {
+            return Err(format!(
+                "{label} is refused: that document holds keys or passwords. drive_list says what \
+                 drives there are."
+            ));
+        }
         // The engine's guard stands in front of `/mcp`, not of the API a tool calls: what it keeps
         // to this computer is kept here too.
         if catalog_routes::reaches_strict_local(path)

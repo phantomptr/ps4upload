@@ -94,6 +94,9 @@ pub mod local_fs;
 pub mod logs;
 mod mcp;
 pub mod mesh_api;
+mod mesh_drive;
+mod mesh_drive_io;
+mod mesh_drive_plan;
 pub mod messages;
 pub mod minion;
 pub mod missing_games;
@@ -488,6 +491,23 @@ pub fn router(state: AppState) -> Router {
         .route("/api/mesh/device", post(mesh_api::device))
         .route("/api/mesh/settings", post(mesh_api::settings))
         .route("/api/mesh/announce", post(mesh_api::announce))
+        // Mesh Drive (mesh_drive.rs): folders kept the same on every device.
+        .route("/api/drive", get(mesh_drive::list))
+        .route("/api/drive/local", get(mesh_drive::local))
+        .route("/api/drive/create", post(mesh_drive::create))
+        .route("/api/drive/check", post(mesh_drive::check))
+        .route("/api/drive/join", post(mesh_drive::join))
+        .route("/api/drive/approve", post(mesh_drive::approve))
+        .route("/api/drive/password", post(mesh_drive::password))
+        .route("/api/drive/link", post(mesh_drive::link))
+        .route("/api/drive/unlink", post(mesh_drive::unlink))
+        .route("/api/drive/conflicts", get(mesh_drive::conflicts))
+        .route("/api/drive/resolve", post(mesh_drive::resolve))
+        .route("/api/drive/leave", post(mesh_drive::leave))
+        .route("/api/drive/delete", post(mesh_drive::delete))
+        .route("/api/drive/pause", post(mesh_drive::pause))
+        .route("/api/drive/sync", post(mesh_drive::sync_now))
+        .route("/api/drive/confirm", post(mesh_drive::confirm))
         .route(
             "/api/mesh/doc",
             get(shared_prefs::doc_get).post(shared_prefs::doc_put),
@@ -1285,6 +1305,8 @@ pub async fn serve_with(
     play_app::spawn_grants();
     // …this engine on each PS4's list of devices (mesh_api.rs)…
     mesh_api::spawn(state.clone());
+    // …the Mesh Drive folders kept in step with their PS4s (mesh_drive.rs)…
+    mesh_drive::spawn(state.clone());
     // …and a home-network responder so the app finds this engine without the helper (UDP 19262).
     if let Ok(at) = listener.local_addr() {
         play_app::set_listen(at);
