@@ -720,6 +720,8 @@ mod tests {
             "cleanup_cancel",
             "cleanup_apply",
             "cheats_list",
+            "cheats_get",
+            "cheats_toggle",
             "cheats_add",
             "cheats_remove",
             "consoles_list",

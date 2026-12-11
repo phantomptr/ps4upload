@@ -1105,6 +1105,11 @@ minutes and signed in again after a dropped connection. Not tried with a PS4 yet
 |---|---|
 | `GET /api/ps4/cheats?addr=` | `{"goldhen":bool,"games":[{"title_id","name","version","cheats":[{"file","format":"json"\|"shn"\|"mc4","version","matches"}],"patch":bool}]}`: installed games that have a cheat or patch file; `matches` = for the installed version |
 | `POST /api/ps4/cheats/add` `{"addr","src"}` | `{"id","dest","title_id","version","format"}`: queues the upload (see Transfers); a name GoldHEN would not read: 400 `bad_name` |
+| `GET /api/ps4/cheats/status?addr=` | `{"supported","enabled","game_running","game_title_id","game_pid","held"}`: the game in front on the PS4, whether its cheats can be switched, whether what is on is applied by itself (`enabled`), and whether this game's are held back (it closed right after they were applied, twice) |
+| `GET /api/ps4/cheats/get?addr=&title_id=` | `{"title_id","mods":[{"id","file","name","desc","type":"checkbox"\|"button","on","made_for","other_version","applied"?,"applied_reason"?,"error"?}],"failed":[files]}`: what the game's cheat files hold. `applied`: how one that is on went in the running game ("applied", "waiting", "failed", "changed") |
+| `POST /api/ps4/cheats/toggle` `{"addr","title_id","id","on"}` | `{"ok","changed"}`: switches a cheat in the running game, all of it or nothing. 409 `no_game`, `other_game`, `other_version`, `mismatch` (the game does not hold the bytes the cheat expects), `not_ready`, `unreadable`, `bad_cheat`, `too_big`, `write_failed` or `write_lost` (restart the game); 501 `unsupported`. Not tested on a PS4 yet |
+| `POST /api/ps4/cheats/engine-set` `{"addr","enabled"}` | `{"ok","enabled"}`: whether the cheats that are on are applied when their game starts |
+| `POST /api/ps4/cheats/reload` `{"addr"}` | `{"ok","title_id"}`: applies the cheats that are on to the running game again |
 | `POST /api/ps4/cheats/remove` `{"addr","title_id","file"?}` | `{"ok","removed":[paths]}`: deletes a game's cheat files, or only `file`; a patch goes only when named; none: 404 `not_found` |
 
 GoldHEN reads `/data/GoldHEN/cheats/{json,shn,mc4}/<TITLE>_<VERSION>[_n].<ext>` and
@@ -1458,7 +1463,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
 | Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `install_history`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
-| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `saves_server_list`, `saves_server_fetch`, `cheats_list`, `cheats_add`, `cheats_remove` |
+| Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `saves_server_list`, `saves_server_fetch`, `cheats_list`, `cheats_get`, `cheats_toggle`, `cheats_add`, `cheats_remove` |
 | Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply`, `folder_sizes`, `folder_sizes_measure`, `health_scan`, `health_fix`, `health_junk` |
 | Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
@@ -1500,6 +1505,7 @@ follows the annotations asks you first; keep them on "ask" in your assistant:
 |---|---|
 | `files_delete` | Delete a file or folder on the PS4 |
 | `upload_file`, `upload_dir`, `upload_archive` | Replace files of the same name on the PS4 |
+| `cheats_toggle` | Switch a cheat in the running game (a wrong one can crash it) |
 | `cheats_add` | Upload a cheat file (replaces one of the same name) |
 | `cheats_remove` | Delete a game's cheat files from the PS4 |
 | `health_fix` | Uninstall broken home screen entries and updates without their game, or delete leftovers |

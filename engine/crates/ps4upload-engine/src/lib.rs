@@ -39,8 +39,10 @@ pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
 pub mod captures;
+pub mod cheat_files;
 pub mod cheat_repos;
 pub mod cheats;
+pub mod cheats_live;
 pub mod cleanup;
 pub mod collection;
 pub mod console_backup;
@@ -232,6 +234,8 @@ pub struct AppState {
     pub queue: Arc<queue::Queue>,
     /// The automatic save backups (settings and state kept in the data folder).
     pub saves_auto: Arc<saves_auto::AutoBackup>,
+    /// The cheats that are on, per PS4 and game (kept in the data folder).
+    pub cheats_live: Arc<cheats_live::Live>,
     /// Scheduled tasks (kept in the data folder).
     pub schedules: Arc<schedules::Schedules>,
     /// Speed tests to a PS4, running or just ended.
@@ -308,6 +312,9 @@ impl AppState {
             fpkg: Arc::default(),
             queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
             saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            cheats_live: Arc::new(cheats_live::Live::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
             schedules: Arc::new(schedules::Schedules::from_data_dir(
@@ -698,6 +705,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/settings", post(rp::settings))
         .route("/api/ps4/rp/picture", post(rp::picture))
         .route("/api/ps4/rp/mic", post(rp::mic))
+        .route(
+            "/api/ps4/rp/capabilities",
+            get(rp::capabilities).post(rp::look_up),
+        )
         .route("/api/ps4/rp/user", post(rp_users::choose))
         .route("/api/ps4/rp/signed-in", get(rp_users::signed_in))
         .route("/api/ps4/rp/frame", get(rp_auto::frame))
@@ -785,6 +796,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/cheats", get(cheats::list))
         .route("/api/ps4/cheats/add", post(cheats::add))
         .route("/api/ps4/cheats/remove", post(cheats::remove))
+        .route("/api/ps4/cheats/status", get(cheats_live::status))
+        .route("/api/ps4/cheats/get", get(cheats_live::get))
+        .route("/api/ps4/cheats/toggle", post(cheats_live::toggle))
+        .route("/api/ps4/cheats/engine-set", post(cheats_live::engine_set))
+        .route("/api/ps4/cheats/reload", post(cheats_live::reload))
         .route("/api/ps4/saves/backup", post(saves::backup))
         .route(
             "/api/ps4/saves/backup/progress",
@@ -1236,6 +1252,8 @@ pub async fn serve_with(
         state.pkg_host.go_on().await;
         install_runs::go_on(&state);
         keep_awake::start(state.clone());
+        // Cheats that are on are applied when their game starts.
+        state.cheats_live.start(state.clone());
         // A PS4 in rest mode is woken for an upload that waits for it.
         wake_waiting::start(state.clone());
     }

@@ -7,7 +7,7 @@
 //! PS4 may have several pairings here, one per user (rp.rs keeps them); one of them is chosen, the
 //! one Start, Wake and Wake & sign in use: the one paired or picked last.
 //!
-//! * `GET /api/ps4/rp/status?addr=` lists them: `users: [{"id", "name", "chosen"}]`. `id` is a
+//! * `GET /api/ps4/rp/status?addr=` lists them: `users: [{"id", "name", "chosen", "account_known"}]`. `id` is a
 //!   short fingerprint of the pairing, never a key.
 //! * `POST /api/ps4/rp/user {addr, user}` picks one. `user`, here and in a start or a forget, is
 //!   its id, its name (any case), "user N", N (from 1) or its PSN account id.
@@ -123,6 +123,8 @@ pub(crate) fn view(dir: &Path, addr: &str) -> Vec<Value> {
                 "id": pairing_id(&s.creds.regist_key),
                 "name": display_name(i, s),
                 "chosen": on == Some(i),
+                // Which account it was made for is kept: the PS4 can be asked whether it has it.
+                "account_known": !s.account_id.is_empty(),
             })
         })
         .collect()
