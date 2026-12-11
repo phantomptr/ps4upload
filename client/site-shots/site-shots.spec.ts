@@ -240,6 +240,7 @@ const SHOTS: Shot[] = [
     name: "room",
     route: "/play?mode=together",
     before: async (p) => {
+      room.open = true;
       await expect(p.getByTestId("pt-qr")).toBeVisible();
       // The room's panel, not the empty picture above it.
       await p.getByTestId("pt-panel").evaluate((el) => el.scrollIntoView({ block: "start" }));
