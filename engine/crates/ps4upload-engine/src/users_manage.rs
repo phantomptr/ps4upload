@@ -26,6 +26,8 @@ const DIR: &str = "avatar-backups";
 const STAGE: &str = "/data/ps4upload/avatar-stage";
 /// The largest image taken (as sent, before decoding).
 const IMAGE_MAX: usize = 20 << 20;
+/// The request that carries one, in base64.
+pub const AVATAR_BODY_MAX: usize = IMAGE_MAX / 3 * 4 + (64 << 10);
 /// The largest file read back from a user's profile folder.
 const FILE_MAX: u64 = 4 << 20;
 /// The sizes a new set has when the PS4 has none for the user yet (as PS5 profile caches have).

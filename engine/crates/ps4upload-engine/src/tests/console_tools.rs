@@ -981,6 +981,18 @@ async fn users_are_renamed_given_a_picture_with_an_undo_and_deleted_only_when_al
     .await;
     assert_eq!(code, 400);
 
+    // A photo of a few MB, as a phone takes one: more than a request usually holds.
+    let mut big = png.clone();
+    big.resize(3 << 20, 0);
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/users/avatar",
+        &body(json!({ "addr": "127.0.0.1", "user_id": 268435457u32, "image_base64": base64::engine::general_purpose::STANDARD.encode(&big) })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+
     // A .dds this does not know: nothing changed.
     std::fs::write(prof.join("avatar128.dds"), b"odd").unwrap();
     let (code, v) = req(
