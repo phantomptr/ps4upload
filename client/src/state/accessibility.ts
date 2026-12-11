@@ -79,6 +79,11 @@ export function resolveTransparency(t: TransparencyMode, systemReduced: boolean)
   return t === "auto" ? (systemReduced ? "reduced" : "full") : t;
 }
 
+/** Whether the glass is turned off now ("auto" asks the system). */
+export function transparencyReduced(t: TransparencyMode): boolean {
+  return resolveTransparency(t, media("(prefers-reduced-transparency: reduce)")) === "reduced";
+}
+
 interface AccessibilityState extends Accessibility {
   set: (patch: Partial<Accessibility>) => void;
 }

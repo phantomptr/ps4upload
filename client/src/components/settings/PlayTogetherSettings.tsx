@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   Button,
-  Card,
   Input,
   SegmentedControl,
   Textarea,
@@ -30,18 +29,6 @@ import { ConnectionCheck } from "./ConnectionCheck";
  *  something newer than the refused value (`shown`) is already there. */
 export function afterRefusedSave<T>(cur: T, shown: T, before: T): T {
   return cur === shown ? before : cur;
-}
-
-/** Settings › Play Room, as its card. */
-export function PlayRoomSettings() {
-  const tr = useTr();
-  return (
-    <Card title={tr("room_title", undefined, "Play Room")}>
-      <div data-testid="play-room-settings">
-        <PlayTogetherSettings />
-      </div>
-    </Card>
-  );
 }
 
 /**

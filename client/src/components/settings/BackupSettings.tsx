@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { Download } from "lucide-react";
 import { Button } from "../Button";
-import { Card } from "../Card";
 import { Dialog } from "../Dialog";
 import { saveTextFile } from "../../lib/desktop";
 import { errorText } from "../../lib/errorText";
@@ -9,7 +8,6 @@ import { safeGetItem, safeRemoveItem, safeSetItem } from "../../lib/safeStorage"
 import { applyBackup, backupBeforeChange, backupFileName, makeBackup, readBackup, RESTORED_KEY } from "../../lib/settingsBackup";
 import { logAction } from "../../lib/appLog";
 import { useTr } from "../../state/lang";
-import { userConfigPath } from "../../state/userConfig";
 import { useWorkRunning } from "../../state/workRunning";
 
 import { SettingsBackups } from "./SettingsBackups";
@@ -22,10 +20,6 @@ export function BackupSettings() {
   const [note, setNote] = useState<Note>(null);
   const [pending, setPending] = useState<{ items: Record<string, string>; reset: string[] } | null>(null);
   const working = useWorkRunning();
-  const [file, setFile] = useState<string | null>(null);
-  useEffect(() => {
-    void userConfigPath().then(setFile);
-  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const exportNow = async () => {
@@ -68,15 +62,13 @@ export function BackupSettings() {
   };
 
   return (
-    <Card title={tr("backup_title")}>
-      <p className="text-sm text-[var(--color-muted)]">{tr("backup_hint")}</p>
+    <div>
+      <p className="text-xs text-[var(--color-muted)]">{tr("backup_hint")}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => void exportNow()}>
-          <Download className="h-4 w-4" aria-hidden />
+        <Button variant="primary" size="sm" onClick={() => void exportNow()} leftIcon={<Download size={12} aria-hidden />}>
           {tr("backup_export")}
         </Button>
-        <Button onClick={() => fileRef.current?.click()}>
-          <Upload className="h-4 w-4" aria-hidden />
+        <Button size="sm" onClick={() => fileRef.current?.click()}>
           {tr("backup_import")}
         </Button>
         <input
@@ -102,14 +94,6 @@ export function BackupSettings() {
       <div className="mt-4 border-t border-[var(--color-border)] pt-3">
         <SettingsBackups />
       </div>
-      {file && (
-        <p className="mt-3 text-xs text-[var(--color-muted)]">
-          {tr("settings_file_hint")}{" "}
-          <span dir="ltr" className="font-mono break-all">
-            {file}
-          </span>
-        </p>
-      )}
       {pending && (
         <Dialog title={tr("backup_restore_confirm_title")} onClose={() => setPending(null)}>
           <p className="text-sm text-[var(--color-muted)]">{tr("backup_restore_confirm")}</p>
@@ -125,6 +109,6 @@ export function BackupSettings() {
           </div>
         </Dialog>
       )}
-    </Card>
+    </div>
   );
 }

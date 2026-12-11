@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { Card } from "../Card";
 import { Toggle } from "../Toggle";
 import { useTr } from "../../state/lang";
 import { trayPossible, useTrayStore, type TrayLabels } from "../../state/tray";
@@ -21,7 +20,7 @@ export function useTrayApply(): void {
   }, [show, quit, tooltip]);
 }
 
-/** Settings › Keep running in the background. The desktop app only. */
+/** Settings › Window › System tray. The desktop app only. */
 export function TraySettings() {
   const tr = useTr();
   const labels = useTrayLabels();
@@ -29,7 +28,6 @@ export function TraySettings() {
   if (!trayPossible()) return null;
   const mac = isMac();
   return (
-    <Card title={tr("tray_title")}>
       <div className="flex flex-col gap-3">
         <Toggle
           checked={close}
@@ -50,6 +48,5 @@ export function TraySettings() {
         {available === false && <p className="text-xs text-[var(--color-warn)]">{tr("tray_unavailable")}</p>}
         {error && <p className="text-xs text-[var(--color-bad)]">{error}</p>}
       </div>
-    </Card>
   );
 }

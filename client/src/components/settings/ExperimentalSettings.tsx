@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
-import { Card } from "../Card";
 import { Toggle } from "../Toggle";
 import { errorText } from "../../lib/errorText";
 import { useExperimental } from "../../state/experimental";
@@ -17,15 +15,8 @@ export function ExperimentalSettings() {
     void useExperimental.getState().load();
   }, []);
   return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          {tr("experimental_title")}
-          <TriangleAlert className="h-4 w-4 text-[var(--color-warn)]" aria-hidden />
-        </span>
-      }
-    >
-      <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("experimental_hint")}</p>
+    <div className="grid gap-3">
+      <p className="text-xs text-[var(--color-muted)]">{tr("experimental_hint")}</p>
       <Toggle
         checked={launchGames === true}
         disabled={launchGames === null || busy}
@@ -55,10 +46,10 @@ export function ExperimentalSettings() {
         testId="experimental-delete-users"
       />
       {error != null && (
-        <p role="alert" className="mt-2 text-sm text-[var(--color-bad)]">
+        <p role="alert" className="text-sm text-[var(--color-bad)]">
           {errorText(tr, error)}
         </p>
       )}
-    </Card>
+    </div>
   );
 }
