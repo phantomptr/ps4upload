@@ -1,6 +1,6 @@
 //! "Reset all settings & data" (Settings): deletes what PS4Upload keeps on this device, so the
 //! next start is a first one: the engine's data folder (its identity and pairings, saved servers,
-//! history, logs, ...) and the settings file. Save backups stay: nothing else has them. The page
+//! history, logs, ...) and the settings file. Backups taken from a PS4 stay ([`kept`]). The page
 //! clears its own storage and loads again.
 //!
 //! On a computer the engine is stopped first and started again after. A phone's engine runs inside
@@ -11,8 +11,12 @@ use std::path::{Path, PathBuf};
 
 use tauri::AppHandle;
 
-/// Kept: the game saves backed up to this device (the engine's saves_auto.rs).
-const KEPT: [&str; 1] = ["save-backups"];
+/// Kept, as nothing else has them: what friends sent, and every backup taken from a PS4 (saves, the
+/// whole console, accounts, profile pictures: the engine's `*-backups` folders), but for the
+/// copies of this app's own settings.
+fn kept(name: &str) -> bool {
+    name == "received" || (name.ends_with("-backups") && name != "settings-backups")
+}
 /// Beside a phone's engine folder: the rest of the reset is due at the next launch.
 #[cfg(any(mobile, test))]
 const MARKER: &str = "ps4upload-reset-pending";
@@ -41,6 +45,13 @@ pub async fn app_close_after_reset() {
 
 fn wipe(app: &AppHandle) -> Result<usize, String> {
     let mut gone = 0;
+    // Set by hand, it can be a folder with the user's own files in it, whatever its name is.
+    #[cfg(desktop)]
+    if std::env::var_os("PS4UPLOAD_DATA_DIR").is_some_and(|v| !v.is_empty()) {
+        return Err(
+            "PS4UPLOAD_DATA_DIR is set, so nothing was deleted: empty that folder by hand".into(),
+        );
+    }
     if let Some(dir) = engine_dir() {
         #[cfg(mobile)]
         mark(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -74,7 +85,7 @@ fn is_ours(dir: &Path) -> bool {
             .is_some_and(|n| n.to_ascii_lowercase().contains("ps4upload"))
 }
 
-/// Deletes what is in the folder, but for [`KEPT`]. The folder stays. A link is deleted, never
+/// Deletes what is in the folder, but for what is [`kept`]. The folder stays. A link is deleted, never
 /// followed.
 fn empty(dir: &Path) -> Result<usize, String> {
     if !is_ours(dir) {
@@ -90,7 +101,8 @@ fn empty(dir: &Path) -> Result<usize, String> {
     };
     let mut gone = 0;
     for entry in entries.flatten() {
-        if KEPT.iter().any(|k| entry.file_name() == *k) {
+        // A name that can't be read as text is not one of the engine's: left alone too.
+        if entry.file_name().to_str().is_none_or(kept) {
             continue;
         }
         let path = entry.path();
@@ -143,14 +155,33 @@ mod tests {
         std::fs::write(dir.join("ava/identity"), b"key").unwrap();
         std::fs::write(dir.join("engine.log"), b"log").unwrap();
         std::fs::write(dir.join("save-backups/CUSA00001/save"), b"save").unwrap();
+        for folder in [
+            "console-backups",
+            "account-backups",
+            "np-backups",
+            "received",
+        ] {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+            std::fs::write(dir.join(folder).join("only-copy"), b"1").unwrap();
+        }
+        std::fs::create_dir_all(dir.join("settings-backups")).unwrap();
     }
 
     #[test]
-    fn everything_goes_but_the_save_backups() {
+    fn everything_goes_but_the_backups_and_what_friends_sent() {
         let base = scratch("all");
         let dir = base.join("PS4Upload");
         fill(&dir);
-        assert_eq!(empty(&dir).unwrap(), 2);
+        assert_eq!(empty(&dir).unwrap(), 3);
+        assert!(!dir.join("settings-backups").exists());
+        for folder in [
+            "console-backups",
+            "account-backups",
+            "np-backups",
+            "received",
+        ] {
+            assert!(dir.join(folder).join("only-copy").exists(), "{folder}");
+        }
         assert!(!dir.join("ava").exists() && !dir.join("engine.log").exists());
         assert!(dir.join("save-backups/CUSA00001/save").exists());
         assert_eq!(empty(&base.join("PS4Upload-not-there")).unwrap(), 0);

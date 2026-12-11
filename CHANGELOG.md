@@ -46,7 +46,7 @@ Everything else here is not tested on a PS4 yet. Send the helper again after upd
   More of them are the same in every browser and on every device that uses the same PS4.
 - **Backups.** A copy of your settings is kept each day: Settings › Backup. Passwords and pairings are
   never in it.
-- **Reset all settings & data** starts over on this device. Your save backups stay, and nothing on your
+- **Reset all settings & data** starts over on this device. Your backups stay, and nothing on your
   PS4 changes.
 
 ## 0.0.12
