@@ -117,6 +117,28 @@ async fn an_install_whose_folder_is_missing_is_not_verified() {
     );
 }
 
+/// The PS4 says the install ended a moment before the game's folder is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_that_comes_late_is_still_found() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/install",
+        &body(json!({"addr": "localhost", "path": "/data/pkg/game.pkg"})),
+    )
+    .await;
+    let id = v["install_id"].as_str().unwrap().to_string();
+    history_until(a, &id, |r| {
+        r["phase"] == "verify" && r["state"] == "running"
+    })
+    .await;
+    node.put("/user/app/CUSA00001/eboot.bin", b"x".to_vec());
+    let r = history_until(a, &id, |r| r["state"] != "running").await;
+    assert_eq!(r["state"], "done", "{r}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn an_install_on_an_external_drive_or_not_seen_is_no_failure() {
     let node = TestNode::start().await;

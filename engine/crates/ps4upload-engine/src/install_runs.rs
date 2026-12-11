@@ -715,8 +715,8 @@ pub fn installed_dir(kind: Option<&str>, patch: bool, title_id: &str) -> String 
 const ROOTS: [&str; 3] = ["", "/mnt/ext0", "/mnt/ext1"];
 
 /// How long an ended install's folder is looked for, and how often.
-const VERIFY_MAX: Duration = Duration::from_secs(120);
-const VERIFY_EVERY: Duration = Duration::from_secs(2);
+const VERIFY_MAX: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 120 });
+const VERIFY_EVERY: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 2000 });
 
 /// Follows a started install on the PS4 to its end (the install step), then looks for its folder
 /// (the verify step). Runs on its own task.
