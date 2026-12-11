@@ -5654,6 +5654,8 @@ const es: Translations = {
   doctor_intro: "Si este juego no aparece en la pantalla de inicio de la PS4 o se queda en la pantalla de carga, comprueba las causas habituales una a una. No se cambia nada en la PS4.",
   "collection.filter.folder": "Carpetas",
   "collection.filter.pkg": "Paquetes",
+  games_needs_newer_helper: "Necesita un asistente más reciente. Envía el último asistente desde la pantalla Conexión.",
+  library_needs_game_hint: "Instala primero el juego.",
 };
 
 export default es;

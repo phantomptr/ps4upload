@@ -5654,6 +5654,8 @@ const ar: Translations = {
   doctor_intro: "إذا لم تظهر هذه اللعبة على الشاشة الرئيسية للـ PS4، أو بقيت على شاشة التحميل، فافحص الأسباب المعتادة واحدًا تلو الآخر. لا يتغير شيء على الـ PS4.",
   "collection.filter.folder": "المجلدات",
   "collection.filter.pkg": "الحزم",
+  games_needs_newer_helper: "يلزم مساعد أحدث. أرسل أحدث مساعد من شاشة الاتصال.",
+  library_needs_game_hint: "ثبّت اللعبة أولًا.",
 };
 
 export default ar;

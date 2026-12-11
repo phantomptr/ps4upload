@@ -5654,6 +5654,8 @@ const zhTW: Translations = {
   doctor_intro: "如果這個遊戲沒有出現在 PS4 的主畫面上，或一直停在載入畫面，請逐一檢查常見原因。PS4 上不會有任何變更。",
   "collection.filter.folder": "資料夾",
   "collection.filter.pkg": "套件",
+  games_needs_newer_helper: "需要較新的小幫手。請在連線畫面傳送最新的小幫手。",
+  library_needs_game_hint: "請先安裝遊戲。",
 };
 
 export default zhTW;

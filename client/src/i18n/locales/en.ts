@@ -5661,6 +5661,8 @@ const en: Translations = {
   games_send_many_body: "Each PS4 gets what it lacks: the game's package, plus newer updates and add-ons for the games it has. They install one after another.",
   "collection.filter.folder": "Folders",
   "collection.filter.pkg": "Packages",
+  games_needs_newer_helper: "Needs a newer helper. Send the latest helper from the Connection screen.",
+  library_needs_game_hint: "Install the game first.",
 };
 
 export default en;

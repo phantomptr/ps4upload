@@ -5654,6 +5654,8 @@ const fa: Translations = {
   doctor_intro: "اگر این بازی در صفحهٔ اصلی PS4 دیده نمی‌شود یا روی صفحهٔ بارگذاری می‌ماند، دلایل رایج را یکی‌یکی بررسی کنید. چیزی روی PS4 تغییر نمی‌کند.",
   "collection.filter.folder": "پوشه‌ها",
   "collection.filter.pkg": "بسته‌ها",
+  games_needs_newer_helper: "به دستیار جدیدتری نیاز است. جدیدترین دستیار را از صفحه اتصال بفرستید.",
+  library_needs_game_hint: "اول بازی را نصب کنید.",
 };
 
 export default fa;

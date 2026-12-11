@@ -5654,6 +5654,8 @@ const ja: Translations = {
   doctor_intro: "このゲームがPS4のホーム画面に出ない、または読み込み画面から進まないときに、よくある原因を順に調べます。PS4には何も変更を加えません。",
   "collection.filter.folder": "フォルダー",
   "collection.filter.pkg": "パッケージ",
+  games_needs_newer_helper: "新しいヘルパーが必要です。「接続」画面から最新のヘルパーを送ってください。",
+  library_needs_game_hint: "先にゲームをインストールしてください。",
 };
 
 export default ja;

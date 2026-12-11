@@ -5654,6 +5654,8 @@ const ru: Translations = {
   doctor_intro: "Если эта игра не видна на главном экране PS4 или зависает на экране загрузки, проверьте обычные причины по очереди. На PS4 ничего не меняется.",
   "collection.filter.folder": "Папки",
   "collection.filter.pkg": "Пакеты",
+  games_needs_newer_helper: "Нужен более новый помощник. Отправьте последнюю версию помощника в разделе «Подключение».",
+  library_needs_game_hint: "Сначала установите игру.",
 };
 
 export default ru;

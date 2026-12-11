@@ -5654,6 +5654,8 @@ const ko: Translations = {
   doctor_intro: "이 게임이 PS4 홈 화면에 보이지 않거나 로딩 화면에서 멈추면 흔한 원인을 하나씩 확인합니다. PS4에는 아무것도 변경하지 않습니다.",
   "collection.filter.folder": "폴더",
   "collection.filter.pkg": "패키지",
+  games_needs_newer_helper: "더 새로운 헬퍼가 필요합니다. 연결 화면에서 최신 헬퍼를 보내세요.",
+  library_needs_game_hint: "게임을 먼저 설치하세요.",
 };
 
 export default ko;

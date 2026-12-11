@@ -5654,6 +5654,8 @@ const tr: Translations = {
   doctor_intro: "Bu oyun PS4'ün ana ekranında görünmüyorsa veya yükleme ekranında kalıyorsa olağan nedenleri tek tek denetleyin. PS4'te hiçbir şey değişmez.",
   "collection.filter.folder": "Klasörler",
   "collection.filter.pkg": "Paketler",
+  games_needs_newer_helper: "Daha yeni bir yardımcı gerekiyor. En son yardımcıyı Bağlantı ekranından gönder.",
+  library_needs_game_hint: "Önce oyunu yükleyin.",
 };
 
 export default tr;

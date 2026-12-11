@@ -5654,6 +5654,8 @@ const ptBR: Translations = {
   doctor_intro: "Se este jogo não aparece na tela inicial do PS4 ou fica na tela de carregamento, verifique as causas mais comuns uma a uma. Nada é alterado no PS4.",
   "collection.filter.folder": "Pastas",
   "collection.filter.pkg": "Pacotes",
+  games_needs_newer_helper: "Precisa de um assistente mais novo. Envie o assistente mais recente pela tela Conexão.",
+  library_needs_game_hint: "Instale o jogo primeiro.",
 };
 
 export default ptBR;

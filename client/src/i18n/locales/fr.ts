@@ -5654,6 +5654,8 @@ const fr: Translations = {
   doctor_intro: "Si ce jeu n'apparaît pas sur l'écran d'accueil de la PS4 ou reste sur son écran de chargement, vérifiez les raisons habituelles une par une. Rien ne change sur la PS4.",
   "collection.filter.folder": "Dossiers",
   "collection.filter.pkg": "Paquets",
+  games_needs_newer_helper: "Nécessite un assistant plus récent. Envoyez le dernier assistant depuis l'écran Connexion.",
+  library_needs_game_hint: "Installez d’abord le jeu.",
 };
 
 export default fr;

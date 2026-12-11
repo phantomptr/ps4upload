@@ -5654,6 +5654,8 @@ const pl: Translations = {
   doctor_intro: "Jeśli tej gry nie widać na ekranie głównym PS4 albo zatrzymuje się na ekranie ładowania, sprawdź po kolei typowe przyczyny. Na PS4 nic się nie zmienia.",
   "collection.filter.folder": "Foldery",
   "collection.filter.pkg": "Pakiety",
+  games_needs_newer_helper: "Potrzebny nowszy pomocnik. Wyślij najnowszego pomocnika z ekranu Połączenie.",
+  library_needs_game_hint: "Najpierw zainstaluj grę.",
 };
 
 export default pl;

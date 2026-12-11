@@ -5654,6 +5654,8 @@ const hu: Translations = {
   doctor_intro: "Ha ez a játék nem látszik a PS4 kezdőképernyőjén, vagy a betöltőképernyőn marad, nézd meg sorban a szokásos okokat. A PS4-en semmi sem változik.",
   "collection.filter.folder": "Mappák",
   "collection.filter.pkg": "Csomagok",
+  games_needs_newer_helper: "Újabb segéd kell. Küldd el a legújabb segédet a Kapcsolat képernyőről.",
+  library_needs_game_hint: "Előbb telepítsd a játékot.",
 };
 
 export default hu;

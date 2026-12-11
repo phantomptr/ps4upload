@@ -5654,6 +5654,8 @@ const th: Translations = {
   doctor_intro: "หากเกมนี้ไม่แสดงบนหน้าจอหลักของ PS4 หรือค้างอยู่ที่หน้าจอโหลด ให้ตรวจสอบสาเหตุที่พบบ่อยทีละข้อ ไม่มีอะไรบน PS4 ถูกเปลี่ยน",
   "collection.filter.folder": "โฟลเดอร์",
   "collection.filter.pkg": "แพ็กเกจ",
+  games_needs_newer_helper: "ต้องใช้ตัวช่วยที่ใหม่กว่า ส่งตัวช่วยล่าสุดจากหน้าการเชื่อมต่อ",
+  library_needs_game_hint: "ติดตั้งเกมก่อน",
 };
 
 export default th;

@@ -5654,6 +5654,8 @@ const de: Translations = {
   doctor_intro: "Wenn dieses Spiel nicht auf dem Startbildschirm der PS4 erscheint oder beim Laden hängen bleibt, prüfe die üblichen Gründe nacheinander. Auf der PS4 wird nichts geändert.",
   "collection.filter.folder": "Ordner",
   "collection.filter.pkg": "Pakete",
+  games_needs_newer_helper: "Braucht einen neueren Helfer. Sende im Bildschirm Verbindung den neuesten Helfer.",
+  library_needs_game_hint: "Installiere zuerst das Spiel.",
 };
 
 export default de;

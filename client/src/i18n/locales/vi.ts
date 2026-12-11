@@ -5654,6 +5654,8 @@ const vi: Translations = {
   doctor_intro: "Nếu trò chơi này không hiện trên màn hình chính của PS4, hoặc kẹt ở màn hình tải, hãy kiểm tra lần lượt các nguyên nhân thường gặp. Không có gì trên PS4 bị thay đổi.",
   "collection.filter.folder": "Thư mục",
   "collection.filter.pkg": "Gói",
+  games_needs_newer_helper: "Cần trình hỗ trợ mới hơn. Hãy gửi trình hỗ trợ mới nhất từ màn hình Kết nối.",
+  library_needs_game_hint: "Hãy cài trò chơi trước.",
 };
 
 export default vi;

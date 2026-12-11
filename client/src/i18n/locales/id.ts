@@ -5654,6 +5654,8 @@ const id: Translations = {
   doctor_intro: "Jika game ini tidak muncul di layar utama PS4, atau tertahan di layar pemuatan, periksa penyebab umumnya satu per satu. Tidak ada yang diubah di PS4.",
   "collection.filter.folder": "Folder",
   "collection.filter.pkg": "Paket",
+  games_needs_newer_helper: "Perlu helper yang lebih baru. Kirim helper terbaru dari layar Koneksi.",
+  library_needs_game_hint: "Instal game-nya dulu.",
 };
 
 export default id;

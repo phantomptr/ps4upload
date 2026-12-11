@@ -5654,6 +5654,8 @@ const it: Translations = {
   doctor_intro: "Se questo gioco non compare nella schermata iniziale della PS4 o resta sulla schermata di caricamento, controlla le cause più comuni una a una. Sulla PS4 non cambia nulla.",
   "collection.filter.folder": "Cartelle",
   "collection.filter.pkg": "Pacchetti",
+  games_needs_newer_helper: "Serve un assistente più recente. Invia l'ultimo assistente dalla schermata Connessione.",
+  library_needs_game_hint: "Installa prima il gioco.",
 };
 
 export default it;
