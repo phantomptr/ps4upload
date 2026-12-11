@@ -42,8 +42,8 @@ make -C apps/play unit       # host tests; test_ps4 checks the picture conversio
    back with the PS4 package reader comparing every file's SHA-256, then renames it and checks
    content id, title id and CATEGORY. `make ps4-pkg` copies it to
    `dist/PS4Upload-Play-<VERSION>-ps4.pkg` and runs `ps4-app-pkg check` on the copy.
-4. APP_VER/VERSION has two parts (`NN.NN`): the release's major, then minor x 10 + patch, so
-   0.0.3 is `00.03` and 0.1.2 is `00.12` (the build stops if a version does not fit).
+4. APP_VER/VERSION has two parts (`NN.NN`): the release's major, then minor x 30 + patch, so
+   0.0.3 is `00.03` and 0.1.2 is `00.32` (the build stops if a version does not fit).
 
 No nptitle.dat, npbind.dat or trophies: the app uses no PSN services. The writer makes the
 licence (license.dat/info), keystone and PlayGo files itself.
