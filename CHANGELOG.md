@@ -17,6 +17,12 @@ room is not tested on a PS4 yet. Send the helper again after updating.
 - **Rest, restart and power off** say so when the PS4 didn't do it.
 - **Profile pictures** up to 20 MB can be sent. Over about 1.5 MB failed.
 - **Public Play Rooms** always need your yes first, also when another program opens the room.
+- **Clips.** Saving the last seconds of a game works in the Mac and Linux apps, and late sound goes
+  where it belongs.
+- **Set up a PS4** no longer shows in a new browser when PS4Upload already knows your PS4.
+- **Reset all settings & data** can't be undone by device sync while it runs.
+- **Full screen** works in a friend's game, and with a phone as the controller.
+- **Go live's** download bar moves, and Set up Play no longer stays on "Waiting" on a slow network.
 - **PS4Upload Play's logo** is no longer cut off on the TV.
 - **Mac:** a capture device's picture shows in Play. **Linux:** a DualShock 4's touchpad and light bar
   work with the .deb and .rpm. **iPhone:** taking a photo for a user picture no longer closes the app.
