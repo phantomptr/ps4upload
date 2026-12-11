@@ -7,7 +7,8 @@
  * removed, renamed) is told apart and both keep their changes.
  */
 import { EngineError, request } from "../api/engine";
-import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { isDesktopApp } from "../lib/desktop";
+import { safeGetItem, safeSetItem, storageClosed } from "../lib/safeStorage";
 import { useConsolesStore, type SavedConsole } from "./consoles";
 
 const KEY = "ps4upload.consoles.shared.v1";
@@ -105,18 +106,19 @@ export async function shareOnce(api: ShareApi = engineApi): Promise<void> {
   }
 }
 
-/** Keeps them the same while the app runs. */
-export function startConsolesShare(): void {
+/** Keeps them the same while the app runs. Resolves once the first look is over. */
+export function startConsolesShare(api: ShareApi = engineApi): Promise<void> {
   let running = false;
   let again = false;
   const go = async () => {
+    if (storageClosed()) return;
     if (running) {
       again = true;
       return;
     }
     running = true;
     try {
-      await shareOnce();
+      await shareOnce(api);
     } catch {
       // The engine does not answer (or is too old for this): the app has its own list.
     }
@@ -135,5 +137,14 @@ export function startConsolesShare(): void {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void go();
   });
-  void go();
+  return go();
+}
+
+/** Before the app shows: a browser with no PS4s takes the engine's list first (waiting a moment at
+ *  most), so it does not open on the steps that set up a first one. An app's own engine may still
+ *  be starting: it shows at once. */
+export async function openConsolesShare(api?: ShareApi): Promise<void> {
+  const first = startConsolesShare(api);
+  if (isDesktopApp() || useConsolesStore.getState().consoles.length > 0) return;
+  await Promise.race([first, new Promise((r) => setTimeout(r, 1500))]);
 }

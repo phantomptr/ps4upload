@@ -1309,6 +1309,38 @@ async fn the_file_routes_stay_out_of_the_key_folders() {
 
 /// The helper refuses to uninstall the game that runs; the API says so in its own reason.
 #[tokio::test(flavor = "multi_thread")]
+async fn a_package_on_the_ps4_that_cannot_be_installed_says_why() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    for (path, code, reason) in [
+        ("/data/pkg/none.pkg", 404, "not_found"),
+        ("/data/pkg/text.pkg", 400, "not_a_package"),
+        ("/data/pkg/theme.pkg", 400, "unsupported"),
+    ] {
+        let b = body(json!({"addr": "127.0.0.1", "path": path}));
+        let (got, v) = req(a, "POST", "/api/ps4/install", &b).await;
+        assert_eq!((got, v["reason"].as_str()), (code, Some(reason)), "{v}");
+    }
+}
+
+/// Power: what the PS4 refuses is no success, and neither is one that was never reached.
+#[tokio::test(flavor = "multi_thread")]
+async fn power_says_when_the_ps4_did_not_do_it() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let b = body(json!({"addr": "127.0.0.1", "op": "reboot"}));
+    let (code, v) = req(a, "POST", "/api/ps4/power", &b).await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("refused")), "{v}");
+    assert!(v["error"].as_str().unwrap().contains("0x80020001"), "{v}");
+    // Something takes the connection and never says a word.
+    let mute = TcpListener::bind("127.0.0.1:0").unwrap();
+    let c = node.client_through(mute.local_addr().unwrap().port());
+    let a = start(state(Some(Arc::new(c)))).await;
+    let (code, v) = req(a, "POST", "/api/ps4/power", &b).await;
+    assert_eq!(code, 502, "{v}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn uninstall_of_the_running_game_is_refused_with_its_reason() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;
@@ -2856,6 +2888,53 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let (code, _) = req(a, "POST", &format!("/api/queue/{new_id}/remove"), b"").await;
     assert_eq!(code, 200);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An install cancelled on the PS4 ends in the queue as cancelled, though the PS4 goes on showing
+/// it where it stopped.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_install_gives_its_place_up() {
+    let st = state(None);
+    let half = || async {
+        Json(
+            json!({"ok": true, "task": 7, "transferred": 50, "length": 100, "error": "0x00000000"}),
+        )
+    };
+    let begin = || async { Json(json!({"ok": true, "task": 7, "title_id": "CUSA00002"})) };
+    let api = Router::new()
+        .route("/api/ps4/install/stream", post(begin))
+        .route("/api/ps4/install/status", get(half));
+    st.queue.attach(api, st.transfers.clone());
+    let queue = st.queue.clone();
+    let a = start(st).await;
+    let b = body(json!({"addr": "192.0.2.10", "kind": "install", "request": {"src": "/pc/a.pkg"}}));
+    let (code, v) = req(a, "POST", "/api/queue", &b).await;
+    assert_eq!(code, 201, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    queue_wait(a, &id, |v| v["progress"]["transferred"] == 50).await;
+    queue.install_stopped("192.0.2.10:9130", 7);
+    let v = queue_wait(a, &id, |v| v["status"] != "running").await;
+    assert_eq!(
+        (&v["status"], &v["code"]),
+        (&json!("cancelled"), &json!("cancelled")),
+        "{v}"
+    );
+    // The PS4 hands the number out again.
+    queue.install_began("192.0.2.10", 7);
+    assert!(!queue.install_was_stopped("192.0.2.10", 7));
+}
+
+/// A refusal's reason ("uninstall and install again" while the game runs) is no code of the PS4's.
+#[test]
+fn only_the_ps4s_own_code_is_called_that() {
+    let of = |v| queue::ps4_code(&v);
+    let refused = json!({"reason": "refused", "code": "0x80990088"});
+    assert_eq!(of(refused).as_deref(), Some("0x80990088"));
+    assert_eq!(
+        of(json!({"reason": "game_running", "code": "game_running"})),
+        None
+    );
+    assert_eq!(of(json!({"reason": "refused", "code": ""})), None);
 }
 
 #[test]

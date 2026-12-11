@@ -20,7 +20,7 @@ import "./state/restAfterJobs";
 // A system notification when a job ends while the app is in the background.
 import "./state/systemNotify";
 import { startInstallQueue } from "./state/installQueue";
-import { startConsolesShare } from "./state/consolesShare";
+import { openConsolesShare } from "./state/consolesShare";
 import { startKeepPs4Awake } from "./state/keepPs4Awake";
 import { startKeepAwake } from "./state/keepAwake";
 import { installNativePad } from "./lib/nativePad";
@@ -83,7 +83,7 @@ async function openSettings(): Promise<void> {
   await Promise.race([hydrateFromUserConfig(), new Promise((r) => setTimeout(r, 1500))]).catch(() => undefined);
   await openSharedPrefs();
   // The saved PS4s are the same in every app and browser of this engine...
-  startConsolesShare();
+  await openConsolesShare();
   // ...and on every device that uses the same PS4, with the settings they share.
   startMeshShare();
 }

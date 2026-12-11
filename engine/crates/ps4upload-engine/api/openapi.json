@@ -14387,6 +14387,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
           "409": {
             "content": {
               "application/json": {
@@ -20186,7 +20190,7 @@
     },
     "/api/ps4/install/stream": {
       "post": {
-        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or an http(s) link: the PS4 downloads it from there itself. Progress: `GET /api/ps4/install/status`.",
+        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Progress: `GET /api/ps4/install/status`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21832,7 +21836,7 @@
     },
     "/api/ps4/power": {
       "post": {
-        "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`.",
+        "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`. The PS4 does not do it:\n409 `refused` with its code.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21881,6 +21885,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "default": {
             "$ref": "#/components/responses/Error",

@@ -5,7 +5,7 @@
 # Usage: make-art.py BRANDING_PNG_DIR OUTDIR WORKDIR
 #
 # Writes to OUTDIR: icon0.png (512x512 tile), pic0.png / pic1.png (3840x2160
-# previews of the DDS art), logo.rgba (white mark, 300 px tall) and
+# previews of the DDS art), logo.rgba (white mark, 300 px at most) and
 # ui-bg.rgba (1920x1080 in-app background). WORKDIR gets pic0.rgba and
 # pic1.rgba, the raw input of the BC7 encoder. Output is deterministic.
 #
@@ -131,8 +131,12 @@ def main():
     rgba_file(out / "ui-bg.rgba", opaque(bg))
     Image.fromarray(bg).save(work / "ui-bg.png")
 
-    # logo: white mark, 300 px tall, straight alpha
-    alpha = np.asarray(mark_alpha(branding, 300))
+    # logo: white mark, at most 300 px either way (the screens draw it at x 1480 of 1920),
+    # straight alpha
+    alpha = mark_alpha(branding, 300)
+    if alpha.width > 300:
+        alpha = mark_alpha(branding, round(300 * alpha.height / alpha.width))
+    alpha = np.asarray(alpha)
     rgba_file(out / "logo.rgba", np.dstack([np.full(alpha.shape + (3,), 255, np.uint8), alpha]))
 
 

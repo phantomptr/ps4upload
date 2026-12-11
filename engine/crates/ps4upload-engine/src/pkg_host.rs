@@ -518,7 +518,8 @@ pub struct StreamBody {
 /// `POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,
 /// size, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.
 /// `src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from
-/// there as the PS4 reads it. Or an http(s) link: the PS4 downloads it from there itself. Progress: `GET /api/ps4/install/status`.
+/// there as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the
+/// engine passes an https one on. Progress: `GET /api/ps4/install/status`.
 pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody>) -> Response {
     let Some(addr) = crate::need_addr(b.addr) else {
         return crate::missing_addr();
@@ -550,6 +551,21 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim()).holding(turn);
     let r = if source == "link" {
         match open_link(src.trim(), &addr).await {
+            // The PS4 side takes http links only: an https one (every GitHub release) is read by
+            // this computer and passed on, as a package on a saved source is.
+            Ok((info, probe, ty, file)) if crate::link::is_https(&src) => {
+                if probe.ranges {
+                    let from = Src::Remote(file, src.trim().to_string());
+                    stream_steps(&st, addr, &run, (from, info, probe.size, ty)).await
+                } else {
+                    api_err(
+                        StatusCode::BAD_REQUEST,
+                        "unsupported",
+                        "this link's server cannot send the package in pieces: download it to \
+                         this computer and install it from there",
+                    )
+                }
+            }
             Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg).await,
             Err(r) => *r,
         }
@@ -574,7 +590,12 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
 }
 
 type SourcePkg = (Src, PkgInfo, u64, &'static str);
-type LinkPkg = (PkgInfo, crate::link::Probe, &'static str);
+type LinkPkg = (
+    PkgInfo,
+    crate::link::Probe,
+    &'static str,
+    Arc<dyn crate::sources::RemoteFile>,
+);
 
 /// The package at `src` (on this computer or a saved source): opened, and its header found to be a
 /// whole package's of a kind the PS4 installs (the last of the answer).
@@ -764,7 +785,7 @@ async fn open_link(url: &str, addr: &str) -> Result<LinkPkg, Box<Response>> {
             ),
         )));
     }
-    Ok((info, probe, ty))
+    Ok((info, probe, ty, file))
 }
 
 /// Whether `src` (what an install route takes) is there and can be installed now: the answer the
@@ -777,14 +798,14 @@ pub(crate) async fn check_source(src: &str, addr: &str) -> Result<(), Box<Respon
     }
 }
 
-/// Install from a link: the PS4 downloads the package straight from `url`. The engine reads
+/// Install from an http link: the PS4 downloads the package straight from `url`. The engine reads
 /// its size (HEAD) and header (a ranged read) first, to refuse what is not a whole PS4 package.
 async fn install_link(
     st: &AppState,
     addr: String,
     url: &str,
     run: &crate::install_runs::RunHandle,
-    (info, probe, ty): LinkPkg,
+    (info, probe, ty, _): LinkPkg,
 ) -> Response {
     run.update(|r| {
         r.content_id = Some(info.content_id.clone());

@@ -26,6 +26,10 @@ async fn set_room(console: &str, set: serde_json::Value) -> (StatusCode, serde_j
     let (ci, h) = local();
     let mut set = set;
     set["addr"] = console.into();
+    // As every screen of the app sends it.
+    if set["visibility"] == "public" && set.get("public_ok").is_none() {
+        set["public_ok"] = true.into();
+    }
     let b: room_api::RoomBody = serde_json::from_value(set).unwrap();
     let r = room(ci, h, Json(b)).await;
     let code = r.status();
@@ -162,6 +166,35 @@ async fn open_with(console: &str, room: serde_json::Value) -> (StatusCode, serde
     .await;
     let code = r.status();
     (code, body(r).await)
+}
+
+/// Anyone can see a public room: one asked for without the owner's yes is refused, and so is taking
+/// the yes back while the room is public.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_public_room_needs_the_owners_yes() {
+    let _turn = PARTY_TESTS.lock().await;
+    fresh_settings();
+    let console = "10.77.0.149";
+    let ask = |v: serde_json::Value| set_room(console, v);
+    let no = |r: (StatusCode, serde_json::Value)| {
+        assert_eq!((r.0, r.1["error"].as_str()), (StatusCode::CONFLICT, Some("public_not_accepted")), "{}", r.1);
+    };
+    no(ask(serde_json::json!({"visibility": "public", "public_ok": false, "name": "Couch night"})).await);
+    let saved = host_state(console).await["room_saved"].clone();
+    assert_eq!((&saved["visibility"], &saved["name"]), (&"private".into(), &serde_json::Value::Null));
+    // Said once, it is kept.
+    for v in [
+        serde_json::json!({"visibility": "public", "public_ok": true}),
+        serde_json::json!({"visibility": "private"}),
+    ] {
+        assert_eq!(ask(v).await.0, StatusCode::OK);
+    }
+    let mut again = serde_json::json!({"addr": console, "visibility": "public"});
+    again["size"] = 2.into();
+    let b: room_api::RoomBody = serde_json::from_value(again).unwrap();
+    assert!(room_api::apply_room(&b).is_ok());
+    no(ask(serde_json::json!({"public_ok": false})).await);
+    fresh_settings();
 }
 
 /// "Create a Play Room" sends its choices with the open (`room`): the room opens with them. They

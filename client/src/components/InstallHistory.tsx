@@ -10,6 +10,15 @@ import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { Card } from "./Card";
 
+/** How often it is read again while the engine still checks an install. */
+const CHECK_MS = 5000;
+
+/** The installs to list: the ones that ended, and one that is all on the PS4 and being checked
+ *  (the list above already says it is done). */
+export function historyRows(runs: readonly InstallRun[]): InstallRun[] {
+  return runs.filter((r) => r.state !== "running" || r.phase === "verify");
+}
+
 /** A package's name from where it came from: a file's, or a link's last part. */
 function nameOf(r: InstallRun): string {
   const last = localBaseName(r.src.split(/[?#]/)[0]);
@@ -31,7 +40,7 @@ export function InstallHistory({ addr }: { addr: string }) {
   const load = useCallback(() => {
     let gone = false;
     listInstallHistory(addr, { quiet: true }).then(
-      (r) => !gone && setRuns(r.filter((x) => x.state !== "running")),
+      (r) => !gone && setRuns(r),
       () => undefined,
     );
     return () => {
@@ -39,11 +48,18 @@ export function InstallHistory({ addr }: { addr: string }) {
     };
   }, [addr]);
   useEffect(() => load(), [load, ended]);
-  if (runs.length === 0) return null;
+  const rows = historyRows(runs);
+  // The check can take a minute or two after the list above says done.
+  useEffect(() => {
+    if (!runs.some((r) => r.state === "running")) return;
+    const t = setInterval(load, CHECK_MS);
+    return () => clearInterval(t);
+  }, [runs, load]);
+  if (rows.length === 0) return null;
   return (
     <Card title={tr("install_history_title")} icon={History}>
       <ul className="flex max-h-96 flex-col divide-y divide-[var(--color-border)] overflow-y-auto" data-testid="install-history">
-        {runs.map((r) => {
+        {rows.map((r) => {
           const kind = packageKindKey(r.type as PackageType, r.patch);
           const facts = [kind && tr(kind), r.size > 0 ? formatBytes(r.size) : "", formatDate(r.endedAt || r.startedAt, "datetime", lang)];
           return (
@@ -52,8 +68,8 @@ export function InstallHistory({ addr }: { addr: string }) {
                 <span className="min-w-0 truncate font-medium" dir="auto" title={r.src}>
                   {nameOf(r)}
                 </span>
-                <span className={r.state === "done" ? "text-xs text-[var(--color-good)]" : "text-xs text-[var(--color-bad)]"}>
-                  {tr(r.state === "done" ? "install_state_done" : "install_state_failed")}
+                <span className={`text-xs ${r.state === "done" ? "text-[var(--color-good)]" : r.state === "failed" ? "text-[var(--color-bad)]" : "text-[var(--color-muted)]"}`}>
+                  {tr(r.state === "done" ? "install_state_done" : r.state === "failed" ? "install_state_failed" : "checking")}
                 </span>
               </span>
               <span className="text-xs text-[var(--color-muted)]">{facts.filter(Boolean).join(" · ")}</span>

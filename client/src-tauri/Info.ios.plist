@@ -4,6 +4,10 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Talk to other players through your PS4 while you use Remote Play.</string>
+	<!-- "Take Photo" where the app asks for a picture (a user's profile picture): iOS ends an app
+	     that opens the camera without this text. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to use as a profile picture on your PS4.</string>
 	<!-- The app's languages. Without this list the system tells the web view the device speaks
 	     English whatever its settings say, so the app could not open in the device's language. -->
 	<key>CFBundleLocalizations</key>

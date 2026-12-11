@@ -4,7 +4,7 @@ PS4Upload Play's main build: the guest app for the PS4 (title `FAKE99264`, conte
 `UP9000-FAKE99264_00-PS4UPLOADPLAY000`, name "PS4Upload Play", category `gd`), built with the
 OpenOrbis PS4 Toolchain and packed by PS4Upload's own PS4 package writer.
 
-**Not tested on a PS4 yet.** It compiles with no errors, links, passes the import check and the
+**On a PS4 Pro (9.00) 0.0.13 installs, opens, lists the rooms and closes; the rest is not tested yet.** It compiles with no errors, links, passes the import check and the
 package reads back file for file. It has not been installed or run on any console.
 
 **Never install or launch it on a PS5.** On the owner's PS5s (FW 13.60) launching any PS4 fake

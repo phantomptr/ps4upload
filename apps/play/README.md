@@ -14,7 +14,7 @@ own console with your own controller. Two builds of the same code:
 Every shortcut is TOUCHPAD + one button: + △ chat, + L1 mic on/off, + □ the Room menu; hold
 OPTIONS + TOUCHPAD for the host's PS button; hold L1 + R1 + OPTIONS + TOUCHPAD to leave.
 
-**Not tested on a PS4 yet.** The PS4 build compiles, links, passes its import check and packs;
+**On a PS4 Pro (9.00) it installs, opens, lists the rooms and closes; joining a room is not tested yet.** The PS4 build compiles, links, passes its import check and packs;
 it has not been run on any console. See [docs/PS4.md](docs/PS4.md) for what is assumed.
 
 The app needs a PS4Upload engine with Play Together and the app's channel (the release after

@@ -5,7 +5,8 @@ import { Download, Play, RefreshCw, Trash2, Tv } from "lucide-react";
 import { playAppOpen, playAppRemove, playAppStatus, type PlayAppStatus } from "../../api/playApp";
 import { Button } from "../../components";
 import { useConfirm } from "../../components/ConfirmDialog";
-import { errorText } from "../../lib/errorText";
+import { errorText, plainText } from "../../lib/errorText";
+import { isInstalling } from "../../lib/install";
 import { useConsoleRuntime } from "../../state/consoleStatus";
 import { useInstallQueue } from "../../state/installQueue";
 import { useTr } from "../../state/lang";
@@ -36,10 +37,14 @@ export function PlayAppInstall({ host }: { host: string | null }) {
   const up = light === "up";
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
   const add = useInstallQueue((s) => s.add);
+  const items = useInstallQueue((s) => s.items);
+  const listError = useInstallQueue((s) => s.error);
   const { confirm, choose, dialog } = useConfirm();
   const [status, setStatus] = useState<{ host: string; s: PlayAppStatus } | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const [added, setAdded] = useState(false);
+  /** Pressed, and not on the install list yet. */
+  const [adding, setAdding] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
 
   const refresh = useCallback(async () => {
@@ -58,6 +63,13 @@ export function PlayAppInstall({ host }: { host: string | null }) {
     return () => window.clearInterval(t);
   }, [up, refresh, gamesChanged]);
 
+  const src = status?.s.bundled?.src;
+  const listed = items.filter((i) => i.addr === host && i.path === src);
+  const going = isInstalling(items, host, src);
+  useEffect(() => {
+    if (going || listError) setAdding(false);
+  }, [going, listError]);
+
   if (!host || !up || status?.host !== host) return null;
   const s = status.s;
   const run = async (what: Busy, fn: () => Promise<unknown>, done: string) => {
@@ -73,12 +85,14 @@ export function PlayAppInstall({ host }: { host: string | null }) {
       void refresh();
     }
   };
-  const src = s.bundled?.src;
   const update = s.action === "update";
   const install = () => {
     if (!src) return;
     add(host, "computer", [src]);
-    setAdded(true);
+    setNote(null);
+    useInstallQueue.setState({ error: null });
+    setPressed(true);
+    setAdding(true);
   };
   const remove = async () => {
     const choice = await choose({
@@ -120,7 +134,7 @@ export function PlayAppInstall({ host }: { host: string | null }) {
             size="sm"
             variant="primary"
             leftIcon={update ? <RefreshCw size={14} aria-hidden /> : <Download size={14} aria-hidden />}
-            disabled={busy !== null || added}
+            disabled={busy !== null || adding || going}
             onClick={install}
             data-testid="play-app-install"
           >
@@ -138,17 +152,21 @@ export function PlayAppInstall({ host }: { host: string | null }) {
           </>
         )}
       </div>
-      {added && (
+      {listed.length > 0 && (
         <Link to="/install" className="block w-fit text-sm font-medium text-[var(--color-accent)] underline-offset-2 hover:underline">
           {tr("nav_install")}
         </Link>
+      )}
+      {pressed && listError && (
+        <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
+          {plainText(tr, listError)}
+        </p>
       )}
       {note && (
         <p role="status" className={`whitespace-pre-line text-sm ${note.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`} data-testid="pai-note">
           {note.text}
         </p>
       )}
-      <p className="text-xs text-[var(--color-muted)]">{tr("ps4_room_not_tried", undefined, "Not tried on a PS4 yet.")}</p>
       {dialog}
     </section>
   );

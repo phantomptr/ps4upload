@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useConsolesStore, type SavedConsole } from "./consoles";
+import { memoryStorage } from "../test-utils/storage";
 import { asList, mergeConsoles, shareOnce, type ShareApi } from "./consolesShare";
 
 const c = (addr: string, name?: string): SavedConsole => (name ? { addr, name } : { addr });
@@ -100,5 +101,55 @@ describe("the shared list of PS4s", () => {
 
   it("an answer that is not a list is never taken for an empty one", () => {
     for (const bad of [null, {}, { rev: 1 }, { rev: 1, consoles: [{}] }, "<html>"]) expect(() => asList(bad)).toThrow();
+  });
+});
+
+describe("opening the app", () => {
+  // Fresh each time: what opening the app starts runs for as long as the app does.
+  let openConsolesShare: typeof import("./consolesShare").openConsolesShare;
+  let useConsolesStore: typeof import("./consoles").useConsolesStore;
+  let closeStorage: typeof import("../lib/safeStorage").closeStorage;
+  const mine = () => useConsolesStore.getState().consoles.map((x) => x.addr);
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    vi.stubGlobal("window", { localStorage: memoryStorage(), location: { origin: "http://localhost:19310", pathname: "/", protocol: "http:", hostname: "localhost" } });
+    ({ openConsolesShare } = await import("./consolesShare"));
+    ({ useConsolesStore } = await import("./consoles"));
+    ({ closeStorage } = await import("../lib/safeStorage"));
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => {} });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("a browser that was never here has the engine's PS4s before it shows", async () => {
+    await openConsolesShare(engine([c("10.0.0.1")]).api);
+    expect(mine()).toEqual(["10.0.0.1"]);
+  });
+
+  it("an engine that does not answer holds it up for a moment only", async () => {
+    let open = false;
+    const api: ShareApi = { get: () => new Promise(() => {}), put: async () => null };
+    void openConsolesShare(api).then(() => (open = true));
+    await vi.advanceTimersByTimeAsync(1400);
+    expect(open).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(open).toBe(true);
+  });
+
+  it("after a reset the list does not come back while the page still runs", async () => {
+    const { api, e } = engine();
+    await openConsolesShare(api);
+    closeStorage();
+    e.consoles = [c("10.0.0.1")];
+    e.rev = 1;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mine()).toEqual([]);
+    useConsolesStore.getState().add("10.0.0.2");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(window.localStorage.getItem("ps4upload.consoles.v1")).toBe(null);
+    expect(e.consoles.map((x) => x.addr)).toEqual(["10.0.0.1"]);
   });
 });

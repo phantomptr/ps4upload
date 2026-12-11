@@ -1161,7 +1161,7 @@ jobs:
             printf '%s, and %s: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows (on a Mac, "Apple could not verify" the .dmg: System Settings > Privacy & Security > Open Anyway). %s\n\n' \
               "$mac" "$win" "\`SHA256SUMS\` lists every file's checksum."
             if compgen -G "artifacts/ps4upload-play/*.pkg" >/dev/null; then
-              printf '%s\n\n' "PS4Upload Play, the console app (needs a PS4Upload with Play Together; not tested on a PS4 yet): \`PS4Upload-Play-$V-ps4.pkg\` for a PS4, \`PS4Upload-Play-$V-ps5.pkg\` for a PS5. Never install the PS4 package on a PS5."
+              printf '%s\n\n' "PS4Upload Play, the console app (needs a PS4Upload with Play Together; on a PS4 it installs and opens, joining a room is not tested yet): \`PS4Upload-Play-$V-ps4.pkg\` for a PS4, \`PS4Upload-Play-$V-ps5.pkg\` for a PS5. Never install the PS4 package on a PS5."
             fi
             cat "$RUNNER_TEMP/changes.md"
           } > "$notes"
@@ -1373,7 +1373,22 @@ jobs:
 
       # A signed record that each file was built by this workflow from this tag, so anyone can
       # check a download is ours and untouched: gh attestation verify <file> -R phantomptr/ps4upload
+      # Twice: the public log it writes to has answered 500 for a moment and failed the release.
       - name: Attest build provenance
+        id: attest
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: release/*
+
+      - name: Wait before attesting again
+        if: steps.attest.outcome == 'failure'
+        run: |
+          echo "::warning::could not record the build provenance; trying once more in a minute"
+          sleep 60
+
+      - name: Attest build provenance (again)
+        if: steps.attest.outcome == 'failure'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: release/*

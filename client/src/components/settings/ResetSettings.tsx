@@ -21,9 +21,27 @@ export function ResetSettings() {
   const { confirm, dialog } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** A phone: deleted, and the app is still to be closed. */
+  const [unfinished, setUnfinished] = useState(false);
   const what = tr(isDesktopApp() ? "reset_body" : "reset_body_browser");
 
+  // A phone's engine runs inside the app and still holds its data, so loading the page again would
+  // bring it back: the reset ends when the app is closed.
+  const finish = async (settled: Promise<unknown>) => {
+    const close = await confirm({
+      title: tr("reset_mobile_finish_title"),
+      body: tr("reset_mobile_finish_body"),
+      confirmLabel: tr("reset_mobile_finish_action"),
+    });
+    if (close) {
+      await settled;
+      await invoke("app_close_after_reset").catch(() => undefined);
+    }
+    setBusy(false);
+  };
+
   const reset = async () => {
+    if (unfinished) return finish(Promise.resolve());
     const ok = await confirm({
       title: tr("reset_confirm_title"),
       body: what,
@@ -40,18 +58,9 @@ export function ResetSettings() {
       setBusy(false);
       return;
     }
-    // A phone's engine runs inside the app: the reset ends when the app is closed.
     if (isPhoneApp()) {
-      const settled = new Promise((r) => setTimeout(r, STORAGE_SETTLES_MS));
-      const close = await confirm({
-        title: tr("reset_mobile_finish_title"),
-        body: tr("reset_mobile_finish_body"),
-        confirmLabel: tr("reset_mobile_finish_action"),
-      });
-      if (close) {
-        await settled;
-        await invoke("app_close_after_reset").catch(() => undefined);
-      }
+      setUnfinished(true);
+      return finish(new Promise((r) => setTimeout(r, STORAGE_SETTLES_MS)));
     }
     window.location.reload();
   };
@@ -59,10 +68,10 @@ export function ResetSettings() {
   return (
     <Card title={tr("settings_section_reset")}>
       <div className="flex flex-col items-start gap-3">
-        <p className="text-sm text-[var(--color-muted)]">{what}</p>
+        <p className="text-sm text-[var(--color-muted)]">{unfinished ? tr("reset_mobile_finish_body") : what}</p>
         <Button variant="danger" onClick={() => void reset()} disabled={busy} data-testid="reset-all">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
-          {tr("reset_action")}
+          {tr(unfinished ? "reset_mobile_finish_action" : "reset_action")}
         </Button>
         {error && (
           <p role="alert" className="text-sm text-[var(--color-bad)]">

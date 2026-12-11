@@ -23,10 +23,10 @@ import { installStages } from "../lib/installStages";
 import {
   canRemove,
   installSummary,
-  isBusy,
   isPackageLink,
   isPackagePath,
   packageKindKey,
+  showsBar,
   type InstallItem,
   type InstallProblem,
   type InstallRowState,
@@ -408,18 +408,10 @@ function InstallRow({
         </div>
       </div>
 
-      {(isBusy(item) || item.state === "done" || item.state === "failed") && (
+      {showsBar(item) && (
         <ProgressBar
           label={item.name}
-          value={
-            item.state === "done"
-              ? 100
-              : item.length > 0
-                ? pct
-                : item.state === "failed"
-                  ? 0
-                  : null
-          }
+          value={item.state === "done" ? 100 : item.length > 0 ? pct : null}
           tone={item.state === "done" ? "good" : item.state === "failed" ? "bad" : "accent"}
         />
       )}

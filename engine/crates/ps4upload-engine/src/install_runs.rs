@@ -363,7 +363,7 @@ impl RunHandle {
         let msg = v["error"]
             .as_str()
             .map_or_else(|| format!("the engine answered {status}"), str::to_string);
-        let code = v["code"].as_str().map(str::to_string);
+        let code = crate::queue::ps4_code(&v);
         self.fail(&reason, &msg, code);
         Response::from_parts(parts, axum::body::Body::from(bytes))
     }
@@ -714,6 +714,10 @@ pub fn installed_dir(kind: Option<&str>, patch: bool, title_id: &str) -> String 
 /// What [`installed_dir`] is below: the PS4's own storage, or an extended storage drive.
 const ROOTS: [&str; 3] = ["", "/mnt/ext0", "/mnt/ext1"];
 
+/// How long an ended install's folder is looked for, and how often.
+const VERIFY_MAX: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 120 });
+const VERIFY_EVERY: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 2000 });
+
 /// Follows a started install on the PS4 to its end (the install step), then looks for its folder
 /// (the verify step). Runs on its own task.
 pub fn follow(st: AppState, run: RunHandle) {
@@ -728,7 +732,7 @@ pub fn follow(st: AppState, run: RunHandle) {
         let started = tokio::time::Instant::now();
         let mut wait = Duration::from_millis(200);
         let mut failures = 0u32;
-        let mut watched_fetch = snap.source != "stream" && snap.source != "remote";
+        let mut watched_fetch = snap.url.as_deref().and_then(token_of).is_none();
         loop {
             if started.elapsed() > FOLLOW_MAX {
                 run.fail(
@@ -759,7 +763,12 @@ pub fn follow(st: AppState, run: RunHandle) {
                     );
                 }
             }
-            let s = match crate::api::install_state(&st, Some(addr.clone()), task).await {
+            let s = crate::api::install_state(&st, Some(addr.clone()), task).await;
+            if st.queue.install_was_stopped(&addr, task) {
+                run.fail("cancelled", "the install was cancelled", None);
+                return;
+            }
+            let s = match s {
                 Ok(s) => s,
                 Err(_) => {
                     failures += 1;
@@ -779,6 +788,17 @@ pub fn follow(st: AppState, run: RunHandle) {
             crate::messages::install_status_seen(&st, &addr, task, &s);
             let code = s.get("error").and_then(Value::as_str).unwrap_or("");
             if !ok_code(code) {
+                // Off the PS4's download list: a failed one left there makes it refuse the next
+                // try as already installed.
+                if !crate::nexhen::is_task(task) {
+                    let _ = crate::api::text_call_value(
+                        &st,
+                        Some(addr.clone()),
+                        ps4upload_ava1::gen::METHOD_INSTALL_CANCEL,
+                        json!({ "task": task }),
+                    )
+                    .await;
+                }
                 run.fail(
                     "install_failed",
                     &s["message"].as_str().map_or_else(
@@ -802,16 +822,25 @@ pub fn follow(st: AppState, run: RunHandle) {
         };
         let dir = installed_dir(snap.kind.as_deref(), snap.patch, &tid);
         let mut unsure = st.client.is_none();
-        for (c, root) in st.client.iter().flat_map(|c| ROOTS.map(|r| (c, r))) {
-            let at = format!("{root}{dir}");
-            match c.fs_stat(&addr, &at).await {
-                Ok(_) => {
-                    run.update(|r| r.verified = Some(at.clone()));
-                    run.finish(&format!("installed: {at} is there"));
-                    return;
+        let looked = tokio::time::Instant::now();
+        // The PS4 says the download ended a moment before it has put the game in place (over a
+        // second for a 37 MB app): looked for again until it is there.
+        loop {
+            for (c, root) in st.client.iter().flat_map(|c| ROOTS.map(|r| (c, r))) {
+                let at = format!("{root}{dir}");
+                match c.fs_stat(&addr, &at).await {
+                    Ok(_) => {
+                        run.update(|r| r.verified = Some(at.clone()));
+                        run.finish(&format!("installed: {at} is there"));
+                        return;
+                    }
+                    Err(e) => unsure |= !crate::is_missing(&e),
                 }
-                Err(e) => unsure |= !crate::is_missing(&e),
             }
+            if unsure || looked.elapsed() >= VERIFY_MAX {
+                break;
+            }
+            tokio::time::sleep(VERIFY_EVERY).await;
         }
         if unsure {
             run.finish("installed (the PS4 did not say where its folder is)");
@@ -858,6 +887,9 @@ pub fn started(st: &AppState, run: &RunHandle, answer: &Value) {
         }
         r.url = s("url").or(r.url.take());
     });
+    if let Some(t) = answer.get("task").and_then(Value::as_i64) {
+        st.queue.install_began(&run.snapshot().addr, t);
+    }
     save_running(st.data_dir.as_deref());
     crate::messages::install_started(&run.snapshot().addr, answer);
     follow(st.clone(), run.clone());

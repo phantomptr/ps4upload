@@ -6,6 +6,29 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+Tried on a PS4 Pro: PS4Upload Play installs, updates, opens, lists the public rooms and closes. Joining a
+room is not tested on a PS4 yet. Send the helper again after updating.
+
+- **Install PS4Upload Play** works. It failed with "The engine couldn't use that request", and so did
+  every package from an https link. Your computer now passes the package on, so keep PS4Upload open
+  until it is installed.
+- **Updating PS4Upload Play** takes the old version off first, as a PS4 needs. Its settings stay.
+- **Installs** that worked are no longer shown as failed. One that failed can be tried again: the PS4
+  said it was already installed.
+- **Cancelling an install** frees the queue at once.
+- **Rest, restart and power off** say so when the PS4 didn't do it.
+- **Profile pictures** up to 20 MB can be sent. Over about 1.5 MB failed.
+- **Public Play Rooms** always need your yes first, also when another program opens the room.
+- **Clips.** Saving the last seconds of a game works in the Mac and Linux apps, and late sound goes
+  where it belongs.
+- **Set up a PS4** no longer shows in a new browser when PS4Upload already knows your PS4.
+- **Reset all settings & data** can't be undone by device sync while it runs.
+- **Full screen** works in a friend's game, and with a phone as the controller.
+- **Go live's** download bar moves, and Set up Play no longer stays on "Waiting" on a slow network.
+- **PS4Upload Play's logo** is no longer cut off on the TV.
+- **Mac:** a capture device's picture shows in Play. **Linux:** a DualShock 4's touchpad and light bar
+  work with the .deb and .rpm. **iPhone:** taking a photo for a user picture no longer closes the app.
+
 ## 0.0.13
 
 Play was tried on a PS4 Pro: 720p and 1080p at 60 fps, the keyboard, the stats and the settings.

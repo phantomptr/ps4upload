@@ -13,7 +13,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { isDesktopApp } from "../lib/desktop";
-import { onStorageWrite, safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
+import { closeStorage, onStorageWrite, safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
 import { BACKUP_KEYS, RESTORED_KEY } from "../lib/settingsBackup";
 import { isSecretKey, isSharedKey, readShared, SHARED, tellChanged, writeShared, type SharedSetting } from "../lib/sharedPrefs";
 import { ACCESSIBILITY_STORAGE_KEY, parseAccessibility, useAccessibility, type Accessibility } from "./accessibility";
@@ -180,10 +180,13 @@ export async function hydrateFromUserConfig(): Promise<void> {
 export async function resetAllAppData(): Promise<void> {
   // The settings file is not written again from what the page still holds.
   resetting = true;
+  // Nor is the storage: what still runs (the sharing between devices) would fill it again.
+  closeStorage();
   try {
     if (isDesktopApp()) await invoke("app_data_reset");
   } catch (e) {
     resetting = false;
+    closeStorage(false);
     throw e;
   }
   try {

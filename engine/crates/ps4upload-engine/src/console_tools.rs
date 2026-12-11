@@ -167,7 +167,11 @@ pub async fn install_cancel(State(st): State<AppState>, Json(b): Json<CancelBody
     if let (Some(task), Some(addr)) = (b.task, crate::need_addr(b.addr.clone())) {
         if crate::nexhen::is_task(task) {
             ps4upload_core::clog!(Info, "install", "cancel nexHEN's install {task}");
-            return crate::nexhen::install_cancel(&addr, task).await;
+            let r = crate::nexhen::install_cancel(&addr, task).await;
+            if r.status().is_success() {
+                st.queue.install_stopped(&addr, task);
+            }
+            return r;
         }
     }
     let Some(task) = b.task.filter(|t| (0..=i64::from(i32::MAX)).contains(t)) else {
@@ -180,13 +184,18 @@ pub async fn install_cancel(State(st): State<AppState>, Json(b): Json<CancelBody
     ps4upload_core::clog!(Info, "install", "cancel task {task}");
     match crate::api::text_call_value(
         &st,
-        b.addr,
+        b.addr.clone(),
         gen::METHOD_INSTALL_CANCEL,
         json!({ "task": task }),
     )
     .await
     {
-        Ok(v) => Json(v).into_response(),
+        Ok(v) => {
+            if let Some(addr) = crate::need_addr(b.addr) {
+                st.queue.install_stopped(&addr, task);
+            }
+            Json(v).into_response()
+        }
         Err(r) => *r,
     }
 }

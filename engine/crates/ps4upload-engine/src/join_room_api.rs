@@ -6,7 +6,8 @@
 //! * `POST /api/join/room {addr, name?, player?, visibility?, size?, password? ("" removes),
 //!   approval?, chat?, voice?, start_muted?, viewers?, lang?, region?, nearby?, preview?, cover_art?, lock?,
 //!   game?, public_ok?}` → the room (`room` of `GET /api/join`); 409 `size_below_players` (with
-//!   `in`), `public_needs_anywhere`, `password_short`, `password_long`, `name` (with `why`; also
+//!   `in`), `public_needs_anywhere`, `public_not_accepted` (a public room needs the owner's yes,
+//!   `public_ok: true`, once: it is kept), `password_short`, `password_long`, `name` (with `why`; also
 //!   for `player`, with `field: "player"`), 400 `bad`. `viewers` (13.0.8): how many may watch,
 //!   0-4 (0: nobody; more is 400 `bad`); it limits who comes next, and removes nobody who is
 //!   watching. `watchers` is its name from 13.0 (held to the most allowed, never an error). `player` is the host's own name in rooms
@@ -380,6 +381,13 @@ fn apply_room_checked(b: &RoomBody) -> Result<(), Response> {
     }
     if let Some(ok) = b.public_ok {
         room.public_ok = ok;
+    }
+    // Anyone can see a public room: it takes the owner's yes, whoever asks for it.
+    if (b.visibility == Some(Visibility::Public) || b.public_ok == Some(false))
+        && room.visibility == Visibility::Public
+        && !room.public_ok
+    {
+        return Err(conflict("public_not_accepted", serde_json::json!({})));
     }
     // The password last (it is saved apart, and only once everything else is fine).
     if let Some(pw) = &b.password {
