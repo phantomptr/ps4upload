@@ -89,7 +89,10 @@
   --color-accent-soft: rgb(10 132 255 / 0.18);
   --color-accent-bright: #3b9bff;
   --color-accent-pink: #3b9bff;
-  --accent-fill: linear-gradient(#0a72e8, #0a72e8);
+  /* The accent filled under white words (4.6:1 here): --color-accent itself is for words and lines,
+   * and in the dark themes too pale to sit under white (2.6:1). */
+  --color-accent-solid: #0a72e8;
+  --accent-fill: linear-gradient(var(--color-accent-solid), var(--color-accent-solid));
   --accent-glow: 0 1px 2px rgb(0 0 0 / 0.3);
 
   --color-good: #32d074;
@@ -162,7 +165,7 @@
    * The fill behind white words stays #0071e3 (4.7:1). */
   --color-accent-bright: #005fc8;
   --color-accent-pink: #005fc8;
-  --accent-fill: linear-gradient(#0071e3, #0071e3);
+  --color-accent-solid: #0071e3;
   --accent-glow: 0 1px 2px rgb(0 0 0 / 0.12);
 
   /* Status words on their own tint (a badge on the window): good 4.6:1, bad 4.7:1, warn 4.8:1. */
@@ -212,7 +215,7 @@
   --color-accent-soft: rgb(234 88 12 / 0.12);
   --color-accent-bright: #ad3808;
   --color-accent-pink: #ad3808;
-  --accent-fill: linear-gradient(#c2410c, #c2410c);
+  --color-accent-solid: #c2410c;
   --color-accent-glow: rgb(234 88 12 / 0.22);
 
   --shadow-logo: 0 12px 40px -10px rgb(90 45 15 / 0.22);
@@ -719,7 +722,7 @@ body {
 }
 
 ::selection {
-  background: var(--color-accent);
+  background: var(--color-accent-solid);
   color: var(--color-accent-contrast);
 }
 

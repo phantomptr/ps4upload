@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Server } from "lucide-react";
 import { listSources, testSaveServer, type SaveServer, type Source } from "../api/engine";
 import { errorText } from "../lib/errorText";
+import { useOnChange } from "../lib/useOnChange";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 
@@ -32,10 +33,10 @@ export function SaveServerSection({
       .then(setSources)
       .catch(() => setSources([]));
   }, []);
-  useEffect(() => {
+  useOnChange(`${server?.source ?? ""}\n${server?.folder ?? ""}`, () => {
     setSource(server?.source ?? "");
     setFolder(server?.folder ?? "");
-  }, [server?.source, server?.folder]);
+  });
 
   const writable = (sources ?? []).filter((s) => s.protocol !== "nfs");
   const save = (e: FormEvent) => {

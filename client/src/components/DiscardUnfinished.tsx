@@ -6,14 +6,23 @@ import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
+import { useConfirm } from "./ConfirmDialog";
 
 export function DiscardUnfinished({ transfer: t }: { transfer: Transfer }) {
   const tr = useTr();
+  const { confirm, dialog } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   if ((t.state !== "cancelled" && t.state !== "failed") || t.bytesDone === 0 || !t.jobId) return null;
   const jobId = t.jobId;
   const go = async () => {
+    const yes = await confirm({
+      title: tr("copyto_discard"),
+      body: tr("copyto_discard_body"),
+      danger: true,
+      confirmLabel: tr("delete"),
+    });
+    if (!yes) return;
     setBusy(true);
     setSaid(null);
     logAction(`copy: remove the unfinished part of ${t.id}`);
@@ -45,6 +54,7 @@ export function DiscardUnfinished({ transfer: t }: { transfer: Transfer }) {
           {said.text}
         </p>
       )}
+      {dialog}
     </div>
   );
 }

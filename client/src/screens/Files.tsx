@@ -30,6 +30,7 @@ import {
   PackagePlus,
   Pencil,
   Rocket,
+  Star,
   RefreshCw,
   Ruler,
   Scissors,
@@ -59,6 +60,8 @@ import {
 import { namedDrive } from "../lib/driveNames";
 import { driveRows, type DriveRow } from "../lib/drives";
 import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
+import { readSavedFolders, SAVED_FOLDERS_MAX, toggleSavedFolder } from "../lib/savedFolders";
+import { SHARED_EVENT } from "../state/sharedPrefs";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
@@ -292,6 +295,15 @@ function Browser({ addr }: { addr: string }) {
   }, [path]);
 
   const [recent, setRecent] = useState<string[]>(() => loadRecent(addr));
+  // The folders saved to upload to again (lib/savedFolders).
+  const [savedFolders, setSavedFolders] = useState<string[]>(readSavedFolders);
+  useEffect(() => {
+    const read = () => setSavedFolders(readSavedFolders());
+    read();
+    window.addEventListener(SHARED_EVENT, read);
+    return () => window.removeEventListener(SHARED_EVENT, read);
+  }, []);
+  const folderSaved = savedFolders.includes(path);
   const setPath = (p: string) => {
     const n = normalize(p);
     safeSetItem(pathKey(addr), n);
@@ -1140,6 +1152,23 @@ function Browser({ addr }: { addr: string }) {
             {tr("free_space", { free: formatBytes(space.free), total: formatBytes(space.total) })}
           </span>
         )}
+        {path !== "/" && (folderSaved || savedFolders.length < SAVED_FOLDERS_MAX) && (
+          <button
+            type="button"
+            onClick={() => setSavedFolders(toggleSavedFolder(path))}
+            aria-pressed={folderSaved}
+            aria-label={tr(folderSaved ? "files_folder_unsave" : "files_folder_save")}
+            title={tr(folderSaved ? "files_folder_unsave" : "files_folder_save")}
+            className={clsx(
+              "grid h-8 w-8 place-items-center rounded-full hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)]",
+              folderSaved ? "text-[var(--color-accent-bright)]" : "text-[var(--color-muted)]",
+              !space && "ms-auto",
+            )}
+            data-testid="files-folder-save"
+          >
+            <Star size={15} fill={folderSaved ? "currentColor" : "none"} aria-hidden />
+          </button>
+        )}
         {recent.filter((r) => r !== path).length > 0 && (
           <OverflowMenu
             ariaLabel={tr("files_recent_tooltip")}
@@ -1149,13 +1178,33 @@ function Browser({ addr }: { addr: string }) {
             triggerVariant="ghost"
             triggerLabel={tr("files_recent")}
             triggerIcon={<History size={12} aria-hidden />}
-            triggerClassName={space ? "ms-1" : "ms-auto"}
+            triggerClassName={space || path !== "/" ? "ms-1" : "ms-auto"}
             items={recent
               .filter((r) => r !== path)
               .map((r) => ({ label: r, onSelect: () => setPath(r), icon: <Folder size={13} aria-hidden /> }))}
           />
         )}
       </div>
+
+      {savedFolders.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="files-saved-folders">
+          {savedFolders.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className="chip max-w-full min-h-9 gap-1.5 px-3 text-xs"
+              aria-pressed={f === path}
+              onClick={() => setPath(f)}
+              title={f}
+            >
+              <Star size={13} className="shrink-0" aria-hidden />
+              <span className="min-w-0 truncate" dir="ltr">
+                {f}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {desktop ? (
         (!phone || !inPlace) && <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
@@ -1555,7 +1604,7 @@ function Browser({ addr }: { addr: string }) {
           dir={path}
           entry={ask.entry}
           op={ask.kind}
-          places={[...new Set([...drives.map((d) => d.path), ...recent])]}
+          places={[...new Set([...drives.map((d) => d.path), ...savedFolders, ...recent])]}
           placeName={(p) => drives.find((d) => d.path === p)?.name}
           onClose={() => setAsk(null)}
           onStarted={(job) => {

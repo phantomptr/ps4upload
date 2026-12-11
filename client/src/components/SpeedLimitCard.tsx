@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Gauge, Loader2 } from "lucide-react";
 import { getTransferSettings, setTransferSettings } from "../api/engine";
 import { Button } from "./Button";
@@ -19,13 +19,17 @@ export function SpeedLimitCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** What the field was last filled with: anything else in it was typed, and stays. */
+  const filled = useRef("");
   useEffect(() => {
     let gone = false;
     getTransferSettings({ quiet: true })
       .then((s) => {
         if (gone) return;
         setSaved(s.bandwidthCapMbps);
-        setValue(s.bandwidthCapMbps === null ? "" : String(s.bandwidthCapMbps));
+        const [was, now] = [filled.current, s.bandwidthCapMbps === null ? "" : String(s.bandwidthCapMbps)];
+        filled.current = now;
+        setValue((v) => (v === was ? now : v));
       })
       .catch(() => {
         if (!gone) setSaved(null);
@@ -44,7 +48,8 @@ export function SpeedLimitCard() {
     try {
       const s = await setTransferSettings(parsed);
       setSaved(s.bandwidthCapMbps);
-      setValue(s.bandwidthCapMbps === null ? "" : String(s.bandwidthCapMbps));
+      filled.current = s.bandwidthCapMbps === null ? "" : String(s.bandwidthCapMbps);
+      setValue(filled.current);
       logAction(`transfers: speed limit ${s.bandwidthCapMbps ?? "none"}`);
     } catch (err) {
       setError(errorText(tr, err));

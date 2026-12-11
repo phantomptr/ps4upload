@@ -113,7 +113,8 @@ function Gallery({ addr }: { addr: string }) {
     try {
       const r = await listCaptures(addr);
       setList({ state: "ok", items: r.items, truncated: r.truncated });
-      setSelected(new Set());
+      // Read again each time the screen is shown: what is still there stays ticked.
+      setSelected((s) => new Set(r.items.map((i) => i.path).filter((p) => s.has(p))));
     } catch (e) {
       setList({ state: "error", error: e, connection: needsConnection(e) });
     }

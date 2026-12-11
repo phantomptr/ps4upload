@@ -6,6 +6,24 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Share.** A save a friend sent goes into the user you picked, also after a look at another screen.
+  Before, the choice went back to the first user, whose save was then replaced. The same when you
+  pick whose saves to send.
+- **Install.** A package whose checks found a problem waits for your answer. It could be added by
+  itself after a look at another screen.
+- **Clean Up** leaves the package of an interrupted install alone, so you can resume it.
+- **Games check** can remove the update a deleted game left behind, and says so when the PS4 did not
+  really remove it. Send the helper again to get this. Not tested on a PS4 yet.
+- **Remote Play.** A button no longer stays pressed on the PS4 when the browser that plays drops off
+  the network, or is closed while another one shows the same stream. Not tested on a PS4 yet.
+- **Files.** Save the folders you upload to with the star in the path bar, and open them with one
+  press.
+- **What you typed stays** when you come back to a screen: the backup folder and server in Saves,
+  Tailscale's fields and the upload speed limit. Captures keeps what you ticked.
+- **Copy to another PS4** asks before it deletes what was already copied.
+- **Reload** and restoring settings also warn you while Remote Play is on.
+- **Dark themes.** White text on the update buttons and on selected text is easier to read.
+
 ## 0.0.11
 
 - **PS4Upload Play is back in the downloads.** 0.0.10 came out without its PS4 and PS5 packages.
