@@ -188,8 +188,8 @@ static int kept_name(const char *snap, const char *src, char *name, size_t ncap,
 static int keep_one(const char *snap, const char *src, const backup_hooks_t *h, backup_result_t *r) {
     char name[512], dst[BK_PATH], mpath[BK_PATH];
     uint64_t n;
-    FILE *f;
-    int rc, ok;
+    FILE *f = NULL;
+    int rc, ok, fd;
     if (kept_name(snap, src, name, sizeof name, dst, sizeof dst) != 0) {
         r->failed++;
         return BACKUP_OK;
@@ -201,7 +201,10 @@ static int keep_one(const char *snap, const char *src, const backup_hooks_t *h, 
         return BACKUP_OK;
     }
     snprintf(mpath, sizeof mpath, "%s/.manifest", snap);
-    ok = (f = fopen(mpath, "a")) != NULL;
+    /* Made readable to all, writable by the helper alone (never world-writable). */
+    fd = open(mpath, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    ok = fd >= 0 && (f = fdopen(fd, "a")) != NULL;
+    if (fd >= 0 && !f) close(fd);
     if (f) {
         if (fprintf(f, "%s\t%s\n", name, src) < 0) ok = 0;
         if (fclose(f) != 0) ok = 0;
@@ -363,7 +366,7 @@ int backup_restore(const char *tag, int64_t timestamp, const backup_hooks_t *h, 
             out->skipped++;
             continue;
         }
-        strcpy(parent, orig);
+        snprintf(parent, sizeof parent, "%s", orig); /* fits: measured above */
         if ((slash = strrchr(parent, '/')) && slash != parent) {
             *slash = 0;
             (void)make_dirs(parent);

@@ -1064,7 +1064,7 @@ static int c_touch(sh_t *s) {
             bad = 1;
             continue;
         }
-        if ((fd = open(path, O_CREAT | O_WRONLY | O_NONBLOCK, 0666)) < 0 || utimes(path, NULL) != 0) {
+        if ((fd = open(path, O_CREAT | O_WRONLY | O_NONBLOCK, 0644)) < 0 || utimes(path, NULL) != 0) {
             say(&s->b, "touch: %s: %s\n", s->argv[i], strerror(errno));
             bad = 1;
         }

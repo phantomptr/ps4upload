@@ -36,9 +36,18 @@ static const char *const WRITE_ROOTS[] = {
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 #ifdef PATH_POLICY_HOST_TEST
-/* One more write root for the host test: a temporary folder where it makes links. */
+/* One more write root for the host test: a temporary folder where it makes links. Kept as a copy:
+ * the caller's string may be gone by the next check (NULL or "" clears it). */
+static char g_test_root_buf[PATH_MAX];
 static const char *g_test_root;
-void path_policy_test_root(const char *root) { g_test_root = root; }
+void path_policy_test_root(const char *root) {
+    if (!root || !root[0] || strlen(root) >= sizeof g_test_root_buf) {
+        g_test_root = NULL;
+        return;
+    }
+    memcpy(g_test_root_buf, root, strlen(root) + 1);
+    g_test_root = g_test_root_buf;
+}
 #endif
 
 /* 1 when p is inside a writable root (never the root itself), on its spelling alone. */
