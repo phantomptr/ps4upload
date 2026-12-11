@@ -20186,7 +20186,7 @@
     },
     "/api/ps4/install/stream": {
       "post": {
-        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or an http(s) link: the PS4 downloads it from there itself. Progress: `GET /api/ps4/install/status`.",
+        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Progress: `GET /api/ps4/install/status`.",
         "requestBody": {
           "content": {
             "application/json": {
