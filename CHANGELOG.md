@@ -6,6 +6,33 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+Tried on a PS4 Pro: Shell, snapshots, Mesh Drive, packages already on the PS4, the network list, the
+clock and the PS4Upload Minion app. The rest is not tested on a PS4 yet. Send the helper again after
+updating.
+
+- **Games** is one grid: games installed on the PS4, packages in your folders and on saved servers,
+  with search, sorting and filters. A game's page shows every PS4 that has it and its copies.
+- **Workshop** makes several packages in a row, and can look inside a package.
+- **Upload & Install** lists packages already on the PS4 or a USB drive, asks before a batch, and its
+  list can be started, stopped, retried and reordered.
+- **Snapshots** in Files: keep a copy of a folder on the PS4 and put it back later.
+- **Clean Up** can plan how to make room, and remove a game's updates.
+- **Save Data** backs up and restores every save to a USB drive at once.
+- **Mesh Drive** in Shared Folders: one folder kept the same on your computer and your PS4. Deleted
+  files go to a trash folder for 30 days, and a change on both sides keeps both copies.
+- **Shell** under Diagnostics: simple commands on the PS4 from this computer only. It can't touch
+  PS4Upload's keys or anything outside /data and your drives.
+- **Each PS4 has its own settings** for rest mode and waking up, and can be brought up by itself
+  (off unless you turn it on).
+- **Payloads** has named lists that send several payloads in order.
+- **Console** shows the PS4's network, its clock (with Set to this computer's time), the load, and
+  can eject a disc or beep.
+- **Home, More, TV mode, Help, Backup & Restore and Accounts** look and work like the rest now.
+- **PS4Upload Minion**: a small app that opens Minion from the PS4's home screen, and the steps to
+  open Minion in the PS4's browser. Tried on a PS4 Pro.
+
+## 0.0.15
+
 - **Pages and names.** The sidebar is shorter. Install is now Upload & Install, Saves is Save Data,
   Network sources is Shared Folders, Hardware is Console, Users is Accounts and Console backup is
   Backup & Restore. Search and Disk usage are inside Files, and Processes is inside Payloads. Your
@@ -16,10 +43,6 @@ What's new in PS4Upload, written for humans.
   history, and jobs stuck as running in Activity. Clearing a log only empties the view: bug reports
   still have it.
 - **New icons.** PS4Upload Play's icon has a play button, and Minion's page has its own icon.
-- **Open Minion more easily.** Settings › This PS4 › Minion shows the steps: Library › Internet
-  Browser, the address in big letters with a Copy button, and how to add a bookmark. Or install the
-  new **PS4Upload Minion** app from there: it opens Minion from the PS4's home screen. Not tested
-  on a PS4 yet.
 
 ## 0.0.14
 

@@ -61,18 +61,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
-name = "argon2"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "134c52ddac6d63c576bef8168db10c83c49c26444ecbc68060fef078925a901c"
-dependencies = [
- "base64ct",
- "blake2",
- "cpufeatures 0.3.0",
- "password-hash",
-]
-
-[[package]]
 name = "arrayvec"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2152,15 +2140,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "password-hash"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aab41826031698d6ffcd9cff78ef56ef998e39dc7e5067cdfebe373842d4723b"
-dependencies = [
- "phc",
-]
-
-[[package]]
 name = "pbkdf2"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2184,16 +2163,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "phc"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44dc769b75f93afdddd8c7fa12d685292ddeff1e66f7f0f3a234cf1818afe892"
-dependencies = [
- "base64ct",
- "ctutils",
-]
 
 [[package]]
 name = "pin-project"
@@ -2369,7 +2338,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-apidoc"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2379,7 +2348,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "ava1",
  "bzip2",
@@ -2398,7 +2367,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -2408,7 +2377,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ctest"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "ava1",
  "blake3",
@@ -2421,17 +2390,15 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "aes",
  "aes-gcm",
  "anyhow",
- "argon2",
  "async-trait",
  "ava1",
  "axum",
  "base64 0.23.1",
- "blake3",
  "crab_nat",
  "crc32fast",
  "ctr",
@@ -2487,7 +2454,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "aes",
  "flate2",
@@ -2502,7 +2469,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-hub"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2517,7 +2484,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2537,14 +2504,14 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-tailnet"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "ps4upload-tests"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "ava1",
  "ps4upload-ava1",
@@ -2556,7 +2523,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-unrar"
-version = "0.0.14"
+version = "0.0.15"
 dependencies = [
  "serde",
  "serde_json",
