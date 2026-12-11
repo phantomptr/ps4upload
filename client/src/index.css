@@ -1761,7 +1761,7 @@ body:has([aria-modal="true"]:not([style*="display: none"] *)) [data-bottom-nav] 
 }
 
 /* An on/off switch: a checkbox drawn as a 52 x 28 px track with a thumb (components/Toggle.tsx). */
-.switch {
+input[type="checkbox"].switch {
   appearance: none;
   position: relative;
   flex: none;
@@ -1774,7 +1774,7 @@ body:has([aria-modal="true"]:not([style*="display: none"] *)) [data-bottom-nav] 
   cursor: pointer;
   transition: background-color 150ms;
 }
-.switch::before {
+input[type="checkbox"].switch::before {
   content: "";
   position: absolute;
   inset-block-start: 50%;
@@ -1787,18 +1787,18 @@ body:has([aria-modal="true"]:not([style*="display: none"] *)) [data-bottom-nav] 
   translate: 0 -50%;
   transition: inset-inline-start 150ms;
 }
-.switch:checked {
+input[type="checkbox"].switch:checked {
   border-color: transparent;
   background: var(--accent-fill);
   box-shadow: var(--accent-glow);
 }
-.switch:checked::before {
+input[type="checkbox"].switch:checked::before {
   inset-inline-start: calc(100% - 1.5rem);
 }
-.switch:focus-visible {
+input[type="checkbox"].switch:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
-.switch:disabled {
+input[type="checkbox"].switch:disabled {
   cursor: not-allowed;
 }
