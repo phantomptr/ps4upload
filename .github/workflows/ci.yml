@@ -321,6 +321,8 @@ jobs:
 
   # A change to CHANGELOG.md alone: the About screen bundles it, so the test that reads it and the
   # web build run (the whole client lane does both when client code changed too).
+  # PS4Upload Minion (apps/minion), the small PS4 app that opens Minion, is built here too, with
+  # Play's image and toolchain.
   # PS4Upload Play (apps/play): the console app. Host tests under ASan/UBSan, then the PS4 build
   # (the main one: Docker for the compile, the pinned OpenOrbis toolchain, our PS4 package writer)
   # and the PS5 build (Docker; its package by the pinned PS5 package writer, tools/ps5-pkg.sh).
@@ -351,6 +353,9 @@ jobs:
           # The sealed-knock check must run here, not skip for a missing library.
           PLAY_SEAL_REQUIRED: "1"
         run: make -C apps/play unit
+      - name: PS4Upload Minion's host tests (make -C apps/minion unit)
+        timeout-minutes: 5
+        run: make -C apps/minion unit
       - name: Restore the app's toolchain
         id: play-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -367,6 +372,9 @@ jobs:
       - name: PS4 build and package (make -C apps/play ps4)
         timeout-minutes: 30
         run: scripts/play-app-ci.sh ps4 "$RUNNER_TEMP/play-out"
+      - name: PS4Upload Minion's PS4 package (make -C apps/minion ps4)
+        timeout-minutes: 15
+        run: scripts/play-app-ci.sh minion "$RUNNER_TEMP/play-out"
       - name: PS5 build, zip and package (make -C apps/play release pkg)
         timeout-minutes: 30
         run: scripts/play-app-ci.sh ps5 "$RUNNER_TEMP/play-out"

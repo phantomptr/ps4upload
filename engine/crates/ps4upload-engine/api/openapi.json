@@ -15775,6 +15775,353 @@
         }
       }
     },
+    "/api/minion/app/install": {
+      "post": {
+        "description": "`POST /api/<app>/app/install {addr, replace?}`: installs or updates the app from its package.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.play_app_install.InstallBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "by": {},
+                        "by_name": {},
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "label": {},
+                        "reason": {},
+                        "until": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Install or update PS4Upload Minion (the app that opens Minion) on a PS4 from its package",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/minion/app/installed": {
+      "get": {
+        "description": "`GET /api/<app>/app/installed?addr=`: what is installed, what this engine would install.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "bundled": {
+                      "properties": {
+                        "app_ver": {},
+                        "local": {},
+                        "src": {},
+                        "version": {}
+                      },
+                      "type": "object"
+                    },
+                    "installed": {
+                      "properties": {
+                        "location": {},
+                        "name": {},
+                        "version": {}
+                      },
+                      "type": "object"
+                    },
+                    "title_id": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "PS4Upload Minion on a PS4: installed version and what this engine would install",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/minion/app/open": {
+      "post": {
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
+        "parameters": [
+          {
+            "description": "`1` (or `true`): stop even though friends are playing.",
+            "in": "query",
+            "name": "confirm_friends",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Start PS4Upload Minion on a PS4: it opens Minion in the Internet Browser",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/minion/app/remove": {
+      "post": {
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
+        "parameters": [
+          {
+            "description": "`1` (or `true`): stop even though friends are playing.",
+            "in": "query",
+            "name": "confirm_friends",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.play_app_install.RemoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "data_deleted": {},
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "title_id": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "job": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove PS4Upload Minion from a PS4",
+        "tags": [
+          "minion"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/net/doctor": {
       "get": {
         "description": "`GET /api/net/doctor?addr=` → `{host:{iface, kind: wired|wifi|vpn|virtual|unknown, link_mbps,\nmtu, skip, detail}, in_container, reply_ms, reply_samples}`: this computer's link toward the\nPS4 and how long a connection to the PS4's helper takes to open. Nothing is sent to the PS4.",
@@ -17014,7 +17361,7 @@
     },
     "/api/play/app/install": {
       "post": {
-        "description": "`POST /api/play/app/install {addr, replace?}`: installs or updates the app from its package.",
+        "description": "`POST /api/<app>/app/install {addr, replace?}`: installs or updates the app from its package.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -17108,7 +17455,7 @@
     },
     "/api/play/app/installed": {
       "get": {
-        "description": "`GET /api/play/app/installed?addr=`: what is installed, what this engine would install.",
+        "description": "`GET /api/<app>/app/installed?addr=`: what is installed, what this engine would install.",
         "parameters": [
           {
             "in": "query",
@@ -17311,7 +17658,7 @@
     },
     "/api/play/app/open": {
       "post": {
-        "description": "`POST /api/play/app/open {addr}`: starts the app on the PS4.",
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -17721,7 +18068,7 @@
     },
     "/api/play/app/remove": {
       "post": {
-        "description": "`POST /api/play/app/remove {addr, delete_data?}`: the PS4's uninstall of the app.",
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -33182,7 +33529,7 @@
     },
     "/api/settings/minion": {
       "get": {
-        "description": "`GET /api/settings/minion` → `{enabled, console, allow, lang, library, url}`: `url` is what to\ntype on the PS4 (null while off or when it cannot be told).",
+        "description": "`GET /api/settings/minion` → `{enabled, console, allow, lang, library, url, app_file}`: `url`\nis what to type on the PS4 (null while off or when it cannot be told); `app_file` is the\naddress file the PS4Upload Minion app reads on the PS4, `{state, path, error?}` (`state`\n`pending`, `written`, `removed` or `failed`; null before anything was tried). A write that\nfailed or never happened is tried again now, in the background (at most every 30 s).",
         "responses": {
           "200": {
             "content": {

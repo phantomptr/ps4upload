@@ -207,6 +207,12 @@ jobs:
         timeout-minutes: 35
         run: scripts/play-app-ci.sh ps4 payload/play
 
+      # PS4Upload Minion, the small PS4 app that opens Minion in the Internet Browser: the same
+      # image, toolchain and package writer (PS4Upload-Minion-<v>-ps4.pkg).
+      - name: PS4Upload Minion for the PS4
+        timeout-minutes: 15
+        run: scripts/play-app-ci.sh minion payload/play
+
       - name: PS4Upload Play for the PS5
         timeout-minutes: 35
         run: |
@@ -227,8 +233,8 @@ jobs:
         if: failure()
         run: |
           echo "failed=true" >> "$GITHUB_OUTPUT"
-          echo "::warning::PS4Upload Play build failed: the release will ship without the two PS4Upload Play packages. Check the build-play job's log."
-          echo "- **build-play failed**: the release has no PS4Upload Play packages (.pkg) until a later attempt builds them" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::PS4Upload Play build failed: the release will ship without the PS4Upload Play and PS4Upload Minion packages it did not build. Check the build-play job's log."
+          echo "- **build-play failed**: the release has no PS4Upload Play or PS4Upload Minion packages (.pkg) that this job did not build, until a later attempt builds them" >> "$GITHUB_STEP_SUMMARY"
 
   # No `needs: build-payload`: setup runs beside the helper build, and the "Wait for the helper
   # ELF" step below ends at once if build-payload failed. 100 minutes: a build may take 75, plus
@@ -1160,8 +1166,11 @@ jobs:
             fi
             printf '%s, and %s: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows (on a Mac, "Apple could not verify" the .dmg: System Settings > Privacy & Security > Open Anyway). %s\n\n' \
               "$mac" "$win" "\`SHA256SUMS\` lists every file's checksum."
-            if compgen -G "artifacts/ps4upload-play/*.pkg" >/dev/null; then
+            if compgen -G "artifacts/ps4upload-play/PS4Upload-Play-*.pkg" >/dev/null; then
               printf '%s\n\n' "PS4Upload Play, the console app (needs a PS4Upload with Play Together; on a PS4 it installs and opens, joining a room is not tested yet): \`PS4Upload-Play-$V-ps4.pkg\` for a PS4, \`PS4Upload-Play-$V-ps5.pkg\` for a PS5. Never install the PS4 package on a PS5."
+            fi
+            if [ -f "artifacts/ps4upload-play/PS4Upload-Minion-$V-ps4.pkg" ]; then
+              printf '%s\n\n' "PS4Upload Minion, a small PS4 app that opens Minion in the PS4's Internet Browser (install it from Settings › This PS4 › Minion; not tested on a PS4 yet): \`PS4Upload-Minion-$V-ps4.pkg\`. Never install it on a PS5."
             fi
             cat "$RUNNER_TEMP/changes.md"
           } > "$notes"
@@ -1217,6 +1226,10 @@ jobs:
               cp -v "$a/ps4upload-play/PS4Upload-Play-$V-$console.pkg" "release/"
             fi
           done
+          # PS4Upload Minion, the PS4 app that opens Minion, from the same job (not a gate).
+          if [ -f "$a/ps4upload-play/PS4Upload-Minion-$V-ps4.pkg" ]; then
+            cp -v "$a/ps4upload-play/PS4Upload-Minion-$V-ps4.pkg" "release/"
+          fi
           if [ -f "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" ]; then
             cp -v "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" "release/PS4Upload-$V-ios-unsigned.ipa"
           fi

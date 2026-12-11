@@ -730,10 +730,40 @@ pub fn router(state: AppState) -> Router {
         .route("/api/play/app/paired", get(play_app::paired))
         .route("/api/play/app/moved", post(play_app::moved))
         .route("/api/play/app/pair_confirm", post(play_app::pair_confirm))
-        .route("/api/play/app/installed", get(play_app_install::installed))
-        .route("/api/play/app/install", post(play_app_install::install))
-        .route("/api/play/app/remove", post(play_app_install::remove))
-        .route("/api/play/app/open", post(play_app_install::open))
+        .route(
+            "/api/play/app/installed",
+            get(play_app_install::installed::<{ play_app_install::PLAY_APP }>),
+        )
+        .route(
+            "/api/play/app/install",
+            post(play_app_install::install::<{ play_app_install::PLAY_APP }>),
+        )
+        .route(
+            "/api/play/app/remove",
+            post(play_app_install::remove::<{ play_app_install::PLAY_APP }>),
+        )
+        .route(
+            "/api/play/app/open",
+            post(play_app_install::open::<{ play_app_install::PLAY_APP }>),
+        )
+        // PS4Upload Minion, the PS4 app that opens Minion in the Internet Browser: installed the
+        // same way as Play, by the same handlers (play_app_install.rs).
+        .route(
+            "/api/minion/app/installed",
+            get(play_app_install::installed::<{ play_app_install::MINION_APP }>),
+        )
+        .route(
+            "/api/minion/app/install",
+            post(play_app_install::install::<{ play_app_install::MINION_APP }>),
+        )
+        .route(
+            "/api/minion/app/remove",
+            post(play_app_install::remove::<{ play_app_install::MINION_APP }>),
+        )
+        .route(
+            "/api/minion/app/open",
+            post(play_app_install::open::<{ play_app_install::MINION_APP }>),
+        )
         .route("/api/join/bridge", get(join::bridge))
         .route("/api/support", get(support_api::support))
         .route("/api/ps4/rp/session", get(rp::session))
@@ -1365,6 +1395,8 @@ pub async fn serve_with(
     // Minion on from an earlier run: its pages' own listener, when the engine has none on the
     // network (minion module).
     minion.apply().await;
+    // …and its app's address on the PS4, which may have changed since (minion/app_file.rs).
+    minion.sync_app_file(None);
     let served = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -1388,6 +1420,8 @@ pub async fn stopping() {
 /// (`into_make_service_with_connect_info`), which the guard reads.
 pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
     let minion = state.minion.clone();
+    // The PS4Upload Minion app's address file is written through the helper (minion/app_file.rs).
+    minion.attach_client(state.client.clone());
     let api = router(state);
     // Minion's pages (the PS4's browser) call the API in-process and have their own gate, which
     // lets Minion's PS4 into them and nothing else: they are merged after the guard's layer.

@@ -1,29 +1,34 @@
-//! PS4Upload Play on a PS4, from PS4Upload: install, update, remove and open the console app
-//! (title `FAKE99264`) through PS4Upload's own package install.
+//! PS4Upload's own PS4 apps, from PS4Upload: install, update, remove and open them through
+//! PS4Upload's own package install. Two apps, the same way ([`ConsoleApp`]):
+//! * PS4Upload Play (title `FAKE99264`), routes under `/api/play/app/`;
+//! * PS4Upload Minion (title `FAKE99266`), routes under `/api/minion/app/`: a tiny app that opens
+//!   the PS4's Internet Browser on Minion's address (apps/minion, minion/app_file.rs).
 //!
-//! The app ships as a PS4 package with each release (`PS4Upload-Play-<version>-ps4.pkg`, the same
-//! version as this engine). Installing it is a Stream & install of that package
-//! (`POST /api/ps4/install/stream`, pkg_host.rs): from the release's link, which the PS4 downloads
-//! itself, or from a local package when `PS4UPLOAD_PLAY_PKG` names one (a local build of the app:
-//! `make -C apps/play ps4`), which this computer serves to the PS4. An update is the newer
-//! package installed over the old one, as the PS4 does for any app. Remove is the PS4's uninstall
-//! (`POST /api/ps4/uninstall`); its saved settings in `/data/ps4upload-play` stay unless
-//! `delete_data`. Open is the PS4's app launch (`POST /api/ps4/apps/launch`, experimental and off
-//! until the owner turns it on, as for every game).
+//! Each ships as a PS4 package with each release (`PS4Upload-Play-<version>-ps4.pkg`,
+//! `PS4Upload-Minion-<version>-ps4.pkg`, the same version as this engine). Installing it is a
+//! Stream & install of that package (`POST /api/ps4/install/stream`, pkg_host.rs): from the
+//! release's link, which the PS4 downloads itself, or from a local package when the app's variable
+//! names one (`PS4UPLOAD_PLAY_PKG`, `PS4UPLOAD_MINION_PKG`: a local build, `make -C apps/play ps4`
+//! or `make -C apps/minion ps4`), which this computer serves to the PS4. The PS4 takes no whole
+//! app over an installed one, so an update uninstalls the old one first. Remove is the PS4's
+//! uninstall (`POST /api/ps4/uninstall`); the app's files in its data folder
+//! (`/data/ps4upload-play`, `/data/ps4upload-minion`) stay unless `delete_data`. Open is the PS4's
+//! app launch (`POST /api/ps4/apps/launch`, experimental and off until the owner turns it on, as
+//! for every game).
 //!
 //! The installed version is the games list's (`GET /api/ps4/games`, app.db: `APP_VER`); the
 //! package's is VERSION in its PS4 form, `NN.NN`: the major, then minor x 30 + patch (`0.0.3` is
 //! `00.03`, as `apps/play/tools/ps4-build.sh` writes it). Both are compared as text.
 //!
-//! Routes (host only, as the rest of the host API):
-//! * `GET /api/play/app/installed?addr=` -> `{title_id, bundled, installed, action}`. `bundled`:
+//! Routes (host only, as the rest of the host API), `<app>` is `play` or `minion`:
+//! * `GET /api/<app>/app/installed?addr=` -> `{title_id, bundled, installed, action}`. `bundled`:
 //!   `{version, app_ver, src, local}` (null with `bundled_missing: "no_ps4_form"` for a version
 //!   with no PS4 form); `installed`: `{version, name, location}` or null; `action`: `install`,
 //!   `update`, `none`, `newer_installed` or `unavailable`.
-//! * `POST /api/play/app/install {addr, replace?}`: the install route's answer (`task`, ...).
+//! * `POST /api/<app>/app/install {addr, replace?}`: the install route's answer (`task`, ...).
 //!   409 `not_newer` when the same or a newer version is installed (without `replace`).
-//! * `POST /api/play/app/remove {addr, delete_data?, confirm_friends?}`.
-//! * `POST /api/play/app/open {addr, confirm_friends?}`.
+//! * `POST /api/<app>/app/remove {addr, delete_data?, confirm_friends?}`.
+//! * `POST /api/<app>/app/open {addr, confirm_friends?}`.
 //!
 //! Opening an app ends the game friends are playing in Play Together, so `open` asks first while
 //! friends are in (409 `friends_playing`, together_guard.rs); `remove` too, when the app is the
@@ -38,12 +43,55 @@ use serde_json::{json, Value};
 
 use crate::{api_err, missing_addr, need_addr, AppState};
 
-/// The PS4 build's title id (`apps/play/tools/ps4-build.sh`).
-pub(crate) const TITLE_ID: &str = "FAKE99264";
-/// A local package to install instead of the release's (a path on this computer, or a link).
-pub(crate) const PKG_ENV: &str = "PS4UPLOAD_PLAY_PKG";
-/// Where the console app keeps its settings on the PS4.
-const DATA_DIR: &str = "/data/ps4upload-play";
+/// One of PS4Upload's PS4 apps.
+pub(crate) struct ConsoleApp {
+    /// What people read ("PS4Upload Play").
+    pub name: &'static str,
+    /// The PS4 build's title id (its build script's `title_id=`).
+    pub title_id: &'static str,
+    /// A local package to install instead of the release's (a path on this computer, or a link).
+    pub pkg_env: &'static str,
+    /// Where the app keeps its files on the PS4.
+    pub data_dir: &'static str,
+    /// The release file's middle part: `PS4Upload-<asset>-<version>-ps4.pkg`.
+    pub asset: &'static str,
+    /// Its `installed` route, which the install queue asks before an update.
+    pub installed_route: &'static str,
+}
+
+/// PS4Upload Play (apps/play/tools/ps4-build.sh).
+pub(crate) const PLAY: ConsoleApp = ConsoleApp {
+    name: "PS4Upload Play",
+    title_id: "FAKE99264",
+    pkg_env: "PS4UPLOAD_PLAY_PKG",
+    data_dir: "/data/ps4upload-play",
+    asset: "Play",
+    installed_route: "/api/play/app/installed",
+};
+
+/// PS4Upload Minion, the app that opens Minion in the PS4's browser (apps/minion/tools/build.sh).
+pub(crate) const MINION: ConsoleApp = ConsoleApp {
+    name: "PS4Upload Minion",
+    title_id: "FAKE99266",
+    pkg_env: "PS4UPLOAD_MINION_PKG",
+    data_dir: crate::minion::app_file::DIR,
+    asset: "Minion",
+    installed_route: "/api/minion/app/installed",
+};
+
+/// Every app, for the install queue.
+pub(crate) const APPS: [&ConsoleApp; 2] = [&PLAY, &MINION];
+
+/// The routes' `APP`: which app a handler serves (lib.rs mounts each handler once per app).
+pub(crate) const PLAY_APP: u8 = 0;
+pub(crate) const MINION_APP: u8 = 1;
+
+const fn app_for<const APP: u8>() -> &'static ConsoleApp {
+    match APP {
+        MINION_APP => &MINION,
+        _ => &PLAY,
+    }
+}
 
 /// `version` (`X.Y.Z`) in the PS4's `NN.NN` form, or None when it has none (a part too large).
 pub(crate) fn app_ver(version: &str) -> Option<String> {
@@ -58,30 +106,32 @@ pub(crate) fn app_ver(version: &str) -> Option<String> {
     (major <= 99 && patch <= 29 && m <= 99).then(|| format!("{major:02}.{m:02}"))
 }
 
-/// The release's package of `version`.
-pub(crate) fn release_url(version: &str) -> String {
+/// The release's package of `app` in `version`.
+pub(crate) fn release_url(app: &ConsoleApp, version: &str) -> String {
     format!(
-        "https://github.com/phantomptr/ps4upload/releases/download/v{version}/PS4Upload-Play-{version}-ps4.pkg"
+        "https://github.com/phantomptr/ps4upload/releases/download/v{version}/PS4Upload-{}-{version}-ps4.pkg",
+        app.asset
     )
 }
 
 /// The package this engine installs: `(version, app_ver, src, local)`.
-fn bundled(env: Option<String>) -> Option<(String, String, String, bool)> {
+fn bundled(app: &ConsoleApp, env: Option<String>) -> Option<(String, String, String, bool)> {
     let v = crate::VERSION;
     let ver = app_ver(v)?;
     match env.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
         Some(src) => Some((v.to_string(), ver, src, true)),
-        None => Some((v.to_string(), ver, release_url(v), false)),
+        None => Some((v.to_string(), ver, release_url(app, v), false)),
     }
 }
 
-fn bundled_now() -> Option<(String, String, String, bool)> {
-    bundled(std::env::var(PKG_ENV).ok())
+fn bundled_now(app: &ConsoleApp) -> Option<(String, String, String, bool)> {
+    bundled(app, std::env::var(app.pkg_env).ok())
 }
 
-/// Whether `src` is the package this engine installs as PS4Upload Play.
-pub(crate) fn is_bundled(src: &str) -> bool {
-    bundled_now().is_some_and(|(_, _, s, _)| s == src.trim())
+/// The app whose package `src` is, as this engine installs it.
+pub(crate) fn bundled_app(src: &str) -> Option<&'static ConsoleApp> {
+    APPS.into_iter()
+        .find(|a| bundled_now(a).is_some_and(|(_, _, s, _)| s == src.trim()))
 }
 
 /// What the app's card offers: the installed `NN.NN` against the package's.
@@ -98,13 +148,14 @@ pub(crate) fn action(installed: Option<&str>, bundled: Option<&str>) -> &'static
 /// The installed app, from the PS4's games list.
 async fn installed_app(
     st: &AppState,
+    app: &ConsoleApp,
     addr: &str,
 ) -> Result<Option<crate::games::Game>, Box<Response>> {
     let Some(c) = st.client.clone() else {
         return Err(Box::new(crate::no_client()));
     };
     let games = crate::games::installed(st, &c, addr).await?;
-    Ok(games.into_iter().find(|g| g.title_id == TITLE_ID))
+    Ok(games.into_iter().find(|g| g.title_id == app.title_id))
 }
 
 #[derive(Deserialize)]
@@ -113,18 +164,22 @@ pub struct AddrQuery {
     addr: Option<String>,
 }
 
-/// `GET /api/play/app/installed?addr=`: what is installed, what this engine would install.
-pub async fn installed(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+/// `GET /api/<app>/app/installed?addr=`: what is installed, what this engine would install.
+pub async fn installed<const APP: u8>(
+    State(st): State<AppState>,
+    Query(q): Query<AddrQuery>,
+) -> Response {
+    let which = app_for::<APP>();
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
     };
-    let app = match installed_app(&st, &addr).await {
+    let app = match installed_app(&st, which, &addr).await {
         Ok(a) => a,
         Err(r) => return *r,
     };
-    let b = bundled_now();
+    let b = bundled_now(which);
     let mut v = json!({
-        "title_id": TITLE_ID,
+        "title_id": which.title_id,
         "bundled": b.as_ref().map(|(version, ver, src, local)| json!({
             "version": version,
             "app_ver": ver,
@@ -156,12 +211,16 @@ pub struct InstallBody {
     replace: bool,
 }
 
-/// `POST /api/play/app/install {addr, replace?}`: installs or updates the app from its package.
-pub async fn install(State(st): State<AppState>, Json(b): Json<InstallBody>) -> Response {
+/// `POST /api/<app>/app/install {addr, replace?}`: installs or updates the app from its package.
+pub async fn install<const APP: u8>(
+    State(st): State<AppState>,
+    Json(b): Json<InstallBody>,
+) -> Response {
+    let which = app_for::<APP>();
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
     };
-    let Some((version, ver, src, local)) = bundled_now() else {
+    let Some((version, ver, src, local)) = bundled_now(which) else {
         return api_err(
             StatusCode::CONFLICT,
             "unavailable",
@@ -171,7 +230,7 @@ pub async fn install(State(st): State<AppState>, Json(b): Json<InstallBody>) -> 
             ),
         );
     };
-    let app = match installed_app(&st, &addr).await {
+    let app = match installed_app(&st, which, &addr).await {
         Ok(a) => a,
         Err(r) => return *r,
     };
@@ -181,8 +240,8 @@ pub async fn install(State(st): State<AppState>, Json(b): Json<InstallBody>) -> 
                 StatusCode::CONFLICT,
                 "not_newer",
                 format!(
-                    "PS4Upload Play {} is installed; this computer has {ver}",
-                    g.version
+                    "{} {} is installed; this computer has {ver}",
+                    which.name, g.version
                 ),
             );
             r.headers_mut().insert(
@@ -195,7 +254,8 @@ pub async fn install(State(st): State<AppState>, Json(b): Json<InstallBody>) -> 
     ps4upload_core::clog!(
         Info,
         "install",
-        "PS4Upload Play {version} ({}) to {addr}",
+        "{} {version} ({}) to {addr}",
+        which.name,
         if local { "local package" } else { "release" }
     );
     if app.is_some() {
@@ -205,7 +265,7 @@ pub async fn install(State(st): State<AppState>, Json(b): Json<InstallBody>) -> 
             return *r;
         }
         let gone: crate::api::UninstallBody =
-            match serde_json::from_value(json!({ "addr": addr, "title_id": TITLE_ID })) {
+            match serde_json::from_value(json!({ "addr": addr, "title_id": which.title_id })) {
                 Ok(b) => b,
                 Err(e) => {
                     return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
@@ -235,13 +295,15 @@ pub struct RemoveBody {
     confirm_friends: bool,
 }
 
-/// `POST /api/play/app/remove {addr, delete_data?}`: the PS4's uninstall of the app.
-pub async fn remove(
+/// `POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;
+/// `delete_data` also deletes its folder on the PS4.
+pub async fn remove<const APP: u8>(
     State(st): State<AppState>,
     headers: HeaderMap,
     Query(cq): Query<crate::together_guard::ConfirmQuery>,
     Json(b): Json<RemoveBody>,
 ) -> Response {
+    let which = app_for::<APP>();
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
     };
@@ -251,7 +313,7 @@ pub async fn remove(
         return r;
     }
     let body: crate::api::UninstallBody =
-        match serde_json::from_value(json!({ "addr": addr, "title_id": TITLE_ID })) {
+        match serde_json::from_value(json!({ "addr": addr, "title_id": which.title_id })) {
             Ok(b) => b,
             Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
         };
@@ -261,14 +323,14 @@ pub async fn remove(
     }
     // The settings folder goes in a job on the PS4 (as Files' delete).
     let del: crate::api::PathBody =
-        match serde_json::from_value(json!({ "addr": addr, "path": DATA_DIR })) {
+        match serde_json::from_value(json!({ "addr": addr, "path": which.data_dir })) {
             Ok(b) => b,
             Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
         };
     let gone = crate::api::fs_delete_job(State(st), Json(del)).await;
     Json(json!({
         "ok": true,
-        "title_id": TITLE_ID,
+        "title_id": which.title_id,
         "data_deleted": gone.status() == StatusCode::OK,
     }))
     .into_response()
@@ -282,13 +344,15 @@ pub struct OpenBody {
     confirm_friends: bool,
 }
 
-/// `POST /api/play/app/open {addr}`: starts the app on the PS4.
-pub async fn open(
+/// `POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens
+/// the Internet Browser on Minion's address).
+pub async fn open<const APP: u8>(
     State(st): State<AppState>,
     headers: HeaderMap,
     Query(cq): Query<crate::together_guard::ConfirmQuery>,
     Json(b): Json<OpenBody>,
 ) -> Response {
+    let which = app_for::<APP>();
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
     };
@@ -298,7 +362,7 @@ pub async fn open(
         return r;
     }
     let body: crate::api::LaunchBody =
-        match serde_json::from_value(json!({ "addr": addr, "title_id": TITLE_ID })) {
+        match serde_json::from_value(json!({ "addr": addr, "title_id": which.title_id })) {
             Ok(b) => b,
             Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
         };
@@ -307,11 +371,15 @@ pub async fn open(
 
 /// For the bug report and the app channel: what this engine would install.
 pub(crate) fn summary() -> Value {
-    match bundled_now() {
+    summary_of(&PLAY)
+}
+
+pub(crate) fn summary_of(app: &ConsoleApp) -> Value {
+    match bundled_now(app) {
         Some((version, ver, _, local)) => {
-            json!({ "title_id": TITLE_ID, "version": version, "app_ver": ver, "local": local })
+            json!({ "title_id": app.title_id, "version": version, "app_ver": ver, "local": local })
         }
-        None => json!({ "title_id": TITLE_ID, "version": null }),
+        None => json!({ "title_id": app.title_id, "version": null }),
     }
 }
 
@@ -334,7 +402,11 @@ mod tests {
         }
         assert!(app_ver(crate::VERSION).is_some(), "VERSION has no PS4 form");
         let script = include_str!("../../../../apps/play/tools/ps4-build.sh");
-        assert!(script.contains(&format!("title_id={TITLE_ID}")));
+        assert!(script.contains(&format!("title_id={}", PLAY.title_id)));
+        // Minion's build: its title, and the same NN.NN rule.
+        let script = include_str!("../../../../apps/minion/tools/build.sh");
+        assert!(script.contains(&format!("title_id={}", MINION.title_id)));
+        assert!(script.contains("m = $2 * 30 + $3"));
     }
 
     #[test]
@@ -349,7 +421,7 @@ mod tests {
 
     #[test]
     fn the_package_is_the_releases_unless_a_local_one_is_named() {
-        let (v, ver, src, local) = bundled(None).unwrap();
+        let (v, ver, src, local) = bundled(&PLAY, None).unwrap();
         assert_eq!(v, crate::VERSION);
         assert_eq!(ver, app_ver(crate::VERSION).unwrap());
         assert!(!local);
@@ -359,11 +431,42 @@ mod tests {
                 "https://github.com/phantomptr/ps4upload/releases/download/v{v}/PS4Upload-Play-{v}-ps4.pkg"
             )
         );
-        // The release workflow's asset name.
+        let (_, _, src, _) = bundled(&MINION, None).unwrap();
+        assert_eq!(
+            src,
+            format!(
+                "https://github.com/phantomptr/ps4upload/releases/download/v{v}/PS4Upload-Minion-{v}-ps4.pkg"
+            )
+        );
+        // The release workflow's file names, and the release's list of files.
         let publish = include_str!("../../../../.github/workflows/publish.yml");
         assert!(publish.contains("PS4Upload-Play-$V-$console.pkg"));
-        let (_, _, src, local) = bundled(Some(" /tmp/play.pkg ".into())).unwrap();
+        assert!(publish.contains("PS4Upload-Minion-$V-ps4.pkg"));
+        let assets = include_str!("../../../../scripts/release/expected-assets.sh");
+        assert!(assets.contains("PS4Upload-Minion-$v-ps4.pkg"));
+        let (_, _, src, local) = bundled(&PLAY, Some(" /tmp/play.pkg ".into())).unwrap();
         assert_eq!((src.as_str(), local), ("/tmp/play.pkg", true));
-        assert!(!bundled(Some("  ".into())).unwrap().3);
+        assert!(!bundled(&PLAY, Some("  ".into())).unwrap().3);
+    }
+
+    #[test]
+    fn each_app_is_its_own() {
+        // Two apps never share a title, a package, a variable or a folder.
+        assert_ne!(PLAY.title_id, MINION.title_id);
+        assert_ne!(PLAY.pkg_env, MINION.pkg_env);
+        assert_ne!(PLAY.data_dir, MINION.data_dir);
+        assert_ne!(release_url(&PLAY, "0.0.1"), release_url(&MINION, "0.0.1"));
+        // The install queue knows each release package as its app's.
+        let v = crate::VERSION;
+        if std::env::var(PLAY.pkg_env).is_err() && std::env::var(MINION.pkg_env).is_err() {
+            let of = |src: &str| bundled_app(src).map(|a| a.title_id);
+            assert_eq!(of(&release_url(&PLAY, v)), Some("FAKE99264"));
+            assert_eq!(
+                of(&format!(" {} ", release_url(&MINION, v))),
+                Some("FAKE99266")
+            );
+            assert_eq!(of("/tmp/other.pkg"), None);
+        }
+        assert_eq!(summary_of(&MINION)["title_id"], "FAKE99266");
     }
 }

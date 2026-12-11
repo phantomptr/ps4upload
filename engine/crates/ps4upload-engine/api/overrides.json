@@ -136,6 +136,10 @@
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },
   "GET /api/minion/activity": { "summary": "What was done from Minion's pages lately, for the app's Activity" },
+  "GET /api/minion/app/installed": { "summary": "PS4Upload Minion on a PS4: installed version and what this engine would install" },
+  "POST /api/minion/app/install": { "summary": "Install or update PS4Upload Minion (the app that opens Minion) on a PS4 from its package" },
+  "POST /api/minion/app/remove": { "summary": "Remove PS4Upload Minion from a PS4" },
+  "POST /api/minion/app/open": { "summary": "Start PS4Upload Minion on a PS4: it opens Minion in the Internet Browser" },
   "GET /api/net/doctor": { "summary": "This computer's link toward the PS4, and how fast the PS4 answers" },
   "GET /api/net/speed-test/{id}": { "summary": "How a speed test stands" },
   "GET /api/openapi.json": {

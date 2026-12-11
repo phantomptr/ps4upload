@@ -1460,9 +1460,13 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 
 | Route | Answer |
 |---|---|
-| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19310/minion"\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4 |
+| `GET /api/settings/minion` | `{"enabled":bool,"console":"192.168.1.50","allow":[],"lang":"de","library":["/pkgs"],"url":"http://192.168.1.10:19310/minion"\|null,"app_file":{"state","path","error"?}\|null}`: the owner's switch, kept in `minion.json` in the data folder; `url` is what to type on the PS4; `app_file` is the address file the PS4Upload Minion app reads (below): `state` `pending`, `written`, `removed` or `failed` (null before anything was tried). A write that failed or never happened is tried again in the background when this is read (at most every 30 s) |
 | `GET /api/minion/activity?after=<id>` | `{"events":[{"id","at_ms","kind","label","addr","ok","error"?}]}`: what was done from the pages since event `after` (uninstall, payload, payload_download, cheat_download, save_backup, save_restore, helper, install_cancel, eject), oldest first, the last 100 in memory: the app writes them to Activity. Installs and uploads are queue items and are not repeated here |
 | `PUT /api/settings/minion` `{"enabled"?,"console"?,"allow"?,"lang"?,"library"?}` | the same, after the change; what is left out stays. On without a PS4: 400 `bad_request`. The MCP server refuses this route: an agent cannot let a device in |
+| `GET /api/minion/app/installed?addr=` | PS4Upload Minion on that PS4, as `GET /api/play/app/installed` answers for Play: `{"title_id": "FAKE99266", "bundled", "installed", "action"}` (the release's `PS4Upload-Minion-<version>-ps4.pkg`, or `PS4UPLOAD_MINION_PKG`) |
+| `POST /api/minion/app/install` `{addr, replace?}` | Installs or updates it, as `POST /api/play/app/install` does for Play (an installed one is uninstalled first). 409 `not_newer` when that version or a newer one is installed (unless `replace`) |
+| `POST /api/minion/app/remove` `{addr, delete_data?}` | The PS4's uninstall of it; `delete_data` also deletes `/data/ps4upload-minion` |
+| `POST /api/minion/app/open` `{addr}` | Starts it on the PS4 (the same launch as Games: 403 `experimental_off` until Settings › Experimental allows it); it opens the Internet Browser on Minion's address |
 
 - **Off by default:** every page answers 404. With Minion on, who may open the pages: this
   computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
@@ -1481,6 +1485,12 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   folder; and payloads downloaded from a payload source. Source passwords are never shown.
 - **Language.** The PS4's pick (Language page, a cookie), else the app's (`lang`), else the
   browser's, else English.
+- **The PS4Upload Minion app** (title `FAKE99266`, apps/minion) is a small PS4 app that opens the
+  PS4's Internet Browser on the address and closes. It reads the address from
+  `/data/ps4upload-minion/url.txt`, which the engine writes through the helper when Minion is
+  turned on or its PS4 or address changes, removes when Minion is turned off or moves to another
+  PS4, and writes again at start. No file: the app shows the PS4's notification saying to turn
+  Minion on. Nothing touches the PS4's app database: the app is installed like any package.
 
 ## AI assistants (MCP)
 

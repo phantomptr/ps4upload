@@ -15,6 +15,8 @@ The masters are SVG: the app icon (branding/icon.svg, icon-dark.svg) and the bar
                   discord-server-icon.png (512x512) and discord-banner.png (960x540)
 
   apps/play/tools/ps4/icon0.png                  PS4Upload Play's tile on a PS4, from icon-play.svg
+  apps/minion/sce_sys/icon0.png, pic1.png        PS4Upload Minion's tile on a PS4, from
+                                                 icon-minion.svg, and its plain dark background
   engine/crates/ps4upload-engine/minion/icon.svg  Minion's icon, a copy of icon-minion.svg
 
 The app's own icons are made from png/icon-1024.png by `npx tauri icon` (branding/README.md).
@@ -162,6 +164,18 @@ def main() -> None:
         flat.convert("RGB").save(Path(tmp) / "flat.png")
         args = [sys.executable, str(play / "assets/tag-icon.py"), str(Path(tmp) / "flat.png")]
         subprocess.run([*args, str(play / "ps4/icon0.png"), "PS4"], check=True)
+    # PS4Upload Minion's tile on a PS4: the Minion icon with the same "PS4" tag, and a plain dark
+    # background for its home-screen page (pic1.png, 1920x1080).
+    with tempfile.TemporaryDirectory() as tmp:
+        icon = Image.open(render(B / "icon-minion.svg", Path(tmp) / "minion.png", w=1024)).convert("RGBA")
+        flat = Image.new("RGBA", icon.size, (255, 255, 255, 255))
+        flat.alpha_composite(icon)
+        flat.convert("RGB").save(Path(tmp) / "flat.png")
+        minion_sys = ROOT / "apps/minion/sce_sys"
+        minion_sys.mkdir(parents=True, exist_ok=True)
+        args = [sys.executable, str(play / "assets/tag-icon.py"), str(Path(tmp) / "flat.png")]
+        subprocess.run([*args, str(minion_sys / "icon0.png"), "PS4"], check=True)
+    Image.new("RGB", (1920, 1080), BLACK[:3]).save(minion_sys / "pic1.png", optimize=True)
     # Minion's page shows its icon (the engine builds without this folder, so it has a copy).
     minion = (B / "icon-minion.svg").read_text()
     (ROOT / "engine/crates/ps4upload-engine/minion/icon.svg").write_text(minion)

@@ -2426,6 +2426,7 @@ async fn remote_play_ws_refuses_other_sites() {
 mod access;
 mod cheat_repos;
 mod cheats_live;
+mod console_apps;
 mod console_copy;
 mod devices;
 mod events;

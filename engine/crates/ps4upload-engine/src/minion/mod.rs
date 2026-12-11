@@ -18,7 +18,10 @@
 //! * Every change is a POST form with the session's token (a cookie the page gets and a hidden
 //!   field derived from it), and anything that removes or replaces something asks first on a page
 //!   of its own. Passwords of network sources are never shown (the API never gives them out).
+//! * The PS4Upload Minion app (apps/minion) opens the PS4's browser on the address: it reads it
+//!   from a file the engine keeps on Minion's PS4 through the helper ([`app_file`]).
 
+pub mod app_file;
 mod html;
 mod pages;
 pub mod strings;
@@ -132,6 +135,10 @@ pub struct Minion {
     extra: Mutex<Option<Extra>>,
     /// The PS4's name from discovery, kept a while.
     names: Mutex<HashMap<String, (String, Instant)>>,
+    /// The engine's AVA1 side, which writes the app's address file on the PS4.
+    client: OnceLock<std::sync::Arc<ps4upload_ava1::Client>>,
+    /// The last thing done with the app's address file ([`app_file`]).
+    app_file: Mutex<app_file::AppFile>,
 }
 
 impl Default for Minion {
@@ -187,7 +194,104 @@ impl Minion {
             api: OnceLock::new(),
             extra: Mutex::new(None),
             names: Mutex::new(HashMap::new()),
+            client: OnceLock::new(),
+            app_file: Mutex::new(app_file::AppFile::default()),
         }
+    }
+
+    /// The engine's AVA1 side, for the app's address file (none: the file is never written).
+    pub(crate) fn attach_client(&self, c: Option<Arc<ps4upload_ava1::Client>>) {
+        if let Some(c) = c {
+            let _ = self.client.set(c);
+        }
+    }
+
+    /// The PS4 and address the app's file should hold now: None while off or not known.
+    fn app_want(&self) -> Option<(String, String)> {
+        let s = self.settings();
+        if !s.enabled || s.console.trim().is_empty() {
+            return None;
+        }
+        self.url().map(|u| (s.console.trim().to_string(), u))
+    }
+
+    /// The app's address file, as `GET /api/settings/minion` shows it.
+    pub(crate) fn app_file_json(&self) -> Value {
+        self.app_file
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .json()
+    }
+
+    /// Brings the app's address file in line with the settings, in the background: `before` is
+    /// the PS4 Minion was on for before a change (its file goes when that PS4 is no longer the
+    /// one). Without a change (`before` None) only a write that is due happens.
+    pub(crate) fn sync_app_file(self: &Arc<Self>, before: Option<String>) {
+        let Some(c) = self.client.get().cloned() else {
+            return;
+        };
+        let want = self.app_want();
+        let steps = {
+            let mut f = self.app_file.lock().unwrap_or_else(|e| e.into_inner());
+            let mut steps = app_file::plan(
+                before.as_deref(),
+                want.as_ref().map(|(c, u)| (c.as_str(), u.as_str())),
+            );
+            if before.is_none() && !f.due(&want, Instant::now()) {
+                steps.retain(|s| !matches!(s, app_file::Step::Write { .. }));
+            }
+            if steps.is_empty() {
+                return;
+            }
+            f.want = want.clone();
+            f.state = "pending";
+            f.error.clear();
+            f.tried = Some(Instant::now());
+            steps
+        };
+        let me = self.clone();
+        tokio::spawn(async move {
+            let mut result: (&'static str, String) = ("removed", String::new());
+            for step in steps {
+                match step {
+                    app_file::Step::Remove { console } => {
+                        if let Err(e) = app_file::remove(&c, &console).await {
+                            ps4upload_core::clog!(
+                                Warn,
+                                "minion",
+                                "could not remove the app's address on {console}: {e}"
+                            );
+                        }
+                    }
+                    app_file::Step::Write { console, url } => {
+                        result = match app_file::write(&c, &console, &url).await {
+                            Ok(()) => {
+                                ps4upload_core::clog!(
+                                    Info,
+                                    "minion",
+                                    "the app's address {url} written on {console}"
+                                );
+                                ("written", String::new())
+                            }
+                            Err(e) => {
+                                ps4upload_core::clog!(
+                                    Warn,
+                                    "minion",
+                                    "could not write the app's address on {console}: {e}"
+                                );
+                                ("failed", e)
+                            }
+                        };
+                    }
+                }
+            }
+            let mut f = me.app_file.lock().unwrap_or_else(|e| e.into_inner());
+            // A newer change may have started meanwhile: its result is the one to show.
+            if f.want == want && f.state == "pending" {
+                f.state = result.0;
+                f.error = result.1;
+            }
+        });
     }
 
     pub fn settings(&self) -> MinionSettings {
@@ -472,12 +576,17 @@ fn settings_json(m: &Minion) -> Value {
         "lang": s.lang,
         "library": s.library,
         "url": if s.enabled { m.url() } else { None },
+        "app_file": m.app_file_json(),
     })
 }
 
-/// `GET /api/settings/minion` → `{enabled, console, allow, lang, library, url}`: `url` is what to
-/// type on the PS4 (null while off or when it cannot be told).
+/// `GET /api/settings/minion` → `{enabled, console, allow, lang, library, url, app_file}`: `url`
+/// is what to type on the PS4 (null while off or when it cannot be told); `app_file` is the
+/// address file the PS4Upload Minion app reads on the PS4, `{state, path, error?}` (`state`
+/// `pending`, `written`, `removed` or `failed`; null before anything was tried). A write that
+/// failed or never happened is tried again now, in the background (at most every 30 s).
 pub async fn get_settings(State(m): State<Arc<Minion>>) -> Json<Value> {
+    m.sync_app_file(None);
     Json(settings_json(&m))
 }
 
@@ -536,6 +645,8 @@ pub async fn put_settings(
 ) -> Response {
     let bad = |msg: String| crate::api_err(StatusCode::BAD_REQUEST, "bad_request", msg);
     let mut next = m.settings();
+    let on_for = |s: &MinionSettings| s.enabled.then(|| s.console.trim().to_string());
+    let before = on_for(&next);
     if let Some(c) = change.console {
         match tokio::task::spawn_blocking(move || resolve_console(&c)).await {
             Ok(Ok(c)) => next.console = c,
@@ -576,6 +687,9 @@ pub async fn put_settings(
     if next.enabled && next.console.is_empty() {
         return bad("pick the PS4 that may open Minion first".into());
     }
+    // The PS4 Minion was on for, when that changes (on, off, another PS4): its app's address
+    // file goes. Otherwise only a new or unwritten address is written.
+    let moved = before.clone().filter(|_| before != on_for(&next));
     let mm = m.clone();
     match tokio::task::spawn_blocking(move || mm.set(next)).await {
         Ok(Ok(())) => {}
@@ -585,6 +699,7 @@ pub async fn put_settings(
         }
     }
     m.apply().await;
+    m.sync_app_file(moved);
     Json(settings_json(&m)).into_response()
 }
 

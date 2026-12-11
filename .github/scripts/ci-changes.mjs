@@ -20,7 +20,7 @@ export const LANES = {
   client: "client: typecheck, lint, tests, web build; the browser smoke test (client-e2e)",
   desktop: "desktop: the Tauri app's cargo check, clippy and tests (it embeds the web UI and links the engine crates)",
   docs: "docs: the client test that reads CHANGELOG.md (only when the client lane is off)",
-  play: "play: PS4Upload Play (apps/play): host tests, then the PS4 and PS5 builds and packages",
+  play: "play: PS4Upload Play (apps/play) and PS4Upload Minion (apps/minion): host tests, then the PS4 and PS5 builds and packages",
 };
 
 const ALL = Object.keys(LANES);
@@ -81,11 +81,14 @@ export const RULES = [
   // the engine's lane runs for them too. ci-changes.test.mjs finds a new one of these.
   { pattern: "apps/play/supporters.json", lanes: ["play", "engine"] },
   { pattern: "apps/play/tools/ps4-build.sh", lanes: ["play", "engine"] },
+  { pattern: "apps/minion/tools/build.sh", lanes: ["play", "engine"] },
   { pattern: "client/src/lib/support.ts", lanes: ["client", "desktop", "engine"] },
   // room_seal.rs checks that the app seals a knock with the label the engine opens.
   { pattern: "client/src/lib/room/knock.ts", lanes: ["client", "desktop", "engine"] },
   // The console app: its own Makefile, Docker image and host tests.
   { pattern: "apps/play/**", lanes: ["play"] },
+  // PS4Upload Minion's PS4 app: built in the same job, with Play's image and toolchain.
+  { pattern: "apps/minion/**", lanes: ["play"] },
   // The PS4 package writer packs the app's PS4 build (bin ps4-app-pkg).
   { pattern: "engine/crates/ps4upload-fpkg/**", lanes: ["engine", "desktop", "play"] },
   // The Play Together hub: its own program. It depends on no other crate of the workspace and none
