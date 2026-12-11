@@ -321,7 +321,8 @@ impl std::fmt::Display for InitClosed {
 
 impl std::error::Error for InitClosed {}
 
-fn held_for(host: &str) -> Option<Duration> {
+/// How long a new session with `host` is still held off, if it is.
+pub fn held_for(host: &str) -> Option<Duration> {
     let m = next_allowed().lock().ok()?;
     let until = *m.get(host)?;
     until.checked_duration_since(Instant::now())
@@ -549,7 +550,11 @@ mod tests {
     /// A console that never answers discovery (its answer is lost on the way), whose ports answer
     /// `tcp` in turn (the last for good). What prepare said, and how many wakes went out.
     fn silent(tcp: &[(bool, bool)], wake: bool) -> (Result<Ready>, u32) {
-        let turns = RefCell::new(tcp.iter().copied().collect::<std::collections::VecDeque<_>>());
+        let turns = RefCell::new(
+            tcp.iter()
+                .copied()
+                .collect::<std::collections::VecDeque<_>>(),
+        );
         let wakes = Cell::new(0);
         let look = Look {
             discovery: &|| bail!("no reply"),

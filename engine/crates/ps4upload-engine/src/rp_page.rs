@@ -163,7 +163,7 @@ impl PageQueue {
         self.off = sh.picture_off();
         if !self.off {
             self.headers(sh);
-        } else if player {
+        } else {
             self.say(json!({ "picture": false }).to_string());
         }
         if player {

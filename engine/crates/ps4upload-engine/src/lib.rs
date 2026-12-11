@@ -631,6 +631,18 @@ pub fn router(state: AppState) -> Router {
         .route("/api/join/room", post(join::room))
         .route("/api/join/unblock", post(join::unblock))
         .route("/api/join/seat", post(join::seat))
+        .route("/api/join/assign", post(join::assign))
+        .route("/api/join/host_user", post(join::host_user_set))
+        .route("/api/join/profiles", get(join::profiles))
+        .route("/api/join/take_back", post(join::quickplay::take_back))
+        .route("/api/join/give_back", post(join::quickplay::give_back))
+        .route(
+            "/api/join/take_back_all",
+            post(join::quickplay::take_back_all_route),
+        )
+        .route("/api/join/retry_pick", post(join::quickplay::retry_pick))
+        .route("/api/join/restart", post(join::quickplay::restart_route))
+        .route("/api/join/consoles/find", get(join::consoles_find_proxy))
         .route("/api/join/viewer", post(join::viewer_set))
         .route("/api/join/ready", post(join::ready))
         .route("/api/join/history", get(join_history::get))

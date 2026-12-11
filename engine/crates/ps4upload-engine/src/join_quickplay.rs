@@ -356,6 +356,16 @@ impl QuickPick {
         self.wrong.len()
     }
 
+    /// Wrong picks, take back and turns forgotten (the host gave the controller back).
+    pub(crate) fn fresh(&mut self) {
+        self.wrong.clear();
+        self.last_wrong = None;
+        self.stopped = false;
+        self.taken_back = false;
+        self.timed_out = false;
+        self.queued_at = None;
+    }
+
     /// A picking player's input (`buttons` with the stick as the d-pad): PS goes through once per
     /// picker, on their turn; ○ lets it go through again (the picker may be closed). A line for
     /// the log when PS was pressed.
@@ -1230,6 +1240,286 @@ pub(crate) struct Step {
     pub wait_ms: u64,
 }
 
+/// The host takes guest `id`'s controller back: their pad goes at once; they stay (and can
+/// watch); the user they had is kept for Give controller back. Effects and their player.
+fn take_back_one(p: &mut Party, id: u64) -> Result<(Vec<Effect>, u8), &'static str> {
+    let console = p.console.clone();
+    let g = p.guest_mut(id).filter(|g| g.active()).ok_or("no_guest")?;
+    if g.viewer() || g.player == STREAM_SEAT {
+        return Err("not_player");
+    }
+    let mut fx = Vec::new();
+    if g.slot_open {
+        fx.push(Effect::Link(link::Cmd::Close {
+            slot: g.player,
+            token: g.pad_token.clone(),
+        }));
+        g.slot_open = false;
+    }
+    if g.assigned.is_some() {
+        g.qp.had = g.assigned.clone();
+    }
+    if g.assigned.as_ref().is_some_and(|a| a.by != By::Host) {
+        g.assigned = None;
+    }
+    g.qp.taken_back = true;
+    g.qp.scripted = false;
+    g.qp.remaking = false;
+    g.playing = false;
+    g.plays_as = None;
+    g.seat = None;
+    g.awaits_seat = false;
+    fx.push(Effect::Log(format!(
+        "join: the host took Player {}'s controller back on {console} (they stay and can watch)",
+        g.player
+    )));
+    Ok((fx, g.player))
+}
+
+/// `POST /api/join/take_back` once checked: their player.
+pub(crate) fn take_back_sel(addr: &str, who: room_api::Sel) -> Result<u8, &'static str> {
+    let r = with_party(&host_key(addr), |p| {
+        let id = who.pick(p).ok_or("no_guest")?.id;
+        take_back_one(p, id)
+    })
+    .ok_or("no_guest")?;
+    let (fx, player) = r?;
+    apply(addr, fx);
+    Ok(player)
+}
+
+/// `POST /api/join/take_back_all` once checked: how many controllers were taken.
+pub(crate) fn take_back_all(addr: &str) -> usize {
+    let fx = with_party(&host_key(addr), |p| {
+        let ids: Vec<u64> = p
+            .guests
+            .iter()
+            .filter(|g| g.active() && !g.viewer() && g.player != STREAM_SEAT && !g.qp.taken_back)
+            .map(|g| g.id)
+            .collect();
+        let mut fx = Vec::new();
+        for id in ids {
+            if let Ok((f, _)) = take_back_one(p, id) {
+                fx.extend(f);
+            }
+        }
+        fx
+    })
+    .unwrap_or_default();
+    let n = fx.iter().filter(|e| matches!(e, Effect::Log(_))).count();
+    apply(addr, fx);
+    crate::log_at!(
+        Info,
+        "together",
+        "join: the host took back all controllers on {addr} ({n})"
+    );
+    n
+}
+
+/// `POST /api/join/give_back` once checked: their pad is made again, seated in the user they had
+/// (the host's choice, or the one they picked while it is still signed in and free), else with
+/// nobody on it (they pick in turn). Wrong picks and turns are forgotten.
+pub(crate) fn give_back_sel(addr: &str, who: room_api::Sel) -> Result<u8, &'static str> {
+    let r = with_party(&host_key(addr), |p| {
+        let id = who.pick(p).ok_or("no_guest")?.id;
+        let signed = with_seen(&p.console, |s| s.signed_in.clone());
+        let used = p.users_in_use(id);
+        let console = p.console.clone();
+        let g = p.guest_mut(id).filter(|g| g.active()).ok_or("no_guest")?;
+        if g.viewer() || g.player == STREAM_SEAT {
+            return Err("not_player");
+        }
+        let mut fx = Vec::new();
+        if g.slot_open {
+            fx.push(Effect::Link(link::Cmd::Close {
+                slot: g.player,
+                token: g.pad_token.clone(),
+            }));
+            g.slot_open = false;
+        }
+        g.qp.fresh();
+        let had = g.qp.had.take();
+        if g.assigned.is_none() {
+            g.assigned = had.filter(|a| {
+                a.by == By::Host
+                    || (signed.iter().any(|u| u.id == a.user) && !used.contains(&a.user))
+            });
+        }
+        let seat = g.assigned.as_ref().map(|a| a.seat(g.player));
+        g.qp.remaking = true;
+        g.playing = false;
+        fx.push(Effect::Remake(id, seat.clone()));
+        fx.push(Effect::Log(format!(
+            "join: the host gave Player {} on {console} their controller back ({})",
+            g.player,
+            match &seat {
+                Some(s) => format!(
+                    "seated in {} again",
+                    if s.name.is_empty() {
+                        "the user they had"
+                    } else {
+                        &s.name
+                    }
+                ),
+                None => "they pick on the TV in turn".to_string(),
+            }
+        )));
+        Ok((fx, g.player))
+    })
+    .ok_or("no_guest")?;
+    let (fx, player) = r?;
+    apply(addr, fx);
+    Ok(player)
+}
+
+/// `POST /api/join/retry_pick` once checked: a player whose turn ran out gets another, at the end
+/// of the line.
+pub(crate) fn retry_pick_sel(addr: &str, who: room_api::Sel) -> Result<u8, &'static str> {
+    let r = with_party(&host_key(addr), |p| {
+        let id = who.pick(p).ok_or("no_guest")?.id;
+        let console = p.console.clone();
+        let g = p.guest_mut(id).filter(|g| g.active()).ok_or("no_guest")?;
+        if g.viewer() || g.player == STREAM_SEAT {
+            return Err("not_player");
+        }
+        if !g.qp.timed_out {
+            return Err("not_waiting");
+        }
+        g.qp.timed_out = false;
+        g.qp.queued_at = Some(Instant::now());
+        let line = format!(
+            "join: the host gave Player {} on {console} another try at picking",
+            g.player
+        );
+        Ok((vec![Effect::Log(line)], g.player))
+    })
+    .ok_or("no_guest")?;
+    let (fx, player) = r?;
+    apply(addr, fx);
+    Ok(player)
+}
+
+#[derive(serde::Deserialize)]
+pub struct WhoBody {
+    #[serde(alias = "console", alias = "host")]
+    pub(crate) addr: String,
+    #[serde(default)]
+    pub(crate) player: Option<u8>,
+    #[serde(default)]
+    pub(crate) id: Option<u64>,
+}
+
+fn answer(r: Result<u8, &'static str>) -> Response {
+    match r {
+        Ok(player) => Json(serde_json::json!({"ok": true, "player": player})).into_response(),
+        Err("no_guest") => bad(StatusCode::NOT_FOUND, "no_guest"),
+        Err(why) => bad(StatusCode::CONFLICT, why),
+    }
+}
+
+/// `POST /api/join/take_back {addr, player | id}` → `{ok, player}`: the host takes that player's
+/// controller back at once (their pad goes; they stay in the room and can watch). 404
+/// `no_guest`, 409 `not_player` (a viewer, or the stream's own controller).
+pub async fn take_back(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<WhoBody>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    let Some(who) = room_api::Sel::from(b.id, b.player) else {
+        return bad(StatusCode::BAD_REQUEST, "player");
+    };
+    answer(take_back_sel(&b.addr, who))
+}
+
+/// `POST /api/join/give_back {addr, player | id}` → `{ok, player}`: their controller comes back,
+/// seated in the user they had (still signed in and free), else they pick on the TV in turn.
+/// Wrong picks are forgotten. 404 `no_guest`, 409 `not_player`.
+pub async fn give_back(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<WhoBody>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    let Some(who) = room_api::Sel::from(b.id, b.player) else {
+        return bad(StatusCode::BAD_REQUEST, "player");
+    };
+    answer(give_back_sel(&b.addr, who))
+}
+
+/// `POST /api/join/retry_pick {addr, player | id}` → `{ok, player}`: a player who did not pick
+/// within their turn gets another (end of the line). 409 `not_waiting` when their turn did not
+/// run out, `not_player`; 404 `no_guest`.
+pub async fn retry_pick(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<WhoBody>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    let Some(who) = room_api::Sel::from(b.id, b.player) else {
+        return bad(StatusCode::BAD_REQUEST, "player");
+    };
+    answer(retry_pick_sel(&b.addr, who))
+}
+
+#[derive(serde::Deserialize)]
+pub struct AddrBody {
+    #[serde(alias = "console", alias = "host")]
+    pub(crate) addr: String,
+}
+
+/// `POST /api/join/take_back_all {addr}` → `{ok, n}`: every player's controller, at once.
+pub async fn take_back_all_route(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<AddrBody>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    let n = take_back_all(&b.addr);
+    Json(serde_json::json!({"ok": true, "n": n})).into_response()
+}
+
+#[derive(serde::Deserialize)]
+pub struct RestartBody {
+    #[serde(alias = "console", alias = "host")]
+    pub(crate) addr: String,
+    /// The video bitrate to start it at, kbit/s: a stream that runs is stopped for it.
+    #[serde(default)]
+    pub(crate) bitrate_kbps: Option<u32>,
+}
+
+/// `POST /api/join/restart {addr, bitrate_kbps?}` → `{ok, session}`: the host's "Restart with the same settings"
+/// after the stream ended while the room was open (`stream_end` in GET /api/join). Starts the
+/// stream again as the last session there was (size, rate, codec, the same PS4 user); the room
+/// waits for it, or opens again with the same code. The engine never does this by itself. 409
+/// `too_many` (6 in 10 min), `running` (a stream runs), `no_start` (none started here), `no_keys`.
+pub async fn restart_route(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<RestartBody>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    let addr = b.addr.clone();
+    let r =
+        tokio::task::spawn_blocking(move || restart_host(&addr, b.bitrate_kbps, Instant::now()))
+            .await
+            .unwrap_or(Err("failed"));
+    match r {
+        Ok(s) => Json(serde_json::json!({"ok": true, "session": s})).into_response(),
+        Err(why) => bad(StatusCode::CONFLICT, why),
+    }
+}
+
 /// A first guess at reaching Quick Play on "Who's using this controller?" (not measured on a PS5
 /// yet): PS brings the picker up, right to the end of the row (Add User), ✕, then down to the
 /// Quick Play choice and ✕. Calibrate with `PS4UPLOAD_QUICKPLAY_AUTO=@file`.
@@ -1443,3 +1733,7 @@ pub(crate) async fn run_script(console: String, id: u64) {
         t0.elapsed().as_millis()
     ));
 }
+
+#[cfg(test)]
+#[path = "join_quickplay_tests.rs"]
+mod tests;

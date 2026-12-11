@@ -285,7 +285,7 @@ impl Shared {
         let was_on = !self.page_off.swap(!on, Ordering::Relaxed);
         let _ = self
             .tx
-            .send(Out::Page(json!({ "picture": on }).to_string()));
+            .send(Out::Text(json!({ "picture": on }).to_string()));
         if on && !was_on {
             self.ask_keyframe();
         }
@@ -659,6 +659,15 @@ impl Shared {
         if let Some(e) = self.error() {
             v["error"] = json!(e);
         }
+        if self.phase() == Phase::Idle {
+            // Why, as the player's end has it (rp_page.rs): `code`, how soon to try again.
+            let last = self.last_word();
+            for k in ["code", "retry_s", "reason", "same_user"] {
+                if !last[k].is_null() && last["reason"] != "no session" {
+                    v[k] = last[k].clone();
+                }
+            }
+        }
         v.to_string()
     }
 
@@ -883,8 +892,12 @@ impl StreamSink for WsSink {
                 if let Ok(mut g) = sh.stats.lock() {
                     *g = Some(s);
                 }
-                let _ = sh.tx.send(Out::Old(json!({ "stats": s }).to_string()));
                 let st = stats_for_page(&s, sh.page_skips());
+                let mut old = json!({ "stats": st });
+                if sh.same_user.load(Ordering::Relaxed) {
+                    old["same_user_in_front"] = true.into();
+                }
+                let _ = sh.tx.send(Out::Old(old.to_string()));
                 let mut v = json!({ "stage": "stats", "stats": st });
                 // The page warns before that user is picked on the couch.
                 if sh.same_user.load(Ordering::Relaxed) {
@@ -1050,7 +1063,12 @@ async fn attach(mut socket: WebSocket, session: Option<Arc<crate::rp::Session>>)
         let _ = socket.close().await;
         return;
     };
-    show(socket, session, Wire::Records, crate::rp_page::VIDEO_QUEUE).await;
+    let depth = if session.low_latency() {
+        crate::rp_page::VIDEO_QUEUE_LOW_LATENCY
+    } else {
+        crate::rp_page::VIDEO_QUEUE
+    };
+    show(socket, session, Wire::Records, depth).await;
 }
 
 /// Shows `session` on a page until either side ends.
@@ -1193,7 +1211,7 @@ async fn serve_page(
                     Some(Ok(Message::Text(t))) => {
                         comms.on_text(t.as_str());
                         session.touch();
-                        match on_page_text(session, t.as_str(), &mut holding) {
+                        match on_page_text(session, player, t.as_str(), &mut holding) {
                             Some(answer) => Message::Text(answer.into()),
                             None => continue,
                         }
@@ -1229,7 +1247,12 @@ async fn serve_page(
 const MOVED: &str = r#"{"stage":"moved"}"#;
 
 /// A page's text message; what to answer it with, if anything.
-fn on_page_text(session: &Arc<crate::rp::Session>, t: &str, holding: &mut bool) -> Option<String> {
+fn on_page_text(
+    session: &Arc<crate::rp::Session>,
+    player: bool,
+    t: &str,
+    holding: &mut bool,
+) -> Option<String> {
     let shared = &session.shared;
     let mut answer = crate::rp_page::on_extras(session, t);
     match parse_client_text(t) {
@@ -1252,7 +1275,12 @@ fn on_page_text(session: &Arc<crate::rp::Session>, t: &str, holding: &mut bool) 
             }
         }
         Some(ClientMsg::Ping(t)) => {
-            let us = crate::room_rp::engine_us();
+            // On the clock of the pictures' times: the records' own on the older form.
+            let us = if player {
+                crate::room_rp::engine_us()
+            } else {
+                shared.micros()
+            };
             answer = Some(json!({ "pong": t, "engine_us": us }).to_string());
         }
         Some(ClientMsg::Passcode(p)) => {

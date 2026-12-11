@@ -63,6 +63,8 @@ pub struct RpState {
     /// The last sessions' starts and ends, oldest first, for a bug report: a refusal is gone from
     /// the page once it is closed, and a problem is often only clear next to the sessions before.
     history: Mutex<VecDeque<Value>>,
+    /// What the last session with each PS4 was asked to be, to start it again the same way.
+    starts: Mutex<HashMap<String, Ask>>,
     /// When our sessions ended, which the PS4's slot outlives a little (rp_page.rs).
     pub(crate) slots: crate::rp_page::Slots,
 }
@@ -92,6 +94,8 @@ pub struct Session {
     last_touch: Mutex<Instant>,
     /// Started by the app's player, not by a script.
     by_page: AtomicBool,
+    /// Short picture queues for its pages: the least delay.
+    low_latency: AtomicBool,
     /// The paired user it plays as.
     user: std::sync::OnceLock<crate::rp_users::Watch>,
 }
@@ -118,8 +122,13 @@ impl Session {
             keep_alive,
             last_touch: Mutex::new(Instant::now()),
             by_page: AtomicBool::new(false),
+            low_latency: AtomicBool::new(false),
             user: std::sync::OnceLock::new(),
         }
+    }
+
+    pub(crate) fn low_latency(&self) -> bool {
+        self.low_latency.load(Ordering::Relaxed)
     }
 
     /// The paired user it plays as (None: a stand-in session of a test).
@@ -366,8 +375,8 @@ impl Session {
             "replay_s": sh.replay_s(),
         });
         if let Some(e) = sh.error() {
+            v["code"] = end_word(self, &e);
             v["error"] = json!(e);
-            v["code"] = json!(end_code(&e));
         }
         v
     }
@@ -423,6 +432,11 @@ impl RpState {
     pub fn newest(&self) -> Option<Arc<Session>> {
         let map = self.sessions.lock().ok()?;
         map.values().max_by_key(|s| s.id).cloned()
+    }
+
+    /// What the last session with `addr` was asked to be, its user named.
+    pub(crate) fn last_start(&self, addr: &str) -> Option<Ask> {
+        self.starts.lock().ok()?.get(&key(addr)).cloned()
     }
 
     /// The next session number.
@@ -564,6 +578,16 @@ pub fn end_code(text: &str) -> &'static str {
     }
 }
 
+/// Why `s` ended, as the player is told it (rp_page.rs `error_status`); [`end_code`]'s word when
+/// the end has none.
+fn end_word(s: &Session, error: &str) -> Value {
+    let word = s.shared.last_word();
+    match word["code"].as_str() {
+        Some(c) if c != "other" => json!(c),
+        _ => json!(end_code(error)),
+    }
+}
+
 /// What a PS4 is known by here: its address alone, lower-cased. Remote Play has its own ports, so
 /// `10.0.0.5` and `10.0.0.5:9130` (the helper's port, as some callers write a console) are one
 /// PS4: as two they were two sessions for the PS4's one slot, and a pairing made under one was
@@ -696,6 +720,12 @@ pub(crate) fn begin(st: &AppState, addr: &str, ask: Ask) -> Result<Arc<Session>,
     session.by_page.store(ask.by_page, Ordering::Relaxed);
     let _ = session.user.set(crate::rp_users::Watch::of(&stored, name));
     st.rp.insert(session.clone()).map_err(NoStart::Busy)?;
+    if let Ok(mut g) = st.rp.starts.lock() {
+        let mut again = ask.clone();
+        again.user = session.user().map(|w| w.id.clone());
+        again.replay_s = None;
+        g.insert(key(addr), again);
+    }
     ps4upload_core::clog!(
         Info,
         LOG,
@@ -1217,7 +1247,7 @@ pub async fn status(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Res
             v["passcode"] = json!(true);
         }
         if let Some(e) = sess.shared.error() {
-            v["code"] = json!(end_code(&e));
+            v["code"] = end_word(&sess, &e);
             v["error"] = json!(e);
         }
     }
@@ -1336,6 +1366,9 @@ pub struct StartBody {
     bitrate_kbps: Option<u32>,
     /// The picture, sound and controller on this device off for this session, or on.
     picture: Option<bool>,
+    /// Least delay: a page that falls behind skips ahead sooner.
+    #[serde(default)]
+    low_latency: bool,
     /// Which paired user to play as, when there are several (rp_users.rs). A session already
     /// running as another is 409 `busy_user`.
     user: Option<String>,
@@ -1453,6 +1486,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     if let Some(on) = b.picture {
         session.set_picture(on);
     }
+    session.low_latency.store(b.low_latency, Ordering::Relaxed);
     let shared = session.shared.clone();
     if let Some(w) = b.wait_s.filter(|w| *w > 0) {
         let deadline = Instant::now() + Duration::from_secs(w);
@@ -1470,7 +1504,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
                 Json(json!({
                     "error": format!("The session did not start: {error}"),
                     "reason": "start_failed",
-                    "code": end_code(&error),
+                    "code": end_word(&session, &error),
                     "end": shared.last_word(),
                     "session_id": session.id,
                 })),
