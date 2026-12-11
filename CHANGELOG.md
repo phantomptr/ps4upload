@@ -6,6 +6,7 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Go live** works from the phone and iPad apps. Not tested on a PS4 yet.
 - **Remote Play** starts from Docker, and through a VPN or Tailscale relay: it said "the PS4 does
   not answer on the network" there. Automatic wake for uploads works there too.
 - **Remote Play.** A window that falls behind skips to the newest picture, instead of playing a
