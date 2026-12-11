@@ -27,7 +27,8 @@ What's new in PS4Upload, written for humans.
   second one, so you can play on the PS4 while friends watch or join. Not tested on a PS4 yet.
 - **Play says why** it can't start or why it ended, what to check, and has the button that fixes it.
   When the PS4 is still letting go of the last stream, Play waits and starts by itself.
-- **Drop a package on the picture** to install it on that PS4, now or when you stop playing.
+- **Drop a package on the picture** to install it on that PS4, now or when you stop playing. Not tested
+  on a PS4 yet.
 - **Play a game from its page**, from the Games list, from the search box or from Home: Play starts the
   stream, then the game. It asks before it closes the one running. Only with Settings › Experimental ›
   Launch and close games on. Not tested on a PS4 yet.
@@ -46,7 +47,46 @@ What's new in PS4Upload, written for humans.
   invite opened in a browser can be opened in the app. Not tested on a PS4 yet.
 - **A phone as a controller.** A phone that has the app can be the controller of a game another device
   plays. Not tested on a PS4 yet.
+- **Picture in picture on a computer.** In the app, Play's picture can go into a small window of its
+  own that stays on top, keeps the picture's shape and opens where you left it.
+- **Screenshots and clips** from Play are saved without asking: into Photos or the gallery on a
+  phone, into Downloads on a computer.
+- **Full screen on phones.** Android hides its bars and turns the screen sideways; iPhone hides the
+  clock. On iPhone and Mac the PS button goes to the game.
+- **Your controller on a computer.** The app reads the touchpad of a DualSense or DUALSHOCK 4, a
+  DualSense's motion, and shows the game's rumble and light bar on it. On Windows, "Controller keeps
+  playing when PS4Upload is not in front" works. Not tested on a PS4 yet.
+- **Game menu** in Play: back up the running game's save, see its cheat files, and Fan boost, which
+  cools the PS4 for half an hour. Not tested on a PS4 yet.
+- **Game mode** while you play, where the system has one.
+- **Linux.** Settings › Messages & window › Graphics has switches for a window that stays white, for
+  decoding on the graphics card and for faster video. Play says when the picture is decoded without
+  the graphics card. A crashed page reloads by itself.
 - **Settings › Play Room.** Your own hub, join page and STUN servers can be set.
+- **Go live** works from the phone and iPad apps. Not tested on a PS4 yet.
+- **Remote Play** starts from Docker, and through a VPN or Tailscale relay: it said "the PS4 does
+  not answer on the network" there. Automatic wake for uploads too. Not tested on a PS4 yet.
+- **Remote Play.** A window that falls behind skips to the newest picture, instead of playing a
+  growing delay. Not tested on a PS4 yet.
+- **Remote Play** on a PS4 that is not a Pro asks for 720p when 1080p is chosen. Not tested on a
+  PS4 yet.
+- **Remote Play** can be paired as several users of one PS4: pick who to play as, or forget one of
+  them alone. Not tested on a PS4 yet.
+- **Play Together.** The host's own chat and voice work in the Remote Play window.
+- **Play Together.** Give a player one of the PS4's users, take their controller back and give it
+  back, and start the stream again at a lower bitrate while the room stays open. Send the helper
+  again to get the list of users. Not tested on a PS4 yet.
+
+- **Your settings are saved as you change them**, also in a file on your computer
+  (`.ps4upload/settings.json` in your user folder). They come back after a reinstall or when the
+  app's own storage is cleared. In a browser, more of them are the same everywhere you open the page.
+- **The same settings on every device.** The sidebar, your folders in Files, rest mode and your list of
+  PS4s now follow you between the phone and the computer that use the same PS4. Send the helper again
+  to get this. Not tested on a PS4 yet.
+- **Settings backups.** The app keeps a copy of your settings each day and before a restore, on the
+  computer and on the PS4: Settings › Backup. Passwords and pairings are never in them. The PS4 part
+  is not tested on a PS4 yet.
+- **Make package** and **Rename** remember what you chose last.
 
 ## 0.0.12
 

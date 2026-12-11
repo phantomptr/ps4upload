@@ -198,3 +198,39 @@ export async function meshAnnounce(addr: string, kind: string, text: string, opt
 export async function setMeshName(name: string, opts?: RequestOptions): Promise<void> {
   await post("/api/mesh/me", { name }, opts);
 }
+
+// ---- the documents a PS4 keeps for its devices ----
+
+export type DocAnswer = { supported: false } | { supported: true; rev: number; doc: Record<string, unknown> | null };
+
+const asObject = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+
+/** A document; `rev` 0 and `doc` null when never written. Not supported: an older helper. */
+export async function meshDocGet(addr: string, name: string, opts?: RequestOptions): Promise<DocAnswer> {
+  const b = await call(`/api/mesh/doc?${new URLSearchParams({ addr, name })}`, opts);
+  return b.supported === true ? { supported: true, rev: num(b.rev), doc: asObject(b.doc) } : { supported: false };
+}
+
+export type DocPutAnswer =
+  | { supported: false }
+  | { supported: true; saved: true; rev: number }
+  /** Another device wrote since `base`: what is there now. */
+  | { supported: true; saved: false; rev: number; doc: Record<string, unknown> | null };
+
+export async function meshDocPut(
+  addr: string,
+  name: string,
+  base: number,
+  doc: Record<string, unknown>,
+  opts?: RequestOptions,
+): Promise<DocPutAnswer> {
+  const b = await post("/api/mesh/doc", { addr, name, base, doc }, opts);
+  if (b.supported !== true) return { supported: false };
+  if (b.saved === true) return { supported: true, saved: true, rev: num(b.rev) };
+  return { supported: true, saved: false, rev: num(b.rev), doc: asObject(b.doc) };
+}
+
+/** This device's name, as every PS4 lists it. */
+export async function meshMyName(opts?: RequestOptions): Promise<string> {
+  return str((await call("/api/mesh/me", opts)).name);
+}

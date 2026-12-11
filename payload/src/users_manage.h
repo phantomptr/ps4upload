@@ -67,4 +67,8 @@ int um_rename_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t
 int um_delete_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int um_avatar_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 
+/* The users signed in now (-1 for an unused place): 0, or -1 when the PS4 does not say. Takes the
+ * registry's and the user service's locks itself. */
+int um_login_ids(int32_t ids[4]);
+
 #endif

@@ -34,6 +34,26 @@ const VALID_DAYS: i64 = 800;
 const RENEW_BEFORE_DAYS: i64 = 30;
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Handshakes in progress at once; more wait in the kernel's queue.
+const MAX_HANDSHAKES: usize = 128;
+
+/// HTTPS as it runs, for the UI (`GET /api/version`).
+#[derive(Clone, Debug, Serialize)]
+pub struct HttpsInfo {
+    /// The names and addresses the certificate covers.
+    pub names: Vec<String>,
+    pub port: u16,
+    /// SHA-256 of the certificate, `AB:CD:...`, as browsers show it.
+    pub sha256: String,
+}
+
+static INFO: std::sync::OnceLock<HttpsInfo> = std::sync::OnceLock::new();
+
+/// HTTPS as it runs now, or `None` when it is off or failed to start.
+pub fn info() -> Option<&'static HttpsInfo> {
+    INFO.get()
+}
+
 /// Whether HTTPS is on, and its port, from the environment and the HTTP port.
 pub fn wanted(http_port: u16) -> Option<u16> {
     wanted_from(
@@ -286,7 +306,11 @@ pub async fn serve_tls(
     tls: Arc<rustls::ServerConfig>,
 ) {
     let acceptor = tokio_rustls::TlsAcceptor::from(tls);
+    let turns = Arc::new(tokio::sync::Semaphore::new(MAX_HANDSHAKES));
     loop {
+        let Ok(turn) = turns.clone().acquire_owned().await else {
+            return;
+        };
         let (tcp, peer) = match listener.accept().await {
             Ok(v) => v,
             Err(_) => {
@@ -301,6 +325,7 @@ pub async fn serve_tls(
             else {
                 return;
             };
+            drop(turn);
             let svc = hyper::service::service_fn(
                 move |mut req: hyper::Request<hyper::body::Incoming>| {
                     req.extensions_mut().insert(ConnectInfo::<SocketAddr>(peer));
@@ -347,6 +372,11 @@ pub async fn start(
         info.sha256,
         info.names.join(", ")
     );
+    let _ = INFO.set(HttpsInfo {
+        names: info.names,
+        port,
+        sha256: info.sha256,
+    });
     tokio::spawn(serve_tls(listener, app, tls));
     Ok(port)
 }

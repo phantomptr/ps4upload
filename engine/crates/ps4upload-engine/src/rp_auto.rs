@@ -90,7 +90,7 @@ pub fn merge(a: &ControllerState, b: &ControllerState) -> ControllerState {
         rx: further(a.rx, b.rx),
         ry: further(a.ry, b.ry),
         touch: a.touch.or(b.touch),
-        turbo: 0,
+        turbo: a.turbo | b.turbo,
         // Only a real controller (the page's) moves; the automation pad has no sensors.
         motion: a.motion.or(b.motion),
     }

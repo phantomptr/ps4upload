@@ -4,9 +4,11 @@ import { useLocation } from "react-router";
 import { useConfirm } from "../components/ConfirmDialog";
 import { friendsConfirmed } from "../lib/friendsGuard";
 import { isLive } from "../lib/goLive";
+import { closeLeftoverPipPopups } from "../lib/pipPopups";
 import { justFailed, problemText, runSite } from "../screens/Play/goLiveText";
 import { RpPasscodeBox } from "../screens/Play/RpPasscodeBox";
 import { streamErrorMessage } from "../screens/Play/streamErrors";
+import { endLeftoverFanBoost } from "../state/fanBoost";
 import { useConsolesStore } from "../state/consoles";
 import { useGoLiveStore } from "../state/goLive";
 import { useTr } from "../state/lang";
@@ -31,6 +33,12 @@ export function RemotePlayHost() {
   const tr = useTr();
   const { pathname } = useLocation();
   const onPlay = pathname === "/play";
+  // Windows a reload of this page left behind have no player any more: closed.
+  useEffect(() => {
+    void closeLeftoverPipPopups();
+    // So is a fan boost.
+    endLeftoverFanBoost();
+  }, []);
   const stream = useRemotePlayStore((s) => s.stream);
   const pip = useRemotePlayStore((s) => !!s.pip);
   const passcode = useRemotePlayStore((s) => s.passcode);

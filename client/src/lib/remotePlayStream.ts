@@ -12,7 +12,7 @@ import { friendsRecentlyConfirmed } from "./friendsGuard";
 import { DEFAULT_PICTURE, PADDED_STRIDE_ALIGN, PicturePass, PlaneReader, chromaBlank, paddingChangesStride, cropRect, isPlaneFormat, needsPass, sharpens, upscaleSize, upscales, type PictureTools } from "./rpPicture";
 import { isLinuxDesktop } from "./platform";
 import { gstDecoderFor, gstHardwareFor, linuxCompositingOff, linuxVideoProbe } from "./linuxGraphics";
-import { decoderStarting, withDecoderStart, type DecoderStart } from "./videoDecoderGuard";
+import { decoderStarting, linuxSoftwareVideo, noteHardwarePicture, withDecoderStart, type DecoderStart } from "./videoDecoderGuard";
 import { isTauriEnv } from "./tauriEnv";
 import type { MotionReading } from "./motion";
 import { isFriendsPlaying, remotePlayWsUrl, rpStart, rpStatus, rpStop } from "../api/remotePlay";
@@ -623,6 +623,28 @@ function vibrationActuator(g: Gamepad | null): GamepadHapticActuator | null | un
   return (g as (Gamepad & { vibrationActuator?: GamepadHapticActuator | null }) | null)?.vibrationActuator;
 }
 
+/** Where one rumble level went: written to the DualSense by the app ("hid"), played through the
+ *  browser's vibration ("browser"), or nowhere ("none"). */
+export type RumblePath = "hid" | "browser" | "none";
+
+/** Play a rumble level. The desktop app writes it to a DualSense over HID: the browser's
+ *  vibration cannot reach a pad the app holds open, and some systems' web views never vibrate
+ *  one. When the app has no pad to write to, and for every other controller, the browser's
+ *  vibration plays it. */
+export async function sendRumble(
+  sink: { rumble(strong: number, weak: number): Promise<boolean> } | undefined,
+  pads: ReadonlyArray<Gamepad | null>,
+  strong: number,
+  weak: number,
+  browserPads?: () => ReadonlyArray<Gamepad | null>,
+): Promise<RumblePath> {
+  if (sink) {
+    const ok = await sink.rumble(strong, weak).catch(() => false);
+    if (ok) return "hid";
+  }
+  return playRumble(pads, strong, weak, browserPads) > 0 ? "browser" : "none";
+}
+
 /** The pads seen and how many of them have a vibration actuator, for the log and the report. */
 export function rumblePads(pads: ReadonlyArray<Gamepad | null>): { pads: number; actuators: number; names: string } {
   const real = pads.filter((g): g is Gamepad => !!g);
@@ -1096,11 +1118,21 @@ export interface StreamOptions {
   onPictureHere?: (on: boolean) => void;
   /** False: the console's rumble is not played on the controllers. */
   rumble?: () => boolean;
+  /** The desktop app's rumble writer (lib/padOutput.ts `PadRumble`): tried first for each level,
+   *  so a DualSense the app has open vibrates; when it takes none the browser's vibration plays
+   *  it. */
+  padRumble?: { rumble(strong: number, weak: number): Promise<boolean> };
+  /** The desktop app's light-bar writer (lib/padOutput.ts `PadLight`): each light-bar colour the
+   *  console sends goes to it (it hands only changes to the app). True: handed over. */
+  padLight?: { light(rgb: readonly number[]): boolean; player?(index: number): void };
+  /** What the app's controller readers did for this stream, asked once as it ends, for the
+   *  session's record (lib/padOutput.ts `nativePadStats`). */
+  padStats?: () => Promise<Record<string, number> | null>;
   onPhase: (p: StreamPhase) => void;
   onStats: (s: StreamStats) => void;
   onError: (e: StreamError) => void;
   /** The console's light-bar colour for this pad, for the screen (the desktop app also writes it
-   *  to a DualSense, `padLight`; browsers cannot set a controller's light bar). */
+   *  to the controller, `padLight`; browsers cannot set a controller's light bar). */
   onLight?: (rgb: [number, number, number]) => void;
   /** The page went to the background: let go of what only it can let go of. */
   onHidden?: () => void;
@@ -1376,6 +1408,7 @@ export class RemotePlayStream {
   private feedback: {
     rumble_received: number;
     rumble_played: number;
+    rumble_hid: number;
     rumble_browser: number;
     rumble_none: number;
     rumble_pads?: number;
@@ -1383,18 +1416,21 @@ export class RemotePlayStream {
     /** Light-bar colours from the console, those handed to the app's writer (changes only), and
      *  the last colour (#rrggbb). */
     light_received: number;
+    light_sent: number;
     light_last?: string;
   } = {
     rumble_received: 0,
     rumble_played: 0,
+    rumble_hid: 0,
     rumble_browser: 0,
     rumble_none: 0,
     light_received: 0,
+    light_sent: 0,
   };
   /** The motors were last asked to run (a stop is due when the stream pauses or the window goes). */
   private rumbling = false;
   /** Where rumble went last, and how many times the log was told it changed (bounded). */
-  private rumblePath: "browser" | "none" | null = null;
+  private rumblePath: RumblePath | null = null;
   private rumblePathLines = 0;
   /** #996: the probe's answer for this stream's codec (null: unknown, as outside the Linux app),
    *  the decoded picture's height, ticks in a row with decode p95 over the frame budget, the
@@ -2774,8 +2810,7 @@ export class RemotePlayStream {
       this.feedback.rumble_pads = seen.pads;
       this.feedback.rumble_actuators = seen.actuators;
     }
-    const path = playRumble(pads, strong, weak) > 0 ? "browser" : "none";
-    {
+    void sendRumble(this.o.padRumble, pads, strong, weak).then((path) => {
       if (counted) {
         this.feedback[`rumble_${path}`]++;
         if (path !== "none") this.feedback.rumble_played++;
@@ -2785,11 +2820,13 @@ export class RemotePlayStream {
       this.rumblePathLines++;
       const seen = rumblePads(pads);
       const where =
-        path === "browser"
+        path === "hid"
+          ? "written to the DualSense by the app"
+          : path === "browser"
             ? `played through the browser's vibration (${seen.actuators} of ${seen.pads} pads can vibrate: ${seen.names || "none"})`
             : `played nowhere: no pad here can vibrate (${seen.pads} pads${seen.names ? `: ${seen.names}` : ""})`;
       log.info("remote-play", `rumble: ${where}`);
-    }
+    });
   }
 
   /** Stop the motors (the stream paused, the window was left, the page went away). */
@@ -2854,8 +2891,15 @@ export class RemotePlayStream {
         page_stalls: { over_ms: StallMeter.STALL_MS, count: this.stalls.stalls, longest_ms: Math.round(this.stalls.longestMs), total_ms: Math.round(this.stalls.totalMs) },
       });
       this.diag.end(this.endReason ?? (this.stopping ? "stopped" : this.engineEnded ? "ended" : "closed"));
-      // The controller effects: what came and what was played.
-      this.diag.set({ pad_feedback: { ...this.feedback } });
+      // The controller effects: what came, and (the desktop app) what its readers did with it.
+      const diag = this.diag;
+      diag.set({ pad_feedback: { ...this.feedback } });
+      // Taken again once the readers answer: a rumble's path is known only once its write is
+      // answered, which may be after the end.
+      void this.o.padStats?.().then(
+        (native) => native && diag.set({ pad_feedback: { ...this.feedback, native } }),
+        () => {},
+      );
     }
     this.stopMse();
     this.stopMseAudio();
@@ -2901,6 +2945,7 @@ export class RemotePlayStream {
       host?: string;
       rumble?: [number, number];
       light?: [number, number, number];
+      pad_player?: number;
       pong?: unknown;
       engine_us?: unknown;
       keyboard?: RpKeyboardMsg;
@@ -2940,7 +2985,13 @@ export class RemotePlayStream {
     if (s.light) {
       this.feedback.light_received++;
       if (Array.isArray(s.light)) this.feedback.light_last = `#${s.light.map((v) => (Number(v) & 255).toString(16).padStart(2, "0")).join("")}`;
+      // Not while the controller is not played here (as rumble).
+      if (this.pictureOn && this.o.padLight?.light(s.light)) this.feedback.light_sent++;
       this.o.onLight?.(s.light);
+      return;
+    }
+    if (typeof s.pad_player === "number") {
+      this.o.padLight?.player?.(s.pad_player);
       return;
     }
     if (s.stats && typeof s.stats === "object") {
@@ -3403,6 +3454,9 @@ export class RemotePlayStream {
     const f = format || "opaque";
     if (f === this.frameFormat) return;
     this.frameFormat = f;
+    // The Linux app: NV12 is the graphics card at work, which the crash recovery takes into
+    // account.
+    noteHardwarePicture(f);
     if (this.frameFormatChanges++ >= 8) return;
     this.diag?.set({ frame_format: f });
     // The Linux app: which GStreamer decoder WebKit really took, since it accepts prefer-hardware
@@ -3555,7 +3609,8 @@ export class RemotePlayStream {
       // the device has none for this codec, configure() fails and no picture ever comes.
       // Software when asked (Settings › Video decoding) or after the hardware one gave a picture
       // that could not be put right.
-      const software = this.o.decoding === "software" || this.softwareAfterBadFrame;
+      // The Linux app decoding in software this launch (Settings, Graphics) too.
+      const software = this.o.decoding === "software" || this.softwareAfterBadFrame || linuxSoftwareVideo();
       const base: VideoDecoderConfig = description ? { codec, description, optimizeForLatency: true } : { codec, optimizeForLatency: true };
       let cfg: VideoDecoderConfig = {
         ...base,

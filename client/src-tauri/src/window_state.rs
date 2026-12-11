@@ -13,7 +13,7 @@
 //! does is pulled fully onto the monitor it overlaps most, shrunk to that monitor's work area
 //! (never below the window's minimum size).
 //!
-//! The window is created hidden (`build_main` in lib.rs), placed, then shown, so it never
+//! The window is created hidden (pip_window::build_main), placed, then shown, so it never
 //! jumps. Changes are saved half a second after the last move or resize, and once more at exit.
 //! Not while minimized or full screen; while maximized only the flag changes, so un-maximizing
 //! after the next launch returns to the size it had before.
@@ -32,7 +32,7 @@ const MAIN: &str = "main";
 const SAVE_DELAY: Duration = Duration::from_millis(500);
 /// Logical pixels the frame adds above the content (title bar, borders), allowed for when the
 /// window has to fit a monitor.
-const FRAME_HEIGHT: f64 = 40.0;
+pub(crate) const FRAME_HEIGHT: f64 = 40.0;
 /// Logical pixels the frame may sit past a monitor's edge: Windows counts its invisible resize
 /// borders (about 7 px) in the window's outer position.
 const EDGE_SLACK: f64 = 8.0;
@@ -81,7 +81,7 @@ fn parse(bytes: &[u8]) -> Option<Saved> {
 }
 
 /// Whether a saved place has finite, positive, not absurdly large numbers.
-fn usable(s: &Saved) -> bool {
+pub(crate) fn usable(s: &Saved) -> bool {
     let finite = [s.x, s.y, s.width, s.height].iter().all(|v| v.is_finite());
     let sane = s.x.abs() < MAX_COORD
         && s.y.abs() < MAX_COORD
@@ -94,7 +94,7 @@ fn usable(s: &Saved) -> bool {
 
 /// Where a saved window opens, given the connected monitors (`primary` indexes into them) and
 /// the window's minimum inner size. None when there are no monitors to place it on.
-fn place(
+pub(crate) fn place(
     saved: &Saved,
     monitors: &[Monitor],
     primary: Option<usize>,
@@ -147,11 +147,11 @@ fn place(
     })
 }
 
-fn outer_size(width: f64, height: f64, scale: f64) -> (f64, f64) {
+pub(crate) fn outer_size(width: f64, height: f64, scale: f64) -> (f64, f64) {
     (width * scale, (height + FRAME_HEIGHT) * scale)
 }
 
-fn overlap(a: f64, a_len: f64, b: f64, b_len: f64) -> f64 {
+pub(crate) fn overlap(a: f64, a_len: f64, b: f64, b_len: f64) -> f64 {
     ((a + a_len).min(b + b_len) - a.max(b)).max(0.0)
 }
 
@@ -260,7 +260,7 @@ fn restore<R: Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 /// The connected monitors' work areas in the desktop's own units, and which one is the primary.
-fn monitors_of(
+pub(crate) fn monitors_of(
     list: &[tauri::Monitor],
     primary: Option<&tauri::Monitor>,
 ) -> (Vec<Monitor>, Option<usize>) {
@@ -288,7 +288,7 @@ fn monitors_of(
 }
 
 /// Moves and sizes a window to a placement (not the maximized flag).
-fn apply<R: Runtime>(win: &tauri::WebviewWindow<R>, p: &Placement) {
+pub(crate) fn apply<R: Runtime>(win: &tauri::WebviewWindow<R>, p: &Placement) {
     // The position first: moving onto a monitor with another scale resizes the window there,
     // and the logical size below is then measured on the right monitor.
     if IN_POINTS {
@@ -348,7 +348,7 @@ fn current<R: Runtime>(window: &Window<R>) -> Option<Saved> {
 
 /// A window's place and size as they are now, or None when it cannot be read or is parked
 /// off screen (minimized). The caller rules out maximized / full screen.
-fn normal_geometry<R: Runtime>(window: &Window<R>) -> Option<Saved> {
+pub(crate) fn normal_geometry<R: Runtime>(window: &Window<R>) -> Option<Saved> {
     let scale = window.scale_factor().ok()?;
     let pos = window.outer_position().ok()?;
     let size = window.inner_size().ok()?.to_logical::<f64>(scale);
@@ -412,7 +412,12 @@ pub fn flush() {
 }
 
 fn write(path: &Path, state: &Saved) -> std::io::Result<()> {
-    let bytes = serde_json::to_vec_pretty(state).map_err(std::io::Error::other)?;
+    write_json(path, state)
+}
+
+/// Writes `value` as JSON to `path`, whole or not at all.
+pub(crate) fn write_json<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
+    let bytes = serde_json::to_vec_pretty(value).map_err(std::io::Error::other)?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }

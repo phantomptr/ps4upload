@@ -908,6 +908,15 @@ pub(crate) fn attach(console: &str, pid: u64, name: &str, player: Option<u8>, ho
     attach_as(console, pid, name, player, device)
 }
 
+/// A page or device of the host's hears the room on `console` (tests).
+#[cfg(test)]
+pub(crate) fn host_listens(console: &str) -> bool {
+    with_room(console, |r| {
+        r.people.get(&HOST_PID).is_some_and(|p| p.here())
+    })
+    .unwrap_or(false)
+}
+
 /// The host's PS4Upload Play on the TV (play_app.rs): talks and hears as the host, as a host page
 /// does. One host voice at a time: the last of the host's devices to turn the mic on has it.
 pub(crate) fn attach_tv(console: &str) -> Link {

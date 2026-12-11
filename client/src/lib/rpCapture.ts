@@ -2,11 +2,13 @@
 //
 // The picture is the stream's own canvas (its pixel size is the stream's, whatever size it is
 // shown at), and a clip is that canvas's captureStream() plus a tap on the game's sound
-// (RemotePlayStream.captureMedia) through MediaRecorder. Saving: a download in a browser, the Save
-// window in the app. On a phone's browser the system share sheet is offered too, whose Save Image
-// / Save Video puts it in the photo library.
+// (RemotePlayStream.captureMedia) through MediaRecorder. Saving: a download in a browser; in the
+// app, straight into Downloads (Documents on iPhone) with no dialog, so a screenshot taken
+// mid-game never stops the game for a question. On a phone it goes to the photo library instead
+// (Save to Photos, on by default): the phone apps add it themselves (save_photos.rs); a phone's
+// browser offers the system share sheet, whose Save Image / Save Video puts it there.
 
-import { saveBinaryFile } from "./desktop";
+import { log } from "../state/logs";
 import { isMobile } from "./platform";
 import { isTauriEnv } from "./tauriEnv";
 
@@ -71,9 +73,18 @@ export function clipClock(ms: number): string {
 
 /** Where a saved screenshot or clip went. */
 export interface SavedCapture {
-  /** A file path in the app, or "" for a browser download (the browser says where); null: the
-   *  person closed the app's Save window. */
+  /** A file path in the app, "Photos" on iPhone, the gallery's album on Android, or null for a
+   *  browser download (the browser says where). */
   where: string | null;
+  /** It went into the photo library. */
+  photos: boolean;
+  /** The phone's owner does not let the app add to Photos, so it was saved as a file. */
+  denied?: boolean;
+}
+
+/** The phone apps save straight into the photo library. */
+export function appSavesToPhotos(): boolean {
+  return isTauriEnv() && isMobile();
 }
 
 /** A phone's browser can hand this file to the system share sheet (Save Image / Save Video). */
@@ -92,12 +103,48 @@ export function captureFile(blob: Blob, name: string): File {
   return new File([blob], name, { type });
 }
 
-/** Save a screenshot or clip as a file. Throws when it could not be saved. */
-export async function saveCapture(blob: Blob, name: string): Promise<SavedCapture> {
-  return { where: await saveFile(blob, name) };
+/** Save a screenshot or clip: into the photo library when `toPhotos` and this is a phone app
+ *  (a refusal falls back to a file), else as a file. Throws when it could not be saved. */
+export async function saveCapture(blob: Blob, name: string, toPhotos = false): Promise<SavedCapture> {
+  let denied = false;
+  if (toPhotos && appSavesToPhotos()) {
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const where = await invoke<string>("save_to_photos", new Uint8Array(await blob.arrayBuffer()), {
+        headers: {
+          "x-name": encodeURIComponent(name),
+          "x-mime": encodeURIComponent(captureFile(blob, name).type),
+        },
+      });
+      return { where, photos: true };
+    } catch (e) {
+      denied = String(e).includes("photos_denied");
+      log.warn("remote-play", `save to Photos: ${String(e)}`);
+    }
+  }
+  const where = await saveFile(blob, name);
+  return denied ? { where, photos: false, denied } : { where, photos: false };
 }
 
-/** Save a screenshot or clip as a file: a download in a browser, the Save window in the app. */
-export function saveFile(blob: Blob, name: string): Promise<string | null> {
-  return saveBinaryFile(name, name, blob);
+/** Save a screenshot or clip as a file. Returns where it went in the app (a path), or null for a
+ *  browser download (the browser says where). Throws when it could not be saved. */
+export async function saveFile(blob: Blob, name: string): Promise<string | null> {
+  if (!isTauriEnv()) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Not at once: a large clip may still be being read by the download.
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return null;
+  }
+  const { invoke } = await import("@tauri-apps/api/core");
+  // The app picks the folder (Downloads, or Documents on iPhone) and a free name (save_files.rs).
+  return invoke<string>("save_binary_file", new Uint8Array(await blob.arrayBuffer()), {
+    headers: { "x-name": encodeURIComponent(name) },
+  });
 }

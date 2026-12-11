@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { ListOrdered, Loader2, Play, Square, X } from "lucide-react";
 import { logAction } from "../lib/appLog";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { SHARED_EVENT } from "../state/sharedPrefs";
+import { SHARED_EVENT } from "../lib/sharedPrefs";
 import { useTr } from "../state/lang";
 import { runPlaylist, stopPlaylist, usePlaylistRuns } from "../state/payloadPlaylist";
 import { Button } from "./Button";

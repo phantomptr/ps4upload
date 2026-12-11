@@ -36,7 +36,7 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
-import { SHARED_EVENT } from "../state/sharedPrefs";
+import { SHARED_EVENT } from "../lib/sharedPrefs";
 
 const FOLDERS_KEY = "ps4upload.library.folders";
 

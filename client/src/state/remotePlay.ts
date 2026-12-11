@@ -29,8 +29,11 @@ import { backgroundPadsAvailable, dedupeAppPads, gamepadsOf, padsLive } from "..
 import { deadzonesFor, profileFor } from "../lib/padProfiles";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { holdAwake } from "../lib/holdAwake";
+import { setGameMode } from "../lib/gameMode";
 import { setPadForwardReason } from "../lib/androidPadBridge";
-import { padTouchState, setPadTouchpad } from "../lib/padTouchpad";
+import "../lib/padTouchpadNative";
+import { padMotion, padTouchState, setPadTouchpad } from "../lib/padTouchpad";
+import { nativePadStats, padOutputCapable, PadLight, PadRumble } from "../lib/padOutput";
 import { currentMotion } from "../lib/rpMotion";
 import { applyControls } from "../lib/gameControls";
 import { DEFAULT_PICTURE, readPicture, type PictureTools } from "../lib/rpPicture";
@@ -111,6 +114,11 @@ export interface RpPrefs {
   /** Android app: leaving the app while playing keeps the picture floating over other apps
    *  (Android's picture in picture, lib/androidPip.ts). */
   systemPip: boolean;
+  /** Desktop app: the picture-in-picture window stays on top of other windows (lib/pipOnTop.ts). */
+  pipOnTop: boolean;
+  /** Desktop app: resizing the picture-in-picture window keeps the picture's shape, no black
+   *  bars (lib/pipShape.ts). */
+  pipKeepShape: boolean;
   /** What a new session starts with: the picture, sound and controller on this device, or none
    *  of them (Go live and Play Together keep getting the stream; #670, #649). */
   pictureHere: boolean;
@@ -147,6 +155,8 @@ export const DEFAULT_RP_PREFS: RpPrefs = {
   deadzone: null,
   miniPlayer: true,
   systemPip: true,
+  pipOnTop: true,
+  pipKeepShape: true,
   pictureHere: true,
 };
 
@@ -205,6 +215,8 @@ export function loadRpPrefs(): RpPrefs {
       buttonMap: readButtonMap(p.buttonMap),
       psCombo: p.psCombo === true,
       padInBackground: p.padInBackground === true,
+      pipOnTop: p.pipOnTop !== false,
+      pipKeepShape: p.pipKeepShape !== false,
       mouseTouchpad: p.mouseTouchpad === true,
       deadzone: typeof p.deadzone === "number" && p.deadzone >= 0 && p.deadzone <= 0.95 ? p.deadzone : null,
     };
@@ -263,8 +275,8 @@ interface RpState {
   keymap: Record<string, KeyAction>;
   /** The Remote Play screen is on show: only then do controllers drive the console. */
   onScreen: boolean;
-  /** The picture is in picture in picture, and how: a window of its own (the browser's
-   *  Document Picture-in-Picture), or the browser's video picture in picture. */
+  /** The picture is in picture in picture, and how: a window of its own (desktop app popup or
+   *  the browser's Document Picture-in-Picture), or the browser's video picture in picture. */
   pip: PipKind | null;
   /** The picture-in-picture window, when the picture is in one (not for "video"). */
   pipWindow: Window | null;
@@ -287,9 +299,9 @@ interface RpState {
   setPip: (kind: PipKind | null, win?: Window | null) => void;
 }
 
-/** document: the browser's Document Picture-in-Picture; video: the browser's video picture in
- *  picture (picture only). */
-export type PipKind = "document" | "video";
+/** popup: the desktop app's always-on-top window; document: the browser's Document
+ *  Picture-in-Picture; video: the browser's video picture in picture (picture only). */
+export type PipKind = "popup" | "document" | "video";
 
 // rpInput and pauseRpInput live in ./rpInput (kept small: the friend's and the phone's pages
 // read rpInput, and importing this store would carry all of Remote Play into them).
@@ -385,8 +397,9 @@ function readPad(): PadState {
     // The page's own PS button (the bar's, the menu's).
     buttons: rpInput.ps ? both.buttons | PadButton.PS : both.buttons,
     touch: rpInput.touch ?? pt?.touch ?? rpInput.touchPad.touch ?? swipe,
-    // A phone's motion, or a controller's this browser reads (lib/rpMotion.ts).
-    motion: s.prefs.motion ? currentMotion() : null,
+    // A phone's motion, or a controller's this browser reads (lib/rpMotion.ts), else a
+    // DualSense's the app reads with its touchpad (same rule).
+    motion: (s.prefs.motion ? currentMotion() : null) ?? (live ? padMotion() : null),
   };
   // The running game's turbo, mouse aim and macros (Game panel › Controls).
   const out = applyControls(merged, controls, rpInput.held, rpControls, now);
@@ -461,6 +474,10 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
     // A page joining a running session asks for nothing: the session has its bitrate.
     const askedKbps = opts?.attach ? 0 : (quality?.bitrateKbps ?? prefs.bitrateKbps) || 0;
     let played = false;
+    // The desktop app writes the console's rumble and light bar to a controller it has open, also
+    // one plugged in after the start; it gets its own light back when the stream ends.
+    const padRumble = padOutputCapable() ? new PadRumble() : undefined;
+    const padLight = padOutputCapable() ? new PadLight() : undefined;
     const stream: RemotePlayStream = new RemotePlayStream({
       pictureHere,
       onPictureHere: (on) => {
@@ -486,15 +503,30 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
           "warn",
           why === "slow"
             ? trStatic("rp_picture_off_slow", "Picture tools turned off: this device could not keep up.")
-            : trStatic("rp_picture_off_failed", "Picture tools turned off: this device has no WebGL 2."),
+            : why === "linux"
+              ? trStatic(
+                  "rp_picture_off_linux",
+                  "Sharpen and upscaling are off: with the Linux app's safe graphics, drawing them makes the stream lag. Chrome on Linux has them.",
+                )
+              : trStatic("rp_picture_off_failed", "Picture tools turned off: this device has no WebGL 2."),
         ),
       rumble: () => get().prefs.rumble,
+      padRumble,
+      padLight,
+      padStats: padOutputCapable()
+        ? async () => {
+            const st = await nativePadStats();
+            if (st) log.info("remote-play", `controller effects at the end: ${JSON.stringify(st)}`);
+            return st as Record<string, number> | null;
+          }
+        : undefined,
       onPhase: (p) => {
         if (get().stream !== stream) return;
         if (p === "playing") played = true;
         set({ phase: p });
         if (p === "ended") {
           noteEnded(t.host);
+          padRumble?.stop();
           rpInput.held.clear();
           set({ stream: null, light: null, keyboard: null, passcode: null, sessionQuality: null });
         }
@@ -583,6 +615,11 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
     get().stream?.setFrameWindow(kind ? win : null);
   },
 }));
+
+// The OS's game mode (lib/gameMode.ts) while a stream plays, on any screen. Off at start-up:
+// nothing plays yet, and a hold a reloaded page left on is let go.
+setGameMode(false);
+useRemotePlayStore.subscribe((s) => setGameMode(!!s.stream && s.phase === "playing" && s.pictureHere));
 
 // Keep the screen on while playing (a controller does not count as touching the phone). From the
 // store, not a screen: the stream keeps playing in the mini player on other screens.

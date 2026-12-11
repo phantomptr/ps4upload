@@ -62,8 +62,12 @@ import {
   holdPageStill,
   inAndroidApp,
   isPhoneSized,
+  focusForControllers,
+  focusTakenFrom,
+  holdControllerHome,
   lockLandscape,
   PHONE_LANDSCAPE_QUERY,
+  setIosStatusBarHidden,
   setWindowFullscreen,
   unlockOrientation,
   useMedia,
@@ -164,6 +168,8 @@ import { CaptureBarButtons, CaptureOverlay } from "./CaptureControls";
 import { LatencyLine, QualityNotice } from "./NetworkExtras";
 import { sameUserEndMessage, startNotPaired, streamErrorFor, streamErrorMessage } from "./streamErrors";
 import { CaptureVideo } from "./CaptureVideo";
+import { SoftwareDecodeNote } from "./SoftwareDecodeNote";
+import { linuxSoftwareVideo, linuxSoftwareVideoAfterCrash } from "../../lib/videoDecoderGuard";
 import { RpKeyboardBox } from "./RpKeyboardBox";
 import { RpPasscodeBox } from "./RpPasscodeBox";
 import { pressClosedSettings, SETTINGS_OPENER, SettingsDrawer } from "./SettingsDrawer";
@@ -572,6 +578,23 @@ export function StreamPanel({
   const consoles = useConsolesStore((s) => s.consoles);
   const selectConsole = useConsolesStore((s) => s.select);
   const nameOf = (a: string) => consoles.find((c) => c.addr === a)?.name || a;
+  // The iOS and Mac apps hand controllers to the page only while it has the focus: take it on
+  // show and whenever a stream starts here.
+  useEffect(() => {
+    void focusForControllers();
+  }, [running]);
+  // iOS and the Mac app: the PS button goes to the console during a stream, not to the system's
+  // Games overlay. A controller paired later gets the same.
+  useEffect(() => {
+    if (!running) return;
+    const hold = () => holdControllerHome(true);
+    hold();
+    window.addEventListener("gamepadconnected", hold);
+    return () => {
+      window.removeEventListener("gamepadconnected", hold);
+      holdControllerHome(false);
+    };
+  }, [running]);
   // The controller's motion sensors while motion controls are on: a controller this browser may
   // read, and a phone's own.
   useEffect(() => {
@@ -686,7 +709,7 @@ export function StreamPanel({
   // Android app is in picture in picture (layout/RemotePlayMini AndroidPipPicture shows it).
   useEffect(() => {
     const host = canvasHost.current;
-    if (!stream || !host || !running || pip === "document" || androidPip) return;
+    if (!stream || !host || !running || pip === "popup" || pip === "document" || androidPip) return;
     return stream.mount(host);
     // Full screen moves the stage (a portal), so the picture follows it.
   }, [stream, full, running, pip, androidPip]);
@@ -871,15 +894,28 @@ export function StreamPanel({
   );
   // Into or out of full screen the stage is a new element: keep the keyboard on it, both ways
   // (out of full screen the keys went to the page, and the stream lost its controls: #720).
+  // The Mac app also gives the web view the window's focus back: the system sends the controller
+  // only to the key window's first responder, which after full screen may be another view. Asked
+  // again once the window's own animation is over; said in the log when it was needed. Desktop
+  // app only (the command does nothing outside the Mac).
   const wasFull = useRef(full);
   useEffect(() => {
     if (wasFull.current === full) return;
     wasFull.current = full;
     stage.current?.focus();
+    const take = (when: string) => {
+      if (!isTauriEnv() || isMobile()) return;
+      void focusForControllers().then((was) => {
+        const from = focusTakenFrom(was);
+        if (from) log.info("remote-play", `full screen ${full ? "on" : "off"} (${when}): the focus was on ${from}, given back to the picture`);
+      });
+    };
+    take("at once");
     const later = window.setTimeout(() => {
       // Not taken from a box of the app the player went to meanwhile.
       const active = document.activeElement;
       if (!active || active === document.body) stage.current?.focus();
+      take("after the window settled");
     }, FULL_SETTLE_MS);
     return () => window.clearTimeout(later);
   }, [full]);
@@ -904,6 +940,13 @@ export function StreamPanel({
       stage.current?.focus();
     }
   }, [tvFull, running, stream, full, pip, androidPip, enterFull]);
+  // The iOS app: no status bar (the clock) over the picture in full screen, however it started
+  // (the button or the phone turned sideways), and back on leaving.
+  useEffect(() => {
+    if (!full) return;
+    setIosStatusBarHidden(true);
+    return () => setIosStatusBarHidden(false);
+  }, [full]);
   // Into full screen: the controls (and the Controller/Touchpad switch) show, then hide.
   useEffect(() => {
     if (full) showChrome();
@@ -1301,6 +1344,15 @@ export function StreamPanel({
           )}
           {/* The browser held the sound back (no click right before the session started): any
               click or key starts it; this button says so and is one. */}
+          {/* The Linux app decodes the picture on the processor where it can stutter. */}
+          {playing && stats?.softwareDecode && !settingsOpen && !pip && (
+            <SoftwareDecodeNote
+              reason={stats.softwareDecode}
+              low={showBar && !compact}
+              hardwareOff={linuxSoftwareVideo()}
+              afterCrash={linuxSoftwareVideoAfterCrash()}
+            />
+          )}
           {playing && stats?.soundBlocked && !settingsOpen && !pip && (
             <button
               type="button"

@@ -29,7 +29,10 @@ set -e
 here="$(cd "$(dirname "$0")" && pwd)"
 
 # See (2) above. A value you set yourself always wins.
-if [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER:-}" ]; then
+# Settings, Graphics, Faster video saved on: left unset, so the app decides (WebKitGTK's own
+# renderer, or the rescues again in Safe graphics mode or after the app turned Faster video off).
+gpu_renderer_file="${XDG_CONFIG_HOME:-$HOME/.config}/com.phantomptr.ps4upload/gpu-renderer"
+if [ -z "${WEBKIT_DISABLE_DMABUF_RENDERER:-}" ] && [ ! -e "$gpu_renderer_file" ]; then
     WEBKIT_DISABLE_DMABUF_RENDERER=1
     export WEBKIT_DISABLE_DMABUF_RENDERER
 fi

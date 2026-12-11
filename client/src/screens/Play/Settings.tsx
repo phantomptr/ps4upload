@@ -2,10 +2,10 @@ import { Button, Select, Toggle } from "../../components";
 import { DEFAULT_PICTURE, type Enhance, type PictureTools } from "../../lib/rpPicture";
 import { useTr } from "../../state/lang";
 import { isMobile, isWindows } from "../../lib/platform";
-import { isTauriEnv } from "../../lib/tauriEnv";
 import { backgroundPadsAvailable } from "../../lib/nativePad";
 import { androidPipAvailable } from "../../lib/androidPip";
-import { holdsComputerAwake } from "../../lib/holdAwake";
+import { appSavesToPhotos } from "../../lib/rpCapture";
+import { gameModeKind } from "../../lib/gameMode";
 import { mseAvailable } from "../../lib/remotePlayStream";
 import { AUTO_MAX_KBPS, RP_BITRATES, useRemotePlayStore, type RpPrefs, padsCannotVibrate } from "../../state/remotePlay";
 import { RpMotionSetup } from "../../components/RpMotionSetup";
@@ -120,13 +120,38 @@ function PictureToolsSetting() {
   );
 }
 
-/** What the app asks of this computer while a stream plays (only the app can ask). */
+/** What the app asks of this device's OS while a stream plays (only the app can ask). */
 function GameModeNote() {
   const tr = useTr();
-  if (!holdsComputerAwake()) return null;
+  const kind = gameModeKind();
+  if (!kind) return null;
+  const text = {
+    mac: tr(
+      "rp_game_mode_mac",
+      undefined,
+      "While you play, the computer and screen stay awake. Full screen also turns on Game Mode (macOS 14 and later).",
+    ),
+    ios: tr(
+      "rp_game_mode_ios",
+      undefined,
+      "Game Mode turns on while the app fills the screen (iOS and iPadOS 18 and later).",
+    ),
+    // Windows lets no app turn on its Game Mode.
+    windows: tr("rp_awake_note", undefined, "While you play, the computer and screen stay awake."),
+    linux: tr(
+      "rp_game_mode_linux",
+      undefined,
+      "While you play, the computer and screen stay awake, and GameMode (gamemoded) turns on if it is installed.",
+    ),
+    android: tr(
+      "rp_game_mode_android",
+      undefined,
+      "While you play, the screen stays on, the device keeps a steady speed where it can, and a TV on HDMI is asked for its game mode.",
+    ),
+  }[kind];
   return (
     <p className="text-xs text-[var(--color-muted)]" data-testid="rp-game-mode">
-      {tr("rp_awake_note", undefined, "While you play, the computer and screen stay awake.")}
+      {text}
     </p>
   );
 }
@@ -459,16 +484,24 @@ export function SettingsBody({ tab, running }: { tab: SettingsTab; running: bool
               "While you play, the last seconds are kept on this computer; Save replay (on the bar) saves them as a video. Nothing is saved until you press it.",
             )}
           </Hint>
-          {isMobile() && !isTauriEnv() && (
+          {isMobile() && (
             <Toggle
               checked={prefs.toPhotos}
               onChange={(v) => setPrefs({ toPhotos: v })}
               label={tr("rp_to_photos", undefined, "Save screenshots and clips to Photos")}
-              hint={tr(
-                "rp_to_photos_hint_web",
-                undefined,
-                "After each one, tap Save to Photos and choose Save Image or Save Video. Off, they download.",
-              )}
+              hint={
+                appSavesToPhotos()
+                  ? tr(
+                      "rp_to_photos_hint_app",
+                      undefined,
+                      "Straight into Photos (on Android, the gallery's PS4Upload album). Off, they go to Downloads.",
+                    )
+                  : tr(
+                      "rp_to_photos_hint_web",
+                      undefined,
+                      "After each one, tap Save to Photos and choose Save Image or Save Video. Off, they download.",
+                    )
+              }
             />
           )}
         </Section>

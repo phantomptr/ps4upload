@@ -3,7 +3,7 @@
 // its update merged in. The engine checks the pair and the room first, then builds in the
 // background; Activity follows the build with Stop (state/packageBuilds.ts).
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import clsx from "clsx";
 import { FolderOpen, FolderSearch, Loader2, PackageOpen, PackagePlus, Square, X } from "lucide-react";
@@ -27,6 +27,8 @@ import { isDesktopApp, pickFolder, pickPackages, canShowInFolder, showInFolder }
 import { errorText, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { kindKey } from "../lib/library";
+import { safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
+import { SHARED_EVENT } from "../lib/sharedPrefs";
 import { stageKey, wholeGameOffered, whyKey } from "../lib/packageBuild";
 import { useTr } from "../state/lang";
 import { trackBuild, usePackageBuilds } from "../state/packageBuilds";
@@ -54,6 +56,30 @@ export default function MakePackage() {
   );
 }
 
+// Kept, and shared between the browsers of one server (lib/sharedPrefs).
+const OUTPUT_KEY = "ps4upload.package.output_dir";
+const KEEP_BOTH_KEY = "ps4upload.package.keep_both";
+const GENTLE_KEY = "ps4upload.package.gentle";
+
+/** A text setting kept in storage under `key`; "" when there is none. */
+function useSaved(key: string): [string, (v: string) => void] {
+  const [value, setValue] = useState(() => safeGetItem(key) ?? "");
+  useEffect(() => {
+    const read = () => setValue(safeGetItem(key) ?? "");
+    window.addEventListener(SHARED_EVENT, read);
+    return () => window.removeEventListener(SHARED_EVENT, read);
+  }, [key]);
+  const save = useCallback(
+    (v: string) => {
+      setValue(v);
+      if (v) safeSetItem(key, v);
+      else safeRemoveItem(key);
+    },
+    [key],
+  );
+  return [value, save];
+}
+
 function Maker() {
   const tr = useTr();
   const desktop = isDesktopApp();
@@ -61,10 +87,14 @@ function Maker() {
   const [source, setSource] = useState(() => params.get("source") ?? "");
   const [update, setUpdate] = useState(() => params.get("update") ?? "");
   const [wholeGame, setWholeGame] = useState(false);
-  const [outputDir, setOutputDir] = useState("");
+  const [outputDir, setOutputDir] = useSaved(OUTPUT_KEY);
   const [name, setName] = useState("");
-  const [keepBoth, setKeepBoth] = useState(false);
-  const [gentle, setGentle] = useState(false);
+  const [keepBothNow, setKeepBothNow] = useSaved(KEEP_BOTH_KEY);
+  const [gentleNow, setGentleNow] = useSaved(GENTLE_KEY);
+  const keepBoth = keepBothNow === "1";
+  const gentle = gentleNow === "1";
+  const setKeepBoth = (on: boolean) => setKeepBothNow(on ? "1" : "0");
+  const setGentle = (on: boolean) => setGentleNow(on ? "1" : "0");
   const [check, setCheck] = useState<Check>({ state: "idle" });
   const [notice, setNotice] = useState("");
   const [starting, setStarting] = useState(false);

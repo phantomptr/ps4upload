@@ -1,11 +1,23 @@
 // The Linux desktop app's controllers, for a WebKitGTK built without libmanette: its Gamepad API
-// never sees a controller, so the app reads them from the kernel (src-tauri/src/pad_native.rs)
-// and sends each change as a `pad-native` event, which goes into the same bridge the Android app
-// uses (lib/nativePad.ts). There they are preferred: a WebKitGTK that sees a pad may misread it.
+// never sees a controller, so the app reads them from the kernel (src-tauri
+// pad_native.rs) and sends each change as a `pad-native` event, which goes into the
+// same bridge the Android app uses (lib/nativePad.ts). The bridge offers them only while the
+// browser sees no controller itself, except on Linux, where they are preferred: a WebKitGTK that
+// sees a pad may misread it (#668, see lib/nativePad.ts).
+//
+// The Windows app does the same for a DualSense: WebView2 saw none for some players
+// while Windows listed the pad as working, so the app reads it over HID itself.
+//
+// Both readers keep reading while another app is in front, so with Settings › Controls ›
+// "Controller keeps playing when PS4Upload is not in front" the stream reads only them
+// then (state/remotePlay.ts rpGamepads).
 
-import { logAction } from "./appLog";
+import { listen } from "@tauri-apps/api/event";
+
+import { invoke } from "@tauri-apps/api/core";
+import { log } from "../state/logs";
 import { preferNativePads } from "./nativePad";
-import { isLinuxDesktop } from "./platform";
+import { isLinuxDesktop, isWindows } from "./platform";
 import { isTauriEnv } from "./tauriEnv";
 
 interface NativePadEvent {
@@ -18,22 +30,27 @@ interface NativePadEvent {
 
 let started = false;
 
-/** On Linux: listen for the app's controllers, then ask it to read them (it sends each one
- *  again, so a reloaded page has them at once). Elsewhere nothing: the Gamepad API is used. */
+/** On Linux and Windows: listen for the app's controllers, then ask it to read them (it sends
+ *  each one again, so a reloaded page has them at once). Elsewhere nothing: the Gamepad API is
+ *  used. */
 export async function startNativePads(): Promise<void> {
-  if (started || !isTauriEnv() || !isLinuxDesktop()) return;
+  if (started || !isTauriEnv() || !(isLinuxDesktop() || isWindows())) return;
   started = true;
-  preferNativePads();
+  if (isLinuxDesktop()) preferNativePads();
   try {
-    const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
     // Which reader a controller goes through, for a bug report.
     const seen = new Set<number>();
     await listen<NativePadEvent>("pad-native", (e) => {
       const { slot, id, connected } = e.payload;
-      if (!connected) seen.delete(slot);
-      else if (!seen.has(slot)) {
+      if (connected && !seen.has(slot)) {
         seen.add(slot);
-        logAction(`controller read by the app: ${id}`);
+        const own = (navigator.getGamepads?.() ?? []).filter((g) => !!g?.connected).map((g) => g?.id);
+        log.info(
+          "remote-play",
+          `controller: the app reads "${id}"; the browser sees ${own.length ? own.map((o) => `"${o}"`).join(", ") : "none"}`,
+        );
+      } else if (!connected) {
+        seen.delete(slot);
       }
       window.__ps4uNativePad?.(e.payload);
     });

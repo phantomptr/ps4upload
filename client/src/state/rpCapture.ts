@@ -14,7 +14,7 @@ import { log } from "./logs";
 
 /** What the last screenshot or clip came to, shown on the picture for a moment. */
 export type CaptureNotice =
-  | { kind: "shot" | "clip"; name: string; path: string | null }
+  | { kind: "shot" | "clip"; name: string; path: string | null; photos?: boolean; denied?: boolean }
   /** A phone's browser: ready for the share sheet (Save to Photos) or a download, on a tap. */
   | { kind: "ready"; what: "shot" | "clip"; file: File }
   | { kind: "error"; what: "shot" | "clip" };
@@ -56,7 +56,7 @@ export const useRpCaptureStore = create<CaptureState>((set, get) => {
   const notify = (n: CaptureNotice) => {
     window.clearTimeout(noticeTimer);
     set({ notice: n });
-    const ms = n.kind === "ready" ? 20_000 : n.kind === "error" ? 6000 : 4000;
+    const ms = n.kind === "ready" ? 20_000 : n.kind === "error" || n.denied ? 6000 : 4000;
     noticeTimer = window.setTimeout(() => set({ notice: null }), ms);
   };
 
@@ -69,9 +69,8 @@ export const useRpCaptureStore = create<CaptureState>((set, get) => {
       notify({ kind: "ready", what, file });
       return;
     }
-    const r = await saveCapture(blob, name);
-    // The app's Save window was closed: nothing was saved, and nothing to say.
-    if (r.where !== null) notify({ kind: what, name, path: r.where || null });
+    const r = await saveCapture(blob, name, toPhotos);
+    notify({ kind: what, name, path: r.where, photos: r.photos, ...(r.denied ? { denied: true } : {}) });
   };
 
   return {
@@ -204,7 +203,7 @@ export const useRpCaptureStore = create<CaptureState>((set, get) => {
       }
       try {
         const path = await saveCapture(file, file.name);
-        if (path.where !== null) notify({ kind: what, name: file.name, path: path.where || null });
+        notify({ kind: what, name: file.name, path: path.where });
       } catch {
         notify({ kind: "error", what });
       }

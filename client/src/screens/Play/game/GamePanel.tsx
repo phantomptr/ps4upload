@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Gamepad2, Keyboard, Play, Search, Thermometer, X } from "lucide-react";
+import { Camera, Gamepad2, Keyboard, Play, Search, Sparkles, Thermometer, X } from "lucide-react";
 
-import { gameIconUrl, listGames, type Game } from "../../../api/engine";
+import { backupSaves, gameIconUrl, listCheats, listGames, type CheatGame, type Game } from "../../../api/engine";
 import { Spinner } from "../../../components";
 import { errorText } from "../../../lib/errorText";
 import { useShowLaunch } from "../../../state/experimental";
@@ -11,7 +11,7 @@ import { ControlsTab } from "./ControlsTab";
 import { useRunningGame } from "./runningGame";
 import { useStreamLaunch } from "./streamLaunch";
 
-export type GameTab = "game" | "console" | "controls";
+export type GameTab = "game" | "cheats" | "console" | "controls";
 
 /** Presses inside the panel are the panel's: never the pad's, never the stage's. */
 const keep = {
@@ -24,7 +24,7 @@ const keep = {
   onKeyUp: (e: { stopPropagation(): void }) => e.stopPropagation(),
 };
 
-/** The Game panel over the stream: the PS4's games, the console, the controls. It reads the
+/** The Game panel over the stream: the running game, its cheats, the console, the controls. It reads the
  *  console only while open. */
 export function GamePanel({
   host,
@@ -56,12 +56,13 @@ export function GamePanel({
       live = false;
     };
   }, [host, open, tr]);
-  const runningId = useRunningGame(open ? host : null);
-  // The last title seen running while the panel was open: tells "it closed" from "none ran".
+  const running = useRunningGame(open ? host : null);
+  // The game that was running, for "it closed".
   const [seen, setSeen] = useState<string | null>(null);
+  useEffect(() => setSeen(null), [host]);
   useEffect(() => {
-    if (runningId) setSeen(runningId);
-  }, [runningId]);
+    if (running) setSeen(running);
+  }, [running]);
   const gameName = (id: string) => games?.find((g) => g.titleId === id)?.name || id;
 
   // Esc closes the panel (and is not the controller's ○ while it is open).
@@ -84,6 +85,11 @@ export function GamePanel({
       id: "game",
       label: tr("rp_game_tab_game", undefined, "Game"),
       icon: <Gamepad2 size={14} aria-hidden />,
+    },
+    {
+      id: "cheats",
+      label: tr("rp_game_tab_cheats", undefined, "Cheats"),
+      icon: <Sparkles size={14} aria-hidden />,
     },
     {
       id: "console",
@@ -150,53 +156,150 @@ export function GamePanel({
         role="tabpanel"
       >
         {tab === "game" ? (
-          <GameTabBody host={host} games={games} error={gamesError} running={runningId} seen={seen} name={gameName} />
-        ) : tab === "console" ? <ConsoleTab host={host} /> : <ControlsTab name={gameName} />}
+          <div className="space-y-4 py-1">
+            {running ? (
+              <>
+                <div className="flex items-center gap-3" data-testid="rp-game-now">
+                  {host && (
+                    <img
+                      key={running}
+                      src={gameIconUrl(host, running)}
+                      alt=""
+                      className="h-14 w-14 shrink-0 rounded-xl bg-white/10"
+                      onError={(e) => (e.currentTarget.style.visibility = "hidden")}
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{gameName(running)}</div>
+                    <div className="font-mono text-xs text-white/60">{running}</div>
+                  </div>
+                </div>
+                {host && <SnapshotSave host={host} titleId={running} />}
+              </>
+            ) : (
+              <NoGame seen={seen} name={gameName} />
+            )}
+            {host && <PlayOther games={games} error={gamesError} host={host} running={running} />}
+          </div>
+        ) : tab === "cheats" ? (
+          running && host ? (
+            <GameCheats host={host} titleId={running} />
+          ) : (
+            <NoGame seen={seen} name={gameName} />
+          )
+        ) : tab === "console" ? (
+          <ConsoleTab host={host} />
+        ) : (
+          <ControlsTab name={gameName} />
+        )}
       </div>
     </div>
   );
 }
 
-function GameTabBody({
-  host,
-  games,
-  error,
-  running,
-  seen,
-  name,
-}: {
-  host: string | null;
-  games: Game[] | null;
-  error: string;
-  /** The title running, where the helper tells it. */
-  running: string | null;
-  seen: string | null;
-  name: (id: string) => string;
-}) {
+function NoGame({ seen, name }: { seen: string | null; name: (id: string) => string }) {
   const tr = useTr();
   return (
-    <div className="space-y-4 py-2">
-      {running ? (
-        <div className="flex items-center gap-3" data-testid="rp-game-now">
-          {host && (
-            <img
-              src={gameIconUrl(host, running)}
-              alt=""
-              className="h-14 w-14 shrink-0 rounded-xl bg-white/10"
-              onError={(e) => (e.currentTarget.style.visibility = "hidden")}
-            />
-          )}
-          <div className="min-w-0">
-            <div className="truncate font-semibold">{name(running)}</div>
-            <div className="font-mono text-xs text-white/60">{running}</div>
-          </div>
-        </div>
-      ) : seen ? (
-        <p className="text-white/70" data-testid="rp-game-none">
-          {tr("rp_game_closed", { name: name(seen) }, `${name(seen)} closed.`)}
+    <p className="py-4 text-white/70" data-testid="rp-game-none">
+      {seen ? tr("rp_game_closed", { name: name(seen) }, `${name(seen)} closed.`) : tr("rp_game_not_running", undefined, "No game is running.")}
+    </p>
+  );
+}
+
+/** Snapshot save now: a backup of the running game's save, taken while it plays. */
+function SnapshotSave({ host, titleId }: { host: string; titleId: string }) {
+  const tr = useTr();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => setResult(null), [titleId]);
+  const take = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      await backupSaves(host, titleId);
+      setResult({ ok: true, text: tr("rp_game_snap_done", undefined, "Save backed up. It is with the game's save backups.") });
+    } catch (e) {
+      setResult({ ok: false, text: errorText(tr, e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="space-y-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void take()}
+        className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-white/10 text-sm font-medium hover:bg-white/20 disabled:opacity-60"
+        data-testid="rp-game-snapshot"
+      >
+        {busy ? <Spinner size={14} /> : <Camera size={14} aria-hidden />}
+        {busy ? tr("rp_game_snap_busy", undefined, "Backing up the save…") : tr("rp_game_snap", undefined, "Snapshot save now")}
+      </button>
+      <p className="text-xs text-white/60">{tr("rp_game_snap_hint")}</p>
+      {result && (
+        <p
+          className={`text-xs ${result.ok ? "text-emerald-300" : "text-amber-300"}`}
+          role={result.ok ? "status" : "alert"}
+          data-testid="rp-game-snapshot-result"
+        >
+          {result.text}
         </p>
-      ) : null}
-      {host && <PlayOther host={host} games={games} error={error} running={running} />}
+      )}
+    </section>
+  );
+}
+
+/** The running game's cheat files on the PS4. They are turned on in the PS4's own cheat menu: the
+ *  helper has no switches for them. */
+function GameCheats({ host, titleId }: { host: string; titleId: string }) {
+  const tr = useTr();
+  const [game, setGame] = useState<CheatGame | null | undefined>(undefined);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    setGame(undefined);
+    setError("");
+    listCheats(host)
+      .then((l) => live && setGame(l.games.find((g) => g.titleId === titleId) ?? null))
+      .catch((e: unknown) => live && setError(errorText(tr, e)));
+    return () => {
+      live = false;
+    };
+  }, [host, titleId, tr]);
+  const row = (key: string, name: string, what: string, on: boolean) => (
+    <li key={key} className={`flex flex-col rounded-lg px-2 py-1.5 ${on ? "bg-white/10" : ""}`}>
+      <span className="break-all text-sm">{name}</span>
+      <span className="text-xs text-white/60">{what}</span>
+    </li>
+  );
+  if (error) return <p className="py-2 text-xs text-amber-300">{error}</p>;
+  if (game === undefined)
+    return (
+      <div className="flex justify-center py-4">
+        <Spinner size={16} />
+      </div>
+    );
+  if (!game || (game.cheats.length === 0 && !game.patch))
+    return (
+      <p className="py-2 text-xs text-white/70" data-testid="rp-game-cheats-none">
+        {tr("rp_game_no_cheats")}
+      </p>
+    );
+  return (
+    <div className="space-y-3 py-1" data-testid="rp-game-cheats">
+      <p className="text-xs text-white/70">{tr("cheats_step3")}</p>
+      <ul className="grid gap-1">
+        {game.cheats.map((c) =>
+          row(
+            c.file,
+            c.file.split("/").pop() ?? c.file,
+            c.matches ? tr("cheats_file_this_version") : tr("cheats_file_version", { version: c.version }),
+            c.matches,
+          ),
+        )}
+        {game.patch && row("patch", `${titleId}.xml`, tr("cheats_patch_file"), true)}
+      </ul>
     </div>
   );
 }

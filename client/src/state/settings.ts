@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { cleanHidden, cleanPinned, FIXED_NAV } from "../layout/navItems";
 import { KEEP_PS4_AWAKE, type KeepPs4Awake } from "../lib/keepPs4Awake";
 import { normalize } from "../lib/ps4Path";
+import { registerSettingReload } from "../lib/liveSettings";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
 const STORAGE_KEY = "ps4upload.settings.v1";
@@ -138,6 +139,13 @@ export const useSettings = create<SettingsState>((set, get) => ({
     if (patch.uiScale !== undefined) applyUiScale();
   },
 }));
+
+// A shared one (lib/sharedPrefs) changed in another browser or on another device.
+registerSettingReload([STORAGE_KEY], () => {
+  useSettings.setState(parseSettings(safeGetItem(STORAGE_KEY)));
+  applyTheme();
+  applyUiScale();
+});
 
 // ------------------------------------------------------------------ theme and size
 
