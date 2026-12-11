@@ -149,7 +149,11 @@ async fn a_cancelled_copy_goes_on_with_retry() {
     let url = "/api/ps4/fs/copy-to";
     let (_, v) = req(a, "POST", url, &ask("/data/Dir", "/data/there", false)).await;
     let id = v["id"].as_str().unwrap().to_string();
-    wait_for(a, &id, |t| t["bytes_done"].as_u64().unwrap() >= 1 << 20).await;
+    // Stopped part way. Not on the bytes it shows: those are the ones the receiving PS4 says are
+    // on its disk, and it can say so late (once in CI, only when all were there). The cap keeps
+    // 12 MiB going for 3 s at least, so a stop 0.3 s after it starts is in time.
+    wait_for(a, &id, |t| t["state"] == "running").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
     let (code, _) = req(a, "POST", &format!("/api/transfers/{id}/cancel"), b"").await;
     assert_eq!(code, 200);
     wait_for(a, &id, |t| t["state"] == "cancelled").await;
