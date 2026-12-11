@@ -8,9 +8,10 @@ import { Gamepad2, LayoutGrid, Library as LibraryIcon } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { PageHeader, Tabs, tabId, type Tab } from "../components";
 import { gamesTabOf, type GamesTab } from "../lib/gamesTab";
+import { useShowLaunch } from "../state/experimental";
 import { useTr } from "../state/lang";
 import Collection from "./Collection";
-import Games, { useShowLaunch } from "./Games";
+import Games from "./Games";
 import Library from "./Library";
 
 const ID_PREFIX = "games";

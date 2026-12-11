@@ -1,6 +1,6 @@
 /** The command palette's list (components/CommandPalette.tsx): the pure parts. */
 
-export type CommandGroup = "screens" | "actions" | "ps4s" | "pins";
+export type CommandGroup = "screens" | "actions" | "ps4s" | "pins" | "play";
 
 export interface PaletteCommand {
   id: string;

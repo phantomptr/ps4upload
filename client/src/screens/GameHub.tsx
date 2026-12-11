@@ -12,15 +12,18 @@ import {
   Info,
   LayoutDashboard,
   Loader2,
+  MonitorPlay,
   PackageCheck,
   PackagePlus,
   PencilLine,
+  Play,
   Images,
   Puzzle,
   RefreshCw,
   Save,
   Share2,
   Sparkles,
+  Square,
   Trash2,
 } from "lucide-react";
 import { canUninstallAddOn, uninstallAddOn } from "../api/addonUninstall";
@@ -55,12 +58,17 @@ import {
 import { gamesTabLink } from "../lib/gamesTab";
 import { isBusy } from "../lib/install";
 import { installOffer, kindKey, libraryBadge } from "../lib/library";
+import { useGameLaunch } from "../lib/useGameLaunch";
 import { makePackageLink, packageLinkFor } from "../lib/packageBuild";
 import { errorWords, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
+import { useShowLaunch } from "../state/experimental";
 import { useTr } from "../state/lang";
+import { useRpPairing } from "../state/rpPairing";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { useRunningGame } from "./Play/game/runningGame";
+import { useStreamLaunch } from "./Play/game/streamLaunch";
 import { SharePanel } from "./Share/SharePanel";
 
 const linkClass = "font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline";
@@ -307,6 +315,7 @@ function Hub({
                 : null}
           </p>
           {addr && <ConsoleLine name={name} addr={addr} />}
+          {addr && t.installed && <GamePlay addr={addr} titleId={t.titleId} name={t.name} />}
         </div>
       </section>
 
@@ -513,6 +522,71 @@ function Hub({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Play (start it and stream it here), Launch on PS4 (on the TV alone) and Close game, for a game
+ * the PS4 has. Only where launching is turned on (Settings › Experimental). Not paired for Remote
+ * Play: Launch on PS4 leads, and Play here opens Play's setup.
+ */
+function GamePlay({ addr, titleId, name }: { addr: string; titleId: string; name: string }) {
+  const show = useShowLaunch();
+  return show ? <GamePlayButtons addr={addr} titleId={titleId} name={name} /> : null;
+}
+
+function GamePlayButtons({ addr, titleId, name }: { addr: string; titleId: string; name: string }) {
+  const tr = useTr();
+  const navigate = useNavigate();
+  const { paired } = useRpPairing(addr);
+  const running = useRunningGame(addr) === titleId;
+  const launcher = useGameLaunch(addr);
+  const launching = launcher.launchingId === titleId;
+  const stopping = launcher.stoppingId === titleId;
+  const target = { titleId, titleName: name };
+  return (
+    <div className="mt-4 flex flex-wrap gap-2" data-testid="game-play">
+      {running ? (
+        <Button variant="danger" loading={stopping} disabled={stopping} leftIcon={<Square className="h-3.5 w-3.5" aria-hidden />} onClick={() => void launcher.stop(target)}>
+          {stopping ? tr("installed_stopping", undefined, "Closing…") : tr("installed_stop", undefined, "Close game")}
+        </Button>
+      ) : (
+        <>
+          {paired && (
+            <Button
+              variant="primary"
+              disabled={launching}
+              leftIcon={<MonitorPlay className="h-4 w-4" aria-hidden />}
+              onClick={() => {
+                // Play it on Remote Play: the stream starts (waking the console), then the game,
+                // on the Play screen.
+                useStreamLaunch.getState().request(addr, target);
+                void navigate("/play");
+              }}
+              data-testid="game-play-stream"
+            >
+              {tr("game_play_here", undefined, "Play")}
+            </Button>
+          )}
+          <Button
+            variant={paired ? "secondary" : "primary"}
+            loading={launching}
+            disabled={launching}
+            leftIcon={<Play className="h-4 w-4" aria-hidden />}
+            onClick={() => void launcher.launch(target)}
+            data-testid="game-launch"
+          >
+            {launching ? tr("game_hub_launching", undefined, "Starting…") : tr("game_launch_on_ps4", undefined, "Launch on PS4")}
+          </Button>
+          {paired === false && (
+            <Button variant="ghost" leftIcon={<MonitorPlay className="h-4 w-4" aria-hidden />} onClick={() => void navigate("/play/setup")} data-testid="game-play-setup">
+              {tr("game_play_here_setup", undefined, "Play here")}
+            </Button>
+          )}
+        </>
+      )}
+      {launcher.dialogs}
+    </div>
   );
 }
 

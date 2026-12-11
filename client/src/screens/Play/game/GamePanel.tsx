@@ -1,12 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Gamepad2, Keyboard, Play, Search, Thermometer, X } from "lucide-react";
 
-import { gameIconUrl, launchApp, listGames, type Game } from "../../../api/engine";
-import { Spinner, useConfirm } from "../../../components";
+import { gameIconUrl, listGames, type Game } from "../../../api/engine";
+import { Spinner } from "../../../components";
 import { errorText } from "../../../lib/errorText";
+import { useShowLaunch } from "../../../state/experimental";
 import { useTr } from "../../../state/lang";
 import { ConsoleTab } from "./ConsoleTab";
 import { ControlsTab } from "./ControlsTab";
+import { useRunningGame } from "./runningGame";
+import { useStreamLaunch } from "./streamLaunch";
 
 export type GameTab = "game" | "console" | "controls";
 
@@ -53,6 +56,12 @@ export function GamePanel({
       live = false;
     };
   }, [host, open, tr]);
+  const runningId = useRunningGame(open ? host : null);
+  // The last title seen running while the panel was open: tells "it closed" from "none ran".
+  const [seen, setSeen] = useState<string | null>(null);
+  useEffect(() => {
+    if (runningId) setSeen(runningId);
+  }, [runningId]);
   const gameName = (id: string) => games?.find((g) => g.titleId === id)?.name || id;
 
   // Esc closes the panel (and is not the controller's ○ while it is open).
@@ -140,44 +149,76 @@ export function GamePanel({
         className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 text-sm"
         role="tabpanel"
       >
-        {tab === "game" ? <PlayOther games={games} error={gamesError} host={host} /> : tab === "console" ? <ConsoleTab host={host} /> : <ControlsTab name={gameName} />}
+        {tab === "game" ? (
+          <GameTabBody host={host} games={games} error={gamesError} running={runningId} seen={seen} name={gameName} />
+        ) : tab === "console" ? <ConsoleTab host={host} /> : <ControlsTab name={gameName} />}
       </div>
     </div>
   );
 }
 
-/** The PS4's games, started on this stream (one that runs is closed first, with your say-so). */
-function PlayOther({ host, games, error: gamesError }: { host: string | null; games: Game[] | null; error: string }) {
+function GameTabBody({
+  host,
+  games,
+  error,
+  running,
+  seen,
+  name,
+}: {
+  host: string | null;
+  games: Game[] | null;
+  error: string;
+  /** The title running, where the helper tells it. */
+  running: string | null;
+  seen: string | null;
+  name: (id: string) => string;
+}) {
   const tr = useTr();
-  const [launchError, setError] = useState("");
-  const error = launchError || gamesError;
-  const [busy, setBusy] = useState("");
+  return (
+    <div className="space-y-4 py-2">
+      {running ? (
+        <div className="flex items-center gap-3" data-testid="rp-game-now">
+          {host && (
+            <img
+              src={gameIconUrl(host, running)}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-xl bg-white/10"
+              onError={(e) => (e.currentTarget.style.visibility = "hidden")}
+            />
+          )}
+          <div className="min-w-0">
+            <div className="truncate font-semibold">{name(running)}</div>
+            <div className="font-mono text-xs text-white/60">{running}</div>
+          </div>
+        </div>
+      ) : seen ? (
+        <p className="text-white/70" data-testid="rp-game-none">
+          {tr("rp_game_closed", { name: name(seen) }, `${name(seen)} closed.`)}
+        </p>
+      ) : null}
+      {host && <PlayOther host={host} games={games} error={error} running={running} />}
+    </div>
+  );
+}
+
+/** Play something else: the PS4's games, started on this stream (one that runs is closed first,
+ *  with your say-so). */
+function PlayOther({ host, games, error, running }: { host: string; games: Game[] | null; error: string; running: string | null }) {
+  const tr = useTr();
+  const request = useStreamLaunch((s) => s.request);
+  const busy = useStreamLaunch((s) => !!s.pending && s.pending.stage !== "failed");
+  const showLaunch = useShowLaunch();
   const [q, setQ] = useState("");
-  const { confirm, dialog } = useConfirm();
   const k = q.trim().toLowerCase();
   const shown = (games ?? [])
-    .filter((g) => g.kind === "game" && (!k || g.name.toLowerCase().includes(k) || g.titleId.toLowerCase().includes(k)))
+    .filter((g) => g.kind === "game" && g.titleId !== running && (!k || g.name.toLowerCase().includes(k) || g.titleId.toLowerCase().includes(k)))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const play = async (g: Game) => {
-    if (!host) return;
-    const ok = await confirm({
-      title: tr("games_launch_confirm", { name: g.name }),
-      confirmLabel: tr("rp_start"),
-    });
-    if (!ok) return;
-    setBusy(g.titleId);
-    setError("");
-    try {
-      await launchApp(host, g.titleId);
-    } catch (e) {
-      setError(errorText(tr, e));
-    } finally {
-      setBusy("");
-    }
-  };
+  if (!showLaunch) return <p className="text-xs text-white/70">{tr("err_experimental_off")}</p>;
   return (
     <section className="space-y-2" data-testid="rp-game-play-other">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-white/60">{tr("rp_game_play_one", undefined, "Play a game")}</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-white/60">
+        {running ? tr("rp_game_play_other", undefined, "Play something else") : tr("rp_game_play_one", undefined, "Play a game")}
+      </h3>
       <label className="flex h-8 items-center gap-2 rounded-full bg-white/10 px-3">
         <Search size={13} className="shrink-0 text-white/60" aria-hidden />
         <input
@@ -205,29 +246,26 @@ function PlayOther({ host, games, error: gamesError }: { host: string | null; ga
             <li key={g.titleId}>
               <button
                 type="button"
-                disabled={busy !== ""}
-                onClick={() => void play(g)}
+                disabled={busy}
+                onClick={() => request(host, { titleId: g.titleId, titleName: g.name })}
                 className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-white/10 disabled:opacity-50"
                 data-testid="rp-game-play-title"
               >
-                {host && (
-                  <img
-                    src={gameIconUrl(host, g.titleId)}
-                    alt=""
-                    loading="lazy"
-                    className="h-7 w-7 shrink-0 rounded-md bg-white/10"
-                    onError={(e) => (e.currentTarget.style.visibility = "hidden")}
-                  />
-                )}
+                <img
+                  src={gameIconUrl(host, g.titleId)}
+                  alt=""
+                  loading="lazy"
+                  className="h-7 w-7 shrink-0 rounded-md bg-white/10"
+                  onError={(e) => (e.currentTarget.style.visibility = "hidden")}
+                />
                 <span className="min-w-0 flex-1 truncate text-sm">{g.name}</span>
-                {busy === g.titleId ? <Spinner size={13} /> : <Play size={13} className="shrink-0 text-white/60" aria-hidden />}
+                <Play size={13} className="shrink-0 text-white/60" aria-hidden />
               </button>
             </li>
           ))}
           {shown.length === 0 && <li className="px-2 py-2 text-xs text-white/60">{tr("rp_game_search_none", undefined, "No game matches.")}</li>}
         </ul>
       )}
-      {dialog}
     </section>
   );
 }
