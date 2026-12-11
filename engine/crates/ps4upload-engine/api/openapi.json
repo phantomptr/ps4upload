@@ -6294,6 +6294,32 @@
         ],
         "type": "object"
       },
+      "engine.rp.PairBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "turn_on_remote_play": {
+            "description": "The user said yes to turning Remote Play on: without it a PS4 with Remote Play off is\nleft as it is (409 `remote_play_off`), so the app can ask first.",
+            "type": "boolean"
+          },
+          "user_name": {
+            "description": "The name to list that user by; read from the PS4 when left out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.rp.PasscodeBody": {
         "properties": {
           "addr": {
@@ -23384,6 +23410,121 @@
           "access": "loopback",
           "response_schema": "websocket",
           "websocket": true
+        }
+      }
+    },
+    "/api/ps4/rp/pair": {
+      "post": {
+        "description": "`POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,\nusers}`: pairs as the user signed in on the PS4 with nothing to type. The helper makes the\nnumber (`rp.request`); one that cannot answers 501 `unsupported`, and the number is typed\ninstead (`POST /api/ps4/rp/regist`). Remote Play off: 409 `remote_play_off`; nobody signed in\nwith an account: 409 `no_account`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.rp.PairBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "mac": {},
+                    "nickname": {},
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "user_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "users": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "service_off": {},
+                        "user_off": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end timed out"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Pair for Remote Play with nothing to type, with a helper that can make the number (501 unsupported otherwise)",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
         }
       }
     },

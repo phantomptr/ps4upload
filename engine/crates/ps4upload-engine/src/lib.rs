@@ -578,6 +578,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/notif/clear", post(messages::clear))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))
         .route("/api/ps4/rp/regist", post(rp::regist))
+        .route("/api/ps4/rp/pair", post(rp::pair))
         .route("/api/ps4/rp/status", get(rp::status))
         .route(
             "/api/ps4/rp/forget",

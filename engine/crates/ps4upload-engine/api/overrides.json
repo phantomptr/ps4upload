@@ -393,6 +393,7 @@
   "POST /api/join/retry_pick": { "summary": "Play Together: another turn for a player who did not pick a user in time" },
   "POST /api/join/restart": { "summary": "Play Together: start the stream again with the same settings" },
   "GET /api/join/consoles/find": { "summary": "Play Together: the waiting room a PS4's console code shows" },
+  "POST /api/ps4/rp/pair": { "summary": "Pair for Remote Play with nothing to type, with a helper that can make the number (501 unsupported otherwise)" },
   "POST /api/ps4/rp/picture": { "summary": "Remote Play's picture, sound and controller on this device off, or back on" },
   "POST /api/ps4/rp/passcode": { "summary": "Send the user's sign-in passcode when the PS4 asks for it before Remote Play starts (never kept)" },
   "POST /api/ps4/rp/settings": { "summary": "Change a running Remote Play session: a keyframe, instant replay, the picture on this device" },

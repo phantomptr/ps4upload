@@ -1165,8 +1165,20 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
             }
         }
     };
+    complete_pairing(&st, &dir, &addr, pin, account, b.user_name).await
+}
+
+/// The registration with the number `pin`, kept when it works.
+async fn complete_pairing(
+    st: &AppState,
+    dir: &Path,
+    addr: &str,
+    pin: String,
+    account: String,
+    user_name: Option<String>,
+) -> Response {
     ps4upload_core::clog!(Info, LOG, "pairing with {addr}");
-    let host = addr.clone();
+    let host = addr.to_string();
     let account_id = account.trim().to_string();
     let r =
         tokio::task::spawn_blocking(move || ps4upload_rp::register(&host, &pin, &account)).await;
@@ -1175,7 +1187,7 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
         Ok(Err(e)) => {
             ps4upload_core::clog!(Info, LOG, "pairing with {addr} failed: {e:#}");
             st.rp.note_attempt(
-                &addr,
+                addr,
                 false,
                 Some(regist_reason(&e)),
                 Some(scrub(&format!("{e:#}"))),
@@ -1190,16 +1202,16 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
             )
         }
     };
-    let name = match b.user_name.filter(|n| !n.trim().is_empty()) {
+    let name = match user_name.filter(|n| !n.trim().is_empty()) {
         Some(n) => Some(n.trim().chars().take(64).collect::<String>()),
         None if st.client.is_some() => {
-            crate::rp_users::name_of_account(&st, &addr, &account_id).await
+            crate::rp_users::name_of_account(st, addr, &account_id).await
         }
         None => None,
     };
     if let Err(e) = save_user(
-        &dir,
-        &addr,
+        dir,
+        addr,
         &creds,
         &account_id,
         name.as_deref().unwrap_or(""),
@@ -1210,16 +1222,120 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
             format!("the pairing worked but could not be saved: {e}"),
         );
     }
-    st.rp.note_attempt(&addr, true, None, None);
+    st.rp.note_attempt(addr, true, None, None);
     ps4upload_core::clog!(Info, LOG, "paired with {addr} ({})", creds.nickname);
     Json(json!({
         "ok": true,
         "nickname": creds.nickname,
         "mac": creds.mac,
         "user_name": name,
-        "users": crate::rp_users::view(&dir, &addr),
+        "users": crate::rp_users::view(dir, addr),
     }))
     .into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct PairBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// The user said yes to turning Remote Play on: without it a PS4 with Remote Play off is
+    /// left as it is (409 `remote_play_off`), so the app can ask first.
+    #[serde(default)]
+    turn_on_remote_play: bool,
+    /// The name to list that user by; read from the PS4 when left out.
+    user_name: Option<String>,
+}
+
+/// `POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,
+/// users}`: pairs as the user signed in on the PS4 with nothing to type. The helper makes the
+/// number (`rp.request`); one that cannot answers 501 `unsupported`, and the number is typed
+/// instead (`POST /api/ps4/rp/regist`). Remote Play off: 409 `remote_play_off`; nobody signed in
+/// with an account: 409 `no_account`.
+pub async fn pair(State(st): State<AppState>, Json(b): Json<PairBody>) -> Response {
+    let addr = tri!(need(b.addr));
+    let dir = tri!(data_dir(&st)).to_path_buf();
+    let call =
+        |method: u16, body: Value| crate::api::text_call_raw(&st, Some(addr.clone()), method, body);
+    if b.turn_on_remote_play {
+        // One that is on already, or a helper that cannot: the request below says.
+        let _ = call(gen::METHOD_RP_ENABLE, json!({ "scope": "service" })).await;
+    }
+    let v = match call(gen::METHOD_RP_REQUEST, json!({})).await {
+        Ok(v) => v,
+        // The helper does not know the call (it answered), or did not answer at all.
+        Err(r) if r.status() == StatusCode::GATEWAY_TIMEOUT => return *r,
+        Err(r) => {
+            return if call(gen::METHOD_RP_READINESS, json!({})).await.is_ok() {
+                no_auto_pairing()
+            } else {
+                *r
+            }
+        }
+    };
+    let pin = match v["pin"].as_str() {
+        Some(p) => p.trim().to_string(),
+        None => v["pin"]
+            .as_u64()
+            .map(|n| format!("{n:08}"))
+            .unwrap_or_default(),
+    };
+    if v["ok"] != true || ps4upload_rp::parse_manual_pin(&pin).is_err() {
+        let reason = v["err"].as_str().unwrap_or("");
+        st.rp.note_attempt(&addr, false, Some(reason), None);
+        return match reason {
+            "remote_play_off" => (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "Remote Play is off on this PS4.",
+                    "reason": "remote_play_off",
+                    "code": "remote_play_off",
+                    "service_off": v["service_off"] != false,
+                    "user_off": v["user_off"] == true,
+                })),
+            )
+                .into_response(),
+            "no_account" | "no_user" => api_err(
+                StatusCode::CONFLICT,
+                "no_account",
+                "Nobody with a PSN account is signed in on the PS4. Sign in with the user you \
+                 play as, then try again.",
+            ),
+            _ => no_auto_pairing(),
+        };
+    }
+    let account = match v["account_id"].as_str().filter(|a| !a.trim().is_empty()) {
+        Some(a) => a.to_string(),
+        None => {
+            let r = call(gen::METHOD_RP_READINESS, json!({})).await;
+            r.ok()
+                .and_then(|r| r["account_id"].as_str().map(str::to_string))
+                .unwrap_or_default()
+        }
+    };
+    if account.trim().is_empty() {
+        let _ = call(gen::METHOD_RP_CANCEL, json!({})).await;
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_account",
+            "The PS4 did not say which PSN account is signed in. Sign in on the PS4 with the \
+             user you play as, then try again.",
+        );
+    }
+    // Not `rp.status` meanwhile: on the PS4's side it would end the pairing being made.
+    let r = complete_pairing(&st, &dir, &addr, pin, account, b.user_name).await;
+    if !r.status().is_success() {
+        let _ = call(gen::METHOD_RP_CANCEL, json!({})).await;
+    }
+    r
+}
+
+fn no_auto_pairing() -> Response {
+    api_err(
+        StatusCode::NOT_IMPLEMENTED,
+        "unsupported",
+        "This PS4's helper cannot make the pairing number. On the PS4, open Settings › Remote \
+         Play Connection Settings › Add Device, and type the number it shows.",
+    )
 }
 
 /// `GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen}],
