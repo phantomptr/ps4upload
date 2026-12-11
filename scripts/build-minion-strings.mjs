@@ -33,6 +33,12 @@ export const REUSED = [
   "payloads_warn_one",
   "payloads_warn_title",
   "payloads_warn_trust",
+  // Minion on the PS4 downloads payloads itself: the same words when a download goes wrong.
+  "payloads_err_checksum",
+  "payloads_err_cut_short",
+  "payloads_err_file",
+  "payloads_err_not_payload",
+  "payloads_versions_none",
   // Stop install, the fan and USB eject: the same words and warnings as the app's.
   "fan_apply",
   "fan_confirm_title",
