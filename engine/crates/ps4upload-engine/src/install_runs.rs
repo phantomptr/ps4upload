@@ -714,6 +714,10 @@ pub fn installed_dir(kind: Option<&str>, patch: bool, title_id: &str) -> String 
 /// What [`installed_dir`] is below: the PS4's own storage, or an extended storage drive.
 const ROOTS: [&str; 3] = ["", "/mnt/ext0", "/mnt/ext1"];
 
+/// How long an ended install's folder is looked for, and how often.
+const VERIFY_MAX: Duration = Duration::from_secs(120);
+const VERIFY_EVERY: Duration = Duration::from_secs(2);
+
 /// Follows a started install on the PS4 to its end (the install step), then looks for its folder
 /// (the verify step). Runs on its own task.
 pub fn follow(st: AppState, run: RunHandle) {
@@ -728,7 +732,7 @@ pub fn follow(st: AppState, run: RunHandle) {
         let started = tokio::time::Instant::now();
         let mut wait = Duration::from_millis(200);
         let mut failures = 0u32;
-        let mut watched_fetch = snap.source != "stream" && snap.source != "remote";
+        let mut watched_fetch = snap.url.as_deref().and_then(token_of).is_none();
         loop {
             if started.elapsed() > FOLLOW_MAX {
                 run.fail(
@@ -802,16 +806,25 @@ pub fn follow(st: AppState, run: RunHandle) {
         };
         let dir = installed_dir(snap.kind.as_deref(), snap.patch, &tid);
         let mut unsure = st.client.is_none();
-        for (c, root) in st.client.iter().flat_map(|c| ROOTS.map(|r| (c, r))) {
-            let at = format!("{root}{dir}");
-            match c.fs_stat(&addr, &at).await {
-                Ok(_) => {
-                    run.update(|r| r.verified = Some(at.clone()));
-                    run.finish(&format!("installed: {at} is there"));
-                    return;
+        let looked = tokio::time::Instant::now();
+        // The PS4 says the download ended a moment before it has put the game in place (over a
+        // second for a 37 MB app): looked for again until it is there.
+        loop {
+            for (c, root) in st.client.iter().flat_map(|c| ROOTS.map(|r| (c, r))) {
+                let at = format!("{root}{dir}");
+                match c.fs_stat(&addr, &at).await {
+                    Ok(_) => {
+                        run.update(|r| r.verified = Some(at.clone()));
+                        run.finish(&format!("installed: {at} is there"));
+                        return;
+                    }
+                    Err(e) => unsure |= !crate::is_missing(&e),
                 }
-                Err(e) => unsure |= !crate::is_missing(&e),
             }
+            if unsure || looked.elapsed() >= VERIFY_MAX {
+                break;
+            }
+            tokio::time::sleep(VERIFY_EVERY).await;
         }
         if unsure {
             run.finish("installed (the PS4 did not say where its folder is)");

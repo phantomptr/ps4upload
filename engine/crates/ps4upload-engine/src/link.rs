@@ -1,7 +1,8 @@
 //! Install from a link: a package at an http(s) URL.
 //!
-//! The PS4 downloads it straight from the link (the helper's URL install, the same `start_url`
-//! Stream & install uses with the engine's own package server); the engine only looks first:
+//! The PS4 downloads an http one straight from the link (the helper's URL install, the same
+//! `start_url` Stream & install uses with the engine's own package server). The helper refuses
+//! https, so the engine reads such a link itself and passes it on. It always looks first:
 //! `HEAD` for its size (a one-byte ranged `GET` when the server does not answer `HEAD`), and the
 //! header's few small ranged reads to say what the package is, for the checks before an install.
 
@@ -10,10 +11,15 @@ use std::time::Duration;
 
 use crate::sources::{RemoteError, RemoteFile};
 
-/// An http(s) link (the only kinds the PS4's installer downloads).
+/// An http(s) link.
 pub fn is_link(s: &str) -> bool {
     let l = s.trim().to_ascii_lowercase();
     (l.starts_with("http://") || l.starts_with("https://")) && l.len() > "https://x".len()
+}
+
+/// A link the engine passes on: the PS4 side takes only `http://`.
+pub fn is_https(s: &str) -> bool {
+    s.trim().to_ascii_lowercase().starts_with("https://")
 }
 
 /// A link that names the device that opens it (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`).
@@ -249,6 +255,8 @@ mod tests {
         assert!(is_link("https://example.org/a.pkg"));
         assert!(is_link(" HTTP://192.0.2.1:8080/x.pkg"));
         assert!(!is_link("ftp://x/a.pkg"));
+        assert!(is_https(" HTTPS://example.org/a.pkg"));
+        assert!(!is_https("http://example.org/https://a.pkg"));
         assert!(!is_link("/Users/me/a.pkg"));
         assert!(!is_link("remote://nas/a.pkg"));
         assert_eq!(
