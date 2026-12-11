@@ -434,3 +434,26 @@ test("a snapshot of a folder is made, put back after asking, and deleted after a
   await expect(files(page).getByText("one.pkg")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a text file is previewed, and a typed path opens its folder", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/fs/download") return { body: "hello from the PS4" };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for note.txt" }).click();
+  await page.getByRole("menuitem", { name: "Preview" }).click();
+  const dialog = page.getByRole("dialog", { name: "note.txt" });
+  await expect(dialog.getByText("hello from the PS4")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByTestId("files-go-to").click();
+  await page.getByRole("textbox", { name: "Go to path" }).fill("/data/pkg");
+  await page.keyboard.press("Enter");
+  await expect(files(page).getByText("one.pkg")).toBeVisible();
+  expect(errors).toEqual([]);
+});

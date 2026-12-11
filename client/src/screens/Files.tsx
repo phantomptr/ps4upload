@@ -9,7 +9,9 @@ import {
   ArrowUp,
   ChartPie,
   ChevronRight,
+  ClipboardCopy,
   ClipboardPaste,
+  Eye,
   Copy,
   Download,
   File as FileIcon,
@@ -63,6 +65,7 @@ import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
 import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
+import { FilePreview } from "../components/FilePreview";
 import { FilesViewFrame } from "../components/FilesViewFrame";
 import { LocalPane } from "../components/LocalPane";
 import { Card, PageHeader } from "../components/Card";
@@ -81,6 +84,8 @@ import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
 import { isArchivePath } from "../lib/archive";
+import { writeClipboard } from "../lib/clipboard";
+import { previewOf, type Preview } from "../lib/filePreview";
 import {
   downloadToPath,
   isDesktopApp,
@@ -297,6 +302,9 @@ function Browser({
     };
   }, [addr]);
   const [ask, setAsk] = useState<Ask | null>(null);
+  /** The path being typed in the location bar; null while it shows the folders. */
+  const [typing, setTyping] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState<{ path: string; preview: Preview } | null>(null);
   // "Copy to another PS4" shows once another PS4 is saved.
   const consoles = useConsolesStore((s) => s.consoles);
   const otherPs4s = useMemo(() => consoles.filter((c) => c.addr !== addr), [consoles, addr]);
@@ -941,6 +949,10 @@ function Browser({
     { label: tr("delete"), icon: Trash2, onClick: () => void askDelete(pickedNames), disabled: !!delJob, danger: true },
   ];
 
+  const copyPathOf = async (full: string) => {
+    const ok = await writeClipboard(full);
+    pushNotice(ok ? "success" : "warn", ok ? tr("logs_copied") : tr("logs_copy_failed"));
+  };
   const menuIcon = "h-3.5 w-3.5";
   const rowMenu = (e: FsEntry): OverflowMenuItem[] => {
     const full = join(path, e.name);
@@ -952,6 +964,13 @@ function Browser({
       onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
       disabled: desktop && !!download && !download.finished,
     });
+    const look = e.kind === "file" ? previewOf(e.name, e.size) : null;
+    if (look)
+      items.push({
+        label: tr("files_preview"),
+        icon: <Eye className={menuIcon} />,
+        onSelect: () => setPreviewing({ path: full, preview: look }),
+      });
     if (e.kind === "file" && isPayloadName(e.name))
       items.push({ label: tr("files_run"), icon: <Rocket className={menuIcon} />, onSelect: () => void askRun(e) });
     if (e.kind === "file" && /\.zip$/i.test(e.name))
@@ -984,6 +1003,7 @@ function Browser({
         : []),
       { label: tr("snap_action"), icon: <Archive className={menuIcon} />, onSelect: () => onSnapshot([full]) },
       { label: tr("fileops_chmod"), icon: <KeyRound className={menuIcon} />, onSelect: () => setAsk({ kind: "chmod", entry: e }) },
+      { label: tr("files_copy_path"), icon: <ClipboardCopy className={menuIcon} />, onSelect: () => void copyPathOf(full) },
       { label: tr("fileops_properties"), icon: <Info className={menuIcon} />, onSelect: () => setAsk({ kind: "props", entry: e }) },
       {
         label: tr("delete"),
@@ -1009,6 +1029,7 @@ function Browser({
   const ps4Pane = (
     <div className="relative flex flex-col gap-4">
       {confirmDialog}
+      {previewing && <FilePreview addr={addr} {...previewing} onClose={() => setPreviewing(null)} />}
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
           <div className="surface-panel px-6 py-4 text-base font-semibold">
@@ -1139,7 +1160,11 @@ function Browser({
         >
           <ArrowUp size={15} aria-hidden />
         </button>
-        <nav aria-label={tr("files_location")} className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-sm" dir="ltr">
+        <nav
+          aria-label={tr("files_location")}
+          className={clsx("flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-sm", typing !== null && "hidden")}
+          dir="ltr"
+        >
           {crumbs(path).map((c, i, all) => (
             <span key={c.path} className="flex items-center gap-0.5">
               {i > 1 && <ChevronRight className="h-3.5 w-3.5 text-[var(--color-muted)]" aria-hidden />}
@@ -1163,6 +1188,49 @@ function Browser({
             </span>
           ))}
         </nav>
+        {typing === null ? (
+          <button
+            type="button"
+            onClick={() => setTyping(path)}
+            aria-label={tr("files_go_to_path")}
+            title={tr("files_go_to_path")}
+            data-testid="files-go-to"
+            className="grid h-8 w-8 place-items-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)]"
+          >
+            <Pencil size={14} aria-hidden />
+          </button>
+        ) : (
+          <form
+            className="flex min-w-0 flex-1 items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (typing.trim().startsWith("/")) setPath(typing.trim());
+              setTyping(null);
+            }}
+          >
+            <input
+              autoFocus
+              value={typing}
+              onChange={(e) => setTyping(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setTyping(null);
+              }}
+              onBlur={(e) => {
+                // The Go button is part of the form: a press on it is not leaving.
+                if (!e.currentTarget.form?.contains(e.relatedTarget)) setTyping(null);
+              }}
+              aria-label={tr("files_go_to_path")}
+              className="min-w-0 flex-1 rounded-full bg-[var(--color-surface-3)] px-3 py-1 font-mono text-sm"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              dir="ltr"
+            />
+            <button type="submit" className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-[var(--color-surface-3)]" aria-label={tr("files_open")}>
+              <ChevronRight size={15} aria-hidden className="rtl:rotate-180" />
+            </button>
+          </form>
+        )}
         {space && (
           <span className="ms-auto text-xs text-[var(--color-muted)]">
             {tr("free_space", { free: formatBytes(space.free), total: formatBytes(space.total) })}

@@ -208,7 +208,9 @@ test("a game's cheats are switched while it runs, and one that doesn't match say
   await page.getByTestId("cheat-0").click();
   await expect(page.getByText("Applied ✓")).toBeVisible();
   await expect(page.getByTestId("cheat-0")).toBeChecked();
-  await expect(page.getByText("Cheat engine is on")).toBeVisible();
+  await expect(page.getByTestId("cheat-switches").getByText("Cheat engine is on")).toBeVisible();
+  // The page says what is being played, and that game comes first.
+  await expect(page.getByTestId("cheat-engine-bar").getByText("Now playing")).toBeVisible({ timeout: 10_000 });
   expect(asked).toMatchObject({ title_id: "CUSA07211", id: "CUSA07211_01.03.json#0", on: true });
 
   await page.getByTestId("cheat-1").click();

@@ -10,6 +10,7 @@
 //!   signed out first (not while it is reached through Tailscale itself). Delete `/data/ps4upload` over FTP to remove it too.
 //! - `np-backup`, the PlayStation Network sign-in backup, unless `keep_np_backup` is false: it is
 //!   the only copy of what offline sign-in changed.
+//! - `backups`, the snapshots made in Files: the person's own files. Delete them there.
 //!
 //! Nothing outside `/data/ps4upload` is touched: never GoldHEN's folders, games, saves or other
 //! payloads. The helper is stopped at the end; send it again from Connection to use PS4Upload on
@@ -32,6 +33,8 @@ pub const FALLBACK_LOG: &str = "/data/ps4upload_startup.log";
 /// The trust store: never deleted (the helper refuses it).
 pub const KEYS: &str = "ava";
 pub const NP_BACKUP: &str = "np-backup";
+/// Files' snapshots (payload/src/backup.c): the person's own copies, never removed with the app.
+pub const SNAPSHOTS: &str = "backups";
 /// How long one delete job may take.
 const JOB_WAIT: Duration = Duration::from_secs(120);
 
@@ -47,7 +50,7 @@ pub fn plan(names: &[String], keep_np_backup: bool) -> (Vec<String>, Vec<String>
     let mut gone = Vec::new();
     let mut kept = Vec::new();
     for n in names {
-        let keep = n == KEYS || (keep_np_backup && n == NP_BACKUP);
+        let keep = n == KEYS || n == SNAPSHOTS || (keep_np_backup && n == NP_BACKUP);
         let path = format!("{ROOT}/{n}");
         if keep {
             kept.push(path);
@@ -149,6 +152,11 @@ mod tests {
 
     #[test]
     fn the_keys_always_stay_and_the_sign_in_backup_unless_asked() {
+        // Snapshots are the person's own files.
+        assert_eq!(
+            plan(&["backups".to_string()], false),
+            (vec![], vec!["/data/ps4upload/backups".to_string()])
+        );
         let names: Vec<String> = ["ava", "np-backup", "startup.log", "speedtest", ".."]
             .iter()
             .map(|s| s.to_string())
