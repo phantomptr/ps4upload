@@ -26,6 +26,7 @@ import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
 import { localBaseName, normalize } from "../lib/ps4Path";
 import { safeGetItem } from "../lib/safeStorage";
 import { readSavedFolders } from "../lib/savedFolders";
+import { spacePlanLink } from "../lib/spacePlan";
 import { moves } from "../lib/queueControls";
 import { addRows, type BatchPlan, type BatchRow } from "../lib/uploadBatch";
 import { useSettings } from "../state/settings";
@@ -785,7 +786,7 @@ function InstallFixActions({ item, onRetry }: { item: InstallItem; onRetry: () =
             {tr("install_retry")}
           </Button>
         ) : (
-          <Button key={f} size="sm" variant="secondary" onClick={() => void navigate(FIX_LINK[f].to)}>
+          <Button key={f} size="sm" variant="secondary" onClick={() => void navigate(f === "free_space" ? spacePlanLink(item.size || item.length) : FIX_LINK[f].to)}>
             {tr(FIX_LINK[f].key)}
           </Button>
         ),

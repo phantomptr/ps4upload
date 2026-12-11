@@ -121,3 +121,90 @@ test("a failed look is shown in plain words and can be retried", async ({ page }
   await expect(page.getByRole("region", { name: "Package files" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("Make room plans leftovers and games with a copy, and removes them after asking", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const GIB = 1024 ** 3;
+  const gone: Record<string, unknown>[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/volumes")
+      return { body: { volumes: [{ path: "/user", fs: "ufs", total: 500 * GIB, free: 2 * GIB, writable: true }] } };
+    if (path === "/api/ps4/packages") return { body: { packages: [], truncated: false } };
+    if (path === "/api/ps4/apps/running") return { body: { running: false } };
+    if (path === "/api/ps4/games")
+      return {
+        body: {
+          games: [
+            { title_id: "CUSA00001", name: "Has a copy", size: 40 * GIB, location: "internal", kind: "game" },
+            { title_id: "CUSA00002", name: "No copy", size: 90 * GIB, location: "internal", kind: "game" },
+          ],
+        },
+      };
+    if (path === "/api/collection/library")
+      return {
+        body: {
+          folders: [],
+          titles: [{ title_id: "CUSA00001", name: "Has a copy", state: "installed", copies: [{ path: "/g/a.pkg", kind: "game", origin: "folder" }] }],
+          unreadable: [],
+        },
+      };
+    if (path === "/api/ps4/uninstall") {
+      gone.push(bodyOf(req));
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  await page.goto(`/#/cleanup?plan=1&need=${30 * GIB}`);
+  const planner = page.getByTestId("space-planner");
+  await expect(planner.getByLabel("Size (GiB)")).toHaveValue("30");
+  await planner.getByRole("button", { name: "Plan", exact: true }).click();
+  // Only the game the Collection has a copy of is offered.
+  await expect(planner.getByRole("checkbox", { name: "Has a copy" })).toBeChecked();
+  await expect(planner.getByText("No copy")).toHaveCount(0);
+  await planner.getByRole("button", { name: "Do it" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Uninstall Has a copy");
+  expect(gone).toEqual([]);
+  await ask.getByRole("button", { name: "Do it" }).click();
+  await expect.poll(() => gone).toEqual([{ addr: "192.0.2.10", title_id: "CUSA00001", what: "game" }]);
+  expect(errors).toEqual([]);
+});
+
+test("the update of an installed game is removed only when picked and confirmed", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const gone: Record<string, unknown>[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/games")
+      return { body: { games: [{ title_id: "CUSA00001", name: "Patched", version: "01.04", size: 1, location: "internal", kind: "game" }] } };
+    if (path === "/api/ps4/fs/list") {
+      const at = new URL(req.url()).searchParams.get("path");
+      const entries =
+        at === "/user/patch"
+          ? [{ name: "CUSA00001", kind: "dir", size: 0, mtime: 1 }]
+          : at === "/user/patch/CUSA00001"
+            ? [{ name: "patch.pkg", kind: "file", size: 5 << 20, mtime: 1 }]
+            : [];
+      return { body: { path: at, entries, more: false } };
+    }
+    if (path === "/api/ps4/uninstall") {
+      gone.push(bodyOf(req));
+      return { body: { ok: true } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/cleanup", "Clean Up");
+  await page.getByRole("button", { name: "Look for leftovers" }).click();
+  const updates = page.getByRole("region", { name: "Updates of installed games" });
+  const box = updates.getByRole("checkbox", { name: /Patched/ });
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await updates.getByRole("button", { name: /^Remove/ }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("go back to their base version");
+  await ask.getByRole("button", { name: /^Remove/ }).click();
+  await expect.poll(() => gone).toEqual([{ addr: "192.0.2.10", title_id: "CUSA00001", what: "patch" }]);
+  await expect(updates.getByRole("checkbox")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
