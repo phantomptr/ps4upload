@@ -104,21 +104,6 @@
         ],
         "type": "object"
       },
-      "AddrArg": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "AddrQuery": {
         "properties": {
           "addr": {
@@ -1269,6 +1254,27 @@
         },
         "type": "object"
       },
+      "EngineBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "EngineOpBody": {
         "properties": {
           "authkey": {
@@ -2397,6 +2403,28 @@
           "cats": {},
           "level": {},
           "until_s": {}
+        },
+        "type": "object"
+      },
+      "LookBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "look": {
+            "description": "\"remoteplay\", \"mouse\" or \"keyboard\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         },
         "type": "object"
       },
@@ -5136,6 +5164,37 @@
         },
         "type": "object"
       },
+      "ToggleBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "id": {
+            "description": "The cheat, as `cheats/get` names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UnblockBody": {
         "properties": {
           "addr": {
@@ -5741,6 +5800,21 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.cheats_live.AddrArg": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -6355,6 +6429,21 @@
         "required": [
           "kind"
         ],
+        "type": "object"
+      },
+      "engine.rp.AddrArg": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
         "type": "object"
       },
       "engine.rp.PairBody": {
@@ -16233,6 +16322,222 @@
         }
       }
     },
+    "/api/ps4/cheats/engine-set": {
+      "post": {
+        "description": "`POST /api/ps4/cheats/engine-set {addr, enabled}` → `{ok:true, enabled}`: whether the cheats\nthat are on are applied by themselves when their game starts. Off takes nothing out of a game\nthat runs.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "enabled": {},
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the cheats that are on are applied when their game starts",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/cheats/get": {
+      "get": {
+        "description": "`GET /api/ps4/cheats/get?addr=&title_id=` → `{title_id, mods: [{id, file, name, desc, type,\non, made_for, other_version, applied?, applied_reason?, error?}], failed: [files]}`: what the\ngame's cheat files hold. `other_version`: for another version than the one installed, so it\ncannot be switched on; `applied` (\"applied\", \"waiting\", \"failed\", \"changed\"): how one that is\non went in the game that runs; `error`: it cannot be read; `failed`: files that cannot.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "in": "query",
+            "name": "title_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "mods": {},
+                    "title_id": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A game's cheats and which of them are on",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/cheats/reload": {
+      "post": {
+        "description": "`POST /api/ps4/cheats/reload {addr}` → `{ok:true, title_id}`: applies the cheats that are on\nto the running game again, also one that failed before and a game whose cheats are held back.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.cheats_live.AddrArg"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "title_id": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Apply the cheats that are on to the running game again",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/cheats/remove": {
       "post": {
         "description": "`POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a\ngame's cheat files (each place they are in), or only `file`. A patch goes only when named.",
@@ -16285,6 +16590,155 @@
           }
         },
         "summary": "Delete a game's cheat files from the PS4",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/cheats/status": {
+      "get": {
+        "description": "`GET /api/ps4/cheats/status?addr=` → `{supported, enabled, game_running, game_title_id,\ngame_pid, held}`: the game in front on the PS4, whether cheats can be switched there, whether\nwhat is on is applied by itself (`enabled`), and whether this game's are held back.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "enabled": {},
+                    "game_pid": {},
+                    "game_running": {
+                      "type": "boolean"
+                    },
+                    "game_title_id": {},
+                    "held": {},
+                    "supported": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The game running on the PS4 and whether its cheats can be switched",
+        "tags": [
+          "cheats"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/cheats/toggle": {
+      "post": {
+        "description": "`POST /api/ps4/cheats/toggle {addr, title_id, id, on}` → `{ok:true, changed}`: switches a\ncheat on or off in the running game. It must be the game in front on the PS4 (409 `no_game` or\n`other_game`), in the version the cheat is for (409 `other_version`), holding the bytes the\ncheat expects (409 `mismatch`); then all of it is applied, or nothing is.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "changed": {
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Switch a cheat on or off in the running game",
         "tags": [
           "cheats"
         ],
@@ -22184,6 +22638,115 @@
         }
       }
     },
+    "/api/ps4/rp/capabilities": {
+      "get": {
+        "description": "`GET /api/ps4/rp/capabilities?addr=` → `{ok, auto_pair, libs: [{lib, file, state, code?, have,\nmissing}]}`: what the PS4 has for pairing with nothing to type (`remoteplay`), and for a mouse\nand a keyboard of its own. `state`: \"not_looked\", \"no_file\", \"not_loaded\" or \"looked\".",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What the PS4 has for pairing without a number, and for a mouse and keyboard of its own",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/rp/capabilities {addr, look}` → the same, after looking which calls one of\nthem has. None is made, but the helper loads that part of the PS4's software, which no PS4 has\nbeen seen to do yet: for testing.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Look up which of those calls the PS4 has, for testing",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/rp/controller": {
       "get": {
         "description": "`GET /api/ps4/rp/controller[?addr=]` → what the PS4 is sent: the pages' controller, the\nautomation one, both merged (`sent`), and the trigger peaks since the session started.",
@@ -24673,7 +25236,7 @@
     },
     "/api/ps4/rp/status": {
       "get": {
-        "description": "`GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen}],\nsession, error?}`.",
+        "description": "`GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen,\naccount_known}],\nsession, error?}`.",
         "parameters": [
           {
             "in": "query",
@@ -24953,7 +25516,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddrArg"
+                "$ref": "#/components/schemas/engine.rp.AddrArg"
               }
             }
           },
@@ -25656,7 +26219,9 @@
                 "schema": {
                   "properties": {
                     "folder": {},
-                    "name": {},
+                    "name": {
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     }

@@ -32,6 +32,7 @@ pub fn start(app: &AppHandle) {
             point_engine_at_app_data(app);
             if let Some(dir) = data_dir() {
                 crate::crash_hook::set_base_dir(&dir);
+                crate::app_reset::finish(&dir);
             }
             ps4upload_engine::AppState::from_env()
         })

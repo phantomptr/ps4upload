@@ -1,4 +1,5 @@
-//! GoldHEN cheats and patches: `cheats_list`, `cheats_add`, `cheats_remove`.
+//! GoldHEN cheats and patches: `cheats_list`, `cheats_get`, `cheats_toggle`, `cheats_add`,
+//! `cheats_remove`.
 
 use serde_json::json;
 
@@ -16,6 +17,40 @@ pub(super) fn tools() -> Vec<ToolDef> {
             kind: Kind::Read,
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(path: "/api/ps4/cheats", done: "The cheats on the PS4."),
+        },
+        ToolDef {
+            name: "cheats_get",
+            title: "List a game's cheats",
+            description: "What a game's cheat files on a PS4 hold: each cheat's id, name and \
+                          whether it is on. cheats_toggle switches one.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "console": console(),
+                    "title_id": text("The game's title id, like CUSA12345."),
+                }),
+                &["console", "title_id"],
+            ),
+            run: route!(path: "/api/ps4/cheats/get", done: "The game's cheats."),
+        },
+        ToolDef {
+            name: "cheats_toggle",
+            title: "Switch a cheat on or off",
+            description: "Switches a cheat in the game running on a PS4, by the id cheats_get \
+                          gives. It is refused when another game runs, or the cheat is for \
+                          another version. A wrong cheat can crash the game: confirm with the \
+                          user first.",
+            kind: Kind::Destructive { idempotent: true },
+            schema: object(
+                json!({
+                    "console": console(),
+                    "title_id": text("The game's title id, like CUSA12345."),
+                    "id": text("The cheat's id, as cheats_get gives it."),
+                    "on": { "type": "boolean", "description": "true switches it on, false off." },
+                }),
+                &["console", "title_id", "id", "on"],
+            ),
+            run: route!(method: "POST", path: "/api/ps4/cheats/toggle", done: "Switched."),
         },
         ToolDef {
             name: "cheats_add",

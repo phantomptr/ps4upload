@@ -91,7 +91,7 @@ pub fn folder_for(f: &FileName) -> String {
     }
 }
 
-async fn names_in(c: &Client, addr: &str, dir: &str) -> Vec<String> {
+pub(crate) async fn names_in(c: &Client, addr: &str, dir: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut offset = 0u32;
     while let Ok(r) = c.fs_list(addr, dir, offset, 500).await {

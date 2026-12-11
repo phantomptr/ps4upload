@@ -36,6 +36,8 @@ mod engine;
 #[cfg(mobile)]
 mod engine_mobile;
 mod engine_probe;
+// Settings: "Reset all settings & data".
+mod app_reset;
 // What the system gives a game, while a stream plays.
 mod game_mode;
 // Linux: the graphics switches the web view starts with, and the video decoder probe.
@@ -130,6 +132,8 @@ macro_rules! commands {
     ($($own:path),*) => {
         tauri::generate_handler![
             $($own,)*
+            app_reset::app_data_reset,
+            app_reset::app_close_after_reset,
             open_links::open_links_take,
             opened_files::opened_files_take,
             engine_probe::engine_start_error,

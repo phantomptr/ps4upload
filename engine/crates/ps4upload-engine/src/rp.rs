@@ -1329,6 +1329,39 @@ pub async fn pair(State(st): State<AppState>, Json(b): Json<PairBody>) -> Respon
     r
 }
 
+/// `GET /api/ps4/rp/capabilities?addr=` → `{ok, auto_pair, libs: [{lib, file, state, code?, have,
+/// missing}]}`: what the PS4 has for pairing with nothing to type (`remoteplay`), and for a mouse
+/// and a keyboard of its own. `state`: "not_looked", "no_file", "not_loaded" or "looked".
+pub async fn capabilities(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
+    let addr = tri!(need(q.addr));
+    crate::api::text_call_pub(&st, Some(addr), gen::METHOD_RP_STATUS, json!({})).await
+}
+
+#[derive(Deserialize)]
+pub struct LookBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// "remoteplay", "mouse" or "keyboard".
+    look: Option<String>,
+}
+
+/// `POST /api/ps4/rp/capabilities {addr, look}` → the same, after looking which calls one of
+/// them has. None is made, but the helper loads that part of the PS4's software, which no PS4 has
+/// been seen to do yet: for testing.
+pub async fn look_up(State(st): State<AppState>, Json(b): Json<LookBody>) -> Response {
+    let addr = tri!(need(b.addr));
+    let look = b.look.unwrap_or_default();
+    if !["remoteplay", "mouse", "keyboard"].contains(&look.as_str()) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "look is remoteplay, mouse or keyboard",
+        );
+    }
+    let body = json!({ "look": look });
+    crate::api::text_call_pub(&st, Some(addr), gen::METHOD_RP_STATUS, body).await
+}
+
 fn no_auto_pairing() -> Response {
     api_err(
         StatusCode::NOT_IMPLEMENTED,
@@ -1338,7 +1371,8 @@ fn no_auto_pairing() -> Response {
     )
 }
 
-/// `GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen}],
+/// `GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen,
+/// account_known}],
 /// session, error?}`.
 pub async fn status(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
     let addr = tri!(need(q.addr));

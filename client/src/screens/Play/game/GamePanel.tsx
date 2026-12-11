@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Camera, Gamepad2, Keyboard, Play, Search, Sparkles, Thermometer, X } from "lucide-react";
 
-import { backupSaves, gameIconUrl, listCheats, listGames, type CheatGame, type Game } from "../../../api/engine";
+import { backupSaves, gameIconUrl, listGames, type Game } from "../../../api/engine";
 import { Spinner } from "../../../components";
+import { CheatSwitches } from "../../../components/CheatSwitches";
 import { errorText } from "../../../lib/errorText";
 import { useShowLaunch } from "../../../state/experimental";
 import { useTr } from "../../../state/lang";
@@ -183,7 +184,7 @@ export function GamePanel({
           </div>
         ) : tab === "cheats" ? (
           running && host ? (
-            <GameCheats host={host} titleId={running} />
+            <CheatSwitches addr={host} titleId={running} name={gameName(running)} dark empty={tr("rp_game_no_cheats")} />
           ) : (
             <NoGame seen={seen} name={gameName} />
           )
@@ -247,60 +248,6 @@ function SnapshotSave({ host, titleId }: { host: string; titleId: string }) {
         </p>
       )}
     </section>
-  );
-}
-
-/** The running game's cheat files on the PS4. They are turned on in the PS4's own cheat menu: the
- *  helper has no switches for them. */
-function GameCheats({ host, titleId }: { host: string; titleId: string }) {
-  const tr = useTr();
-  const [game, setGame] = useState<CheatGame | null | undefined>(undefined);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    setGame(undefined);
-    setError("");
-    listCheats(host)
-      .then((l) => live && setGame(l.games.find((g) => g.titleId === titleId) ?? null))
-      .catch((e: unknown) => live && setError(errorText(tr, e)));
-    return () => {
-      live = false;
-    };
-  }, [host, titleId, tr]);
-  const row = (key: string, name: string, what: string, on: boolean) => (
-    <li key={key} className={`flex flex-col rounded-lg px-2 py-1.5 ${on ? "bg-white/10" : ""}`}>
-      <span className="break-all text-sm">{name}</span>
-      <span className="text-xs text-white/60">{what}</span>
-    </li>
-  );
-  if (error) return <p className="py-2 text-xs text-amber-300">{error}</p>;
-  if (game === undefined)
-    return (
-      <div className="flex justify-center py-4">
-        <Spinner size={16} />
-      </div>
-    );
-  if (!game || (game.cheats.length === 0 && !game.patch))
-    return (
-      <p className="py-2 text-xs text-white/70" data-testid="rp-game-cheats-none">
-        {tr("rp_game_no_cheats")}
-      </p>
-    );
-  return (
-    <div className="space-y-3 py-1" data-testid="rp-game-cheats">
-      <p className="text-xs text-white/70">{tr("cheats_step3")}</p>
-      <ul className="grid gap-1">
-        {game.cheats.map((c) =>
-          row(
-            c.file,
-            c.file.split("/").pop() ?? c.file,
-            c.matches ? tr("cheats_file_this_version") : tr("cheats_file_version", { version: c.version }),
-            c.matches,
-          ),
-        )}
-        {game.patch && row("patch", `${titleId}.xml`, tr("cheats_patch_file"), true)}
-      </ul>
-    </div>
   );
 }
 

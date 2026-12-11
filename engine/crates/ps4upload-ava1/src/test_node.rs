@@ -65,6 +65,10 @@ struct NodeState {
     installing: Option<String>,
     /// It keeps a list of devices (a helper from 0.0.9).
     devices: bool,
+    /// The game in front (`cheats.status`), the `cheats.toggle` bodies it took, and how it refuses.
+    game: Option<String>,
+    cheat_calls: Vec<serde_json::Value>,
+    cheat_refusal: Option<String>,
     /// The `mesh.device` and `mesh.settings` bodies it took.
     mesh_calls: Vec<serde_json::Value>,
 }
@@ -391,6 +395,21 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 })
                 .collect();
             text(json!({ "ok": true, "procs": procs, "self": 99, "truncated": false }))
+        }
+        gen::METHOD_CHEATS_STATUS => {
+            let game = state.lock().unwrap().game.clone();
+            text(json!({
+                "ok": true, "supported": true, "why": "", "game_running": game.is_some(),
+                "game_title_id": game.as_deref().unwrap_or(""), "game_pid": if game.is_some() { 80 } else { 0 },
+            }))
+        }
+        gen::METHOD_CHEATS_TOGGLE => {
+            let mut st = state.lock().unwrap();
+            st.cheat_calls.push(b);
+            text(match &st.cheat_refusal {
+                Some(e) => json!({ "ok": false, "err": e, "at": 1 }),
+                None => json!({ "ok": true, "changed": 1 }),
+            })
         }
         gen::METHOD_PROC_KILL => {
             let pid = b["pid"].as_i64().unwrap_or(0);
@@ -1212,6 +1231,19 @@ impl TestNode {
     }
 
     /// The changes to the list (and presence) it was asked for.
+    pub fn set_game(&self, title: Option<&str>) {
+        self.state.lock().unwrap().game = title.map(String::from);
+    }
+
+    /// The cheats it was asked to switch, and what it answers from now on.
+    pub fn cheat_calls(&self) -> Vec<serde_json::Value> {
+        self.state.lock().unwrap().cheat_calls.clone()
+    }
+
+    pub fn refuse_cheats(&self, why: Option<&str>) {
+        self.state.lock().unwrap().cheat_refusal = why.map(String::from);
+    }
+
     pub fn mesh_calls(&self) -> Vec<serde_json::Value> {
         self.state.lock().unwrap().mesh_calls.clone()
     }

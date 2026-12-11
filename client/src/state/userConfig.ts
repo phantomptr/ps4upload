@@ -79,9 +79,12 @@ let pending: ReturnType<typeof setTimeout> | null = null;
 /** What the file holds, as far as this page knows: a write that changes nothing is skipped. */
 let lastWritten: string | null = null;
 
+let resetting = false;
+
 async function persistNow(): Promise<void> {
   if (pending) clearTimeout(pending);
   pending = null;
+  if (resetting) return;
   const config = snapshot();
   const text = JSON.stringify(config);
   if (text === lastWritten) return;
@@ -170,6 +173,25 @@ export async function hydrateFromUserConfig(): Promise<void> {
     }
   }
   await persistNow();
+}
+
+/** Deletes everything the app keeps on this device (its engine's data too), or in a browser what
+ *  the browser keeps. The page is loaded again after. */
+export async function resetAllAppData(): Promise<void> {
+  // The settings file is not written again from what the page still holds.
+  resetting = true;
+  try {
+    if (isDesktopApp()) await invoke("app_data_reset");
+  } catch (e) {
+    resetting = false;
+    throw e;
+  }
+  try {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  } catch {
+    // No storage to clear.
+  }
 }
 
 /** Where the file is, to show in Settings; null in a browser. */

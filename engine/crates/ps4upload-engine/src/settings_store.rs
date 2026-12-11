@@ -77,6 +77,10 @@ pub static SAVES_AUTO: Spec = Spec {
     what: "automatic save backups",
     migrations: &[V1],
 };
+pub static CHEATS_ON: Spec = Spec {
+    what: "cheats that are on",
+    migrations: &[V1],
+};
 pub static AGENT_ACCESS: Spec = Spec {
     what: "AI assistant access",
     migrations: &[V1],
