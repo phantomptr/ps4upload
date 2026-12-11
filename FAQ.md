@@ -303,18 +303,41 @@ PS4's own" undoes it. Not tested on a PS4 yet.
 
 ## Can I use PS4Upload from the PS4's own browser?
 
-Yes, with **Minion**: a page made for the controller that you open in the PS4's Internet Browser.
+Yes, with **Minion**: pages made for the controller that you open in the PS4's Internet Browser.
+The PS4Upload helper serves them on the PS4 itself, so no computer needs to be on: installs from
+the PS4, USB drives, network shares and links, the queue, your game folders, games, cheats,
+payloads, saves and power.
 
-1. Turn it on in **Settings › This PS4 › Minion** (off by default), with your PS4 selected on
-   Connection. Settings then shows the address, such as `http://192.168.1.10:19310/minion`.
+1. Start the helper on the PS4. Minion is on while it runs (turn it off in **Settings › This PS4 ›
+   Minion**).
 2. On the PS4, open **Library › Internet Browser**.
-3. Move the pointer onto the address bar at the top with the left stick and press **✕**. Type the
-   address, then press **R2** (the keyboard's Go key).
+3. Move the pointer onto the address bar at the top with the left stick and press **✕**. Type
+   `http://127.0.0.1:9133/`, then press **R2** (the keyboard's Go key).
 4. Add a bookmark (**OPTIONS › Add Bookmark**), so next time Minion is one press away.
 
 Or install the **PS4Upload Minion** app from the same Settings page: it opens Minion from the
-PS4's home screen. If the PS4 can't open the page, let PS4Upload through the computer's firewall.
-See the README for more. Not tested on a PS4 yet.
+PS4's home screen. See the README for more. Not tested on a PS4 yet.
+
+## The PS4Upload Minion app says Minion isn't running
+
+The app opens the helper's Minion on the PS4. It shows that message when the helper isn't running
+and **Minion from this computer** is off. Send the helper from the PS4Upload app (or load it when
+the PS4 starts), check that Minion is on in **Settings › This PS4 › Minion**, then open the app
+again. Not tested on a PS4 yet.
+
+## Can I open Minion from my phone or computer?
+
+Yes. Turn on **Open Minion from other devices on your network** in **Settings › This PS4 ›
+Minion**, then open `http://<PS4 address>:9133/` on a phone or computer at home. Anyone on that
+network can then use it, so leave it off on a network you share. Not tested on a PS4 yet.
+
+## Can Minion install packages from my computer?
+
+Yes, with **Minion from this computer** in **Settings › This PS4 › Minion** (off by default): it
+offers what only the computer has, such as packages made in the Workshop and the computer's own
+folders. The PS4's Minion pages link to it while it is on; the computer must stay on with
+PS4Upload running. If the PS4 can't open it, let PS4Upload through the computer's firewall. Not
+tested on a PS4 yet.
 
 ## Can PS4Upload run on a server or NAS (Docker, web UI)?
 

@@ -70,8 +70,10 @@ in, and add your PS4 on **Connection**.
 - **Folders owned by someone else.** The container runs as user 65532. For a bind mount owned by
   another user (common on a NAS), run it as the folder's owner (`user: "1000:1000"` in compose;
   `ls -ln` on the host shows the numbers).
-- **Minion.** Open the web UI, select your PS4 on Connection and turn on Settings › Minion. The
-  PS4's browser then opens `http://<server address>:19310/minion`.
+- **Minion.** Minion runs on the PS4 itself (`http://127.0.0.1:9133/` in its browser) and needs
+  nothing from the server. For the server's own folders, open the web UI, select your PS4 on
+  Connection and turn on **Minion from this computer** in Settings › This PS4 › Minion. The PS4's
+  Minion pages then link to `http://<server address>:19310/minion`. Not tested on a PS4 yet.
 - **Health.** The images check themselves (`/ps4upload-engine --healthcheck`, which asks the engine
   for its version), so `docker ps` shows `healthy` once it is up.
 

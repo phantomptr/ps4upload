@@ -1,4 +1,4 @@
-/* PS4Upload Minion - the address file and the messages (minion.h).
+/* PS4Upload Minion - which address to open, the address file and the messages (minion.h).
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include "minion.h"
 
@@ -28,6 +28,18 @@ int minion_read_url(const char *raw, long n, char *out, size_t cap) {
     memcpy(out, raw + a, len);
     out[len] = 0;
     return MINION_URL_OK;
+}
+
+int minion_pick(int helper_answered, const char *raw, long n, char *out, size_t cap) {
+    if (cap) out[0] = 0;
+    if (helper_answered) {
+        if (sizeof MINION_HELPER_URL > cap) return MINION_OPEN_NONE;
+        memcpy(out, MINION_HELPER_URL, sizeof MINION_HELPER_URL);
+        return MINION_OPEN_HELPER;
+    }
+    if (minion_read_url(raw, n, out, cap) == MINION_URL_OK) return MINION_OPEN_COMPUTER;
+    if (cap) out[0] = 0;
+    return MINION_OPEN_NONE;
 }
 
 void minion_fill(char *out, size_t cap, const char *text, const char *url) {

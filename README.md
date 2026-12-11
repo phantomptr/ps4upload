@@ -102,38 +102,45 @@ RELEASING.md has the details, including the signing key the Android build needs.
 
 ## Minion: PS4Upload in the PS4's browser
 
-Minion is a page made for the controller that you open in the PS4's own **Internet Browser**, so
-you can install and look after things with no computer in your hands. The computer (or NAS) that
-runs PS4Upload serves it; the PS4 only needs its browser.
+Minion is a set of pages made for the controller that you open in the PS4's own **Internet
+Browser**, so you can install and look after things with no computer in your hands. The PS4Upload
+helper serves it on the PS4 itself: no computer needs to be on.
 
-- **Home:** the PS4, its helper, free space on each drive, temperatures, what is running and
-  what just finished.
-- **Install:** packages on your network servers, in your game folders, made in the
-  Workshop, or at a link, with the same checks as the app before installing (space, firmware,
-  already installed, its game). Installs go into the PS4's queue, the same one the app shows,
-  and run one after another, page closed or not; pause, start again, move and remove them there.
-- **Collection:** every game you have, what the PS4 has of it, and **Install next** to queue what
-  it is missing (the game first, then its update and add-ons).
-- **Games** (with uninstall), **Cheats** from your cheat repositories, **Payloads** you
-  downloaded (with the app's warnings), **Saves** (back up now, put a backup back), **Power**
-  (rest mode, restart, the fan threshold with the app's warning, eject a USB drive), and the
-  page's **Language**. An install the PS4 has accepted can be stopped from the queue.
+- **Home:** the PS4, free space on each drive, temperatures, what is running and what just
+  finished.
+- **Install:** packages on the PS4 or a USB drive, on your network shares, or at a link, with the
+  same checks as the app before installing (space, firmware, already installed, its game).
+  Installs go into the PS4's queue and run one after another, page closed or not; pause, start
+  again, move and remove them in **Queue**.
+- **Collection:** your game folders on the PS4, USB drives and network shares, what the PS4 has of
+  each game, and **Install next** to queue what it is missing (the game first, then its update and
+  add-ons).
+- **Games** (with uninstall), **Cheats** (the PS4 downloads them from your cheat repositories),
+  **Payloads** (the PS4 downloads them and sends them to its payload loader, with the app's
+  warnings), **Saves** (back up now and put a backup back, kept on the PS4), **Power** (rest mode,
+  restart, turn off, the fan threshold with the app's warning, eject a USB drive, Cleanup), and
+  the pages' **Language**.
 
-Turn it on in the app: **Settings › Minion: let a PS4 browser open this page** (off by default),
-with your PS4 selected on Connection. Settings then shows the address to type on the PS4, such as
-`http://192.168.1.10:19310/minion`. Only that PS4 may open it, and only the Minion pages: the
-rest of the engine stays closed to it. Anything that removes or replaces something asks first.
-If the PS4 can't open the page, let PS4Upload through the computer's firewall.
+**Open it.** Minion is on while the helper runs. On the PS4, open **Library › Internet Browser**,
+move the pointer onto the address bar at the top with the left stick and press **✕**, type
+`http://127.0.0.1:9133/` and press **R2** (the keyboard's Go key), then add a bookmark
+(**OPTIONS › Add Bookmark**) so next time it is one press. Or install the small **PS4Upload
+Minion** app from **Settings › This PS4 › Minion** (`PS4Upload-Minion-<version>-ps4.pkg` on each
+release): it opens Minion from the PS4's home screen, and says so when the helper isn't running.
+Never install it on a PS5.
 
-On the PS4, open **Library › Internet Browser**, move the pointer onto the address bar at the top
-with the left stick and press **✕**, type the address and press **R2** (the keyboard's Go key), then
-add a bookmark (**OPTIONS › Add Bookmark**) so next time it is one press. Or install the small
-**PS4Upload Minion** app from the same Settings page (`PS4Upload-Minion-<version>-ps4.pkg` on
-each release): it opens the Internet Browser on Minion from the PS4's home screen. Never install
-it on a PS5.
+**Settings › This PS4 › Minion** in the app turns it off for that PS4. Only the PS4's own browser
+may open it, unless you turn on **Open Minion from other devices on your network**: a phone or
+computer at home then opens `http://<PS4 address>:9133/`, and so can anyone else on that network,
+so leave it off on a network you share. Anything that removes or replaces something asks first.
 
-What you do in Minion shows in the app's Activity too. Move with the left stick (the pointer) or
-the arrow buttons, and press ✕. Not tried on a PS4 yet.
+What only the computer has (packages made in the Workshop, the computer's own folders) is in
+**Minion from this computer** on the same Settings page (off by default). The PS4's pages link to
+it while it is on, at an address such as `http://192.168.1.10:19310/minion`; the computer must
+stay on with PS4Upload running. Only that PS4 may open it, and only the Minion pages. If the PS4
+can't open it, let PS4Upload through the computer's firewall.
+
+Move with the left stick (the pointer) or the arrow buttons, and press ✕. Not tried on a PS4 yet.
 
 ## Docker / web UI
 
@@ -177,10 +184,11 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   pointing its own name at it. `X-Forwarded-Host` counts only from a proxy whose address is in
   `PS4UPLOAD_ALLOW_IP` (`127.0.0.1` for a proxy on the same computer).
 
-- **Minion with the NAS image:** open the web UI, select your PS4 on Connection, and turn on
-  Settings › Minion. The PS4's browser then opens `http://<server address>:19310/minion` (with
-  `PS4UPLOAD_BASE_URL`, below that path). The server stays on, so the PS4 can install from your
-  NAS with no computer running. A PS4 already inside `PS4UPLOAD_ALLOW_IP` can open Minion too.
+- **Minion with the NAS image:** Minion itself runs on the PS4 (see above). For the server's own
+  folders, open the web UI, select your PS4 on Connection, and turn on **Minion from this
+  computer** in Settings › This PS4 › Minion. The PS4's pages then link to
+  `http://<server address>:19310/minion` (with `PS4UPLOAD_BASE_URL`, below that path). A PS4
+  already inside `PS4UPLOAD_ALLOW_IP` can open it too.
 
 More in [SELF_HOSTING.md](SELF_HOSTING.md) (settings, updating, building the image) and
 [REVERSE_PROXY.md](REVERSE_PROXY.md) (a name of your own, HTTPS, a path). Not tested with a PS4 yet.
@@ -291,6 +299,9 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   downloaded from its own home the first time you use Go live, checked against a pinned SHA-256,
   and run as its own program. It is not shipped with PS4Upload
 * [AVA1](https://github.com/phantomptr/ava1) — the transfer protocol between the app and the PS4
+* [libsmb2](https://github.com/sahlberg/libsmb2) (Ronnie Sahlberg and contributors,
+  LGPL-2.1-or-later) — network shares (SMB) for Minion on the PS4, built into the PS4 helper from
+  `payload/third_party/libsmb2`
 * [Tailscale](https://github.com/tailscale/tailscale) and [WireGuard](https://www.wireguard.com) —
   the protocols PS4Upload's own Tailscale node speaks ([`tailnet/NOTICE`](tailnet/NOTICE) lists
   what it ports); [BearSSL](https://www.bearssl.org) and [lwIP](https://savannah.nongnu.org/projects/lwip/)
