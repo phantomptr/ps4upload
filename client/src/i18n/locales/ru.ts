@@ -5191,6 +5191,14 @@ const ru: Translations = {
   faq_expand_all: "Открыть все",
   faq_collapse_all: "Закрыть все",
   faq_clear_search: "Очистить поиск",
+  // Share (screens/Share)
+  share_controls_v2: "Управление",
+  share_controls_line: "Переназначение кнопок, клавиатура и мышь, макросы",
+  receive_kind_controls: "Переназначение кнопок, клавиатура и мышь, макросы",
+  receive_controls_used: "Используются",
+  receive_use_controls: "Использовать это управление",
+  receive_data_unreadable: "Часть нельзя использовать",
+  receive_data_unreadable_body: "Часть того, что прислал друг, не в том виде, который читает это приложение, поэтому её пропустили.",
 };
 
 export default ru;

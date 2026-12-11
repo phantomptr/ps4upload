@@ -5191,6 +5191,14 @@ const ko: Translations = {
   faq_expand_all: "모두 펼치기",
   faq_collapse_all: "모두 접기",
   faq_clear_search: "검색 지우기",
+  // Share (screens/Share)
+  share_controls_v2: "조작 설정",
+  share_controls_line: "버튼 재배치, 키보드와 마우스, 매크로",
+  receive_kind_controls: "버튼 재배치, 키보드와 마우스, 매크로",
+  receive_controls_used: "사용 중",
+  receive_use_controls: "이 조작 설정 사용",
+  receive_data_unreadable: "일부는 사용할 수 없습니다",
+  receive_data_unreadable_body: "친구가 보낸 것 중 일부는 이 앱이 읽을 수 있는 형식이 아니어서 제외했습니다.",
 };
 
 export default ko;

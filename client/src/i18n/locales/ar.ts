@@ -5191,6 +5191,14 @@ const ar: Translations = {
   faq_expand_all: "فتح الكل",
   faq_collapse_all: "إغلاق الكل",
   faq_clear_search: "مسح البحث",
+  // Share (screens/Share)
+  share_controls_v2: "التحكم",
+  share_controls_line: "إعادة تعيين الأزرار، لوحة المفاتيح والفأرة، الماكرو",
+  receive_kind_controls: "إعادة تعيين الأزرار، لوحة المفاتيح والفأرة، الماكرو",
+  receive_controls_used: "قيد الاستخدام",
+  receive_use_controls: "استخدم عناصر التحكم هذه",
+  receive_data_unreadable: "لا يمكن استخدام بعضه",
+  receive_data_unreadable_body: "جزء مما أرسله صديقك ليس بصيغة يقرؤها هذا التطبيق، لذلك تم تركه.",
 };
 
 export default ar;

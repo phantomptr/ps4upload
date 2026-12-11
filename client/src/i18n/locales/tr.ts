@@ -5191,6 +5191,14 @@ const tr: Translations = {
   faq_expand_all: "Tümünü aç",
   faq_collapse_all: "Tümünü kapat",
   faq_clear_search: "Aramayı temizle",
+  // Share (screens/Share)
+  share_controls_v2: "Kontroller",
+  share_controls_line: "Tuş atamaları, klavye ve fare, makrolar",
+  receive_kind_controls: "Tuş atamaları, klavye ve fare, makrolar",
+  receive_controls_used: "Kullanılıyor",
+  receive_use_controls: "Bu kontrolleri kullan",
+  receive_data_unreadable: "Bir kısmı kullanılamıyor",
+  receive_data_unreadable_body: "Arkadaşının gönderdiklerinin bir kısmı bu uygulamanın okuyabildiği biçimde değil, bu yüzden dışarıda bırakıldı.",
 };
 
 export default tr;

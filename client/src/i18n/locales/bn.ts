@@ -5191,6 +5191,14 @@ const bn: Translations = {
   faq_expand_all: "সব খুলুন",
   faq_collapse_all: "সব বন্ধ করুন",
   faq_clear_search: "খোঁজ মুছুন",
+  // Share (screens/Share)
+  share_controls_v2: "কন্ট্রোল",
+  share_controls_line: "বাটন রিম্যাপ, কিবোর্ড ও মাউস, ম্যাক্রো",
+  receive_kind_controls: "বাটন রিম্যাপ, কিবোর্ড ও মাউস, ম্যাক্রো",
+  receive_controls_used: "ব্যবহার হচ্ছে",
+  receive_use_controls: "এই কন্ট্রোল ব্যবহার করুন",
+  receive_data_unreadable: "এর কিছু অংশ ব্যবহার করা যাবে না",
+  receive_data_unreadable_body: "আপনার বন্ধুর পাঠানো কিছু অংশ এমন আকারে নেই যা এই অ্যাপ পড়তে পারে, তাই সেটি বাদ দেওয়া হয়েছে।",
 };
 
 export default bn;

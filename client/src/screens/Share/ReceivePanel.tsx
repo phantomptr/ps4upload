@@ -9,6 +9,7 @@ import { EngineError, listSaves, listUsers, type SaveTitle } from "../../api/eng
 import {
   receiveAccept,
   receiveCancel,
+  receiveControls,
   receiveGet,
   receiveNote,
   receiveOpen,
@@ -17,7 +18,7 @@ import {
   type OfferedItem,
   type ReceiveView,
 } from "../../api/share";
-import { Button, Spinner, useConfirm } from "../../components";
+import { Button, Callout, Spinner, useConfirm } from "../../components";
 import { ProgressBar } from "../../components/ProgressBar";
 import { canShowInFolder, showInFolder } from "../../lib/desktop";
 import { errorText } from "../../lib/errorText";
@@ -28,7 +29,8 @@ import { useTr } from "../../state/lang";
 import { ItemRow, KIND_ICON, NameField } from "./ShareParts";
 import { userFolder } from "./SharePanel";
 import { keepPick } from "../../lib/keepPick";
-import { percent, savesOf, saveShareName, savedShareName } from "./shareModel";
+import { useGameControlsStore } from "../../state/gameControls";
+import { percent, readSharedControls, savesOf, saveShareName, savedShareName } from "./shareModel";
 
 const POLL_MS = 1000;
 const ENDED = ["done", "declined", "cancelled", "failed", "refused"];
@@ -385,6 +387,8 @@ function offeredLine(tr: Tr, i: OfferedItem): string {
       return tr("receive_kind_media", { n: i.files }, "{n} files");
     case "cheats":
       return tr("share_cheat_files", { n: i.files });
+    case "controls":
+      return tr("receive_kind_controls", undefined, "Button remaps, keyboard and mouse, macros");
     case "note":
       return tr("receive_kind_note", undefined, "A note from them");
     default:
@@ -440,6 +444,7 @@ function ReceivedItem({ rx, item, dir, addr }: { rx: ReceiveView; item: OfferedI
       </p>
       {item.kind === "save" && <ReceivedSave rx={rx} item={item} addr={addr} />}
       {item.kind === "cheats" && <ReceivedCheats rx={rx} item={item} addr={addr} />}
+      {item.kind === "controls" && <ReceivedControls rx={rx} item={item} />}
       {item.kind === "note" && <ReceivedNote rx={rx} item={item} />}
       {item.kind === "media" && (
         <p className="break-all text-xs text-[var(--color-muted)]">{tr("receive_where", { path: dir }, "Saved in {path}")}</p>
@@ -600,6 +605,46 @@ function ReceivedCheats({ rx, item, addr }: { rx: ReceiveView; item: OfferedItem
         {tr("receive_use_cheats")}
       </Button>
     </div>
+  );
+}
+
+/** A friend's controls for a game: used on this device once asked for. */
+function ReceivedControls({ rx, item }: { rx: ReceiveView; item: OfferedItem }) {
+  const tr = useTr();
+  const [sent, setSent] = useState<unknown>(undefined);
+  const [applied, setApplied] = useState(false);
+  useEffect(() => {
+    let live = true;
+    receiveControls(rx.id, item.id)
+      .then((v) => live && setSent(v))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [rx.id, item.id]);
+  if (sent === undefined) return null;
+  const controls = readSharedControls(sent);
+  const tid = (controls?.titleId ?? rx.title_id ?? "").toUpperCase();
+  if (!controls || !/^[A-Z]{4}\d{5}$/.test(tid)) {
+    return (
+      <Callout tone="warn" title={tr("receive_data_unreadable", undefined, "Some of it can't be used")}>
+        {tr("receive_data_unreadable_body", undefined, "Part of what your friend sent isn't in a form this app reads, so it was left out.")}
+      </Callout>
+    );
+  }
+  return (
+    <Button
+      size="sm"
+      variant="primary"
+      disabled={applied}
+      onClick={() => {
+        useGameControlsStore.getState().update(tid, controls.game);
+        setApplied(true);
+      }}
+      data-testid="receive-use-controls"
+    >
+      {applied ? tr("receive_controls_used", undefined, "Using them") : tr("receive_use_controls", undefined, "Use these controls")}
+    </Button>
   );
 }
 

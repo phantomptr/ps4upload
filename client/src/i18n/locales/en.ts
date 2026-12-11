@@ -5198,6 +5198,14 @@ const en: Translations = {
   faq_expand_all: "Open all",
   faq_collapse_all: "Close all",
   faq_clear_search: "Clear search",
+  // Share (screens/Share)
+  share_controls_v2: "Controls",
+  share_controls_line: "Button remaps, keyboard and mouse, macros",
+  receive_kind_controls: "Button remaps, keyboard and mouse, macros",
+  receive_controls_used: "Using them",
+  receive_use_controls: "Use these controls",
+  receive_data_unreadable: "Some of it can't be used",
+  receive_data_unreadable_body: "Part of what your friend sent isn't in a form this app reads, so it was left out.",
 };
 
 export default en;

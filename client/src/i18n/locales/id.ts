@@ -5191,6 +5191,14 @@ const id: Translations = {
   faq_expand_all: "Buka semua",
   faq_collapse_all: "Tutup semua",
   faq_clear_search: "Hapus pencarian",
+  // Share (screens/Share)
+  share_controls_v2: "Kontrol",
+  share_controls_line: "Pemetaan tombol, keyboard dan mouse, makro",
+  receive_kind_controls: "Pemetaan tombol, keyboard dan mouse, makro",
+  receive_controls_used: "Sedang dipakai",
+  receive_use_controls: "Pakai kontrol ini",
+  receive_data_unreadable: "Sebagian tidak bisa dipakai",
+  receive_data_unreadable_body: "Sebagian yang dikirim teman Anda tidak dalam bentuk yang bisa dibaca aplikasi ini, jadi dilewati.",
 };
 
 export default id;

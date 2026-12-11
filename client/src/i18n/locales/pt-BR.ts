@@ -5191,6 +5191,14 @@ const ptBR: Translations = {
   faq_expand_all: "Abrir todas",
   faq_collapse_all: "Fechar todas",
   faq_clear_search: "Limpar pesquisa",
+  // Share (screens/Share)
+  share_controls_v2: "Controles",
+  share_controls_line: "Remapeamento de botões, teclado e mouse, macros",
+  receive_kind_controls: "Remapeamento de botões, teclado e mouse, macros",
+  receive_controls_used: "Em uso",
+  receive_use_controls: "Usar estes controles",
+  receive_data_unreadable: "Parte não pode ser usada",
+  receive_data_unreadable_body: "Parte do que seu amigo enviou não está em um formato que este app lê, então ficou de fora.",
 };
 
 export default ptBR;

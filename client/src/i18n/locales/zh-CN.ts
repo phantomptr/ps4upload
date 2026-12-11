@@ -5191,6 +5191,14 @@ const zhCN: Translations = {
   faq_expand_all: "全部展开",
   faq_collapse_all: "全部收起",
   faq_clear_search: "清除搜索",
+  // Share (screens/Share)
+  share_controls_v2: "操控设置",
+  share_controls_line: "按键映射、键盘和鼠标、宏",
+  receive_kind_controls: "按键映射、键盘和鼠标、宏",
+  receive_controls_used: "正在使用",
+  receive_use_controls: "使用这些操作设置",
+  receive_data_unreadable: "部分内容无法使用",
+  receive_data_unreadable_body: "好友发送的部分内容不是本应用能读取的格式，因此已略过。",
 };
 
 export default zhCN;

@@ -5191,6 +5191,14 @@ const it: Translations = {
   faq_expand_all: "Apri tutte",
   faq_collapse_all: "Chiudi tutte",
   faq_clear_search: "Cancella ricerca",
+  // Share (screens/Share)
+  share_controls_v2: "Comandi",
+  share_controls_line: "Rimappature dei tasti, tastiera e mouse, macro",
+  receive_kind_controls: "Rimappature dei tasti, tastiera e mouse, macro",
+  receive_controls_used: "In uso",
+  receive_use_controls: "Usa questi comandi",
+  receive_data_unreadable: "Una parte non si può usare",
+  receive_data_unreadable_body: "Parte di ciò che ha inviato il tuo amico non è in una forma che questa app legge, quindi è stata esclusa.",
 };
 
 export default it;

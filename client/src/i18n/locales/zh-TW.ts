@@ -5191,6 +5191,14 @@ const zhTW: Translations = {
   faq_expand_all: "全部展開",
   faq_collapse_all: "全部收合",
   faq_clear_search: "清除搜尋",
+  // Share (screens/Share)
+  share_controls_v2: "操控設定",
+  share_controls_line: "按鍵對應、鍵盤和滑鼠、巨集",
+  receive_kind_controls: "按鍵對應、鍵盤和滑鼠、巨集",
+  receive_controls_used: "正在使用",
+  receive_use_controls: "使用這些操作設定",
+  receive_data_unreadable: "部分內容無法使用",
+  receive_data_unreadable_body: "好友傳送的部分內容不是本應用程式能讀取的格式，因此已略過。",
 };
 
 export default zhTW;

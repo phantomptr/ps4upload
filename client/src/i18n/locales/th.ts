@@ -5191,6 +5191,14 @@ const th: Translations = {
   faq_expand_all: "เปิดทั้งหมด",
   faq_collapse_all: "ปิดทั้งหมด",
   faq_clear_search: "ล้างการค้นหา",
+  // Share (screens/Share)
+  share_controls_v2: "การควบคุม",
+  share_controls_line: "การรีแมปปุ่ม คีย์บอร์ดและเมาส์ มาโคร",
+  receive_kind_controls: "การรีแมปปุ่ม คีย์บอร์ดและเมาส์ มาโคร",
+  receive_controls_used: "กำลังใช้อยู่",
+  receive_use_controls: "ใช้การควบคุมเหล่านี้",
+  receive_data_unreadable: "บางส่วนใช้ไม่ได้",
+  receive_data_unreadable_body: "บางส่วนที่เพื่อนส่งมาไม่อยู่ในรูปแบบที่แอปนี้อ่านได้ จึงถูกข้ามไป",
 };
 
 export default th;

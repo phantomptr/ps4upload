@@ -5191,6 +5191,14 @@ const de: Translations = {
   faq_expand_all: "Alle öffnen",
   faq_collapse_all: "Alle schließen",
   faq_clear_search: "Suche löschen",
+  // Share (screens/Share)
+  share_controls_v2: "Steuerung",
+  share_controls_line: "Tastenbelegungen, Tastatur und Maus, Makros",
+  receive_kind_controls: "Tastenbelegungen, Tastatur und Maus, Makros",
+  receive_controls_used: "In Verwendung",
+  receive_use_controls: "Diese Steuerung verwenden",
+  receive_data_unreadable: "Einiges davon ist nicht nutzbar",
+  receive_data_unreadable_body: "Ein Teil dessen, was dein Freund geschickt hat, liegt in keiner Form vor, die diese App liest, und wurde weggelassen.",
 };
 
 export default de;

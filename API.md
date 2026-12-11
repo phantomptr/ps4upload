@@ -640,7 +640,7 @@ loopback API (`127.0.0.1:9132/v1/mesh`) once the engine has said hello to it (AV
 
 ## Share
 
-Saves, screenshots and clips, cheat files and a note, sent to a friend. The sender makes a link;
+Saves, screenshots and clips, cheat files, a game's controls and a note, sent to a friend. The sender makes a link;
 the friend opens it and asks for some of the items; the sender allows or declines; only then do
 files go, directly between the two computers (a WebRTC data channel, DTLS-encrypted; the signalling
 hub only introduces them, and on the same network the friend may use the sender's
@@ -657,7 +657,7 @@ hub only introduces them, and on the same network the friend may use the sender'
 | `GET /api/share/receive/{id}` | `state` (connecting, offered, asking, receiving, reconnecting, done, declined, cancelled, failed, refused), `from`, `items`, and once done `received`: where each item is. |
 | `POST /api/share/receive/{id}/accept` `{items, dest?}` | Asks the sender for those. They go into a new folder of this receive's own in `dest` (default `PS4Upload/Received` in Downloads, else `received` in the data folder). 409 once it was accepted. |
 | `DELETE /api/share/receive/{id}` | Stops it. |
-| `GET /api/share/receive/{id}/data/{item}` | A received note: `{"files":{"note.txt"}}`. |
+| `GET /api/share/receive/{id}/data/{item}` | A received note or a game's controls: `{"files":{"note.txt"}}` or `{"files":{"controls.json":{...}}}`. |
 | `POST /api/share/receive/{id}/use-save` `{addr, user, item}` | A received save over that user's own save of the game, through `saves/restore` (so 409 `game_running`, and a safety backup first). 409 `no_matching_save` when the user has no save of those names. `left_out`: the received saves they have none of. |
 | `POST /api/share/receive/{id}/use-cheats` `{addr, item}` | Queues received cheat files to where the PS4 reads them: `{"files","transfers":[ids]}`. |
 

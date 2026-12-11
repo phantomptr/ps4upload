@@ -3,6 +3,7 @@
 
 import type { Capture, CheatGame, SaveTitle } from "../../api/engine";
 import type { ShareCreate, ShareItemSpec } from "../../api/share";
+import { readControls, type GameControls } from "../../lib/gameControls";
 import { safeGetItem, safeSetItem } from "../../lib/safeStorage";
 
 /** How long a link works: 1 hour, 24 hours (the default), 7 days. */
@@ -36,6 +37,8 @@ export interface ShareChoices {
   media: string[];
   /** Cheat and patch files, by name. */
   cheats: string[];
+  /** The game's controls on this device, to share them. */
+  controls?: GameControls | null;
   note: string;
   expiresInS: number;
   oneUse: boolean;
@@ -47,6 +50,7 @@ export function createBody(c: ShareChoices): ShareCreate {
   for (const user of c.saves) items.push({ kind: "save", console: c.addr, user });
   if (c.media.length > 0) items.push({ kind: "media", console: c.addr, paths: c.media.slice(0, MEDIA_MAX) });
   if (c.cheats.length > 0) items.push({ kind: "cheats", console: c.addr, paths: c.cheats });
+  if (c.controls && c.titleId) items.push({ kind: "controls", data: { title_id: c.titleId, game: c.controls } });
   const note = c.note.trim().slice(0, NOTE_MAX);
   if (note) items.push({ kind: "note", text: note });
   return {
@@ -96,4 +100,18 @@ export function timeLeft(seconds: number): { h: number; m: number } {
 export function percent(done: number, total: number): number {
   if (!total || total <= 0) return 0;
   return Math.max(0, Math.min(100, Math.floor((done / total) * 100)));
+}
+
+/** A friend's controls (controls.json), or null when it is not the shape this app writes: it
+ *  comes from someone else's app, so it is never used as it came. */
+export function readSharedControls(v: unknown): { titleId: string | null; game: GameControls } | null {
+  const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+  if (!isRecord(v) || !isRecord(v.game)) return null;
+  const tid = v.title_id;
+  if (tid != null && typeof tid !== "string") return null;
+  return {
+    // Only a real title ID picks the game they go to.
+    titleId: typeof tid === "string" && /^[A-Za-z]{4}\d{5}$/.test(tid) ? tid.toUpperCase() : null,
+    game: readControls(v.game),
+  };
 }

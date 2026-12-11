@@ -7,7 +7,8 @@ import { isShareLink, receiveAccept, shareCreate, shareDecide, type ReceiveView,
 import { ReceiveFlow } from "./ReceivePanel";
 import { historyLine } from "./ShareHistory";
 import { ShareMade, userFolder } from "./SharePanel";
-import { cheatsOf, createBody, MEDIA_MAX, mediaOf, percent, savesOf } from "./shareModel";
+import { readControls } from "../../lib/gameControls";
+import { MEDIA_MAX, cheatsOf, createBody, mediaOf, percent, readSharedControls, savesOf } from "./shareModel";
 
 const render = (el: ReactElement) => ssr(<MemoryRouter>{el}</MemoryRouter>);
 const tr = ((_k: string, vars?: Record<string, string | number> | string, fallback?: string) => {
@@ -197,5 +198,21 @@ describe("what a friend sent", () => {
     const h = { at_ms: 0, name: "Alex", items: ["x"] };
     expect(historyLine(tr, { ...h, dir: "sent", state: "done" })).toMatch(/^Shared with Alex/);
     expect(historyLine(tr, { ...h, dir: "received", state: "declined" })).toMatch(/^Received from Alex.*\(declined\)$/);
+  });
+});
+
+describe("a game's controls", () => {
+  it("go along only when picked, for the game they are for", () => {
+    const base = { from: "", title: "Game", titleId: "CUSA00001", addr: "192.0.2.10", saves: [], media: [], cheats: [], note: "", expiresInS: 3600, oneUse: true };
+    expect(createBody(base).items).toEqual([]);
+    const game = readControls({});
+    expect(createBody({ ...base, controls: game }).items).toEqual([{ kind: "controls", data: { title_id: "CUSA00001", game } }]);
+    expect(createBody({ ...base, titleId: "", controls: game }).items).toEqual([]);
+  });
+
+  it("from a friend are read, never used as they came", () => {
+    expect(readSharedControls({ title_id: "cusa00001", game: { nonsense: 1 } })).toEqual({ titleId: "CUSA00001", game: readControls({}) });
+    expect(readSharedControls({ title_id: "../x", game: {} })?.titleId).toBeNull();
+    for (const bad of [null, "x", [], {}, { game: 5 }, { game: [], title_id: "CUSA00001" }, { title_id: 5, game: {} }]) expect(readSharedControls(bad)).toBeNull();
   });
 });

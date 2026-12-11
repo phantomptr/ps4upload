@@ -5191,6 +5191,14 @@ const fr: Translations = {
   faq_expand_all: "Tout ouvrir",
   faq_collapse_all: "Tout fermer",
   faq_clear_search: "Effacer la recherche",
+  // Share (screens/Share)
+  share_controls_v2: "Commandes",
+  share_controls_line: "Réassignations de touches, clavier et souris, macros",
+  receive_kind_controls: "Réassignations de touches, clavier et souris, macros",
+  receive_controls_used: "Utilisées",
+  receive_use_controls: "Utiliser ces commandes",
+  receive_data_unreadable: "Une partie est inutilisable",
+  receive_data_unreadable_body: "Une partie de ce que votre ami a envoyé n'est pas dans un format que cette app lit, elle a donc été laissée de côté.",
 };
 
 export default fr;

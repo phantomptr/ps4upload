@@ -5191,6 +5191,14 @@ const es: Translations = {
   faq_expand_all: "Abrir todas",
   faq_collapse_all: "Cerrar todas",
   faq_clear_search: "Borrar búsqueda",
+  // Share (screens/Share)
+  share_controls_v2: "Controles",
+  share_controls_line: "Reasignación de botones, teclado y ratón, macros",
+  receive_kind_controls: "Reasignación de botones, teclado y ratón, macros",
+  receive_controls_used: "En uso",
+  receive_use_controls: "Usar estos controles",
+  receive_data_unreadable: "Parte no se puede usar",
+  receive_data_unreadable_body: "Parte de lo que envió tu amigo no está en un formato que esta app lea, así que se dejó fuera.",
 };
 
 export default es;

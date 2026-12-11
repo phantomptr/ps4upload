@@ -5191,6 +5191,14 @@ const ja: Translations = {
   faq_expand_all: "すべて開く",
   faq_collapse_all: "すべて閉じる",
   faq_clear_search: "検索をクリア",
+  // Share (screens/Share)
+  share_controls_v2: "操作設定",
+  share_controls_line: "ボタン割り当て、キーボードとマウス、マクロ",
+  receive_kind_controls: "ボタン割り当て、キーボードとマウス、マクロ",
+  receive_controls_used: "使用中",
+  receive_use_controls: "この操作設定を使う",
+  receive_data_unreadable: "一部は使えません",
+  receive_data_unreadable_body: "友だちが送ったものの一部はこのアプリが読める形式ではないため、除外しました。",
 };
 
 export default ja;

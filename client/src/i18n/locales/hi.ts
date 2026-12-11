@@ -5191,6 +5191,14 @@ const hi: Translations = {
   faq_expand_all: "सब खोलें",
   faq_collapse_all: "सब बंद करें",
   faq_clear_search: "खोज साफ़ करें",
+  // Share (screens/Share)
+  share_controls_v2: "कंट्रोल",
+  share_controls_line: "बटन रीमैप, कीबोर्ड और माउस, मैक्रो",
+  receive_kind_controls: "बटन रीमैप, कीबोर्ड और माउस, मैक्रो",
+  receive_controls_used: "इस्तेमाल हो रहे हैं",
+  receive_use_controls: "ये कंट्रोल इस्तेमाल करें",
+  receive_data_unreadable: "इसका कुछ हिस्सा इस्तेमाल नहीं हो सकता",
+  receive_data_unreadable_body: "आपके दोस्त ने जो भेजा उसका कुछ हिस्सा ऐसे रूप में नहीं है जिसे यह ऐप पढ़ सके, इसलिए उसे छोड़ दिया गया।",
 };
 
 export default hi;

@@ -5191,6 +5191,14 @@ const hu: Translations = {
   faq_expand_all: "Összes megnyitása",
   faq_collapse_all: "Összes bezárása",
   faq_clear_search: "Keresés törlése",
+  // Share (screens/Share)
+  share_controls_v2: "Irányítás",
+  share_controls_line: "Gombkiosztások, billentyűzet és egér, makrók",
+  receive_kind_controls: "Gombkiosztások, billentyűzet és egér, makrók",
+  receive_controls_used: "Használatban",
+  receive_use_controls: "Ennek az irányításnak a használata",
+  receive_data_unreadable: "Egy része nem használható",
+  receive_data_unreadable_body: "A barátod által küldöttek egy része nem olyan formában van, amit ez az app olvas, ezért kimaradt.",
 };
 
 export default hu;

@@ -5191,6 +5191,14 @@ const pl: Translations = {
   faq_expand_all: "Rozwiń wszystkie",
   faq_collapse_all: "Zwiń wszystkie",
   faq_clear_search: "Wyczyść wyszukiwanie",
+  // Share (screens/Share)
+  share_controls_v2: "Sterowanie",
+  share_controls_line: "Przypisania przycisków, klawiatura i mysz, makra",
+  receive_kind_controls: "Przypisania przycisków, klawiatura i mysz, makra",
+  receive_controls_used: "W użyciu",
+  receive_use_controls: "Użyj tego sterowania",
+  receive_data_unreadable: "Części nie da się użyć",
+  receive_data_unreadable_body: "Część tego, co wysłał znajomy, nie jest w formie, którą ta aplikacja odczytuje, więc została pominięta.",
 };
 
 export default pl;

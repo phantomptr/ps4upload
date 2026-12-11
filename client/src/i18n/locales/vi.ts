@@ -5191,6 +5191,14 @@ const vi: Translations = {
   faq_expand_all: "Mở tất cả",
   faq_collapse_all: "Đóng tất cả",
   faq_clear_search: "Xóa tìm kiếm",
+  // Share (screens/Share)
+  share_controls_v2: "Điều khiển",
+  share_controls_line: "Gán lại nút, bàn phím và chuột, macro",
+  receive_kind_controls: "Gán lại nút, bàn phím và chuột, macro",
+  receive_controls_used: "Đang dùng",
+  receive_use_controls: "Dùng các điều khiển này",
+  receive_data_unreadable: "Một phần không dùng được",
+  receive_data_unreadable_body: "Một phần bạn của bạn gửi không ở dạng ứng dụng này đọc được nên đã bị bỏ qua.",
 };
 
 export default vi;

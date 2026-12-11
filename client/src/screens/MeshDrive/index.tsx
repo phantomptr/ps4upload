@@ -735,6 +735,7 @@ export function MeshDriveSection() {
   return (
     <section {...sectionProps}>
       {header}
+      <p className="text-xs text-[var(--color-muted)]">{tr("np_untested")}</p>
       {(error ?? pollError) && (
         <Callout tone="error" title={tr("mesh_failed", undefined, "That didn't work")}>
           {error ?? pollError}

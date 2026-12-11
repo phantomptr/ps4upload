@@ -5191,6 +5191,14 @@ const fa: Translations = {
   faq_expand_all: "باز کردن همه",
   faq_collapse_all: "بستن همه",
   faq_clear_search: "پاک کردن جستجو",
+  // Share (screens/Share)
+  share_controls_v2: "کنترل‌ها",
+  share_controls_line: "تغییر دکمه‌ها، صفحه‌کلید و ماوس، ماکروها",
+  receive_kind_controls: "تغییر دکمه‌ها، صفحه‌کلید و ماوس، ماکروها",
+  receive_controls_used: "در حال استفاده",
+  receive_use_controls: "استفاده از این کنترل‌ها",
+  receive_data_unreadable: "بخشی از آن قابل استفاده نیست",
+  receive_data_unreadable_body: "بخشی از آنچه دوستتان فرستاد در قالبی نیست که این برنامه بخواند، برای همین کنار گذاشته شد.",
 };
 
 export default fa;

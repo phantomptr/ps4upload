@@ -2430,6 +2430,7 @@
           "save",
           "media",
           "cheats",
+          "controls",
           "note"
         ],
         "type": "string"
@@ -5086,9 +5087,12 @@
               "host"
             ]
           },
+          "data": {
+            "description": "A game's controls, as the app keeps them."
+          },
           "kind": {
             "$ref": "#/components/schemas/ItemKind",
-            "description": "`save`, `media` (screenshots and clips), `cheats` or `note`."
+            "description": "`save`, `media` (screenshots and clips), `cheats`, `controls` or `note`."
           },
           "name": {
             "description": "What the friend sees (the engine names it when left out).",
@@ -29129,6 +29133,33 @@
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "power": {
+                          "type": "string"
+                        },
+                        "reason": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The console or remote end failed"
+          },
           "default": {
             "$ref": "#/components/responses/Error",
             "description": "Any other failure, in the same shape."
@@ -32322,7 +32353,7 @@
     },
     "/api/share/receive/{id}/data/{item}": {
       "get": {
-        "description": "`GET /api/share/receive/{id}/data/{item}`: a received note, as `{kind, files: {\"note.txt\"}}`.",
+        "description": "`GET /api/share/receive/{id}/data/{item}`: a received note or a game's controls, as\n`{kind, files: {\"note.txt\": \"…\"}}` or `{kind, files: {\"controls.json\": {…}}}`.",
         "parameters": [
           {
             "in": "path",
@@ -32381,7 +32412,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "A received note, as `{kind, files: {\"note.txt\"}}`",
+        "summary": "A received note or a game's controls, as `{kind, files: {\"note.txt\": \"…\"}}` or `{kind, files: {\"controls.json\": {…}}}`",
         "tags": [
           "share"
         ],
