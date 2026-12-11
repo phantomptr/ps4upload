@@ -114,7 +114,9 @@ test("Look Inside walks through a package's folders and finds a file", async ({ 
   await inside.getByRole("searchbox").fill("trp");
   await expect(inside.getByText("sce_sys/trophy/trophy00.trp")).toBeVisible();
   // Back to making, with the package picked.
+  // Look Inside has a field of the same name: wait for it to go before reading the maker's.
   await inside.getByRole("button", { name: "Back" }).click();
+  await expect(inside).toHaveCount(0);
   await expect(page.getByLabel("Game folder or package")).toHaveValue("/games/one.pkg");
   expect(errors).toEqual([]);
 });

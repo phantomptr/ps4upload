@@ -1,7 +1,7 @@
 // Two browsers of one engine (the web UI): the sidebar arranged in one is arranged so in the
 // other, and a controller alone gets around TV mode. No engine runs and no console is contacted.
 import { expect, test } from "@playwright/test";
-import { bodyOf, mockEngine, seedConsole } from "./fixtures/engine";
+import { bodyOf, mockEngine, seedConsole, watchErrors } from "./fixtures/engine";
 
 test("a screen pinned in one browser is pinned in the next", async ({ browser }) => {
   let doc: { rev: number; keys: unknown } = { rev: 0, keys: {} };
@@ -31,6 +31,7 @@ test("a screen pinned in one browser is pinned in the next", async ({ browser })
 });
 
 test("TV mode's menus work with only a controller", async ({ page }) => {
+  const { errors } = watchErrors(page);
   await seedConsole(page);
   await page.addInitScript(() => {
     localStorage.setItem("ps4upload.tv_mode.v1", "on");
@@ -39,7 +40,7 @@ test("TV mode's menus work with only a controller", async ({ page }) => {
     w.hold = (i) => void held.add(i);
     w.release = () => held.clear();
     navigator.getGamepads = () =>
-      [{ connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held.has(i) })) }] as unknown as (Gamepad | null)[];
+      [{ id: "Wireless Controller (STANDARD GAMEPAD)", index: 0, mapping: "standard", connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held.has(i) })) }] as unknown as (Gamepad | null)[];
   });
   await mockEngine(page, (path) => (path === "/api/ps4/rp/status" ? { body: { registered: true, nickname: "x", session: "idle" } } : undefined));
   await page.goto("/");
@@ -50,11 +51,20 @@ test("TV mode's menus work with only a controller", async ({ page }) => {
     await page.evaluate(() => (window as unknown as { release: () => void }).release());
     await page.waitForTimeout(120);
   };
-  await press(13);
-  await expect(page.getByTestId("tv-go-install")).toBeFocused();
-  // A screen of the full app, and back.
+  // Right to Play settings: Cross opens them, Circle closes them and the focus comes back.
+  await press(15);
+  await expect(page.getByTestId("tv-settings-open")).toBeFocused();
   await press(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Upload & Install", exact: true })).toBeVisible();
+  await expect(page.getByTestId("tv-settings")).toBeVisible();
+  await press(1);
+  await expect(page.getByTestId("tv-settings")).toHaveCount(0);
+  await expect(page.getByTestId("tv-settings-open")).toBeFocused();
+  // Down to Join a Play Room: a screen of its own, and back.
+  await press(13);
+  await expect(page.getByTestId("tv-join-go")).toBeFocused();
+  await press(0);
+  await expect(page.getByTestId("tv-home")).toBeHidden();
   await press(1);
   await expect(page.getByTestId("tv-home")).toBeVisible();
+  expect(errors).toEqual([]);
 });

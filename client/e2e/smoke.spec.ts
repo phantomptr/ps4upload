@@ -92,7 +92,10 @@ test("the app opens on Home once a PS4 is added, and on the setup steps before",
   await expect(panel.getByText("Your PS4 is ready")).toBeVisible();
   await expect(panel.getByText(TEST_PS4.addr)).toBeVisible();
   await expect(page.getByTestId("home-connection-badge")).toHaveText("Connected");
-  await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
+  // Temperatures: the CPU's and the SoC's, each under its own name.
+  const cpu = page.getByText("CPU", { exact: true }).locator("..");
+  await expect(cpu).toContainText("54 °C");
+  await expect(page.getByText("SoC", { exact: true }).locator("..")).toContainText("53 °C");
   await expect(page.getByText("No game is open on the PS4")).toBeVisible();
   await expect(page.getByText("Internal storage").first()).toBeVisible();
   await page.getByRole("link", { name: "Upload & Install", exact: true }).last().click();
@@ -302,7 +305,8 @@ test("Hardware ejects a USB drive after asking", async ({ page }) => {
       : undefined,
   );
   await openScreen(page, "/console", "Hardware");
-  await page.getByRole("button", { name: /^Eject / }).click();
+  // The USB drive's own Eject (the disc has one too).
+  await page.getByRole("button", { name: /^Eject USB drive/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("pull it out safely", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Eject", exact: true }).click();

@@ -30,8 +30,11 @@ test("TV mode opens on a big Play button, the arrows move between buttons and Es
   await expect(play).toBeFocused();
   // No sidebar in TV mode.
   await expect(page.getByRole("link", { name: "Console", exact: true })).toHaveCount(0);
+  // Play settings, one press to the right; down to Join a Play Room, and up to Play.
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("tv-settings-open")).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByTestId("tv-go-install")).toBeFocused();
+  await expect(page.getByTestId("tv-join-go")).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(play).toBeFocused();
   await page.keyboard.press("Enter");
