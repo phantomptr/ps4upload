@@ -5,6 +5,20 @@
 #include <string.h>
 
 /* The bodies are {"key":"value"} objects our own engine writes. */
+/* Where the value of "key" starts: past the first "key" a colon follows (the same word as another
+ * key's value is not it). NULL when there is none. */
+static const char *value_of(const char *body, const char *end, const char *pat, size_t n) {
+    const char *p, *v;
+    for (p = body; (size_t)(end - p) >= n; p++) {
+        if (memcmp(p, pat, n) != 0) continue;
+        for (v = p + n; v < end && (*v == ' ' || *v == '\t'); v++) {}
+        if (v >= end || *v != ':') continue;
+        for (v++; v < end && (*v == ' ' || *v == '\t'); v++) {}
+        return v;
+    }
+    return NULL;
+}
+
 /* The string value of "key" in body (no escapes), into out. 0, or -1 when absent/bad. */
 int apps_json_str(const char *body, size_t len, const char *key, char *out, size_t cap) {
     char pat[40];
@@ -13,22 +27,17 @@ int apps_json_str(const char *body, size_t len, const char *key, char *out, size
     if (!body || !cap) return -1;
     n = (size_t)snprintf(pat, sizeof pat, "\"%s\"", key);
     if (n >= sizeof pat) return -1;
-    for (p = body; p + n <= end; p++) {
-        if (memcmp(p, pat, n) != 0) continue;
-        p += n;
-        while (p < end && (*p == ' ' || *p == ':' || *p == '\t')) p++;
-        if (p >= end || *p != '"') return -1;
-        v = ++p;
-        while (p < end && *p != '"') {
-            if (*p == '\\' || (unsigned char)*p < 0x20) return -1;
-            p++;
-        }
-        if (p >= end || (size_t)(p - v) >= cap) return -1;
-        memcpy(out, v, (size_t)(p - v));
-        out[p - v] = 0;
-        return 0;
+    p = value_of(body, end, pat, n);
+    if (!p || p >= end || *p != '"') return -1;
+    v = ++p;
+    while (p < end && *p != '"') {
+        if (*p == '\\' || (unsigned char)*p < 0x20) return -1;
+        p++;
     }
-    return -1;
+    if (p >= end || (size_t)(p - v) >= cap) return -1;
+    memcpy(out, v, (size_t)(p - v));
+    out[p - v] = 0;
+    return 0;
 }
 
 /* The whole-number value of "key" in body: a JSON number or a quoted one ("12"), optionally
@@ -46,7 +55,8 @@ int apps_json_int(const char *body, size_t len, const char *key, long long *out)
         if (memcmp(p, pat, n) != 0) continue;
         p += n;
         while (p < end && (*p == ' ' || *p == '\t')) p++;
-        if (p >= end || *p != ':') return -1;
+        if (p >= end) return -1;
+        if (*p != ':') continue; /* another key's value */
         p++;
         while (p < end && (*p == ' ' || *p == '\t')) p++;
         if (p < end && *p == '"') {
