@@ -11,7 +11,9 @@ else
 endif
 endif
 
-ELF := ps4upload.elf
+ELF ?= ps4upload.elf
+# Where objects go (B=build-x keeps a second build apart, e.g. two at once in one checkout).
+B ?= build
 VERSION := $(shell cat ../VERSION)
 
 # AVA1 (github.com/phantomptr/ava1) is the ../third_party/ava1 submodule; BLAKE3 and Monocypher
@@ -38,8 +40,19 @@ BLAKE3_C := blake3.c blake3_portable.c blake3_dispatch.c
 BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
+# Minion on the PS4 (src/minion_server.h): the pages the helper serves on port 9133, their screens,
+# network shares (libsmb2, MINION_SMB below) and downloads (src/net_fetch.c, BearSSL).
+MINION_SRCS := src/minion_tr.c src/minion_http.c src/minion_conf.c src/minion_server.c src/minion_pages.c \
+        src/minion_games.c src/minion_saves.c src/minion_power.c src/minion_install.c src/minion_queue.c \
+        src/minion_collection.c src/minion_cheats.c src/minion_payloads.c src/minion_smb.c src/net_fetch.c
+# Minion's words, style, script and icon (scripts/build-minion-strings.mjs writes them; committed).
+MINION_GEN := gen/minion_strings.c gen/minion_assets.c
+MINION_GEN_OBJS := $(patsubst gen/%.c,$(B)/gen/%.o,$(MINION_GEN))
+
 SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/backup.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/console_hw.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/backup.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/console_hw.c src/ava1_glue.c \
+        $(MINION_SRCS)
+
 
 INCLUDES := -Isrc -Igen -I$(TAILNET_DIR)/include -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 # NDEBUG: a release build. An assert (AVA1's, BLAKE3's) that fired would abort the whole process,
@@ -58,10 +71,10 @@ THIRD_CFLAGS := -O2 -g0 -DNDEBUG -I$(BLAKE3_DIR) -I$(MONO_DIR)
 
 LIBS := -lpthread -lSceSystemService -lSceUserService -lSceAppInstUtil -lSceRegMgr
 
-AVA1_OBJS := $(patsubst %.c,build/ava1/%.o,$(AVA1_LIB)) build/ava1/platform_ps4.o build/ava1/ava1_app_gen.o
-BLAKE3_OBJS := $(patsubst %.c,build/blake3/%.o,$(BLAKE3_C)) $(patsubst %.S,build/blake3/%.o,$(BLAKE3_S))
-MONO_OBJ := build/monocypher.o
-OBJS := $(patsubst src/%.c,build/%.o,$(SRCS))
+AVA1_OBJS := $(patsubst %.c,$(B)/ava1/%.o,$(AVA1_LIB)) $(B)/ava1/platform_ps4.o $(B)/ava1/ava1_app_gen.o
+BLAKE3_OBJS := $(patsubst %.c,$(B)/blake3/%.o,$(BLAKE3_C)) $(patsubst %.S,$(B)/blake3/%.o,$(BLAKE3_S))
+MONO_OBJ := $(B)/monocypher.o
+OBJS := $(patsubst src/%.c,$(B)/%.o,$(SRCS)) $(MINION_GEN_OBJS)
 
 HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wildcard $(AVA1)/gen/*.h)
 
@@ -69,8 +82,8 @@ HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wil
 
 all: $(ELF)
 
-$(ELF): $(OBJS) build/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(TAILNET_LIBS) Makefile
-	$(CC) $(CFLAGS) -o $@ $(OBJS) build/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
+$(ELF): $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(TAILNET_LIBS) Makefile
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
 
 # Always asks the core's Makefile (it knows its sources); the archives change only when they did.
 .PHONY: FORCE
@@ -79,40 +92,44 @@ $(TAILNET_LIBS): FORCE
 
 # The server accepts through tailnet_node_accept: a connection the Tailscale forwarder made has its
 # device's address, not 127.0.0.1 (src/tailnet_node.h).
-build/ava1/ava1_server.o: $(AVA1)/ava1_server.c $(HEADERS) Makefile ../VERSION
+$(B)/ava1/ava1_server.o: $(AVA1)/ava1_server.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
 	$(CC) $(AVA1_CFLAGS) -Daccept=tailnet_node_accept -c -o $@ $<
 
 # ../VERSION is baked into every object (PS4UPLOAD_VERSION): a bump rebuilds them all.
-build/%.o: src/%.c $(HEADERS) Makefile ../VERSION
+$(B)/%.o: src/%.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(HEAP_RENAMES) -c -o $@ $<
 
-build/heap.o: src/heap.c $(HEADERS) Makefile
+$(B)/gen/%.o: gen/%.c $(HEADERS) Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-build/ava1/%.o: $(AVA1)/%.c $(HEADERS) Makefile ../VERSION
+$(B)/heap.o: src/heap.c $(HEADERS) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(B)/ava1/%.o: $(AVA1)/%.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
 	$(CC) $(AVA1_CFLAGS) -c -o $@ $<
 
-build/ava1/ava1_chacha_avx2.o: $(AVA1)/ava1_chacha_avx2.c $(HEADERS) Makefile
+$(B)/ava1/ava1_chacha_avx2.o: $(AVA1)/ava1_chacha_avx2.c $(HEADERS) Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(AVA1_CFLAGS) -mavx2 -c -o $@ $<
 
-build/ava1/platform_ps4.o: src/platform_ps4.c $(HEADERS) Makefile ../VERSION
+$(B)/ava1/platform_ps4.o: src/platform_ps4.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
 	$(CC) $(AVA1_CFLAGS) -c -o $@ $<
 
-build/ava1/ava1_app_gen.o: gen/ava1_app_gen.c $(HEADERS) Makefile
+$(B)/ava1/ava1_app_gen.o: gen/ava1_app_gen.c $(HEADERS) Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(AVA1_CFLAGS) -c -o $@ $<
 
-build/blake3/%.o: $(BLAKE3_DIR)/%.c Makefile
+$(B)/blake3/%.o: $(BLAKE3_DIR)/%.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
 
-build/blake3/%.o: $(BLAKE3_DIR)/%.S Makefile
+$(B)/blake3/%.o: $(BLAKE3_DIR)/%.S Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(THIRD_CFLAGS) -c -o $@ $<
 
@@ -122,13 +139,13 @@ $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 
 # The pairing program (rppair/, src/rp_pair_wire.h): stripped, and carried inside the helper, which
 # sends it to the PS4's ELF loader when a pairing asks for it (src/rp_pair.c).
-build/rppair.elf: rppair/main.c src/start_trace.c $(HEADERS) Makefile ../VERSION
+$(B)/rppair.elf: rppair/main.c src/start_trace.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Os -o $@ rppair/main.c src/start_trace.c -lpthread
 	$(STRIP) $@
 
-build/rp_pair_elf.o: src/rp_pair_elf.S build/rppair.elf
-	$(CC) -c -o $@ $<
+$(B)/rp_pair_elf.o: src/rp_pair_elf.S $(B)/rppair.elf
+	$(CC) -DRPPAIR_ELF='"$(B)/rppair.elf"' -c -o $@ $<
 
 # hello.elf: the smallest payload built the same way, to tell loader problems from helper ones.
 HELLO := hello.elf
@@ -150,72 +167,72 @@ padtest.elf: $(PADTEST_DEPS)
 # The helper's path rules, built and run on this computer.
 HOST_CC ?= cc
 host-test:
-	@mkdir -p build/host
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DPATH_POLICY_HOST_TEST -o build/host/path_policy_test tests/path_policy_test.c src/path_policy.c
-	./build/host/path_policy_test
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/plog_selftest tests/plog_selftest.c src/plog.c
-	./build/host/plog_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/apps_selftest tests/apps_selftest.c src/apps_json.c
-	./build/host/apps_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/pkg_header_selftest tests/pkg_header_selftest.c src/pkg_header.c
-	./build/host/pkg_header_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
-	./build/host/proc_rules_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread
-	./build/host/notify_ring_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DUSB_EJECT_HOST_TEST -o build/host/usb_eject_selftest tests/usb_eject_selftest.c src/usb_eject.c
-	./build/host/usb_eject_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DREG_SCAN_HOST_TEST -o build/host/reg_scan_selftest tests/reg_scan_selftest.c src/reg_scan.c
-	./build/host/reg_scan_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DSYS_LOG_HOST_TEST -o build/host/sys_log_selftest tests/sys_log_selftest.c src/sys_log.c src/apps_json.c
-	./build/host/sys_log_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/klog_relay_selftest tests/klog_relay_selftest.c src/klog_relay.c -lpthread
-	./build/host/klog_relay_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/wake_selftest tests/wake_selftest.c src/wake.c
-	./build/host/wake_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/power_tick_selftest tests/power_tick_selftest.c src/power_tick.c
-	./build/host/power_tick_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/life_port_selftest tests/life_port_selftest.c
-	./build/host/life_port_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/drive_id_selftest tests/drive_id_selftest.c
-	./build/host/drive_id_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/cpu_usage_selftest tests/cpu_usage_selftest.c -lpthread
-	./build/host/cpu_usage_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DFAN_HOST_TEST -o build/host/fan_selftest tests/fan_selftest.c src/fan.c
-	./build/host/fan_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/fs_commit_selftest tests/fs_commit_selftest.c src/fs_commit.c
-	./build/host/fs_commit_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -D_GNU_SOURCE -D_DARWIN_C_SOURCE -Isrc -DPATH_POLICY_HOST_TEST -DBACKUP_HOST_TEST -o build/host/backup_selftest tests/backup_selftest.c src/backup.c src/path_policy.c -lpthread
-	./build/host/backup_selftest
-	$(HOST_CC) -O2 -Wall -Wextra -Werror -Isrc -o build/host/inflate_selftest tests/inflate_selftest.c src/inflate.c -lz
-	./build/host/inflate_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/zip_index_selftest tests/zip_index_selftest.c src/zip_index.c
-	./build/host/zip_index_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -o build/host/accounts_selftest tests/accounts_selftest.c src/accounts.c src/apps_json.c
-	./build/host/accounts_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -DNP_SIGNIN_HOST_TEST -o build/host/np_signin_selftest tests/np_signin_selftest.c src/np_signin.c src/accounts.c src/apps_json.c
-	./build/host/np_signin_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -DUSERS_MANAGE_HOST_TEST -o build/host/users_manage_selftest tests/users_manage_selftest.c src/users_manage.c src/accounts.c src/apps_json.c
-	./build/host/users_manage_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/app_api_selftest tests/app_api_selftest.c src/app_api.c src/play_mesh.c src/apps_json.c -lpthread
-	./build/host/app_api_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o build/host/mesh_selftest tests/mesh_selftest.c src/mesh.c -lpthread
-	./build/host/mesh_selftest
+	@mkdir -p $(B)/host
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DPATH_POLICY_HOST_TEST -o $(B)/host/path_policy_test tests/path_policy_test.c src/path_policy.c
+	./$(B)/host/path_policy_test
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/plog_selftest tests/plog_selftest.c src/plog.c
+	./$(B)/host/plog_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/apps_selftest tests/apps_selftest.c src/apps_json.c
+	./$(B)/host/apps_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/pkg_header_selftest tests/pkg_header_selftest.c src/pkg_header.c
+	./$(B)/host/pkg_header_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
+	./$(B)/host/proc_rules_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread
+	./$(B)/host/notify_ring_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DUSB_EJECT_HOST_TEST -o $(B)/host/usb_eject_selftest tests/usb_eject_selftest.c src/usb_eject.c
+	./$(B)/host/usb_eject_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DREG_SCAN_HOST_TEST -o $(B)/host/reg_scan_selftest tests/reg_scan_selftest.c src/reg_scan.c
+	./$(B)/host/reg_scan_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DSYS_LOG_HOST_TEST -o $(B)/host/sys_log_selftest tests/sys_log_selftest.c src/sys_log.c src/apps_json.c
+	./$(B)/host/sys_log_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/klog_relay_selftest tests/klog_relay_selftest.c src/klog_relay.c -lpthread
+	./$(B)/host/klog_relay_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/wake_selftest tests/wake_selftest.c src/wake.c
+	./$(B)/host/wake_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/power_tick_selftest tests/power_tick_selftest.c src/power_tick.c
+	./$(B)/host/power_tick_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/life_port_selftest tests/life_port_selftest.c
+	./$(B)/host/life_port_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/drive_id_selftest tests/drive_id_selftest.c
+	./$(B)/host/drive_id_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/cpu_usage_selftest tests/cpu_usage_selftest.c -lpthread
+	./$(B)/host/cpu_usage_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DFAN_HOST_TEST -o $(B)/host/fan_selftest tests/fan_selftest.c src/fan.c
+	./$(B)/host/fan_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/fs_commit_selftest tests/fs_commit_selftest.c src/fs_commit.c
+	./$(B)/host/fs_commit_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -D_GNU_SOURCE -D_DARWIN_C_SOURCE -Isrc -DPATH_POLICY_HOST_TEST -DBACKUP_HOST_TEST -o $(B)/host/backup_selftest tests/backup_selftest.c src/backup.c src/path_policy.c -lpthread
+	./$(B)/host/backup_selftest
+	$(HOST_CC) -O2 -Wall -Wextra -Werror -Isrc -o $(B)/host/inflate_selftest tests/inflate_selftest.c src/inflate.c -lz
+	./$(B)/host/inflate_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/zip_index_selftest tests/zip_index_selftest.c src/zip_index.c
+	./$(B)/host/zip_index_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -o $(B)/host/accounts_selftest tests/accounts_selftest.c src/accounts.c src/apps_json.c
+	./$(B)/host/accounts_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -DNP_SIGNIN_HOST_TEST -o $(B)/host/np_signin_selftest tests/np_signin_selftest.c src/np_signin.c src/accounts.c src/apps_json.c
+	./$(B)/host/np_signin_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -DUSERS_MANAGE_HOST_TEST -o $(B)/host/users_manage_selftest tests/users_manage_selftest.c src/users_manage.c src/accounts.c src/apps_json.c
+	./$(B)/host/users_manage_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/app_api_selftest tests/app_api_selftest.c src/app_api.c src/play_mesh.c src/apps_json.c -lpthread
+	./$(B)/host/app_api_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/mesh_selftest tests/mesh_selftest.c src/mesh.c -lpthread
+	./$(B)/host/mesh_selftest
 	$(MAKE) -s -C ../tailnet SAN=1 lib
-	$(HOST_CC) -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Isrc -I../tailnet/include -DTAILNET_NODE_HOST_TEST -o build/host/tailnet_node_selftest tests/tailnet_node_selftest.c src/tailnet_node.c ../tailnet/build/asan/libtailnet.a ../tailnet/build/asan/liblwip.a ../tailnet/build/asan/libbearssl.a -lpthread
-	./build/host/tailnet_node_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DVPAD_HOST_TEST -o build/host/vpad_ps4_selftest tests/vpad_ps4_selftest.c src/vpad_ps4.c src/apps_json.c
-	./build/host/vpad_ps4_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DCHEATS_MEM_HOST_TEST -o build/host/cheats_mem_selftest tests/cheats_mem_selftest.c src/cheats_mem.c src/apps_json.c
-	./build/host/cheats_mem_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DRP_PROBE_HOST_TEST -o build/host/rp_probe_selftest tests/rp_probe_selftest.c src/rp_probe.c src/apps_json.c -lpthread
-	./build/host/rp_probe_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Wno-missing-field-initializers -g -fsanitize=address,undefined $(if $(filter Darwin,$(shell uname)),,-D_DEFAULT_SOURCE -DRP_PAIR_NO_SIN_LEN) -Isrc -DRP_PAIR_HOST_TEST -o build/host/rp_pair_selftest tests/rp_pair_selftest.c src/rp_pair.c src/apps_json.c -lpthread
-	./build/host/rp_pair_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DSHELL_HOST_TEST -DPATH_POLICY_HOST_TEST -o build/host/shell_selftest tests/shell_selftest.c src/shell.c src/path_policy.c -lpthread
-	./build/host/shell_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DCONSOLE_HW_HOST_TEST -o build/host/console_hw_selftest tests/console_hw_selftest.c src/console_hw.c
-	./build/host/console_hw_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -D_DEFAULT_SOURCE -D_DARWIN_C_SOURCE -Isrc -I../tailnet/include -DTAILNET_NODE_HOST_TEST -o $(B)/host/tailnet_node_selftest tests/tailnet_node_selftest.c src/tailnet_node.c ../tailnet/build/asan/libtailnet.a ../tailnet/build/asan/liblwip.a ../tailnet/build/asan/libbearssl.a -lpthread
+	./$(B)/host/tailnet_node_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DVPAD_HOST_TEST -o $(B)/host/vpad_ps4_selftest tests/vpad_ps4_selftest.c src/vpad_ps4.c src/apps_json.c
+	./$(B)/host/vpad_ps4_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DCHEATS_MEM_HOST_TEST -o $(B)/host/cheats_mem_selftest tests/cheats_mem_selftest.c src/cheats_mem.c src/apps_json.c
+	./$(B)/host/cheats_mem_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DRP_PROBE_HOST_TEST -o $(B)/host/rp_probe_selftest tests/rp_probe_selftest.c src/rp_probe.c src/apps_json.c -lpthread
+	./$(B)/host/rp_probe_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Wno-missing-field-initializers -g -fsanitize=address,undefined $(if $(filter Darwin,$(shell uname)),,-D_DEFAULT_SOURCE -DRP_PAIR_NO_SIN_LEN) -Isrc -DRP_PAIR_HOST_TEST -o $(B)/host/rp_pair_selftest tests/rp_pair_selftest.c src/rp_pair.c src/apps_json.c -lpthread
+	./$(B)/host/rp_pair_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DSHELL_HOST_TEST -DPATH_POLICY_HOST_TEST -o $(B)/host/shell_selftest tests/shell_selftest.c src/shell.c src/path_policy.c -lpthread
+	./$(B)/host/shell_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DCONSOLE_HW_HOST_TEST -o $(B)/host/console_hw_selftest tests/console_hw_selftest.c src/console_hw.c
+	./$(B)/host/console_hw_selftest
 
 clean:
-	rm -rf build $(ELF) $(HELLO) padprobe.elf padtest.elf
+	rm -rf $(B) $(ELF) $(HELLO) padprobe.elf padtest.elf

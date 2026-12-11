@@ -26,5 +26,10 @@
 #define PS4UPLOAD_LIFE_PORT 9131
 /* PS4Upload Play's app API on this console (app_api.h): 127.0.0.1 only. */
 #define PS4UPLOAD_APP_API_PORT 9132
+/* Minion on the PS4 (minion_server.h): the pages the PS4's own browser opens, on every address
+ * (other devices only with the owner's "lan" switch). */
+#define PS4UPLOAD_MINION_PORT 9133
+/* A package on a network share, served to the PS4's installer (minion_smb.h): 127.0.0.1 only. */
+#define PS4UPLOAD_MINION_SERVE_PORT 9134
 
 #endif

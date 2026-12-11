@@ -52,6 +52,7 @@
 #include "ava1_store.h"
 #include "ava1_trust.h"
 #include "config.h"
+#include "minion_conf.h"
 #include "fan.h"
 #include "fs_delete.h"
 #include "zip_extract.h"
@@ -144,7 +145,7 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     st.ucred_elevated = (uint8_t)(G.elevated ? 1 : 0);
     st.max_transfer_streams = 4;
     /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
-    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1,\"cheats\":1,\"shell\":1}", G.firmware,
+    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1,\"cheats\":1,\"shell\":1,\"minion\":1}", G.firmware,
              g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4");
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
@@ -406,6 +407,7 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
         return text_rc(backup_list_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_BACKUP_DELETE:
         return text_rc(backup_delete_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_MINION_TILE: return text_rc(minion_tile_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_USB_EJECT: return text_rc(usb_eject_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_VPAD_OPEN:
     case AVA1_METHOD_VPAD_STATE:

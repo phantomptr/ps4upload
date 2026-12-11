@@ -29,6 +29,9 @@
 #include "elevate.h"
 #include "heap.h"
 #include "app_api.h"
+#include "minion_queue.h"
+#include "minion_server.h"
+#include "minion_smb.h"
 #include "klog_relay.h"
 #include "life_port.h"
 #include "notify.h"
@@ -233,6 +236,10 @@ int main(void) {
     }
     /* PS4Upload Play's app API (127.0.0.1:9132): optional, the helper runs on without it. */
     if (app_api_start() != 0) start_trace("APP_API did not start");
+    /* Minion on the PS4 (minion_server.h, :9133): on unless the owner turned it off; never fatal. */
+    minion_set_firmware(gc.firmware);
+    if (mq_start() != 0) start_trace("MINION queue did not start");
+    if (minion_server_start() != 0) start_trace("MINION did not start");
     /* "Put this PS4 on Tailscale", when the owner turned it on (tailnet_node.h); never fatal. */
     if (tailnet_node_boot() != 0) start_trace("TAILNET did not start");
     start_tracef("READY port %d instance %llu", (int)PS4UPLOAD_AVA1_PORT, (unsigned long long)id);
@@ -245,6 +252,9 @@ int main(void) {
     start_tracef("STOP_BEGIN (%s)", g_stop_why);
     takeover_watch_stop();
     app_api_stop();
+    minion_server_stop(); /* the pages first, then what they use */
+    mq_shutdown();
+    msmb_shutdown();
     tailnet_node_shutdown(); /* its threads end here, before this code can go away */
     {
         pthread_t t;
