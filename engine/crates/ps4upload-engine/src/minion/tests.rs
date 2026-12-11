@@ -1423,8 +1423,8 @@ async fn an_accepted_install_can_be_stopped_after_asking() {
 }
 
 /// Every page shows Minion's icon, the one kept with the other logos.
-#[test]
-fn the_page_has_minions_icon() {
+#[tokio::test]
+async fn the_page_has_minions_icon() {
     let master =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../branding/icon-minion.svg");
     let master = std::fs::read_to_string(master).unwrap();
@@ -1432,4 +1432,13 @@ fn the_page_has_minions_icon() {
         super::html::ICON == master,
         "copy branding/icon-minion.svg to minion/icon.svg"
     );
+    let t = on();
+    let page = get(&t, "/minion").await;
+    assert!(
+        page.text.contains("href=\"/minion/minion.svg\""),
+        "{}",
+        page.text
+    );
+    assert!(page.text.contains("<div class=\"brand\"><svg"));
+    assert!(get(&t, "/minion/minion.svg").await.text == super::html::ICON);
 }

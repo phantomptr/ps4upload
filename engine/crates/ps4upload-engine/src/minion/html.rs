@@ -169,7 +169,7 @@ impl Frame<'_> {
             "<!DOCTYPE html>\n<html lang=\"{lang}\" dir=\"{dir}\"><head><meta charset=\"utf-8\">\
              <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
              <title>{title} · {brand}</title>\
-             <link rel=\"icon\" href=\"data:image/svg+xml,{icon_url}\"><style>{css}</style></head>\
+             <link rel=\"icon\" type=\"image/svg+xml\" href=\"{icon_url}\"><style>{css}</style></head>\
              <body{body_attrs}><div class=\"top\"><div class=\"brand\">{ICON}{brand}</div>\
              <div class=\"nav\">{links}</div></div><div class=\"main\" id=\"main\"><h1>{title}</h1>\
              {body}</div><div class=\"foot\">{controls}<br>{footer}</div>\
@@ -179,7 +179,7 @@ impl Frame<'_> {
             title = esc(title),
             brand = self.t("minion_title"),
             css = CSS,
-            icon_url = enc(ICON),
+            icon_url = self.href("/minion.svg"),
             controls = self.t("minion_controls"),
             footer = self.tf("minion_footer", &[("version", crate::VERSION)]),
             js = self.href("/minion.js"),

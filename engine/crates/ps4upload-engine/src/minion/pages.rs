@@ -37,6 +37,7 @@ pub(super) fn routes(root: &str) -> Router<Ctx> {
         .route(&p(""), get(home))
         .route(&p("/"), get(home))
         .route(&p("/minion.js"), get(script))
+        .route(&p("/minion.svg"), get(page_icon))
         .route(&p("/helper"), post(helper))
         .route(&p("/install"), get(install))
         .route(&p("/install/browse"), get(browse))
@@ -448,6 +449,17 @@ async fn script() -> Response {
             (header::CACHE_CONTROL, "no-cache"),
         ],
         super::html::JS,
+    )
+        .into_response()
+}
+
+async fn page_icon() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        super::html::ICON,
     )
         .into_response()
 }
