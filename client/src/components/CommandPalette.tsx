@@ -49,6 +49,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/console-backup": ["backup", "reset", "restore"],
   "/accounts": ["users", "account", "activate", "offline", "psn", "remote play"],
   "/payloads?tab=ps4&open=processes": ["process", "kill", "task manager", "ports", "network"],
+  "/shell": ["terminal"],
   "/bug-report": ["report", "problem", "issue"],
   "/mcp-api": ["mcp", "api", "agent", "automation"],
   "/faq?tab=about": ["version", "license"],

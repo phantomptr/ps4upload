@@ -39,7 +39,7 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
             blake3_avx2_x86-64_unix.S blake3_avx512_x86-64_unix.S
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/ava1_glue.c
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/ava1_glue.c
 
 INCLUDES := -Isrc -Igen -I$(TAILNET_DIR)/include -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 # NDEBUG: a release build. An assert (AVA1's, BLAKE3's) that fired would abort the whole process,
@@ -210,6 +210,8 @@ host-test:
 	./build/host/rp_probe_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Wno-missing-field-initializers -g -fsanitize=address,undefined $(if $(filter Darwin,$(shell uname)),,-D_DEFAULT_SOURCE -DRP_PAIR_NO_SIN_LEN) -Isrc -DRP_PAIR_HOST_TEST -o build/host/rp_pair_selftest tests/rp_pair_selftest.c src/rp_pair.c src/apps_json.c -lpthread
 	./build/host/rp_pair_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DSHELL_HOST_TEST -DPATH_POLICY_HOST_TEST -o build/host/shell_selftest tests/shell_selftest.c src/shell.c src/path_policy.c -lpthread
+	./build/host/shell_selftest
 
 clean:
 	rm -rf build $(ELF) $(HELLO) padprobe.elf padtest.elf

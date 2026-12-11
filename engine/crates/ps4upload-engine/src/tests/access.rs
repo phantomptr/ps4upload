@@ -55,6 +55,20 @@ async fn a_strict_local_route_is_for_this_computer_only() {
         "{v}"
     );
     assert_eq!(v["code"], "local_only");
+    // ...nor the PS4's shell.
+    let (code, v) = call_as(
+        app.clone(),
+        "192.168.1.50:5000",
+        "POST",
+        "/api/ps4/shell/run",
+        r#"{"addr":"10.0.0.2","cmd":"ls"}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (403, Some("local_only")),
+        "{v}"
+    );
     // This computer passes the guard (and then has no helper to call).
     let (code, v) = call_as(
         app,

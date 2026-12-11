@@ -403,6 +403,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/search/{id}/cancel"),
     ("POST", "/api/ps4/shutdown"),
     ("GET", "/api/ps4/status"),
+    ("POST", "/api/ps4/shell/run"),
     ("GET", "/api/ps4/syslog"),
     ("GET", "/api/ps4/tailnet"),
     ("POST", "/api/ps4/tailnet"),

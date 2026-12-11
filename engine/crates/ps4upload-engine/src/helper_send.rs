@@ -548,6 +548,7 @@ pub const METHODS: &[(&str, u16)] = &[
     ("hw.fan_threshold", 76),
     ("power.control", 80),
     ("time.get", 82),
+    ("shell.exec", 87),
     ("profile.activate", 90),
     ("profile.apply_avatar", 91),
     ("profile.set_local_username", 93),

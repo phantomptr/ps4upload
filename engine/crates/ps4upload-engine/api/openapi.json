@@ -4603,6 +4603,52 @@
         ],
         "type": "object"
       },
+      "ShellBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "cmd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cwd": {
+            "description": "The folder it runs in (default `/`); a session's own folder wins over it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "description": "Keeps `cd` across calls.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeout_s": {
+            "description": "How long to wait for the answer (default 30, at most 120).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "x-aliases": [
+              "timeout_secs"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SigninBody": {
         "properties": {
           "addr": {
@@ -27085,6 +27131,77 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/shell/run": {
+      "post": {
+        "description": "`POST /api/ps4/shell/run {addr, cmd, cwd?, session_id?, timeout_s?}` → `{ok:true, exit_code,\ntimed_out, stdout, cwd, session_id, truncated}`: one command of the helper's built-in shell\n(`help` lists them), in the helper's own process. It reads anything on the PS4 but the\nhelper's keys, and changes only what the file routes may. What it prints is cut at about\n30 KiB (`truncated`). This computer only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShellBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "$ref": "#/components/schemas/Client"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Run one command of the helper's built-in shell on the PS4",
+        "tags": [
+          "consoles",
+          "strict-local"
+        ],
+        "x-ps4upload": {
+          "access": "strict-local",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "struct"
         }
       }
     },

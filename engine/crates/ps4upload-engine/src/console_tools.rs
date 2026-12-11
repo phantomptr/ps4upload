@@ -86,6 +86,67 @@ pub async fn process_kill(State(st): State<AppState>, Json(b): Json<KillBody>) -
     crate::api::text_call_pub(&st, b.addr, gen::METHOD_PROC_KILL, body).await
 }
 
+#[derive(Deserialize)]
+pub struct ShellBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    pub cmd: Option<String>,
+    /// The folder it runs in (default `/`); a session's own folder wins over it.
+    pub cwd: Option<String>,
+    /// Keeps `cd` across calls.
+    pub session_id: Option<String>,
+    /// How long to wait for the answer (default 30, at most 120).
+    #[serde(alias = "timeout_secs")]
+    pub timeout_s: Option<u64>,
+}
+
+/// `POST /api/ps4/shell/run {addr, cmd, cwd?, session_id?, timeout_s?}` → `{ok:true, exit_code,
+/// timed_out, stdout, cwd, session_id, truncated}`: one command of the helper's built-in shell
+/// (`help` lists them), in the helper's own process. It reads anything on the PS4 but the
+/// helper's keys, and changes only what the file routes may. What it prints is cut at about
+/// 30 KiB (`truncated`). This computer only.
+pub async fn shell_run(State(st): State<AppState>, Json(b): Json<ShellBody>) -> Response {
+    let cmd = b.cmd.as_deref().map(str::trim).unwrap_or_default();
+    if cmd.is_empty() || cmd.len() > SHELL_CMD_MAX {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "cmd is one command, at most 2000 bytes",
+        );
+    }
+    let (c, addr) = match crate::api::client_and_addr_pub(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let body = json!({
+        "cmd": cmd,
+        "cwd": b.cwd.as_deref().filter(|d| d.starts_with('/')).unwrap_or("/"),
+        "session_id": b.session_id.unwrap_or_default(),
+    })
+    .to_string();
+    let wait = Duration::from_secs(b.timeout_s.unwrap_or(30).clamp(1, 120));
+    // Not what was typed: a command may hold something private.
+    ps4upload_core::clog!(Info, "shell", "a command on {addr}");
+    let reply = match c
+        .call(&addr, gen::METHOD_SHELL_EXEC, body.as_bytes(), wait)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return ava1_err(&e),
+    };
+    match serde_json::from_slice::<Value>(&reply) {
+        Ok(v) if v["ok"] == true => Json(v).into_response(),
+        _ => api_err(
+            StatusCode::BAD_GATEWAY,
+            "refused",
+            "the helper did not run the command",
+        ),
+    }
+}
+
+/// The helper's own limit is 2047 bytes.
+const SHELL_CMD_MAX: usize = 2000;
+
 /// How long the `net.ports` call may take (a fixed list of ports: well under a second).
 const PORTS_CALL: Duration = Duration::from_secs(10);
 

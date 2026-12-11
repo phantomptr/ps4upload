@@ -74,6 +74,38 @@ async fn processes_are_listed_and_only_unprotected_ones_stopped() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_shell_command_runs_in_its_folder() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/shell/run",
+        br#"{"addr":"127.0.0.1","cmd":" cd /data ","cwd":"/user"}"#,
+    )
+    .await;
+    assert_eq!((code, v["cwd"].as_str()), (200, Some("/data")), "{v}");
+    assert_eq!(v["stdout"], "ran cd /data\n");
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/ps4/shell/run",
+        br#"{"addr":"127.0.0.1","cmd":"pwd","cwd":"data"}"#,
+    )
+    .await;
+    assert_eq!(v["cwd"], "/", "a folder that is not absolute is not used");
+    let long = serde_json::json!({"addr": "127.0.0.1", "cmd": "x".repeat(3000)}).to_string();
+    for bad in [r#"{"addr":"127.0.0.1","cmd":"  "}"#, long.as_str()] {
+        let (code, v) = req(a, "POST", "/api/ps4/shell/run", bad.as_bytes()).await;
+        assert_eq!(
+            (code, v["reason"].as_str()),
+            (400, Some("bad_request")),
+            "{v}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn the_ports_in_use_come_from_the_helpers_fixed_list() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;

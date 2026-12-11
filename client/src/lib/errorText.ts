@@ -26,6 +26,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   helper_too_new: "err_helper_too_new",
   helper_unreadable: "err_helper_unreadable",
   unsupported: "err_unsupported",
+  // A route for the engine's own computer (net.rs STRICT_LOCAL).
+  local_only: "err_local_only",
   busy: "err_busy",
   not_found: "err_not_found",
   // Copying from one PS4 to another: which of the two it was.

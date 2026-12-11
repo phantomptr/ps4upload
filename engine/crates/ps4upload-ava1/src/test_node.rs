@@ -448,6 +448,15 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 }
             }
         }
+        // The shell: the command back, and `cd`.
+        gen::METHOD_SHELL_EXEC => {
+            let cmd = b["cmd"].as_str().unwrap_or("");
+            let cwd = cmd.strip_prefix("cd ").or(b["cwd"].as_str()).unwrap_or("/");
+            text(json!({
+                "ok": true, "exit_code": 0, "timed_out": false, "stdout": format!("ran {cmd}\n"),
+                "cwd": cwd, "session_id": b["session_id"], "truncated": false,
+            }))
+        }
         // A real connect from this computer, as the helper's would be from the PS4.
         gen::METHOD_NET_REACH => {
             let host = b["host"].as_str().unwrap_or("");

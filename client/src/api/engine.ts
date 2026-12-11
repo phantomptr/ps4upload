@@ -3874,6 +3874,43 @@ export async function killProcess(addr: string, pid: number, name: string, opts?
   await request("/api/ps4/process/kill", { method: "POST", json: { addr, pid, name }, ...opts });
 }
 
+export interface ShellResult {
+  exitCode: number | null;
+  timedOut: boolean;
+  /** What it printed, at most about 30 KiB (`truncated`: the rest was cut off). */
+  stdout: string;
+  truncated: boolean;
+  /** Where the next command runs. */
+  cwd: string;
+}
+
+/** One command of the helper's built-in shell. Another computer than the engine's: 403
+ *  `local_only`; an older helper: 501 `unsupported`. */
+export async function shellRun(
+  addr: string,
+  cmd: string,
+  sessionId: string,
+  cwd: string,
+  opts?: RequestOptions,
+): Promise<ShellResult> {
+  const o = obj(
+    await request("/api/ps4/shell/run", {
+      method: "POST",
+      json: { addr, cmd, session_id: sessionId, cwd, timeout_s: 60 },
+      // The engine answers first (a search in the helper stops after 30 s).
+      timeoutMs: 70_000,
+      ...opts,
+    }),
+  );
+  return {
+    exitCode: typeof o.exit_code === "number" ? o.exit_code : null,
+    timedOut: o.timed_out === true,
+    stdout: str(o, "stdout") ?? "",
+    truncated: o.truncated === true,
+    cwd: str(o, "cwd") ?? cwd,
+  };
+}
+
 export interface PortInUse {
   port: number;
   proto: "tcp" | "udp";

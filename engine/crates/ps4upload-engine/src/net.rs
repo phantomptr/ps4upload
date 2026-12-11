@@ -49,8 +49,8 @@ pub const ALLOW_HOST_ENV: &str = "PS4UPLOAD_ALLOW_HOST";
 pub const TRUSTED_PROXY_ENV: &str = "PS4UPLOAD_TRUSTED_PROXY";
 
 /// Routes only this computer may call, whatever `PS4UPLOAD_ALLOW_IP` says (their OpenAPI access
-/// is `strict-local`): the raw helper call.
-pub const STRICT_LOCAL: &[&str] = &["/api/mgmt/call"];
+/// is `strict-local`): the raw helper call and the PS4's shell.
+pub const STRICT_LOCAL: &[&str] = &["/api/mgmt/call", "/api/ps4/shell/run"];
 
 /// The address a request really comes from: the peer, or, when the peer is a proxy listed in
 /// `PS4UPLOAD_TRUSTED_PROXY`, the last address in `X-Forwarded-For` that is not one of those
@@ -768,6 +768,7 @@ mod tests {
     fn strict_local_routes_are_known_however_written() {
         assert!(is_strict_local("/api/mgmt/call"));
         assert!(is_strict_local("/API/mgmt/call/"));
+        assert!(is_strict_local("/api/ps4/shell/run"));
         assert!(!is_strict_local("/api/mgmt"));
         assert!(!is_strict_local("/api/version"));
     }

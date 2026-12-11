@@ -470,6 +470,7 @@
   "GET /api/jobs": { "summary": "Everything that runs for a while: transfers, scans, long requests, the helper's jobs; since_seq for what changed" },
   "GET /api/ps4/install/reach": { "summary": "Whether the PS4 can reach this computer's package server (checked from both sides)" },
   "GET /api/ps4/install/history": { "summary": "A PS4's installs step by step (resolve, deliver, install, verify), running ones first, then the ones kept" },
+  "POST /api/ps4/shell/run": { "summary": "Run one command of the helper's built-in shell on the PS4", "x-ps4upload": { "access": "strict-local" } },
   "POST /api/mgmt/call": { "summary": "Call one helper method as it is, by number or name (for diagnosis)", "x-ps4upload": { "access": "strict-local" } },
   "GET /api/ps4/health/scan": { "summary": "A PS4's health: broken home screen entries, games missing from it, updates and add-ons without their game, leftovers" },
   "GET /api/ps4/health/junk": { "summary": "Leftover files from uploads and writes that did not finish, in /data and /data/pkg" },
