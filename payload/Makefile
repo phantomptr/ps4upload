@@ -44,17 +44,24 @@ BLAKE3_S := blake3_sse2_x86-64_unix.S blake3_sse41_x86-64_unix.S \
 # network shares (libsmb2, MINION_SMB below) and downloads (src/net_fetch.c, BearSSL).
 MINION_SRCS := src/minion_tr.c src/minion_http.c src/minion_conf.c src/minion_server.c src/minion_pages.c \
         src/minion_games.c src/minion_saves.c src/minion_power.c src/minion_install.c src/minion_queue.c \
-        src/minion_collection.c src/minion_cheats.c src/minion_payloads.c src/minion_smb.c src/net_fetch.c
+        src/minion_pkg.c src/minion_src.c \
+        src/minion_collection.c src/minion_cheats.c src/minion_payloads.c src/minion_catalog.c src/minion_smb.c src/net_fetch.c
 # Minion's words, style, script and icon (scripts/build-minion-strings.mjs writes them; committed).
 MINION_GEN := gen/minion_strings.c gen/minion_assets.c
 MINION_GEN_OBJS := $(patsubst gen/%.c,$(B)/gen/%.o,$(MINION_GEN))
+# MINION_SMB: libsmb2 (LGPL-2.1-or-later; third_party/libsmb2/README.md), the SMB2/3 client linked into
+# the helper for src/minion_smb.c. Its own objects, built as third-party code, with the helper's pool
+# for its memory; its config.h (ours) points the calls the PS4 lacks at src/minion_smb.c.
+SMB2_DIR := third_party/libsmb2
+SMB2_OBJS := $(patsubst $(SMB2_DIR)/lib/%.c,$(B)/smb2/%.o,$(wildcard $(SMB2_DIR)/lib/*.c))
+SMB2_CFLAGS = $(THIRD_CFLAGS) $(HEAP_RENAMES) -Os -DHAVE_CONFIG_H -I$(SMB2_DIR) -I$(SMB2_DIR)/include -I$(SMB2_DIR)/include/smb2
 
 SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
         src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/backup.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/console_hw.c src/ava1_glue.c \
         $(MINION_SRCS)
 
 
-INCLUDES := -Isrc -Igen -I$(TAILNET_DIR)/include -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
+INCLUDES := -Isrc -Igen -I$(TAILNET_DIR)/include -I../third_party/bearssl/inc -I$(AVA1) -I$(AVA1)/gen -I$(BLAKE3_DIR) -I$(MONO_DIR)
 # NDEBUG: a release build. An assert (AVA1's, BLAKE3's) that fired would abort the whole process,
 # and in GoldHEN's shared process that ends every other payload too.
 CFLAGS := -Wall -Wextra -Werror -g -DNDEBUG $(INCLUDES) -DPS4UPLOAD_VERSION='"$(VERSION)"'
@@ -82,8 +89,8 @@ HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wil
 
 all: $(ELF)
 
-$(ELF): $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(TAILNET_LIBS) Makefile
-	$(CC) $(CFLAGS) -o $@ $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
+$(ELF): $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(SMB2_OBJS) $(TAILNET_LIBS) Makefile
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(SMB2_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
 
 # Always asks the core's Makefile (it knows its sources); the archives change only when they did.
 .PHONY: FORCE
@@ -100,6 +107,12 @@ $(B)/ava1/ava1_server.o: $(AVA1)/ava1_server.c $(HEADERS) Makefile ../VERSION
 $(B)/%.o: src/%.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(HEAP_RENAMES) -c -o $@ $<
+
+$(B)/minion_smb.o: CFLAGS += -I$(SMB2_DIR)/include
+
+$(B)/smb2/%.o: $(SMB2_DIR)/lib/%.c $(SMB2_DIR)/config.h Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(SMB2_CFLAGS) -c -o $@ $<
 
 $(B)/gen/%.o: gen/%.c $(HEADERS) Makefile
 	@mkdir -p $(dir $@)
@@ -233,6 +246,27 @@ host-test:
 	./$(B)/host/shell_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DCONSOLE_HW_HOST_TEST -o $(B)/host/console_hw_selftest tests/console_hw_selftest.c src/console_hw.c
 	./$(B)/host/console_hw_selftest
+
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -Igen -I$(MONO_DIR) -DMINION_HOST_TEST -o $(B)/host/minion_selftest tests/minion_selftest.c src/minion_http.c src/minion_tr.c src/minion_conf.c gen/minion_strings.c gen/minion_assets.c -lpthread
+	./$(B)/host/minion_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -o $(B)/host/minion_cheats_selftest tests/minion_cheats_selftest.c src/minion_catalog.c
+	./$(B)/host/minion_cheats_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -o $(B)/host/minion_payloads_selftest tests/minion_payloads_selftest.c src/minion_catalog.c
+	./$(B)/host/minion_payloads_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -D_DEFAULT_SOURCE -Isrc -DNET_FETCH_HOST_TEST -o $(B)/host/net_fetch_selftest tests/net_fetch_selftest.c src/net_fetch.c src/plog.c -lpthread
+	./$(B)/host/net_fetch_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMG_HOST_TEST -DMG_ROOT='"$(B)/host/mg_root"' -o $(B)/host/minion_games_selftest tests/minion_games_selftest.c src/minion_games.c
+	./$(B)/host/minion_games_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMG_HOST_TEST -DMS_HOST_TEST -DMS_HOME='"$(CURDIR)/$(B)/host/ms_root/home"' -DMS_BACKUPS='"$(CURDIR)/$(B)/host/ms_root/backups"' -o $(B)/host/minion_saves_selftest tests/minion_saves_selftest.c src/minion_saves.c src/minion_games.c -lpthread
+	./$(B)/host/minion_saves_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMC_HOST_TEST -DPATH_POLICY_HOST_TEST -DMC_ROOT='"$(CURDIR)/$(B)/host/mc_root"' -o $(B)/host/minion_cleanup_selftest tests/minion_cleanup_selftest.c src/minion_power.c src/path_policy.c
+	./$(B)/host/minion_cleanup_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -I$(MONO_DIR) -DMINION_SMB_HOST_TEST -o $(B)/host/minion_smb_selftest tests/minion_smb_selftest.c src/minion_smb.c $(MONO_DIR)/monocypher.c -lpthread
+	./$(B)/host/minion_smb_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DPATH_POLICY_HOST_TEST -o $(B)/host/minion_pkg_selftest tests/minion_pkg_selftest.c src/minion_pkg.c src/pkg_header.c src/path_policy.c
+	./$(B)/host/minion_pkg_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMINION_QUEUE_HOST_TEST -DPATH_POLICY_HOST_TEST -o $(B)/host/minion_queue_selftest tests/minion_queue_selftest.c src/minion_queue.c src/minion_pkg.c src/minion_src.c src/pkg_header.c src/path_policy.c src/minion_http.c src/apps_json.c -lpthread
+	./$(B)/host/minion_queue_selftest $(B)/host
 
 clean:
 	rm -rf $(B) $(ELF) $(HELLO) padprobe.elf padtest.elf

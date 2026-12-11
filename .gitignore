@@ -65,6 +65,8 @@ client/src-tauri/gen/schemas/
 # The built ELF is embedded as a Tauri resource; we check it in as a
 # release artifact. Object files + build dirs are not.
 payload/build/
+# A second build kept apart (make -C payload B=build-x).
+payload/build-*/
 payload/extractor/build/
 payload/extractor/ps4upload-extractor.elf
 payload/convert/ps4upload-convert.elf

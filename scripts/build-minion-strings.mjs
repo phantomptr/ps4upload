@@ -1,15 +1,18 @@
 #!/usr/bin/env node
-// Minion's translations: the strings the engine's PS4 browser pages show, taken from the app's
-// locale files (client/src/i18n/locales/*.ts, en.ts is the source) and written to one file the
-// engine builds in: engine/crates/ps4upload-engine/minion/strings.json, as
-// { "<locale>": { "<key>": "<text>" } }, locales and keys sorted.
+// Minion's translations: the strings the PS4 browser pages show, taken from the app's locale files
+// (client/src/i18n/locales/*.ts, en.ts is the source) and written to the files the engine and the
+// helper build in: engine/crates/ps4upload-engine/minion/strings.json, as
+// { "<locale>": { "<key>": "<text>" } }, locales and keys sorted; payload/gen/minion_strings.c, the
+// same table for Minion on the PS4 (payload/src/minion_tr.h); and payload/gen/minion_assets.c, the
+// engine's minion.css, minion.js and icon.svg for the helper's pages.
 //
 // The keys: every `minion_*` key except the app's own `minion_settings_*`, plus the few app
 // strings Minion shows word for word (REUSED: the payload, fan, eject and stop-install words). The file is committed, so
 // the engine builds without Node; CI runs --check, which fails when it is stale.
 //
 //   node scripts/build-minion-strings.mjs           write the file
-//   node scripts/build-minion-strings.mjs --check   exit 1 when the committed file differs
+//   node scripts/build-minion-strings.mjs --check   exit 1 when a committed file differs, or when the
+//                                                   helper's pages use a `minion_*` key en.ts lacks
 
 import fs from "node:fs";
 import path from "node:path";
@@ -217,6 +220,19 @@ export function buildAssets(dir = ASSETS_DIR) {
   return lines.join("\n");
 }
 
+/** Names in the helper's page code that look like keys but are not (cookies). */
+const NOT_KEYS = new Set(["minion_sid", "minion_lang"]);
+
+/** Every `minion_*` key the helper's pages (payload/src/minion_*.c) use. */
+export function helperKeys(dir = path.join(ROOT, "payload/src")) {
+  const keys = new Set();
+  for (const f of fs.readdirSync(dir).filter((f) => /^minion_.*\.c$/.test(f))) {
+    const text = fs.readFileSync(path.join(dir, f), "utf8");
+    for (const m of text.matchAll(/"(minion_[a-z0-9_]+)"/g)) if (!NOT_KEYS.has(m[1])) keys.add(m[1]);
+  }
+  return [...keys].sort();
+}
+
 function main() {
   const want = build();
   const outputs = [
@@ -232,6 +248,12 @@ function main() {
         console.error(`${path.relative(ROOT, file)} is stale: run node scripts/build-minion-strings.mjs`);
         stale = true;
       }
+    }
+    const en = JSON.parse(want).en;
+    const missing = helperKeys().filter((k) => !(k in en));
+    if (missing.length) {
+      console.error(`the helper's Minion pages use keys en.ts lacks: ${missing.join(", ")}`);
+      stale = true;
     }
     if (stale) process.exit(1);
     return;

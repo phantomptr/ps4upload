@@ -46,10 +46,11 @@ uint32_t mq_add(const char *src, const char *label, int replace, char *err, size
 int mq_snapshot(mq_item_t *out, int max, int *paused);
 /* One item by id: 1 found. */
 int mq_get(uint32_t id, mq_item_t *out);
-/* "up", "down", "remove" (not while it installs), "retry" (a failed or stopped one waits again):
- * 0, or -1 when it cannot. */
+/* "up", "down", "remove" (not while it installs), "retry" (a failed or stopped one waits again),
+ * "reinstall" (the same, removing what is installed first): 0, or -1 when it cannot. */
 int mq_act(uint32_t id, const char *act);
-/* Stops what installs now (the installer's cancel): 0, or -1 with err. */
+/* Stops what installs now (the installer's cancel): 0 (also off the PS4's download list), 1
+ * (stopped, still listed there), or -1 with err. */
 int mq_stop(uint32_t id, char *err, size_t ecap);
 /* Pause (1) or go on (0): a paused queue starts nothing new. */
 void mq_pause(int on);
@@ -69,5 +70,15 @@ void mq_state_text(const mpg_t *pg, const mq_item_t *it, char *out, size_t cap);
 /* Starts the queue's thread (the helper's start) and stops it (the helper's stop, bounded). */
 int mq_start(void);
 void mq_shutdown(void);
+
+#ifdef MINION_QUEUE_HOST_TEST
+/* The test's own queue file, poll interval, and the queue read again from its file. */
+void mq_test_file(const char *path);
+void mq_test_tick(unsigned ms);
+void mq_test_reset(void);
+/* queue.json's text: its length, or -1; and back (0, or -1). */
+int mq_format(const mq_item_t *items, int n, int paused, uint32_t next_id, mb_t *out);
+int mq_parse(const char *text, size_t len, mq_item_t *items, int max, int *n, int *paused, uint32_t *next_id);
+#endif
 
 #endif

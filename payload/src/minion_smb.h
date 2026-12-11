@@ -8,7 +8,9 @@
  * Every call signs in, does one thing and signs out (a share that went away costs nothing), with a
  * time limit on the connection and on each answer. Errors are short tokens: "unreachable",
  * "auth" (the server refused the sign-in), "no_share", "not_found", "not_a_folder", "bad_path",
- * "timeout", "no_memory", "unknown_share", "failed".
+ * "timeout", "no_memory", "unknown_share", "failed"; and when a share is saved: "bad_host",
+ * "bad_share", "bad_name" (name, user or domain), "full" (MSMB_MAX_SHARES saved); when serving:
+ * "busy" (MSMB_SERVE_MAX sessions open), "not_a_file".
  *
  * Installing from a share: msmb_serve_start serves one package to the PS4's installer on its
  * loopback (http://127.0.0.1:PS4UPLOAD_MINION_SERVE_PORT/<session>/<name>.pkg, byte ranges), read
@@ -21,6 +23,8 @@
 #include <stdint.h>
 
 #define MSMB_MAX_SHARES 16
+#define MSMB_PASSWORD_MAX 128 /* bytes */
+#define MSMB_SERVE_MAX 4      /* serving sessions at once */
 
 typedef struct {
     char id[9];
@@ -64,6 +68,9 @@ long msmb_read(const char *id, const char *rel, uint64_t off, void *buf, size_t 
 
 /* "smb://<id>/<rel>" split: 0, or -1 when it is not one (no "..", no empty id). */
 int msmb_split(const char *src, char id[9], char *rel, size_t rcap);
+/* A path inside a share as typed or linked ("/a/b/", "a/b") into its plain form ("a/b"; "" the
+ * top): 0, or -1 (a "..", ".", backslash, control byte, empty part, bad UTF-8, too long). */
+int msmb_rel_normalize(const char *in, char *out, size_t cap);
 
 /* ---- serving a package to the installer ---- */
 /* The address the installer reads it from (url) and its size: a session id (>0), or 0 with err. */
@@ -74,5 +81,16 @@ void msmb_serve_stop(uint32_t session);
 uint64_t msmb_serve_read(uint32_t session);
 /* The helper's stop: the server's thread ends. */
 void msmb_shutdown(void);
+
+#ifdef MINION_SMB_HOST_TEST
+/* Pure parts, for tests/minion_smb_selftest.c (no SMB in that build: a save skips the sign-in). */
+void msmb_test_dir(const char *dir);                     /* shares.json and its key go here */
+int msmb_test_password(const char *id, char *out, size_t cap); /* the saved password: 0, or -1 */
+/* "Range: bytes=..." value against size: 1 (*a..*b), 0 (no usable range: the whole), -1 (416). */
+int msmb_range_parse(const char *v, uint64_t size, uint64_t *a, uint64_t *b);
+int msmb_serve_url(uint32_t session, const char *rel, char *url, size_t cap);
+/* "/<8 hex>/<name>" (a request's target): 0 and its session, or -1. */
+int msmb_target_session(const char *target, uint32_t *session);
+#endif
 
 #endif
