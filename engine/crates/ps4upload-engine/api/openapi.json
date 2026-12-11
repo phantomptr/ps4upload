@@ -104,21 +104,6 @@
         ],
         "type": "object"
       },
-      "AddrQuery": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "AgentAccessChange": {
         "additionalProperties": false,
         "properties": {
@@ -3006,6 +2991,28 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "PeripheralBody": {
+        "properties": {
+          "action": {
+            "description": "`beep`, `eject_disc`, `bd_power_off` or `bd_power_on`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -5944,6 +5951,21 @@
         },
         "type": "object"
       },
+      "engine.console_logs.AddrQuery": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.console_tools.CancelBody": {
         "properties": {
           "addr": {
@@ -5991,6 +6013,21 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.fan.AddrQuery": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
             ]
           }
         },
@@ -17454,7 +17491,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddrQuery"
+                "$ref": "#/components/schemas/engine.fan.AddrQuery"
               }
             }
           },
@@ -20904,6 +20941,63 @@
         }
       }
     },
+    "/api/ps4/net/interfaces": {
+      "get": {
+        "description": "`GET /api/ps4/net/interfaces?addr=` → `{ok:true, interfaces:[{name, up, mtu, mac, ipv4}]}`:\nthe PS4's network interfaces.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's network interfaces",
+        "tags": [
+          "processes"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/net/ports": {
       "get": {
         "description": "`GET /api/ps4/net/ports?addr=` → `{ports:[{port, proto: \"tcp\"|\"udp\"}], checked:[ports],\ncomplete, elapsed_ms, names}`: which of a fixed list of ports that matter for PS4 homebrew and this\napp (FTP, SSH, web, Remote Play, the payload loaders, debug servers, the helper) something on\nthe PS4 holds, found by the helper trying to bind each one (nothing is connected to or sent).\n`names` says what holds a port several tools use, by its number, when that can be told:\n`{\"9028\": \"nexHEN\"}` or `\"Homebrew enabler\"` (only nexHEN's installer, on 12800, is asked).",
@@ -21974,6 +22068,60 @@
         }
       }
     },
+    "/api/ps4/peripheral": {
+      "post": {
+        "description": "`POST /api/ps4/peripheral {addr, action: \"beep\"|\"eject_disc\"|\"bd_power_off\"|\"bd_power_on\"}` →\n`{ok:true, action}`: the beeper and the disc drive. Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeripheralBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The beeper and the disc drive",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/power": {
       "post": {
         "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`. The PS4 does not do it:\n409 `refused` with its code.",
@@ -22051,6 +22199,63 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/power/telemetry": {
+      "get": {
+        "description": "`GET /api/ps4/power/telemetry?addr=` → `{ok:true, status: \"ok\"|\"partial\"|\"calls_failed\"|\n\"unsupported_firmware\", operating_seconds, boot_cycles, thermal_alert_flags, power_up_cause}`:\nthe PS4's own counters (null: not read). Asked for by hand only: not tested on a PS4 yet.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's own counters: hours on, starts, thermal alerts",
+        "tags": [
+          "power"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -27715,6 +27920,56 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/time/sync": {
+      "post": {
+        "description": "`POST /api/ps4/time/sync {addr}` → `{ok:true, before, unix}`: sets the PS4's clock to this\ncomputer's. Saves and trophies made from then on carry the new time. Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.console_logs.AddrQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set the PS4's clock to this computer's",
+        "tags": [
+          "hardware"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },

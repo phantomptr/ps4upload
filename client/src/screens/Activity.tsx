@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { CheckCircle2, CircleSlash, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, CircleSlash, Eye, Trash2, X, XCircle } from "lucide-react";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -166,6 +166,20 @@ export function Row({ entry }: { entry: ActivityEntry }) {
         ? "text-[var(--color-bad)]"
         : "text-[var(--color-muted)]";
   const error = entry.errorKey ? tr(entry.errorKey) : entry.error;
+  const [open, setOpen] = useState(false);
+  const from = entry.fromAddr ? consoles.find((c) => c.addr === entry.fromAddr)?.name || entry.fromAddr : undefined;
+  const details: [string, string | undefined][] = [
+    ["activity_detail_kind", tr(`activity_kind_${entry.kind}`)],
+    ["activity_detail_console", ps4],
+    ["activity_detail_from", from],
+    ["activity_detail_to", entry.detail],
+    ["activity_detail_progress", size ? formatBytes(size) : undefined],
+    ["activity_detail_started", when],
+    ["activity_detail_ended", entry.endedAt !== null ? formatDate(entry.endedAt, "datetime", lang) : undefined],
+    ["activity_detail_duration", took !== null ? formatDuration(took) : undefined],
+    ["activity_detail_error", entry.outcome !== "done" ? error : undefined],
+  ];
+  const iconButton = "grid h-8 w-8 shrink-0 place-items-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]";
   return (
     <li className="flex gap-3 py-3">
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${color}`} aria-hidden />
@@ -188,6 +202,34 @@ export function Row({ entry }: { entry: ActivityEntry }) {
         )}
         {error && entry.outcome !== "done" && <p className="mt-1 text-xs text-[var(--color-bad)]">{error}</p>}
       </div>
+      <button type="button" className={iconButton} onClick={() => setOpen(true)} aria-label={tr("activity_view_tooltip")} title={tr("activity_view_tooltip")}>
+        <Eye className="h-4 w-4" aria-hidden />
+      </button>
+      {entry.outcome !== "running" && (
+        <button
+          type="button"
+          className={iconButton}
+          onClick={() => useActivity.getState().clear((e) => e.id === entry.id)}
+          aria-label={tr("activity_delete_tooltip")}
+          title={tr("activity_delete_tooltip")}
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
+      )}
+      {open && (
+        <Dialog title={entry.label || tr(`activity_kind_${entry.kind}`)} onClose={() => setOpen(false)}>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="activity-details">
+            {details
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-[var(--color-muted)]">{tr(k)}</dt>
+                  <dd className="min-w-0 [overflow-wrap:anywhere]">{v}</dd>
+                </div>
+              ))}
+          </dl>
+        </Dialog>
+      )}
     </li>
   );
 }
