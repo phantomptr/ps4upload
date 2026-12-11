@@ -755,6 +755,21 @@ pub(crate) async fn text_call_value(
             "not_found",
             "the PS4 has no such thing (any more)",
         ),
+        "not_a_package" if v["errno"] == 2 => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "that package is not on the PS4",
+        ),
+        "not_a_package" => api_err(
+            StatusCode::BAD_REQUEST,
+            "not_a_package",
+            "this is not a PS4 package",
+        ),
+        "unsupported_type" => api_err(
+            StatusCode::BAD_REQUEST,
+            "unsupported",
+            "this kind of package cannot be installed",
+        ),
         "protected" => api_err(
             StatusCode::FORBIDDEN,
             "protected",
@@ -999,7 +1014,8 @@ pub struct PowerBody {
     op: Option<String>,
 }
 
-/// `POST /api/ps4/power {addr, op: "reboot"|"rest"|"off"}` → `{ok:true}`.
+/// `POST /api/ps4/power {addr, op: "reboot"|"rest"|"off"}` → `{ok:true}`. The PS4 does not do it:
+/// 409 `refused` with its code.
 pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Response {
     let op = b.op.unwrap_or_default();
     if !matches!(op.as_str(), "reboot" | "rest" | "off") {
@@ -1014,6 +1030,10 @@ pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Resp
         Ok(x) => x,
         Err(r) => return *r,
     };
+    // Not reached at all: it was not told. Only a connection that ends after that says it was.
+    if let Err(e) = c.session(&addr).await {
+        return ava1_err(&e);
+    }
     let body = serde_json::to_vec(&json!({ "op": op })).unwrap_or_default();
     match c
         .call(
@@ -1025,6 +1045,14 @@ pub async fn power(State(st): State<AppState>, Json(b): Json<PowerBody>) -> Resp
         .await
     {
         Ok(reply) => match serde_json::from_slice::<Value>(&reply) {
+            Ok(v) if v["ok"] == false => {
+                let code = v["code"].as_str().unwrap_or("");
+                api_err(
+                    StatusCode::CONFLICT,
+                    "refused",
+                    format!("the PS4 refused it (code {code})"),
+                )
+            }
             Ok(v) => Json(v).into_response(),
             Err(_) => Json(json!({ "ok": true })).into_response(),
         },

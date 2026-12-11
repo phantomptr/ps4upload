@@ -21832,7 +21832,7 @@
     },
     "/api/ps4/power": {
       "post": {
-        "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`.",
+        "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`. The PS4 does not do it:\n409 `refused` with its code.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21881,6 +21881,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "default": {
             "$ref": "#/components/responses/Error",

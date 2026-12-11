@@ -693,6 +693,10 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 }
             }
         }
+        // This one does not restart.
+        gen::METHOD_POWER_CONTROL if b["op"] == "reboot" => {
+            text(json!({ "ok": false, "err": "refused", "code": "0x80020001" }))
+        }
         gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
             Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
             Some(_) => text(json!({ "ok": false, "err": "no_task" })),
@@ -704,6 +708,16 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             _ => text(json!({ "ok": false, "err": "not_mounted" })),
         },
         gen::METHOD_PKG_INSTALL => match b["op"].as_str() {
+            // As payload/src/install.c says what cannot be installed.
+            Some("start") if b["path"] == "/data/pkg/none.pkg" => {
+                text(json!({ "ok": false, "err": "not_a_package", "errno": 2 }))
+            }
+            Some("start") if b["path"] == "/data/pkg/text.pkg" => {
+                text(json!({ "ok": false, "err": "not_a_package", "errno": 22 }))
+            }
+            Some("start") if b["path"] == "/data/pkg/theme.pkg" => {
+                text(json!({ "ok": false, "err": "unsupported_type", "type": 27 }))
+            }
             Some("start") => text(
                 json!({ "ok": true, "task": 7, "content_id": "UP0000-CUSA00001_00-0000000000000000",
                                           "title_id": "CUSA00001", "type": "PS4GD", "size": 10, "patch": false }),
