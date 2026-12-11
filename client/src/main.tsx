@@ -36,6 +36,7 @@ import { installTvNav } from "./lib/tvNav";
 import { installAccidentalReloadGuard } from "./lib/preventAccidentalReload";
 import { installNumberInputWheelGuard } from "./lib/numberInputWheel";
 import { installSystemBack } from "./lib/systemBack";
+import { announceGpuRendererRevert, announceVideoRecovery } from "./lib/videoDecoderNotice";
 import "./index.css";
 
 // The saved PS4s are the same in every app and browser of this engine.
@@ -67,6 +68,11 @@ installSystemBack();
 installNumberInputWheelGuard();
 // A phone's keyboard must not cover the box being typed in.
 installKeyboardScroll();
+
+// The Linux app: Play crashed while starting the picture last time, so this launch decodes video
+// in software; or Faster video was turned off after two crashes in a row. Said once.
+announceVideoRecovery();
+announceGpuRendererRevert();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".

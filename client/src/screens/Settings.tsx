@@ -17,10 +17,12 @@ import { TailscaleSettings } from "../components/tailscale/TailscaleSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
 import { KeepPs4AwakeSettings } from "../components/settings/KeepPs4AwakeSettings";
 import { KeepAwakeSettings } from "../components/settings/KeepAwakeSettings";
+import { LinuxGraphicsSettings } from "../components/settings/LinuxGraphicsSettings";
 import { TraySettings } from "../components/settings/TraySettings";
 import { SchedulesCard } from "../components/SchedulesCard";
 import { t } from "../i18n";
 import { isDesktopApp } from "../lib/desktop";
+import { linuxGraphicsPossible } from "../lib/linuxGraphics";
 import { ensureOsNotifyPermission } from "../lib/osNotify";
 import { SETTINGS_TABS, settingsMatches, settingsTabOf, type SettingsTab } from "../lib/settingsSearch";
 import { useEngineVersion } from "../lib/useEngineVersion";
@@ -160,6 +162,17 @@ function useEntries(): Entry[] {
     ...(desktop
       ? [{ id: "tray", tab: "messages" as const, titleKey: "tray_title", words: ["tray", "menu bar", "close", "window"], node: <TraySettings /> }]
       : []),
+    ...(linuxGraphicsPossible()
+      ? [
+          {
+            id: "graphics",
+            tab: "messages" as const,
+            titleKey: "settings_card_linux_graphics",
+            words: ["graphics", "gpu", "video", "decoding", "white", "blank", "linux"],
+            node: <GraphicsCard />,
+          },
+        ]
+      : []),
     { id: "backup", tab: "backup", titleKey: "backup_title", words: ["backup", "restore", "export"], node: <BackupSettings /> },
     { id: "minion", tab: "backup", titleKey: "minion_settings_title", words: ["minion", "phone", "browser"], node: <MinionSettings /> },
     {
@@ -192,6 +205,15 @@ function useEntries(): Entry[] {
     { id: "bug", tab: "about", titleKey: "nav_bug_report", words: ["bug", "report", "logs"], node: <BugCard /> },
     { id: "about", tab: "about", titleKey: "about", words: ["version", "faq", "help", "thanks"], node: <AboutCard /> },
   ];
+}
+
+function GraphicsCard() {
+  const tr = useTr();
+  return (
+    <Card title={tr("settings_card_linux_graphics", undefined, "Graphics")}>
+      <LinuxGraphicsSettings />
+    </Card>
+  );
 }
 
 function TailscaleCard() {

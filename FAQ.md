@@ -92,6 +92,22 @@ Ubuntu: `sudo apt install libfuse2`). Or take the Linux `.zip`, unpack it and st
 If the window opens white or blank, start the app with `PS4Upload.sh` from the `.zip`. Still
 blank: `WEBKIT_DISABLE_COMPOSITING_MODE=1 ./PS4Upload.sh`.
 
+## Linux: Play decodes the picture without the graphics card
+
+PS4Upload uses the graphics card to decode Play's picture when your system has its video driver.
+Without it the processor does the work, and 1080p at 60 fps may stutter. Install the driver, then
+restart the app:
+
+- Arch, CachyOS, Manjaro: `sudo pacman -S libva gst-plugins-bad` (AMD: `mesa`, Intel:
+  `intel-media-driver`)
+- Debian, Ubuntu, Mint: `sudo apt install gstreamer1.0-plugins-bad` (AMD: `mesa-va-drivers`,
+  Intel: `intel-media-va-driver`)
+- Fedora: `sudo dnf install gstreamer1-plugins-bad-free` (AMD: `mesa-va-drivers-freeworld` from
+  RPM Fusion, Intel: `intel-media-driver`)
+
+Check that this is on: Settings › Messages & window › Graphics › Hardware video decoding. Until
+then, 720p plays smoothly.
+
 ## Where are the logs? How do I report a bug?
 
 The easiest way: open **Bug Report** in the app, describe what happened and press **Create

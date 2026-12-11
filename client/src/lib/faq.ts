@@ -42,6 +42,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   { id: "mac", topic: "app", code: "xattr -dr com.apple.quarantine /Applications/PS4Upload.app" },
   { id: "windows", topic: "app" },
   { id: "linux", topic: "app" },
+  { id: "linux_video", topic: "app" },
 ];
 
 /** The address of one answer, opened (a Help link, a copied link). */
