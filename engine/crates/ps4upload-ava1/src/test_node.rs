@@ -65,6 +65,8 @@ struct NodeState {
     installing: Option<String>,
     /// It keeps a list of devices (a helper from 0.0.9).
     devices: bool,
+    /// What `rp.request` and `rp.cancel` were asked.
+    rp_calls: Vec<serde_json::Value>,
     /// The game in front (`cheats.status`), the `cheats.toggle` bodies it took, and how it refuses.
     game: Option<String>,
     cheat_calls: Vec<serde_json::Value>,
@@ -395,6 +397,21 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 })
                 .collect();
             text(json!({ "ok": true, "procs": procs, "self": 99, "truncated": false }))
+        }
+        // As the helper: off unless asked, and only as far as "init" here.
+        gen::METHOD_RP_REQUEST => {
+            state.lock().unwrap().rp_calls.push(b.clone());
+            text(if b["experimental"] != true {
+                json!({ "ok": false, "err": "experimental_off", "steps": [] })
+            } else if b["stop_after"] == "init" {
+                json!({ "ok": true, "account_id": "AAECAwQFBgc=", "steps": [{ "call": "init", "rc": "0x00000000" }] })
+            } else {
+                json!({ "ok": false, "err": "hung", "steps": [{ "call": "init", "rc": null }] })
+            })
+        }
+        gen::METHOD_RP_CANCEL => {
+            state.lock().unwrap().rp_calls.push(json!({ "cancel": b }));
+            text(json!({ "ok": true }))
         }
         gen::METHOD_CHEATS_STATUS => {
             let game = state.lock().unwrap().game.clone();
@@ -1233,6 +1250,10 @@ impl TestNode {
     /// The changes to the list (and presence) it was asked for.
     pub fn set_game(&self, title: Option<&str>) {
         self.state.lock().unwrap().game = title.map(String::from);
+    }
+
+    pub fn rp_calls(&self) -> Vec<serde_json::Value> {
+        self.state.lock().unwrap().rp_calls.clone()
     }
 
     /// The cheats it was asked to switch, and what it answers from now on.

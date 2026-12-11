@@ -6458,6 +6458,21 @@
               "console"
             ]
           },
+          "again": {
+            "description": "With `experimental`: also after a try that crashed or hung.",
+            "type": "boolean"
+          },
+          "experimental": {
+            "description": "Let the helper make the number. Never tried on a PS4 yet, so left out it does not.",
+            "type": "boolean"
+          },
+          "stop_after": {
+            "description": "With `experimental`, for testing: end after this step (\"load\", \"init\" or \"clear\"), before\nany number is made.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "turn_on_remote_play": {
             "description": "The user said yes to turning Remote Play on: without it a PS4 with Remote Play off is\nleft as it is (409 `remote_play_off`), so the app can ask first.",
             "type": "boolean"
@@ -24193,7 +24208,7 @@
     },
     "/api/ps4/rp/pair": {
       "post": {
-        "description": "`POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,\nusers}`: pairs as the user signed in on the PS4 with nothing to type. The helper makes the\nnumber (`rp.request`); one that cannot answers 501 `unsupported`, and the number is typed\ninstead (`POST /api/ps4/rp/regist`). Remote Play off: 409 `remote_play_off`; nobody signed in\nwith an account: 409 `no_account`.",
+        "description": "`POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,\nusers}`: pairs as the user signed in on the PS4 with nothing to type. The helper makes the\nnumber (`rp.request`); one that cannot answers 501 `unsupported`, and the number is typed\ninstead (`POST /api/ps4/rp/regist`). Remote Play off: 409 `remote_play_off`; nobody signed in\nwith an account: 409 `no_account`. The helper makes one only with `experimental`; then a try\nthat fails is 409 `pairing_failed` with the helper's `err` and `steps`, and with `stop_after`\nthe answer is `{ok, steps}`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24209,24 +24224,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "mac": {},
-                    "nickname": {},
-                    "ok": {
-                      "type": "boolean"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "mac": {},
+                        "nickname": {},
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "user_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "users": {
+                          "items": {},
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
                     },
-                    "user_name": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "users": {
-                      "items": {},
-                      "type": "array"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "steps": {}
+                      },
+                      "type": "object"
                     }
-                  },
-                  "type": "object"
+                  ]
                 }
               }
             },
@@ -24257,6 +24285,22 @@
                         },
                         "service_off": {},
                         "user_off": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "err": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "steps": {}
                       },
                       "type": "object"
                     }

@@ -8,10 +8,14 @@
  * state: "not_looked" (only whether its file is there is known), "no_file", "not_loaded" (with the
  * PS4's code), "looked" (have and missing say which calls it has).
  *
- * It only looks: none of the calls is ever made, as how a PS4 takes them is not known. Looking one
+ * On a 9.00 PS4 Pro (2026-12-10): libSceRemoteplay has all four calls. libSceMouse and
+ * libSceKeyboard have Init but no VirtualDevice* call, the ones a PS5 makes its own mouse and
+ * keyboard with: a PS4 cannot have them, so the app offers neither.
+ *
+ * It only looks: none of the calls is made here (rp_pair.h has pairing). Looking one
  * up loads its library into the helper, which runs the library's own start code, so it is done only
  * when asked, one library at a time and once per run of the helper. `auto_pair` stays false until
- * the calls are known. Not tested on a PS4 yet. */
+ * the calls are known. */
 #ifndef PS4UPLOAD_RP_PROBE_H
 #define PS4UPLOAD_RP_PROBE_H
 

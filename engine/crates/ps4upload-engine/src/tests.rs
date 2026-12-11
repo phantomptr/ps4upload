@@ -2404,6 +2404,7 @@ mod link;
 mod ops;
 mod payload_catalog;
 mod rp_page;
+mod rp_pair;
 mod saves;
 mod settings;
 mod sources;

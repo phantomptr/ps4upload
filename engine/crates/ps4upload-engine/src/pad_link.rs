@@ -1025,7 +1025,9 @@ fn kbm_left(id: u64) -> serde_json::Value {
 }
 
 /// What the phone is told about the console's keyboard & mouse: a PS4 Remote Play session takes
-/// none from a phone (`not_on_ps4`).
+/// none from a phone, and the PS4 has no mouse or keyboard of its own for the helper to be: its
+/// libSceMouse and libSceKeyboard have no virtual devices (payload/src/rp_probe.h). So
+/// `not_on_ps4`, and the phone page offers neither.
 fn kbm_caps() -> serde_json::Value {
     serde_json::json!({"kbm_caps": {"mouse": false, "keyboard": false, "reason": "not_on_ps4"}})
 }

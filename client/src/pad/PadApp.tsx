@@ -122,14 +122,6 @@ const touchScreen = () => typeof window !== "undefined" && !!window.matchMedia?.
 
 type KbmCapsMsg = { mouse: boolean; keyboard: boolean; reason: string | null };
 
-/** Why the touchpad can't be used with this console, in words (null: it can). */
-function touchpadBlocked(tr: Tr, caps: KbmCapsMsg | null): string | null {
-  if (caps?.mouse) return null;
-  if (caps?.reason === "vinput_helper_old" || caps?.reason === "helper_old") return tr("rp_kbm_helper_old", undefined, "Update the PS4 helper to use a keyboard and mouse.");
-  if (caps?.reason === "vinput_needs_loader") return tr("rp_kbm_needs_loader", undefined, "Needs a payload loader on port 9021");
-  return tr("rp_kbm_unavailable", undefined, "Native keyboard & mouse isn't available on this console yet.");
-}
-
 /** The Touchpad & keyboard tab: the screen is the PS4 mouse's touchpad and ⌨ types on its
  *  keyboard, sent through the link to the computer's page (which owns the PS4's devices). */
 function PadTouchpad({ client, caps }: { client: PadClient; caps: KbmCapsMsg }) {
@@ -397,11 +389,13 @@ export function PadApp({
       ) : (
         <TouchControls stream={client} layout="overlay" />
       ))}
-      {live && control && (
+      {/* Only where the console has a mouse of its own, which a PS4 does not: its libSceMouse and
+          libSceKeyboard have no virtual devices (payload/src/rp_probe.h). */}
+      {live && control && kbmCaps?.mouse && (
         <TouchModeToggle
-          mode={tab === "touchpad" && kbmCaps?.mouse ? "touchpad" : "controller"}
+          mode={tab}
           onChange={setTab}
-          blocked={touchpadBlocked(tr, kbmCaps)}
+          blocked={null}
           touchpadLabel={tr("pad_touchpad_tab", undefined, "Touchpad & keyboard")}
           style={{ top: "calc(max(6px, env(safe-area-inset-top)) + 2rem)" }}
         />

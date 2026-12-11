@@ -35,6 +35,8 @@ int reg_scan_redacted(uint32_t key, int is_int) {
         if (off >= 0xC000u && off < 0xC100u) return 1;
         return 0;
     }
+    /* Among Remote Play's: whether it is on, on a PS5 (a PS4 has an int there too, 9.00). */
+    if (key == 0x41810000u && is_int) return 0;
     /* Remote Play's pairing (0x41-0x43), security (0x38) and the wake-up sign-in (0x4F): nothing. */
     if (cat == 0x38u || cat == 0x41u || cat == 0x42u || cat == 0x43u || cat == 0x4Fu) return 1;
     if (is_int) return 0;

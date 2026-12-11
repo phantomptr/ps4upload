@@ -139,6 +139,9 @@ int main(void) {
     assert(reg_scan_redacted(0x0780c00bu, 0) == 1);  /* broadcast token */
     assert(reg_scan_redacted(0x14010000u, 0) == 1);  /* network */
     assert(reg_scan_redacted(0x14010000u, 1) == 0);
+    assert(reg_scan_redacted(0x41810000u, 1) == 0);  /* Remote Play on or off */
+    assert(reg_scan_redacted(0x41810000u, 0) == 1);  /* ... as an int only */
+    assert(reg_scan_redacted(0x41810001u, 1) == 1 && reg_scan_redacted(0x41800000u, 1) == 1); /* its pairings */
     assert(reg_scan_redacted(0x42800100u, 1) == 1);  /* Remote Play 2 */
     assert(reg_scan_redacted(0x09010000u, 0) == 0);  /* accessibility */
     assert(reg_scan_redacted(0x07800400u, 0) == 1);  /* 0x0400: hidden on the PS4 too */

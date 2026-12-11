@@ -19,6 +19,7 @@
 #include "users_manage.h"
 #include "apps.h"
 #include "cheats_mem.h"
+#include "rp_pair.h"
 #include "rp_probe.h"
 #include "heap.h"
 #include "install.h"
@@ -335,6 +336,10 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_HW_TEMPS: return text_rc(apps_temps(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_HW_INFO: return text_rc(apps_hw_info(out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_RP_READINESS: return text_rc(rp_readiness(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_RP_REQUEST:
+        return text_rc(rp_request_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_RP_CANCEL:
+        return text_rc(rp_cancel_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_RP_STATUS:
         return text_rc(rp_status_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_CHEATS_STATUS: return text_rc(cheats_status_rpc(out, cap, out_len), out, cap, out_len);

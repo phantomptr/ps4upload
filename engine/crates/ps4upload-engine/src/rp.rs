@@ -1244,21 +1244,38 @@ pub struct PairBody {
     turn_on_remote_play: bool,
     /// The name to list that user by; read from the PS4 when left out.
     user_name: Option<String>,
+    /// Let the helper make the number. Never tried on a PS4 yet, so left out it does not.
+    #[serde(default)]
+    experimental: bool,
+    /// With `experimental`, for testing: end after this step ("load", "init" or "clear"), before
+    /// any number is made.
+    stop_after: Option<String>,
+    /// With `experimental`: also after a try that crashed or hung.
+    #[serde(default)]
+    again: bool,
 }
+
+/// The pairing steps run in the PS4's own time: the helper gives each call up to 13 s.
+const PAIR_REQUEST_TIMEOUT: Duration = Duration::from_secs(75);
 
 /// `POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,
 /// users}`: pairs as the user signed in on the PS4 with nothing to type. The helper makes the
 /// number (`rp.request`); one that cannot answers 501 `unsupported`, and the number is typed
 /// instead (`POST /api/ps4/rp/regist`). Remote Play off: 409 `remote_play_off`; nobody signed in
-/// with an account: 409 `no_account`.
+/// with an account: 409 `no_account`. The helper makes one only with `experimental`; then a try
+/// that fails is 409 `pairing_failed` with the helper's `err` and `steps`, and with `stop_after`
+/// the answer is `{ok, steps}`.
 pub async fn pair(State(st): State<AppState>, Json(b): Json<PairBody>) -> Response {
-    let addr = tri!(need(b.addr));
+    let addr = tri!(need(b.addr.clone()));
     let dir = tri!(data_dir(&st)).to_path_buf();
     let call =
         |method: u16, body: Value| crate::api::text_call_raw(&st, Some(addr.clone()), method, body);
     if b.turn_on_remote_play {
         // One that is on already, or a helper that cannot: the request below says.
         let _ = call(gen::METHOD_RP_ENABLE, json!({ "scope": "service" })).await;
+    }
+    if b.experimental {
+        return pair_experimental(&st, &dir, &addr, b).await;
     }
     let v = match call(gen::METHOD_RP_REQUEST, json!({})).await {
         Ok(v) => v,
@@ -1360,6 +1377,63 @@ pub async fn look_up(State(st): State<AppState>, Json(b): Json<LookBody>) -> Res
     }
     let body = json!({ "look": look });
     crate::api::text_call_pub(&st, Some(addr), gen::METHOD_RP_STATUS, body).await
+}
+
+/// Pairs with a number the helper has the PS4 make (payload/src/rp_pair.h).
+async fn pair_experimental(st: &AppState, dir: &Path, addr: &str, b: PairBody) -> Response {
+    let Some(c) = st.client.clone() else {
+        return crate::no_client();
+    };
+    let stop = b.stop_after.filter(|s| s != "pin");
+    let mut ask = json!({ "experimental": true, "again": b.again });
+    if let Some(s) = &stop {
+        ask["stop_after"] = json!(s);
+    }
+    let v: Value = match c
+        .call(
+            addr,
+            gen::METHOD_RP_REQUEST,
+            ask.to_string().as_bytes(),
+            PAIR_REQUEST_TIMEOUT,
+        )
+        .await
+    {
+        Ok(r) => serde_json::from_slice(&r).unwrap_or_default(),
+        Err(e) => return crate::ava1_err(&e),
+    };
+    if v["ok"] != true {
+        let err = v["err"].as_str().unwrap_or("failed");
+        st.rp.note_attempt(addr, false, Some(err), None);
+        ps4upload_core::clog!(Info, LOG, "pairing without a number: {err}");
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "error": "The PS4 did not make a pairing number. Pair with the number it shows instead.",
+                "reason": "pairing_failed",
+                "code": "pairing_failed",
+                "err": err,
+                "steps": v["steps"],
+            })),
+        )
+            .into_response();
+    }
+    let pin = v["pin"].as_str().unwrap_or_default().to_string();
+    let end = |done: bool| {
+        crate::api::text_call_raw(
+            st,
+            Some(addr.to_string()),
+            gen::METHOD_RP_CANCEL,
+            json!({ "done": done }),
+        )
+    };
+    if stop.is_some() || pin.is_empty() {
+        let _ = end(false).await;
+        return Json(json!({ "ok": true, "steps": v["steps"] })).into_response();
+    }
+    let account = v["account_id"].as_str().unwrap_or_default().to_string();
+    let r = complete_pairing(st, dir, addr, pin, account, b.user_name).await;
+    let _ = end(r.status().is_success()).await;
+    r
 }
 
 fn no_auto_pairing() -> Response {
