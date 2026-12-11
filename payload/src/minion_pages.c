@@ -207,7 +207,9 @@ void mp_send(mpg_t *pg, int status, const char *ctype, const void *body, size_t 
     mb_printf(&h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %lu\r\nConnection: close\r\n", status,
               reason(status), ctype, (unsigned long)len);
     if (!extra || !strstr(extra, "Cache-Control:")) mb_put(&h, "Cache-Control: no-store\r\n");
-    mb_put(&h, "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n" CSP);
+    /* same-origin, not no-referrer: with no-referrer a browser sends "Origin: null" on the pages'
+     * own form posts, which the Origin rule refuses (WebKit, 2026-12-11 host test). */
+    mb_put(&h, "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\n" CSP);
     if (pg->new_sid)
         mb_printf(&h, "Set-Cookie: " SID_COOKIE "=%s; Path=/; HttpOnly; SameSite=Strict\r\n", pg->sid);
     if (extra) mb_put(&h, extra);
@@ -538,7 +540,7 @@ static void home(mpg_t *pg) {
         mb_put(&b, "<p class=\"muted\">");
         mp_t(&b, pg, "minion_home_lan_off",
              "Only this PS4 opens these pages. To open them from a phone or computer too, turn on \"Open Minion from "
-             "other devices\" in the PS4Upload app (Settings \xe2\x80\xba This PS4 \xe2\x80\xba Minion).");
+             "other devices on your network\" in the PS4Upload app (Settings \xe2\x80\xba This PS4 \xe2\x80\xba Minion).");
         mb_put(&b, "</p>");
     }
     mb_put(&b, "</div>");

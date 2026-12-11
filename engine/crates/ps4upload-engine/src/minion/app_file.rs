@@ -1,5 +1,7 @@
-//! The address the PS4Upload Minion app opens (apps/minion): a one-line file on the PS4,
-//! `/data/ps4upload-minion/url.txt`, written through the helper.
+//! The address of these pages on the PS4: a one-line file, `/data/ps4upload-minion/url.txt`,
+//! written through the helper. The PS4Upload Minion app (apps/minion) opens it when the helper's
+//! own Minion (port 9133) does not answer, and the helper's pages link to it for what only this
+//! computer has.
 //!
 //! * Minion turned on, or its PS4 or address changed: the address is written on that PS4 (and the
 //!   file goes from a PS4 Minion no longer names).

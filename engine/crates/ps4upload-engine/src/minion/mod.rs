@@ -18,8 +18,10 @@
 //! * Every change is a POST form with the session's token (a cookie the page gets and a hidden
 //!   field derived from it), and anything that removes or replaces something asks first on a page
 //!   of its own. Passwords of network sources are never shown (the API never gives them out).
-//! * The PS4Upload Minion app (apps/minion) opens the PS4's browser on the address: it reads it
-//!   from a file the engine keeps on Minion's PS4 through the helper ([`app_file`]).
+//! * The PS4Upload Minion app (apps/minion) opens the helper's own Minion on the PS4
+//!   (http://127.0.0.1:9133/, payload/src/minion_server.h) when the helper answers; else these
+//!   pages, at the address the engine keeps on Minion's PS4 through the helper ([`app_file`]).
+//!   The helper's pages link here too, for what only this computer has.
 
 pub mod app_file;
 mod html;
