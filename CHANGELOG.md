@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.16
 
 Tried on a PS4 Pro: Shell, snapshots, Mesh Drive, packages already on the PS4, the network list, the
 clock and the PS4Upload Minion app. The rest is not tested on a PS4 yet. Send the helper again after
