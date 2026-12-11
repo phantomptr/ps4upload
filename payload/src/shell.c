@@ -698,8 +698,7 @@ static int c_help(sh_t *s) {
         "  date [+FMT]             current UTC time (strftime format)\n"
         "  uname [-a]              kernel info\n"
         "  hostname                kern.hostname\n"
-        "  id                      uid and gid\n"
-        "  env                     environment variables\n"
+        "  id                      the helper's user and process\n"
         "  sysctl <name>           read a sysctl by name\n"
         "  sleep <secs>            sleep N seconds (1-30)\n"
         "  sync                    flush dirty buffers\n"
@@ -796,21 +795,13 @@ static int c_sysctl(sh_t *s) {
 }
 
 static int c_id(sh_t *s) {
-    say(&s->b, "uid=%u euid=%u gid=%u egid=%u pid=%d\n", (unsigned)getuid(), (unsigned)geteuid(), (unsigned)getgid(),
-        (unsigned)getegid(), (int)getpid());
-    return 0;
-}
-
-static int c_env(sh_t *s) {
-    extern char **environ;
-    char **e;
-    for (e = environ; e && *e; e++) say(&s->b, "%s\n", *e);
+    say(&s->b, "uid=%u pid=%d\n", (unsigned)getuid(), (int)getpid());
     return 0;
 }
 
 static int c_sleep(sh_t *s) {
     int n = s->argc >= 2 ? atoi(s->argv[1]) : 1;
-    sleep((unsigned)(n < 1 ? 1 : n > 30 ? 30 : n));
+    usleep((useconds_t)(n < 1 ? 1 : n > 30 ? 30 : n) * 1000000u);
     return 0;
 }
 
@@ -1044,7 +1035,7 @@ static int c_notify(sh_t *s) {
 static int c_klog(sh_t *s) {
     char body[48];
     size_t n = 0, cap = 64 * 1024;
-    long want = s->argc >= 3 && !strcmp(s->argv[1], "-n") ? atol(s->argv[2]) : 4096;
+    long want = s->argc >= 3 && !strcmp(s->argv[1], "-n") ? strtol(s->argv[2], NULL, 10) : 4096;
     uint8_t *v = malloc(cap);
     int rc;
     if (!v) return 1;
@@ -1195,7 +1186,7 @@ static int v_rm(walk_t *w, const struct stat *st, int post) {
 static int c_rm(sh_t *s) {
     int rec = 0, force = 0, i = 1, bad = 0;
     for (; i < s->argc && s->argv[i][0] == '-' && s->argv[i][1]; i++) {
-        rec |= strpbrk(s->argv[i], "rR") != NULL;
+        rec |= strchr(s->argv[i], 'r') || strchr(s->argv[i], 'R');
         force |= strchr(s->argv[i], 'f') != NULL;
     }
     if (i >= s->argc) return force ? 0 : need(s, "operand");
@@ -1883,7 +1874,7 @@ static const struct {
     { "touch", c_touch }, { "mkdir", c_mkdir }, { "rmdir", c_rmdir }, { "rm", c_rm }, { "cp", c_cp }, { "mv", c_mv },
     { "chmod", c_chmod }, { "ln", c_ln }, { "which", c_which }, { "mount", c_mount }, { "df", c_df }, { "ps", c_ps },
     { "pid", c_pid }, { "kill", c_kill }, { "date", c_date }, { "uname", c_uname }, { "hostname", c_hostname },
-    { "id", c_id }, { "env", c_env }, { "sysctl", c_sysctl }, { "sleep", c_sleep }, { "sync", c_sync },
+    { "id", c_id }, { "sysctl", c_sysctl }, { "sleep", c_sleep }, { "sync", c_sync },
     { "klog", c_klog }, { "notify", c_notify }, { "basename", c_basename }, { "dirname", c_dirname },
     { "true", c_true }, { "false", c_false }, { "echo", c_echo },
 };

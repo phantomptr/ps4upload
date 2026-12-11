@@ -86,6 +86,48 @@ pub async fn process_kill(State(st): State<AppState>, Json(b): Json<KillBody>) -
     crate::api::text_call_pub(&st, b.addr, gen::METHOD_PROC_KILL, body).await
 }
 
+/// `GET /api/ps4/net/interfaces?addr=` → `{ok:true, interfaces:[{name, up, mtu, mac, ipv4}]}`:
+/// the PS4's network interfaces.
+pub async fn net_interfaces(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    crate::api::text_call_pub(&st, q.addr, gen::METHOD_NET_INTERFACES, json!({})).await
+}
+
+/// `GET /api/ps4/power/telemetry?addr=` → `{ok:true, status: "ok"|"partial"|"calls_failed"|
+/// "unsupported_firmware", operating_seconds, boot_cycles, thermal_alert_flags, power_up_cause}`:
+/// the PS4's own counters (null: not read). Asked for by hand only: not tested on a PS4 yet.
+pub async fn power_telemetry(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
+    crate::api::text_call_pub(&st, q.addr, gen::METHOD_POWER_TELEMETRY, json!({})).await
+}
+
+#[derive(Deserialize)]
+pub struct PeripheralBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// `beep`, `eject_disc`, `bd_power_off` or `bd_power_on`.
+    pub action: Option<String>,
+}
+
+/// `POST /api/ps4/peripheral {addr, action: "beep"|"eject_disc"|"bd_power_off"|"bd_power_on"}` →
+/// `{ok:true, action}`: the beeper and the disc drive. Not tested on a PS4 yet.
+pub async fn peripheral(State(st): State<AppState>, Json(b): Json<PeripheralBody>) -> Response {
+    let action = b.action.unwrap_or_default();
+    if !["beep", "eject_disc", "bd_power_off", "bd_power_on"].contains(&action.as_str()) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "action is beep, eject_disc, bd_power_off or bd_power_on",
+        );
+    }
+    ps4upload_core::clog!(Info, "helper", "peripheral: {action}");
+    crate::api::text_call_pub(
+        &st,
+        b.addr,
+        gen::METHOD_PERIPH_CONTROL,
+        json!({ "action": action }),
+    )
+    .await
+}
+
 #[derive(Deserialize)]
 pub struct ShellBody {
     #[serde(alias = "host", alias = "console")]

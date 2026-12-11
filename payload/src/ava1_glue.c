@@ -27,6 +27,7 @@
 #include "plog.h"
 #include "proc_list.h"
 #include "reg_scan.h"
+#include "console_hw.h"
 #include "shell.h"
 #include "sys_log.h"
 #include "usb_eject.h"
@@ -377,6 +378,10 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     case AVA1_METHOD_TIME_GET: return sys_time_get_rpc(out, cap, out_len);
     case AVA1_METHOD_HW_FAN_THRESHOLD:
         return text_rc(fan_threshold_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_NET_INTERFACES: return text_rc(net_interfaces_rpc(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_POWER_TELEMETRY: return text_rc(power_telemetry_rpc(out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_TIME_SET: return text_rc(time_set_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
+    case AVA1_METHOD_PERIPH_CONTROL: return text_rc(periph_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_SHELL_EXEC: return text_rc(shell_rpc((const char *)body, body_len, out, cap, out_len), out, cap, out_len);
     case AVA1_METHOD_MESH_HELLO:
     case AVA1_METHOD_MESH_STATE:

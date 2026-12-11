@@ -571,6 +571,16 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/process/list", get(console_tools::process_list))
         .route("/api/ps4/process/kill", post(console_tools::process_kill))
         .route("/api/ps4/net/ports", get(console_tools::net_ports))
+        .route(
+            "/api/ps4/net/interfaces",
+            get(console_tools::net_interfaces),
+        )
+        .route(
+            "/api/ps4/power/telemetry",
+            get(console_tools::power_telemetry),
+        )
+        .route("/api/ps4/peripheral", post(console_tools::peripheral))
+        .route("/api/ps4/time/sync", post(console_logs::time_sync))
         .route("/api/ps4/shell/run", post(console_tools::shell_run))
         .route("/api/ps4/toast", post(messages::toast))
         .route(

@@ -74,6 +74,28 @@ async fn processes_are_listed_and_only_unprotected_ones_stopped() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_console_screens_smaller_parts() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/net/interfaces?addr=127.0.0.1", b"").await;
+    assert_eq!(
+        (code, v["interfaces"][0]["name"].as_str()),
+        (200, Some("eth0")),
+        "{v}"
+    );
+    let (code, v) = req(a, "GET", "/api/ps4/power/telemetry?addr=127.0.0.1", b"").await;
+    assert_eq!((code, v["boot_cycles"].as_u64()), (200, Some(12)), "{v}");
+    let (code, v) = req(a, "POST", "/api/ps4/time/sync", br#"{"addr":"127.0.0.1"}"#).await;
+    assert_eq!(code, 200, "{v}");
+    assert!(v["unix"].as_u64().unwrap() > 1_700_000_000, "{v}");
+    for (action, want) in [("beep", 200), ("eject_disc", 501), ("format", 400)] {
+        let body = serde_json::json!({"addr": "127.0.0.1", "action": action}).to_string();
+        let (code, v) = req(a, "POST", "/api/ps4/peripheral", body.as_bytes()).await;
+        assert_eq!(code, want, "{action}: {v}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_shell_command_runs_in_its_folder() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;
