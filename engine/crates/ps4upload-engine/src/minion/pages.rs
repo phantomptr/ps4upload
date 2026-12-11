@@ -1159,7 +1159,7 @@ async fn library(
         return pg.result(
             Nav::Install,
             "bad",
-            &pg.tf("minion_error", &[("error", "not a Library folder")]),
+            &pg.tf("minion_error", &[("error", "not a game folder")]),
             "/install",
         );
     }

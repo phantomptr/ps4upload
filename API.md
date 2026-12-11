@@ -1103,7 +1103,7 @@ Copying from one PS4 to another directly is not in this version.
 `protocol` is `smb`, `ftp`, `ftps` (explicit TLS), `sftp`, `webdav`, `webdavs` (HTTPS) or `nfs`
 (NFSv3 over TCP: `share` is the export, empty for the server's exports as folders, and `user` a
 `uid:gid`, empty for 0:0; no password; the mount service is found through the portmapper on 111,
-over TCP or UDP). `allow_rename` (off by default) lets Library's Rename rename package files on
+over TCP or UDP). `allow_rename` (off by default) lets Rename in Games rename package files on
 the source; it is the only change the app ever makes on a source. A file
 on a source is named `remote://<source id>/<path>` everywhere the API takes a package or folder:
 `GET /api/library/scan?dir=`, `GET /api/library/package?path=` (and its icon),
@@ -1449,8 +1449,8 @@ data folder (phone), returned as `path`.
 
 Minion is a set of plain pages, made for the controller, that the engine serves to the PS4's own
 Internet Browser at `http://<engine host>:19310/minion` (below `PS4UPLOAD_BASE_URL` when set). They
-show the PS4, install packages (network sources, Library and Collection folders, packages made
-here, a link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
+show the PS4, install packages (saved servers, the game folders, packages made here, a
+link) with the install checks onto the engine's queue (`/api/queue`, the same one the app
 shows, with its pause, resume, move and remove, and Stop install for an install the PS4 accepted:
 `POST /api/ps4/install/cancel`), show the Collection with each game's next step
 to install, list and uninstall games, add cheats from the repositories, send
@@ -1475,8 +1475,8 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 - **Changes.** Every change is a POST form carrying the session's token (from a cookie the pages
   set); without it nothing is done (403). Uninstall, putting saves back, sending a payload and
   power, the fan, ejecting a USB drive and stopping an install ask first on a page of their own, and so does "Uninstall and install again" for a queued
-  install the PS4 already had. A page can only name packages on saved sources, in the Library or
-  Collection folders, made by this engine or at an http(s) link (Collection's Install next uses
+  install the PS4 already had. A page can only name packages on saved sources, in the game folders
+  (Minion's `library` list and the Collection's folders), made by this engine or at an http(s) link (Collection's Install next uses
   only the collection's own list); backups in the engine's backup
   folder; and payloads downloaded from a payload source. Source passwords are never shown.
 - **Language.** The PS4's pick (Language page, a cookie), else the app's (`lang`), else the

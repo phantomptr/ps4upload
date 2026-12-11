@@ -11,7 +11,7 @@ export interface MinionSettings {
   console: string;
   /** The pages' language ("" for the PS4 browser's own). */
   lang: string;
-  /** The Library folders the pages offer packages from. */
+  /** The game folders the pages offer packages from. */
   library: string[];
   /** What to type on the PS4, as the engine tells it; null while off or unknown. */
   url: string | null;

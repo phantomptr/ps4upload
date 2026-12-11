@@ -80,7 +80,7 @@ Not tested on a phone with a PS4 yet.
 
 **Keep the app open while it works.** A phone stops an app it no longer shows: an upload or an
 install started on the phone can pause or stop when you switch to another app or the screen
-stays locked. Open PS4Upload again and resume it from Transfers or Install. On Android
+stays locked. Open PS4Upload again and resume it from Activity & Logs or Upload & Install. On Android
 the microphone (Remote Play's Mic, voice in a Play room) asks for permission the first time you
 turn it on.
 
@@ -108,8 +108,8 @@ runs PS4Upload serves it; the PS4 only needs its browser.
 
 - **Home:** the PS4, its helper, free space on each drive, temperatures, what is running and
   what just finished.
-- **Install:** packages on your network servers, in your Library folders, made with Make
-  packages, or at a link, with the same checks as the app before installing (space, firmware,
+- **Install:** packages on your network servers, in your game folders, made in the
+  Workshop, or at a link, with the same checks as the app before installing (space, firmware,
   already installed, its game). Installs go into the PS4's queue, the same one the app shows,
   and run one after another, page closed or not; pause, start again, move and remove them there.
 - **Collection:** every game you have, what the PS4 has of it, and **Install next** to queue what
@@ -158,8 +158,8 @@ docker run -d --name ps4upload --network host --restart unless-stopped \
   installs have the PS4 download the package from the server (port 19311). Neither works through
   Docker's default network, and Docker Desktop on macOS and Windows cannot do host networking.
 - **Files on the server.** A browser has no file picker for the server's files: type the path as
-  the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Install, Library,
-  Files, Cheats). Downloads from the PS4 go to your browser's downloads.
+  the container sees it, such as `/pkgs/game.pkg` for the folder mounted above (Upload &
+  Install, Games, Files, Cheats). Downloads from the PS4 go to your browser's downloads.
 - `/data` keeps the engine's own files (its key for the helper, its log, bug reports): keep it on
   a volume. Behind a reverse proxy at a path, set `PS4UPLOAD_BASE_URL=/ps4`; the proxy must pass
   the original `Host` (or `X-Forwarded-Host`). `PS4UPLOAD_ENGINE_PORT` moves the port.

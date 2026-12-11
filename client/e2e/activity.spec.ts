@@ -101,11 +101,11 @@ test("each address opens its own tab: /transfers is Now, /logs is Logs", async (
   expect(errors).toEqual([]);
 });
 
-test("the header's Bug Report and History's Open Transfers lead to their screens", async ({ page }) => {
+test("the header's Bug Report and History's Open Tasks lead to their screens", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await openScreen(page, "/activity", TITLE);
-  await page.getByRole("link", { name: "Open Transfers" }).click();
+  await page.getByRole("link", { name: "Open Tasks" }).click();
   await expect(page.getByRole("tab", { name: "Now" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("main").getByRole("link", { name: "Bug Report" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Bug Report", exact: true })).toBeVisible();

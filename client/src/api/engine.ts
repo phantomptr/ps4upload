@@ -2707,7 +2707,7 @@ export interface Source {
   hostKey: string;
   /** WebDAV over HTTPS: a self-signed certificate is accepted. */
   insecureTls: boolean;
-  /** Library's Rename may rename package files here (off unless turned on). */
+  /** Games may rename package files here (off unless turned on). */
   allowRename: boolean;
   hasSecret: boolean;
 }

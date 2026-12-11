@@ -646,9 +646,9 @@ async fn install_lists_sources_library_folders_made_packages_and_a_link_form() {
 
     let r = get(&t, "/minion/install/library?dir=%2Flib").await;
     assert!(r.text.contains("Alpha") && r.text.contains("/minion/icon/pkg?src=%2Flib%2Fa.pkg"));
-    // Only the Library folders the app set.
+    // Only the game folders the app set.
     let r = get(&t, "/minion/install/library?dir=%2Fetc").await;
-    assert!(r.text.contains("not a Library folder"));
+    assert!(r.text.contains("not a game folder"));
     assert!(calls(&t, "GET /api/library/scan?dir=%2Fetc").is_empty());
 }
 

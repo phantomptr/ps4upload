@@ -6,7 +6,7 @@ import { safeGetItem } from "../../lib/safeStorage";
 import { useLangStore, useTr } from "../../state/lang";
 import { getMinion, minionAddress, setMinion, type MinionSettings as Minion } from "../../state/minion";
 
-/** The app's Library folders (the Library screen keeps them). */
+/** The app's game folders (Games keeps them). */
 const LIBRARY_FOLDERS_KEY = "ps4upload.library.folders";
 
 function libraryFolders(): string[] {
@@ -34,7 +34,7 @@ export function MinionSettings({ addr }: { addr: string }) {
     };
   }, []);
 
-  // While Minion is on, the pages follow the app's language and Library folders.
+  // While Minion is on, the pages follow the app's language and game folders.
   useEffect(() => {
     if (!state?.enabled) return;
     const library = libraryFolders();

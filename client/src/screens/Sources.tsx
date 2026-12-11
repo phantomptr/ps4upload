@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import clsx from "clsx";
-import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Library, Loader2, Network, PackagePlus, Pencil, Plus, RefreshCw, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Loader2, Network, PackagePlus, Pencil, Plus, RefreshCw, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   acceptSourceKey,
   addSource,
@@ -39,7 +39,7 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { namesIn } from "../lib/folderNames";
 import { remoteName, sendFromSource } from "../state/sourceSend";
 
-/** Library's saved folders (screens/Library.tsx). */
+/** The game folders as saved on this device (Games keeps them the same as the engine's). */
 const LIBRARY_FOLDERS_KEY = "ps4upload.library.folders";
 
 const DEFAULT_PORTS: Record<SourceProtocol, number> = {
@@ -771,21 +771,15 @@ function Browser({
     onNotice({ tone: "good", text: tr("sources_install_added", { name: remoteName(remote) }) });
   };
 
-  const addToLibrary = () => {
+  /** Games watches this folder too: the engine keeps its folders, and the saved list Minion
+   *  reads gets it as well (Games keeps the two the same). */
+  const addToGames = async () => {
     const remote = sourcePath(source.id, dir);
-    const folders = uniqueFolders([...parseFolders(safeGetItem(LIBRARY_FOLDERS_KEY)), remote]);
-    safeSetItem(LIBRARY_FOLDERS_KEY, JSON.stringify(folders));
-    logAction(`sources: ${remote} added to Library`);
-    void navigate(GAMES_LINK);
-  };
-
-  /** The Collection watches this folder too (its folders are kept by the engine). */
-  const addToCollection = async () => {
-    const remote = sourcePath(source.id, dir);
+    safeSetItem(LIBRARY_FOLDERS_KEY, JSON.stringify(uniqueFolders([...parseFolders(safeGetItem(LIBRARY_FOLDERS_KEY)), remote])));
     try {
       const saved = await getCollectionSettings();
       await putCollectionSettings({ folders: uniqueFolders([...saved.folders, remote]) });
-      logAction(`sources: ${remote} added to Collection`);
+      logAction(`sources: ${remote} added to Games`);
       void navigate(GAMES_LINK);
     } catch (e) {
       onNotice({ tone: "bad", text: errorText(tr, e) });
@@ -820,13 +814,9 @@ function Browser({
       title={tr("sources_browsing", { name: source.name })}
       actions={
         <>
-          <Button onClick={addToLibrary}>
-            <Library className="h-4 w-4" aria-hidden />
-            {tr("sources_add_library")}
-          </Button>
-          <Button onClick={() => void addToCollection()}>
+          <Button onClick={() => void addToGames()}>
             <LayoutGrid className="h-4 w-4" aria-hidden />
-            {tr("sources_add_collection")}
+            {tr("sources_add_games")}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             <X className="h-4 w-4" aria-hidden />

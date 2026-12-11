@@ -121,14 +121,14 @@ const SETTINGS: &[Setting] = &[
         key: "library.folders",
         kind: Kind::Doc,
         default: Default_::Null,
-        description: "The folders on the engine's computer Library looks in.",
+        description: "The game folders on the engine's computer (Games looks in them).",
     },
     Setting {
         name: "rename_pattern",
         key: "library.rename_pattern",
         kind: Kind::Text,
         default: Default_::Str(""),
-        description: "The pattern Library's Rename starts with. Empty: the first.",
+        description: "The pattern Rename in Games starts with. Empty: the first.",
     },
     Setting {
         name: "payload_playlist",
