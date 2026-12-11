@@ -5134,6 +5134,8 @@ const hu: Translations = {
   doctor_title: "Valami nem stimmel?",
   doctor_run: "Ellenőrzés",
   doctor_intro: "Ha ez a játék nem látszik a PS4 kezdőképernyőjén, vagy a betöltőképernyőn marad, nézd meg sorban a szokásos okokat. A PS4-en semmi sem változik.",
+  "collection.filter.folder": "Mappák",
+  "collection.filter.pkg": "Csomagok",
 };
 
 export default hu;

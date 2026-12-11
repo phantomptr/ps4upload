@@ -5134,6 +5134,8 @@ const tr: Translations = {
   doctor_title: "Bir sorun mu var?",
   doctor_run: "Denetle",
   doctor_intro: "Bu oyun PS4'ün ana ekranında görünmüyorsa veya yükleme ekranında kalıyorsa olağan nedenleri tek tek denetleyin. PS4'te hiçbir şey değişmez.",
+  "collection.filter.folder": "Klasörler",
+  "collection.filter.pkg": "Paketler",
 };
 
 export default tr;

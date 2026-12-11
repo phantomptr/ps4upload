@@ -18,7 +18,7 @@ export function sendPlan(lib: Pick<CollectionLibrary, "titles">, picked: readonl
   for (const g of picked) {
     const t = g.titleId ? byId.get(g.titleId) : undefined;
     // A package that names no title: itself.
-    const next = t ? t.installNext : g.titleId ? [] : g.copies.map((c) => c.path);
+    const next = t ? t.installNext : g.titleId ? [] : g.copies.filter((c) => !c.folder).map((c) => c.path);
     const fresh = next.filter((p) => !listed.has(p) && !out.paths.includes(p));
     if (fresh.length > 0) out.paths.push(...fresh);
     else if (t?.installed || next.length > 0) out.upToDate += 1;

@@ -150,7 +150,7 @@ pub async fn post_check(State(st): State<AppState>, Json(req): Json<CheckReq>) -
     if let Some(p) = req
         .paths
         .iter()
-        .find(|p| !known.iter().any(|k| &k.path == *p))
+        .find(|p| !known.iter().any(|k| !k.folder && &k.path == *p))
     {
         return api_err(
             StatusCode::NOT_FOUND,
@@ -270,10 +270,7 @@ fn run(job: &Job, path: &str, handle: &tokio::runtime::Handle) {
 /// Reads `len` bytes at an offset (fewer at the end of the file).
 type ReadAt<'a> = Box<dyn FnMut(u64, usize) -> Result<Vec<u8>, String> + 'a>;
 
-fn open<'a>(
-    path: &str,
-    handle: &'a tokio::runtime::Handle,
-) -> Result<(u64, ReadAt<'a>), String> {
+fn open<'a>(path: &str, handle: &'a tokio::runtime::Handle) -> Result<(u64, ReadAt<'a>), String> {
     if crate::sources::path::is_remote(path) {
         let (file, _) = handle
             .block_on(crate::sources::api::open_file(path))

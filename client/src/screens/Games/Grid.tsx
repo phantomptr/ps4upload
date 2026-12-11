@@ -293,7 +293,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
   );
   const check = useCallback(
     (list: GridGame[]) => {
-      const paths = list.flatMap((g) => g.copies.map((c) => c.path));
+      const paths = list.flatMap((g) => packagePaths(g));
       void startCopyChecks(paths).then((ok) => {
         if (ok) pushNotice("info", `${tr("collection.check_many", { n: paths.length })}. ${tr("collection.check_many_body")}`);
       });
@@ -355,7 +355,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
     pushNotice("info", tr("collection.queued", { n }), { label: tr("library_see_install"), onClick: () => void navigate("/send") });
   const askRename = () => {
     const listed = new Set(queue.filter((i) => i.source === "computer" && (i.state === "waiting" || isBusy(i))).map((i) => i.path));
-    const all = shown.flatMap((g) => g.copies.map((c) => c.path));
+    const all = shown.flatMap(packagePaths);
     const paths = all.filter((p) => !listed.has(p));
     setRenaming({ paths, held: all.length - paths.length });
   };
@@ -376,9 +376,8 @@ export function GamesGrid({ addr }: { addr?: string }) {
     all: tr("collection.filter.all"),
     duplicates: tr("collection.filter.duplicates"),
     cheats: tr("collection.filter.cheats"),
-    game: tr("games_filter_games"),
-    update: tr("game_tab_updates"),
-    addon: tr("collection_addons_title"),
+    pkg: tr("collection.filter.pkg"),
+    folder: tr("collection.filter.folder"),
   };
   const sortLabel: Record<GamesSort, string> = {
     "title-asc": tr("collection.sort.title_asc"),
@@ -751,6 +750,11 @@ export function GamesGrid({ addr }: { addr?: string }) {
       {launcher.dialogs}
     </div>
   );
+}
+
+/** The packages among a game's copies: a game folder is neither checked nor renamed. */
+function packagePaths(g: GridGame): string[] {
+  return g.copies.filter((c) => !c.folder).map((c) => c.path);
 }
 
 function Chip({ on, label, n, hint, onClick }: { on: boolean; label: string; n: number; hint?: string; onClick: () => void }) {

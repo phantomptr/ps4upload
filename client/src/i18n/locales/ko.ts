@@ -5134,6 +5134,8 @@ const ko: Translations = {
   doctor_title: "문제가 있나요?",
   doctor_run: "확인",
   doctor_intro: "이 게임이 PS4 홈 화면에 보이지 않거나 로딩 화면에서 멈추면 흔한 원인을 하나씩 확인합니다. PS4에는 아무것도 변경하지 않습니다.",
+  "collection.filter.folder": "폴더",
+  "collection.filter.pkg": "패키지",
 };
 
 export default ko;

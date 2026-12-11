@@ -49,8 +49,12 @@ test("an installed game shows its version on the PS4 and the update to install n
   const hero = page.getByTestId("game-hero");
   await expect(hero.getByText("CUSA07211", { exact: true })).toBeVisible();
   await expect(hero.getByText("Installed on Living room (01.03)")).toBeVisible();
-  await expect(page.getByText("To bring the PS4 up to the newest you have, install these (1,", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Install (1)" })).toBeVisible();
+  const next = page.getByTestId("game-next-step");
+  await expect(next).toContainText("Update 01.05 is on this computer; Living room does not have it yet.");
+  await expect(next.getByRole("button", { name: "Install (1)" })).toBeVisible();
+  // The PS4's own row says the same, and the card below what it has.
+  await expect(page.getByTestId("game-console-192.0.2.10")).toContainText("Installed · v01.03");
+  await expect(page.getByTestId("game-on-this-ps4")).toContainText("Internal storage");
   await expect(page.getByText("Copies on this computer: 2")).toBeVisible();
   expect(asked).toContain("/api/collection/games/CUSA07211");
   expect(errors).toEqual([]);
@@ -81,8 +85,9 @@ test("a game only on this computer says it isn't on the PS4", async ({ page }) =
   );
   await page.goto("/#/games/CUSA00002");
   await expect(heading(page, "Game Two")).toBeVisible();
-  await expect(page.getByText("Not on Living room")).toBeVisible();
-  await expect(page.getByText("This game isn't installed on the PS4.")).toBeVisible();
+  await expect(page.getByTestId("game-summary")).toHaveText("Not on Living room");
+  await expect(page.getByTestId("game-console-192.0.2.10")).toContainText("Not installed");
+  await expect(page.getByTestId("game-on-this-ps4")).toHaveCount(0);
   await expect(page.getByText("No package of this game is in your folders.")).toBeVisible();
   await expect(page.getByText("No copies on this computer. This game is only on the PS4.")).toBeVisible();
   expect(errors).toEqual([]);
@@ -95,7 +100,7 @@ test("with no PS4 the page says to add one", async ({ page }) => {
   );
   await page.goto("/#/games/CUSA07211");
   await expect(heading(page, "Game One")).toBeVisible();
-  await expect(page.getByText("Add a PS4 to see what it has of each game and install what it lacks.")).toBeVisible();
+  await expect(page.getByText("Add a console under Connection to see whether it has this game.")).toBeVisible();
   await expect(page.getByText("Add a PS4 to see what to install.")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -128,17 +133,92 @@ test("a page that could not load is shown in plain words and retried", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("All games leads back to the Collection, and the captures link opens that game's", async ({ page }) => {
+test("Back leads where the page was opened from, and the captures link opens that game's", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/collection/games/CUSA07211" ? { body: INSTALLED } : undefined));
   await page.goto("/#/games/CUSA07211");
-  await page.getByTestId("game-hero").getByRole("link", { name: "Screenshots & Clips" }).click();
+  await page.getByTestId("game-hero").getByRole("button", { name: "Screenshots & Clips" }).click();
   await expect(heading(page, "Screenshots & Clips")).toBeVisible();
   await expect(page).toHaveURL(/#\/captures/);
   await page.goBack();
-  await page.getByRole("link", { name: "All games" }).click();
-  await expect(page.getByRole("tab", { name: "Collection" })).toHaveAttribute("aria-selected", "true");
+  await page.getByTestId("game-back").click();
+  await expect(heading(page, "Games")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Uninstall asks first, then asks the engine and reads the list again", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let removed: Record<string, unknown> | null = null;
+  let refreshed = false;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: INSTALLED };
+    if (path === "/api/ps4/uninstall") {
+      removed = bodyOf(req);
+      return { body: { ok: true } };
+    }
+    if (path === "/api/ps4/games" && new URL(req.url()).searchParams.get("refresh") === "1") refreshed = true;
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211");
+  await page.getByTestId("game-on-this-ps4").getByRole("button", { name: "Uninstall" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Uninstall Game One?" });
+  await expect(ask).toContainText("This removes the game, its update and add-ons from the PS4. Save data stays.");
+  expect(removed).toBeNull();
+  await ask.getByRole("button", { name: "Uninstall" }).click();
+  await expect.poll(() => refreshed).toBe(true);
+  expect(removed).toMatchObject({ addr: "192.0.2.10", title_id: "CUSA07211", what: "game" });
+  expect(errors).toEqual([]);
+});
+
+test("a copy goes to the trash after asking, and a damaged one says so", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let removed: Record<string, unknown> | null = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: INSTALLED };
+    if (path === "/api/collection/check")
+      return {
+        body: {
+          checks: [
+            { path: "/games/one.pkg", state: "problems", method: "package", problems: [{ kind: "truncated", error: "short" }], damage: { kind: "truncated", bytes_have: 50, bytes_need: 100 } },
+          ],
+        },
+      };
+    if (path === "/api/collection/copies/remove") {
+      removed = bodyOf(req);
+      return { body: { mode: "trash", removed: ["/games/one-u5.pkg"], failed: [], freed: 12 } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211");
+  await expect(page.getByTestId("copy-check")).toContainText("This file is cut short");
+  await page.getByRole("button", { name: "More for one-u5.pkg" }).click();
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+  const ask = page.getByTestId("confirm-dialog");
+  await expect(page.getByRole("alertdialog", { name: /one-u5\.pkg/ })).toBeVisible();
+  expect(removed).toBeNull();
+  await ask.getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByText("Moved 1 to the Trash")).toBeVisible();
+  expect(removed).toMatchObject({ paths: ["/games/one-u5.pkg"], for_good: false });
+  expect(errors).toEqual([]);
+});
+
+test("Something wrong? names the likely reason", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: INSTALLED };
+    if (path === "/api/ps4/games") return { body: { games: [{ title_id: "CUSA07211", name: "Game One", version: "01.03", kind: "game", size: 1 }] } };
+    if (path === "/api/ps4/health/scan")
+      return { body: { findings: [{ id: "broken_entry:CUSA07211", kind: "broken_entry", severity: "warn", title_id: "CUSA07211", message: "", fix: "uninstall" }] } };
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211");
+  await page.getByTestId("game-doctor-run").click();
+  await expect(page.getByTestId("doctor-files")).toHaveAttribute("data-status", "problem");
+  await expect(page.getByTestId("doctor-files")).toContainText("their files are gone");
   expect(errors).toEqual([]);
 });
 

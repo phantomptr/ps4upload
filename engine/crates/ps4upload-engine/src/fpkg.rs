@@ -755,8 +755,7 @@ pub struct BuildBody {
 
 /// `name`, else `name (2)`…: the first folder name that is free in `dir`.
 fn free_folder(dir: &Path, name: &str) -> String {
-    let taken =
-        |n: &str| dir.join(n).exists() || dir.join(format!("{n}.partial")).exists();
+    let taken = |n: &str| dir.join(n).exists() || dir.join(format!("{n}.partial")).exists();
     if !taken(name) {
         return name.to_string();
     }
@@ -1011,10 +1010,7 @@ fn inside(root: &Path, path: &str) -> Result<PathBuf, ps4upload_fpkg::Error> {
 }
 
 /// Writes the source's files out as a folder, then gives it its name.
-fn make_folder(
-    job: &Build,
-    mut tree: Box<dyn SourceTree>,
-) -> Result<Made, ps4upload_fpkg::Error> {
+fn make_folder(job: &Build, mut tree: Box<dyn SourceTree>) -> Result<Made, ps4upload_fpkg::Error> {
     use std::io::Write;
     const PIECE: u64 = 4 << 20;
     let files = tree.files().to_vec();
@@ -1128,7 +1124,11 @@ fn make(
         "{}: read back the same; licence {}, keystone {}",
         job.output.display(),
         if written.made_licence { "made" } else { "kept" },
-        if written.made_keystone { "made" } else { "kept" }
+        if written.made_keystone {
+            "made"
+        } else {
+            "kept"
+        }
     );
     Ok(Made {
         size: written.size,
@@ -1204,8 +1204,8 @@ pub struct FilesBody {
 pub async fn files(Json(b): Json<FilesBody>) -> Response {
     let read = tokio::task::spawn_blocking(move || {
         let source = local_source(b.source.as_deref(), "source")?;
-        let tree = ps4upload_fpkg::source::open(&source)
-            .map_err(|e| bad("unreadable", e.to_string()))?;
+        let tree =
+            ps4upload_fpkg::source::open(&source).map_err(|e| bad("unreadable", e.to_string()))?;
         let all = tree.files();
         let listed: Vec<_> = all
             .iter()
@@ -1244,8 +1244,8 @@ pub async fn file(axum::extract::Query(q): axum::extract::Query<FileQuery>) -> R
     let read = tokio::task::spawn_blocking(move || {
         let source = local_source(q.source.as_deref(), "source")?;
         let path = q.path.unwrap_or_default();
-        let mut tree = ps4upload_fpkg::source::open(&source)
-            .map_err(|e| bad("unreadable", e.to_string()))?;
+        let mut tree =
+            ps4upload_fpkg::source::open(&source).map_err(|e| bad("unreadable", e.to_string()))?;
         // Only a name the listing has: never a path of the caller's making.
         let Some(f) = tree.files().iter().find(|f| f.path == path).cloned() else {
             return Err((

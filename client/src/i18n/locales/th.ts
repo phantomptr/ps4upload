@@ -5134,6 +5134,8 @@ const th: Translations = {
   doctor_title: "มีอะไรผิดปกติไหม",
   doctor_run: "ตรวจสอบ",
   doctor_intro: "หากเกมนี้ไม่แสดงบนหน้าจอหลักของ PS4 หรือค้างอยู่ที่หน้าจอโหลด ให้ตรวจสอบสาเหตุที่พบบ่อยทีละข้อ ไม่มีอะไรบน PS4 ถูกเปลี่ยน",
+  "collection.filter.folder": "โฟลเดอร์",
+  "collection.filter.pkg": "แพ็กเกจ",
 };
 
 export default th;

@@ -14,8 +14,8 @@ export interface GridGame extends CollectionTitle {
   onlyOnPs4: boolean;
 }
 
-export type GamesFilter = "all" | "duplicates" | "cheats" | "game" | "update" | "addon";
-export const GAMES_FILTERS: readonly GamesFilter[] = ["all", "duplicates", "cheats", "game", "update", "addon"];
+export type GamesFilter = "all" | "duplicates" | "cheats" | "pkg" | "folder";
+export const GAMES_FILTERS: readonly GamesFilter[] = ["all", "duplicates", "cheats", "pkg", "folder"];
 
 /** Games, or the apps on the PS4. */
 export type GamesKind = "all" | "game" | "app";
@@ -142,7 +142,7 @@ export function addOnCount(t: CollectionTitle): number {
 /** The newer update here for an installed game: its version, or null. */
 export function updateFor(t: CollectionTitle): string | null {
   if (!t.installed) return null;
-  const c = t.copies.find((x) => x.kind === "update" && x.onPs4 === "newer" && !x.extra);
+  const c = t.copies.find((x) => x.kind === "update" && x.onPs4 === "newer" && !x.extra && !x.folder);
   return c ? c.version : null;
 }
 
@@ -181,7 +181,7 @@ export function matchesFilter(t: CollectionTitle, f: GamesFilter, ctx: Pick<Game
     case "cheats":
       return !!t.titleId && !!ctx.cheatIds?.has(t.titleId);
     default:
-      return t.copies.some((c) => c.kind === f);
+      return t.copies.some((c) => !!c.folder === (f === "folder"));
   }
 }
 

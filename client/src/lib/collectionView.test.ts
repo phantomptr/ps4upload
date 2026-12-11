@@ -86,9 +86,10 @@ describe("the grid", () => {
   it("filters by what it is", () => {
     expect(names({ filter: "duplicates" })).toEqual(["One"]);
     expect(names({ filter: "cheats" })).toEqual(["Three"]);
-    expect(names({ filter: "update" })).toEqual(["One"]);
+    expect(names({ filter: "pkg" })).toEqual(["One", "Two"]);
+    expect(names({ filter: "folder" })).toEqual([]);
     expect(names({ kind: "app" })).toEqual(["Player"]);
-    expect(filterCounts(all, ctx)).toMatchObject({ all: 4, duplicates: 1, cheats: 1, game: 2, update: 1, addon: 0 });
+    expect(filterCounts(all, ctx)).toMatchObject({ all: 4, duplicates: 1, cheats: 1, pkg: 2, folder: 0 });
     expect(consoleCounts(all, ctx)).toMatchObject({ any: 4, installed: 3, missing: 1, addons: 1, update: 1, dlc: 1 });
   });
   it("searches names, IDs and files", () => {

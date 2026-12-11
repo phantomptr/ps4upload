@@ -1,8 +1,8 @@
-// Games › On PS4 in a real browser, against the made-up engine (fixtures/engine.ts): the installed
-// games and apps, the search and filters, a game's details and Uninstall after asking, and the
-// tabs. No engine runs and no PS4 is contacted.
+// Games in a real browser, against the made-up engine (fixtures/engine.ts): one grid of what the
+// PS4 has and what is on this computer, its search, filters, table and selection, the folders, and
+// the old addresses. No engine runs and no PS4 is contacted.
 import { expect, test, type Page } from "@playwright/test";
-import { FAILED_500, INTERNAL, INTERNAL_TEXT, bodyOf, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { FAILED_500, INTERNAL, INTERNAL_TEXT, bodyOf, mockEngine, openScreen, seedConsole, watchErrors, type Answer } from "./fixtures/engine";
 
 const GAMES = {
   body: {
@@ -23,132 +23,271 @@ const GAMES = {
   },
 };
 
-const list = (page: Page) => page.getByRole("region", { name: "Installed" });
+const copy = (path: string, extra: Record<string, unknown> = {}) => ({
+  path,
+  file: path.split("/").pop(),
+  size: 100,
+  content_id: "UP0000-CUSA07211_00-GAMEONE000000000",
+  title_id: "CUSA07211",
+  title: "Game One",
+  kind: "game",
+  version: "01.00",
+  on_ps4: "installed",
+  origin: "folder",
+  place: path.slice(0, path.lastIndexOf("/")),
+  newest: true,
+  ...extra,
+});
 
-test("Games asks for a PS4 first", async ({ page }) => {
+/** On this computer: Game One with a newer update (and a copy twice), and one the PS4 lacks. */
+const LIBRARY = {
+  folders: ["/games"],
+  ps4: true,
+  missing_folders: ["/games/gone"],
+  titles: [
+    {
+      title_id: "CUSA07211",
+      name: "Game One",
+      kind: "game",
+      state: "update_available",
+      installed: { version: "01.03", location: "internal", size: 30e9, add_ons: 1 },
+      newest_version: "01.05",
+      copies: [copy("/games/one.pkg"), copy("/backup/one.pkg", { extra: "same", kept: "/games/one.pkg" }), copy("/games/one-u5.pkg", { kind: "update", version: "01.05", on_ps4: "newer" })],
+      size: 300,
+      reclaimable: 100,
+      install_next: ["/games/one-u5.pkg"],
+      install_next_size: 100,
+    },
+    {
+      title_id: "CUSA00009",
+      name: "Game Nine",
+      kind: "game",
+      state: "not_installed",
+      newest_version: "01.00",
+      copies: [copy("/games/nine.pkg", { title_id: "CUSA00009", title: "Game Nine", on_ps4: "not_installed" })],
+      size: 100,
+      install_next: ["/games/nine.pkg"],
+      install_next_size: 100,
+    },
+  ],
+  totals: {},
+};
+
+/** The PS4's games, and (with `here`) this computer's. */
+const answers = (here = false) => (path: string): Answer | undefined => {
+  if (path === "/api/ps4/games") return GAMES;
+  if (here && path === "/api/collection/settings") return { body: { folders: ["/games"], online_covers: false, trash: true } };
+  if (here && path === "/api/collection/library") return { body: LIBRARY };
+  return undefined;
+};
+
+const grid = (page: Page) => page.getByTestId("games-grid");
+const cards = (page: Page) => page.getByTestId("game-card");
+const card = (page: Page, name: string) => cards(page).filter({ has: page.getByRole("button", { name, exact: true }) });
+
+test("with no PS4 and no folder, Games asks for a folder and says a PS4 is missing", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await openScreen(page, "/games", "Games");
-  await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
+  await expect(page.getByText("Add a PS4 to see what it has of each game", { exact: false })).toBeVisible();
+  await expect(page.getByText("Add the folder that holds your games")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("the installed games and apps are listed and counted", async ({ page }) => {
+test("what the PS4 has is one grid: games and apps, counted", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  await mockEngine(page, (path) => (path === "/api/ps4/games" ? GAMES : undefined));
+  await mockEngine(page, answers());
   await openScreen(page, "/games", "Games");
-  await expect(page.getByRole("tab", { name: "On PS4" })).toHaveAttribute("aria-selected", "true");
-  await expect(list(page).getByRole("button", { name: /Game One/ })).toBeVisible();
-  await expect(list(page).getByRole("button", { name: /Media Player/ })).toBeVisible();
+  await expect(cards(page)).toHaveCount(3);
+  await expect(page.getByRole("tab")).toHaveCount(0);
   const stats = page.getByTestId("games-stats");
   await expect(stats).toContainText("Games2");
   await expect(stats).toContainText("Apps1");
-  await expect(page.getByText("3 of 3", { exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: "Apps" }).click();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(card(page, "Media Player")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("the search finds a game by title ID, and the Apps filter keeps the apps", async ({ page }) => {
+test("games here and on the PS4 are each there once, and the filters narrow them", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  await mockEngine(page, (path) => (path === "/api/ps4/games" ? GAMES : undefined));
+  await mockEngine(page, answers(true));
   await openScreen(page, "/games", "Games");
-  const search = page.getByPlaceholder("Search by name or title ID");
+  await expect(cards(page)).toHaveCount(4);
+  await expect(card(page, "Game One").getByText("Update 01.05")).toBeVisible();
+  await expect(card(page, "Game One").getByText("Duplicate")).toBeVisible();
+  await expect(card(page, "Game Two").getByText("On the PS4 only")).toBeVisible();
+  await expect(page.getByText("The last scan skipped what it could not find: /games/gone", { exact: false })).toBeVisible();
+
+  const onPs4 = page.getByRole("group", { name: "On this PS4" });
+  await onPs4.getByRole("button", { name: /^Not installed/ }).click();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(card(page, "Game Nine")).toBeVisible();
+  await onPs4.getByRole("button", { name: /^Updates/ }).click();
+  await expect(card(page, "Game One")).toBeVisible();
+  await expect(cards(page)).toHaveCount(1);
+  await onPs4.getByRole("button", { name: /^Everything/ }).click();
+
+  const search = page.getByRole("searchbox", { name: "Search the collection" });
   await search.fill("CUSA00002");
-  await expect(list(page).getByRole("button", { name: /Game Two/ })).toBeVisible();
-  await expect(list(page).getByRole("button", { name: /Game One/ })).toHaveCount(0);
-  await expect(page.getByText("1 of 3", { exact: true })).toBeVisible();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(card(page, "Game Two")).toBeVisible();
   await search.fill("no such game");
-  await expect(page.getByText("Nothing matches your search.")).toBeVisible();
-  await search.fill("");
-  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: /^Apps/ }).click();
-  await expect(list(page).getByRole("button", { name: /Media Player/ })).toBeVisible();
-  await expect(list(page).getByRole("button", { name: /Game One/ })).toHaveCount(0);
+  await expect(page.getByText("No games match")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search and filters" }).click();
+  await expect(cards(page)).toHaveCount(4);
   expect(errors).toEqual([]);
 });
 
-test("a game's details show its IDs, version, storage and add-ons", async ({ page }) => {
+test("Bring this PS4 up to date asks, then lists the update", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  await mockEngine(page, (path) => (path === "/api/ps4/games" ? GAMES : undefined));
-  await openScreen(page, "/games", "Games");
-  await list(page).getByRole("button", { name: /Game One/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Game One" });
-  await expect(dialog.getByText("CUSA07211", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("UP0000-CUSA07211_00-GAMEONE000000000")).toBeVisible();
-  await expect(dialog.getByText("01.03", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Internal storage")).toBeVisible();
-  await expect(dialog.getByText("Extra Pack")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test("Uninstall asks first, then asks the engine and reads the list again", async ({ page }) => {
-  const { errors } = watchErrors(page);
-  await seedConsole(page);
-  let removed: Record<string, unknown> | null = null;
-  let refreshed = false;
+  const listed: Record<string, unknown>[] = [];
   await mockEngine(page, (path, req) => {
-    if (path === "/api/ps4/uninstall") {
-      removed = bodyOf(req);
-      return { body: { ok: true } };
+    if (path === "/api/queue" && req.method() === "POST") {
+      listed.push(bodyOf(req));
+      return { body: { id: "q1", addr: "192.0.2.10", kind: "install", status: "queued", request: {} } };
     }
-    if (path === "/api/ps4/games") {
-      if (new URL(req.url()).searchParams.get("refresh") === "1") refreshed = true;
-      return GAMES;
-    }
-    return undefined;
+    return answers(true)(path);
   });
   await openScreen(page, "/games", "Games");
-  await list(page).getByRole("button", { name: /Game Two/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Game Two" });
-  await expect(dialog.getByText("Extended storage")).toBeVisible();
-  await dialog.getByRole("button", { name: "Uninstall" }).click();
-  await expect(dialog.getByText("Uninstall Game Two? This removes the game, its update and add-ons from the PS4. Save data stays.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Uninstall" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(removed).toMatchObject({ addr: "192.0.2.10", title_id: "CUSA00002", what: "game" });
-  await expect.poll(() => refreshed).toBe(true);
+  await page.getByRole("button", { name: "Bring this PS4 up to date" }).click();
+  const ask = page.getByTestId("confirm-dialog");
+  await expect(ask).toBeVisible();
+  expect(listed).toEqual([]);
+  await ask.getByRole("button", { name: "Queue them" }).click();
+  await expect.poll(() => JSON.stringify(listed)).toContain("/games/one-u5.pkg");
+  expect(listed).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
-test("no games on the PS4: the list says so", async ({ page }) => {
+test("several games are picked and sent to the PS4", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const listed: string[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/queue" && req.method() === "POST") {
+      listed.push(JSON.stringify(bodyOf(req)));
+      return { body: { id: "q1", addr: "192.0.2.10", kind: "install", status: "queued", request: {} } };
+    }
+    return answers(true)(path);
+  });
+  await openScreen(page, "/games", "Games");
+  await expect(cards(page)).toHaveCount(4);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const bar = page.getByTestId("games-selection");
+  await expect(bar).toContainText("0 selected");
+  await bar.getByRole("button", { name: "Select all 4" }).click();
+  await expect(bar).toContainText("4 selected");
+  await bar.getByRole("button", { name: "Send to PS4…" }).click();
+  // Only the two with packages here can be sent.
+  const dialog = page.getByRole("dialog", { name: "Send 2 games" });
+  await expect(dialog.getByRole("checkbox")).toBeChecked();
+  await dialog.getByRole("button", { name: /^Send to 1/ }).click();
+  await expect.poll(() => listed.length).toBe(2);
+  expect(listed.join()).toContain("/games/nine.pkg");
+  await expect(bar).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the copies are checked from a game's menu", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let asked: unknown = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/check" && req.method() === "POST") {
+      asked = bodyOf(req).paths;
+      return { body: { checks: [{ path: "/games/nine.pkg", state: "ok", method: "package" }] } };
+    }
+    return answers(true)(path);
+  });
+  await openScreen(page, "/games", "Games");
+  await page.getByRole("button", { name: "More actions: Game Nine" }).click();
+  await page.getByRole("menuitem", { name: "Check the copy" }).click();
+  await expect.poll(() => asked).toEqual(["/games/nine.pkg"]);
+  expect(errors).toEqual([]);
+});
+
+test("the Library's folders are watched too, and Folders removes one", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("ps4upload.library.folders")) localStorage.setItem("ps4upload.library.folders", '["/games","/old library"]');
+  });
+  let folders = ["/games"];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/settings") {
+      if (req.method() === "PUT") folders = bodyOf(req).folders as string[];
+      return { body: { folders, online_covers: false, trash: true } };
+    }
+    return answers()(path);
+  });
+  await openScreen(page, "/games", "Games");
+  await expect.poll(() => folders).toEqual(["/games", "/old library"]);
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Collection folders" });
+  await dialog.getByRole("button", { name: "Remove /games" }).click();
+  await expect.poll(() => folders).toEqual(["/old library"]);
+  await expect(dialog.getByText("/games", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("ps4upload.library.folders"))).toBe('["/old library"]');
+  expect(errors).toEqual([]);
+});
+
+test("no games on the PS4: the empty grid asks for a folder", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
   await openScreen(page, "/games", "Games");
-  await expect(page.getByText("No games or apps found on this PS4.")).toBeVisible();
+  await expect(page.getByText("Add the folder that holds your games")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("a list that could not be read is shown in plain words, and Refresh reads it again", async ({ page }) => {
+test("a list that could not be read is shown in plain words, and Retry reads it again", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   allow(FAILED_500);
   await seedConsole(page);
   let fail = true;
   await mockEngine(page, (path) => (path === "/api/ps4/games" ? (fail ? INTERNAL : GAMES) : undefined));
   await openScreen(page, "/games", "Games");
-  await expect(page.getByRole("alert").filter({ hasText: INTERNAL_TEXT })).toBeVisible();
+  const alert = page.getByRole("alert").filter({ hasText: INTERNAL_TEXT });
+  await expect(alert).toBeVisible();
   fail = false;
-  await list(page).getByRole("button", { name: "Refresh" }).click();
-  await expect(list(page).getByRole("button", { name: /Game One/ })).toBeVisible();
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(card(page, "Game One")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("the tabs keep their place in the address", async ({ page }) => {
+test("the old addresses and tabs open the grid", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  await mockEngine(page);
+  await mockEngine(page, answers(true));
+  for (const old of ["/collection", "/library", "/games?tab=collection", "/games?tab=library"]) {
+    await page.goto(`/#${old}`);
+    await expect(grid(page)).toBeVisible();
+    await expect(page).toHaveURL(/#\/games$/);
+    await expect(cards(page)).toHaveCount(4);
+  }
+  // What the PS4 has was a tab of its own: the same games, filtered.
+  await page.goto("/#/games?tab=ps4");
+  await expect(page).toHaveURL(/#\/games$/);
+  await expect(cards(page)).toHaveCount(3);
+  await expect(card(page, "Game Nine")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the grid can be a table, and the choice is kept", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, answers(true));
   await openScreen(page, "/games", "Games");
-  await page.getByRole("tab", { name: "Collection" }).click();
-  await expect(page).toHaveURL(/tab=collection/);
-  await page.getByRole("tab", { name: "Library" }).click();
-  await expect(page).toHaveURL(/tab=library/);
-  await page.getByRole("tab", { name: "On PS4" }).click();
-  await expect(page).not.toHaveURL(/tab=/);
-  // The old addresses open their tab.
-  await page.goto("/#/library");
-  await expect(page.getByRole("tab", { name: "Library" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("radio", { name: "Table" }).click();
+  const table = page.getByTestId("collection-table");
+  await expect(table.getByRole("cell", { name: "CUSA07211" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("collection-table")).toBeVisible();
+  await table.getByRole("button", { name: "Game One", exact: true }).click();
+  await expect(page).toHaveURL(/#\/games\/CUSA07211$/);
   expect(errors).toEqual([]);
 });

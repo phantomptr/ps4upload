@@ -5134,6 +5134,8 @@ const pl: Translations = {
   doctor_title: "Coś nie działa?",
   doctor_run: "Sprawdź",
   doctor_intro: "Jeśli tej gry nie widać na ekranie głównym PS4 albo zatrzymuje się na ekranie ładowania, sprawdź po kolei typowe przyczyny. Na PS4 nic się nie zmienia.",
+  "collection.filter.folder": "Foldery",
+  "collection.filter.pkg": "Pakiety",
 };
 
 export default pl;

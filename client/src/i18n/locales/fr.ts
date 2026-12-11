@@ -5134,6 +5134,8 @@ const fr: Translations = {
   doctor_title: "Un problème ?",
   doctor_run: "Vérifier",
   doctor_intro: "Si ce jeu n'apparaît pas sur l'écran d'accueil de la PS4 ou reste sur son écran de chargement, vérifiez les raisons habituelles une par une. Rien ne change sur la PS4.",
+  "collection.filter.folder": "Dossiers",
+  "collection.filter.pkg": "Paquets",
 };
 
 export default fr;

@@ -5134,6 +5134,8 @@ const hi: Translations = {
   doctor_title: "कुछ गड़बड़ है?",
   doctor_run: "जाँचें",
   doctor_intro: "अगर यह गेम PS4 की होम स्क्रीन पर नहीं दिखता, या लोडिंग स्क्रीन पर अटका रहता है, तो आम कारण एक-एक करके जाँचें। PS4 पर कुछ नहीं बदलता।",
+  "collection.filter.folder": "फ़ोल्डर",
+  "collection.filter.pkg": "पैकेज",
 };
 
 export default hi;

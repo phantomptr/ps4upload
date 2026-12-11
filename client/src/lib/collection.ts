@@ -1,50 +1,9 @@
 /**
- * The Collection screen's pure parts: filters, sorting, each game's status in words, the copies
- * picked by default for removal, and the folders it starts from.
+ * A game of the Collection, the pure parts: its status in words, the copies picked by default for
+ * removal, and what to install next.
  */
 import type { CollectionCopy, CollectionTitle, ExtraSet, TitleState } from "../api/collection";
 import type { BadgeTone } from "./library";
-
-export type CollectionFilter = "all" | "on_ps4" | "update_available" | "not_installed" | "extras";
-export type CollectionSort = "name" | "size";
-
-/** The game fits the filter. */
-export function matchesCollectionFilter(t: CollectionTitle, filter: CollectionFilter): boolean {
-  switch (filter) {
-    case "on_ps4":
-      return !!t.installed;
-    case "update_available":
-      return t.state === "update_available" || t.missingAddOns > 0;
-    case "not_installed":
-      return t.state === "not_installed";
-    case "extras":
-      return t.copies.some((c) => !!c.extra);
-    default:
-      return true;
-  }
-}
-
-/** The games that match every search word (name, title ID, a copy's file name or content ID)
- *  and the filter, sorted. */
-export function filterTitles(
-  titles: CollectionTitle[],
-  query: string,
-  filter: CollectionFilter,
-  sort: CollectionSort = "name",
-  locale?: string,
-): CollectionTitle[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const out = titles.filter((t) => {
-    if (!matchesCollectionFilter(t, filter)) return false;
-    if (!words.length) return true;
-    const hay = `${t.name} ${t.titleId} ${t.copies.map((c) => `${c.file} ${c.contentId}`).join(" ")}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
-  });
-  const byName = (a: CollectionTitle, b: CollectionTitle) =>
-    a.name.localeCompare(b.name, locale, { sensitivity: "base", numeric: true }) || a.titleId.localeCompare(b.titleId);
-  out.sort(sort === "size" ? (a, b) => b.size - a.size || byName(a, b) : byName);
-  return out;
-}
 
 export interface StateBadge {
   key: string;
@@ -91,20 +50,13 @@ export function pickedBytes(sets: ExtraSet[], picked: Set<string>): number {
   return n;
 }
 
-/** The folders to give the Collection the first time it opens: the Library's, when the
- *  Collection has none yet and was never set up. Null: leave them as they are. */
-export function seedFolders(collection: string[], library: string[], seededBefore: boolean): string[] | null {
-  if (seededBefore || collection.length > 0 || library.length === 0) return null;
-  return library;
-}
-
-/** What "Install what's missing" would add, without the ones already on the install list. */
 /** Cmd+R (Mac) or Ctrl+R: the Collection scans its folders again. Not with Alt or Shift (those
  *  stay the system's). */
 export function isScanAgainKey(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">): boolean {
   return (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "r";
 }
 
+/** What "Install what's missing" would add, without the ones already on the install list. */
 export function nextToInstall(t: CollectionTitle, active: Set<string>): { paths: string[]; size: number } {
   const paths = t.installNext.filter((p) => !active.has(p));
   const size = t.copies.filter((c) => paths.includes(c.path)).reduce((n, c) => n + c.size, 0);

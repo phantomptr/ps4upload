@@ -5134,6 +5134,8 @@ const bn: Translations = {
   doctor_title: "কোনো সমস্যা হচ্ছে?",
   doctor_run: "পরীক্ষা করুন",
   doctor_intro: "এই গেমটি PS4-এর হোম স্ক্রিনে না দেখা গেলে, বা লোডিং স্ক্রিনে আটকে থাকলে, সাধারণ কারণগুলো একে একে পরীক্ষা করুন। PS4-এ কিছুই বদলায় না।",
+  "collection.filter.folder": "ফোল্ডার",
+  "collection.filter.pkg": "প্যাকেজ",
 };
 
 export default bn;

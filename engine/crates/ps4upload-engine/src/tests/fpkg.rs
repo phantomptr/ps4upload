@@ -191,8 +191,7 @@ async fn a_game_and_its_update_become_one_package() {
     assert_eq!((code, v["reason"].as_str()), (404, Some("not_found")));
 
     // The package as a game folder again: its files, and no second one over it.
-    let as_folder =
-        json!({ "source": src(&output), "output_dir": src(&out), "make": "folder" });
+    let as_folder = json!({ "source": src(&output), "output_dir": src(&out), "make": "folder" });
     let (code, v) = req(a, "POST", "/api/fpkg/build", &body(as_folder.clone())).await;
     assert_eq!(code, 202, "{v}");
     assert_eq!(v["make"], "folder");

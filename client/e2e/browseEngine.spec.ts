@@ -26,9 +26,10 @@ for (const viewport of [
       }
       return undefined;
     });
-    await openScreen(page, "/games?tab=collection", "Games");
+    await openScreen(page, "/games", "Games");
+    await page.getByRole("button", { name: "Add a folder" }).first().click();
     await page.getByTestId("browse-engine").click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("dialog").last();
     // Only folders are offered for a folder.
     await expect(dialog.getByText("note.txt")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Games" }).click();

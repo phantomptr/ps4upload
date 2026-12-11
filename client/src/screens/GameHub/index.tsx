@@ -344,7 +344,7 @@ function Hub({
     const listed = new Set(
       items.filter((i) => i.source === "computer" && (i.state === "waiting" || isBusy(i))).map((i) => i.path),
     );
-    const all = t.copies.map((c) => c.path);
+    const all = t.copies.filter((c) => !c.folder).map((c) => c.path);
     const paths = all.filter((p) => !listed.has(p));
     setRenaming({ paths, held: all.length - paths.length });
   };
@@ -468,7 +468,7 @@ function Hub({
                 {t.copies.length > 0 && (
                   <span className="flex flex-wrap items-center gap-2">
                     {t.copies.length > 1 && (
-                      <Button size="sm" leftIcon={<ShieldCheck size={13} aria-hidden />} onClick={() => void startCopyChecks(t.copies.map((c) => c.path))} title={tr("collection.check_hint")}>
+                      <Button size="sm" leftIcon={<ShieldCheck size={13} aria-hidden />} onClick={() => void startCopyChecks(t.copies.filter((c) => !c.folder).map((c) => c.path))} title={tr("collection.check_hint")}>
                         {tr("copycheck.all")}
                       </Button>
                     )}

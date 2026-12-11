@@ -5134,6 +5134,8 @@ const de: Translations = {
   doctor_title: "Stimmt etwas nicht?",
   doctor_run: "Prüfen",
   doctor_intro: "Wenn dieses Spiel nicht auf dem Startbildschirm der PS4 erscheint oder beim Laden hängen bleibt, prüfe die üblichen Gründe nacheinander. Auf der PS4 wird nichts geändert.",
+  "collection.filter.folder": "Ordner",
+  "collection.filter.pkg": "Pakete",
 };
 
 export default de;

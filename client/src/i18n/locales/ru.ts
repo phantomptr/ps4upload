@@ -5134,6 +5134,8 @@ const ru: Translations = {
   doctor_title: "Что-то не так?",
   doctor_run: "Проверить",
   doctor_intro: "Если эта игра не видна на главном экране PS4 или зависает на экране загрузки, проверьте обычные причины по очереди. На PS4 ничего не меняется.",
+  "collection.filter.folder": "Папки",
+  "collection.filter.pkg": "Пакеты",
 };
 
 export default ru;

@@ -5134,6 +5134,8 @@ const vi: Translations = {
   doctor_title: "Có gì không ổn?",
   doctor_run: "Kiểm tra",
   doctor_intro: "Nếu trò chơi này không hiện trên màn hình chính của PS4, hoặc kẹt ở màn hình tải, hãy kiểm tra lần lượt các nguyên nhân thường gặp. Không có gì trên PS4 bị thay đổi.",
+  "collection.filter.folder": "Thư mục",
+  "collection.filter.pkg": "Gói",
 };
 
 export default vi;

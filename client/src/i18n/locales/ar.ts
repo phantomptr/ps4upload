@@ -5024,7 +5024,7 @@ const ar: Translations = {
   "collection.update_all_body": "ستدخل {n} حزم من المجموعة قائمة انتظار التثبيت: كل تحديث أحدث وكل DLC ناقص للألعاب الموجودة على جهاز PS4 هذا. تُبث من هذا الحاسوب الذي يبقى مستيقظًا حتى الانتهاء.",
   "collection.update_all_go": "إضافتها إلى قائمة الانتظار",
   "collection.update_all_title": "تحديث جهاز PS4 هذا بالكامل؟",
-  "collection.uptodate_banner_v2": "ألعاب لها تحديث يمكن لهذا الجهاز تلقّيه من مجموعتك: {u}. ألعاب لها محتوى إضافي (DLC) يمكن إضافته: {d}.",
+  "collection.uptodate_banner_v2": "ألعاب لها تحديث يمكن لهذا الـ PS4 تلقّيه من مجموعتك: {u}. ألعاب لها محتوى إضافي (DLC) يمكن إضافته: {d}.",
   "collection.view": "العرض",
   "collection.view_grid": "شبكة",
   "collection.view_table": "جدول",
@@ -5134,6 +5134,8 @@ const ar: Translations = {
   doctor_title: "هل هناك مشكلة؟",
   doctor_run: "فحص",
   doctor_intro: "إذا لم تظهر هذه اللعبة على الشاشة الرئيسية للـ PS4، أو بقيت على شاشة التحميل، فافحص الأسباب المعتادة واحدًا تلو الآخر. لا يتغير شيء على الـ PS4.",
+  "collection.filter.folder": "المجلدات",
+  "collection.filter.pkg": "الحزم",
 };
 
 export default ar;

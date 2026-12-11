@@ -5141,6 +5141,8 @@ const en: Translations = {
   game_files_hint: "The package files this PS4 keeps of the game, its update and its add-ons, saved on this computer. A package from the store works only on the PS4 that downloaded it. Not tested on a PS4 yet.",
   games_ps4_packages_line: "Package files on the PS4's drives: {n}",
   games_send_many_body: "Each PS4 gets what it lacks: the game's package, plus newer updates and add-ons for the games it has. They install one after another.",
+  "collection.filter.folder": "Folders",
+  "collection.filter.pkg": "Packages",
 };
 
 export default en;

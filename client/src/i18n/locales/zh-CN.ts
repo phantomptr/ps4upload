@@ -5134,6 +5134,8 @@ const zhCN: Translations = {
   doctor_title: "有问题吗？",
   doctor_run: "检查",
   doctor_intro: "如果这个游戏没有出现在 PS4 的主屏幕上，或一直停在加载画面，请逐一检查常见原因。PS4 上不会有任何改动。",
+  "collection.filter.folder": "文件夹",
+  "collection.filter.pkg": "软件包",
 };
 
 export default zhCN;

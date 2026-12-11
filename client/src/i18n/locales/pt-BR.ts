@@ -5134,6 +5134,8 @@ const ptBR: Translations = {
   doctor_title: "Algo errado?",
   doctor_run: "Verificar",
   doctor_intro: "Se este jogo não aparece na tela inicial do PS4 ou fica na tela de carregamento, verifique as causas mais comuns uma a uma. Nada é alterado no PS4.",
+  "collection.filter.folder": "Pastas",
+  "collection.filter.pkg": "Pacotes",
 };
 
 export default ptBR;

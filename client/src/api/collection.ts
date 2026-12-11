@@ -41,6 +41,8 @@ export interface CollectionCopy extends LibraryPackage {
   extra?: ExtraReason;
   /** The copy kept in its place. */
   kept?: string;
+  /** A game folder, not a package: the Workshop makes a package of it. */
+  folder?: boolean;
   /** When the file last changed (Unix seconds; 0 when not known). */
   modified?: number;
 }
@@ -168,6 +170,7 @@ function parseCopy(v: unknown): CollectionCopy | null {
     place: s(o.place),
     newest: o.newest === true,
     modified: n(o.modified),
+    ...(o.folder === true ? { folder: true } : {}),
     ...(extra ? { extra } : {}),
     ...(typeof o.kept === "string" ? { kept: o.kept } : {}),
   };

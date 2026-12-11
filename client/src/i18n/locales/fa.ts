@@ -5134,6 +5134,8 @@ const fa: Translations = {
   doctor_title: "مشکلی هست؟",
   doctor_run: "بررسی",
   doctor_intro: "اگر این بازی در صفحهٔ اصلی PS4 دیده نمی‌شود یا روی صفحهٔ بارگذاری می‌ماند، دلایل رایج را یکی‌یکی بررسی کنید. چیزی روی PS4 تغییر نمی‌کند.",
+  "collection.filter.folder": "پوشه‌ها",
+  "collection.filter.pkg": "بسته‌ها",
 };
 
 export default fa;

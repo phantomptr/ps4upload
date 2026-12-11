@@ -60,6 +60,7 @@ export function CopyRow({
   // The PS4 has this very package: installing it again is a menu item.
   const again = c.onPs4 === "installed" || c.onPs4 === "older_or_same";
   const facts = [
+    c.folder ? tr("fpkg.make.folder_title") : "",
     tr(kindKey(c.kind)),
     c.version ? tr("library_version", { version: c.version }) : "",
     c.size > 0 ? formatBytes(c.size) : "",
@@ -76,8 +77,8 @@ export function CopyRow({
     }
   };
   const menu: OverflowMenuItem[] = [
-    { icon: <Info size={12} aria-hidden />, label: tr("pkg_details"), onSelect: onDetails },
-    ...(canInstall && again && offer !== "needs_game" && !phase
+    ...(c.folder ? [] : [{ icon: <Info size={12} aria-hidden />, label: tr("pkg_details"), onSelect: onDetails }]),
+    ...(canInstall && !c.folder && again && offer !== "needs_game" && !phase
       ? [{ icon: <PackagePlus size={12} aria-hidden />, label: tr("pkglib.reinstall"), onSelect: onInstall }]
       : []),
     ...(makeLink ? [{ icon: <PackageCheck size={12} aria-hidden />, label: tr("nav_make_package"), onSelect: () => void navigate(makeLink) }] : []),
@@ -90,18 +91,22 @@ export function CopyRow({
           },
         ]
       : []),
-    {
-      icon: <ShieldCheck size={12} aria-hidden />,
-      label: tr(check ? "copycheck.again" : "copycheck.go"),
-      title: tr("collection.check_hint"),
-      disabled: checking,
-      onSelect: () => void startCopyChecks([c.path]),
-    },
+    ...(c.folder
+      ? []
+      : [
+          {
+            icon: <ShieldCheck size={12} aria-hidden />,
+            label: tr(check ? "copycheck.again" : "copycheck.go"),
+            title: tr("collection.check_hint"),
+            disabled: checking,
+            onSelect: () => void startCopyChecks([c.path]),
+          },
+        ]),
     { icon: <Copy size={12} aria-hidden />, label: tr("collection.copy_path"), onSelect: () => void copyPath() },
     ...(here && canShowInFolder()
       ? [{ icon: <FolderOpen size={12} aria-hidden />, label: tr("show_in_folder"), onSelect: () => void showInFolder(c.path).catch(() => undefined) }]
       : []),
-    ...(here
+    ...(here && !c.folder
       ? [
           {
             icon: <Trash2 size={12} aria-hidden />,
@@ -132,6 +137,7 @@ export function CopyRow({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {canInstall &&
+          !c.folder &&
           (phase ? (
             <PhaseLabel phase={phase} />
           ) : (
@@ -143,6 +149,11 @@ export function CopyRow({
               </Button>
             )
           ))}
+        {c.folder && makeLink && (
+          <Button size="sm" leftIcon={<PackageCheck size={13} aria-hidden />} onClick={() => void navigate(makeLink)}>
+            {tr("nav_make_package")}
+          </Button>
+        )}
         <OverflowMenu items={menu} ariaLabel={tr("fileops_more_name", { name: c.file })} buttonTitle={tr("collection.more_actions")} />
       </div>
     </li>

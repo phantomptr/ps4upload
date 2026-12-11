@@ -2,12 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseExtras, parseLibrary, parseTitle, type CollectionTitle } from "../api/collection";
 import {
   defaultPicks,
-  filterTitles,
   isScanAgainKey,
-  matchesCollectionFilter,
   nextToInstall,
   pickedBytes,
-  seedFolders,
   stateBadge,
 } from "./collection";
 
@@ -97,7 +94,7 @@ describe("the engine's collection", () => {
     const t = parseTitle(RAW)!;
     expect(t.titleId).toBe("CUSA33878");
     expect(t.state).toBe("update_available");
-    expect(t.installed).toEqual({ version: "01.04", location: "internal", size: 30, addOns: 0 });
+    expect(t.installed).toMatchObject({ version: "01.04", location: "internal", size: 30, addOns: 0 });
     expect(t.copies).toHaveLength(3);
     expect(t.copies[1].extra).toBe("same");
     expect(t.copies[1].kept).toBe("/a/re2.pkg");
@@ -135,22 +132,6 @@ describe("the engine's collection", () => {
 });
 
 describe("the Collection screen", () => {
-  it("filters, searches and sorts", () => {
-    const a = title();
-    const b = title({ titleId: "CUSA00001", name: "Alpha", state: "not_installed", installed: undefined, copies: [], size: 999, missingAddOns: 0 });
-    const c = title({ titleId: "CUSA00002", name: "beta", state: "up_to_date", copies: [], size: 1, missingAddOns: 0 });
-    expect(filterTitles([a, b, c], "", "all").map((t) => t.name)).toEqual(["Alpha", "beta", "Resident Evil 2"]);
-    expect(filterTitles([a, b, c], "", "all", "size").map((t) => t.name)).toEqual(["Alpha", "Resident Evil 2", "beta"]);
-    expect(filterTitles([a, b, c], "re2.pkg", "all")).toEqual([a]);
-    expect(filterTitles([a, b, c], "cusa00001", "all")).toEqual([b]);
-    expect(filterTitles([a, b, c], "", "not_installed")).toEqual([b]);
-    expect(matchesCollectionFilter(a, "on_ps4")).toBe(true);
-    expect(matchesCollectionFilter(b, "on_ps4")).toBe(false);
-    expect(matchesCollectionFilter(a, "extras")).toBe(true);
-    expect(matchesCollectionFilter(c, "extras")).toBe(false);
-    // Up to date but an add-on to install counts as something to install.
-    expect(matchesCollectionFilter(title({ state: "up_to_date", missingAddOns: 1 }), "update_available")).toBe(true);
-  });
 
   it("says each game's status", () => {
     expect(stateBadge(title())).toEqual({ key: "collection_state_update_to", tone: "good", params: { version: "01.09" } });
@@ -163,10 +144,4 @@ describe("the Collection screen", () => {
     expect(nextToInstall(title(), new Set(["/b/u9.pkg"]))).toEqual({ paths: [], size: 0 });
   });
 
-  it("starts from the Library's folders once", () => {
-    expect(seedFolders([], ["/a"], false)).toEqual(["/a"]);
-    expect(seedFolders([], ["/a"], true)).toBeNull();
-    expect(seedFolders(["/x"], ["/a"], false)).toBeNull();
-    expect(seedFolders([], [], false)).toBeNull();
-  });
 });

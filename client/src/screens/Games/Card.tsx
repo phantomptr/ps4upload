@@ -61,7 +61,7 @@ export function GameQuickActions({
   }
   if (addr && game.installed) {
     const update = updateFor(game);
-    const newer = game.copies.find((c) => c.kind === "update" && c.onPs4 === "newer" && !c.extra);
+    const newer = game.copies.find((c) => c.kind === "update" && c.onPs4 === "newer" && !c.extra && !c.folder);
     if (update !== null && newer)
       items.push({
         icon: <Download size={12} aria-hidden />,
@@ -88,10 +88,11 @@ export function GameQuickActions({
     items.push({ icon: <Shield size={12} aria-hidden />, label: tr("collection.cheats"), onSelect: () => void navigate(`${gamePageLink(game.titleId)}?tab=cheats`) });
   if (game.titleId && addr)
     items.push({ icon: <Share2 size={12} aria-hidden />, label: tr("share_menu"), onSelect: () => void navigate(gamePageLink(game.titleId), { state: { share: true } }) });
-  if (game.copies.length > 0)
+  const packages = game.copies.filter((c) => !c.folder).length;
+  if (packages > 0)
     items.push({
       icon: <ShieldCheck size={12} aria-hidden />,
-      label: game.copies.length === 1 ? tr("collection.check_copy") : tr("collection.check_copies", { n: game.copies.length }),
+      label: packages === 1 ? tr("collection.check_copy") : tr("collection.check_copies", { n: packages }),
       title: tr("collection.check_hint"),
       onSelect: () => actions.check([game]),
     });

@@ -61,6 +61,9 @@ pub struct Package {
     pub content_type: String,
     /// It carries an icon (icon0.png) that can be read.
     pub has_icon: bool,
+    /// A game folder (`sce_sys/param.sfo` in it) rather than a package: what the Workshop makes a
+    /// package of; it is not installed as it is.
+    pub folder: bool,
     /// When the file last changed (Unix seconds; 0 when it is not known).
     pub modified: u64,
     /// Where the icon is in the file: (offset, size).
@@ -227,6 +230,7 @@ pub fn package_from(
         system_ver,
         content_type: info.bgft_type.unwrap_or_default().to_string(),
         has_icon: icon.is_some(),
+        folder: false,
         modified: 0,
         icon,
     })

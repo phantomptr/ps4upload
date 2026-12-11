@@ -5134,6 +5134,8 @@ const es: Translations = {
   doctor_title: "¿Algo va mal?",
   doctor_run: "Comprobar",
   doctor_intro: "Si este juego no aparece en la pantalla de inicio de la PS4 o se queda en la pantalla de carga, comprueba las causas habituales una a una. No se cambia nada en la PS4.",
+  "collection.filter.folder": "Carpetas",
+  "collection.filter.pkg": "Paquetes",
 };
 
 export default es;

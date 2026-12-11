@@ -170,6 +170,9 @@ fn line_key(p: &Package) -> Option<String> {
 fn mark_extras(copies: &mut [PkgCopy]) {
     let mut first_same: HashMap<(String, String, String, u64), String> = HashMap::new();
     for c in copies.iter_mut() {
+        if c.pkg.folder {
+            continue;
+        }
         if let Some(k) = same_key(&c.pkg) {
             match first_same.get(&k) {
                 Some(keep) => {
@@ -184,7 +187,7 @@ fn mark_extras(copies: &mut [PkgCopy]) {
     }
     let mut newest: HashMap<String, (String, String)> = HashMap::new();
     for c in copies.iter_mut() {
-        if c.extra.is_some() {
+        if c.extra.is_some() || c.pkg.folder {
             continue;
         }
         let Some(line) = line_key(&c.pkg) else {
@@ -207,7 +210,8 @@ fn mark_extras(copies: &mut [PkgCopy]) {
 
 /// What to install so the PS4 has the newest of everything here.
 fn install_next(copies: &[PkgCopy], installed: bool) -> Vec<String> {
-    let usable = |c: &&PkgCopy| c.extra.is_none() && c.newest;
+    // A game folder is not installed as it is.
+    let usable = |c: &&PkgCopy| c.extra.is_none() && c.newest && !c.pkg.folder;
     let mut out = Vec::new();
     let game = copies.iter().filter(usable).find(|c| c.pkg.kind == "game");
     let update = copies
@@ -386,7 +390,7 @@ fn make_title(
     } else {
         0
     };
-    let has_game_copy = copies.iter().any(|c| c.pkg.kind == "game");
+    let has_game_copy = copies.iter().any(|c| c.pkg.kind == "game" && !c.pkg.folder);
     let update_newer = copies
         .iter()
         .any(|c| c.extra.is_none() && c.on_ps4 == Some("newer"));
@@ -395,7 +399,7 @@ fn make_title(
         (true, Some(_)) if copies.is_empty() => "on_ps4_only",
         (true, Some(_)) if update_newer => "update_available",
         (true, Some(_)) => "up_to_date",
-        (true, None) if has_game_copy => "not_installed",
+        (true, None) if has_game_copy || copies.iter().any(|c| c.pkg.folder) => "not_installed",
         (true, None) => "needs_game",
     };
     let install_next = if with_ps4 {
@@ -464,6 +468,7 @@ fn make_title(
 /// An extra copy that may be removed: it is on this computer, and so is the copy kept.
 fn removable(c: &PkgCopy, copies: &[PkgCopy]) -> bool {
     c.origin == Origin::Folder
+        && !c.pkg.folder
         && c.kept.as_ref().is_some_and(|keep| {
             copies
                 .iter()
@@ -794,6 +799,22 @@ mod tests {
         assert_eq!(t[0].copies[1].origin, Origin::Source);
         assert_eq!(t[0].copies[1].extra, Some(Extra::Same));
         assert_eq!(t[0].reclaimable, 0);
+        assert!(extra_sets(&t).is_empty());
+    }
+
+    #[test]
+    fn a_game_folder_is_a_copy_that_is_neither_installed_nor_extra() {
+        let mut p = pkg("/f0/CUSA33878-app", "game", "CUSA33878", "01.09", GAME, 500);
+        p.folder = true;
+        let g = pkg("/f1/re2.pkg", "game", "CUSA33878", "01.00", GAME, 100);
+        // Alone: not on the PS4, and nothing to install until a package is made of it.
+        let t = titles(vec![found(p.clone(), 0)], Some(&[]));
+        assert_eq!(t[0].state, "not_installed");
+        assert!(t[0].install_next.is_empty());
+        // Beside the package: that one is installed, and is not "older" than the folder.
+        let t = titles(vec![found(p, 0), found(g, 1)], Some(&[]));
+        assert_eq!(t[0].install_next, ["/f1/re2.pkg"]);
+        assert!(t[0].copies.iter().all(|c| c.extra.is_none()));
         assert!(extra_sets(&t).is_empty());
     }
 

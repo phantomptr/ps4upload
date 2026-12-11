@@ -5134,6 +5134,8 @@ const id: Translations = {
   doctor_title: "Ada masalah?",
   doctor_run: "Periksa",
   doctor_intro: "Jika game ini tidak muncul di layar utama PS4, atau tertahan di layar pemuatan, periksa penyebab umumnya satu per satu. Tidak ada yang diubah di PS4.",
+  "collection.filter.folder": "Folder",
+  "collection.filter.pkg": "Paket",
 };
 
 export default id;

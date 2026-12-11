@@ -758,20 +758,26 @@ already there is never replaced (`exists`).
 | `GET /api/collection/games/{id}/cover[?addr=<PS4>]` | The game's picture (PNG or JPEG); none: 404 `not_found` |
 | `GET /api/collection/extras` | `{"sets":[{"title_id","name","kind","reason":"same"\|"older","keep","keep_version","extra":[{"path","version","size"}],"bytes"}],"same_bytes","older_bytes","trash"}` |
 | `POST /api/collection/extras/remove` `{"paths":[…],"for_good"?}` | `{"mode":"trash"\|"delete","removed":[path],"failed":[{"path","why"}],"freed"}`; no trash here and not `for_good`: 409 `no_trash` |
-| `GET /api/collection/export?format=csv\|json[&addr=<PS4>]` | The list as a file to save (`ps4-games.csv`, `ps4-games.json`); another format: 400 `bad_request` |
+| `POST /api/collection/copies/remove` `{"paths":[…],"for_good"?}` | As `extras/remove`, for any package in the watched folders on this computer (the last copy of a game too); a path the last scan did not find there: in `failed` |
+| `GET /api/collection/check` | `{"checks":[{"path","state":"queued"\|"running"\|"ok"\|"problems"\|"failed"\|"cancelled","method":"package"\|"bytes","bytes_done","bytes_total","problems":[{"kind","error"}],"damage"?:{"kind":"data"\|"truncated"\|"structure"\|"metadata","blocks_bad","blocks_total","bytes_have","bytes_need"},"error"?,"started_ms","finished_ms"}]}`: the checks this engine ran or runs |
+| `POST /api/collection/check` `{"paths":[…]}` | Checks these packages one after another, in the background; answers as `GET`. A path that is no package in the collection: 404 `not_found` |
+| `POST /api/collection/check/cancel` `{"path"?}` | Stops one check, or all; answers as `GET` |
+| `GET /api/collection/export?format=csv\|md\|json[&addr=<PS4>]` | The list as a file to save (`ps4-games.csv`, `.md`, `.json`); another format: 400 `bad_request` |
 
 The collection is the packages in the folders it watches (and their subfolders, read as
 `library/scan` reads them; a file under two watched folders counts once), on this computer or on
 a saved network source (`remote://<id>/<path>`; one that does not answer is in `source_errors`,
-the rest still counts), and, with a PS4, the
-games installed there, grouped by title ID: the game, its updates and add-ons. A `<title>` is
-`{"title_id","name","state","installed"?:{"version","location","size","add_ons"},"newest_version",
+the rest still counts), the game and update folders (an `sce_sys/param.sfo` in it) in the
+watched folders on this computer, and, with a PS4, the games and apps installed there, grouped
+by title ID: the game, its updates and add-ons. A `<title>` is
+`{"title_id","name","kind":"game"|"app","state","installed"?:{"version","location","size","add_ons","content_id","installed_at"},"newest_version",
 "has_package_icon","copies":[…],"add_ons":[{"content_id","title","owned","installed"?}],
 "missing_add_ons","size","reclaimable","install_next":[path],"install_next_size","merge"?:{"game",
 "update","version"}}`. `state`: `up_to_date`, `update_available` (an update here is newer than the
 PS4's version), `not_installed`, `needs_game` (only updates or add-ons here, the game not on the
 PS4), `on_ps4_only` (installed, no package here), `unknown` (no PS4 named or it did not answer:
-`ps4_error` says why). A copy is a package as `library/scan` gives it plus `"origin":"folder"|"source"`,
+`ps4_error` says why). A copy is a package as `library/scan` gives it (with `"modified"`, Unix seconds, and `"folder":true`
+for a game folder, which is never installed, extra or removed from here) plus `"origin":"folder"|"source"`,
 `"place"` (the watched folder), `"on_ps4"`, `"newest"` (the newest of its kind, or of its add-on),
 and, for an extra copy, `"extra":"same"|"older"` and `"kept"` (the copy kept). `install_next` is
 what to install, in order, so the PS4 has the newest of everything here: the game first when it
@@ -786,6 +792,14 @@ is on this computer too: a network source is never written to); the copy kept mu
 `same` copy must still be the same file (its size and header). Removed copies go to this
 computer's trash unless `for_good`.
 
+Checking a copy reads the whole package once and compares it with the SHA-256 digests in its
+header: of the header, of its tables and of the game's data, and, block by block, with the
+package's table of 64 KiB block digests to say how much is bad. `damage.kind`: `data` (the game's
+data is not what the package says), `truncated` (the file is shorter than its header says),
+`structure` (its tables), `metadata` (only the header's word; the data is right). A package whose
+data digest is blank is only read from start to end (`method` `bytes`). One check reads at a time;
+finished ones are kept for the app until the engine restarts.
+
 Covers: a package's icon (a game's first), else the PS4's icon for the title (with `addr`), else,
 with `online_covers` on, one looked up once on a public PS4 title site (no account) and kept in
 the engine's data folder; a title the site does not know is not asked about again for a day.
@@ -794,10 +808,12 @@ the engine's data folder; a title the site does not know is not asked about agai
 
 | Route | Answer |
 |---|---|
-| `POST /api/fpkg/inspect` `{"source","update"?,"whole_game"?,"output_dir"?,"name"?}` | `{"source","update","whole_game","kind":"game"\|"patch"\|"addon"\|"other","title","title_id","content_id","version","category","package","delta","addon_data","update_facts","merge":{"title_id","title","game_version","update_version","replaced","added"}?,"files","bytes","estimate","can_build","why"?,"why_code"?,"output_dir","name","output","output_exists","free","needed","room"}`: nothing is written |
-| `POST /api/fpkg/build` `{…as inspect,"keep_both"?,"gentle"?}` | 202 and the build's status (below), with its `id` |
+| `POST /api/fpkg/inspect` `{"source","update"?,"whole_game"?,"output_dir"?,"name"?}` | `{"source","update","whole_game","kind":"game"\|"patch"\|"addon"\|"other","title","title_id","content_id","version","category","package","delta","addon_data","update_facts","merge":{"title_id","title","game_version","update_version","replaced","added"}?,"files","bytes","estimate","can_build","why"?,"why_code"?,"output_dir","name","output","output_exists","can_folder","folder_output","folder_exists","free","needed","room"}`: nothing is written |
+| `POST /api/fpkg/build` `{…as inspect,"keep_both"?,"gentle"?,"make"?:"pkg"\|"folder"}` | 202 and the build's status (below), with its `id`. `make: "folder"`: the package's (or the merged game's) files are written out as a game folder, `folder_output` in `inspect`; a folder as it is: 400 `bad_request` |
+| `POST /api/fpkg/files` `{"source"}` | `{"files":[{"path","size"}],"count","bytes","empty_dirs","truncated"}`: the files inside a package (or game folder), at most 50 000 listed |
+| `GET /api/fpkg/file?source=&path=` | One of those files, to save; not in it: 404 `not_found`; over 512 MiB: 400 `too_big` |
 | `GET /api/fpkg/builds` | `{"builds":[status,…]}`, newest first |
-| `GET /api/fpkg/builds/{id}` | `{"id","state":"running"\|"done"\|"failed"\|"cancelled","stage":"write"\|"hash"\|"verify","done","total","progress","bytes","source","update","output","title","content_id","version","started_ms","elapsed_ms","size"?,"files"?,"error"?}` |
+| `GET /api/fpkg/builds/{id}` | `{"id","make":"pkg"\|"folder","state":"running"\|"done"\|"failed"\|"cancelled","stage":"write"\|"hash"\|"verify","done","total","progress","bytes","source","update","output","title","content_id","version","started_ms","elapsed_ms","size"?,"files"?,"error"?}` |
 | `POST /api/fpkg/builds/{id}/cancel` | the status; the build stops at its next block |
 
 Makes a PS4 fake package the PS4's installer takes, on this computer. `source` is a game: a folder
