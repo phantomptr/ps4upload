@@ -48,6 +48,7 @@ pub mod collection;
 pub mod console_backup;
 pub mod console_copy;
 pub mod console_logs;
+pub mod console_packages;
 mod console_pad;
 pub mod console_tools;
 pub mod crash_reports;
@@ -146,6 +147,7 @@ pub mod settings_store;
 mod share;
 pub mod shared_consoles;
 pub mod shared_prefs;
+pub mod snapshots;
 pub mod sources;
 mod support_api;
 mod tailnet_api;
@@ -522,6 +524,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/local/roots", get(local_fs::roots_handler))
         .route("/api/local/list", get(local_fs::list_handler))
+        .route("/api/ps4/packages", get(console_packages::list))
         .route("/api/ps4/fs/list", get(fs_list))
         .route("/api/ps4/fs/stat", get(api::fs_stat))
         .route("/api/ps4/fs/freespace", get(api::fs_freespace))
@@ -537,6 +540,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/copy-to/check", post(console_copy::check))
         .route("/api/ps4/users", get(accounts::list))
         .route("/api/ps4/backup", post(console_backup::start))
+        .route("/api/ps4/backup/snapshot", post(snapshots::snapshot))
+        .route("/api/ps4/backup/list", get(snapshots::list))
+        .route("/api/ps4/backup/restore", post(snapshots::restore))
+        .route("/api/ps4/backup/delete", post(snapshots::delete))
         .route("/api/ps4/backup/{id}", get(console_backup::status))
         .route("/api/ps4/backup/{id}/cancel", post(console_backup::cancel))
         .route("/api/ps4/games/missing", get(missing_games::report))

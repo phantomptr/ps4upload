@@ -177,6 +177,7 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/files" element={<Files />} />
         {/* Search and Disk usage are views of Files. */}
         <Route path="/search" element={<MovedTo to="/files" set={{ view: "search" }} />} />
+        <Route path="/backup" element={<MovedTo to="/files" set={{ view: "snapshots" }} />} />
         <Route path="/disk-usage" element={<MovedTo to="/files" set={{ view: "space" }} />} />
         {/* Activity & Logs: Tasks (now, history, stats), Logs and the Audit log are its tabs. */}
         <Route path="/tasks" element={<ActivityLogs />} />

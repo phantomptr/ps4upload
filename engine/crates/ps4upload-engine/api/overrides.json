@@ -126,6 +126,7 @@
    "summary": "A package's icon, read from the package on this computer",
    "responses": { "200": { "description": "The icon (PNG).", "content": { "image/png": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
   },
+  "GET /api/ps4/packages": { "summary": "The packages already on the PS4: on its drives and in /data" },
   "GET /api/library/scan": { "summary": "Find the packages in a folder on this computer" },
   "GET /api/logs/recent": { "summary": "The engine's latest log lines" },
   "GET /api/mcp/access": { "summary": "Whether AI assistants may change things or only look" },
@@ -387,6 +388,10 @@
   "POST /api/ps4/backup": { "summary": "Back up a PS4 to this computer before a reset (read only on the PS4)" },
   "GET /api/ps4/backup/{id}": { "summary": "How a console backup stands" },
   "POST /api/ps4/backup/{id}/cancel": { "summary": "Stop a console backup" },
+  "POST /api/ps4/backup/snapshot": { "summary": "Copy a file or folder into a snapshot kept on the PS4" },
+  "GET /api/ps4/backup/list": { "summary": "The snapshots kept on the PS4" },
+  "POST /api/ps4/backup/restore": { "summary": "Put a snapshot's files back on the PS4 (over what is there)" },
+  "POST /api/ps4/backup/delete": { "summary": "Delete a snapshot on the PS4" },
   "GET /api/ps4/games/missing": { "summary": "Installed games the home screen does not list (read only)" },
   "POST /api/ps4/fs/extract": { "summary": "Unpack a .zip on the PS4 into a folder there (a job)" },
   "POST /api/ps4/fs/chmod": { "summary": "Set one file's or folder's permissions on the PS4" },

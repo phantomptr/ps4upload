@@ -11,6 +11,7 @@ import { Card, PageHeader } from "../components/Card";
 import { driveLabel } from "../components/DriveSpace";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { Dialog } from "../components/Dialog";
+import { KeptByApp } from "../components/KeptByApp";
 import { StorageCard } from "../components/StorageCard";
 import { logAction } from "../lib/appLog";
 import { canName, DRIVE_NAME_MAX, needsMarker, setDriveName } from "../lib/driveNames";
@@ -96,6 +97,7 @@ function VolumesView({ ps4 }: { ps4: SavedConsole }) {
           </ul>
         </Card>
       )}
+      {reads && <KeptByApp addr={ps4.addr} onChanged={() => void refresh()} />}
       {naming && (
         <NameDrive
           addr={ps4.addr}

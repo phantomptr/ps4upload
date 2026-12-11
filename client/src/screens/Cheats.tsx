@@ -16,6 +16,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
 import { useConfirm } from "../components/ConfirmDialog";
+import { CheatEngineBar } from "../components/CheatEngineBar";
 import { CheatSwitches } from "../components/CheatSwitches";
 import { CheatRepoBrowser } from "../components/CheatRepoBrowser";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -211,7 +212,12 @@ function CheatsView({ addr }: { addr: string }) {
   };
 
   const games = useMemo(() => (list.state === "ok" ? list.games : []), [list]);
-  const shown = useMemo(() => filterCheatGames(games, query, filter), [games, query, filter]);
+  // The game that runs now comes first.
+  const [playing, setPlaying] = useState<string | null>(null);
+  const shown = useMemo(() => {
+    const found = filterCheatGames(games, query, filter);
+    return [...found.filter((g) => g.titleId === playing), ...found.filter((g) => g.titleId !== playing)];
+  }, [games, query, filter, playing]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -220,6 +226,16 @@ function CheatsView({ addr }: { addr: string }) {
           <div className="surface-panel px-6 py-4 text-base font-semibold">{tr("cheats_drop_here")}</div>
         </div>
       )}
+
+      <CheatEngineBar
+        addr={addr}
+        nameOf={(id) => games.find((g) => g.titleId === id)?.name}
+        onPlaying={setPlaying}
+        onOpen={(id) => {
+          setFilter("all");
+          setQuery(id);
+        }}
+      />
 
       <Card title={tr("cheats_add_title")}>
         <div className="flex flex-col gap-3">
@@ -341,7 +357,7 @@ function CheatsView({ addr }: { addr: string }) {
             ) : (
               <ul className="flex flex-col divide-y divide-[var(--color-border)]">
                 {shown.map((g) => (
-                  <CheatRow key={g.titleId} addr={addr} game={g} onRemoved={() => void load()} />
+                  <CheatRow key={g.titleId} addr={addr} game={g} playing={g.titleId === playing} onRemoved={() => void load()} />
                 ))}
               </ul>
             )}
@@ -409,7 +425,7 @@ function Badge({ tone, children }: { tone: "good" | "muted" | "accent"; children
   );
 }
 
-function CheatRow({ addr, game, onRemoved }: { addr: string; game: CheatGame; onRemoved: () => void }) {
+function CheatRow({ addr, game, playing, onRemoved }: { addr: string; game: CheatGame; playing?: boolean; onRemoved: () => void }) {
   const tr = useTr();
   const badge = cheatBadge(game);
   const [sharing, setSharing] = useState(false);
@@ -461,6 +477,7 @@ function CheatRow({ addr, game, onRemoved }: { addr: string; game: CheatGame; on
             )}
           </p>
           <div className="mt-1 flex flex-wrap gap-1.5">
+            {playing && <Badge tone="good">{tr("cheats_now_playing")}</Badge>}
             {badge?.kind === "mine" && <Badge tone="good">{tr("cheats_for_this_version")}</Badge>}
             {badge?.kind === "other" && (
               <Badge tone="muted">{tr("cheats_for_other_versions", { versions: badge.versions.join(", ") })}</Badge>

@@ -1,13 +1,15 @@
 /**
- * The views Files opens over its listing, by address: finding files by name and what takes the
- * space. The old /search and /disk-usage open them (App.tsx).
+ * The views Files opens over its listing, by address: finding files by name, what takes the
+ * space, and the snapshots kept on the PS4. The old /search and /disk-usage, and /backup, open
+ * them (App.tsx).
  *
  *   /files?view=search
  *   /files?view=space
+ *   /files?view=snapshots
  */
-export type FilesView = "search" | "space";
+export type FilesView = "search" | "space" | "snapshots";
 
-const VIEWS: readonly FilesView[] = ["search", "space"];
+const VIEWS: readonly FilesView[] = ["search", "space", "snapshots"];
 
 /** The view a `?view=` asks for; null: the listing. */
 export function parseFilesView(v: string | null): FilesView | null {
