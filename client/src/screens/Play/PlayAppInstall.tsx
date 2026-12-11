@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Download, Play, RefreshCw, Trash2, Tv } from "lucide-react";
+import { Download, Globe, Play, RefreshCw, Trash2, Tv } from "lucide-react";
 
-import { playAppOpen, playAppRemove, playAppStatus, type PlayAppStatus } from "../../api/playApp";
+import { consoleAppOpen, consoleAppRemove, consoleAppStatus, type ConsoleAppKind, type PlayAppStatus } from "../../api/playApp";
 import { Button } from "../../components";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { errorText, plainText } from "../../lib/errorText";
@@ -17,22 +17,55 @@ const REFRESH_MS = 10000;
 type Busy = "install" | "remove" | "open" | null;
 type Tr = ReturnType<typeof useTr>;
 
+/** The words that name the app; the rest are the same for both. */
+const WORDS = {
+  play: {
+    title: ["pai_title", "PS4Upload Play on this PS4"],
+    none: ["pai_none_here", "Not on this PS4. This build of PS4Upload doesn't include PS4Upload Play."],
+    removeTitle: ["pai_remove_title", "Remove PS4Upload Play from this PS4?"],
+    dataDetail: ["pai_remove_data_detail", "Paired computers and choices made in the app are forgotten."],
+    doneRemove: ["pai_done_remove", "PS4Upload Play was removed from this PS4."],
+    doneOpen: ["pai_done_open", "PS4Upload Play is starting on the PS4."],
+  },
+  minion: {
+    title: ["mai_title", "PS4Upload Minion on this PS4"],
+    none: ["mai_none_here", "Not on this PS4. This build of PS4Upload doesn't include PS4Upload Minion."],
+    removeTitle: ["mai_remove_title", "Remove PS4Upload Minion from this PS4?"],
+    dataDetail: ["mai_remove_data_detail", "The address saved for it goes too. It's saved again while Minion is on."],
+    doneRemove: ["mai_done_remove", "PS4Upload Minion was removed from this PS4."],
+    doneOpen: ["mai_done_open", "PS4Upload Minion is starting on the PS4: it opens Minion in the Internet Browser."],
+  },
+} satisfies Record<ConsoleAppKind, Record<string, [string, string]>>;
+
+const say = (tr: Tr, [key, english]: [string, string]) => tr(key, undefined, english);
+
 /** One line about the app on this PS4. */
-export function playAppStatusText(tr: Tr, s: PlayAppStatus): string {
+export function playAppStatusText(tr: Tr, s: PlayAppStatus, app: ConsoleAppKind = "play"): string {
   const version = s.bundled?.version ?? "";
-  if (s.installed === null) return s.bundled ? tr("pai_not_installed", { version }) : tr("pai_none_here");
+  if (s.installed === null) return s.bundled ? tr("pai_not_installed", { version }) : say(tr, WORDS[app].none);
   const on = s.installed;
   if (s.action === "update") return tr("pai_update", { on, version });
   return tr(s.action === "newer_installed" ? "pai_newer" : "pai_installed", { on });
 }
 
 /**
- * PS4Upload Play on one PS4: what is there, and Install / Update / Open / Remove. It installs
- * through the install list like any package (the PS4 downloads it from this version's release).
- * Hidden until the helper answers.
+ * PS4Upload Play (or, with `app="minion"`, PS4Upload Minion) on one PS4: what is there, and
+ * Install / Update / Open / Remove. It installs through the install list like any package (the
+ * PS4 downloads it from this version's release). Hidden until the helper answers.
  */
-export function PlayAppInstall({ host, bare = false }: { host: string | null; /** Without its own card and title (Settings). */ bare?: boolean }) {
+export function PlayAppInstall({
+  host,
+  bare = false,
+  app = "play",
+}: {
+  host: string | null;
+  /** Without its own card and title (Settings). */
+  bare?: boolean;
+  app?: ConsoleAppKind;
+}) {
   const tr = useTr();
+  const words = WORDS[app];
+  const id = app === "play" ? "play-app" : "minion-app";
   const { light } = useConsoleRuntime(host);
   const up = light === "up";
   const gamesChanged = useInstallQueue((s) => s.gamesChanged);
@@ -50,12 +83,12 @@ export function PlayAppInstall({ host, bare = false }: { host: string | null; /*
   const refresh = useCallback(async () => {
     if (!host) return;
     try {
-      const s = await playAppStatus(host);
+      const s = await consoleAppStatus(app, host);
       setStatus(s && { host, s });
     } catch {
       // The PS4 doesn't answer now: the last state stays.
     }
-  }, [host]);
+  }, [host, app]);
   useEffect(() => {
     if (!up) return;
     void refresh();
@@ -96,7 +129,7 @@ export function PlayAppInstall({ host, bare = false }: { host: string | null; /*
   };
   const remove = async () => {
     const choice = await choose({
-      title: tr("pai_remove_title", undefined, "Remove PS4Upload Play from this PS4?"),
+      title: say(tr, words.removeTitle),
       message: tr("pai_remove_pkg", undefined, "It goes from the home screen and its package is uninstalled."),
       destructive: true,
       confirmLabel: tr("pai_remove_btn", undefined, "Remove"),
@@ -105,28 +138,28 @@ export function PlayAppInstall({ host, bare = false }: { host: string | null; /*
         {
           value: "data",
           label: tr("pai_remove_data", undefined, "Also delete its settings and data"),
-          detail: tr("pai_remove_data_detail", undefined, "Paired computers and choices made in the app are forgotten."),
+          detail: say(tr, words.dataDetail),
         },
       ],
     });
-    if (choice) await run("remove", () => playAppRemove(host, choice === "data"), tr("pai_done_remove"));
+    if (choice) await run("remove", () => consoleAppRemove(app, host, choice === "data"), say(tr, words.doneRemove));
   };
   const open = async () => {
-    if (await confirm({ title: tr("pai_open"), confirmLabel: tr("pai_open") })) await run("open", () => playAppOpen(host), tr("pai_done_open"));
+    if (await confirm({ title: tr("pai_open"), confirmLabel: tr("pai_open") })) await run("open", () => consoleAppOpen(app, host), say(tr, words.doneOpen));
   };
   return (
     <section
-      aria-labelledby="pai-title"
+      aria-labelledby={`${id}-title`}
       className={bare ? "space-y-2" : "space-y-2 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4"}
-      data-testid="play-app"
+      data-testid={id}
       data-action={s.action}
     >
-      <h2 id="pai-title" className={bare ? "sr-only" : "flex items-center gap-2 text-sm font-semibold"}>
-        <Tv size={16} aria-hidden />
-        {tr("pai_title", undefined, "PS4Upload Play on this PS4")}
+      <h2 id={`${id}-title`} className={bare ? "sr-only" : "flex items-center gap-2 text-sm font-semibold"}>
+        {app === "play" ? <Tv size={16} aria-hidden /> : <Globe size={16} aria-hidden />}
+        {say(tr, words.title)}
       </h2>
-      <p className="text-sm text-[var(--color-muted)]" data-testid="pai-status">
-        {playAppStatusText(tr, s)}
+      <p className="text-sm text-[var(--color-muted)]" data-testid={app === "play" ? "pai-status" : "mai-status"}>
+        {playAppStatusText(tr, s, app)}
       </p>
       <div className="flex flex-wrap gap-2">
         {src && (s.action === "install" || update) && (
@@ -136,17 +169,17 @@ export function PlayAppInstall({ host, bare = false }: { host: string | null; /*
             leftIcon={update ? <RefreshCw size={14} aria-hidden /> : <Download size={14} aria-hidden />}
             disabled={busy !== null || adding || going}
             onClick={install}
-            data-testid="play-app-install"
+            data-testid={`${id}-install`}
           >
             {update ? tr("pai_update_to", { version: s.bundled?.version ?? "" }) : tr("pai_install_btn", undefined, "Install")}
           </Button>
         )}
         {s.installed !== null && (
           <>
-            <Button size="sm" variant="secondary" leftIcon={<Play size={14} aria-hidden />} loading={busy === "open"} disabled={busy !== null} onClick={() => void open()} data-testid="play-app-open">
+            <Button size="sm" variant="secondary" leftIcon={<Play size={14} aria-hidden />} loading={busy === "open"} disabled={busy !== null} onClick={() => void open()} data-testid={`${id}-open`}>
               {tr("pai_open", undefined, "Open on the PS4")}
             </Button>
-            <Button size="sm" variant="ghost" leftIcon={<Trash2 size={14} aria-hidden />} loading={busy === "remove"} disabled={busy !== null} onClick={() => void remove()} data-testid="play-app-remove">
+            <Button size="sm" variant="ghost" leftIcon={<Trash2 size={14} aria-hidden />} loading={busy === "remove"} disabled={busy !== null} onClick={() => void remove()} data-testid={`${id}-remove`}>
               {tr("pai_remove_btn", undefined, "Remove")}
             </Button>
           </>
@@ -163,7 +196,7 @@ export function PlayAppInstall({ host, bare = false }: { host: string | null; /*
         </p>
       )}
       {note && (
-        <p role="status" className={`whitespace-pre-line text-sm ${note.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`} data-testid="pai-note">
+        <p role="status" className={`whitespace-pre-line text-sm ${note.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}`} data-testid={app === "play" ? "pai-note" : "mai-note"}>
           {note.text}
         </p>
       )}

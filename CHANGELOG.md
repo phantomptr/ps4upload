@@ -16,6 +16,10 @@ What's new in PS4Upload, written for humans.
   history, and jobs stuck as running in Activity. Clearing a log only empties the view: bug reports
   still have it.
 - **New icons.** PS4Upload Play's icon has a play button, and Minion's page has its own icon.
+- **Open Minion more easily.** Settings › This PS4 › Minion shows the steps: Library › Internet
+  Browser, the address in big letters with a Copy button, and how to add a bookmark. Or install the
+  new **PS4Upload Minion** app from there: it opens Minion from the PS4's home screen. Not tested
+  on a PS4 yet.
 
 ## 0.0.14
 

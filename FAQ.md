@@ -304,9 +304,16 @@ PS4's own" undoes it. Not tested on a PS4 yet.
 ## Can I use PS4Upload from the PS4's own browser?
 
 Yes, with **Minion**: a page made for the controller that you open in the PS4's Internet Browser.
-Turn it on in **Settings › This PS4** (off by default), with your PS4 selected on
-Connection; Settings then shows the address to type on the PS4. See the README for more. Not
-tested on a PS4 yet.
+
+1. Turn it on in **Settings › This PS4 › Minion** (off by default), with your PS4 selected on
+   Connection. Settings then shows the address, such as `http://192.168.1.10:19310/minion`.
+2. On the PS4, open **Library › Internet Browser**.
+3. Press **R2** or **△** to enter an address, and type it.
+4. Add a bookmark (**OPTIONS › Add Bookmark**), so next time Minion is one press away.
+
+Or install the **PS4Upload Minion** app from the same Settings page: it opens Minion from the
+PS4's home screen. If the PS4 can't open the page, let PS4Upload through the computer's firewall.
+See the README for more. Not tested on a PS4 yet.
 
 ## Can PS4Upload run on a server or NAS (Docker, web UI)?
 

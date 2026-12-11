@@ -6,10 +6,20 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Minion settings", () => {
   it("are off unless the engine says on", () => {
-    expect(parseMinion(null)).toEqual({ enabled: false, console: "", lang: "", library: [], url: null });
+    expect(parseMinion(null)).toEqual({ enabled: false, console: "", lang: "", library: [], url: null, appFile: null });
     expect(
       parseMinion({ enabled: true, console: "192.168.1.50", lang: "de", library: ["/a", 3], url: "" }),
-    ).toEqual({ enabled: true, console: "192.168.1.50", lang: "de", library: ["/a"], url: null });
+    ).toEqual({ enabled: true, console: "192.168.1.50", lang: "de", library: ["/a"], url: null, appFile: null });
+  });
+
+  it("say how the PS4Upload Minion app's address file stands", () => {
+    const file = (app_file: unknown) => parseMinion({ enabled: true, app_file }).appFile;
+    expect(file({ state: "written", path: "/data/ps4upload-minion/url.txt" })).toEqual({ state: "written" });
+    expect(file({ state: "failed", error: "unreachable" })).toEqual({ state: "failed", error: "unreachable" });
+    expect(file({ state: "failed", error: "" })).toEqual({ state: "failed" });
+    expect(file({ state: "lost" })).toBeNull();
+    expect(file(null)).toBeNull();
+    expect(file("written")).toBeNull();
   });
 
   it("tell the address to type: the engine's, or the web UI's own", () => {

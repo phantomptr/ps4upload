@@ -125,6 +125,12 @@ with your PS4 selected on Connection. Settings then shows the address to type on
 rest of the engine stays closed to it. Anything that removes or replaces something asks first.
 If the PS4 can't open the page, let PS4Upload through the computer's firewall.
 
+On the PS4, open **Library › Internet Browser**, press **R2** or **△** to enter the address, and
+add a bookmark (**OPTIONS › Add Bookmark**) so next time it is one press. Or install the small
+**PS4Upload Minion** app from the same Settings page (`PS4Upload-Minion-<version>-ps4.pkg` on
+each release): it opens the Internet Browser on Minion from the PS4's home screen. Never install
+it on a PS5.
+
 What you do in Minion shows in the app's Activity too. Move with the left stick (the pointer) or
 the arrow buttons, and press ✕. Not tried on a PS4 yet.
 

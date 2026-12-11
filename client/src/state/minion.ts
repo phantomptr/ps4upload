@@ -15,6 +15,25 @@ export interface MinionSettings {
   library: string[];
   /** What to type on the PS4, as the engine tells it; null while off or unknown. */
   url: string | null;
+  /** The address file the PS4Upload Minion app reads on the PS4, as the engine last left it:
+   *  `pending`, `written`, `removed` or `failed`; null before anything was tried. */
+  appFile: MinionAppFile | null;
+}
+
+export interface MinionAppFile {
+  state: "pending" | "written" | "removed" | "failed";
+  /** What went wrong (the helper's words). */
+  error?: string;
+}
+
+const APP_FILE_STATES: readonly string[] = ["pending", "written", "removed", "failed"];
+
+function parseAppFile(v: unknown): MinionAppFile | null {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  if (!o || typeof o.state !== "string" || !APP_FILE_STATES.includes(o.state)) return null;
+  const f: MinionAppFile = { state: o.state as MinionAppFile["state"] };
+  if (typeof o.error === "string" && o.error !== "") f.error = o.error;
+  return f;
 }
 
 export function parseMinion(v: unknown): MinionSettings {
@@ -26,6 +45,7 @@ export function parseMinion(v: unknown): MinionSettings {
     lang: typeof o.lang === "string" ? o.lang : "",
     library: strs(o.library),
     url: typeof o.url === "string" && o.url !== "" ? o.url : null,
+    appFile: parseAppFile(o.app_file),
   };
 }
 
