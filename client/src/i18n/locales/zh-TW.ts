@@ -4928,6 +4928,10 @@ const zhTW: Translations = {
   backup_show_fewer: "收合",
   backup_show_all: "顯示全部（{count}）",
   settings_file_hint: "這些設定也會儲存在此檔案中：",
+  rp_end_host_pick: "你的串流已結束：有玩家在 PS4 上選擇了你的個人檔案，發生這種情況時 PS4 會停止遙控遊玩。",
+  rp_end_room_open: "你的房間開著時串流結束了。",
+  rp_end_restart: "以相同設定重新開始",
+  rp_end_too_many: "連續重新開始的次數太多。請等一分鐘，再按開始。",
 };
 
 export default zhTW;

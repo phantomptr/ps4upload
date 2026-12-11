@@ -1212,11 +1212,13 @@ export const joinApi = {
       return null;
     }
   },
-  /** Starts the host's stream again at a lower rate (POST /api/join/restart): a page attaches to
-   *  it, and everyone in the room keeps their place. */
-  restart: async (addr: string, bitrateKbps: number): Promise<{ error: string | null }> => {
+  /** Starts the host's stream again (POST /api/join/restart): exactly as the last session there,
+   *  or at a lower rate. A page attaches to it, and everyone in the room keeps their place. A
+   *  refusal says why: `too_many`, `running`, `no_start` / `no_keys` (the page starts it itself
+   *  then), `engine` (no answer). */
+  restart: async (addr: string, bitrateKbps?: number): Promise<{ error: string | null }> => {
     try {
-      const r = await request("/api/join/restart", { addr, bitrate_kbps: bitrateKbps });
+      const r = await request("/api/join/restart", { addr, ...(bitrateKbps ? { bitrate_kbps: bitrateKbps } : {}) });
       return { error: r.ok ? null : errorOf(r.json) };
     } catch {
       return { error: "engine" };

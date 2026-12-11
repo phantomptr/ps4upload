@@ -8,9 +8,20 @@ test("TV mode opens on a big Play button, the arrows move between buttons and Es
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await page.addInitScript(() => window.localStorage.setItem("ps4upload.tv_mode.v1", "on"));
+  // Play starts the stream at once; this one ends by itself, with nothing to show.
+  let ended = {};
   await mockEngine(page, (path) =>
-    path === "/api/ps4/rp/status" ? { body: { registered: true, nickname: "PS4-123", session: "idle" } } : undefined,
+    path === "/api/ps4/rp/status"
+      ? { body: { registered: true, nickname: "PS4-123", session: "idle", ...ended } }
+      : path === "/api/ps4/rp/start"
+        ? { body: { ok: true, width: 1280, height: 720, fps: 30 } }
+        : undefined,
   );
+  await page.routeWebSocket(/\/api\/ps4\/rp\/ws/, (ws) => {
+    ended = { code: "lost", error: "no packets for 10 s" };
+    ws.send(JSON.stringify({ stage: "idle", error: "no packets for 10 s" }));
+    void ws.close();
+  });
   await page.goto("/");
   await expect(page.getByTestId("tv-home")).toBeVisible();
   await expect(page.getByTestId("tv-console-name")).toHaveText(TEST_PS4.name);
@@ -26,6 +37,8 @@ test("TV mode opens on a big Play button, the arrows move between buttons and Es
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Play", exact: true })).toBeVisible();
   await expect(page.getByTestId("tv-back-home")).toBeVisible();
+  await expect(page.getByTestId("rp-stream-ended-start")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("tv-home")).toBeVisible();
   // Full app: the sidebar again, with a bar back to TV mode.

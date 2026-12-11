@@ -556,6 +556,11 @@ function GoLiveTab({ status }: { status: StreamStatus }) {
           </Callout>
         </div>
       )}
+      {!status.session && (
+        <p className="text-sm text-[var(--color-muted)]" data-testid="golive-no-stream">
+          {problemText(tr, "no_session", "")}
+        </p>
+      )}
       {status.pipeline === "none" && (
         <div data-testid="golive-native-unavailable">
           <Callout
@@ -807,6 +812,8 @@ export function GoLivePanel({ onClose }: { onClose: () => void }) {
   const obs = obsFeedAvailable({ mobile: isMobile(), engineUrl: getEngineUrl() });
   const hasStream = useRemotePlayStore((s) => !!s.stream);
   const [tab, setTab] = useState<"live" | "obs">("live");
+  // Read while the panel shows, stream or not (it opens under Play before one runs).
+  useGoLivePolling(true, true);
   // On a phone the panel opens from the menu under the picture, out of sight: bring it in.
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -871,8 +878,8 @@ export function GoLivePanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Keeps the status fresh while Remote Play runs: every second with the panel open, every
- *  2 s while live (the chip on the picture), else every 5 s (Go live may have been started
+/** Keeps the status fresh while Remote Play runs: every second while the panel shows (the
+ *  panel itself asks, stream or not), every 2 s while live (the chip on the picture), else every 5 s (Go live may have been started
  *  from another window or the web UI). */
 export function useGoLivePolling(active: boolean, open: boolean) {
   const refresh = useGoLiveStore((s) => s.refresh);

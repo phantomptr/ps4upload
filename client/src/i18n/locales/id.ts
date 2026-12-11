@@ -4928,6 +4928,10 @@ const id: Translations = {
   backup_show_fewer: "Tampilkan lebih sedikit",
   backup_show_all: "Tampilkan semua ({count})",
   settings_file_hint: "Pengaturan ini juga disimpan di file ini:",
+  rp_end_host_pick: "Stream-mu berakhir: seorang pemain memilih profilmu di PS4, dan PS4 menghentikan Remote Play saat itu terjadi.",
+  rp_end_room_open: "Stream-mu berakhir saat room-mu terbuka.",
+  rp_end_restart: "Mulai ulang dengan pengaturan yang sama",
+  rp_end_too_many: "Sudah dimulai ulang terlalu sering berturut-turut. Tunggu sebentar, lalu tekan Mulai.",
 };
 
 export default id;

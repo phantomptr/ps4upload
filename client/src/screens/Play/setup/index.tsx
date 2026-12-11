@@ -6,7 +6,6 @@ import { activateUser } from "../../../api/engine";
 import { Button, Callout, PageHeader, Toggle } from "../../../components";
 import { ConsoleLine, NeedConsole } from "../../../components/NeedConsole";
 import { NpSigninCard } from "../../../components/NpSignin";
-import { TvHomeButton } from "../../../layout/TvModeFrame";
 import { keptAccountId, keptIdLost } from "../../../lib/accountIdMemory";
 import { logAction } from "../../../lib/appLog";
 import { errorText, remotePlayErrorText } from "../../../lib/errorText";
@@ -45,7 +44,6 @@ export default function PlaySetupScreen() {
           undefined,
           "Play streams your PS4 into this app over Remote Play. These steps get a console there once; each one ticks by itself when it's done.",
         )}
-        right={<TvHomeButton />}
       />
       {ps4 ? (
         <>

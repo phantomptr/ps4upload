@@ -4935,6 +4935,10 @@ const en: Translations = {
   backup_show_fewer: "Show fewer",
   backup_show_all: "Show all ({count})",
   settings_file_hint: "These settings are also saved in this file:",
+  rp_end_host_pick: "Your stream ended: a player picked your profile on the PS4, and the PS4 stops Remote Play when that happens.",
+  rp_end_room_open: "Your stream ended while your room was open.",
+  rp_end_restart: "Restart with the same settings",
+  rp_end_too_many: "It was restarted too many times in a row. Wait a minute, then press Start.",
 };
 
 export default en;

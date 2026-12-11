@@ -7,7 +7,6 @@ import { ErrorCard } from "../components/ErrorCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { RoomsOpenLine } from "../components/RoomsOpenLine";
 import { SegmentedControl } from "../components/SegmentedControl";
-import { TvHomeButton } from "../layout/TvModeFrame";
 import { remotePlayErrorText } from "../lib/errorText";
 import type { LaunchTarget } from "../lib/useGameLaunch";
 import type { SavedConsole } from "../state/consoles";
@@ -54,10 +53,7 @@ export default function RemotePlay() {
         title={tr("nav_remote_play")}
         description={lean || tv ? undefined : tr("rp_play_description2", undefined, "Stream a PS4 into this app and play it with a controller, the keyboard or touch. It wakes a console in rest mode on its own, and keeps playing while you use other screens.")}
         right={
-          <div className="flex flex-wrap items-center gap-2">
-            <TvHomeButton />
-            {ps4 && <SetupButton key={ps4.addr} addr={ps4.addr} />}
-          </div>
+          ps4 && <SetupButton key={ps4.addr} addr={ps4.addr} />
         }
       />
       {!tv && !lean && (

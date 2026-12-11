@@ -49,7 +49,7 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   await expect(stream).toBeVisible();
   await expect.poll(() => connected).toBe(true);
 
-  // Settings › Picture: fill crops the edges, and the choice is kept on this computer.
+  // Settings › Picture: fill crops the edges.
   const opener = page.getByTestId("rp-settings-button");
   await stream.hover();
   await opener.click();
@@ -58,7 +58,13 @@ test("the passcode, the PS4's keyboard and the controller setup", async ({ page 
   await expect(drawer.getByTestId("rp-settings-paused")).toBeVisible();
   await drawer.getByRole("tab", { name: "Picture" }).click();
   await drawer.getByTestId("rp-fit").selectOption("fill");
-  await expect(page.getByTestId("rp-canvas")).toHaveCSS("object-fit", "cover");
+  // The picture covers its whole place (the player sizes it, past the edges), in its own shape.
+  const canvas = page.getByTestId("rp-canvas");
+  await expect(canvas).toHaveAttribute("data-fit", "fill");
+  const [pic, place] = await canvas.evaluate((c) => [c, c.parentElement!].map((e) => ({ w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })));
+  expect(pic.w).toBeGreaterThanOrEqual(place.w - 1);
+  expect(pic.h).toBeGreaterThanOrEqual(place.h - 1);
+  expect(pic.w / pic.h).toBeCloseTo(16 / 9, 1);
   await drawer.getByTestId("rp-fit").selectOption("fit");
   // Settings › Sound: the volume is kept on this computer.
   await drawer.getByRole("tab", { name: "Sound" }).click();
@@ -278,7 +284,7 @@ test("a stream that ends by itself says why and starts again; Stop says nothing"
   send(JSON.stringify({ stage: "idle", error: "no packets for 10 s" }));
   drop();
   const again = page.getByTestId("rp-stream-ended-start");
-  await expect(page.getByText("The stream stopped because the PS4 went quiet. Start it again.")).toBeVisible();
+  await expect(page.getByText("The connection to the PS4 dropped during the stream.", { exact: false })).toBeVisible();
   await again.click();
   await expect.poll(() => starts).toBe(2);
   await expect(again).toBeHidden();

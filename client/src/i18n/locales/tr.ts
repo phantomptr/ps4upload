@@ -4928,6 +4928,10 @@ const tr: Translations = {
   backup_show_fewer: "Daha az göster",
   backup_show_all: "Tümünü göster ({count})",
   settings_file_hint: "Bu ayarlar şu dosyaya da kaydedilir:",
+  rp_end_host_pick: "Yayının bitti: bir oyuncu PS4'te senin profilini seçti ve bu olunca PS4 Remote Play'i durdurur.",
+  rp_end_room_open: "Odan açıkken yayının bitti.",
+  rp_end_restart: "Aynı ayarlarla yeniden başlat",
+  rp_end_too_many: "Arka arkaya çok fazla yeniden başlatıldı. Bir dakika bekle, sonra Başlat'a bas.",
 };
 
 export default tr;

@@ -4928,6 +4928,10 @@ const es: Translations = {
   backup_show_fewer: "Mostrar menos",
   backup_show_all: "Mostrar todas ({count})",
   settings_file_hint: "Estos ajustes también se guardan en este archivo:",
+  rp_end_host_pick: "Tu transmisión terminó: un jugador eligió tu perfil en la PS4, y la PS4 detiene Remote Play cuando pasa eso.",
+  rp_end_room_open: "Tu transmisión terminó mientras tu sala estaba abierta.",
+  rp_end_restart: "Reiniciar con los mismos ajustes",
+  rp_end_too_many: "Se reinició demasiadas veces seguidas. Espera un minuto y luego pulsa Iniciar.",
 };
 
 export default es;

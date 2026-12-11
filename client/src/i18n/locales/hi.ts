@@ -4928,6 +4928,10 @@ const hi: Translations = {
   backup_show_fewer: "कम दिखाएँ",
   backup_show_all: "सब दिखाएँ ({count})",
   settings_file_hint: "ये सेटिंग्स इस फ़ाइल में भी सहेजी जाती हैं:",
+  rp_end_host_pick: "आपकी स्ट्रीम खत्म हो गई: एक खिलाड़ी ने PS4 पर आपकी प्रोफ़ाइल चुन ली, और ऐसा होने पर PS4 Remote Play बंद कर देता है।",
+  rp_end_room_open: "आपका रूम खुला रहते हुए आपकी स्ट्रीम खत्म हो गई।",
+  rp_end_restart: "उन्हीं सेटिंग्स के साथ फिर शुरू करें",
+  rp_end_too_many: "इसे लगातार बहुत बार फिर से शुरू किया गया। एक मिनट रुकें, फिर शुरू करें दबाएँ।",
 };
 
 export default hi;

@@ -4928,6 +4928,10 @@ const th: Translations = {
   backup_show_fewer: "แสดงน้อยลง",
   backup_show_all: "แสดงทั้งหมด ({count})",
   settings_file_hint: "การตั้งค่าเหล่านี้ถูกบันทึกไว้ในไฟล์นี้ด้วย:",
+  rp_end_host_pick: "สตรีมของคุณจบแล้ว: ผู้เล่นคนหนึ่งเลือกโปรไฟล์ของคุณบน PS4 และ PS4 จะหยุด Remote Play เมื่อเกิดเหตุนี้",
+  rp_end_room_open: "สตรีมของคุณจบลงขณะที่ห้องยังเปิดอยู่",
+  rp_end_restart: "เริ่มใหม่ด้วยการตั้งค่าเดิม",
+  rp_end_too_many: "เริ่มใหม่ติดกันหลายครั้งเกินไป รอหนึ่งนาที แล้วกด เริ่ม",
 };
 
 export default th;

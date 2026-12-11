@@ -4928,6 +4928,10 @@ const hu: Translations = {
   backup_show_fewer: "Kevesebb megjelenítése",
   backup_show_all: "Összes megjelenítése ({count})",
   settings_file_hint: "Ezek a beállítások ebbe a fájlba is mentődnek:",
+  rp_end_host_pick: "A közvetítésed leállt: egy játékos a te profilodat választotta a PS4-en, és ilyenkor a PS4 leállítja a Remote Playt.",
+  rp_end_room_open: "A közvetítésed leállt, amíg a szobád nyitva volt.",
+  rp_end_restart: "Újraindítás ugyanazokkal a beállításokkal",
+  rp_end_too_many: "Túl sokszor indult újra egymás után. Várj egy percet, aztán nyomd meg az Indítás gombot.",
 };
 
 export default hu;

@@ -587,6 +587,7 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
   await page.getByRole("button", { name: "Test Game" }).click();
   await expect(page.getByRole("dialog", { name: "Test Game" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Launch", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("card-play")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await openScreen(page, "/settings", "Settings");
@@ -599,7 +600,9 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
   expect(launchGames).toBe(true);
 
   await openScreen(page, "/games", "Games");
-  await page.getByRole("button", { name: "Test Game" }).click();
+  // On, the game's card has its own Play; the card itself still opens the details.
+  await expect(page.getByTestId("card-play")).toHaveAccessibleName("Play: Test Game");
+  await page.getByRole("button", { name: /^PS4 Test Game/ }).click();
   await page.getByRole("button", { name: "Launch", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("Start Test Game on the PS4?");

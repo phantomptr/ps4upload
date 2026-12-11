@@ -4928,6 +4928,10 @@ const vi: Translations = {
   backup_show_fewer: "Hiện ít hơn",
   backup_show_all: "Hiện tất cả ({count})",
   settings_file_hint: "Các cài đặt này cũng được lưu trong tệp này:",
+  rp_end_host_pick: "Luồng phát của bạn đã kết thúc: một người chơi đã chọn hồ sơ của bạn trên PS4, và PS4 dừng Remote Play khi điều đó xảy ra.",
+  rp_end_room_open: "Luồng phát của bạn đã kết thúc khi phòng vẫn đang mở.",
+  rp_end_restart: "Khởi động lại với cùng cài đặt",
+  rp_end_too_many: "Đã khởi động lại quá nhiều lần liên tiếp. Hãy đợi một phút rồi nhấn Bắt đầu.",
 };
 
 export default vi;
