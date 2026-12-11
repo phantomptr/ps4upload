@@ -9,6 +9,8 @@
  *
  * What is kept: the device list, the settings and the keys that were removed, in <dir>/v1 (plain
  * text, each file bounded and replaced by a rename, so a power cut leaves the old or the new one).
+ * Also shared documents (<dir>/v1/doc-<name>): JSON objects with a revision, written only by a
+ * device that has the current one; any other is answered with what is there.
  * In memory only: presence (what each online device is doing), locks (they lapse), asks, events.
  *
  * Every reply is JSON. A refusal is {"ok":false,"err":"<token>"}; a lock someone else holds is an
@@ -28,6 +30,11 @@
 #define MESH_ASKS_MAX 8 /* devices waiting for an Allow or Decline */
 #define MESH_EVENTS_MAX 32
 #define MESH_REQ_MAX 8192u
+/* One shared document (the devices' shared settings, a device's settings backup), and the request
+ * that writes it: an AVA1 request carries at most 56 KiB (SPEC.md 7.4). */
+#define MESH_DOC_REQ_MAX (56u * 1024u)
+#define MESH_DOC_MAX (MESH_DOC_REQ_MAX - 256u)
+#define MESH_DOCS_MAX 32
 #define MESH_PRUNE_DEFAULT_DAYS 90u
 
 typedef struct {
@@ -77,6 +84,8 @@ enum {
     MESH_LOCK = 4,     /* {op:take|release,name,ttl,force,label,owner} -> {ok,got,...} */
     MESH_DEVICE = 5,   /* {op:rename|remove|block|unblock|allow|decline,id,name} -> {ok,rev} */
     MESH_SETTINGS = 6, /* {require_approval?,prune_days?} -> {ok,settings} */
+    MESH_DOC_GET = 7,  /* {name} -> {rev,doc} (doc null: never written; err doc_unreadable: unknown) */
+    MESH_DOC_PUT = 8,  /* {name,base,doc} -> {ok,saved,rev[,doc]} (never over a doc_unreadable one) */
     MESH_ANNOUNCE = 9, /* {kind,text} -> {ok,rev} */
 };
 

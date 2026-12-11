@@ -1,6 +1,6 @@
 /* Host tests for mesh.c: who gets in (private and public addresses, approval, removed, blocked, a
  * full list), the device list (hello, rename, prune, reload from disk), presence, locks, events and
- * settings. Files go to a fresh folder. */
+ * settings, and the shared documents. Files go to a fresh folder. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -374,6 +374,130 @@ static void test_locks(void) {
     CHECK(has(call(MESH_LOCK, 1, "{\"op\":\"take\"}"), "bad_request"));
 }
 
+static void test_docs(void) {
+    const char *r;
+    start();
+    r = call(MESH_DOC_GET, 1, "{\"name\":\"user\"}");
+    CHECK(has(r, "\"rev\":0") && has(r, "\"doc\":null"));
+    r = call(MESH_DOC_PUT, 1, "{\"name\":\"user\",\"base\":0,\"doc\":{\"keys\":{\"a\":{\"v\":\"1\",\"at\":5}}}}");
+    CHECK(has(r, "\"saved\":true") && has(r, "\"rev\":1"));
+    r = call(MESH_DOC_GET, 2, "{\"name\":\"user\"}");
+    CHECK(has(r, "\"rev\":1") && has(r, "{\"keys\":{\"a\":{\"v\":\"1\",\"at\":5}}}"));
+    /* A write against an old revision is answered with what is there. */
+    r = call(MESH_DOC_PUT, 2, "{\"name\":\"user\",\"base\":0,\"doc\":{\"keys\":{}}}");
+    CHECK(has(r, "\"saved\":false") && has(r, "\"rev\":1") && has(r, "\"a\":{\"v\":\"1\""));
+    CHECK(has(call(MESH_DOC_PUT, 2, "{\"name\":\"../x\",\"base\":0,\"doc\":{}}"), "bad_request"));
+    CHECK(has(call(MESH_DOC_PUT, 2, "{\"name\":\"user\",\"base\":1,\"doc\":[1]}"), "bad_request"));
+    CHECK(has(call(MESH_DOC_PUT, 2, "{\"name\":\"user\",\"base\":1,\"doc\":{\"a\":}}"), "invalid_json"));
+    /* Survives a restart. */
+    reload();
+    CHECK(has(call(MESH_DOC_GET, 1, "{\"name\":\"user\"}"), "\"rev\":1"));
+}
+
+/* The bytes of v1/doc-<name>, or "" (a static buffer). */
+static const char *doc_file(const char *name) {
+    static char text[4096];
+    char path[512];
+    size_t n = 0;
+    FILE *f;
+    snprintf(path, sizeof path, "%s/v1/doc-%s", g_dir, name);
+    text[0] = 0;
+    if ((f = fopen(path, "rb"))) {
+        n = fread(text, 1, sizeof text - 1, f);
+        fclose(f);
+    }
+    text[n] = 0;
+    return text;
+}
+
+/* A document that is there but cannot be read is never answered as one never written and never written over. */
+static void test_doc_unreadable(void) {
+    char path[512];
+    const char *r;
+    FILE *f;
+    start();
+    CHECK(has(call(MESH_DOC_PUT, 1, "{\"name\":\"settings\",\"base\":0,\"doc\":{\"settings\":[{\"id\":\"a\"}]}}"),
+              "\"saved\":true"));
+    snprintf(path, sizeof path, "%s/v1/doc-settings", g_dir);
+    /* It cannot be opened (when run as root, anything can: then this part proves nothing). */
+    CHECK(chmod(path, 0) == 0);
+    if (access(path, R_OK) != 0) {
+        r = call(MESH_DOC_GET, 1, "{\"name\":\"settings\"}");
+        CHECK(has(r, "\"ok\":false") && has(r, "\"err\":\"doc_unreadable\"") && !has(r, "\"doc\""));
+        r = call(MESH_DOC_PUT, 1, "{\"name\":\"settings\",\"base\":0,\"doc\":{\"settings\":[]}}");
+        CHECK(has(r, "\"err\":\"doc_unreadable\"") && !has(r, "\"saved\""));
+    }
+    CHECK(chmod(path, 0600) == 0);
+    r = call(MESH_DOC_GET, 1, "{\"name\":\"settings\"}");
+    CHECK(has(r, "\"rev\":1") && has(r, "{\"settings\":[{\"id\":\"a\"}]}"));
+    /* It is not a document (cut short): the same, and it stays as it is. */
+    if ((f = fopen(path, "wb"))) {
+        fputs("4\n{\"settings\":[{\"id\":", f);
+        fclose(f);
+    }
+    CHECK(has(call(MESH_DOC_GET, 1, "{\"name\":\"settings\"}"), "\"err\":\"doc_unreadable\""));
+    CHECK(has(call(MESH_DOC_PUT, 1, "{\"name\":\"settings\",\"base\":0,\"doc\":{}}"), "\"err\":\"doc_unreadable\""));
+    CHECK(has(call(MESH_DOC_PUT, 1, "{\"name\":\"settings\",\"base\":4,\"doc\":{}}"), "\"err\":\"doc_unreadable\""));
+    CHECK(!strcmp(doc_file("settings"), "4\n{\"settings\":[{\"id\":"));
+    /* One never written is still none. */
+    r = call(MESH_DOC_GET, 1, "{\"name\":\"other\"}");
+    CHECK(has(r, "\"ok\":true") && has(r, "\"rev\":0") && has(r, "\"doc\":null"));
+}
+
+/* A document that is not JSON every reader takes is refused, and what was there stays. */
+static void test_doc_json(void) {
+    static const char *const bad[] = {
+        "{\"a\":01}",                 /* a leading zero */
+        "{\"a\":-01}",                /* the same, negative */
+        "{\"a\":1.}",                 /* no digit after the point */
+        "{\"a\":\"\\x\"}",            /* not an escape */
+        "{\"a\":\"\\u12\"}",          /* a short \u */
+        "{\"a\":\"\\ud800\"}",        /* half a pair */
+        "{\"a\":\"\\udc00\"}",        /* the other half, alone */
+        "{\"a\":\"\\ud800\\u0041\"}", /* a pair that is not one */
+        "{\"a\":\"\xc0\x80\"}",       /* an overlong UTF-8 form */
+        "{\"a\":\"\xed\xa0\x80\"}",   /* a surrogate in UTF-8 */
+        "{\"a\":\"\xf5\x80\x80\x80\"}", /* past U+10FFFF */
+        "{\"a\":\"\xe2\x82\"}",       /* cut short */
+        "{\"a\":\"\x80\"}",           /* a stray continuation byte */
+        "{\"a\":\"tab\there\"}",      /* a control byte */
+        "{\"a\":nul}",
+    };
+    char body[256];
+    const char *r;
+    size_t k;
+    start();
+    CHECK(has(call(MESH_DOC_PUT, 1, "{\"name\":\"user\",\"base\":0,\"doc\":{\"v\":1}}"), "\"saved\":true"));
+    for (k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+        snprintf(body, sizeof body, "{\"name\":\"user\",\"base\":1,\"doc\":%s}", bad[k]);
+        r = call(MESH_DOC_PUT, 1, body);
+        if (!has(r, "\"err\":\"invalid_json\"")) fprintf(stderr, "accepted: %s -> %s\n", bad[k], r);
+        CHECK(has(r, "\"err\":\"invalid_json\""));
+    }
+    CHECK(!strcmp(doc_file("user"), "1\n{\"v\":1}"));
+    /* What every reader takes still goes in. */
+    r = call(MESH_DOC_PUT, 1,
+             "{\"name\":\"user\",\"base\":1,\"doc\":{\"a\":0,\"b\":-0.5e+3,\"c\":[10,true,null],"
+             "\"d\":\"\\u00e9\\ud83d\\ude00\\\"\\\\\\/\\b\\f\\n\\r\\t\",\"e\":\"\xc3\xa9\xf0\x9f\x98\x80\"}}");
+    CHECK(has(r, "\"saved\":true") && has(r, "\"rev\":2"));
+}
+
+/* A document as large as a request can carry is kept; one past it is refused. */
+static void test_doc_size(void) {
+    static char body[MESH_DOC_REQ_MAX + 128];
+    const size_t ok = MESH_DOC_MAX;
+    size_t n;
+    start();
+    n = (size_t)snprintf(body, sizeof body, "{\"name\":\"big\",\"base\":0,\"doc\":{\"v\":\"");
+    memset(body + n, 'x', ok - n);
+    snprintf(body + ok, 64, "\"}}");
+    CHECK(has(call(MESH_DOC_PUT, 1, body), "\"saved\":true"));
+    CHECK(has(call(MESH_DOC_GET, 1, "{\"name\":\"big\"}"), "\"rev\":1"));
+    memset(body + ok, 'x', MESH_DOC_REQ_MAX - ok);
+    snprintf(body + MESH_DOC_REQ_MAX, 64, "\"}}");
+    CHECK(has(call(MESH_DOC_PUT, 1, body), "too_large"));
+}
+
 int main(void) {
     snprintf(g_dir, sizeof g_dir, "%s/mesh_selftest.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
     if (!mkdtemp(g_dir)) return 1;
@@ -390,6 +514,10 @@ int main(void) {
     test_events();
     test_locks();
     test_no_folder();
+    test_docs();
+    test_doc_unreadable();
+    test_doc_json();
+    test_doc_size();
     {
         char cmd[400];
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_dir);

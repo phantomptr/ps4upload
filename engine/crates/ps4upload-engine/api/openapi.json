@@ -1179,6 +1179,40 @@
         ],
         "type": "object"
       },
+      "DocPut": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "base": {
+            "description": "The revision this was made from (0: never written).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "doc": {
+            "additionalProperties": {},
+            "description": "The document.",
+            "type": "object"
+          },
+          "name": {
+            "description": "The document's name: lower-case letters, digits, `-` and `_`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "base",
+          "doc"
+        ],
+        "type": "object"
+      },
       "EjectBody": {
         "properties": {
           "addr": {
@@ -3989,6 +4023,35 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SettingsBackupSave": {
+        "properties": {
+          "bundle": {
+            "description": "`{meta: {generated_at_ms, reason, device}, local_storage: {key: string}}`."
+          },
+          "reason": {
+            "description": "Why: `daily`, `before-sync`, `before-restore` or `manual`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "bundle"
+        ],
+        "type": "object"
+      },
+      "SettingsPatch": {
+        "properties": {
+          "settings": {
+            "additionalProperties": {},
+            "description": "Each setting's name and new value; null: back to the default.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings"
+        ],
         "type": "object"
       },
       "Share": {
@@ -11420,6 +11483,158 @@
             "required": true
           },
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/mesh/doc": {
+      "get": {
+        "description": "`GET /api/mesh/doc?addr=&name=` — `{\"supported\":true,\"rev\",\"doc\"}`: a document the devices on\nthe PS4 share through it; `doc` null and `rev` 0 when never written. `\"supported\":false`: the\nhelper is from before it kept any.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "The document's name: lower-case letters, digits, `-` and `_`.",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error",
+            "description": "Too large"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "`{\"supported\":true,\"rev\",\"doc\"}`: a document the devices on the PS4 share through it; `doc` null and `rev` 0 when never written",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/mesh/doc {addr, name, base, doc}` — `{\"supported\":true,\"saved\":true,\"rev\"}`, or\n`\"saved\":false` with the `rev` and `doc` there now when another device wrote since `base`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error",
+            "description": "Too large"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "`{\"supported\":true,\"saved\":true,\"rev\"}`, or `\"saved\":false` with the `rev` and `doc` there now when another device wrote since `base`",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
         }
       }
     },
@@ -26967,6 +27182,260 @@
         }
       }
     },
+    "/api/settings": {
+      "get": {
+        "description": "`GET /api/settings` — `{rev, settings: {name: value}, set: [names set on purpose], schema}`:\nthe app's settings, by name.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "`{rev, settings: {name: value}, set: [names set on purpose], schema}`: the app's settings, by name",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "patch": {
+        "description": "`PATCH /api/settings {settings: {name: value}}` — `{rev, settings, set}`. All of it or nothing:\n400 `bad_settings` names what is wrong.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "413": {
+            "$ref": "#/components/responses/Error",
+            "description": "Too large"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "`{rev, settings, set}`",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/settings-backup": {
+      "get": {
+        "description": "`GET /api/settings-backup` — `{backups:[{id,at,reason,device,keys,bytes}]}`, newest first: the\ncopies of the app's settings this engine keeps.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "`{backups:[{id,at,reason,device,keys,bytes}]}`, newest first: the copies of the app's settings this engine keeps",
+        "tags": [
+          "settings-backup"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/settings-backup {reason, bundle}` — `{id}`: keeps a copy of the app's settings (the\nnewest 14 stay).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsBackupSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "`{id}`: keeps a copy of the app's settings (the newest 14 stay)",
+        "tags": [
+          "settings-backup"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/settings-backup/get": {
+      "get": {
+        "description": "`GET /api/settings-backup/get?id=` — one copy, as it was saved.",
+        "parameters": [
+          {
+            "description": "A backup's `id`.",
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One copy, as it was saved",
+        "tags": [
+          "settings-backup"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/settings/backup": {
       "get": {
         "description": "`GET /api/settings/backup` — `{format, version, engine, created_at_ms, files:{name: object}}`.",
@@ -28096,7 +28565,7 @@
         }
       },
       "put": {
-        "description": "`PUT /api/shared/prefs {base_rev, keys}` — `{rev}`. Another browser saved since `base_rev`:\n409 `changed`.",
+        "description": "`PUT /api/shared/prefs {base_rev, keys}` — `{rev}`. Another browser saved since `base_rev`:\n409 `changed`. A setting whose name says it holds a secret is left out.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -31076,6 +31545,9 @@
     {
       "description": "Tasks the engine runs at a time of day: save backups, a look for leftovers, rest mode, reminders.",
       "name": "schedules"
+    },
+    {
+      "name": "settings-backup"
     },
     {
       "name": "share"

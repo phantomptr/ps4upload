@@ -133,6 +133,8 @@ pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
+pub mod settings_api;
+pub mod settings_backup;
 pub mod settings_store;
 mod share;
 pub mod shared_consoles;
@@ -477,6 +479,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/mesh/device", post(mesh_api::device))
         .route("/api/mesh/settings", post(mesh_api::settings))
         .route("/api/mesh/announce", post(mesh_api::announce))
+        .route(
+            "/api/mesh/doc",
+            get(shared_prefs::doc_get).post(shared_prefs::doc_put),
+        )
         .route(
             "/api/upload/stage",
             post(browser_upload::stage).layer(axum::extract::DefaultBodyLimit::disable()),
@@ -1072,6 +1078,37 @@ pub fn router(state: AppState) -> Router {
                 move || settings_store::backup(State(st))
             }),
         )
+        // The app's settings by name (settings_api.rs), and the copies of them kept here
+        // (settings_backup.rs).
+        .route(
+            "/api/settings",
+            get({
+                let st = later_state.clone();
+                move || settings_api::get(State(st))
+            })
+            .patch({
+                let st = later_state.clone();
+                move |b| settings_api::patch(State(st), b)
+            }),
+        )
+        .route(
+            "/api/settings-backup",
+            get({
+                let st = later_state.clone();
+                move || settings_backup::list(State(st))
+            })
+            .post({
+                let st = later_state.clone();
+                move |b| settings_backup::save(State(st), b)
+            }),
+        )
+        .route(
+            "/api/settings-backup/get",
+            get({
+                let st = later_state.clone();
+                move |q| settings_backup::get(State(st), q)
+            }),
+        )
         .route(
             "/api/shared/prefs",
             get({
@@ -1140,8 +1177,14 @@ fn cors() -> tower_http::cors::CorsLayer {
                 .collect::<Vec<_>>(),
         )
         // PUT: the app's switches for what agents may do (`/api/mcp/access`) and experimental
-        // features (`/api/settings/experimental`); DELETE: `/mcp`.
-        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
+        // features (`/api/settings/experimental`); PATCH: `/api/settings`; DELETE: `/mcp`.
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
         .allow_headers([header::CONTENT_TYPE])
         // The app reads the PS4's refusal code from it (also in the JSON body).
         .expose_headers([header::HeaderName::from_static("x-ps4-code")])
