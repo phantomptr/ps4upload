@@ -998,8 +998,8 @@ impl Queue {
             let reply = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
             return Err(End::refused(status, &reply));
         }
-        // The PS4 fetches a link itself; anything else comes from this computer.
-        if crate::link::is_link(src) {
+        // The PS4 fetches an http link itself; anything else comes from this computer.
+        if crate::link::is_link(src) && !crate::link::is_https(src) {
             return Ok(());
         }
         let route = format!("/api/ps4/install/reach?addr={addr}");
@@ -1015,6 +1015,20 @@ impl Queue {
         }
     }
 
+    /// PS4Upload Play's own update: the PS4 takes no whole app over an installed one, so the old
+    /// one goes first (its settings are in a folder of their own and stay).
+    async fn play_app_to_replace(&self, item: &Item) -> Option<String> {
+        let src = item.request.get("src").and_then(Value::as_str)?;
+        if !crate::play_app_install::is_bundled(src) {
+            return None;
+        }
+        let addr = crate::mcp::encode_component(&item.addr);
+        let route = format!("/api/play/app/installed?addr={addr}");
+        let (status, v) = self.call(Method::GET, &route, None).await;
+        (status.is_success() && v["action"] == "update")
+            .then(|| crate::play_app_install::TITLE_ID.to_string())
+    }
+
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {
         if let Some(task) = item.job.clone().filter(|_| item.attach) {
             let end = self.follow_install(item, &task).await;
@@ -1022,7 +1036,11 @@ impl Queue {
             self.set(&item.id, |i| i.attach = false);
             return end;
         }
-        if let Some(title) = item.uninstall_first.clone() {
+        let first = match item.uninstall_first.clone() {
+            Some(t) => Some(t),
+            None => self.play_app_to_replace(item).await,
+        };
+        if let Some(title) = first {
             // What cannot be installed is no reason to lose the game that is there.
             if let Err(mut end) = self.can_install(item).await {
                 end.error = Some(format!(

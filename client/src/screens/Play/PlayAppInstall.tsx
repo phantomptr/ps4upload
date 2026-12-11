@@ -167,7 +167,6 @@ export function PlayAppInstall({ host }: { host: string | null }) {
           {note.text}
         </p>
       )}
-      <p className="text-xs text-[var(--color-muted)]">{tr("ps4_room_not_tried", undefined, "Not tried on a PS4 yet.")}</p>
       {dialog}
     </section>
   );

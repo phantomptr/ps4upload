@@ -79,6 +79,11 @@ fn bundled_now() -> Option<(String, String, String, bool)> {
     bundled(std::env::var(PKG_ENV).ok())
 }
 
+/// Whether `src` is the package this engine installs as PS4Upload Play.
+pub(crate) fn is_bundled(src: &str) -> bool {
+    bundled_now().is_some_and(|(_, _, s, _)| s == src.trim())
+}
+
 /// What the app's card offers: the installed `NN.NN` against the package's.
 pub(crate) fn action(installed: Option<&str>, bundled: Option<&str>) -> &'static str {
     match (installed, bundled) {
@@ -193,6 +198,24 @@ pub async fn install(State(st): State<AppState>, Json(b): Json<InstallBody>) -> 
         "PS4Upload Play {version} ({}) to {addr}",
         if local { "local package" } else { "release" }
     );
+    if app.is_some() {
+        // The PS4 takes no whole app over an installed one: the old one goes first, once the new
+        // one is known to be there. Its settings are in a folder of their own and stay.
+        if let Err(r) = crate::pkg_host::check_source(&src, &addr).await {
+            return *r;
+        }
+        let gone: crate::api::UninstallBody =
+            match serde_json::from_value(json!({ "addr": addr, "title_id": TITLE_ID })) {
+                Ok(b) => b,
+                Err(e) => {
+                    return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string())
+                }
+            };
+        let r = crate::api::uninstall(State(st.clone()), Json(gone)).await;
+        if r.status() != StatusCode::OK && r.status() != StatusCode::NOT_FOUND {
+            return r;
+        }
+    }
     let body: crate::pkg_host::StreamBody =
         match serde_json::from_value(json!({ "addr": addr, "src": src })) {
             Ok(b) => b,

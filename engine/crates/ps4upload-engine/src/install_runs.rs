@@ -788,6 +788,17 @@ pub fn follow(st: AppState, run: RunHandle) {
             crate::messages::install_status_seen(&st, &addr, task, &s);
             let code = s.get("error").and_then(Value::as_str).unwrap_or("");
             if !ok_code(code) {
+                // Off the PS4's download list: a failed one left there makes it refuse the next
+                // try as already installed.
+                if !crate::nexhen::is_task(task) {
+                    let _ = crate::api::text_call_value(
+                        &st,
+                        Some(addr.clone()),
+                        ps4upload_ava1::gen::METHOD_INSTALL_CANCEL,
+                        json!({ "task": task }),
+                    )
+                    .await;
+                }
                 run.fail(
                     "install_failed",
                     &s["message"].as_str().map_or_else(

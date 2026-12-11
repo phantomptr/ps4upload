@@ -6,13 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-Tried on a PS4 Pro: PS4Upload Play installs, opens, lists the public rooms and closes. Joining a
+Tried on a PS4 Pro: PS4Upload Play installs, updates, opens, lists the public rooms and closes. Joining a
 room is not tested on a PS4 yet. Send the helper again after updating.
 
 - **Install PS4Upload Play** works. It failed with "The engine couldn't use that request", and so did
   every package from an https link. Your computer now passes the package on, so keep PS4Upload open
   until it is installed.
-- **Installs** that worked are no longer shown as failed.
+- **Updating PS4Upload Play** takes the old version off first, as a PS4 needs. Its settings stay.
+- **Installs** that worked are no longer shown as failed. One that failed can be tried again: the PS4
+  said it was already installed.
 - **Cancelling an install** frees the queue at once.
 - **Rest, restart and power off** say so when the PS4 didn't do it.
 - **Profile pictures** up to 20 MB can be sent. Over about 1.5 MB failed.
