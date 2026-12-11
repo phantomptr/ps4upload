@@ -5154,6 +5154,36 @@ const zhCN: Translations = {
   conn_status_auth: "登录失败",
   conn_status_offline: "离线",
   conn_status_unknown: "未检查",
+  // TV mode (screens/Tv)
+  play_title: "畅玩",
+  pt_confirm_stop: "停止畅玩将为 {n} 位好友结束畅玩房间。要继续吗？",
+  // Home (screens/Home)
+  v5_home_rest_mode: "休息模式中",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "早上好，{name}",
+  v5_home_greeting_afternoon_name: "下午好，{name}",
+  v5_home_greeting_evening_name: "晚上好，{name}",
+  v5_home_notifications: "通知",
+  v5_home_view_all: "查看全部",
+  v5_home_no_notifications: "没有通知。",
+  v5_home_servers_empty: "通过 SMB、FTP 或 SFTP/WebDAV 直接从你的 NAS 或共享文件夹选择游戏。",
+  v5_home_servers_connect: "连接 NAS 或服务器",
+  network_shares: "网络共享",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "上一组游戏",
+  home_recent_games_next: "更多游戏",
+  nav_move_up_item: "上移 {name}",
+  nav_move_down_item: "下移 {name}",
+  nav_pinned_edit: "编辑",
+  nav_pinned_done: "完成",
+  more_theme: "主题",
+  nav_hidden_marker: "已从侧边栏隐藏",
+  nav_show_item: "在侧边栏显示{name}",
+  more_search_clear: "清除搜索",
+  more_no_results_desc: "换个词试试——页面名称也可用英文标题匹配。",
+  more_description: "所有页面，以及你的主机和应用设置。",
+  logged_error_count: "已记录的错误：{count}",
 };
 
 export default zhCN;

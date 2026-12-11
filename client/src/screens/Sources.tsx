@@ -111,7 +111,9 @@ export function ServersSection() {
   useEffect(() => {
     if (sources === null) return;
     const edit = params.get("edit");
-    if (params.get("add")) setEditing("new");
+    const browse = params.get("browse");
+    if (browse) setBrowsing(sources.find((s) => s.id === browse) ?? null);
+    else if (params.get("add")) setEditing("new");
     else if (edit) setEditing(sources.find((s) => s.id === edit) ?? null);
     else return;
     setParams({}, { replace: true });

@@ -5154,6 +5154,36 @@ const zhTW: Translations = {
   conn_status_auth: "登入失敗",
   conn_status_offline: "離線",
   conn_status_unknown: "未檢查",
+  // TV mode (screens/Tv)
+  play_title: "暢玩",
+  pt_confirm_stop: "停止暢玩將為 {n} 位好友結束暢玩房間。要繼續嗎？",
+  // Home (screens/Home)
+  v5_home_rest_mode: "休息模式中",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "早安，{name}",
+  v5_home_greeting_afternoon_name: "午安，{name}",
+  v5_home_greeting_evening_name: "晚上好，{name}",
+  v5_home_notifications: "通知",
+  v5_home_view_all: "檢視全部",
+  v5_home_no_notifications: "沒有通知。",
+  v5_home_servers_empty: "透過 SMB、FTP 或 SFTP/WebDAV 直接從您的 NAS 或共用資料夾選擇遊戲。",
+  v5_home_servers_connect: "連線 NAS 或伺服器",
+  network_shares: "網路共用",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "上一組遊戲",
+  home_recent_games_next: "更多遊戲",
+  nav_move_up_item: "上移 {name}",
+  nav_move_down_item: "下移 {name}",
+  nav_pinned_edit: "編輯",
+  nav_pinned_done: "完成",
+  more_theme: "佈景主題",
+  nav_hidden_marker: "已從側邊欄隱藏",
+  nav_show_item: "在側邊欄顯示{name}",
+  more_search_clear: "清除搜尋",
+  more_no_results_desc: "換個字詞試試——畫面名稱也可用英文標題比對。",
+  more_description: "所有畫面，以及你的主機與應用程式設定。",
+  logged_error_count: "已記錄的錯誤：{count}",
 };
 
 export default zhTW;

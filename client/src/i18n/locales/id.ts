@@ -5154,6 +5154,36 @@ const id: Translations = {
   conn_status_auth: "Gagal masuk",
   conn_status_offline: "Luring",
   conn_status_unknown: "Belum diperiksa",
+  // TV mode (screens/Tv)
+  play_title: "Main",
+  pt_confirm_stop: "Menghentikan Main akan mengakhiri Ruang Main untuk {n} teman. Lanjutkan?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "Dalam mode istirahat",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Selamat pagi, {name}",
+  v5_home_greeting_afternoon_name: "Selamat siang, {name}",
+  v5_home_greeting_evening_name: "Selamat malam, {name}",
+  v5_home_notifications: "Notifikasi",
+  v5_home_view_all: "Lihat semua",
+  v5_home_no_notifications: "Tidak ada notifikasi.",
+  v5_home_servers_empty: "Pilih game langsung dari NAS-mu atau folder bersama, lewat SMB, FTP, atau SFTP/WebDAV.",
+  v5_home_servers_connect: "Hubungkan NAS atau server",
+  network_shares: "Berbagi jaringan",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Game sebelumnya",
+  home_recent_games_next: "Game lainnya",
+  nav_move_up_item: "Pindahkan {name} ke atas",
+  nav_move_down_item: "Pindahkan {name} ke bawah",
+  nav_pinned_edit: "Ubah",
+  nav_pinned_done: "Selesai",
+  more_theme: "Tema",
+  nav_hidden_marker: "Disembunyikan dari bilah samping",
+  nav_show_item: "Tampilkan {name} di bilah samping",
+  more_search_clear: "Bersihkan pencarian",
+  more_no_results_desc: "Coba kata lain — nama layar juga cocok dengan judul bahasa Inggrisnya.",
+  more_description: "Semua layar, plus konsol dan pengaturan aplikasi Anda.",
+  logged_error_count: "Kesalahan tercatat: {count}",
 };
 
 export default id;

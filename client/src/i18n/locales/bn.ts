@@ -5154,6 +5154,36 @@ const bn: Translations = {
   conn_status_auth: "সাইন-ইন ব্যর্থ",
   conn_status_offline: "অফলাইন",
   conn_status_unknown: "পরীক্ষা হয়নি",
+  // TV mode (screens/Tv)
+  play_title: "খেলুন",
+  pt_confirm_stop: "খেলা থামালে {n} জন বন্ধুর জন্য প্লে রুম শেষ হবে। চালিয়ে যাবেন?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "রেস্ট মোডে",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "সুপ্রভাত, {name}",
+  v5_home_greeting_afternoon_name: "শুভ অপরাহ্ন, {name}",
+  v5_home_greeting_evening_name: "শুভ সন্ধ্যা, {name}",
+  v5_home_notifications: "বিজ্ঞপ্তি",
+  v5_home_view_all: "সব দেখুন",
+  v5_home_no_notifications: "কোনো বিজ্ঞপ্তি নেই",
+  v5_home_servers_empty: "SMB, FTP বা SFTP/WebDAV দিয়ে আপনার NAS বা শেয়ার করা ফোল্ডার থেকে সরাসরি গেম বেছে নিন।",
+  v5_home_servers_connect: "NAS বা সার্ভার সংযোগ",
+  network_shares: "নেটওয়ার্ক শেয়ার",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "আগের গেম",
+  home_recent_games_next: "আরও গেম",
+  nav_move_up_item: "{name} উপরে সরান",
+  nav_move_down_item: "{name} নিচে সরান",
+  nav_pinned_edit: "সম্পাদনা",
+  nav_pinned_done: "সম্পন্ন",
+  more_theme: "থিম",
+  nav_hidden_marker: "সাইডবার থেকে লুকানো",
+  nav_show_item: "সাইডবারে {name} দেখান",
+  more_search_clear: "অনুসন্ধান মুছুন",
+  more_no_results_desc: "অন্য শব্দ চেষ্টা করুন — স্ক্রিনের নাম ইংরেজি শিরোনামেও মেলে।",
+  more_description: "সব স্ক্রিন, সেই সাথে আপনার কনসোল ও অ্যাপ সেটিংস।",
+  logged_error_count: "লগ করা ত্রুটি: {count}",
 };
 
 export default bn;

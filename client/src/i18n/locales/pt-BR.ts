@@ -5154,6 +5154,36 @@ const ptBR: Translations = {
   conn_status_auth: "Falha no login",
   conn_status_offline: "Offline",
   conn_status_unknown: "Não verificado",
+  // TV mode (screens/Tv)
+  play_title: "Jogar",
+  pt_confirm_stop: "Parar o Jogar encerra a Sala de jogo para {n} amigo(s). Continuar?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "No modo de repouso",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Bom dia, {name}",
+  v5_home_greeting_afternoon_name: "Boa tarde, {name}",
+  v5_home_greeting_evening_name: "Boa noite, {name}",
+  v5_home_notifications: "Notificações",
+  v5_home_view_all: "Ver tudo",
+  v5_home_no_notifications: "Nenhuma notificação.",
+  v5_home_servers_empty: "Escolha jogos direto do seu NAS ou de uma pasta compartilhada, por SMB, FTP ou SFTP/WebDAV.",
+  v5_home_servers_connect: "Conectar um NAS ou servidor",
+  network_shares: "Compartilhamentos de rede",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Jogos anteriores",
+  home_recent_games_next: "Mais jogos",
+  nav_move_up_item: "Mover {name} para cima",
+  nav_move_down_item: "Mover {name} para baixo",
+  nav_pinned_edit: "Editar",
+  nav_pinned_done: "Concluir",
+  more_theme: "Tema",
+  nav_hidden_marker: "Oculta da barra lateral",
+  nav_show_item: "Mostrar {name} na barra lateral",
+  more_search_clear: "Limpar busca",
+  more_no_results_desc: "Tente outra palavra — os nomes também correspondem aos títulos em inglês.",
+  more_description: "Todas as telas, além dos seus consoles e ajustes do app.",
+  logged_error_count: "Erros registrados: {count}",
 };
 
 export default ptBR;

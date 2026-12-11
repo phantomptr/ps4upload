@@ -13,7 +13,7 @@ vi.mock("zustand", async (orig) => {
 
 const { default: TvHome } = await import("./index");
 const { useConsolesStore } = await import("../../state/consoles");
-import { tvCardState, tvFocusTarget, tvPrimary, tvPrimaryRoute } from "./tvCard";
+import { leaveAfterAsking, tvCardState, tvFocusTarget, tvPrimary } from "./tvCard";
 
 const render = () =>
   renderToStaticMarkup(
@@ -27,13 +27,13 @@ const has = (html: string, id: string) => html.includes(`data-testid="${id}"`);
 describe("TV mode's home", () => {
   beforeEach(() => useConsolesStore.setState({ consoles: [], selected: null }));
 
-  it("with no PS4: Add your PS4, the main screens, and no Remote Play button", () => {
+  it("with no PS4: Add your PS4, joining a friend, and no Remote Play button", () => {
     const html = render();
     expect(html).toContain('data-state="none"');
     expect(html).toContain("No PS4 yet");
     expect(has(html, "tv-add")).toBe(true);
     expect(has(html, "tv-play")).toBe(false);
-    expect(has(html, "tv-go-install")).toBe(true);
+    expect(has(html, "tv-join-go")).toBe(true);
     expect(has(html, "tv-full-app")).toBe(true);
   });
 
@@ -43,7 +43,7 @@ describe("TV mode's home", () => {
     expect(html).toContain("Living room");
     expect(has(html, "tv-play")).toBe(true);
     expect(html).toMatch(/data-testid="tv-play"[^>]*>|data-tv-primary=""[^>]*data-testid="tv-play"/);
-    expect(html.indexOf('data-testid="tv-play"')).toBeLessThan(html.indexOf('data-testid="tv-go-install"'));
+    expect(html.indexOf('data-testid="tv-play"')).toBeLessThan(html.indexOf('data-testid="tv-join-go"'));
     // One PS4: nothing to switch to.
     expect(has(html, "tv-switch")).toBe(false);
   });
@@ -59,23 +59,33 @@ describe("TV mode's home", () => {
 
 describe("TV mode's card", () => {
   it("says what the PS4 is ready for", () => {
-    expect(tvCardState({ hasConsole: false, paired: true, streaming: true })).toBe("none");
-    expect(tvCardState({ hasConsole: true, paired: null, streaming: false })).toBe("checking");
-    expect(tvCardState({ hasConsole: true, paired: false, streaming: false })).toBe("setup");
-    expect(tvCardState({ hasConsole: true, paired: true, streaming: false })).toBe("ready");
-    expect(tvCardState({ hasConsole: true, paired: true, streaming: true })).toBe("playing");
+    const card = (over: Partial<Parameters<typeof tvCardState>[0]> = {}) =>
+      tvCardState({ hasConsole: true, paired: true, streaming: false, power: "awake", ...over });
+    expect(card({ hasConsole: false, streaming: true })).toBe("none");
+    expect(card({ paired: null })).toBe("checking");
+    expect(card({ paired: false, power: "rest" })).toBe("setup");
+    expect(card()).toBe("on");
+    expect(card({ power: "rest" })).toBe("rest");
+    expect(card({ power: "unreachable" })).toBe("unreachable");
+    expect(card({ power: "unknown" })).toBe("checking");
+    expect(card({ streaming: true, paired: null })).toBe("playing");
   });
 
-  it("its main button, where it goes and where the remote starts", () => {
+  it("its main button, and where the remote starts", () => {
     expect(tvPrimary("none")).toBe("add");
     expect(tvPrimary("setup")).toBe("setup");
     expect(tvPrimary("playing")).toBe("resume");
-    expect(tvPrimary("ready")).toBe("play");
-    expect(tvPrimary("checking")).toBe("play");
-    expect(tvPrimaryRoute("add")).toBe("/connection");
-    expect(tvPrimaryRoute("setup")).toBe("/play/setup");
-    expect(tvPrimaryRoute("play")).toBe("/play");
+    for (const s of ["on", "rest", "unreachable", "checking"] as const) expect(tvPrimary(s)).toBe("play");
     expect(tvFocusTarget("play")).toBe("tv-play");
+    // No PS4 of its own: joining a friend's game is what the screen is for.
+    expect(tvFocusTarget("add")).toBe("tv-join-go");
+  });
+
+  it("Back leaves only on a yes", async () => {
+    let left = 0;
+    expect(await leaveAfterAsking(async () => false, () => left++)).toBe(false);
+    expect(await leaveAfterAsking(async () => true, () => left++)).toBe(true);
+    expect(left).toBe(1);
   });
 });
 

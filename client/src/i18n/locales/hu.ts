@@ -5154,6 +5154,36 @@ const hu: Translations = {
   conn_status_auth: "Sikertelen bejelentkezés",
   conn_status_offline: "Offline",
   conn_status_unknown: "Nincs ellenőrizve",
+  // TV mode (screens/Tv)
+  play_title: "Játék",
+  pt_confirm_stop: "A Játék leállítása {n} barátnak véget vet a Játékszobának. Folytatod?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "Nyugalmi módban",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Jó reggelt, {name}",
+  v5_home_greeting_afternoon_name: "Jó napot, {name}",
+  v5_home_greeting_evening_name: "Jó estét, {name}",
+  v5_home_notifications: "Értesítések",
+  v5_home_view_all: "Összes megtekintése",
+  v5_home_no_notifications: "Nincsenek értesítések.",
+  v5_home_servers_empty: "Válassz játékot közvetlenül a NAS-odról vagy egy megosztott mappából, SMB-n, FTP-n vagy SFTP/WebDAV-n keresztül.",
+  v5_home_servers_connect: "NAS vagy kiszolgáló csatlakoztatása",
+  network_shares: "Hálózati megosztások",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Előző játékok",
+  home_recent_games_next: "További játékok",
+  nav_move_up_item: "{name} feljebb",
+  nav_move_down_item: "{name} lejjebb",
+  nav_pinned_edit: "Szerkesztés",
+  nav_pinned_done: "Kész",
+  more_theme: "Téma",
+  nav_hidden_marker: "Elrejtve az oldalsávon",
+  nav_show_item: "{name} megjelenítése az oldalsávon",
+  more_search_clear: "Keresés törlése",
+  more_no_results_desc: "Próbálj más szót — a képernyőnevek az angol címükre is illeszkednek.",
+  more_description: "Minden képernyő, plusz a konzolaid és az alkalmazás beállításai.",
+  logged_error_count: "Naplózott hibák: {count}",
 };
 
 export default hu;

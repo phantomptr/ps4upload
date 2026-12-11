@@ -5154,6 +5154,36 @@ const th: Translations = {
   conn_status_auth: "ลงชื่อเข้าใช้ไม่สำเร็จ",
   conn_status_offline: "ออฟไลน์",
   conn_status_unknown: "ยังไม่ได้ตรวจสอบ",
+  // TV mode (screens/Tv)
+  play_title: "เล่น",
+  pt_confirm_stop: "การหยุดเล่นจะจบห้องเล่นเกมสำหรับเพื่อน {n} คน ดำเนินการต่อไหม?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "อยู่ในโหมดพัก",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "อรุณสวัสดิ์ {name}",
+  v5_home_greeting_afternoon_name: "สวัสดีตอนบ่าย {name}",
+  v5_home_greeting_evening_name: "สวัสดีตอนเย็น {name}",
+  v5_home_notifications: "การแจ้งเตือน",
+  v5_home_view_all: "ดูทั้งหมด",
+  v5_home_no_notifications: "ไม่มีการแจ้งเตือน",
+  v5_home_servers_empty: "เลือกเกมจาก NAS หรือโฟลเดอร์แชร์ได้โดยตรง ผ่าน SMB, FTP หรือ SFTP/WebDAV",
+  v5_home_servers_connect: "เชื่อมต่อ NAS หรือเซิร์ฟเวอร์",
+  network_shares: "แชร์บนเครือข่าย",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "เกมก่อนหน้า",
+  home_recent_games_next: "เกมเพิ่มเติม",
+  nav_move_up_item: "ย้าย {name} ขึ้น",
+  nav_move_down_item: "ย้าย {name} ลง",
+  nav_pinned_edit: "แก้ไข",
+  nav_pinned_done: "เสร็จ",
+  more_theme: "ธีม",
+  nav_hidden_marker: "ซ่อนจากแถบด้านข้าง",
+  nav_show_item: "แสดง {name} ในแถบด้านข้าง",
+  more_search_clear: "ล้างการค้นหา",
+  more_no_results_desc: "ลองใช้คำอื่น — ชื่อหน้าจอค้นหาด้วยชื่อภาษาอังกฤษได้เช่นกัน",
+  more_description: "ทุกหน้าจอ พร้อมเครื่องของคุณและการตั้งค่าแอป",
+  logged_error_count: "ข้อผิดพลาดที่บันทึก: {count}",
 };
 
 export default th;

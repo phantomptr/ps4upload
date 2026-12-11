@@ -5161,6 +5161,36 @@ const en: Translations = {
   conn_status_auth: "Sign-in failed",
   conn_status_offline: "Offline",
   conn_status_unknown: "Not checked",
+  // TV mode (screens/Tv)
+  play_title: "Play",
+  pt_confirm_stop: "Stopping Play ends the Play Room for {n} friend(s). Continue?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "In rest mode",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Good morning, {name}",
+  v5_home_greeting_afternoon_name: "Good afternoon, {name}",
+  v5_home_greeting_evening_name: "Good evening, {name}",
+  v5_home_notifications: "Notifications",
+  v5_home_view_all: "View all",
+  v5_home_no_notifications: "No notifications.",
+  v5_home_servers_empty: "Pick games straight from your NAS or a shared folder, over SMB, FTP or SFTP/WebDAV.",
+  v5_home_servers_connect: "Connect a NAS or server",
+  network_shares: "Network Shares",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Previous games",
+  home_recent_games_next: "More games",
+  nav_move_up_item: "Move {name} up",
+  nav_move_down_item: "Move {name} down",
+  nav_pinned_edit: "Edit",
+  nav_pinned_done: "Done",
+  more_theme: "Theme",
+  nav_hidden_marker: "Hidden from the sidebar",
+  nav_show_item: "Show {name} in the sidebar",
+  more_search_clear: "Clear search",
+  more_no_results_desc: "Try a different word — screen names also match their English titles.",
+  more_description: "Every screen, plus your consoles and app settings.",
+  logged_error_count: "Logged errors: {count}",
 };
 
 export default en;

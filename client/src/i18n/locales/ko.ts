@@ -5154,6 +5154,36 @@ const ko: Translations = {
   conn_status_auth: "로그인 실패",
   conn_status_offline: "오프라인",
   conn_status_unknown: "확인 안 됨",
+  // TV mode (screens/Tv)
+  play_title: "플레이",
+  pt_confirm_stop: "플레이를 멈추면 친구 {n}명의 플레이 룸도 끝나요. 계속할까요?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "휴식 모드",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "좋은 아침이에요, {name}님",
+  v5_home_greeting_afternoon_name: "좋은 오후예요, {name}님",
+  v5_home_greeting_evening_name: "좋은 저녁이에요, {name}님",
+  v5_home_notifications: "알림",
+  v5_home_view_all: "모두 보기",
+  v5_home_no_notifications: "알림이 없습니다.",
+  v5_home_servers_empty: "NAS나 공유 폴더에서 SMB, FTP, SFTP/WebDAV로 바로 게임을 고르세요.",
+  v5_home_servers_connect: "NAS 또는 서버 연결",
+  network_shares: "네트워크 공유",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "이전 게임",
+  home_recent_games_next: "다음 게임",
+  nav_move_up_item: "{name} 위로 이동",
+  nav_move_down_item: "{name} 아래로 이동",
+  nav_pinned_edit: "편집",
+  nav_pinned_done: "완료",
+  more_theme: "테마",
+  nav_hidden_marker: "사이드바에서 숨김",
+  nav_show_item: "사이드바에 {name} 표시",
+  more_search_clear: "검색 지우기",
+  more_no_results_desc: "다른 단어로 검색해 보세요 — 화면 이름은 영문 제목으로도 검색됩니다.",
+  more_description: "모든 화면과 콘솔 및 앱 설정.",
+  logged_error_count: "기록된 오류: {count}",
 };
 
 export default ko;

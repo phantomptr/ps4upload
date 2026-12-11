@@ -55,6 +55,16 @@ export function useTailnet(): AppTailnetStatus | null {
   return status;
 }
 
+/** This device's own place on Tailscale. */
+export function selfTailnet(st: AppTailnetStatus | null): "on" | "paused" | "connecting" | "system" | "none" {
+  if (!st) return "none";
+  // The Tailscale app carries this device (PS4Upload's own is not set up).
+  if (!st.enabled && !st.signed_in && st.backend === "system") return "system";
+  if (st.enabled) return st.state === "running" ? "on" : "connecting";
+  // Off with a sign-in kept: paused (on again needs no sign-in).
+  return st.signed_in ? "paused" : "none";
+}
+
 /** One PS4 as the engine knows it on Tailscale. */
 export interface ConsoleOnTailnet {
   /** Its Tailscale address (100.x.y.z). */

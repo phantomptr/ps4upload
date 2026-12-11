@@ -5154,6 +5154,36 @@ const tr: Translations = {
   conn_status_auth: "Oturum açılamadı",
   conn_status_offline: "Çevrimdışı",
   conn_status_unknown: "Kontrol edilmedi",
+  // TV mode (screens/Tv)
+  play_title: "Oyna",
+  pt_confirm_stop: "Oyna'yı durdurmak, {n} arkadaş için Oyun Odasını bitirir. Devam edilsin mi?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "Dinlenme modunda",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Günaydın, {name}",
+  v5_home_greeting_afternoon_name: "İyi günler, {name}",
+  v5_home_greeting_evening_name: "İyi akşamlar, {name}",
+  v5_home_notifications: "Bildirimler",
+  v5_home_view_all: "Tümünü gör",
+  v5_home_no_notifications: "Bildirim yok.",
+  v5_home_servers_empty: "Oyunları doğrudan NAS'ından ya da paylaşılan bir klasörden SMB, FTP veya SFTP/WebDAV ile seç.",
+  v5_home_servers_connect: "Bir NAS ya da sunucu bağla",
+  network_shares: "Ağ paylaşımları",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Önceki oyunlar",
+  home_recent_games_next: "Daha fazla oyun",
+  nav_move_up_item: "{name} yukarı taşı",
+  nav_move_down_item: "{name} aşağı taşı",
+  nav_pinned_edit: "Düzenle",
+  nav_pinned_done: "Bitti",
+  more_theme: "Tema",
+  nav_hidden_marker: "Kenar çubuğunda gizli",
+  nav_show_item: "{name} ögesini kenar çubuğunda göster",
+  more_search_clear: "Aramayı temizle",
+  more_no_results_desc: "Başka bir kelime deneyin — ekran adları İngilizce başlıklarıyla da eşleşir.",
+  more_description: "Tüm ekranlar, ayrıca konsollarınız ve uygulama ayarları.",
+  logged_error_count: "Kaydedilen hata: {count}",
 };
 
 export default tr;

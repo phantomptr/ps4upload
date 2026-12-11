@@ -5154,6 +5154,36 @@ const ja: Translations = {
   conn_status_auth: "サインインに失敗",
   conn_status_offline: "オフライン",
   conn_status_unknown: "未確認",
+  // TV mode (screens/Tv)
+  play_title: "プレイ",
+  pt_confirm_stop: "プレイを止めると、フレンド{n}人のプレイルームも終了します。続けますか？",
+  // Home (screens/Home)
+  v5_home_rest_mode: "レストモード中",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "おはようございます、{name}さん",
+  v5_home_greeting_afternoon_name: "こんにちは、{name}さん",
+  v5_home_greeting_evening_name: "こんばんは、{name}さん",
+  v5_home_notifications: "通知",
+  v5_home_view_all: "すべて表示",
+  v5_home_no_notifications: "通知はありません。",
+  v5_home_servers_empty: "NAS や共有フォルダーから SMB、FTP、SFTP/WebDAV で直接ゲームを選べます。",
+  v5_home_servers_connect: "NAS またはサーバーに接続",
+  network_shares: "ネットワーク共有",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "前のゲーム",
+  home_recent_games_next: "次のゲーム",
+  nav_move_up_item: "{name} を上へ移動",
+  nav_move_down_item: "{name} を下へ移動",
+  nav_pinned_edit: "編集",
+  nav_pinned_done: "完了",
+  more_theme: "テーマ",
+  nav_hidden_marker: "サイドバーでは非表示",
+  nav_show_item: "{name} をサイドバーに表示",
+  more_search_clear: "検索をクリア",
+  more_no_results_desc: "別の語句をお試しください — 画面名は英語表記でも一致します。",
+  more_description: "すべての画面と、本体およびアプリ設定。",
+  logged_error_count: "記録されたエラー: {count}",
 };
 
 export default ja;

@@ -5154,6 +5154,36 @@ const fa: Translations = {
   conn_status_auth: "ورود ناموفق بود",
   conn_status_offline: "آفلاین",
   conn_status_unknown: "بررسی نشده",
+  // TV mode (screens/Tv)
+  play_title: "بازی",
+  pt_confirm_stop: "توقف «بازی»، اتاق بازی را برای {n} دوست تمام می‌کند. ادامه می‌دهید؟",
+  // Home (screens/Home)
+  v5_home_rest_mode: "در حالت استراحت",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "صبح بخیر، {name}",
+  v5_home_greeting_afternoon_name: "عصر بخیر، {name}",
+  v5_home_greeting_evening_name: "عصر بخیر، {name}",
+  v5_home_notifications: "اعلان‌ها",
+  v5_home_view_all: "مشاهده‌ی همه",
+  v5_home_no_notifications: "اعلانی نیست.",
+  v5_home_servers_empty: "بازی‌ها را مستقیم از NAS یا پوشه‌ی اشتراکی خود انتخاب کنید، از طریق SMB، FTP یا SFTP/WebDAV.",
+  v5_home_servers_connect: "اتصال به NAS یا سرور",
+  network_shares: "اشتراک‌های شبکه",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "بازی‌های قبلی",
+  home_recent_games_next: "بازی‌های بیشتر",
+  nav_move_up_item: "انتقال {name} به بالا",
+  nav_move_down_item: "انتقال {name} به پایین",
+  nav_pinned_edit: "ویرایش",
+  nav_pinned_done: "تمام",
+  more_theme: "تم",
+  nav_hidden_marker: "پنهان از نوار کناری",
+  nav_show_item: "نمایش {name} در نوار کناری",
+  more_search_clear: "پاک کردن جستجو",
+  more_no_results_desc: "کلمه‌ی دیگری امتحان کنید — نام صفحه‌ها با عناوین انگلیسی‌شان هم مطابقت می‌کنند.",
+  more_description: "هر صفحه، به‌علاوه‌ی کنسول‌ها و تنظیمات برنامه.",
+  logged_error_count: "خطاهای ثبت‌شده: {count}",
 };
 
 export default fa;

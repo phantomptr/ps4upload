@@ -5154,6 +5154,36 @@ const pl: Translations = {
   conn_status_auth: "Logowanie nieudane",
   conn_status_offline: "Offline",
   conn_status_unknown: "Nie sprawdzono",
+  // TV mode (screens/Tv)
+  play_title: "Graj",
+  pt_confirm_stop: "Zatrzymanie Graj zakończy Pokój gry dla znajomych: {n}. Kontynuować?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "W trybie spoczynku",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Dzień dobry, {name}",
+  v5_home_greeting_afternoon_name: "Dzień dobry, {name}",
+  v5_home_greeting_evening_name: "Dobry wieczór, {name}",
+  v5_home_notifications: "Powiadomienia",
+  v5_home_view_all: "Pokaż wszystko",
+  v5_home_no_notifications: "Brak powiadomień.",
+  v5_home_servers_empty: "Wybieraj gry prosto ze swojego NAS-a lub folderu udostępnionego przez SMB, FTP lub SFTP/WebDAV.",
+  v5_home_servers_connect: "Połącz NAS lub serwer",
+  network_shares: "Udziały sieciowe",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Poprzednie gry",
+  home_recent_games_next: "Więcej gier",
+  nav_move_up_item: "Przenieś wyżej: {name}",
+  nav_move_down_item: "Przenieś niżej: {name}",
+  nav_pinned_edit: "Edytuj",
+  nav_pinned_done: "Gotowe",
+  more_theme: "Motyw",
+  nav_hidden_marker: "Ukryte na pasku bocznym",
+  nav_show_item: "Pokaż {name} na pasku bocznym",
+  more_search_clear: "Wyczyść wyszukiwanie",
+  more_no_results_desc: "Spróbuj innego słowa — nazwy ekranów pasują też do angielskich tytułów.",
+  more_description: "Wszystkie ekrany, a także twoje konsole i ustawienia aplikacji.",
+  logged_error_count: "Zapisane błędy: {count}",
 };
 
 export default pl;

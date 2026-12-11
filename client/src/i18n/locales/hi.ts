@@ -5154,6 +5154,36 @@ const hi: Translations = {
   conn_status_auth: "साइन-इन विफल",
   conn_status_offline: "ऑफ़लाइन",
   conn_status_unknown: "जाँचा नहीं गया",
+  // TV mode (screens/Tv)
+  play_title: "खेलें",
+  pt_confirm_stop: "खेलें रोकने से {n} दोस्त(ों) के लिए प्ले रूम खत्म हो जाएगा। जारी रखें?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "रेस्ट मोड में",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "सुप्रभात, {name}",
+  v5_home_greeting_afternoon_name: "नमस्कार, {name}",
+  v5_home_greeting_evening_name: "शुभ संध्या, {name}",
+  v5_home_notifications: "सूचनाएँ",
+  v5_home_view_all: "सभी देखें",
+  v5_home_no_notifications: "कोई सूचना नहीं।",
+  v5_home_servers_empty: "SMB, FTP या SFTP/WebDAV पर अपने NAS या साझा फ़ोल्डर से सीधे गेम चुनें।",
+  v5_home_servers_connect: "NAS या सर्वर जोड़ें",
+  network_shares: "नेटवर्क शेयर",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "पिछले गेम",
+  home_recent_games_next: "और गेम",
+  nav_move_up_item: "{name} ऊपर ले जाएँ",
+  nav_move_down_item: "{name} नीचे ले जाएँ",
+  nav_pinned_edit: "संपादित करें",
+  nav_pinned_done: "हो गया",
+  more_theme: "थीम",
+  nav_hidden_marker: "साइडबार से छिपा",
+  nav_show_item: "साइडबार में {name} दिखाएँ",
+  more_search_clear: "खोज साफ़ करें",
+  more_no_results_desc: "कोई और शब्द आज़माएँ — स्क्रीन नाम उनके अंग्रेज़ी शीर्षकों से भी मेल खाते हैं।",
+  more_description: "सभी स्क्रीन, साथ ही आपके कंसोल और ऐप सेटिंग्स।",
+  logged_error_count: "लॉग की गई त्रुटियाँ: {count}",
 };
 
 export default hi;

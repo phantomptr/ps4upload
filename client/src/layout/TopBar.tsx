@@ -417,7 +417,7 @@ export function ConsoleTabs() {
 }
 
 /** Reload the app; asks first while a job runs (its progress would leave this window). */
-export function ReloadButton() {
+export function ReloadButton({ testId = "reload-page" }: { testId?: string } = {}) {
   const tr = useTr();
   const { confirm, dialog } = useConfirm();
   const running = useWorkRunning();
@@ -441,7 +441,7 @@ export function ReloadButton() {
         aria-label={tr("topbar_reload_page")}
         title={tr("topbar_reload_page")}
         className="icon-orb-button"
-        data-testid="reload-page"
+        data-testid={testId}
       >
         <RotateCw size={18} aria-hidden />
       </button>
@@ -450,7 +450,8 @@ export function ReloadButton() {
   );
 }
 
-function ThemeButton() {
+/** Light or dark. With `label`, a button with words (More); else the top bar's icon. */
+export function ThemeButton({ label: words }: { label?: string } = {}) {
   const tr = useTr();
   const theme = useSettings((s) => s.theme);
   const setSettings = useSettings((s) => s.set);
@@ -467,9 +468,10 @@ function ThemeButton() {
       onClick={() => setSettings({ theme: dark ? "light" : "dark" })}
       aria-label={label}
       title={label}
-      className="icon-orb-button"
+      className={words ? "chip h-11 gap-2 px-4 text-sm font-medium" : "icon-orb-button"}
     >
       {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+      {words}
     </button>
   );
 }

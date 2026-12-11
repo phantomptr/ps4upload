@@ -5154,6 +5154,36 @@ const de: Translations = {
   conn_status_auth: "Anmeldung fehlgeschlagen",
   conn_status_offline: "Offline",
   conn_status_unknown: "Nicht geprüft",
+  // TV mode (screens/Tv)
+  play_title: "Spielen",
+  pt_confirm_stop: "Wenn du Spielen beendest, endet der Spieleraum für {n} Freund(e). Weiter?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "Im Ruhemodus",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Guten Morgen, {name}",
+  v5_home_greeting_afternoon_name: "Guten Tag, {name}",
+  v5_home_greeting_evening_name: "Guten Abend, {name}",
+  v5_home_notifications: "Benachrichtigungen",
+  v5_home_view_all: "Alle anzeigen",
+  v5_home_no_notifications: "Keine Benachrichtigungen.",
+  v5_home_servers_empty: "Wähle Spiele direkt von deinem NAS oder einem freigegebenen Ordner, über SMB, FTP oder SFTP/WebDAV.",
+  v5_home_servers_connect: "NAS oder Server verbinden",
+  network_shares: "Netzwerkfreigaben",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Vorherige Spiele",
+  home_recent_games_next: "Weitere Spiele",
+  nav_move_up_item: "{name} nach oben verschieben",
+  nav_move_down_item: "{name} nach unten verschieben",
+  nav_pinned_edit: "Bearbeiten",
+  nav_pinned_done: "Fertig",
+  more_theme: "Design",
+  nav_hidden_marker: "In der Seitenleiste ausgeblendet",
+  nav_show_item: "{name} in der Seitenleiste anzeigen",
+  more_search_clear: "Suche löschen",
+  more_no_results_desc: "Versuch ein anderes Wort – Namen passen auch zu ihren englischen Titeln.",
+  more_description: "Alle Bildschirme sowie deine Konsolen und App-Einstellungen.",
+  logged_error_count: "Protokollierte Fehler: {count}",
 };
 
 export default de;

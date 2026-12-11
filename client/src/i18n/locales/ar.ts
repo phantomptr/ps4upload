@@ -5154,6 +5154,36 @@ const ar: Translations = {
   conn_status_auth: "فشل تسجيل الدخول",
   conn_status_offline: "غير متصل",
   conn_status_unknown: "لم يُفحص",
+  // TV mode (screens/Tv)
+  play_title: "العب",
+  pt_confirm_stop: "إيقاف اللعب ينهي غرفة اللعب لـ {n} من الأصدقاء. متابعة؟",
+  // Home (screens/Home)
+  v5_home_rest_mode: "في وضع الراحة",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "صباح الخير يا {name}",
+  v5_home_greeting_afternoon_name: "مساء الخير يا {name}",
+  v5_home_greeting_evening_name: "مساء الخير يا {name}",
+  v5_home_notifications: "الإشعارات",
+  v5_home_view_all: "عرض الكل",
+  v5_home_no_notifications: "لا توجد إشعارات.",
+  v5_home_servers_empty: "اختر الألعاب مباشرة من جهاز NAS أو مجلد مشترك، عبر SMB أو FTP أو SFTP/WebDAV.",
+  v5_home_servers_connect: "توصيل NAS أو خادم",
+  network_shares: "مشاركات الشبكة",
+  v5_home_cpu: "المعالج",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "الألعاب السابقة",
+  home_recent_games_next: "مزيد من الألعاب",
+  nav_move_up_item: "نقل {name} لأعلى",
+  nav_move_down_item: "نقل {name} لأسفل",
+  nav_pinned_edit: "تعديل",
+  nav_pinned_done: "تم",
+  more_theme: "المظهر",
+  nav_hidden_marker: "مخفية من الشريط الجانبي",
+  nav_show_item: "إظهار {name} في الشريط الجانبي",
+  more_search_clear: "مسح البحث",
+  more_no_results_desc: "جرّب كلمة أخرى — أسماء الشاشات تطابق أيضًا عناوينها الإنجليزية.",
+  more_description: "كل الشاشات، بالإضافة إلى أجهزتك وإعدادات التطبيق.",
+  logged_error_count: "الأخطاء المسجّلة: {count}",
 };
 
 export default ar;

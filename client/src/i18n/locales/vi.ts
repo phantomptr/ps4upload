@@ -5154,6 +5154,36 @@ const vi: Translations = {
   conn_status_auth: "Đăng nhập thất bại",
   conn_status_offline: "Ngoại tuyến",
   conn_status_unknown: "Chưa kiểm tra",
+  // TV mode (screens/Tv)
+  play_title: "Chơi",
+  pt_confirm_stop: "Dừng Chơi sẽ kết thúc Phòng chơi với {n} người bạn. Tiếp tục?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "Đang ở chế độ nghỉ",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Chào buổi sáng, {name}",
+  v5_home_greeting_afternoon_name: "Chào buổi chiều, {name}",
+  v5_home_greeting_evening_name: "Chào buổi tối, {name}",
+  v5_home_notifications: "Thông báo",
+  v5_home_view_all: "Xem tất cả",
+  v5_home_no_notifications: "Không có thông báo.",
+  v5_home_servers_empty: "Chọn trò chơi ngay từ NAS hoặc thư mục chia sẻ của bạn, qua SMB, FTP hoặc SFTP/WebDAV.",
+  v5_home_servers_connect: "Kết nối NAS hoặc máy chủ",
+  network_shares: "Chia sẻ mạng",
+  v5_home_cpu: "CPU",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Trò chơi trước",
+  home_recent_games_next: "Thêm trò chơi",
+  nav_move_up_item: "Chuyển {name} lên",
+  nav_move_down_item: "Chuyển {name} xuống",
+  nav_pinned_edit: "Sửa",
+  nav_pinned_done: "Xong",
+  more_theme: "Giao diện",
+  nav_hidden_marker: "Đã ẩn khỏi thanh bên",
+  nav_show_item: "Hiện {name} trên thanh bên",
+  more_search_clear: "Xóa tìm kiếm",
+  more_no_results_desc: "Thử từ khác — tên màn hình cũng khớp với tiêu đề tiếng Anh.",
+  more_description: "Tất cả màn hình, cùng với máy của bạn và cài đặt ứng dụng.",
+  logged_error_count: "Số lỗi đã ghi: {count}",
 };
 
 export default vi;

@@ -5154,6 +5154,36 @@ const ru: Translations = {
   conn_status_auth: "Ошибка входа",
   conn_status_offline: "Не в сети",
   conn_status_unknown: "Не проверено",
+  // TV mode (screens/Tv)
+  play_title: "Игра",
+  pt_confirm_stop: "Если остановить Игру, игровая комната закроется для друзей ({n}). Продолжить?",
+  // Home (screens/Home)
+  v5_home_rest_mode: "В режиме покоя",
+  // Home (screens/Home)
+  v5_home_greeting_morning_name: "Доброе утро, {name}",
+  v5_home_greeting_afternoon_name: "Добрый день, {name}",
+  v5_home_greeting_evening_name: "Добрый вечер, {name}",
+  v5_home_notifications: "Уведомления",
+  v5_home_view_all: "Показать все",
+  v5_home_no_notifications: "Уведомлений нет.",
+  v5_home_servers_empty: "Выбирайте игры прямо со своего NAS или общей папки по SMB, FTP или SFTP/WebDAV.",
+  v5_home_servers_connect: "Подключить NAS или сервер",
+  network_shares: "Сетевые ресурсы",
+  v5_home_cpu: "ЦП",
+  v5_home_soc: "SoC",
+  home_recent_games_prev: "Предыдущие игры",
+  home_recent_games_next: "Ещё игры",
+  nav_move_up_item: "Переместить выше: {name}",
+  nav_move_down_item: "Переместить ниже: {name}",
+  nav_pinned_edit: "Изменить",
+  nav_pinned_done: "Готово",
+  more_theme: "Тема",
+  nav_hidden_marker: "Скрыто с боковой панели",
+  nav_show_item: "Показать «{name}» на боковой панели",
+  more_search_clear: "Очистить поиск",
+  more_no_results_desc: "Попробуйте другое слово — названия также ищутся по английским вариантам.",
+  more_description: "Все экраны, а также ваши консоли и настройки приложения.",
+  logged_error_count: "Записанных ошибок: {count}",
 };
 
 export default ru;
