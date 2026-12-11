@@ -492,9 +492,88 @@ pub fn companion(_addr: &str) -> Result<Option<Companion>> {
     Ok(None)
 }
 
-/// The users signed in on the console: the PS4 helper does not list them for the room code.
-pub fn users(_addr: &str) -> Result<Vec<ConsoleUser>> {
-    Ok(Vec::new())
+/// What the last look at each console's users found, by address without its port.
+static USERS_KNOWN: Mutex<Option<HashMap<String, UsersKnown>>> = Mutex::new(None);
+
+#[derive(Clone, Default)]
+struct UsersKnown {
+    /// The helper says who is signed in (one from before 0.0.13 does not).
+    listed: bool,
+    /// The users with no PlayStation account.
+    local: Vec<(u32, String)>,
+}
+
+/// Whether `console`'s helper names the users signed in, as last looked at ([`users`]).
+pub fn lists_users(console: &str) -> bool {
+    with_known(console, |k| k.listed).unwrap_or(false)
+}
+
+/// The users of `console` with no PlayStation account, as last looked at.
+pub fn local_users(console: &str) -> Option<Vec<(u32, String)>> {
+    with_known(console, |k| k.local.clone())
+}
+
+fn with_known<R>(console: &str, f: impl FnOnce(&UsersKnown) -> R) -> Option<R> {
+    let g = USERS_KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    g.as_ref()?.get(&crate::room_rp::host_key(console)).map(f)
+}
+
+/// The users signed in on the console (`rp.readiness` and `user.list`). A helper that does not say
+/// who is signed in names only the one in front.
+pub fn users(addr: &str) -> Result<Vec<ConsoleUser>> {
+    let front: serde_json::Value =
+        answer(call(addr, gen::METHOD_RP_READINESS, &serde_json::json!({})))?;
+    let all: serde_json::Value = answer(call(addr, gen::METHOD_USER_LIST, &serde_json::json!({})))?;
+    let (users, known) = users_of(&front, &all);
+    USERS_KNOWN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(crate::room_rp::host_key(addr), known);
+    Ok(users)
+}
+
+fn users_of(front: &serde_json::Value, all: &serde_json::Value) -> (Vec<ConsoleUser>, UsersKnown) {
+    let id = |v: &serde_json::Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
+    let fg = id(&front["foreground"]);
+    let listed = front["signed_in"].as_array();
+    let signed: Vec<u32> = match listed {
+        Some(a) => a.iter().filter_map(id).collect(),
+        None => fg.into_iter().collect(),
+    };
+    let rows = || all["users"].as_array().into_iter().flatten();
+    let name = |u: &serde_json::Value| u["name"].as_str().unwrap_or("").trim().to_string();
+    let users = signed
+        .iter()
+        .map(|u| ConsoleUser {
+            id: *u,
+            name: rows()
+                .find(|r| id(&r["user_id"]) == Some(*u))
+                .map(name)
+                .unwrap_or_default(),
+            foreground: fg == Some(*u),
+        })
+        .collect();
+    // No account id on any of a user's rows: no account.
+    let has_account = |u: u32| {
+        rows().any(|r| {
+            id(&r["user_id"]) == Some(u)
+                && r["state"]["account_id"]
+                    .as_str()
+                    .is_none_or(|a| a.bytes().any(|b| b != b'0'))
+        })
+    };
+    let local = rows()
+        .filter_map(|r| Some((id(&r["user_id"])?, name(r))))
+        .filter(|(u, _)| !has_account(*u))
+        .collect();
+    (
+        users,
+        UsersKnown {
+            listed: listed.is_some(),
+            local,
+        },
+    )
 }
 
 /// One slot's state.
@@ -643,6 +722,30 @@ fn count_or_bool<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_signed_in_users_are_the_helpers_two_answers() {
+        let all = serde_json::json!({"users": [
+            {"slot": 1, "user_id": 11, "name": "Anna", "state": {"account_id": "0807060504030201"}},
+            {"slot": 2, "user_id": 12, "name": "Ben", "state": {"account_id": "0000000000000000"}},
+            {"slot": 3, "user_id": 13, "name": "Cleo", "state": {"account_id": null}},
+        ]});
+        let front = serde_json::json!({"foreground": 11, "signed_in": [11, 12]});
+        let (users, known) = users_of(&front, &all);
+        let got: Vec<_> = users
+            .iter()
+            .map(|u| (u.id, u.name.as_str(), u.foreground))
+            .collect();
+        assert_eq!(got, [(11, "Anna", true), (12, "Ben", false)]);
+        assert!(known.listed);
+        // One whose account could not be read is not taken for local.
+        assert_eq!(known.local, [(12, "Ben".to_string())]);
+        // A helper from before it says only who is in front.
+        let (users, known) = users_of(&serde_json::json!({"foreground": 11}), &all);
+        assert_eq!((users.len(), known.listed), (1, false));
+        let (users, _) = users_of(&serde_json::json!({"foreground": -1}), &all);
+        assert!(users.is_empty());
+    }
 
     #[test]
     fn a_helpers_answer_about_guest_controllers_is_kept_a_while() {

@@ -6,6 +6,10 @@
 //! 1. **Ask before you knock.** A session-init is not a free question: it
 //!    reserves the console's one Remote Play slot. So readiness is checked
 //!    with DDP discovery (UDP 987 on a PS4), which takes nothing.
+//!    A silent one is looked at by TCP before it is called unreachable: a PS4 answers discovery
+//!    from a random port, so an address translation on the way (Docker, a VPN) drops the answer.
+//!    The helper's port taking a connection means awake; Remote Play's alone may be rule 2, so a
+//!    wake goes first and a reset afterwards is "still waking".
 //! 2. **A console in rest mode looks half alive.** It answers DDP with 620
 //!    ("Server Standby") and still hands out a session nonce, then resets or
 //!    refuses the control connection because it has not booted. This is what
@@ -47,6 +51,8 @@ pub const RELEASE_AFTER_CLEAN_STOP: Duration = Duration::from_secs(12);
 pub const RELEASE_AFTER_DROP: Duration = Duration::from_secs(35);
 /// After an "in use" answer.
 pub const IN_USE_BACKOFF: Duration = Duration::from_secs(30);
+/// After a session start reset by a console that was only just asked to wake.
+pub const WAKING_BACKOFF: Duration = Duration::from_secs(15);
 /// From DDP 200 after a wake until the Remote Play service takes sessions.
 const SETTLE_AFTER_WAKE: Duration = Duration::from_secs(5);
 
@@ -63,7 +69,9 @@ pub enum NotReady {
     /// The console says Remote Play is in use: mostly another device or Remote Play
     /// app, which is not going away by itself; try again after this long.
     InUse(Duration),
-    /// No answer to discovery at all.
+    /// A wake was sent and the console may not be up yet; try again after this long.
+    Waking(Duration),
+    /// No answer to discovery at all, nor on any port.
     Unreachable,
 }
 
@@ -79,6 +87,11 @@ impl std::fmt::Display for NotReady {
             NotReady::InUse(d) => write!(
                 f,
                 "Remote Play on the PS4 is in use, by another device or a session still finishing; try again in {} s",
+                d.as_secs().max(1)
+            ),
+            NotReady::Waking(d) => write!(
+                f,
+                "the PS4 is still waking; try again in {} s",
                 d.as_secs().max(1)
             ),
             NotReady::Unreachable => write!(f, "the PS4 does not answer on the network"),
@@ -308,7 +321,8 @@ impl std::fmt::Display for InitClosed {
 
 impl std::error::Error for InitClosed {}
 
-fn held_for(host: &str) -> Option<Duration> {
+/// How long a new session with `host` is still held off, if it is.
+pub fn held_for(host: &str) -> Option<Duration> {
     let m = next_allowed().lock().ok()?;
     let until = *m.get(host)?;
     until.checked_duration_since(Instant::now())
@@ -362,6 +376,23 @@ fn wait_awake(
     Ok(())
 }
 
+/// How sure [`prepare`] is that the console is awake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ready {
+    /// It said so, or its helper answers.
+    Awake,
+    /// Only its Remote Play port answers: a reset now means it is still waking (rule 2).
+    MaybeWaking,
+}
+
+/// What [`prepare`] asks of a console (tests: a stand-in's answers).
+struct Look<'a> {
+    discovery: &'a dyn Fn() -> Result<ddp::DdpStatus>,
+    tcp: &'a dyn Fn() -> ddp::TcpLook,
+    wake: &'a dyn Fn() -> Result<()>,
+    settle: Duration,
+}
+
 /// Get `host` ready for a session without touching its Remote Play slot:
 /// honours the hold-off, checks DDP, wakes a resting console when `wake`. `stop` ends the wait
 /// for a console waking ([`Cancelled`]): nobody is left to watch the session it would lead to.
@@ -372,7 +403,86 @@ pub fn prepare(
     budget: Duration,
     on_wake: &mut dyn FnMut(),
     stop: &mut dyn FnMut() -> bool,
-) -> Result<()> {
+) -> Result<Ready> {
+    let look = Look {
+        discovery: &|| ddp::probe(host, Duration::from_secs(2)),
+        tcp: &|| ddp::tcp_look(host),
+        wake: &|| {
+            let credential = credential_from_regist_key(&regist_key_hex(creds))?;
+            crate::wake::wake(host, &credential.to_string())
+        },
+        settle: SETTLE_AFTER_WAKE,
+    };
+    prepare_with(host, &look, wake, budget, on_wake, stop)
+}
+
+/// Discovery is silent: what its ports say instead (rule 1).
+fn prepare_silent(
+    host: &str,
+    look: &Look,
+    wake: bool,
+    budget: Duration,
+    on_wake: &mut dyn FnMut(),
+    stop: &mut dyn FnMut() -> bool,
+) -> Result<Ready> {
+    let seen = (look.tcp)();
+    crate::clog!(
+        Info,
+        "rp",
+        "rp guard: {host}: no discovery answer; helper port {}, Remote Play port {}",
+        if seen.helper { "open" } else { "closed" },
+        if seen.remote_play { "open" } else { "closed" }
+    );
+    if seen.helper {
+        return Ok(Ready::Awake);
+    }
+    if !wake {
+        return if seen.remote_play {
+            Ok(Ready::MaybeWaking)
+        } else {
+            Err(NotReady::Unreachable.into())
+        };
+    }
+    // The wake gets out even where the discovery answer does not come in, and does nothing to a
+    // console that is awake.
+    on_wake();
+    (look.wake)()?;
+    if seen.remote_play {
+        // Awake with no helper, or resting: told apart by what the session start does.
+        if sleep_or_stop(look.settle, stop) {
+            return Err(Cancelled.into());
+        }
+        return Ok(Ready::MaybeWaking);
+    }
+    let sure = std::cell::Cell::new(false);
+    let r = wait_awake(
+        budget,
+        look.settle,
+        &mut || {
+            let t = (look.tcp)();
+            let said = !t.helper && (look.discovery)().is_ok_and(|s| s.code == 200);
+            sure.set(t.helper || said);
+            // Not there before the wake: a console coming up.
+            sure.get() || t.remote_play
+        },
+        stop,
+    );
+    match r {
+        Ok(()) if sure.get() => Ok(Ready::Awake),
+        Ok(()) => Ok(Ready::MaybeWaking),
+        Err(e) if e.is::<Cancelled>() => Err(e),
+        Err(_) => Err(NotReady::Unreachable.into()),
+    }
+}
+
+fn prepare_with(
+    host: &str,
+    look: &Look,
+    wake: bool,
+    budget: Duration,
+    on_wake: &mut dyn FnMut(),
+    stop: &mut dyn FnMut() -> bool,
+) -> Result<Ready> {
     if let Some(left) = held_for(host) {
         crate::core_debug!(
             "rp guard: {host}: held off for {} s more (the last session's slot)",
@@ -381,14 +491,14 @@ pub fn prepare(
         return Err(NotReady::Busy(left).into());
     }
     let t0 = Instant::now();
-    let status = match ddp::probe(host, Duration::from_secs(2)) {
+    let status = match (look.discovery)() {
         Ok(s) => s,
         Err(e) => {
             crate::core_debug!(
                 "rp guard: {host}: no discovery answer in {} ms: {e:#}",
                 t0.elapsed().as_millis()
             );
-            return Err(NotReady::Unreachable.into());
+            return prepare_silent(host, look, wake, budget, on_wake, stop);
         }
     };
     crate::core_debug!(
@@ -399,18 +509,22 @@ pub fn prepare(
     );
     note_discovery(host, &status);
     match status.code {
-        200 => Ok(()),
+        200 => Ok(Ready::Awake),
         620 => {
             if !wake {
                 return Err(NotReady::Standby.into());
             }
             on_wake();
-            let credential = credential_from_regist_key(&regist_key_hex(creds))?;
-            crate::wake::wake(host, &credential.to_string())?;
+            (look.wake)()?;
             let r = wait_awake(
                 budget,
-                SETTLE_AFTER_WAKE,
-                &mut || ddp::probe(host, Duration::from_secs(2)).is_ok_and(|s| s.code == 200),
+                look.settle,
+                // A console that answered discovery and then goes silent may be up: its helper
+                // says so.
+                &mut || match (look.discovery)() {
+                    Ok(s) => s.code == 200,
+                    Err(_) => (look.tcp)().helper,
+                },
                 stop,
             );
             crate::core_debug!(
@@ -421,7 +535,7 @@ pub fn prepare(
                 },
                 t0.elapsed().as_millis()
             );
-            r
+            r.map(|()| Ready::Awake)
         }
         c => bail!("the PS4 answered discovery with {c} {}", status.status_text),
     }
@@ -430,6 +544,121 @@ pub fn prepare(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::cell::{Cell, RefCell};
+
+    /// A console that never answers discovery (its answer is lost on the way), whose ports answer
+    /// `tcp` in turn (the last for good). What prepare said, and how many wakes went out.
+    fn silent(tcp: &[(bool, bool)], wake: bool) -> (Result<Ready>, u32) {
+        let turns = RefCell::new(
+            tcp.iter()
+                .copied()
+                .collect::<std::collections::VecDeque<_>>(),
+        );
+        let wakes = Cell::new(0);
+        let look = Look {
+            discovery: &|| bail!("no reply"),
+            tcp: &|| {
+                let mut t = turns.borrow_mut();
+                let (helper, remote_play) = if t.len() > 1 {
+                    t.pop_front().unwrap()
+                } else {
+                    t[0]
+                };
+                ddp::TcpLook {
+                    helper,
+                    remote_play,
+                }
+            },
+            wake: &|| {
+                wakes.set(wakes.get() + 1);
+                Ok(())
+            },
+            settle: Duration::ZERO,
+        };
+        let r = prepare_with(
+            "10.255.1.1",
+            &look,
+            wake,
+            Duration::from_millis(30),
+            &mut || {},
+            &mut || false,
+        );
+        (r, wakes.get())
+    }
+
+    #[test]
+    fn a_console_silent_to_discovery_is_judged_by_its_ports() {
+        // Its helper answers: awake, nothing sent.
+        let (r, wakes) = silent(&[(true, true)], true);
+        assert_eq!((r.unwrap(), wakes), (Ready::Awake, 0));
+        // Remote Play's port alone: a wake goes out, and a reset after it is "still waking".
+        let (r, wakes) = silent(&[(false, true)], true);
+        assert_eq!((r.unwrap(), wakes), (Ready::MaybeWaking, 1));
+        let (r, wakes) = silent(&[(false, true)], false);
+        assert_eq!((r.unwrap(), wakes), (Ready::MaybeWaking, 0));
+        // Nothing, then up after the wake.
+        let (r, wakes) = silent(&[(false, false), (true, true)], true);
+        assert_eq!((r.unwrap(), wakes), (Ready::Awake, 1));
+        let (r, wakes) = silent(&[(false, false), (false, true)], true);
+        assert_eq!((r.unwrap(), wakes), (Ready::MaybeWaking, 1));
+        // Nothing at all: it did not answer.
+        for wake in [true, false] {
+            let (r, wakes) = silent(&[(false, false)], wake);
+            let e = r.unwrap_err();
+            assert_eq!(e.downcast_ref::<NotReady>(), Some(&NotReady::Unreachable));
+            assert!(e.to_string().contains("does not answer"), "{e}");
+            assert_eq!(wakes, u32::from(wake));
+        }
+    }
+
+    #[test]
+    fn a_console_waking_that_goes_silent_is_awake_once_its_helper_answers() {
+        let asked = Cell::new(0);
+        let look = Look {
+            discovery: &|| {
+                asked.set(asked.get() + 1);
+                if asked.get() > 1 {
+                    bail!("no reply");
+                }
+                Ok(ddp::DdpStatus {
+                    code: 620,
+                    ..Default::default()
+                })
+            },
+            tcp: &|| ddp::TcpLook {
+                helper: true,
+                remote_play: true,
+            },
+            wake: &|| Ok(()),
+            settle: Duration::ZERO,
+        };
+        let r = prepare_with(
+            "10.255.1.2",
+            &look,
+            true,
+            Duration::from_millis(30),
+            &mut || {},
+            &mut || false,
+        );
+        assert_eq!(r.unwrap(), Ready::Awake);
+    }
+
+    /// The real look: a fake console that takes connections and never answers UDP.
+    #[test]
+    fn ports_that_take_a_connection_are_seen() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let open = l.local_addr().unwrap().port();
+        let shut = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        let see = |helper, rp| ddp::tcp_look_at("127.0.0.1:9130", &[helper], rp);
+        let t = see(open, shut);
+        assert_eq!((t.helper, t.remote_play), (true, false));
+        let t = see(shut, open);
+        assert_eq!((t.helper, t.remote_play), (false, true));
+    }
 
     #[test]
     fn a_stop_ends_the_wait_for_a_console_waking() {

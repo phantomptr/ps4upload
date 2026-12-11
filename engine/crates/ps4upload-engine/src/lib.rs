@@ -124,7 +124,9 @@ pub mod rp_auto;
 pub(crate) mod rp_golive;
 pub mod rp_live;
 pub(crate) mod rp_live_ts;
+pub(crate) mod rp_page;
 pub mod rp_replay;
+pub(crate) mod rp_users;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
@@ -576,6 +578,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/notif/clear", post(messages::clear))
         .route("/api/ps4/rp/readiness", get(api::rp_readiness))
         .route("/api/ps4/rp/regist", post(rp::regist))
+        .route("/api/ps4/rp/pair", post(rp::pair))
         .route("/api/ps4/rp/status", get(rp::status))
         .route(
             "/api/ps4/rp/forget",
@@ -629,6 +632,18 @@ pub fn router(state: AppState) -> Router {
         .route("/api/join/room", post(join::room))
         .route("/api/join/unblock", post(join::unblock))
         .route("/api/join/seat", post(join::seat))
+        .route("/api/join/assign", post(join::assign))
+        .route("/api/join/host_user", post(join::host_user_set))
+        .route("/api/join/profiles", get(join::profiles))
+        .route("/api/join/take_back", post(join::quickplay::take_back))
+        .route("/api/join/give_back", post(join::quickplay::give_back))
+        .route(
+            "/api/join/take_back_all",
+            post(join::quickplay::take_back_all_route),
+        )
+        .route("/api/join/retry_pick", post(join::quickplay::retry_pick))
+        .route("/api/join/restart", post(join::quickplay::restart_route))
+        .route("/api/join/consoles/find", get(join::consoles_find_proxy))
         .route("/api/join/viewer", post(join::viewer_set))
         .route("/api/join/ready", post(join::ready))
         .route("/api/join/history", get(join_history::get))
@@ -675,6 +690,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/passcode", post(rp::passcode))
         .route("/api/ps4/rp/keyboard", post(rp::keyboard))
         .route("/api/ps4/rp/settings", post(rp::settings))
+        .route("/api/ps4/rp/picture", post(rp::picture))
+        .route("/api/ps4/rp/mic", post(rp::mic))
+        .route("/api/ps4/rp/user", post(rp_users::choose))
+        .route("/api/ps4/rp/signed-in", get(rp_users::signed_in))
         .route("/api/ps4/rp/frame", get(rp_auto::frame))
         .route("/api/ps4/rp/input", post(rp_auto::input))
         .route("/api/ps4/rp/input/release", post(rp_auto::release))
@@ -1283,6 +1302,9 @@ async fn version() -> Json<serde_json::Value> {
         "version": VERSION,
         // The helper is built into this engine (build.rs); the Docker release checks it.
         "helper_bundled": bundled_helper().is_some(),
+        // The web UI over HTTPS: its port and the certificate's SHA-256, for the "Open the secure
+        // version" link. Null while it is off.
+        "https": https_serve::info(),
     }))
 }
 

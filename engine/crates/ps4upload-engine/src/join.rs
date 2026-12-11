@@ -964,9 +964,28 @@ pub(crate) fn host_user(console: &str) -> Option<(u32, String)> {
         .and_then(|m| m.get(&host_key(console)).cloned())
 }
 
+pub(crate) fn set_host_user(console: &str, v: Option<(u32, String)>) {
+    let mut g = HOST_USER.lock().unwrap_or_else(|e| e.into_inner());
+    let m = g.get_or_insert_with(HashMap::new);
+    match v {
+        Some(v) => m.insert(host_key(console), v),
+        None => m.remove(&host_key(console)),
+    };
+}
+
 /// Tests: the local users (no PlayStation account) of each console, as the helper would say.
 #[cfg(test)]
 pub(crate) static TEST_LOCAL_USERS: Mutex<Option<HashMap<String, Vec<u32>>>> = Mutex::new(None);
+
+#[cfg(test)]
+pub(crate) fn set_test_local_users(console: &str, v: Option<Vec<u32>>) {
+    let mut g = TEST_LOCAL_USERS.lock().unwrap_or_else(|e| e.into_inner());
+    let m = g.get_or_insert_with(HashMap::new);
+    match v {
+        Some(v) => m.insert(host_key(console), v),
+        None => m.remove(&host_key(console)),
+    };
+}
 
 /// The users on `console` with no PlayStation account (local users), as the running stream's
 /// watch last read the registry ([`crate::rp_user_watch::local_users`]); None when not known,
@@ -1072,6 +1091,33 @@ pub(crate) fn users_seen(console: &str, users: &[vpad::ConsoleUser]) {
     })
     .unwrap_or_default();
     apply(console, fx);
+}
+
+/// Why user `user` can't be given to guest `id` now, or Ok with its name and whether it is in
+/// front. `users`: the users signed in on the PS4 (only those can be given).
+/// - `signed_out`: not signed in on the PS4;
+/// - `host_user`: the host's own (the one the host chose, or, not chosen, the one in front);
+/// - `in_use`: another player (here or within their return window) has it.
+pub(crate) fn assign_check(
+    users: &[vpad::ConsoleUser],
+    host: Option<u32>,
+    taken: &[u32],
+    user: u32,
+) -> Result<(String, bool), &'static str> {
+    let Some(u) = users.iter().find(|u| u.id == user) else {
+        return Err("signed_out");
+    };
+    let host = host.or_else(|| users.iter().find(|u| u.foreground).map(|u| u.id));
+    match host {
+        Some(h) if h == user => return Err("host_user"),
+        // Nobody known to be the host's: any one could be.
+        None => return Err("host_unknown"),
+        _ => {}
+    }
+    if taken.contains(&user) {
+        return Err("in_use");
+    }
+    Ok((clean_name(Some(&u.name)), u.foreground))
 }
 
 /// What goes to a guest's socket.
@@ -2404,6 +2450,14 @@ impl Party {
             .collect();
         v.sort_by_key(|s| s.player);
         v
+    }
+
+    fn taken_users(&self, id: u64) -> Vec<u32> {
+        self.guests
+            .iter()
+            .filter(|g| g.active() && g.id != id)
+            .filter_map(|g| g.assigned.as_ref().map(|a| a.user))
+            .collect()
     }
 
     fn guest_mut(&mut self, id: u64) -> Option<&mut Guest> {
@@ -3791,20 +3845,24 @@ fn apply(console: &str, fx: Vec<Effect>) {
             Effect::SeatPad(id, state) => crate::room_rp::push_guest_pad(console, id, state),
             Effect::Seat(None) => free_seat(console),
             Effect::Seat(Some(id)) => claim_seat(console, id),
-            Effect::Remake(id, seat) => match runtime() {
-                Some(h) => {
-                    h.spawn(quickplay::remake_pad(console.to_string(), id, seat));
+            // (The quick play tests' rooms have no pad to make; a runtime another test keeps would
+            // try, and let the player go.)
+            Effect::Remake(id, seat) => {
+                match runtime().filter(|_| !cfg!(test) || !console.starts_with("10.88.")) {
+                    Some(h) => {
+                        h.spawn(quickplay::remake_pad(console.to_string(), id, seat));
+                    }
+                    None => {
+                        // Nothing can make it: not left "being made" (that keeps the picking turn
+                        // theirs, with no end, and everyone behind them waiting).
+                        with_party(&host_key(console), |p| {
+                            if let Some(g) = p.guest_mut(id) {
+                                g.qp.remaking = false;
+                            }
+                        });
+                    }
                 }
-                None => {
-                    // Nothing can make it: not left "being made" (that keeps the picking turn
-                    // theirs, with no end, and everyone behind them waiting).
-                    with_party(&host_key(console), |p| {
-                        if let Some(g) = p.guest_mut(id) {
-                            g.qp.remaking = false;
-                        }
-                    });
-                }
-            },
+            }
             Effect::AutoPick(id) => {
                 if let Some(h) = runtime() {
                     h.spawn(quickplay::run_script(console.to_string(), id));
@@ -3912,6 +3970,67 @@ fn take_end_code(console: &str, now: Instant) -> Option<String> {
         .get_or_insert_with(HashMap::new)
         .insert(host_key(console), (end, None, at));
     Some(code)
+}
+
+/// Restarts of one console's stream the host may ask for ("Restart with the same settings"), at
+/// most, per [`RESTARTS_WINDOW`].
+const RESTARTS_MAX: usize = 6;
+const RESTARTS_WINDOW: Duration = Duration::from_secs(10 * 60);
+static RESTARTS: Mutex<Option<HashMap<String, VecDeque<Instant>>>> = Mutex::new(None);
+
+/// The host's "Restart with the same settings" (13.1.13; the engine never restarts a stream by
+/// itself any more): starts the stream on `console` again as the last session there was (size,
+/// rate, codec, paired user: [`crate::room_rp::restart_for_friends`]), at most
+/// [`RESTARTS_MAX`] times in [`RESTARTS_WINDOW`]. The room stays (or reopens with its code, see
+/// [`StreamEnd`]). The new session's id, or why not (`too_many`, `running`, `no_start`,
+/// `no_keys`). Logged either way.
+pub(crate) fn restart_host(
+    console: &str,
+    bitrate_kbps: Option<u32>,
+    now: Instant,
+) -> Result<Option<u64>, &'static str> {
+    let allowed = {
+        let mut g = RESTARTS.lock().unwrap_or_else(|e| e.into_inner());
+        let q = g
+            .get_or_insert_with(HashMap::new)
+            .entry(host_key(console))
+            .or_default();
+        while q
+            .front()
+            .is_some_and(|t| now.duration_since(*t) >= RESTARTS_WINDOW)
+        {
+            q.pop_front();
+        }
+        let ok = q.len() < RESTARTS_MAX;
+        if ok {
+            q.push_back(now);
+        }
+        ok
+    };
+    if !allowed {
+        crate::log_at!(
+            Info,
+            "together",
+            "join: the host asked to restart the stream on {console}; not again ({RESTARTS_MAX} restarts in {} min already)",
+            RESTARTS_WINDOW.as_secs() / 60
+        );
+        return Err("too_many");
+    }
+    let r = crate::room_rp::restart_for_friends(console, bitrate_kbps);
+    match r {
+        Ok(s) => crate::log_at!(
+            Info,
+            "together",
+            "join: the host asked to restart the stream on {console} with the same settings: started{}",
+            s.map_or(String::new(), |s| format!(" (session {s})"))
+        ),
+        Err(why) => crate::log_at!(
+            Info,
+            "together",
+            "join: the host asked to restart the stream on {console}; it could not start ({why})"
+        ),
+    }
+    r
 }
 
 /// `stream_end` for the host's views: why, which player, how long ago, the room's code, whether
@@ -4227,6 +4346,16 @@ pub(crate) async fn ask_pads(console: &str) {
         );
     }
     vpad::remember_pads(console, yes);
+    // With pads of their own, a player can be given a user of the PS4: who they are.
+    #[cfg(not(test))]
+    if yes {
+        let c = console.to_string();
+        if let Ok(Ok(users)) =
+            tokio::task::spawn_blocking(move || link::port_for(&c).users(&c)).await
+        {
+            users_seen(console, &users);
+        }
+    }
 }
 
 // ── Link events (from the helper link) ───────────────────────────────────────────────────────────
@@ -7522,8 +7651,9 @@ pub(crate) mod quickplay;
 #[path = "join_room_api.rs"]
 pub(crate) mod room_api;
 pub use room_api::{
-    close, kick, preview, ready, room, rooms_art_proxy, rooms_find_proxy, rooms_preview_proxy,
-    rooms_proxy, rooms_status_proxy, seat, unblock, viewer_set,
+    assign, close, consoles_find_proxy, host_user_set, kick, preview, ready, room, rooms_art_proxy,
+    rooms_find_proxy, rooms_preview_proxy, rooms_proxy, rooms_status_proxy, seat, unblock,
+    viewer_set,
 };
 #[cfg(test)]
 use room_api::{CloseBody, KickBody};
@@ -7657,8 +7787,24 @@ pub(crate) fn share_json(
 
 /// GET /api/join's answer, with `stream_end` (13.1.13): why the host's stream ended while the
 /// room was open, for the host's "Restart with the same settings" card; null otherwise.
+/// What more this engine and the PS4's helper can do for a room, as words; the page hides the
+/// control for one that is not named. `restart`: the host's stream started again
+/// (`/api/join/restart`). `take_back`: a player's own controller taken and given back. With
+/// `console_users`: the PS4's signed-in users, one for a player and which is the host's.
+fn host_caps(console: &str) -> Vec<&'static str> {
+    let mut v = vec!["restart"];
+    if vpad::has_pads(console) {
+        v.push("take_back");
+        if vpad::lists_users(console) {
+            v.push("console_users");
+        }
+    }
+    v
+}
+
 fn state_json(console: &str) -> serde_json::Value {
     let mut v = state_json_base(console);
+    v["host_caps"] = host_caps(console).into();
     v["stream_end"] = stream_end_json(console, Instant::now());
     v
 }
@@ -7957,6 +8103,12 @@ pub async fn get_state(
         return r;
     }
     touch_reach(&q.addr, &headers);
+    // What the PS4's helper can do for a room, for the next look (`host_caps`).
+    #[cfg(not(test))]
+    if vpad::pads_due(&q.addr) {
+        let c = q.addr.clone();
+        tokio::spawn(async move { ask_pads(&c).await });
+    }
     let mut v = state_json(&q.addr);
     // PS4Upload Play apps on this network joining a friend's internet room through this engine
     // now (join_net/bridge.rs).
@@ -8412,6 +8564,40 @@ pub async fn playing(
     })
     .unwrap_or(false);
     Json(serde_json::json!({ "ok": ok })).into_response()
+}
+
+/// `GET /api/join/profiles?addr=`: the profiles signed in on that console (`users`: `{id, name,
+/// foreground}`, `foreground` the one in front: the host's own), what the host chose for each
+/// guest's player (`seats`: `{player, user, name, owner}`), and the helper's companion that seats
+/// guests in them (`companion`: running, starting, no_bind, unavailable, off; null when not asked
+/// yet). Only signed-in profiles can be chosen (502 `unreachable` when the console does not
+/// answer).
+pub async fn profiles(
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
+    Query(q): Query<AddrQuery>,
+) -> Response {
+    if let Some(r) = guard(&peer, &headers) {
+        return r;
+    }
+    let c = q.addr.clone();
+    let users = match tokio::task::spawn_blocking(move || link::port_for(&c).users(&c)).await {
+        Ok(Ok(u)) => u,
+        Ok(Err(e)) => return bad(StatusCode::BAD_GATEWAY, &format!("unreachable: {e:#}")),
+        Err(e) => return bad(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
+    };
+    // A player's user signed out on the PS4 (after a restart, most often): their input stops and
+    // their page says to wait, until it is signed in again (read here, as the host's page asks).
+    users_seen(&q.addr, &users);
+    let (companion, seats) = with_party(&host_key(&q.addr), |p| (p.companion.clone(), p.seats()))
+        .unwrap_or((None, Vec::new()));
+    Json(serde_json::json!({
+        "users": users,
+        "seats": seats,
+        "companion": companion,
+        "host_user": host_user(&q.addr).map(|(id, name)| serde_json::json!({"id": id, "name": name})),
+    }))
+    .into_response()
 }
 
 #[derive(serde::Deserialize, Default)]

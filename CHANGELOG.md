@@ -35,6 +35,19 @@ What's new in PS4Upload, written for humans.
 - **A phone as a controller.** A phone that has the app can be the controller of a game another device
   plays. Not tested on a PS4 yet.
 - **Settings › Play Room.** Your own hub, join page and STUN servers can be set.
+- **Go live** works from the phone and iPad apps. Not tested on a PS4 yet.
+- **Remote Play** starts from Docker, and through a VPN or Tailscale relay: it said "the PS4 does
+  not answer on the network" there. Automatic wake for uploads too. Not tested on a PS4 yet.
+- **Remote Play.** A window that falls behind skips to the newest picture, instead of playing a
+  growing delay. Not tested on a PS4 yet.
+- **Remote Play** on a PS4 that is not a Pro asks for 720p when 1080p is chosen. Not tested on a
+  PS4 yet.
+- **Remote Play** can be paired as several users of one PS4: pick who to play as, or forget one of
+  them alone. Not tested on a PS4 yet.
+- **Play Together.** The host's own chat and voice work in the Remote Play window.
+- **Play Together.** Give a player one of the PS4's users, take their controller back and give it
+  back, and start the stream again at a lower bitrate while the room stays open. Send the helper
+  again to get the list of users. Not tested on a PS4 yet.
 
 ## 0.0.12
 

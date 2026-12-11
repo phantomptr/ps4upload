@@ -2,8 +2,11 @@
 // Ported (trimmed) from PS5Upload's engine (rp_stream_api.rs, rp_keyboard.rs), which carries the
 // AGPL-3.0-only Remote Play streaming code. Licensed under the GNU AGPL v3.0
 // (LICENSES/AGPL-3.0.txt).
-//! Remote Play over a WebSocket: `GET /api/ps4/rp/ws?addr=` attaches a page to the session that
-//! `POST /api/ps4/rp/start` opened with that PS4.
+//! Remote Play over a WebSocket. The app's player opens `GET /api/ps4/rp/ws` with no query and
+//! starts or joins a session with its first message: see rp_page.rs, which is the form to use.
+//!
+//! The older form stays for pages that use it: `GET /api/ps4/rp/ws?addr=` attaches a page to the
+//! session that `POST /api/ps4/rp/start` opened with that PS4, as below.
 //!
 //! Engine → page:
 //!
@@ -56,6 +59,7 @@ use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc as tmpsc};
 
 use crate::rp::AddrArg;
+use crate::rp_page::{PageQueue, Wire};
 use crate::AppState;
 
 pub const KIND_VIDEO_HEADER: u8 = 0;
@@ -103,7 +107,13 @@ impl Phase {
 #[derive(Debug, Clone)]
 pub enum Out {
     Bin(Bytes),
+    /// One sound frame: its record (as `Bin`), and the console's index for it.
+    Audio(Bytes, u16),
     Text(String),
+    /// Text for the pages of the older form only (`?addr=`).
+    Old(String),
+    /// Text for the app's player only (rp_page.rs).
+    Page(String),
     /// The last word: the session is over (idle), with its error.
     End(String),
     /// Frames were lost: the ones after them are damaged until the next keyframe. Only for the
@@ -127,6 +137,25 @@ pub struct Shared {
     keyframe: AtomicBool,
     stop: AtomicBool,
     t0: Instant,
+    /// The engine's clock ([`crate::room_rp::engine_us`]) at `t0`.
+    t0_us: u64,
+    /// No picture, sound or controller on the pages, for this session (rp_page.rs).
+    page_off: AtomicBool,
+    /// Pictures skipped because a page fell behind.
+    page_skips: AtomicU64,
+    /// The app page the session shows on now (0: none): a new one takes it over.
+    current_page: AtomicU64,
+    /// The page's microphone is on.
+    mic_live: AtomicBool,
+    /// How the session ended, as the player is told.
+    last_word: Mutex<Option<Value>>,
+    /// The start's stages with their times, and what the page's decoder did, for a report.
+    stages: Mutex<Vec<Value>>,
+    decoder: Mutex<Vec<Value>>,
+    /// What feeds the page's controller, as the page said.
+    pad_from: Mutex<Option<Value>>,
+    /// Whether the user in front on the PS4 at the start is the session's own (rp_users.rs).
+    same_user: AtomicBool,
     /// While the PS4 waits for the user's passcode: whether the last one was wrong.
     passcode_ask: Mutex<Option<bool>>,
     passcode_answer: Mutex<Option<Passcode>>,
@@ -172,6 +201,16 @@ impl Shared {
             keyframe: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             t0: Instant::now(),
+            t0_us: crate::room_rp::engine_us(),
+            page_off: AtomicBool::new(false),
+            page_skips: AtomicU64::new(0),
+            current_page: AtomicU64::new(0),
+            mic_live: AtomicBool::new(false),
+            last_word: Mutex::new(None),
+            stages: Mutex::new(Vec::new()),
+            decoder: Mutex::new(Vec::new()),
+            pad_from: Mutex::new(None),
+            same_user: AtomicBool::new(false),
             passcode_ask: Mutex::new(None),
             passcode_answer: Mutex::new(None),
             keyboard_on: AtomicBool::new(false),
@@ -226,12 +265,157 @@ impl Shared {
         Some((vh, ah, frames))
     }
 
-    fn replay_push(&self, kind: u8, t: u64, key: bool, record: &Bytes) {
+    /// `data` is made only while replay is on.
+    fn replay_push(&self, kind: u8, t: u64, key: bool, data: impl FnOnce() -> Bytes) {
         if let Ok(mut g) = self.replay.lock() {
             if let Some(r) = g.as_mut() {
-                r.push(kind, t, key, record.slice(RECORD_HEADER..));
+                r.push(kind, t, key, data());
             }
         }
+    }
+
+    /// The pages show no picture and play no sound or controller, for this session.
+    pub fn picture_off(&self) -> bool {
+        self.page_off.load(Ordering::Relaxed)
+    }
+
+    /// The picture on this device off or on; says so to the page either way. Returns whether it
+    /// was on. The rest of the change is [`crate::rp::Session::set_picture`].
+    pub(crate) fn switch_picture(&self, on: bool) -> bool {
+        let was_on = !self.page_off.swap(!on, Ordering::Relaxed);
+        let _ = self
+            .tx
+            .send(Out::Text(json!({ "picture": on }).to_string()));
+        if on && !was_on {
+            self.ask_keyframe();
+        }
+        was_on
+    }
+
+    /// Pictures skipped since the start because a page fell behind.
+    pub fn page_skips(&self) -> u64 {
+        self.page_skips.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn note_page_skip(&self) {
+        self.page_skips.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// The engine's clock for a record's time.
+    pub(crate) fn engine_time(&self, record_us: u64) -> u64 {
+        self.t0_us.saturating_add(record_us)
+    }
+
+    /// The user in front on the PS4 at the start is the one the session plays as.
+    pub(crate) fn set_same_user(&self, same: bool) {
+        self.same_user.store(same, Ordering::Relaxed);
+    }
+
+    /// How the session ended, as the player is told (`{"stage": "ended" | "error", …}`).
+    pub fn last_word(&self) -> Value {
+        self.last_word
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .unwrap_or_else(|| match self.error() {
+                Some(e) => json!({ "stage": "error", "code": "other", "error": e }),
+                None => json!({ "stage": "ended", "reason": "no session" }),
+            })
+    }
+
+    /// Set before [`Self::finish`], which tells the pages.
+    pub(crate) fn set_last_word(&self, v: Value) {
+        if let Ok(mut g) = self.last_word.lock() {
+            *g = Some(v);
+        }
+    }
+
+    /// The start's stages so far, oldest first.
+    pub fn stages(&self) -> Vec<Value> {
+        self.stages.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    fn note_stage(&self, v: &Value) {
+        if let Ok(mut g) = self.stages.lock() {
+            if g.len() < STAGES_KEPT {
+                g.push(v.clone());
+            }
+        }
+    }
+
+    /// What the page said its decoder did. Kept while there is room; true when it was.
+    pub(crate) fn note_decoder(&self, v: Value) -> bool {
+        match self.decoder.lock() {
+            Ok(mut g) if g.len() < DECODER_EVENTS => {
+                g.push(v);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub fn decoder_events(&self) -> Vec<Value> {
+        self.decoder.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn set_pad_from(&self, v: Value) {
+        if v.to_string().len() <= 4096 {
+            if let Ok(mut g) = self.pad_from.lock() {
+                *g = Some(v);
+            }
+        }
+    }
+
+    pub fn pad_from(&self) -> Option<Value> {
+        self.pad_from.lock().ok().and_then(|g| g.clone())
+    }
+
+    /// The page `id` shows the session now: the page it was on is told it moved.
+    pub(crate) fn take_over(&self, id: u64) {
+        let old = self.current_page.swap(id, Ordering::SeqCst);
+        if old == 0 || old == id {
+            return;
+        }
+        // A picture asked of the page that just lost the stream will not come.
+        self.auto.viewer_gone(old);
+        self.mic_switch(false);
+        let tx = self
+            .viewers
+            .lock()
+            .ok()
+            .and_then(|v| v.iter().find(|x| x.id == old).map(|x| x.ctl.clone()));
+        if let Some(tx) = tx {
+            let _ = tx.try_send(MOVED.to_string());
+        }
+    }
+
+    /// Page `id` left: true when the session showed on it.
+    pub(crate) fn let_go(&self, id: u64) -> bool {
+        self.current_page
+            .compare_exchange(id, 0, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    }
+
+    pub fn mic_on(&self) -> bool {
+        self.mic_live.load(Ordering::Relaxed)
+    }
+
+    /// The microphone on or off; what it said already is not sent after an off.
+    pub(crate) fn mic_switch(&self, on: bool) {
+        if !self.mic_enabled() || self.mic_live.swap(on, Ordering::Relaxed) == on {
+            return;
+        }
+        if !on {
+            if let Ok(mut q) = self.mic_input.lock() {
+                q.retain(|m| !matches!(m, MicInput::Frame(_)));
+            }
+        }
+        self.mic_send(if on { MicInput::On } else { MicInput::Off });
+    }
+
+    /// One Opus packet of the microphone; dropped while it is off.
+    pub(crate) fn mic_frame(&self, opus: &[u8]) -> bool {
+        self.mic_on() && self.mic_send(MicInput::Frame(opus.to_vec()))
     }
 
     /// Instant replay needs a keyframe every few seconds (a clip can only start at one).
@@ -289,7 +473,7 @@ impl Shared {
         self.passcode_ask.lock().ok().and_then(|g| *g)
     }
 
-    fn passcode_text(retry: bool) -> String {
+    pub(crate) fn passcode_text(retry: bool) -> String {
         json!({ "stage": "passcode", "retry": retry, "wait_s": PASSCODE_WAIT.as_secs() })
             .to_string()
     }
@@ -342,7 +526,9 @@ impl Shared {
             *q = None;
         }
         // The pages go back to "starting" until the PS4's verdict.
-        self.send_text(json!({ "stage": "starting" }));
+        let _ = self
+            .tx
+            .send(Out::Old(json!({ "stage": "starting" }).to_string()));
         Some(a)
     }
 
@@ -465,13 +651,22 @@ impl Shared {
         v.last().map(|x| (x.id, x.ctl.clone()))
     }
 
-    fn stage_text(&self) -> String {
+    pub(crate) fn stage_text(&self) -> String {
         if let (Some(retry), Phase::Starting) = (self.passcode_asked(), self.phase()) {
             return Self::passcode_text(retry);
         }
         let mut v = json!({ "stage": self.phase().as_str() });
         if let Some(e) = self.error() {
             v["error"] = json!(e);
+        }
+        if self.phase() == Phase::Idle {
+            // Why, as the player's end has it (rp_page.rs): `code`, how soon to try again.
+            let last = self.last_word();
+            for k in ["code", "retry_s", "reason", "same_user"] {
+                if !last[k].is_null() && last["reason"] != "no session" {
+                    v[k] = last[k].clone();
+                }
+            }
         }
         v.to_string()
     }
@@ -487,7 +682,7 @@ impl Shared {
         let _ = self.tx.send(if p == Phase::Idle {
             Out::End(t)
         } else {
-            Out::Text(t)
+            Out::Old(t)
         });
     }
 
@@ -621,10 +816,7 @@ pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
     if let Some(p) = v.get("pad") {
         return serde_json::from_value::<ControllerState>(p.clone())
             .ok()
-            .map(|mut st| {
-                st.turbo = 0;
-                ClientMsg::Pad(st)
-            });
+            .map(ClientMsg::Pad);
     }
     if v.get("keyframe") == Some(&Value::Bool(true)) {
         return Some(ClientMsg::Keyframe);
@@ -661,27 +853,78 @@ pub fn parse_client_text(s: &str) -> Option<ClientMsg> {
 pub struct WsSink {
     shared: Arc<Shared>,
     input: mpsc::Receiver<ControllerState>,
+    /// The stream reads the pad (it does once it runs).
+    reading: bool,
+}
+
+/// Most start stages kept per session (a session has about eight).
+const STAGES_KEPT: usize = 16;
+/// Most decoder events kept per session (a choice, a few failures, a fallback).
+const DECODER_EVENTS: usize = 24;
+
+/// The second's stats for the player, with `page_skips`: next to `frames` (what the PS4 sent this
+/// second) it says where a low frame rate comes from.
+pub(crate) fn stats_for_page(s: &LiveStats, page_skips: u64) -> Value {
+    let mut v = serde_json::to_value(s).unwrap_or_else(|_| json!({}));
+    if let Some(o) = v.as_object_mut() {
+        o.insert("page_skips".into(), page_skips.into());
+    }
+    v
 }
 
 impl WsSink {
     pub fn new(shared: Arc<Shared>, input: mpsc::Receiver<ControllerState>) -> Self {
-        WsSink { shared, input }
+        WsSink {
+            shared,
+            input,
+            reading: false,
+        }
     }
 }
 
 impl StreamSink for WsSink {
     fn progress(&mut self, p: Progress) {
-        match p {
-            Progress::Waking => self.shared.send_text(json!({ "stage": "waking" })),
-            Progress::FirstFrame(_) => self.shared.set_phase(Phase::Streaming),
+        let sh = &self.shared;
+        let ms = sh.micros() / 1000;
+        let waking = matches!(p, Progress::Waking);
+        let v = match p {
             Progress::Stats(s) => {
-                if let Ok(mut g) = self.shared.stats.lock() {
+                if let Ok(mut g) = sh.stats.lock() {
                     *g = Some(s);
                 }
-                self.shared.send_text(json!({ "stats": s }));
+                let st = stats_for_page(&s, sh.page_skips());
+                let mut old = json!({ "stats": st });
+                if sh.same_user.load(Ordering::Relaxed) {
+                    old["same_user_in_front"] = true.into();
+                }
+                let _ = sh.tx.send(Out::Old(old.to_string()));
+                let mut v = json!({ "stage": "stats", "stats": st });
+                // The page warns before that user is picked on the couch.
+                if sh.same_user.load(Ordering::Relaxed) {
+                    v["same_user_in_front"] = true.into();
+                }
+                let _ = sh.tx.send(Out::Page(v.to_string()));
+                return;
             }
-            _ => {}
-        }
+            Progress::ServerType(_) => return,
+            Progress::Waking => json!({ "stage": "waking", "ms": ms }),
+            Progress::Nonce => json!({ "stage": "nonce", "ms": ms }),
+            Progress::SessionId => json!({ "stage": "session", "ms": ms }),
+            Progress::TakionConnected => json!({ "stage": "takion", "ms": ms }),
+            Progress::Bang => json!({ "stage": "bang", "ms": ms }),
+            Progress::StreamInfo(r) => {
+                json!({ "stage": "streaminfo", "ms": ms, "resolutions": r })
+            }
+            Progress::FirstFrame(n) => {
+                sh.set_phase(Phase::Streaming);
+                json!({ "stage": "first_frame", "ms": ms, "bytes": n })
+            }
+        };
+        // Every stage at info: a session has about eight, and they are what a report needs.
+        ps4upload_core::clog!(Info, crate::rp::LOG, "stage {v}");
+        sh.note_stage(&v);
+        let t = v.to_string();
+        let _ = sh.tx.send(if waking { Out::Text(t) } else { Out::Page(t) });
     }
 
     fn video(&mut self, au: &[u8], header: bool) -> bool {
@@ -702,7 +945,9 @@ impl StreamSink for WsSink {
         let flags = if key { FLAG_KEYFRAME } else { 0 };
         let b = Bytes::from(record(KIND_VIDEO, flags, t, au));
         self.shared
-            .replay_push(crate::rp_replay::KIND_VIDEO, t, key, &b);
+            .replay_push(crate::rp_replay::KIND_VIDEO, t, key, || {
+                b.slice(RECORD_HEADER..)
+            });
         let _ = self.shared.tx.send(Out::Bin(b));
         true
     }
@@ -720,17 +965,26 @@ impl StreamSink for WsSink {
             }
             let _ = self.shared.tx.send(Out::Bin(b));
         } else if frame.len() > 2 {
-            // The frame index (u16 BE) first, then one Opus packet: the page needs only the packet.
+            // The frame index (u16 BE) first, then one Opus packet: the record has the packet.
             self.shared.audio_frames.fetch_add(1, Ordering::Relaxed);
             let b = Bytes::from(record(KIND_AUDIO, 0, t, &frame[2..]));
             self.shared
-                .replay_push(crate::rp_replay::KIND_AUDIO, t, false, &b);
-            let _ = self.shared.tx.send(Out::Bin(b));
+                .replay_push(crate::rp_replay::KIND_AUDIO, t, false, || {
+                    Bytes::copy_from_slice(frame)
+                });
+            let index = u16::from_be_bytes([frame[0], frame[1]]);
+            let _ = self.shared.tx.send(Out::Audio(b, index));
         }
         true
     }
 
     fn input(&mut self) -> Option<ControllerState> {
+        if !self.reading {
+            // What came during the wake and the start: presses long over by now. Only where the
+            // controller is counts.
+            self.reading = true;
+            return self.input.try_iter().last();
+        }
         self.input.try_recv().ok()
     }
 
@@ -740,6 +994,10 @@ impl StreamSink for WsSink {
 
     fn light_bar(&mut self, rgb: [u8; 3]) {
         self.shared.send_text(json!({ "light": rgb }));
+    }
+
+    fn player_index(&mut self, index: u8) {
+        self.shared.send_text(json!({ "pad_player": index }));
     }
 
     fn stopped(&mut self) -> bool {
@@ -771,8 +1029,9 @@ impl StreamSink for WsSink {
     }
 }
 
-/// `GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes). From
-/// a browser: the app's pages and the engine's own page (the web UI), as for every route.
+/// `GET /api/ps4/rp/ws`: the app's player (rp_page.rs); with `?addr=`, the older form (see the
+/// module notes). From a browser: the app's pages and the engine's own page (the web UI), as for
+/// every route.
 // No Origin rule of its own: `net::guard` already held this request to the one every route has.
 // One here took the app's origins only, which refused the web UI's Remote Play (403).
 pub async fn ws(
@@ -780,15 +1039,18 @@ pub async fn ws(
     Query(q): Query<AddrArg>,
     upgrade: WebSocketUpgrade,
 ) -> Response {
-    let addr = match crate::rp::addr_of(q) {
-        Ok(a) => a,
-        Err(r) => return *r,
-    };
-    let session = st.rp.get(&addr);
-    upgrade
-        .max_message_size(crate::rp_auto::MAX_SNAPSHOT_BYTES + 64)
-        .on_upgrade(move |socket| attach(socket, session))
-        .into_response()
+    // A snapshot comes as one message: left at 16 MiB per frame, a large one would end this
+    // socket, and the player's picture with it.
+    let max = crate::rp_auto::MAX_SNAPSHOT_BYTES + 64 * 1024;
+    let upgrade = upgrade.max_message_size(max).max_frame_size(max);
+    match crate::rp::addr_of(q) {
+        Ok(addr) => {
+            let session = st.rp.get(&addr);
+            upgrade.on_upgrade(move |socket| attach(socket, session))
+        }
+        Err(_) => upgrade.on_upgrade(move |socket| crate::rp_page::page(socket, st)),
+    }
+    .into_response()
 }
 
 async fn attach(mut socket: WebSocket, session: Option<Arc<crate::rp::Session>>) {
@@ -801,160 +1063,270 @@ async fn attach(mut socket: WebSocket, session: Option<Arc<crate::rp::Session>>)
         let _ = socket.close().await;
         return;
     };
+    let depth = if session.low_latency() {
+        crate::rp_page::VIDEO_QUEUE_LOW_LATENCY
+    } else {
+        crate::rp_page::VIDEO_QUEUE
+    };
+    show(socket, session, Wire::Records, depth).await;
+}
+
+/// Shows `session` on a page until either side ends.
+pub(crate) async fn show(
+    mut socket: WebSocket,
+    session: Arc<crate::rp::Session>,
+    wire: Wire,
+    depth: usize,
+) {
     let shared = session.shared.clone();
     let mut rx = shared.tx.subscribe();
     let (viewer, mut ctl) = shared.add_viewer();
+    let player = wire != Wire::Records;
+    if player {
+        shared.take_over(viewer);
+        // What the page before held: the new one says what it holds at once.
+        session.page_pad(ControllerState::default());
+    }
     // A page of the host's is back: a guest who got the controller while none was attached
     // gives it back (one passed to them keeps it, room_rp.rs).
-    if session.guest_seat() != 0 && !session.seat_passed() {
+    if session.guest_seat() != 0 && !session.seat_passed() && !shared.picture_off() {
         crate::join::seat_needed(&session.addr, "the host's page is back");
     }
     session.touch();
-    // Where it is, then the headers a decoder needs, the keyboard if it is open, then a keyframe
-    // to start from.
-    let mut first = vec![Out::Text(shared.stage_text())];
-    for h in [&shared.video_header, &shared.audio_header] {
-        if let Some(b) = h.lock().ok().and_then(|g| g.clone()) {
-            first.push(Out::Bin(b));
-        }
-    }
-    if let Some(t) = shared.keyboard_open() {
-        first.push(Out::Text(
-            json!({ "keyboard": { "open": true, "text": t } }).to_string(),
-        ));
+    let mut q = PageQueue::new(wire, depth);
+    if shared.phase() == Phase::Idle {
+        // It ended between the look at it and now: nobody else will say so.
+        q.push(Out::End(shared.stage_text()), &shared);
+    } else {
+        q.first(&shared);
     }
     shared.ask_keyframe();
-    let mut ok = true;
-    for o in first {
-        if send(&mut socket, o).await.is_err() {
-            ok = false;
-            break;
-        }
-    }
-    let mut holding = false;
-    if ok {
-        holding = serve_page(&mut socket, &session, viewer, &mut rx, &mut ctl).await;
-    }
+    let left = serve_page(&mut socket, &session, viewer, q, &mut rx, &mut ctl).await;
     shared.remove_viewer(viewer);
+    if player {
+        // Not the page another one took the stream from: the controller is that one's now.
+        if shared.let_go(viewer) {
+            shared.mic_switch(false);
+            session.page_pad(ControllerState::default());
+        }
+        crate::rp_page::close(&mut socket, left.why).await;
+        return;
+    }
     // The last page left, or one that held something: let go of its pad so nothing stays held on
     // the console (another page that plays says what it holds twice a second).
-    if holding || shared.viewer_count() == 0 {
+    if left.holding || shared.viewer_count() == 0 {
         session.page_pad(ControllerState::default());
     }
     let _ = socket.close().await;
 }
 
-/// Carries one page's socket until either side ends. True when the page was still holding something
-/// on the controller. A page that answers nothing at all for a few seconds (a phone out of Wi-Fi
-/// range mid-press: the close never comes) lets go of what it held, and keeps its picture: it may
-/// come back, and it says twice a second what it holds.
+/// How a page's socket ended.
+struct Left {
+    /// It was still holding something on the controller.
+    holding: bool,
+    why: &'static str,
+}
+
+/// Carries one page's socket until either side ends. A page that answers nothing at all for a few
+/// seconds (a phone out of Wi-Fi range mid-press: the close never comes) lets go of what it held;
+/// the player is then let go too (it joins again by itself), a page of the older form keeps its
+/// picture: it may come back, and it says twice a second what it holds.
 async fn serve_page(
     socket: &mut WebSocket,
     session: &Arc<crate::rp::Session>,
     viewer: u64,
+    mut q: PageQueue,
     rx: &mut broadcast::Receiver<Out>,
     ctl: &mut tmpsc::Receiver<String>,
-) -> bool {
+) -> Left {
     let shared = &session.shared;
+    let player = q.wire() != Wire::Records;
     let mut holding = false;
+    // The host's side of Play Rooms chat and voice (join_comms.rs): this page talks and hears as
+    // the host. Nothing reaches it until the host accepts the notice and a room is open.
+    let mut comms = crate::join_comms::attach(
+        &session.addr,
+        crate::join_comms::HOST_PID,
+        &crate::room_env::device_name(),
+        None,
+        true,
+    );
     // The browser answers a ping itself, without the page's timers, which a hidden tab has hardly
     // any of.
     let mut tick = tokio::time::interval(crate::room_rp::PEER_PING_EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut quiet = 0u32;
-    loop {
-        tokio::select! {
+    let why = loop {
+        // Everything that came meanwhile, so a slow page skips to the newest keyframe here
+        // rather than watching a backlog.
+        loop {
+            match rx.try_recv() {
+                Ok(o) => q.push(o, shared),
+                Err(broadcast::error::TryRecvError::Lagged(_)) => q.behind(shared),
+                Err(_) => break,
+            }
+        }
+        let waiting = !q.is_empty();
+        if !waiting && q.ended() {
+            break "ended";
+        }
+        let mut moved = false;
+        let out: Message = tokio::select! {
+            // Sound and status first, then the picture.
+            () = std::future::ready(()), if waiting => match q.pop() {
+                Some(m) => m,
+                None => continue,
+            },
+            o = rx.recv(), if !waiting => {
+                match o {
+                    Ok(o) => q.push(o, shared),
+                    // This page fell behind: skip to a fresh keyframe.
+                    Err(broadcast::error::RecvError::Lagged(_)) => q.behind(shared),
+                    Err(broadcast::error::RecvError::Closed) => break "ended",
+                }
+                continue;
+            },
+            // Room voice, then chat (join_comms.rs).
+            m = comms.next(waiting) => m,
+            req = ctl.recv() => match req {
+                Some(t) => {
+                    moved = t == MOVED;
+                    Message::Text(t.into())
+                }
+                None => break "gone",
+            },
             _ = tick.tick() => {
                 quiet = quiet.saturating_add(1);
                 if quiet > crate::room_rp::PEER_QUIET_PINGS {
                     let_go(session, &mut holding);
+                    if player {
+                        break "gone";
+                    }
                 }
-                let ping = socket.send(Message::Ping(Vec::new().into()));
-                if or_let_go(session, &mut holding, ping).await.is_err() {
-                    break;
+                Message::Ping(Vec::new().into())
+            },
+            msg = socket.recv() => {
+                quiet = 0;
+                match msg {
+                    Some(Ok(Message::Text(t))) => {
+                        comms.on_text(t.as_str());
+                        session.touch();
+                        match on_page_text(session, player, t.as_str(), &mut holding) {
+                            Some(answer) => Message::Text(answer.into()),
+                            None => continue,
+                        }
+                    }
+                    Some(Ok(Message::Binary(b))) => {
+                        if !comms.on_binary(&b) {
+                            on_page_binary(session, viewer, player, b, &mut holding);
+                        }
+                        continue;
+                    }
+                    Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break "left",
+                    Some(Ok(_)) => continue,
                 }
             },
-            out = rx.recv() => match out {
-                Ok(o) => {
-                    let idle = matches!(o, Out::End(_));
-                    let sent = or_let_go(session, &mut holding, send(socket, o)).await;
-                    if sent.is_err() || idle {
-                        break;
-                    }
-                }
-                // This page fell behind: skip to a fresh keyframe.
-                Err(broadcast::error::RecvError::Lagged(_)) => shared.ask_keyframe(),
-                Err(broadcast::error::RecvError::Closed) => break,
-            },
-            req = ctl.recv() => match req {
-                Some(t) => {
-                    let said = socket.send(Message::Text(t.into()));
-                    if or_let_go(session, &mut holding, said).await.is_err() {
-                        break;
-                    }
-                }
-                None => break,
-            },
-            msg = socket.recv() => { quiet = 0; match msg {
-                Some(Ok(Message::Text(t))) => {
-                    session.touch();
-                    match parse_client_text(t.as_str()) {
-                        Some(ClientMsg::Pad(p)) => {
-                            holding = is_held(&p);
-                            session.page_pad(p);
-                        }
-                        Some(ClientMsg::Keyframe) => shared.ask_keyframe(),
-                        Some(ClientMsg::Stop(confirm)) => {
-                            // Friends playing through Play Together: the page asks first.
-                            let friends = crate::join::friends_playing(&session.addr);
-                            if !confirm && !friends.is_empty() {
-                                let ask = crate::together_guard::socket_ask(&friends).to_string();
-                                if socket.send(Message::Text(ask.into())).await.is_err() {
-                                    break;
-                                }
-                            } else {
-                                session.stop();
-                            }
-                        }
-                        Some(ClientMsg::Ping(t)) => {
-                            let pong = json!({ "pong": t }).to_string();
-                            if socket.send(Message::Text(pong.into())).await.is_err() {
-                                break;
-                            }
-                        }
-                        Some(ClientMsg::Passcode(p)) => {
-                            let answer = match p {
-                                Some(Secret(d)) => Passcode::Digits(d),
-                                None => Passcode::Cancel,
-                            };
-                            shared.answer_passcode(answer);
-                        }
-                        Some(ClientMsg::Keyboard(k)) => {
-                            shared.keyboard_send(k);
-                        }
-                        Some(ClientMsg::Mic(on)) => {
-                            shared.mic_send(if on { MicInput::On } else { MicInput::Off });
-                        }
-                        Some(ClientMsg::Replay(s)) => shared.set_replay(s),
-                        None => {}
-                    }
-                }
-                Some(Ok(Message::Binary(b))) => {
-                    if b.first() == Some(&KIND_SNAPSHOT) {
-                        shared.auto.page_answered(viewer, b.slice(1..));
-                    } else if b.first() == Some(&KIND_MIC) && b.len() > 1 && b.len() <= 1 + 1275 {
-                        shared.mic_send(MicInput::Frame(b[1..].to_vec()));
-                    } else if let Some(p) = parse_pad_binary(&b) {
-                        holding = is_held(&p);
-                        session.page_pad(p);
-                    }
-                }
-                Some(Ok(_)) => {}
-                Some(Err(_)) | None => break,
-            } },
+        };
+        let sent = if player {
+            crate::room_rp::send_limited(socket, out).await
+        } else {
+            let sending = socket.send(out);
+            or_let_go(session, &mut holding, sending).await.is_ok()
+        };
+        if !sent {
+            break "gone";
+        }
+        if moved {
+            break "moved";
+        }
+    };
+    Left { holding, why }
+}
+
+/// What a page is told when another one took the stream ([`Shared::take_over`]).
+const MOVED: &str = r#"{"stage":"moved"}"#;
+
+/// A page's text message; what to answer it with, if anything.
+fn on_page_text(
+    session: &Arc<crate::rp::Session>,
+    player: bool,
+    t: &str,
+    holding: &mut bool,
+) -> Option<String> {
+    let shared = &session.shared;
+    let mut answer = crate::rp_page::on_extras(session, t);
+    match parse_client_text(t) {
+        Some(ClientMsg::Pad(p)) => {
+            *holding = is_held(&p);
+            session.page_pad(p);
+        }
+        Some(ClientMsg::Keyframe) => {
+            if !shared.picture_off() {
+                shared.ask_keyframe();
+            }
+        }
+        Some(ClientMsg::Stop(confirm)) => {
+            // Friends playing through Play Together: the page asks first.
+            let friends = crate::join::friends_playing(&session.addr);
+            if !confirm && !friends.is_empty() {
+                answer = Some(crate::together_guard::socket_ask(&friends).to_string());
+            } else {
+                session.stop();
+            }
+        }
+        Some(ClientMsg::Ping(t)) => {
+            // On the clock of the pictures' times: the records' own on the older form.
+            let us = if player {
+                crate::room_rp::engine_us()
+            } else {
+                shared.micros()
+            };
+            answer = Some(json!({ "pong": t, "engine_us": us }).to_string());
+        }
+        Some(ClientMsg::Passcode(p)) => {
+            let given = match p {
+                Some(Secret(d)) => Passcode::Digits(d),
+                None => Passcode::Cancel,
+            };
+            shared.answer_passcode(given);
+        }
+        Some(ClientMsg::Keyboard(k)) => {
+            shared.keyboard_send(k);
+        }
+        Some(ClientMsg::Mic(on)) => shared.mic_switch(on),
+        Some(ClientMsg::Replay(s)) => shared.set_replay(s),
+        None => {}
+    }
+    answer
+}
+
+/// A page's binary message. The microphone's kind is `M` on the older form.
+fn on_page_binary(
+    session: &Arc<crate::rp::Session>,
+    viewer: u64,
+    player: bool,
+    b: Bytes,
+    holding: &mut bool,
+) {
+    let mic = if player {
+        crate::rp_page::KIND_MIC
+    } else {
+        KIND_MIC
+    };
+    match b.first() {
+        Some(&KIND_SNAPSHOT) => {
+            session.shared.auto.page_answered(viewer, b.slice(1..));
+        }
+        Some(k) if *k == mic && b.len() > 1 && b.len() <= 1 + 1275 => {
+            session.shared.mic_frame(&b[1..]);
+        }
+        _ => {
+            if let Some(p) = parse_pad_binary(&b) {
+                *holding = is_held(&p);
+                session.page_pad(p);
+            }
         }
     }
-    holding
 }
 
 /// Lets go of what a page that can't be heard holds.
@@ -992,14 +1364,6 @@ fn is_held(p: &ControllerState) -> bool {
         motion: idle.motion,
         ..*p
     } != idle
-}
-
-async fn send(socket: &mut WebSocket, o: Out) -> Result<(), axum::Error> {
-    match o {
-        Out::Bin(b) => socket.send(Message::Binary(b)).await,
-        Out::Text(t) | Out::End(t) => socket.send(Message::Text(t.into())).await,
-        Out::Lost => Ok(()),
-    }
 }
 
 #[cfg(test)]
@@ -1090,6 +1454,7 @@ mod tests {
                 buttons: 3,
                 l2: 255,
                 lx: -100,
+                turbo: 9,
                 ..Default::default()
             }))
         );
@@ -1167,8 +1532,8 @@ mod tests {
         assert_eq!(frames.len(), 2);
         assert!(frames[0].key);
         assert_eq!(&frames[0].data[..], &[0, 0, 1, 0x65, 2]);
-        // The audio record keeps the Opus packet only, as the pages get it.
-        assert_eq!(&frames[1].data[..], &[0xfc, 0xff]);
+        // The sound keeps the console's index.
+        assert_eq!(&frames[1].data[..], &[0, 7, 0xfc, 0xff]);
         let snap = crate::rp_replay::encode(&vh, ah.as_deref(), &frames);
         assert!(snap.starts_with(b"PSRP1"));
         // Off again.
@@ -1195,7 +1560,7 @@ mod tests {
             panic!()
         };
         assert_eq!((h[0], h[1]), (KIND_VIDEO_HEADER, 0));
-        let Out::Text(t) = rx.try_recv().unwrap() else {
+        let Out::Old(t) = rx.try_recv().unwrap() else {
             panic!()
         };
         assert_eq!(t, r#"{"stage":"streaming"}"#);
@@ -1203,9 +1568,10 @@ mod tests {
             panic!()
         };
         assert_eq!((v[0], v[1]), (KIND_VIDEO, FLAG_KEYFRAME));
-        let Out::Bin(a) = rx.try_recv().unwrap() else {
+        let Out::Audio(a, index) = rx.try_recv().unwrap() else {
             panic!()
         };
+        assert_eq!(index, 7);
         assert_eq!(&a[..2], &[KIND_AUDIO, 0]);
         assert_eq!(&a[RECORD_HEADER..], &[0xfc, 0xff]);
         assert_eq!(shared.frame_counts(), (1, 1));

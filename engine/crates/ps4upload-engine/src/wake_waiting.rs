@@ -79,8 +79,12 @@ pub fn start(st: AppState) {
 
 async fn rests(host: String) -> bool {
     tokio::task::spawn_blocking(move || {
-        ps4upload_core::ddp::probe(&host, Duration::from_secs(2))
-            .is_ok_and(|s| s.is_ps4() && s.power() == "standby")
+        match ps4upload_core::ddp::probe(&host, Duration::from_secs(2)) {
+            Ok(s) => s.is_ps4() && s.power() == "standby",
+            // Silent: its answer may be lost on the way (Docker, a VPN). With its helper silent
+            // too it may rest, and a wake does nothing to one that does not.
+            Err(_) => !ps4upload_core::ddp::tcp_look(&host).helper,
+        }
     })
     .await
     .unwrap_or(false)
@@ -96,7 +100,7 @@ async fn wake(st: AppState, host: String) -> bool {
     ps4upload_core::clog!(
         Info,
         "transfer",
-        "{host} is in rest mode and an upload waits for it: waking it"
+        "{host} rests or does not answer, and an upload waits for it: waking it"
     );
     tokio::task::spawn_blocking(move || ps4upload_rp::wake(&host, &cred).is_ok())
         .await

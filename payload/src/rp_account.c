@@ -1,7 +1,8 @@
 /* rp.readiness (139, MgmtText, read-only): what Remote Play registration needs from this PS4:
  * the foreground user and the PSN account id (8 bytes, base64) of that user's registry slot.
  *
- *   {} -> {"ok":true,"foreground":n,"slot":s,"account_id":"<b64>","slots":[{"slot":1,"user_id":n},..]}
+ *   {} -> {"ok":true,"foreground":n,"slot":s,"account_id":"<b64>","slots":[{"slot":1,"user_id":n},..],
+ *          "signed_in":[n,..]}   (left out when the PS4 does not say who is signed in)
  *
  * The registry key numbers use Sony's entry formula (slot-1)*65536 + base, with the user-id and
  * account-id bases PS5Upload's helper reads on a PS5 (125829376, 125830400). Whether a PS4 uses
@@ -19,6 +20,7 @@
 #include "accounts.h"
 #include "apps.h"
 #include "start_trace.h"
+#include "users_manage.h"
 
 int sceRegMgrGetInt(uint32_t key, int32_t *val);
 int sceRegMgrGetBin(uint32_t key, void *buf, uint32_t size);
@@ -48,11 +50,22 @@ int rp_readiness(uint8_t *out, size_t cap, size_t *out_len) {
     int slot = -1, n, w, rc;
     uint32_t s;
     uint8_t raw[8];
-    char acct[16] = "", slots[512];
+    char acct[16] = "", slots[512], signed_in[96] = "";
     size_t at = 0;
+    int32_t ids[4] = {-1, -1, -1, -1};
 
     /* The user service's lock, then the registry's: never both at once. */
     if (apps_foreground_user(&fg) != 0) fg = -1;
+    if (um_login_ids(ids) == 0) {
+        int i, k = snprintf(signed_in, sizeof signed_in, ",\"signed_in\":[");
+        int first = 1;
+        for (i = 0; i < 4; i++) {
+            if (ids[i] <= 0) continue;
+            k += snprintf(signed_in + k, sizeof signed_in - (size_t)k, "%s%d", first ? "" : ",", (int)ids[i]);
+            first = 0;
+        }
+        snprintf(signed_in + k, sizeof signed_in - (size_t)k, "]");
+    }
     acc_reg_lock();
     slots[0] = 0;
     for (s = 1; s <= SLOTS; s++) {
@@ -89,8 +102,8 @@ int rp_readiness(uint8_t *out, size_t cap, size_t *out_len) {
         else if (changed)
             start_tracef("RP readiness: foreground %d not found in the registry slots", fg);
     }
-    n = snprintf((char *)out, cap, "{\"ok\":true,\"foreground\":%d,\"slot\":%d,\"account_id\":\"%s\",\"slots\":[%s]}", fg,
-                 slot, acct, slots);
+    n = snprintf((char *)out, cap, "{\"ok\":true,\"foreground\":%d,\"slot\":%d,\"account_id\":\"%s\",\"slots\":[%s]%s}", fg,
+                 slot, acct, slots, signed_in);
     if (n < 0 || (size_t)n >= cap) return -1;
     *out_len = (size_t)n;
     return 0;

@@ -359,9 +359,13 @@ fn remote_play_answers(host: &str) -> Result<(), String> {
     let dial = crate::tailnet_engine::engine()
         .route(host, ddp::DDP_PORT, true)
         .ok_or("no way through Tailscale to map")?;
-    ddp::probe_at(dial, "0.0.0.0:0", CHECK_TAILNET_WAIT)
-        .map(|_| ())
-        .map_err(|e| format!("no discovery answer: {e:#}"))
+    match ddp::probe_at(dial, "0.0.0.0:0", CHECK_TAILNET_WAIT) {
+        Ok(_) => Ok(()),
+        // A PS4 answers from another port than it was asked on, which a relay may drop: Remote
+        // Play's own port says it too.
+        Err(_) if ddp::tcp_look(host).remote_play => Ok(()),
+        Err(e) => Err(format!("no discovery answer: {e:#}")),
+    }
 }
 
 /// Why the check did not try Tailscale: home answered or it did (None); "no_address": this device
