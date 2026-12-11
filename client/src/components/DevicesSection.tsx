@@ -35,7 +35,7 @@ export function sortDevices(devices: readonly MeshDevice[], you: string): MeshDe
  *  asking to be let in, and whether the PS4 asks first. */
 export function DevicesSection({ addr, name }: { addr: string; name: string }) {
   const tr = useTr();
-  const { state, supported, at } = useMesh(addr);
+  const { state, supported, error: unread, at } = useMesh(addr);
   const { confirm, dialog } = useConfirm();
   const { prompt, dialog: promptDialog } = usePrompt();
   const [busy, setBusy] = useState(false);
@@ -47,7 +47,9 @@ export function DevicesSection({ addr, name }: { addr: string; name: string }) {
     }, EVERY_MS);
     return () => clearInterval(id);
   }, [addr]);
-  if (!supported) return <EmptyState icon={MonitorSmartphone} title={tr("mesh_old_helper")} />;
+  if (supported === false) return <EmptyState icon={MonitorSmartphone} title={tr("mesh_old_helper")} />;
+  if (!state && unread)
+    return <EmptyState icon={MonitorSmartphone} title={tr("mesh_need_helper")} body={tr("mesh_need_helper_body")} />;
   if (!state)
     return (
       <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
