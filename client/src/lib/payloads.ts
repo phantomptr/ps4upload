@@ -3,6 +3,7 @@
  * they can be sent again after each PS4 start in one click) and each PS4's loader port.
  */
 import { create } from "zustand";
+import { registerSettingReload } from "./liveSettings";
 import { safeGetItem, safeSetItem } from "./safeStorage";
 
 export const PAYLOADS_STORAGE_KEY = "ps4upload.payloads.v1";
@@ -122,3 +123,6 @@ export const usePayloadsStore = create<PayloadsState>((set, get) => ({
     set({ recent });
   },
 }));
+
+// Changed in another browser of the same engine (lib/sharedPrefs).
+registerSettingReload([PAYLOADS_STORAGE_KEY], () => usePayloadsStore.setState(parseStored(safeGetItem(PAYLOADS_STORAGE_KEY))));

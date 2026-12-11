@@ -14,7 +14,7 @@ import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, 
 import { arrangeNav, isArrangeable, MAX_PINNED, togglePin, toggleHidden } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
-import { SHARED_EVENT } from "../state/sharedPrefs";
+import { SHARED_EVENT } from "../lib/sharedPrefs";
 import { useSettingsDot } from "../state/updateNoticeRuntime";
 import { UpdateBanner } from "./UpdateBanner";
 import { UpdateFinishing } from "./UpdateFinishing";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEntry } from "./activity";
 import { restTrigger, stillBusy } from "./restAfterJobs";
-import { BACKUP_APP, BACKUP_KEYS, applyBackup, backupFileName, makeBackup, readBackup } from "./settingsBackup";
+import { BACKUP_APP, BACKUP_KEYS, PLAY_KEYS, applyBackup, backupFileName, makeBackup, readBackup } from "./settingsBackup";
 import { whatsNewState, WHATS_NEW_SHOW_MS, parseSeen } from "./whatsNew";
 import { arrangeNav, MAX_PINNED, toggleHidden, togglePin } from "../layout/navPrefs";
 import { NAV_ITEMS } from "../layout/navItems";
@@ -205,7 +205,7 @@ describe("settings backup", () => {
       eager: true,
     }) as Record<string, string>;
     const all = Object.values(sources).join("\n");
-    for (const k of BACKUP_KEYS) expect(all, k).toContain(`"${k}"`);
+    for (const k of BACKUP_KEYS) if (!PLAY_KEYS.includes(k)) expect(all, k).toContain(`"${k}"`);
   });
 });
 

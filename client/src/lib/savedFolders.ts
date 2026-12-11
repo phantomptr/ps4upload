@@ -1,6 +1,6 @@
 /**
  * Folders on the PS4 a person saved in Files, to upload to again with one press. The same for
- * every PS4, and shared between the browsers of one server (state/sharedPrefs).
+ * every PS4, and shared between the browsers of one server (lib/sharedPrefs).
  */
 import { safeGetItem, safeSetItem } from "./safeStorage";
 

@@ -27,7 +27,9 @@ import { installNativePad } from "./lib/nativePad";
 import { startNativePads } from "./lib/nativePadDesktop";
 import { installPadTouch } from "./lib/androidPadTouch";
 import { installKeyboardScroll } from "./lib/keyboardScroll";
-import { startSharedPrefs } from "./state/sharedPrefs";
+import { openSharedPrefs } from "./lib/sharedPrefs";
+import { startMeshShare } from "./lib/meshShare";
+import { hydrateFromUserConfig, startUserConfig } from "./state/userConfig";
 import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startMinionActivityWatch } from "./state/minionActivity";
@@ -38,8 +40,6 @@ import { installNumberInputWheelGuard } from "./lib/numberInputWheel";
 import { installSystemBack } from "./lib/systemBack";
 import "./index.css";
 
-// The saved PS4s are the same in every app and browser of this engine.
-startConsolesShare();
 // The bell's notifications: jobs that ended, a newer version, a helper that does not match.
 startNotificationFeeds();
 // This device stays awake, and on Android the app keeps going in the background, while a job runs.
@@ -70,8 +70,18 @@ installKeyboardScroll();
 
 // A hash router: the desktop app loads index.html from its own files and a phone's WebView
 // may not serve other paths, so the screen lives after the "#".
-// In a browser, after the settings every browser of this engine shares.
-void startSharedPrefs().finally(() =>
+// First the settings: the app's own file (an app), then the ones every browser of this engine
+// shares. Neither holds the app up for more than a moment.
+async function openSettings(): Promise<void> {
+  startUserConfig();
+  await Promise.race([hydrateFromUserConfig(), new Promise((r) => setTimeout(r, 1500))]).catch(() => undefined);
+  await openSharedPrefs();
+  // The saved PS4s are the same in every app and browser of this engine...
+  startConsolesShare();
+  // ...and on every device that uses the same PS4, with the settings they share.
+  startMeshShare();
+}
+void openSettings().finally(() =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <HashRouter>

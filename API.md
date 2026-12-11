@@ -120,6 +120,8 @@ helper there is from before the list (0.0.8). Not tested on a PS4 yet.
 | `POST /api/mesh/settings` `{"addr","require_approval"?,"prune_days"?}` | `{"supported":true,"ok":true,"settings":{...}}` |
 | `POST /api/mesh/activity` `{"addr","client","items":[{"kind","title"?,"pct"?}]}` | `{"supported":true,"ok":true}`: what one window is doing. A window that says nothing for 75 s is gone. The engine's own uploads, copies and installs are added by the engine |
 | `POST /api/mesh/lock` `{"addr","op":"take"\|"release","name","ttl"?:60,"force"?,"label"?,"owner"?}` | `{"supported":true,"ok":true,"got":true,"until"}`, or `"got":false` with `"by","by_name","label","until","same_device"`. A lock lapses after `ttl` seconds (at most 600) or when its device leaves. The engine itself holds `install` while one of its installs runs |
+| `GET /api/mesh/doc?addr=&name=` | `{"supported":true,"ok":true,"rev","doc"}`: a document the devices share through the PS4 (the app keeps `state`, its shared settings and list of PS4s, and its settings backups there); `doc` null when never written. `"supported":false`: an older helper. Not tested on a PS4 yet |
+| `POST /api/mesh/doc` `{"addr","name","base","doc"}` | `{"supported":true,"ok":true,"saved":true,"rev"}`; another device wrote since revision `base`: `"saved":false` with the `rev` and `doc` there now. More than 56 KB: 413 `too_large` |
 | `POST /api/mesh/announce` `{"addr","kind","text"?}` | `{"supported":true,"ok":true,"rev"}`: an event every device sees. The engine announces `restart` itself before it replaces a helper |
 | `GET /api/ps4/helper/check?addr=` | `{"ok":true,"helper_running","running_version"\|null,"our_version"\|null,"downgrade":{"running","ours"}\|null,"running":[...],"others":[{"id","name","kind","items":[...]}],"cooldown_s"}`: what sending this engine's helper would replace. Sends nothing |
 
@@ -1129,8 +1131,13 @@ before this change fall back to their defaults (off, full access, off).
 |---|---|
 | `GET /api/settings/backup` | `{"format":"ps4upload-settings","version":1,"engine","created_at_ms","files":{"transfer-settings.json":{...},"fan-threshold.json":{...},"save-auto-backup.json":{...},"collection.json":{...}}}`: the files there are. Never the owner's switches (what AI assistants may do, experimental features, Minion) and nothing secret (saved sources, stream keys). No data folder: 503 |
 | `POST /api/settings/restore` (a backup's document) | `{"restored":[names],"skipped":[{"name","why"}],"restart":true}`: writes each file back, brought up to date as on reading, and keeps the one it replaces as `<name>.before-restore.bak`. `why`: `not_restorable` (not one of the files above), `not_an_object`, `from_a_newer_engine`. The running engine uses them at once (`restart` is there for clients that look for it). Not a backup document: 400 `bad_request` |
-| `GET /api/shared/prefs` | `{"rev":3,"keys":{"nav.pinned":{"v":"[\"/files\"]","at":1765000000000}}}`: the web UI's settings every browser of this engine shares (sidebar, start folder, payload list); `rev` 0 when never saved. Kept in `shared-prefs.json`. No data folder: 503 |
-| `PUT /api/shared/prefs {"base_rev","keys"}` | `{"rev"}`; another browser saved since `base_rev`: 409 `changed`. Up to 100 keys of up to 64 KB |
+| `GET /api/shared/prefs` | `{"rev":3,"keys":{"nav.pinned":{"v":"[\"/files\"]","at":1765000000000}}}`: the settings every browser of this engine shares (the desktop and phone apps mirror theirs here), as stored; `rev` 0 when never saved. Kept in `shared-prefs.json`. No data folder: 503 |
+| `PUT /api/shared/prefs {"base_rev","keys"}` | `{"rev"}`; another browser saved since `base_rev`: 409 `changed`. Up to 100 keys of up to 64 KB. A key whose name says it holds a secret is left out |
+| `GET /api/settings` | `{"rev","settings":{name: value},"set":[names],"schema"}`: the same settings by name, each with its type. `set`: the ones not at their default |
+| `PATCH /api/settings {"settings":{name: value}}` | `{"rev","settings","set"}`, all of it or nothing: 400 `bad_settings` with `settings` naming what is wrong. `null`: back to the default. An open app applies it within a minute |
+| `GET /api/settings-backup` | `{"backups":[{"id","at","reason","device","keys","bytes"}]}`, newest first: the copies of the app's settings this engine keeps (one a day, and before a sync or a restore; the newest 14) |
+| `GET /api/settings-backup/get?id=` | One copy: `{"meta":{"generated_at_ms","reason","device"},"local_storage":{key: text}}`; none: 404 `not_found` |
+| `POST /api/settings-backup {"reason","bundle"}` | `{"id"}`: keeps a copy. Keys whose name says they hold a secret are left out |
 
 ## Events (live) and the event journal
 
@@ -1436,6 +1443,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Fan | `hw_fan_threshold` |
 | Go live (stream the Remote Play picture to YouTube, Twitch or a server of your own) | `golive_status`, `golive_start`, `golive_stop`, `golive_destination_remove` |
 | Play Together | `together_status`, `together_room`, `together_routes`, `together_open`, `together_invite`, `together_decide`, `together_kick`, `together_settings`, `together_close`, `room_test_guest`, `room_test_guest_status`, `room_test_guest_stop` |
+| The app's settings | `settings_get`, `settings_set` |
 | Anything else | `api_catalog` (find a route), `api_describe` (one route from the OpenAPI document), `api_request` (call it) |
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),

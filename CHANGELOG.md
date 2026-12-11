@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Your settings are saved as you change them**, also in a file on your computer
+  (`.ps4upload/settings.json` in your user folder). They come back after a reinstall or when the
+  app's own storage is cleared. In a browser, more of them are the same everywhere you open the page.
+- **The same settings on every device.** The sidebar, your folders in Files, rest mode and your list of
+  PS4s now follow you between the phone and the computer that use the same PS4. Send the helper again
+  to get this. Not tested on a PS4 yet.
+- **Settings backups.** The app keeps a copy of your settings each day and before a restore, on the
+  computer and on the PS4: Settings › Backup. Passwords and pairings are never in them. The PS4 part
+  is not tested on a PS4 yet.
+- **Make package** and **Rename** remember what you chose last.
+
 ## 0.0.12
 
 - **Share.** A save a friend sent goes into the user you picked, also after a look at another screen.

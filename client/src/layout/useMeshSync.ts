@@ -1,16 +1,29 @@
 import { useEffect } from "react";
+import { meshMyName } from "../api/mesh";
+import { isDesktopApp } from "../lib/desktop";
+import { syncId } from "../lib/meshShare";
+import { dailyBackup } from "../lib/settingsBackup";
 import { busyOn } from "../lib/stopHelper";
 import { useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useConsoleRuntime } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
-import { deviceName, onMeshEvent, pollMesh, presenceItems, publishPresence } from "../state/mesh";
+import { deviceName, meshFor, onMeshEvent, pollMesh, presenceItems, publishPresence } from "../state/mesh";
 import { pushNotice } from "../state/toasts";
 
 /** How often the devices of the PS4 on show are read while the window shows. */
 export const MESH_POLL_MS = 4_000;
 /** The same while data moves to it: every call then costs the transfer speed. */
 export const MESH_BUSY_MS = 30_000;
+
+/** The daily settings backup is looked at this often (it runs once a day; lib/settingsBackup). */
+const BACKUP_CHECK_MS = 60 * 60 * 1000;
+
+/** How a backup names the app that made it: a browser says so (several share the engine's name). */
+export async function backupLabel(): Promise<string> {
+  const name = (await meshMyName({ quiet: true }).catch(() => "")) || "PS4Upload";
+  return isDesktopApp() ? name : `${name} (browser)`;
+}
 
 /**
  * The devices that share a PS4, app-wide: reads the ones of the PS4 on show, tells the PS4 what
@@ -58,6 +71,22 @@ export function useMeshSync(): void {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [addr, up]);
+
+  // The daily settings backup: to the engine, and to the PS4 on show. The first look waits a
+  // minute, so a start is not slowed.
+  useEffect(() => {
+    const run = async () => {
+      const shown = useConsolesStore.getState().selected;
+      const ok = !!shown && meshFor(shown).supported === true;
+      await dailyBackup(ok ? shown : null, syncId(), await backupLabel());
+    };
+    const first = setTimeout(() => void run(), 60_000);
+    const every = setInterval(() => void run(), BACKUP_CHECK_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+    };
+  }, []);
 
   useEffect(
     () =>
