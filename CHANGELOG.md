@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.12
 
 - **Share.** A save a friend sent goes into the user you picked, also after a look at another screen.
   Before, the choice went back to the first user, whose save was then replaced. The same when you
