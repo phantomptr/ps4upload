@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { History } from "lucide-react";
-import { listInstallHistory, type InstallRun, type PackageType } from "../api/engine";
+import { History, Trash2 } from "lucide-react";
+import { clearInstallHistory, listInstallHistory, type InstallRun, type PackageType } from "../api/engine";
 import { explainReason, plainText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { formatDate } from "../lib/formatDate";
@@ -8,7 +8,10 @@ import { packageKindKey } from "../lib/install";
 import { localBaseName } from "../lib/ps4Path";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
+import { Button } from "./Button";
 import { Card } from "./Card";
+import { useConfirm } from "./ConfirmDialog";
+import { ErrorCard } from "./ErrorCard";
 
 /** How often it is read again while the engine still checks an install. */
 const CHECK_MS = 5000;
@@ -35,6 +38,8 @@ export function InstallHistory({ addr }: { addr: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const [runs, setRuns] = useState<InstallRun[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const { confirm, dialog } = useConfirm();
   // An install that ended here: read again.
   const ended = useInstallQueue((s) => s.items.filter((i) => i.state === "done" || i.state === "failed").length);
   const load = useCallback(() => {
@@ -55,9 +60,37 @@ export function InstallHistory({ addr }: { addr: string }) {
     const t = setInterval(load, CHECK_MS);
     return () => clearInterval(t);
   }, [runs, load]);
-  if (rows.length === 0) return null;
+  const endedCount = rows.filter((r) => r.state !== "running").length;
+  const clear = async () => {
+    const yes = await confirm({
+      title: tr("activity_clear_title"),
+      message: tr("activity_clear_confirm", { count: endedCount }),
+      confirmLabel: tr("activity_clear"),
+      destructive: true,
+    });
+    if (!yes) return;
+    setError(null);
+    try {
+      await clearInstallHistory(addr);
+      load();
+    } catch (e) {
+      setError(e ?? new Error("failed"));
+    }
+  };
+  if (rows.length === 0) return dialog;
   return (
-    <Card title={tr("install_history_title")} icon={History}>
+    <Card
+      title={tr("install_history_title")}
+      icon={History}
+      actions={
+        <Button variant="ghost" size="sm" onClick={() => void clear()} disabled={endedCount === 0} data-testid="install-history-clear">
+          <Trash2 className="h-4 w-4" aria-hidden />
+          {tr("activity_clear")}
+        </Button>
+      }
+    >
+      {dialog}
+      {error !== null && <ErrorCard error={error} onDismiss={() => setError(null)} />}
       <ul className="flex max-h-96 flex-col divide-y divide-[var(--color-border)] overflow-y-auto" data-testid="install-history">
         {rows.map((r) => {
           const kind = packageKindKey(r.type as PackageType, r.patch);

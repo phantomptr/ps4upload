@@ -24,9 +24,18 @@ import { ReleaseNotesBody } from "../ReleaseNotes";
 import { Spinner } from "../Spinner";
 import { Toggle } from "../Toggle";
 
+/** What's new: the updates as a card of its own. */
 export function AppUpdatesCard() {
   const tr = useTr();
-  return <Card title={tr("update_title")}>{isDesktopApp() ? <UpdatesPanel /> : <WebPanel />}</Card>;
+  return (
+    <Card title={tr("update_title")}>
+      <AppUpdates />
+    </Card>
+  );
+}
+
+export function AppUpdates() {
+  return isDesktopApp() ? <UpdatesPanel /> : <WebPanel />;
 }
 
 /** In a browser: what the engine found, and how to update where it runs. */

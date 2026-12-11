@@ -1020,6 +1020,13 @@ pub fn router(state: AppState) -> Router {
                 let st = later_state.clone();
                 move |q| install_runs::history_route(State(st), q)
             }),
+        )
+        .route(
+            "/api/ps4/install/history/clear",
+            post({
+                let st = later_state.clone();
+                move |b| install_runs::clear_route(State(st), b)
+            }),
         );
     // One helper method, called as it is (helper_send.rs).
     let api = api.route(

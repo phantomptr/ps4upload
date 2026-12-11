@@ -32,16 +32,58 @@ test("another language changes the whole app and is kept", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("each section opens from its address, and a search with no match says so", async ({ page }) => {
+test("an address opens its section, the older ones too, and a search with no match says so", async ({ page }) => {
   const { errors } = watchErrors(page);
+  await seedConsole(page);
   await mockEngine(page);
-  await page.goto("/#/settings?tab=experimental");
-  await expect(page.getByRole("tab", { name: "Experimental" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "Backup & Minion" }).click();
-  await expect(page).toHaveURL(/tab=backup/);
-  await expect(page.getByRole("button", { name: "Save to a file…" })).toBeVisible();
+  const app = page.getByRole("tab", { name: "App", exact: true });
+  const ps4 = page.getByRole("tab", { name: "This PS4", exact: true });
+  for (const [address, heading] of [
+    ["/settings?tab=sidebar", "Sidebar"],
+    ["/settings?tab=messages", "Notifications"],
+    ["/settings?tab=backup", "Data & reset"],
+    ["/settings?tab=experimental", "Experimental"],
+    ["/settings#tailscale", "Tailscale on this device"],
+  ]) {
+    await page.goto(`/#${address}`);
+    await expect(app).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeInViewport();
+  }
+  await ps4.click();
+  await expect(page).toHaveURL(/tab=ps4/);
+  await expect(page.getByTestId("settings-ps4-picker")).toHaveValue("192.0.2.10");
   await page.getByPlaceholder("Search settings").fill("zzzz no such setting");
   await expect(page.getByText("No setting matches your search.")).toBeVisible();
+  // Choosing a tab ends the search.
+  await app.click();
+  await expect(page.getByRole("button", { name: "Export bundle" })).toBeVisible();
+  // About is a page of its own.
+  await page.goto("/#/settings?tab=about");
+  await expect(page).toHaveURL(/faq\?tab=about/);
+  expect(errors).toEqual([]);
+});
+
+test("This PS4 is about the PS4 picked there, and says so with none", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page);
+  await page.goto("/#/settings?tab=ps4");
+  await expect(page.getByText("No PS4 yet")).toBeVisible();
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "ps4upload.consoles.v1",
+      JSON.stringify({ consoles: [{ addr: "192.0.2.10", name: "Den" }, { addr: "192.0.2.11", name: "Attic" }], selected: "192.0.2.10" }),
+    ),
+  );
+  await page.reload();
+  const picker = page.getByTestId("settings-ps4-picker");
+  await expect(picker).toHaveValue("192.0.2.10");
+  await picker.selectOption("192.0.2.11");
+  await expect(page).toHaveURL(/console=192\.0\.2\.11/);
+  await expect(picker).toHaveValue("192.0.2.11");
+  // The other screens are about the selected PS4, so it is selected first.
+  await page.getByRole("button", { name: "Fan threshold" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ps4upload.consoles.v1") ?? "{}").selected)).toBe("192.0.2.11");
+  await expect(page).toHaveURL(/hardware/);
   expect(errors).toEqual([]);
 });
 
@@ -49,7 +91,7 @@ test("the start folder refuses a path without / and keeps a full one", async ({ 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
-  await page.goto("/#/settings?tab=ps4");
+  await page.goto("/#/settings");
   const field = page.getByRole("textbox", { name: /^Files opens in this folder/ });
   await field.fill("data/pkg");
   await expect(page.getByRole("alert")).toHaveText("Type a full path on the PS4 that starts with /, for example /data/pkg.");
@@ -67,7 +109,7 @@ test("the settings backup is saved as a file and restored from it after asking",
   await mockEngine(page);
   await page.goto("/#/settings?tab=backup");
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Save to a file…" }).click();
+  await page.getByRole("button", { name: "Export bundle" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^ps4upload-settings-\d{4}-\d{2}-\d{2}\.json$/);
   await expect(page.getByText("Settings saved to your downloads.")).toBeVisible();

@@ -105,7 +105,7 @@ restart the app:
 - Fedora: `sudo dnf install gstreamer1-plugins-bad-free` (AMD: `mesa-va-drivers-freeworld` from
   RPM Fusion, Intel: `intel-media-driver`)
 
-Check that this is on: Settings › Messages & window › Graphics › Hardware video decoding. Until
+Check that this is on: Settings › Window › Graphics › Hardware video decoding. Until
 then, 720p plays smoothly.
 
 ## Where are the logs? How do I report a bug?
@@ -223,7 +223,7 @@ work only at home. It is off until you turn it on, and not tested on a PS4 yet.
 
 Before it is sent, the PS4 saves everything the sign-in changes: its account settings for that user and for the first user's slot (the sign-in writes there too), and four files in the user's folders. The app keeps a copy of that backup on this computer.
 
-Afterwards: restart the PS4, run the jailbreak again, send the helper again, then press Check again on Users.
+Afterwards: restart the PS4, run the jailbreak again, send the helper again, then press Check again on Accounts.
 
 Undo sign-in puts the saved settings and files back. Settings that could not be read before the sign-in are left as it wrote them; the app says how many. You can also sign out on the PS4: Settings › Account Management › Sign Out.
 
@@ -268,7 +268,7 @@ friend's save may not load for you. Not tried on a PS4 yet.
 
 **Save Data** copies a game's saves from the PS4 to this computer as they are, and puts a backup
 back. A backup goes back to the same PS4 and the same user it came from. The app can also back up
-saves on a schedule: **Settings › This PS4 › Scheduled tasks**. Close the game before you put its
+saves on a schedule: **Settings › Automation › Scheduled tasks**. Close the game before you put its
 saves back.
 
 ## What does activating a user offline do?
@@ -288,7 +288,7 @@ PS4's own" undoes it. Not tested on a PS4 yet.
 ## Can I use PS4Upload from the PS4's own browser?
 
 Yes, with **Minion**: a page made for the controller that you open in the PS4's Internet Browser.
-Turn it on in **Settings › Backup & Minion** (off by default), with your PS4 selected on
+Turn it on in **Settings › This PS4** (off by default), with your PS4 selected on
 Connection; Settings then shows the address to type on the PS4. See the README for more. Not
 tested on a PS4 yet.
 

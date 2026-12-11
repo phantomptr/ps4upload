@@ -1,7 +1,6 @@
 import clsx from "clsx";
 import { Pin, PinOff } from "lucide-react";
 import { Button } from "../Button";
-import { Card } from "../Card";
 import { NAV_ITEMS } from "../../layout/navItems";
 import { isArrangeable, toggleHidden, togglePin } from "../../layout/navPrefs";
 import { useTr } from "../../state/lang";
@@ -15,17 +14,15 @@ export function SidebarSettings() {
   const set = useSettings((s) => s.set);
   const items = NAV_ITEMS.filter((i) => isArrangeable(i.to));
   return (
-    <Card
-      title={tr("sidebar_title")}
-      actions={
-        hidden.length > 0 || pinned.length > 0 ? (
-          <Button variant="ghost" onClick={() => set({ hiddenNav: [], pinnedNav: [] })}>
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-[var(--color-muted)]">{tr("sidebar_hint")}</p>
+        {(hidden.length > 0 || pinned.length > 0) && (
+          <Button size="sm" variant="ghost" onClick={() => set({ hiddenNav: [], pinnedNav: [] })}>
             {tr("sidebar_reset")}
           </Button>
-        ) : undefined
-      }
-    >
-      <p className="text-sm text-[var(--color-muted)]">{tr("sidebar_hint")}</p>
+        )}
+      </div>
       <ul className="mt-3 grid gap-1 sm:grid-cols-2" data-testid="sidebar-settings">
         {items.map((item) => {
           const Icon = item.icon;
@@ -69,6 +66,6 @@ export function SidebarSettings() {
           );
         })}
       </ul>
-    </Card>
+    </>
   );
 }

@@ -6,7 +6,7 @@ import type { ActivityEntry } from "./activity";
 import { activityStats } from "./activityStats";
 import { MAX_SHOTS, MAX_SHOT_BYTES, draftJson, includedParts, parseDraft, shotProblem } from "./bugDraft";
 import { FAQ_ENTRIES, FAQ_TOPICS, faqLink, faqTopicFor } from "./faq";
-import { settingsMatches, settingsTabOf } from "./settingsSearch";
+import { settingsMatches } from "./settingsSearch";
 import { helperPromptShows } from "./shellBanners";
 
 describe("navigation", () => {
@@ -130,12 +130,6 @@ describe("activity stats", () => {
 });
 
 describe("settings search", () => {
-  it("opens the named section, This app for anything else", () => {
-    expect(settingsTabOf("ps4")).toBe("ps4");
-    expect(settingsTabOf("nope")).toBe("app");
-    expect(settingsTabOf(null)).toBe("app");
-  });
-
   it("matches every word, any case and accent", () => {
     expect(settingsMatches("thème", ["Theme"])).toBe(true);
     expect(settingsMatches("dark mode", ["Theme", "dark", "mode"])).toBe(true);

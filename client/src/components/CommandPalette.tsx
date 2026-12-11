@@ -54,7 +54,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/faq?tab=about": ["version", "license"],
   "/thanks": ["support", "donate"],
   "/faq?tab=whats-new": ["changelog", "release notes", "version"],
-  "/settings?tab=app": ["check for updates", "update", "version", "release"],
+  "/settings#updates": ["check for updates", "update", "version", "release"],
 };
 
 /** The games of the selected PS4 that Play can start: read when the palette opens, and only where
@@ -104,7 +104,7 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
       { to: "/payloads?tab=ps4&open=processes", key: "nav_processes" },
       { to: "/connection?tab=devices", key: "mesh_devices" },
       { to: "/connection?tab=health", key: "connect_tab_health" },
-      { to: "/settings?tab=app", key: "update_title" },
+      { to: "/settings#updates", key: "update_title" },
     ];
     const screens = [...ALL_NAV_ITEMS, ...HELP_ITEMS.filter((i) => !ALL_NAV_ITEMS.some((n) => n.to === i.to)), ...others].map(
       (i): PaletteCommand => ({
@@ -141,7 +141,7 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
       {
         id: "nav:/settings?tab=ps4",
         label: tr("cmd_settings_ps4"),
-        keywords: ["rest", "start folder"],
+        keywords: ["rest", "minion", "tailscale"],
         group: "screens",
         run: go("/settings?tab=ps4"),
       },

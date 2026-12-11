@@ -24,7 +24,7 @@ test("this device signs in with a link and a QR code, then shows its address", a
     if (req.method() === "POST") st = bodyOf(req).op === "enable" ? { ...ON, state: "needs-login", ip: "", login_url: LOGIN } : OFF;
     return { body: st };
   });
-  await openScreen(page, "/settings?tab=ps4", "Settings");
+  await openScreen(page, "/settings#tailscale", "Settings");
   const card = page.getByTestId("tailscale-settings");
   await card.getByTestId("app-tailnet-enable").click();
   await expect(card.getByTestId("app-tailnet-login")).toBeVisible();
@@ -111,7 +111,7 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("tailnet-blocked")).toContainText("pixel-9-ps4u tried to reach this PS4 over Tailscale.");
     expect(await fits()).toBe(true);
     if (process.env.PS4UPLOAD_E2E_SHOTS) await page.getByTestId("tailnet-panel").screenshot({ path: `${process.env.PS4UPLOAD_E2E_SHOTS}/ps4.png` });
-    await openScreen(page, "/settings?tab=ps4", "Settings");
+    await openScreen(page, "/settings#tailscale", "Settings");
     await expect(page.getByTestId("app-tailnet-on-as")).toBeVisible();
     expect(await fits()).toBe(true);
     if (process.env.PS4UPLOAD_E2E_SHOTS) await page.getByTestId("tailscale-settings").screenshot({ path: `${process.env.PS4UPLOAD_E2E_SHOTS}/settings.png` });

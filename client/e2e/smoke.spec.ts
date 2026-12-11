@@ -492,11 +492,10 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await seedConsole(page);
   await mockEngine(page);
   await openScreen(page, "/settings", "Settings");
-  await expect(page.getByRole("tab", { name: "This app" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "App", exact: true })).toHaveAttribute("aria-selected", "true");
 
   // Hide Cheats and pin Activity & Logs: the sidebar follows (it is right under the fixed five).
   const nav = page.getByRole("navigation", { name: "Main" });
-  await page.getByRole("tab", { name: "Sidebar & TV mode" }).click();
   await page.getByLabel("Show Cheats in the sidebar").uncheck();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Pin Activity & Logs to the top" }).click();
@@ -505,11 +504,12 @@ test("Settings: arrange the sidebar and keep size and rest mode preferences", as
   await page.getByRole("button", { name: "Reset the sidebar" }).click();
   await expect(nav.getByRole("link", { name: "Cheats", exact: true })).toBeVisible();
 
-  // The search finds a card in any section.
+  // The search finds a section of either tab.
   await page.getByPlaceholder("Search settings").fill("dark");
   await expect(page.getByTestId("settings-results").getByRole("heading", { name: "Appearance" })).toBeVisible();
+  await page.getByPlaceholder("Search settings").fill("rest mode");
+  await expect(page.getByTestId("settings-results").getByRole("heading", { name: "This PS4 › Console" })).toBeVisible();
   await page.getByPlaceholder("Search settings").fill("");
-  await page.getByRole("tab", { name: "This app" }).click();
 
   // A bigger size grows the root font.
   await page.getByTestId("ui-scale").getByRole("button", { name: "125%" }).click();
@@ -591,7 +591,6 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
   await page.keyboard.press("Escape");
 
   await openScreen(page, "/settings", "Settings");
-  await page.getByRole("tab", { name: "Experimental", exact: true }).click();
   const toggle = page.getByTestId("experimental-launch");
   await expect(toggle).toBeEnabled();
   // Checked once the engine said yes.
@@ -621,9 +620,9 @@ test("Accessibility settings reach the whole app and are kept", async ({ page })
   const root = page.locator("html");
   await page.getByTestId("a11y-contrast").check();
   await expect(root).toHaveAttribute("data-contrast", "high");
-  await page.getByTestId("a11y-motion").selectOption("none");
+  await page.getByTestId("a11y-motion").getByRole("radio", { name: "None" }).click();
   await expect(root).toHaveAttribute("data-motion", "none");
-  await page.getByLabel("Easier-to-read font").check();
+  await page.getByLabel("Dyslexia-friendly font").check();
   await expect(root).toHaveAttribute("data-dyslexia", "true");
   // A screen reader's live region is there for job results.
   await expect(page.getByTestId("live-announcer")).toHaveAttribute("aria-live", "polite");
@@ -977,7 +976,7 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
     if (/^\/api\/schedules\/s\d(\/run|\/remove)?$/.test(path)) return { body: { ok: true, started: true } };
     return undefined;
   });
-  await openScreen(page, "/settings?tab=ps4", "Settings");
+  await openScreen(page, "/settings", "Settings");
   await expect(page.getByText("Leftovers found: 2 (2.00 KiB). Nothing was deleted: see Clean Up.", { exact: false })).toBeVisible();
   await expect(page.getByText("Sun, Sat at 03:00", { exact: false })).toBeVisible();
   await expect(page.getByText("the engine was not running then", { exact: false })).toBeVisible();

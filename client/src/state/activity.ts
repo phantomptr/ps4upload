@@ -42,6 +42,8 @@ interface ActivityState {
   finish: (id: string, outcome: Exclude<ActivityOutcome, "running">, extras?: EndExtras) => void;
   /** Removes finished entries (only those `which` picks, when given). Running ones stay. */
   clear: (which?: (e: ActivityEntry) => boolean) => void;
+  /** Takes the running entries off the list. Their jobs go on. */
+  clearRunning: () => void;
 }
 
 function persist(entries: ActivityEntry[]) {
@@ -98,6 +100,12 @@ export const useActivity = create<ActivityState>((set, get) => ({
     const entries = get().entries.filter((e) => e.outcome === "running" || (which ? !which(e) : false));
     persist(entries);
     set({ entries });
+  },
+  clearRunning: () => {
+    const entries = get().entries.filter((e) => e.outcome !== "running");
+    persist(entries);
+    stoppers.clear();
+    set({ entries, stoppable: {} });
   },
 }));
 
