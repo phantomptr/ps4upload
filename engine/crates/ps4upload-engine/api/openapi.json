@@ -1667,6 +1667,32 @@
         ],
         "type": "object"
       },
+      "HttpsInfo": {
+        "description": "HTTPS as it runs, for the UI (`GET /api/version`).",
+        "properties": {
+          "names": {
+            "description": "The names and addresses the certificate covers.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "port": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "description": "SHA-256 of the certificate, `AB:CD:...`, as browsers show it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "names",
+          "port",
+          "sha256"
+        ],
+        "type": "object"
+      },
       "HubCause": {
         "description": "Whose side an `unreachable` is on.",
         "enum": [
@@ -2303,6 +2329,41 @@
         },
         "type": "object"
       },
+      "MicBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "on": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "opus_b64": {
+            "description": "Opus packets in base64, oldest first: 48 kHz stereo, 10 ms each. Dropped while the mic is\noff, or while a page shows the session (it sends its own).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "MinionChange": {
         "additionalProperties": false,
         "properties": {
@@ -2829,6 +2890,34 @@
           "state",
           "started_at_ms"
         ],
+        "type": "object"
+      },
+      "PictureBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "on": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "PlayerBody": {
@@ -6076,6 +6165,13 @@
               "console"
             ]
           },
+          "bitrate_kbps": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "fps": {
             "minimum": 0,
             "type": [
@@ -6092,6 +6188,21 @@
           },
           "keyframe": {
             "type": "boolean"
+          },
+          "picture": {
+            "description": "The picture, sound and controller on this device on or off.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "replay_s": {
+            "description": "Instant replay on with this window (15, 30 or 60 s), or off (0).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "session": {
             "minimum": 0,
@@ -6113,6 +6224,14 @@
             "x-aliases": [
               "host",
               "console"
+            ]
+          },
+          "bitrate_kbps": {
+            "description": "The video bitrate to ask for, kbit/s (2000 to 50000; a value outside is pulled in). Left\nout or 0, Auto: 15000 at 1080p, 10000 at 720p.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "fps": {
@@ -6148,6 +6267,13 @@
           "mic": {
             "description": "Set the session up for the page's microphone (voice chat). Not tried on a PS4 yet.",
             "type": "boolean"
+          },
+          "picture": {
+            "description": "The picture, sound and controller on this device off for this session, or on.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "replay_s": {
             "description": "Instant replay: keep the last this-many seconds (15, 30 or 60; 0 or none: off).",
@@ -21020,6 +21146,8 @@
                       "properties": {
                         "addr": {},
                         "automation": {},
+                        "from": {},
+                        "host": {},
                         "page": {},
                         "running": {},
                         "sent": {
@@ -21116,10 +21244,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
           },
-          "503": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unavailable"
-          },
           "default": {
             "$ref": "#/components/responses/Error",
             "description": "Any other failure, in the same shape."
@@ -21181,10 +21305,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unavailable"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -21868,6 +21988,100 @@
         }
       }
     },
+    "/api/ps4/rp/mic": {
+      "post": {
+        "description": "`POST /api/ps4/rp/mic {addr, session?, on?, opus_b64?}` → `{ok, session, on, queued}`: the\nmicrophone of a session started with `mic: true`, on or off, and its sound.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "session": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remote Play's microphone on or off, and sound for it, in a session started with it",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/rp/pad-link": {
       "get": {
         "description": "`GET /api/ps4/rp/pad-link?console=`: the link, the phones playing and the phones asking.",
@@ -22382,6 +22596,96 @@
         }
       }
     },
+    "/api/ps4/rp/picture": {
+      "post": {
+        "description": "`POST /api/ps4/rp/picture {addr, session?, on}` → `{ok, host, session, picture}`: the picture,\nsound and controller on this device off (or back on) for the session. Go live and Play Together\nkeep the stream.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "host": {},
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "picture": {},
+                    "session": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "session": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remote Play's picture, sound and controller on this device off, or back on",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/rp/readiness": {
       "get": {
         "description": "`GET /api/ps4/rp/readiness?addr=` → `{ok, foreground, slot, account_id, slots:[{slot, user_id}]}`:\nthe PSN account id (base64) Remote Play registration needs, read from the PS4's registry.",
@@ -22581,10 +22885,6 @@
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
           },
-          "503": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unavailable"
-          },
           "504": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end timed out"
@@ -22615,7 +22915,7 @@
     },
     "/api/ps4/rp/replay": {
       "get": {
-        "description": "`GET /api/ps4/rp/replay[?addr=]` → the instant replay's frames (rp_replay.rs), for the page\nto save as a clip. 404 when no session runs, replay is off, or nothing is held yet.",
+        "description": "`GET /api/ps4/rp/replay[?addr=][&index=1]` → the instant replay's frames (rp_replay.rs), for\nthe page to save as a clip. 404 when no session runs, replay is off, or nothing is held yet.",
         "parameters": [
           {
             "in": "query",
@@ -22631,6 +22931,18 @@
               "host",
               "console"
             ]
+          },
+          {
+            "description": "`1`: each sound frame with the console's index first (`[u16 BE index][Opus]`), as the\nplayer gets it; `0`: the Opus packet alone. Left out, with the index unless `addr` is\ngiven.",
+            "in": "query",
+            "name": "index",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -22643,7 +22955,7 @@
                 }
               }
             },
-            "description": "\"PSRP1\" then [kind u8][t_us u64 BE][len u32 BE](key u8 for kind 1)[bytes] records: 0 video header, 3 audio header, 1 H.264 access unit, 4 Opus packet."
+            "description": "\"PSRP1\" then [kind u8][t_us u64 BE][len u32 BE](key u8 for kind 1)[bytes] records: 0 video header, 3 audio header, 1 H.264 access unit, 4 one sound frame ([u16 BE index][Opus packet], or the packet alone with index=0 or addr)."
           },
           "403": {
             "$ref": "#/components/responses/Error",
@@ -22706,6 +23018,10 @@
                     "addr": {
                       "type": "null"
                     },
+                    "host": {
+                      "type": "null"
+                    },
+                    "last_end": {},
                     "phase": {
                       "type": "string"
                     },
@@ -22752,7 +23068,7 @@
     },
     "/api/ps4/rp/settings": {
       "post": {
-        "description": "`POST /api/ps4/rp/settings {addr, session?, keyframe?}` → `{ok}`: what can change while a\nsession runs. A picture size or frame rate is set at the start: 409 `restart_needed`.",
+        "description": "`POST /api/ps4/rp/settings {addr, session?, keyframe?, replay_s?, picture?}` → `{ok, session,\nkeyframe, picture, replay_on}`: what can change while a session runs. A picture size, frame\nrate or bitrate is set at the start: 409 `restart_needed`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22771,6 +23087,10 @@
                   "properties": {
                     "keyframe": {},
                     "ok": {
+                      "type": "boolean"
+                    },
+                    "picture": {},
+                    "replay_on": {
                       "type": "boolean"
                     },
                     "session": {}
@@ -22816,7 +23136,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Change a running Remote Play session: ask for a keyframe",
+        "summary": "Change a running Remote Play session: a keyframe, instant replay, the picture on this device",
         "tags": [
           "remote-play"
         ],
@@ -22837,7 +23157,7 @@
     },
     "/api/ps4/rp/start": {
       "post": {
-        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,\nwait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).\nA start while the session before is still ending (stopped a moment ago) waits up to 5 s for it.",
+        "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, bitrate_kbps?, keyboard?, mic?,\npicture?, keep_alive_s?, wait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).\nA start while the session before is still ending (stopped a moment ago) waits up to 5 s for it.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22886,6 +23206,7 @@
                         "code": {
                           "type": "string"
                         },
+                        "end": {},
                         "error": {
                           "type": "string"
                         },
@@ -23143,10 +23464,6 @@
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
           },
-          "503": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unavailable"
-          },
           "default": {
             "$ref": "#/components/responses/Error",
             "description": "Any other failure, in the same shape."
@@ -23173,7 +23490,7 @@
     },
     "/api/ps4/rp/ws": {
       "get": {
-        "description": "`GET /api/ps4/rp/ws?addr=`: attach to the session with that PS4 (see the module notes). From\na browser: the app's pages and the engine's own page (the web UI), as for every route.",
+        "description": "`GET /api/ps4/rp/ws`: the app's player (rp_page.rs); with `?addr=`, the older form (see the\nmodule notes). From a browser: the app's pages and the engine's own page (the web UI), as for\nevery route.",
         "parameters": [
           {
             "in": "query",
@@ -23204,7 +23521,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "WebSocket to the running Remote Play session: picture, sound and controller input",
+        "summary": "WebSocket that starts or joins a Remote Play session: picture, sound and controller input",
         "tags": [
           "remote-play"
         ],
@@ -30638,6 +30955,16 @@
                   "properties": {
                     "helper_bundled": {
                       "type": "boolean"
+                    },
+                    "https": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/HttpsInfo"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "name": {
                       "type": "string"

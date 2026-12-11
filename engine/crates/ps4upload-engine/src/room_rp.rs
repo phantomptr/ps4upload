@@ -80,7 +80,7 @@ pub fn attach(st: AppState) {
     }
 }
 
-fn rp() -> Option<Arc<RpState>> {
+pub(crate) fn rp() -> Option<Arc<RpState>> {
     APP.lock().ok()?.as_ref().map(|(s, _)| s.rp.clone())
 }
 
@@ -212,7 +212,7 @@ pub(crate) fn live_state() -> serde_json::Value {
         "playing": s.shared.phase() == Phase::Streaming,
         "attached": s.shared.viewer_count() > 0,
         "passcode": s.shared.passcode_asked().is_some(),
-        "picture": true,
+        "picture": !s.shared.picture_off(),
         "stopping": s.shared.stop_requested(),
         "stats": s.shared.stats(),
     })
@@ -394,7 +394,7 @@ fn seat_state(host: &str) -> Option<SeatState> {
     }
     let s = session_on(host)?;
     Some(SeatState {
-        no_page: s.shared.viewer_count() == 0,
+        no_page: s.shared.viewer_count() == 0 || s.shared.picture_off(),
         phones: phones_playing(),
         guest: s.guest_seat(),
         passed: s.seat_passed(),
@@ -811,7 +811,7 @@ fn fan() -> Option<Arc<Fan>> {
 async fn feed(f: Arc<Fan>, mut rx: broadcast::Receiver<Out>) {
     loop {
         match rx.recv().await {
-            Ok(Out::Bin(b)) => {
+            Ok(Out::Bin(b)) | Ok(Out::Audio(b, _)) => {
                 if let Some((kind, flags, payload)) = split_record(&b) {
                     let key = kind == crate::rp_ws::KIND_VIDEO
                         && (flags & crate::rp_ws::FLAG_KEYFRAME != 0);
@@ -819,6 +819,7 @@ async fn feed(f: Arc<Fan>, mut rx: broadcast::Receiver<Out>) {
                 }
             }
             Ok(Out::Lost) | Err(broadcast::error::RecvError::Lagged(_)) => f.lost(Instant::now()),
+            Ok(Out::Old(_)) | Ok(Out::Page(_)) => {}
             Ok(Out::Text(t)) => {
                 // The controller's rumble goes to the guest who has it.
                 if let Some(r) = serde_json::from_str::<serde_json::Value>(&t)

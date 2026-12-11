@@ -124,6 +124,7 @@ pub mod rp_auto;
 pub(crate) mod rp_golive;
 pub mod rp_live;
 pub(crate) mod rp_live_ts;
+pub(crate) mod rp_page;
 pub mod rp_replay;
 pub mod rp_ws;
 pub mod saves;
@@ -675,6 +676,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/rp/passcode", post(rp::passcode))
         .route("/api/ps4/rp/keyboard", post(rp::keyboard))
         .route("/api/ps4/rp/settings", post(rp::settings))
+        .route("/api/ps4/rp/picture", post(rp::picture))
+        .route("/api/ps4/rp/mic", post(rp::mic))
         .route("/api/ps4/rp/frame", get(rp_auto::frame))
         .route("/api/ps4/rp/input", post(rp_auto::input))
         .route("/api/ps4/rp/input/release", post(rp_auto::release))
@@ -1283,6 +1286,9 @@ async fn version() -> Json<serde_json::Value> {
         "version": VERSION,
         // The helper is built into this engine (build.rs); the Docker release checks it.
         "helper_bundled": bundled_helper().is_some(),
+        // The web UI over HTTPS: its port and the certificate's SHA-256, for the "Open the secure
+        // version" link. Null while it is off.
+        "https": https_serve::info(),
     }))
 }
 

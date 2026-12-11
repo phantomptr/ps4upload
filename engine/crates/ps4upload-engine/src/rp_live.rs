@@ -40,8 +40,7 @@ use tokio::sync::{broadcast, mpsc};
 use crate::rp::{RpState, Session};
 use crate::rp_live_ts::TsMuxer;
 use crate::rp_ws::{
-    Out, Phase, FLAG_KEYFRAME, KIND_AUDIO, KIND_AUDIO_HEADER, KIND_VIDEO, KIND_VIDEO_HEADER,
-    RECORD_HEADER,
+    Out, Phase, FLAG_KEYFRAME, KIND_AUDIO_HEADER, KIND_VIDEO, KIND_VIDEO_HEADER, RECORD_HEADER,
 };
 
 /// While a reader is attached, a keyframe at least this often.
@@ -615,7 +614,7 @@ fn forget_feed(id: u64) {
 async fn pump(s: Arc<Session>, feed: Arc<LiveFeed>) {
     let mut rx = s.shared.subscribe();
     let mut tick = tokio::time::interval(Duration::from_millis(250));
-    let (mut vi, mut ai) = (0u16, 0u16);
+    let mut vi = 0u16;
     loop {
         tokio::select! {
             m = rx.recv() => match m {
@@ -629,14 +628,13 @@ async fn pump(s: Arc<Session>, feed: Arc<LiveFeed>) {
                             feed.video(payload, vi, b[1] & FLAG_KEYFRAME != 0, now);
                         }
                         KIND_AUDIO_HEADER => feed.audio_header(payload),
-                        KIND_AUDIO => {
-                            ai = ai.wrapping_add(1);
-                            let mut frame = ai.to_be_bytes().to_vec();
-                            frame.extend_from_slice(payload);
-                            feed.audio(&frame, now);
-                        }
                         _ => {}
                     }
+                }
+                Ok(Out::Audio(b, index)) if b.len() >= RECORD_HEADER => {
+                    let mut frame = index.to_be_bytes().to_vec();
+                    frame.extend_from_slice(&b[RECORD_HEADER..]);
+                    feed.audio(&frame, Instant::now());
                 }
                 Ok(Out::Lost) | Err(broadcast::error::RecvError::Lagged(_)) => feed.lost(),
                 Ok(Out::End(_)) | Err(broadcast::error::RecvError::Closed) => break,

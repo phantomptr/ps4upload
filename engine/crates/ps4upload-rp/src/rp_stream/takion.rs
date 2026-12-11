@@ -817,13 +817,26 @@ impl Takion {
                         self.send_data_ack(self.seq_remote_next.wrapping_sub(1))?;
                         return Ok(None);
                     }
-                    // Early arrivals wait for the ones before them, a bounded number: the
-                    // console sends a few a second, and a far-off sequence number (a packet not
-                    // the console's, before the stream's keys are set) would wait for ever.
-                    if seq == self.seq_remote_next || self.data_early.len() < DATA_EARLY_MAX {
-                        self.data_early
-                            .insert(seq, (data_type, payload[9..].to_vec()));
+                    // Chunks ahead of the next one wait here, a bounded number of them: before
+                    // the stream keys are set nothing is checked, so anything on the network
+                    // could have filled this without limit. One left out is not acknowledged,
+                    // so the console sends it again.
+                    if !self.data_early.contains_key(&seq)
+                        && self.data_early.len() >= DATA_EARLY_MAX
+                    {
+                        // Full: the nearer chunks are the ones kept.
+                        let next = self.seq_remote_next;
+                        let ahead = |s: u32| s.wrapping_sub(next);
+                        let far = self.data_early.keys().copied().max_by_key(|k| ahead(*k));
+                        match far {
+                            Some(far) if ahead(seq) < ahead(far) => {
+                                self.data_early.remove(&far);
+                            }
+                            _ => return Ok(None),
+                        }
                     }
+                    self.data_early
+                        .insert(seq, (data_type, payload[9..].to_vec()));
                 }
                 Ok(None)
             }
@@ -1233,6 +1246,22 @@ mod tests {
         assert!(t.handle(&mut console_data(0, b"first")).unwrap().is_none());
         let (kind, body) = t.pop_data().unwrap().expect("the awaited chunk");
         assert_eq!((kind, body.as_slice()), (DATA_TYPE_PROTOBUF, &b"first"[..]));
+
+        // Full of far ones, the nearer chunks still get in, and delivery goes on in order.
+        let mut t = takion_to(&console);
+        t.closed = true;
+        for seq in (5_000..5_200u32).chain(0..DATA_EARLY_MAX as u32) {
+            let mut pkt = console_data(seq, &seq.to_be_bytes());
+            t.handle(&mut pkt).unwrap();
+        }
+        assert_eq!(t.data_early.len(), DATA_EARLY_MAX);
+        let mut got = 0u32;
+        while let Some((_, d)) = t.pop_data().unwrap() {
+            assert_eq!(&d[..4], &got.to_be_bytes());
+            got += 1;
+        }
+        assert_eq!(got as usize, DATA_EARLY_MAX);
+        assert!(t.data_early.is_empty());
     }
 
     /// Our DATA chunk as the console reads it: sequence number and message.

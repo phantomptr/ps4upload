@@ -16,7 +16,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -60,7 +60,15 @@ pub struct RpState {
     next_id: AtomicU64,
     attempts: Mutex<VecDeque<Value>>,
     last: Mutex<Option<Value>>,
+    /// The last sessions' starts and ends, oldest first, for a bug report: a refusal is gone from
+    /// the page once it is closed, and a problem is often only clear next to the sessions before.
+    history: Mutex<VecDeque<Value>>,
+    /// When our sessions ended, which the PS4's slot outlives a little (rp_page.rs).
+    pub(crate) slots: crate::rp_page::Slots,
 }
+
+/// How many ended sessions are kept for a report.
+const KEPT_SESSIONS: usize = 8;
 
 /// One session with a PS4: what the stream thread and the WebSocket share, and the pad queue.
 pub struct Session {
@@ -82,6 +90,8 @@ pub struct Session {
     /// With no page attached, the session ends this long after the last call (None: never).
     keep_alive: Option<Duration>,
     last_touch: Mutex<Instant>,
+    /// Started by the app's player, not by a script.
+    by_page: AtomicBool,
 }
 
 impl Session {
@@ -105,6 +115,32 @@ impl Session {
             passed_to: AtomicU64::new(0),
             keep_alive,
             last_touch: Mutex::new(Instant::now()),
+            by_page: AtomicBool::new(false),
+        }
+    }
+
+    /// The picture, sound and controller on this device off, or back on, for this session
+    /// (rp_page.rs). Off: what its controller held is let go. Back on: the host's controller
+    /// plays again at once, so a friend on it gives it back (unless it was passed to them).
+    pub fn set_picture(&self, on: bool) {
+        let was_on = self.shared.switch_picture(on);
+        if was_on == on {
+            return;
+        }
+        ps4upload_core::clog!(
+            Info,
+            LOG,
+            "{}: the picture on this device is {}",
+            self.addr,
+            if on { "on" } else { "off" }
+        );
+        if !on {
+            if self.guest_seat() == 0 {
+                self.mix(false, None);
+            }
+        } else if self.guest_seat() != 0 && !self.seat_passed() {
+            self.set_guest_seat(None);
+            crate::join::seat_needed(&self.addr, "the picture is back on");
         }
     }
 
@@ -125,9 +161,9 @@ impl Session {
     }
 
     /// The pages' controller (the app's controller or keyboard). Dropped while a Play Together
-    /// guest has the controller.
+    /// guest has the controller, or the picture is off here.
     pub fn page_pad(&self, state: ControllerState) -> bool {
-        if self.guest_seat() != 0 {
+        if self.guest_seat() != 0 || self.shared.picture_off() {
             return true;
         }
         self.mix(false, Some(state))
@@ -274,6 +310,28 @@ impl Session {
         let (frames, audio_frames) = sh.frame_counts();
         let mut v = json!({
             "addr": self.addr,
+            "host": self.addr,
+            "picture": !sh.picture_off(),
+            // Told to stop, and finishing (a wake or handshake takes a moment to cut short).
+            "stopping": sh.stop_requested(),
+            "stage": sh.stages().last().map(|s| s["stage"].clone()),
+            "started_by": if self.by_page.load(Ordering::Relaxed) { "page" } else { "api" },
+            "mic_enabled": sh.mic_enabled(),
+            "mic_on": sh.mic_on(),
+            "keyboard_enabled": sh.keyboard_enabled(),
+            "seat_passed": self.seat_passed(),
+            "alone_s": (sh.viewer_count() == 0).then(|| {
+                self.last_touch.lock().map(|t| t.elapsed().as_secs()).unwrap_or(0)
+            }),
+            "page_skips": sh.page_skips(),
+            "video": {
+                "host": self.addr,
+                "codec": "h264",
+                "width": self.cfg.width,
+                "height": self.cfg.height,
+                "fps": self.cfg.fps,
+                "bitrate_kbps": self.cfg.bitrate_kbps,
+            },
             "session": self.id,
             "phase": sh.phase().as_str(),
             "playing": sh.phase() == Phase::Streaming,
@@ -302,6 +360,30 @@ impl Session {
             v["code"] = json!(end_code(&e));
         }
         v
+    }
+
+    /// What the session was started with, its stages, its page's decoder and how it ended: for
+    /// a script that ran it, and for a bug report. No key, no address.
+    fn record(&self) -> Value {
+        json!({
+            "session": self.id,
+            "started_unix_ms": self.started_at_ms,
+            "asked": {
+                "width": self.cfg.width,
+                "height": self.cfg.height,
+                "fps": self.cfg.fps,
+                "bitrate_kbps": self.cfg.bitrate_kbps,
+                "codec": "h264",
+                "mic": self.cfg.mic,
+                "keyboard": self.cfg.keyboard,
+                "wake": self.cfg.wake,
+                "keep_alive_s": self.keep_alive.map(|k| k.as_secs()),
+            },
+            "stages": self.shared.stages(),
+            "decoder": self.shared.decoder_events(),
+            "end": self.shared.last_word(),
+            "ended_unix_ms": now_ms(),
+        })
     }
 }
 
@@ -378,16 +460,24 @@ impl RpState {
     fn note_end(&self, s: &Session) {
         let (frames, audio_frames) = s.shared.frame_counts();
         let error = s.shared.error();
-        let v = json!({
-            "addr": s.addr,
-            "session": s.id,
-            "started_at_ms": s.started_at_ms,
-            "ended_at_ms": now_ms(),
-            "frames": frames,
-            "audio_frames": audio_frames,
-            "code": error.as_deref().map(end_code),
-            "error": error,
-        });
+        let mut v = s.record();
+        if let Ok(mut h) = self.history.lock() {
+            if h.len() >= KEPT_SESSIONS {
+                h.pop_front();
+            }
+            h.push_back(v.clone());
+        }
+        for (k, x) in [
+            ("addr", json!(s.addr)),
+            ("started_at_ms", json!(s.started_at_ms)),
+            ("ended_at_ms", json!(now_ms())),
+            ("frames", json!(frames)),
+            ("audio_frames", json!(audio_frames)),
+            ("code", json!(error.as_deref().map(end_code))),
+            ("error", json!(error)),
+        ] {
+            v[k] = x;
+        }
         if let Ok(mut l) = self.last.lock() {
             *l = Some(v);
         }
@@ -395,6 +485,35 @@ impl RpState {
 
     pub fn last_session(&self) -> Option<Value> {
         self.last.lock().ok().and_then(|g| g.clone())
+    }
+
+    /// Remote Play for a bug report: the session running now (counts and switches), the last
+    /// ones' starts and ends, and the pairing tries. Never a key, the passcode or an address.
+    pub fn diag_summary(&self) -> Value {
+        let strip = |mut v: Value| {
+            if let Some(o) = v.as_object_mut() {
+                o.remove("addr");
+                o.remove("host");
+            }
+            v
+        };
+        let live = self.running().map(|s| {
+            let mut v = s.json();
+            v["keyboard"] = Value::Null;
+            v["video"] = strip(v["video"].take());
+            v["pad_from"] = json!(s.shared.pad_from());
+            strip(v)
+        });
+        let sessions: Vec<Value> = self
+            .history
+            .lock()
+            .map(|h| h.iter().cloned().collect())
+            .unwrap_or_default();
+        json!({
+            "live": live,
+            "sessions": sessions,
+            "pair_attempts": self.attempts().into_iter().map(strip).collect::<Vec<_>>(),
+        })
     }
 }
 
@@ -446,9 +565,158 @@ fn key(addr: &str) -> String {
 const ENDING_WAIT: Duration = Duration::from_secs(5);
 
 /// The session with `addr` is on its way out (stopped, not yet over).
-fn ending(s: &Session) -> bool {
+pub(crate) fn ending(s: &Session) -> bool {
     let phase = s.shared.phase();
     phase == Phase::Ending || (phase != Phase::Idle && s.shared.stop_requested())
+}
+
+/// Stop, then Start at once (a change of picture size does exactly that): the session before is
+/// still letting go of the PS4. It is waited for, not answered `busy` as a running one is.
+pub(crate) async fn wait_for_ending(rp: &RpState, addr: &str) {
+    let waited = Instant::now();
+    while rp.get(addr).is_some_and(|s| ending(&s)) && waited.elapsed() < ENDING_WAIT {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+// ------------------------------------------------------------------ Starting one
+
+/// The lowest and highest video bitrate a session may ask the PS4 for, kbit/s. The PS4 gets it in
+/// the launch spec (`network.bwKbpsSent`), a plain number with no documented limit; its encoder
+/// then aims at it, or lower. Below 2 Mbps a 720p picture falls apart; above 50 is untried.
+pub const MIN_BITRATE_KBPS: u32 = 2_000;
+pub const MAX_BITRATE_KBPS: u32 = 50_000;
+
+/// What a session is asked to be.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Ask {
+    pub height: u32,
+    pub fps: u32,
+    /// None: Auto, 15 Mbps at 1080p and 10 at 720p.
+    pub bitrate_kbps: Option<u32>,
+    pub keyboard: bool,
+    pub mic: bool,
+    pub keep_alive_s: u64,
+    pub replay_s: Option<u64>,
+    pub by_page: bool,
+}
+
+impl Ask {
+    /// The session to ask the PS4 for. Nothing above 1080p is streamed, and the bitrate is pulled
+    /// inside [`MIN_BITRATE_KBPS`] to [`MAX_BITRATE_KBPS`] (0: Auto).
+    pub(crate) fn config(&self) -> StreamConfig {
+        let mut cfg = StreamConfig::preset(self.height, self.fps);
+        if let Some(b) = self.bitrate_kbps.filter(|b| *b > 0) {
+            cfg.bitrate_kbps = b.clamp(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS);
+        }
+        cfg.keyboard = self.keyboard;
+        cfg.mic = self.mic;
+        cfg
+    }
+}
+
+/// Why a session could not be started.
+pub(crate) enum NoStart {
+    NotPaired,
+    Damaged,
+    NoDataDir,
+    /// This one runs (or is still ending).
+    Busy(Arc<Session>),
+    Spawn(String),
+}
+
+/// Starts a session with the PS4 at `addr`, on a thread of its own.
+pub(crate) fn begin(st: &AppState, addr: &str, ask: Ask) -> Result<Arc<Session>, NoStart> {
+    let dir = st.data_dir.clone().ok_or(NoStart::NoDataDir)?;
+    let stored = load(&dir, addr).ok_or(NoStart::NotPaired)?;
+    let creds =
+        ps4upload_rp::SessionCreds::from_hex(&stored.creds.regist_key, &stored.creds.rp_key)
+            .map_err(|_| NoStart::Damaged)?;
+    let cfg = ask.config();
+    let (tx, rx) = mpsc::channel();
+    let shared = Arc::new(Shared::new());
+    shared.enable_keyboard(cfg.keyboard);
+    shared.enable_mic(cfg.mic);
+    shared.set_replay(ask.replay_s);
+    let session = Arc::new(Session::new(
+        st.rp.next_id(),
+        addr,
+        cfg,
+        shared.clone(),
+        tx,
+        Some(Duration::from_secs(
+            ask.keep_alive_s.clamp(1, MAX_KEEP_ALIVE_S),
+        )),
+    ));
+    session.by_page.store(ask.by_page, Ordering::Relaxed);
+    st.rp.insert(session.clone()).map_err(NoStart::Busy)?;
+    ps4upload_core::clog!(
+        Info,
+        LOG,
+        "start {addr} (session {}): {}x{} at {} fps, {} kbit/s{}{}",
+        session.id,
+        cfg.width,
+        cfg.height,
+        cfg.fps,
+        cfg.bitrate_kbps,
+        match ask.bitrate_kbps {
+            Some(b) if b > 0 && b != cfg.bitrate_kbps => format!(" ({b} asked)"),
+            _ => String::new(),
+        },
+        if cfg.keyboard { ", keyboard" } else { "" }
+    );
+    let host = addr.to_string();
+    let rp = st.rp.clone();
+    let ended = session.clone();
+    let spawned = std::thread::Builder::new()
+        .name("rp-session".into())
+        .spawn(move || run(&host, &creds, cfg, rx, &rp, &ended, &dir));
+    if let Err(e) = spawned {
+        shared.finish(Some(format!("could not start: {e}")));
+        st.rp.note_end(&session);
+        return Err(NoStart::Spawn(format!("could not start the session: {e}")));
+    }
+    keep_alive_watch(session.clone());
+    Ok(session)
+}
+
+/// A session's thread, to its end.
+fn run(
+    host: &str,
+    creds: &ps4upload_rp::SessionCreds,
+    cfg: StreamConfig,
+    rx: mpsc::Receiver<ControllerState>,
+    rp: &RpState,
+    session: &Session,
+    dir: &Path,
+) {
+    let sh = &session.shared;
+    let mut sink = crate::rp_ws::WsSink::new(sh.clone(), rx);
+    let mut end = EndOnDrop {
+        rp,
+        session,
+        done: false,
+    };
+    let r = ps4upload_rp::run_stream(host, creds, cfg, Duration::MAX, &mut sink);
+    end.done = true;
+    let stopped = sh.stop_requested();
+    let word = crate::rp_page::last_word(&rp.slots, Some(dir), host, &r, sh.page_skips());
+    let error = match r {
+        Ok(rep) => match rep.disconnect_reason {
+            Some(r) if !stopped => Some(format!("The PS4 ended the session: {r}")),
+            _ => None,
+        },
+        Err(e) => Some(format!("{e:#}")),
+    };
+    // The end and why, with the console's words for a refusal (80108b26 and the like).
+    if word["stage"] == "error" {
+        ps4upload_core::clog!(Warn, LOG, "{host}: session ended: {word}");
+    } else {
+        ps4upload_core::clog!(Info, LOG, "{host}: session ended: {word}");
+    }
+    sh.set_last_word(word);
+    sh.finish(error);
+    rp.note_end(session);
 }
 
 // ------------------------------------------------------------------ The stored pairing
@@ -604,13 +872,15 @@ pub fn addr_of(q: AddrArg) -> Result<String, Box<Response>> {
 }
 
 fn data_dir(st: &AppState) -> Result<&Path, Box<Response>> {
-    st.data_dir.as_deref().ok_or_else(|| {
-        Box::new(api_err(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "internal",
-            "the engine has no data folder to keep the pairing in (set PS4UPLOAD_DATA_DIR)",
-        ))
-    })
+    st.data_dir.as_deref().ok_or_else(no_data_dir)
+}
+
+fn no_data_dir() -> Box<Response> {
+    Box::new(api_err(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "internal",
+        "the engine has no data folder to keep the pairing in (set PS4UPLOAD_DATA_DIR)",
+    ))
 }
 
 fn not_registered() -> Response {
@@ -870,6 +1140,11 @@ pub struct StartBody {
     addr: Option<String>,
     height: Option<u32>,
     fps: Option<u32>,
+    /// The video bitrate to ask for, kbit/s (2000 to 50000; a value outside is pulled in). Left
+    /// out or 0, Auto: 15000 at 1080p, 10000 at 720p.
+    bitrate_kbps: Option<u32>,
+    /// The picture, sound and controller on this device off for this session, or on.
+    picture: Option<bool>,
     /// Set the session up for typing into the PS4's on-screen keyboard.
     #[serde(default)]
     keyboard: bool,
@@ -893,6 +1168,7 @@ pub struct StartBody {
 fn started_json(s: &Session, started: bool) -> Value {
     json!({
         "ok": true,
+        "host": s.addr,
         "started": started,
         "session": s.shared.phase().as_str(),
         "session_id": s.id,
@@ -901,11 +1177,13 @@ fn started_json(s: &Session, started: bool) -> Value {
         "width": s.cfg.width,
         "height": s.cfg.height,
         "fps": s.cfg.fps,
+        "bitrate_kbps": s.cfg.bitrate_kbps,
+        "keep_alive_s": s.keep_alive.map(|k| k.as_secs()),
     })
 }
 
-/// `POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, keyboard?, keep_alive_s?,
-/// wait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
+/// `POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, bitrate_kbps?, keyboard?, mic?,
+/// picture?, keep_alive_s?, wait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.
 /// One session per PS4: another start while one runs is 409 `busy` (with `join`, that session).
 /// A start while the session before is still ending (stopped a moment ago) waits up to 5 s for it.
 pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Response {
@@ -929,124 +1207,51 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
             format!("keep_alive_s is 1 to {MAX_KEEP_ALIVE_S} and wait_s 0 to {MAX_WAIT_S}"),
         );
     }
-    // Stop, then Start at once (a change of picture size does exactly that): the session before
-    // is still letting go of the PS4. It is waited for, not answered `busy` as a running one is.
-    let waited = Instant::now();
-    while st.rp.get(&addr).is_some_and(|s| ending(&s)) && waited.elapsed() < ENDING_WAIT {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
+    wait_for_ending(&st.rp, &addr).await;
     if b.join {
         if let Some(s) = st.rp.get(&addr).filter(|s| s.shared.phase() != Phase::Idle) {
             s.touch();
             return Json(started_json(&s, false)).into_response();
         }
     }
-    let dir = tri!(data_dir(&st));
-    let Some(stored) = load(dir, &addr) else {
-        return not_registered();
+    let ask = Ask {
+        height,
+        fps,
+        bitrate_kbps: b.bitrate_kbps,
+        keyboard: b.keyboard,
+        mic: b.mic,
+        keep_alive_s: b.keep_alive_s.unwrap_or(KEEP_ALIVE_S),
+        replay_s: b.replay_s,
+        by_page: false,
     };
-    let session_creds = match ps4upload_rp::SessionCreds::from_hex(
-        &stored.creds.regist_key,
-        &stored.creds.rp_key,
-    ) {
-        Ok(c) => c,
-        Err(_) => {
+    let session = match begin(&st, &addr, ask) {
+        Ok(s) => s,
+        Err(NoStart::NoDataDir) => return *no_data_dir(),
+        Err(NoStart::NotPaired) => return not_registered(),
+        Err(NoStart::Damaged) => {
             return api_err(
                 StatusCode::CONFLICT,
                 "not_registered",
                 "The saved pairing for this PS4 is damaged. Forget it and pair again.",
             )
         }
+        Err(NoStart::Busy(old)) => {
+            return api_err(
+                StatusCode::CONFLICT,
+                "busy",
+                if ending(&old) {
+                    "The last Remote Play session with this PS4 is still ending. Try again in a few seconds."
+                } else {
+                    "A Remote Play session with this PS4 is already running."
+                },
+            )
+        }
+        Err(NoStart::Spawn(e)) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e),
     };
-    let mut cfg = StreamConfig::preset(height, fps);
-    cfg.keyboard = b.keyboard;
-    cfg.mic = b.mic;
-    let (tx, rx) = mpsc::channel();
-    let shared = Arc::new(Shared::new());
-    shared.enable_keyboard(b.keyboard);
-    shared.enable_mic(b.mic);
-    shared.set_replay(b.replay_s);
-    let session = Arc::new(Session::new(
-        st.rp.next_id(),
-        &addr,
-        cfg,
-        shared.clone(),
-        tx,
-        Some(Duration::from_secs(b.keep_alive_s.unwrap_or(KEEP_ALIVE_S))),
-    ));
-    if let Err(old) = st.rp.insert(session.clone()) {
-        return api_err(
-            StatusCode::CONFLICT,
-            "busy",
-            if ending(&old) {
-                "The last Remote Play session with this PS4 is still ending. Try again in a few seconds."
-            } else {
-                "A Remote Play session with this PS4 is already running."
-            },
-        );
+    if let Some(on) = b.picture {
+        session.set_picture(on);
     }
-    ps4upload_core::clog!(
-        Info,
-        LOG,
-        "start {addr} (session {}): {}x{} at {} fps{}",
-        session.id,
-        cfg.width,
-        cfg.height,
-        cfg.fps,
-        if cfg.keyboard { ", keyboard" } else { "" }
-    );
-    let host = addr.clone();
-    let sh = shared.clone();
-    let rp = st.rp.clone();
-    let ended = session.clone();
-    let spawned = std::thread::Builder::new()
-        .name("rp-session".into())
-        .spawn(move || {
-            let mut sink = crate::rp_ws::WsSink::new(sh.clone(), rx);
-            let mut end = EndOnDrop {
-                rp: &rp,
-                session: &ended,
-                done: false,
-            };
-            let r = ps4upload_rp::run_stream(&host, &session_creds, cfg, Duration::MAX, &mut sink);
-            end.done = true;
-            let stopped = sh.stop_requested();
-            let error = match r {
-                Ok(rep) => {
-                    ps4upload_core::clog!(
-                        Info,
-                        LOG,
-                        "{host}: session ended ({} frames, {} audio frames{})",
-                        rep.video.frames,
-                        rep.audio_frames,
-                        rep.disconnect_reason
-                            .as_deref()
-                            .map(|r| format!(", the PS4 said: {r}"))
-                            .unwrap_or_default()
-                    );
-                    match rep.disconnect_reason {
-                        Some(r) if !stopped => Some(format!("The PS4 ended the session: {r}")),
-                        _ => None,
-                    }
-                }
-                Err(e) => {
-                    ps4upload_core::clog!(Info, LOG, "{host}: session failed: {e:#}");
-                    Some(format!("{e:#}"))
-                }
-            };
-            sh.finish(error);
-            rp.note_end(&ended);
-        });
-    if let Err(e) = spawned {
-        shared.finish(Some(format!("could not start: {e}")));
-        st.rp.note_end(&session);
-        return api_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            format!("could not start the session: {e}"),
-        );
-    }
-    keep_alive_watch(session.clone());
+    let shared = session.shared.clone();
     if let Some(w) = b.wait_s.filter(|w| *w > 0) {
         let deadline = Instant::now() + Duration::from_secs(w);
         while Instant::now() < deadline {
@@ -1064,6 +1269,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
                     "error": format!("The session did not start: {error}"),
                     "reason": "start_failed",
                     "code": end_code(&error),
+                    "end": shared.last_word(),
                     "session_id": session.id,
                 })),
             )
@@ -1186,15 +1392,36 @@ pub async fn session(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Re
     };
     let mut v = match s.filter(|s| s.shared.phase() != Phase::Idle) {
         Some(s) => s.json(),
-        None => json!({ "addr": null, "session": null, "phase": "idle", "playing": false }),
+        None => json!({
+            "addr": null,
+            "host": null,
+            "session": null,
+            "phase": "idle",
+            "playing": false,
+            "last_end": st.rp.last_session().map(|l| l["end"].clone()),
+        }),
     };
     v["last_session"] = st.rp.last_session().unwrap_or(Value::Null);
     Json(v).into_response()
 }
 
-/// `GET /api/ps4/rp/replay[?addr=]` → the instant replay's frames (rp_replay.rs), for the page
-/// to save as a clip. 404 when no session runs, replay is off, or nothing is held yet.
-pub async fn replay(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
+#[derive(Deserialize, Default)]
+pub struct ReplayQuery {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// `1`: each sound frame with the console's index first (`[u16 BE index][Opus]`), as the
+    /// player gets it; `0`: the Opus packet alone. Left out, with the index unless `addr` is
+    /// given.
+    index: Option<String>,
+}
+
+/// `GET /api/ps4/rp/replay[?addr=][&index=1]` → the instant replay's frames (rp_replay.rs), for
+/// the page to save as a clip. 404 when no session runs, replay is off, or nothing is held yet.
+pub async fn replay(State(st): State<AppState>, Query(q): Query<ReplayQuery>) -> Response {
+    let index = match q.index.as_deref() {
+        Some(v) => matches!(v.trim(), "1" | "true"),
+        None => q.addr.is_none(),
+    };
     let s = match q.addr.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
         Some(a) => st.rp.get(a),
         None => st.rp.running(),
@@ -1204,7 +1431,10 @@ pub async fn replay(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Res
         .and_then(|s| s.shared.replay_parts());
     let snap = match parts {
         // Up to 256 MiB of copying: not on a reactor thread.
-        Some((vh, ah, frames)) => tokio::task::spawn_blocking(move || {
+        Some((vh, ah, mut frames)) => tokio::task::spawn_blocking(move || {
+            if !index {
+                crate::rp_replay::without_index(&mut frames);
+            }
             crate::rp_replay::encode(&vh, ah.as_deref(), &frames)
         })
         .await
@@ -1241,7 +1471,10 @@ pub async fn controller(State(st): State<AppState>, Query(q): Query<AddrArg>) ->
         "addr": s.addr,
         "session": s.id,
         "running": s.shared.phase() != Phase::Idle,
+        "host": s.addr,
         "page": state_json(&m.page),
+        // What feeds the page's controller, as the player said (rp_page.rs).
+        "from": s.shared.pad_from(),
         "automation": m.auto.as_ref().map(state_json),
         "sent": {
             "state": state_json(&m.sent),
@@ -1396,12 +1629,18 @@ pub struct SettingsBody {
     session: Option<u64>,
     #[serde(default)]
     keyframe: bool,
+    /// Instant replay on with this window (15, 30 or 60 s), or off (0).
+    replay_s: Option<u64>,
+    /// The picture, sound and controller on this device on or off.
+    picture: Option<bool>,
     height: Option<u32>,
     fps: Option<u32>,
+    bitrate_kbps: Option<u32>,
 }
 
-/// `POST /api/ps4/rp/settings {addr, session?, keyframe?}` → `{ok}`: what can change while a
-/// session runs. A picture size or frame rate is set at the start: 409 `restart_needed`.
+/// `POST /api/ps4/rp/settings {addr, session?, keyframe?, replay_s?, picture?}` → `{ok, session,
+/// keyframe, picture, replay_on}`: what can change while a session runs. A picture size, frame
+/// rate or bitrate is set at the start: 409 `restart_needed`.
 pub async fn settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
     let arg = SessionArg {
         addr: b.addr,
@@ -1410,18 +1649,123 @@ pub async fn settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -
     };
     let s = tri!(running_for(&st, &arg));
     s.touch();
-    if b.height.is_some_and(|h| h != s.cfg.height) || b.fps.is_some_and(|f| f != s.cfg.fps) {
+    if b.height.is_some_and(|h| h != s.cfg.height)
+        || b.fps.is_some_and(|f| f != s.cfg.fps)
+        || b.bitrate_kbps
+            .is_some_and(|k| k != 0 && k != s.cfg.bitrate_kbps)
+    {
         return api_err(
             StatusCode::CONFLICT,
             "restart_needed",
-            "The picture size and frame rate are set when a session starts: stop it, then start \
-             it again with the new values.",
+            "The picture size, frame rate and bitrate are set when a session starts: stop it, \
+             then start it again with the new values.",
         );
     }
     if b.keyframe {
         s.shared.ask_keyframe();
     }
-    Json(json!({ "ok": true, "session": s.id, "keyframe": b.keyframe })).into_response()
+    if b.replay_s.is_some() {
+        s.shared.set_replay(b.replay_s);
+    }
+    if let Some(on) = b.picture {
+        s.set_picture(on);
+    }
+    Json(json!({
+        "ok": true,
+        "session": s.id,
+        "keyframe": b.keyframe,
+        "picture": !s.shared.picture_off(),
+        "replay_on": s.shared.replay_s().is_some(),
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct PictureBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    session: Option<u64>,
+    on: Option<bool>,
+}
+
+/// `POST /api/ps4/rp/picture {addr, session?, on}` → `{ok, host, session, picture}`: the picture,
+/// sound and controller on this device off (or back on) for the session. Go live and Play Together
+/// keep the stream.
+pub async fn picture(State(st): State<AppState>, Json(b): Json<PictureBody>) -> Response {
+    let Some(on) = b.on else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "on is required: true or false",
+        );
+    };
+    let arg = SessionArg {
+        addr: b.addr,
+        session: b.session,
+        confirm_friends: false,
+    };
+    let s = tri!(running_for(&st, &arg));
+    s.touch();
+    s.set_picture(on);
+    Json(json!({ "ok": true, "host": s.addr, "session": s.id, "picture": on })).into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct MicBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    session: Option<u64>,
+    on: Option<bool>,
+    /// Opus packets in base64, oldest first: 48 kHz stereo, 10 ms each. Dropped while the mic is
+    /// off, or while a page shows the session (it sends its own).
+    #[serde(default)]
+    opus_b64: Vec<String>,
+}
+
+/// `POST /api/ps4/rp/mic {addr, session?, on?, opus_b64?}` → `{ok, session, on, queued}`: the
+/// microphone of a session started with `mic: true`, on or off, and its sound.
+pub async fn mic(State(st): State<AppState>, Json(b): Json<MicBody>) -> Response {
+    use base64::Engine as _;
+    let arg = SessionArg {
+        addr: b.addr,
+        session: b.session,
+        confirm_friends: false,
+    };
+    let s = tri!(running_for(&st, &arg));
+    s.touch();
+    if !s.shared.mic_enabled() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "mic_not_enabled",
+            "This session was not started with mic: true.",
+        );
+    }
+    let frames: Option<Vec<Vec<u8>>> = b
+        .opus_b64
+        .iter()
+        .map(|f| {
+            base64::engine::general_purpose::STANDARD
+                .decode(f)
+                .ok()
+                .filter(|p| !p.is_empty() && p.len() <= 1275)
+        })
+        .collect();
+    let Some(frames) = frames.filter(|f| b.on.is_some() || !f.is_empty()) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "send on, or opus_b64: a list of base64 Opus packets",
+        );
+    };
+    if let Some(on) = b.on {
+        s.shared.mic_switch(on);
+    }
+    let mut queued = 0;
+    if s.shared.viewer_count() == 0 {
+        queued = frames.iter().filter(|f| s.shared.mic_frame(f)).count();
+    }
+    Json(json!({ "ok": true, "session": s.id, "on": s.shared.mic_on(), "queued": queued }))
+        .into_response()
 }
 
 #[cfg(test)]

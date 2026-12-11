@@ -6,6 +6,12 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Remote Play.** A window that falls behind skips to the newest picture, instead of playing a
+  growing delay. Not tested on a PS4 yet.
+- **Remote Play** on a PS4 that is not a Pro asks for 720p when 1080p is chosen. Not tested on a
+  PS4 yet.
+- **Play Together.** The host's own chat and voice work in the Remote Play window.
+
 ## 0.0.12
 
 - **Share.** A save a friend sent goes into the user you picked, also after a look at another screen.

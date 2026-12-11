@@ -167,6 +167,29 @@ impl StreamConfig {
     }
 }
 
+/// What to ask a console of this server type for (0 a PS4, 1 a PS4 Pro; None: it did not say).
+/// Only a PS4 Pro streams 1080p, so a plain PS4 is asked for 720p; a 1080p session's own bitrate
+/// comes down to 720p's with it, one the user chose stays.
+pub fn fit_to_console(cfg: StreamConfig, server_type: Option<u8>) -> StreamConfig {
+    if server_type != Some(0) || cfg.height <= 720 {
+        return cfg;
+    }
+    let (from, to) = (
+        StreamConfig::preset(cfg.height, cfg.fps),
+        StreamConfig::preset(720, cfg.fps),
+    );
+    StreamConfig {
+        width: to.width,
+        height: to.height,
+        bitrate_kbps: if cfg.bitrate_kbps == from.bitrate_kbps {
+            to.bitrate_kbps
+        } else {
+            cfg.bitrate_kbps
+        },
+        ..cfg
+    }
+}
+
 /// Milestones, for a caller that wants to time or log them.
 #[derive(Debug, Clone)]
 pub enum Progress {
@@ -1153,6 +1176,16 @@ pub fn run_stream(
         }
         Err(e) => return Err(e),
     };
+    let asked = cfg.height;
+    let cfg = fit_to_console(cfg, server_type);
+    if cfg.height != asked {
+        crate::clog!(
+            Info,
+            "rp",
+            "rp_stream: {host}: not a PS4 Pro: asking for {}p instead of {asked}p",
+            cfg.height
+        );
+    }
     sink.progress(Progress::SessionId);
     if sink.stopped() {
         return Ok(holding_report(server_type));
@@ -1897,6 +1930,32 @@ mod tests {
 
     /// RP-Server-Type, when it decodes to 16 bytes, is decrypted on the console's counter 0 and
     /// the console's messages start at 1; without it they start at 0 (ctrl.c).
+    #[test]
+    fn only_a_ps4_pro_is_asked_for_1080p() {
+        let hd = StreamConfig::preset(1080, 60);
+        let cut = fit_to_console(hd, Some(0));
+        assert_eq!((cut.width, cut.height, cut.fps), (1280, 720, 60));
+        assert_eq!(cut.bitrate_kbps, 10_000);
+        // A bitrate the user chose stays.
+        let chosen = StreamConfig {
+            bitrate_kbps: 20_000,
+            ..hd
+        };
+        assert_eq!(fit_to_console(chosen, Some(0)).bitrate_kbps, 20_000);
+        // A Pro, one that did not say, and 720p: as asked.
+        for (cfg, kind) in [
+            (hd, Some(1)),
+            (hd, None),
+            (StreamConfig::preset(720, 30), Some(0)),
+        ] {
+            let got = fit_to_console(cfg, kind);
+            assert_eq!(
+                (got.height, got.bitrate_kbps),
+                (cfg.height, cfg.bitrate_kbps)
+            );
+        }
+    }
+
     #[test]
     fn the_server_type_sets_the_consoles_first_counter() {
         let (brt, amb) = ([3u8; 16], [5u8; 16]);
