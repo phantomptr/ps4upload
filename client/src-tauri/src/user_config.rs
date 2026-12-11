@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
-fn file(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn file(app: &AppHandle) -> Result<PathBuf, String> {
     #[cfg(mobile)]
     let dir = app.path().app_config_dir();
     #[cfg(desktop)]

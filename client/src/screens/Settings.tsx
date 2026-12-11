@@ -12,6 +12,7 @@ import { BackupSettings } from "../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../components/settings/ExperimentalSettings";
 import { MinionSettings } from "../components/settings/MinionSettings";
 import { PlayRoomSettings } from "../components/settings/PlayTogetherSettings";
+import { ResetSettings } from "../components/settings/ResetSettings";
 import { SidebarSettings } from "../components/settings/SidebarSettings";
 import { TailscaleSettings } from "../components/tailscale/TailscaleSettings";
 import { TvModeSettings } from "../components/settings/TvModeSettings";
@@ -174,6 +175,7 @@ function useEntries(): Entry[] {
         ]
       : []),
     { id: "backup", tab: "backup", titleKey: "backup_title", words: ["backup", "restore", "export"], node: <BackupSettings /> },
+    { id: "reset", tab: "backup", titleKey: "settings_section_reset", words: ["reset", "delete", "erase", "start over"], node: <ResetSettings /> },
     { id: "minion", tab: "backup", titleKey: "minion_settings_title", words: ["minion", "phone", "browser"], node: <MinionSettings /> },
     {
       id: "tailscale",
