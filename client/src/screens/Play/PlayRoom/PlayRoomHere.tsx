@@ -117,7 +117,10 @@ export function PlayRoomHere({ addr }: { addr: string }) {
             addr={addr}
             state={state}
             onState={setState}
-            onClose={toMine}
+            // Closing the room also closes its panel: then the closed card stays on show here.
+            onClose={() => {
+              if (!closedRooms.has(addr)) toMine();
+            }}
             onRoomClosed={() => {
               closedRooms.add(addr);
               setClosed(true);

@@ -12538,7 +12538,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{\"supported\":true,\"rev\",\"doc\"}`: a document the devices on the PS4 share through it; `doc` null and `rev` 0 when never written",
+        "summary": "A document the devices on a PS4 share through it, such as their settings",
         "tags": [
           "consoles"
         ],
@@ -12605,7 +12605,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{\"supported\":true,\"saved\":true,\"rev\"}`, or `\"saved\":false` with the `rev` and `doc` there now when another device wrote since `base`",
+        "summary": "Save a document the devices on a PS4 share through it",
         "tags": [
           "consoles"
         ],
@@ -28841,7 +28841,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{rev, settings: {name: value}, set: [names set on purpose], schema}`: the app's settings, by name",
+        "summary": "The app's settings, by name",
         "tags": [
           "engine"
         ],
@@ -28896,7 +28896,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{rev, settings, set}`",
+        "summary": "Change some of the app's settings, by name",
         "tags": [
           "engine"
         ],
@@ -28943,7 +28943,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{backups:[{id,at,reason,device,keys,bytes}]}`, newest first: the copies of the app's settings this engine keeps",
+        "summary": "The copies of the app's settings this engine keeps, newest first",
         "tags": [
           "settings-backup"
         ],
@@ -28998,7 +28998,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "`{id}`: keeps a copy of the app's settings (the newest 14 stay)",
+        "summary": "Keep a copy of the app's settings (the newest 14 stay)",
         "tags": [
           "settings-backup"
         ],
