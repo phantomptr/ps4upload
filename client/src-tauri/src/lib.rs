@@ -4,7 +4,9 @@
 //! keep the app running in the tray when asked (`tray.rs`), find, download and install updates
 //! (`updates.rs`, `self_install.rs`, `update_android.rs`) and, on a computer, restart the engine
 //! when it stops answering (`engine.rs`), keep the computer awake while a job runs
-//! (`keep_awake.rs`) and add the engine to a coding agent (`agent_mcp.rs`).
+//! (`keep_awake.rs`) and add the engine to a coding agent (`agent_mcp.rs`); and what Play needs of the
+//! system: full screen on phones, controllers, picture in picture, screenshots (`system_bars.rs`,
+//! `pad_*.rs`, `pip_*.rs`, `save_*.rs`, `game_mode.rs`, `linux_*.rs`).
 //! Plugins: file dialogs (pick what to upload, where to save a download), file writes (only to a
 //! path the user picked in the save dialog: the dialog adds it to the fs scope), "Show in folder",
 //! system notifications (a job finished or failed while the app was in the background), and
@@ -34,19 +36,41 @@ mod engine;
 #[cfg(mobile)]
 mod engine_mobile;
 mod engine_probe;
+// What the system gives a game, while a stream plays.
+mod game_mode;
+// Linux: the graphics switches the web view starts with, and the video decoder probe.
+mod linux_gpu;
+mod linux_va;
+// Linux: a dead web process reloads the page instead of leaving a white window.
+mod linux_webview;
 mod open_links;
 mod opened_files;
 // Keep the computer awake while a job runs (desktop only).
 #[cfg(desktop)]
 mod keep_awake;
-// Controllers on Linux, where the web view may see none.
+// What a stream sends back to the controller: rumble, light bar, player number.
+#[cfg(desktop)]
+mod pad_dualsense;
+// Controllers on Linux, where the web view may see none, and on Windows.
 #[cfg(desktop)]
 mod pad_native;
+// A DualSense's or DualShock 4's touchpad and motion while a stream plays.
+#[cfg(desktop)]
+mod pad_touchpad;
 mod picked_files;
+// The picture-in-picture window keeps the picture's shape and its place (desktop only).
+#[cfg(desktop)]
+mod pip_place;
+mod pip_window;
 #[cfg(target_os = "linux")]
 mod quit_signals;
+// Play's screenshots and clips: files saved with no dialog, and the phone's photo library.
+mod save_files;
+mod save_photos;
 mod self_install;
 mod shell_error;
+// Full screen on phones, and controllers on iOS and the Mac.
+mod system_bars;
 // The engine's own file: where its data folder is, for the crash reports that go beside it. (The
 // app on a computer does not link the engine.)
 #[cfg(desktop)]
@@ -108,6 +132,22 @@ macro_rules! commands {
             open_links::open_links_take,
             opened_files::opened_files_take,
             engine_probe::engine_start_error,
+            game_mode::game_mode_set,
+            linux_gpu::linux_graphics_get,
+            linux_gpu::linux_graphics_safe_mode_set,
+            linux_gpu::linux_gpu_renderer_set,
+            linux_gpu::linux_video_hardware_seen,
+            linux_gpu::linux_video_software_set,
+            linux_gpu::linux_video_starting,
+            linux_va::linux_video_probe,
+            pip_window::pip_set_on_top,
+            pip_window::pip_set_shape,
+            save_files::save_binary_file,
+            save_photos::save_to_photos,
+            system_bars::android_system_ui,
+            system_bars::focus_webview,
+            system_bars::hold_controller_home,
+            system_bars::set_status_bar_hidden,
             picked_files::picked_stage,
             picked_files::picked_cancel,
             picked_files::picked_release,
@@ -128,30 +168,6 @@ macro_rules! commands {
             update_android::update_download_apk
         ]
     };
-}
-
-/// The main window, from tauri.conf.json (`"create": false` there leaves it to this). Hidden on a
-/// computer until window_state has put it where it was left.
-fn build_main(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let Some(config) = app.config().app.windows.iter().find(|w| w.label == "main") else {
-        return Ok(());
-    };
-    #[cfg_attr(mobile, allow(unused_mut))]
-    let mut config = config.clone();
-    #[cfg(desktop)]
-    {
-        config.visible = false;
-    }
-    let builder = tauri::WebviewWindowBuilder::from_config(app, &config)?;
-    // Linux's web view refuses a page's microphone (Remote Play, a Play room) unless the app
-    // answers for it; the other systems ask the person themselves.
-    #[cfg(target_os = "linux")]
-    let builder = builder.on_permission_request(|_, kind| match kind {
-        tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
-        _ => tauri::webview::PermissionResponse::Default,
-    });
-    builder.build()?;
-    Ok(())
 }
 
 /// The first time, or when its old place is gone: the middle of the screen, made to fit a small
@@ -180,15 +196,23 @@ fn center_main(app: &tauri::AppHandle) {
     let _ = win.center();
 }
 
+/// Started as the Linux video decoder probe (a child of the app, see linux_va.rs): answers, then
+/// exits the process. False for a normal launch and on other systems.
+pub fn gst_probe_child() -> bool {
+    linux_va::gst_probe_child()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     crash_hook::install();
-    // A white window on several Linux graphics stacks: WebKitGTK's DMABUF renderer. The zip's
-    // PS4Upload.sh turns it off; this covers the AppImage, .deb and .rpm started without it. A
-    // value set by hand wins. Before anything else starts a thread or the web view.
+    // A white window on several Linux graphics stacks: which of WebKit's renderers to turn off, and
+    // when none, is in linux_gpu.rs. A value set by hand wins. First the AppImage's one restart
+    // with the system's own Wayland and video driver libraries where its copies do not work. Before
+    // anything else starts a thread or the web view.
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    {
+        linux_gpu::reexec_with_system_libs();
+        linux_gpu::apply();
     }
     // Started by an update (Windows portable): the old version is still on its way out. Wait for
     // it before anything else, or its single-instance lock sends this launch away and its engine
@@ -241,7 +265,13 @@ pub fn run() {
         agent_mcp::agent_mcp_remove,
         agent_mcp::agent_mcp_bridge_path,
         keep_awake::keep_awake,
+        pad_dualsense::pad_dualsense_light,
+        pad_dualsense::pad_dualsense_player,
+        pad_dualsense::pad_dualsense_reset,
+        pad_dualsense::pad_dualsense_rumble,
+        pad_dualsense::pad_dualsense_stats,
         pad_native::pad_native_start,
+        pad_touchpad::pad_touchpad_set,
         keep_awake::keep_awake_supported
     ]);
     #[cfg(mobile)]
@@ -255,17 +285,29 @@ pub fn run() {
             #[cfg(desktop)]
             tray::on_window_event(_window, _event);
             #[cfg(desktop)]
+            pip_window::on_window_event(_window, _event);
+            #[cfg(desktop)]
+            pip_place::on_window_event(_window, _event);
+            #[cfg(desktop)]
             window_state::on_window_event(_window, _event);
         })
         .setup(|_app| {
             // Tauri turns an error from setup into a panic with no explanation, and the app is
             // nothing without this window: end here and say why.
             #[cfg(desktop)]
-            if let Err(e) = build_main(_app.handle()) {
+            if let Err(e) = pip_window::build_main(_app.handle()) {
                 crash_hook::fatal(crash_hook::Stage::Window, &e.to_string());
             }
             #[cfg(mobile)]
-            build_main(_app.handle())?;
+            pip_window::build_main(_app.handle())?;
+            // Linux: a web process that dies reloads the page instead of leaving the window white.
+            #[cfg(target_os = "linux")]
+            {
+                use tauri::Manager;
+                if let Some(w) = _app.get_webview_window("main") {
+                    linux_webview::watch(_app.handle(), &w);
+                }
+            }
             #[cfg(desktop)]
             window_state::place_main(_app.handle(), center_main);
             // SIGTERM and Ctrl+C quit as Quit does, so the web view does not crash.
@@ -376,10 +418,18 @@ pub fn run() {
             tray::show_main(_handle);
         }
         if let tauri::RunEvent::Exit = event {
+            // Linux: this run with Faster video did not crash (linux_gpu.rs).
+            #[cfg(target_os = "linux")]
+            {
+                linux_webview::set_exiting();
+                linux_gpu::gpu_renderer_clean_exit();
+            }
             #[cfg(desktop)]
             {
                 window_state::flush();
+                tauri::async_runtime::block_on(game_mode::game_mode_release_on_exit());
                 keep_awake::release_on_exit();
+                pad_touchpad::pad_touchpad_stop_on_exit();
                 pad_native::pad_native_stop_on_exit();
                 // Bounded: a stop that waits for an engine still starting must not hold the quit,
                 // and an update waiting for it. An engine left then ends with this process, whose
