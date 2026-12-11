@@ -133,6 +133,9 @@ test("a failed copy says which PS4 went away, and its unfinished part can be rem
   await expect(page.getByText("From Living room to Bedroom")).toBeVisible();
   await expect(page.getByText("The PS4 you are copying from isn't answering.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Remove the unfinished part" }).click();
+  // It asks first: what was copied is deleted.
+  expect(posted.some((p) => p.path === "/api/ps4/unfinished/discard")).toBe(false);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("The unfinished part was removed from the PS4.")).toBeVisible();
   const last = posted.find((p) => p.path === "/api/ps4/unfinished/discard");
   expect(last?.body).toEqual({ addr: OTHER.addr, job_id: "00112233445566778899aabbccddeeff" });
