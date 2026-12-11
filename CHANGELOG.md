@@ -27,6 +27,8 @@ What's new in PS4Upload, written for humans.
   second one, so you can play on the PS4 while friends watch or join. Not tested on a PS4 yet.
 - **Play says why** it can't start or why it ended, what to check, and has the button that fixes it.
   When the PS4 is still letting go of the last stream, Play waits and starts by itself.
+- **Play Room.** When your stream ends while your room is open, Play says why and offers Restart with
+  the same settings, which brings the room back too. Not tested on a PS4 yet.
 - **Drop a package on the picture** to install it on that PS4, now or when you stop playing. Not tested
   on a PS4 yet.
 - **Play a game from its page**, from the Games list, from the search box or from Home: Play starts the

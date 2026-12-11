@@ -4928,6 +4928,10 @@ const ja: Translations = {
   backup_show_fewer: "表示を減らす",
   backup_show_all: "すべて表示（{count}）",
   settings_file_hint: "これらの設定は次のファイルにも保存されます：",
+  rp_end_host_pick: "ストリームが終了しました。プレイヤーが PS4 であなたのプロフィールを選んだためです。そうなると PS4 はリモートプレイを止めます。",
+  rp_end_room_open: "ルームが開いている間にストリームが終了しました。",
+  rp_end_restart: "同じ設定で再開",
+  rp_end_too_many: "続けて何度も再開されました。1分待ってから 開始 を押してください。",
 };
 
 export default ja;

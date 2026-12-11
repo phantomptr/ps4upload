@@ -4928,6 +4928,10 @@ const ar: Translations = {
   backup_show_fewer: "عرض أقل",
   backup_show_all: "عرض الكل ({count})",
   settings_file_hint: "تُحفظ هذه الإعدادات أيضًا في هذا الملف:",
+  rp_end_host_pick: "انتهى بثك: اختار أحد اللاعبين ملفك الشخصي على PS4، وPS4 يوقف Remote Play عند حدوث ذلك.",
+  rp_end_room_open: "انتهى بثك بينما كانت غرفتك مفتوحة.",
+  rp_end_restart: "أعد التشغيل بالإعدادات نفسها",
+  rp_end_too_many: "أُعيد تشغيله مرات كثيرة متتالية. انتظر دقيقة، ثم اضغط «ابدأ».",
 };
 
 export default ar;

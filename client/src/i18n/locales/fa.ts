@@ -4928,6 +4928,10 @@ const fa: Translations = {
   backup_show_fewer: "نمایش کمتر",
   backup_show_all: "نمایش همه ({count})",
   settings_file_hint: "این تنظیمات در این فایل نیز ذخیره می‌شوند:",
+  rp_end_host_pick: "پخش شما تمام شد: یک بازیکن پروفایل شما را روی PS4 انتخاب کرد و PS4 در این حالت Remote Play را متوقف می‌کند.",
+  rp_end_room_open: "پخش شما در حالی که اتاقتان باز بود تمام شد.",
+  rp_end_restart: "شروع دوباره با همان تنظیمات",
+  rp_end_too_many: "پشت سر هم بیش از حد دوباره شروع شد. یک دقیقه صبر کنید، سپس «شروع» را بزنید.",
 };
 
 export default fa;

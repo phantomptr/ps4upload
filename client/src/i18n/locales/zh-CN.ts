@@ -4928,6 +4928,10 @@ const zhCN: Translations = {
   backup_show_fewer: "收起",
   backup_show_all: "显示全部（{count}）",
   settings_file_hint: "这些设置也会保存在此文件中：",
+  rp_end_host_pick: "你的串流已结束：有玩家在 PS4 上选择了你的个人资料，发生这种情况时 PS4 会停止遥控游戏。",
+  rp_end_room_open: "你的房间开着时串流结束了。",
+  rp_end_restart: "以相同设置重新开始",
+  rp_end_too_many: "连续重新开始的次数太多。请等一分钟，再按开始。",
 };
 
 export default zhCN;

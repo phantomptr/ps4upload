@@ -4928,6 +4928,10 @@ const fr: Translations = {
   backup_show_fewer: "Afficher moins",
   backup_show_all: "Tout afficher ({count})",
   settings_file_hint: "Ces réglages sont aussi enregistrés dans ce fichier :",
+  rp_end_host_pick: "Votre flux s'est arrêté : un joueur a choisi votre profil sur la PS4, et la PS4 arrête Remote Play dans ce cas.",
+  rp_end_room_open: "Votre flux s'est arrêté alors que votre salon était ouvert.",
+  rp_end_restart: "Relancer avec les mêmes réglages",
+  rp_end_too_many: "Il a été relancé trop de fois d'affilée. Attendez une minute, puis appuyez sur Démarrer.",
 };
 
 export default fr;

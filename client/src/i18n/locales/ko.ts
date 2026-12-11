@@ -4928,6 +4928,10 @@ const ko: Translations = {
   backup_show_fewer: "간단히 보기",
   backup_show_all: "모두 보기({count})",
   settings_file_hint: "이 설정은 다음 파일에도 저장됩니다:",
+  rp_end_host_pick: "스트림이 끝났습니다. 한 플레이어가 PS4에서 내 프로필을 골랐고, 그러면 PS4가 리모트 플레이를 멈춥니다.",
+  rp_end_room_open: "방이 열려 있는 동안 스트림이 끝났습니다.",
+  rp_end_restart: "같은 설정으로 다시 시작",
+  rp_end_too_many: "연속으로 너무 많이 다시 시작했습니다. 1분 기다린 뒤 시작을 누르세요.",
 };
 
 export default ko;

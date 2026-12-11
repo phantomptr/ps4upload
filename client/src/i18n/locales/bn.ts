@@ -4928,6 +4928,10 @@ const bn: Translations = {
   backup_show_fewer: "কম দেখান",
   backup_show_all: "সব দেখান ({count})",
   settings_file_hint: "এই সেটিংসগুলো এই ফাইলেও সংরক্ষিত হয়:",
+  rp_end_host_pick: "আপনার স্ট্রিম শেষ হয়েছে: একজন প্লেয়ার PS4-এ আপনার প্রোফাইল বেছে নিয়েছেন, আর তা হলে PS4 Remote Play বন্ধ করে দেয়।",
+  rp_end_room_open: "আপনার রুম খোলা থাকার সময় স্ট্রিম শেষ হয়ে গেছে।",
+  rp_end_restart: "একই সেটিংসে আবার শুরু করুন",
+  rp_end_too_many: "পরপর অনেকবার আবার চালু করা হয়েছে। এক মিনিট অপেক্ষা করুন, তারপর শুরু চাপুন।",
 };
 
 export default bn;
