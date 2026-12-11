@@ -77,11 +77,34 @@ function alphaOf(file) {
   return { width, height, alpha: (x, y) => px[y * row + x * 4 + 3] };
 }
 
-nodeTest("the Mac app carries what the microphone needs: without it macOS refuses it without asking", () => {
+nodeTest("the Mac app carries what the microphone and a capture device need: without it macOS refuses them without asking", () => {
   const shell = join(repo, "client/src-tauri");
   const mac = JSON.parse(readFileSync(join(shell, "tauri.conf.json"), "utf8")).bundle.macOS;
   assert.match(readFileSync(join(shell, mac.infoPlist), "utf8"), /<key>NSMicrophoneUsageDescription<\/key>/);
   assert.match(readFileSync(join(shell, mac.entitlements), "utf8"), /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/);
+  assert.match(readFileSync(join(shell, mac.infoPlist), "utf8"), /<key>NSCameraUsageDescription<\/key>/);
+  assert.match(readFileSync(join(shell, mac.entitlements), "utf8"), /<key>com\.apple\.security\.device\.camera<\/key>\s*<true\/>/);
+});
+
+nodeTest("the iPhone app says why it wants the microphone, the camera and Photos: iOS ends an app that does not", () => {
+  const plist = readFileSync(join(repo, "client/src-tauri/Info.ios.plist"), "utf8");
+  for (const key of ["NSMicrophoneUsageDescription", "NSCameraUsageDescription", "NSPhotoLibraryAddUsageDescription"])
+    assert.match(plist, new RegExp(`<key>${key}</key>\\s*<string>[^<]+</string>`), key);
+});
+
+nodeTest("the Linux packages let the user open every controller the app reads", () => {
+  const shell = join(repo, "client/src-tauri");
+  const rules = readFileSync(join(shell, "70-ps4upload-controllers.rules"), "utf8");
+  const rust = readFileSync(join(shell, "src/pad_touchpad.rs"), "utf8");
+  const ids = ["DUALSENSE_PIDS", "DS4_PIDS"].flatMap((name) =>
+    [...rust.match(new RegExp(`const ${name}: [^=]*= \\[([^\\]]*)\\]`))[1].matchAll(/0x([0-9a-f]{4})/g)].map((m) => m[1]),
+  );
+  assert.equal(ids.length, 5);
+  for (const id of ids) {
+    assert.ok(rules.includes(`ATTRS{idProduct}=="${id}"`), `${id}: USB`);
+    // The wireless adapter is a USB stick.
+    if (id !== "0ba0") assert.ok(rules.includes(`KERNELS=="*054C:${id.toUpperCase()}*"`), `${id}: Bluetooth`);
+  }
 });
 
 nodeTest("Android shows the whole logo: it stays in the part of the icon no phone crops", () => {
