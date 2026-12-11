@@ -53,6 +53,9 @@ const OTHERS_WAIT: Duration = Duration::from_secs(3);
 const RESTART_SAID: Duration = Duration::from_secs(30);
 /// The most the helper keeps of a device's name, in bytes.
 const NAME_BYTES: usize = 63;
+/// And of a lock's label and an event's text: it takes no longer one at all.
+const LABEL_BYTES: usize = 119;
+const TEXT_BYTES: usize = 159;
 
 #[derive(Default)]
 struct ConsoleState {
@@ -127,11 +130,16 @@ fn clean_name(s: &str) -> String {
         .chars()
         .map(|c| if c < ' ' || c == '\u{7f}' { ' ' } else { c })
         .collect();
-    let mut end = s.len().min(NAME_BYTES);
+    cut(&s, NAME_BYTES).to_string()
+}
+
+/// At most `max` bytes of `s`, cut on a character.
+fn cut(s: &str, max: usize) -> &str {
+    let mut end = s.len().min(max);
     while !s.is_char_boundary(end) {
         end -= 1;
     }
-    s[..end].to_string()
+    &s[..end]
 }
 
 fn name(data_dir: Option<&Path>) -> String {
@@ -568,6 +576,14 @@ fn install_locks() -> std::sync::MutexGuard<'static, HashMap<String, Weak<Instal
         .unwrap_or_else(|e| e.into_inner())
 }
 
+fn install_label(src: &str) -> String {
+    let l: String = format!("Installing {}", base_name(src))
+        .chars()
+        .take(60)
+        .collect();
+    cut(&l, LABEL_BYTES).to_string()
+}
+
 /// This engine's turn to install on `addr`: the lock to hold while it runs (`None` when the
 /// helper has no locks or cannot be asked: the install goes on as it did before them). While
 /// another device installs there, the 409 to answer. `force` takes the turn over.
@@ -583,10 +599,7 @@ pub(crate) async fn install_turn(
     if let Some(held) = install_locks().get(&key(addr)).and_then(Weak::upgrade) {
         return Ok(Some(held)); // this engine's other install there
     }
-    let label: String = format!("Installing {}", base_name(label))
-        .chars()
-        .take(60)
-        .collect();
+    let label = install_label(label);
     let body = |force: bool| {
         json!({ "op": "take", "name": INSTALL_LOCK, "ttl": LOCK_TTL_S, "force": force,
                 "label": label, "owner": LOCK_OWNER })
@@ -744,7 +757,7 @@ pub async fn lock(State(st): State<AppState>, Json(req): Json<LockReq>) -> Respo
     };
     let body = json!({
         "op": req.op, "name": req.name, "ttl": req.ttl.unwrap_or(60), "force": req.force,
-        "label": req.label, "owner": req.owner,
+        "label": cut(&req.label, LABEL_BYTES), "owner": req.owner,
     });
     answer(call(&st, &addr, gen::METHOD_MESH_LOCK, body).await)
 }
@@ -817,7 +830,7 @@ pub async fn announce(State(st): State<AppState>, Json(req): Json<AnnounceReq>) 
     if req.kind == "restart" && !say_restart(&addr) {
         return Json(json!({ "supported": true, "ok": true })).into_response();
     }
-    let body = json!({ "kind": req.kind, "text": req.text });
+    let body = json!({ "kind": req.kind, "text": cut(&req.text, TEXT_BYTES) });
     answer(call(&st, &addr, gen::METHOD_MESH_ANNOUNCE, body).await)
 }
 
@@ -831,6 +844,20 @@ mod tests {
         assert_eq!(clean_name(&"x".repeat(300)), "x".repeat(63));
         assert_eq!(clean_name(&"é".repeat(35)), "é".repeat(31));
         assert_eq!(clean_name("tab\there\u{7f}"), "tab here ");
+    }
+
+    #[test]
+    fn a_label_is_one_the_helper_takes() {
+        // payload/src/mesh.c: longer than its field, with the end of the text, it is left out.
+        let c = include_str!("../../../../payload/src/mesh.c");
+        assert!(c.contains(&format!("#define LABEL_MAX {}", LABEL_BYTES + 1)));
+        assert!(c.contains(&format!("#define EVENT_TEXT_MAX {}", TEXT_BYTES + 1)));
+        let l = install_label(&format!("/data/pkg/{}.pkg", "ゲーム".repeat(30)));
+        assert!(
+            l.starts_with("Installing ゲーム") && l.len() <= LABEL_BYTES,
+            "{l}"
+        );
+        assert_eq!(install_label("/data/a.pkg"), "Installing a.pkg");
     }
 
     #[test]
