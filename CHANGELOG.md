@@ -10,6 +10,8 @@ What's new in PS4Upload, written for humans.
   growing delay. Not tested on a PS4 yet.
 - **Remote Play** on a PS4 that is not a Pro asks for 720p when 1080p is chosen. Not tested on a
   PS4 yet.
+- **Remote Play** can be paired as several users of one PS4: pick who to play as, or forget one of
+  them alone. Not tested on a PS4 yet.
 - **Play Together.** The host's own chat and voice work in the Remote Play window.
 
 ## 0.0.12

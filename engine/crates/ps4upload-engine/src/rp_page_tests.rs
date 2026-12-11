@@ -216,6 +216,7 @@ fn the_bitrate_is_auto_or_clamped() {
             keep_alive_s: 60,
             replay_s: None,
             by_page: true,
+            user: None,
         }
         .config()
         .bitrate_kbps

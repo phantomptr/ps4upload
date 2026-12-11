@@ -1586,6 +1586,28 @@
         },
         "type": "object"
       },
+      "ForgetArg": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "user": {
+            "description": "One user's pairing only (rp_users.rs); left out, all of them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ForgetBody": {
         "properties": {
           "all": {
@@ -3218,6 +3240,13 @@
             ]
           },
           "pin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_name": {
+            "description": "That user's name, to list it by; read from the PS4 through the helper when absent.",
             "type": [
               "string",
               "null"
@@ -5058,6 +5087,28 @@
         ],
         "type": "object"
       },
+      "UserBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "user": {
+            "description": "Its id or name as the status lists it, or its number there (from 1).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Version": {
         "description": "What a backup folder holds, from its `backup.json` and its files.",
         "properties": {
@@ -6280,6 +6331,13 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "user": {
+            "description": "Which paired user to play as, when there are several (rp_users.rs). A session already\nrunning as another is 409 `busy_user`.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -21199,7 +21257,7 @@
     },
     "/api/ps4/rp/forget": {
       "delete": {
-        "description": "`DELETE /api/ps4/rp/forget?addr=` → `{ok, forgotten}`.",
+        "description": "`DELETE /api/ps4/rp/forget?addr=&user=` → `{ok, forgotten}`.",
         "parameters": [
           {
             "in": "query",
@@ -21215,6 +21273,18 @@
               "host",
               "console"
             ]
+          },
+          {
+            "description": "One user's pairing only (rp_users.rs); left out, all of them.",
+            "in": "query",
+            "name": "user",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -21239,6 +21309,37 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "users": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -21268,12 +21369,12 @@
         }
       },
       "post": {
-        "description": "`POST /api/ps4/rp/forget {addr}` → `{ok, forgotten}`.",
+        "description": "`POST /api/ps4/rp/forget {addr, user?}` → `{ok, forgotten}`.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddrArg"
+                "$ref": "#/components/schemas/ForgetArg"
               }
             }
           },
@@ -21301,6 +21402,37 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "users": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -22825,6 +22957,16 @@
                         "nickname": {},
                         "ok": {
                           "type": "boolean"
+                        },
+                        "user_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "users": {
+                          "items": {},
+                          "type": "array"
                         }
                       },
                       "type": "object"
@@ -23155,6 +23297,108 @@
         }
       }
     },
+    "/api/ps4/rp/signed-in": {
+      "get": {
+        "description": "`GET /api/ps4/rp/signed-in?addr=` → `{ok, signed_in, user_id, name, has_account, paired,\nusers: [{user_id, name, in_front, has_account, paired}]}`: who is signed in on the PS4, and\nwho of its users Remote Play is paired as here (`paired`: the pairing's id, null when not;\nnull too for one made before this engine kept accounts). Read through the helper.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Who is signed in on the PS4, its users, and which of them Remote Play is paired as",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/rp/start": {
       "post": {
         "description": "`POST /api/ps4/rp/start {addr, height: 720|1080, fps: 30|60, bitrate_kbps?, keyboard?, mic?,\npicture?, keep_alive_s?, wait_s?, join?, replay_s?}` → `{ok, started, session, session_id, playing, passcode, width, height, fps}`.\nOne session per PS4: another start while one runs is 409 `busy` (with `join`, that session).\nA start while the session before is still ending (stopped a moment ago) waits up to 5 s for it.",
@@ -23186,7 +23430,46 @@
             "description": "Refused by the engine's address, Origin or Host guards."
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "user": {}
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "users": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
           },
           "500": {
@@ -23253,7 +23536,7 @@
     },
     "/api/ps4/rp/status": {
       "get": {
-        "description": "`GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, session, error?}`.",
+        "description": "`GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen}],\nsession, error?}`.",
         "parameters": [
           {
             "in": "query",
@@ -23280,7 +23563,11 @@
                     "registered": {
                       "type": "boolean"
                     },
-                    "session": {}
+                    "session": {},
+                    "users": {
+                      "items": {},
+                      "type": "array"
+                    }
                   },
                   "type": "object"
                 }
@@ -23413,6 +23700,110 @@
             "in": "body",
             "name": "addr",
             "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/rp/user": {
+      "post": {
+        "description": "`POST /api/ps4/rp/user {addr, user}` → `{ok, users}`: who Remote Play with this PS4 plays as\nfrom the next start on.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "users": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "users": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Pick which paired user Remote Play plays as",
+        "tags": [
+          "remote-play"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
           },
           "response_schema": "literal"
         }

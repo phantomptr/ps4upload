@@ -92,6 +92,8 @@ pub struct Session {
     last_touch: Mutex<Instant>,
     /// Started by the app's player, not by a script.
     by_page: AtomicBool,
+    /// The paired user it plays as.
+    user: std::sync::OnceLock<crate::rp_users::Watch>,
 }
 
 impl Session {
@@ -116,7 +118,13 @@ impl Session {
             keep_alive,
             last_touch: Mutex::new(Instant::now()),
             by_page: AtomicBool::new(false),
+            user: std::sync::OnceLock::new(),
         }
+    }
+
+    /// The paired user it plays as (None: a stand-in session of a test).
+    pub(crate) fn user(&self) -> Option<&crate::rp_users::Watch> {
+        self.user.get()
     }
 
     /// The picture, sound and controller on this device off, or back on, for this session
@@ -320,6 +328,8 @@ impl Session {
             "mic_on": sh.mic_on(),
             "keyboard_enabled": sh.keyboard_enabled(),
             "seat_passed": self.seat_passed(),
+            "user": self.user().map(|w| w.name.clone()),
+            "user_key": self.user().map(|w| w.id.clone()),
             "alone_s": (sh.viewer_count() == 0).then(|| {
                 self.last_touch.lock().map(|t| t.elapsed().as_secs()).unwrap_or(0)
             }),
@@ -494,6 +504,7 @@ impl RpState {
             if let Some(o) = v.as_object_mut() {
                 o.remove("addr");
                 o.remove("host");
+                o.remove("user");
             }
             v
         };
@@ -588,8 +599,10 @@ pub const MIN_BITRATE_KBPS: u32 = 2_000;
 pub const MAX_BITRATE_KBPS: u32 = 50_000;
 
 /// What a session is asked to be.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Ask {
+    /// Who to play as (rp_users.rs); None: the chosen user.
+    pub user: Option<String>,
     pub height: u32,
     pub fps: u32,
     /// None: Auto, 15 Mbps at 1080p and 10 at 720p.
@@ -618,6 +631,8 @@ impl Ask {
 /// Why a session could not be started.
 pub(crate) enum NoStart {
     NotPaired,
+    /// Paired, but not as the user asked for.
+    NoSuchUser(Vec<String>),
     Damaged,
     NoDataDir,
     /// This one runs (or is still ending).
@@ -625,10 +640,40 @@ pub(crate) enum NoStart {
     Spawn(String),
 }
 
+/// `s` plays as another user than the one asked for.
+pub(crate) fn plays_as_another(st: &AppState, s: &Session, user: Option<&str>) -> bool {
+    let (Some(dir), Some(u)) = (
+        st.data_dir.as_deref(),
+        user.filter(|u| !u.trim().is_empty()),
+    ) else {
+        return false;
+    };
+    match (crate::rp_users::pick(dir, &s.addr, Some(u)), s.user()) {
+        (Ok((p, _)), Some(w)) => crate::rp_users::pairing_id(&p.creds.regist_key) != w.id,
+        _ => false,
+    }
+}
+
+fn busy_user(s: &Session) -> Response {
+    (
+        StatusCode::CONFLICT,
+        Json(json!({
+            "error": "Remote Play already runs with this PS4 as another user. Stop it first, then start as this one.",
+            "reason": "busy_user",
+            "user": s.user().map(|w| w.name.clone()),
+        })),
+    )
+        .into_response()
+}
+
 /// Starts a session with the PS4 at `addr`, on a thread of its own.
 pub(crate) fn begin(st: &AppState, addr: &str, ask: Ask) -> Result<Arc<Session>, NoStart> {
     let dir = st.data_dir.clone().ok_or(NoStart::NoDataDir)?;
-    let stored = load(&dir, addr).ok_or(NoStart::NotPaired)?;
+    let (stored, name) =
+        crate::rp_users::pick(&dir, addr, ask.user.as_deref()).map_err(|e| match e {
+            crate::rp_users::NoUser::NotPaired => NoStart::NotPaired,
+            crate::rp_users::NoUser::NoSuchUser(n) => NoStart::NoSuchUser(n),
+        })?;
     let creds =
         ps4upload_rp::SessionCreds::from_hex(&stored.creds.regist_key, &stored.creds.rp_key)
             .map_err(|_| NoStart::Damaged)?;
@@ -649,6 +694,7 @@ pub(crate) fn begin(st: &AppState, addr: &str, ask: Ask) -> Result<Arc<Session>,
         )),
     ));
     session.by_page.store(ask.by_page, Ordering::Relaxed);
+    let _ = session.user.set(crate::rp_users::Watch::of(&stored, name));
     st.rp.insert(session.clone()).map_err(NoStart::Busy)?;
     ps4upload_core::clog!(
         Info,
@@ -677,6 +723,7 @@ pub(crate) fn begin(st: &AppState, addr: &str, ask: Ask) -> Result<Arc<Session>,
         return Err(NoStart::Spawn(format!("could not start the session: {e}")));
     }
     keep_alive_watch(session.clone());
+    crate::rp_users::watch(st, &session);
     Ok(session)
 }
 
@@ -700,7 +747,7 @@ fn run(
     let r = ps4upload_rp::run_stream(host, creds, cfg, Duration::MAX, &mut sink);
     end.done = true;
     let stopped = sh.stop_requested();
-    let word = crate::rp_page::last_word(&rp.slots, Some(dir), host, &r, sh.page_skips());
+    let mut word = crate::rp_page::last_word(&rp.slots, Some(dir), host, &r, sh.page_skips());
     let error = match r {
         Ok(rep) => match rep.disconnect_reason {
             Some(r) if !stopped => Some(format!("The PS4 ended the session: {r}")),
@@ -708,6 +755,7 @@ fn run(
         },
         Err(e) => Some(format!("{e:#}")),
     };
+    crate::rp_users::note_same_user(session, &mut word);
     // The end and why, with the console's words for a refusal (80108b26 and the like).
     if word["stage"] == "error" {
         ps4upload_core::clog!(Warn, LOG, "{host}: session ended: {word}");
@@ -722,7 +770,7 @@ fn run(
 // ------------------------------------------------------------------ The stored pairing
 
 /// A pairing as kept on disk.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Stored {
     /// The PS4's address when it was paired (it is looked up by this).
     pub addr: String,
@@ -731,6 +779,15 @@ pub struct Stored {
     /// Unix seconds.
     #[serde(default)]
     pub paired_at: u64,
+    /// The PSN account it was made for (base64 of its 8 bytes), and that user's name on the PS4.
+    /// Empty for one kept before several users were.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub account_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub user_name: String,
+    /// When it was picked as the one to play as, Unix ms: the latest is the chosen one.
+    #[serde(default)]
+    pub chosen_at: u64,
 }
 
 fn rp_dir(data_dir: &Path) -> PathBuf {
@@ -776,17 +833,50 @@ fn all_stored(data_dir: &Path) -> Vec<(PathBuf, Stored)> {
         .collect()
 }
 
-/// The pairing for the PS4 at `addr`, if there is one.
-pub fn load(data_dir: &Path, addr: &str) -> Option<Stored> {
+/// Every user's pairing with the PS4 at `addr`, the first paired first (rp_users.rs).
+pub(crate) fn stored_for(data_dir: &Path, addr: &str) -> Vec<Stored> {
     let k = key(addr);
-    all_stored(data_dir)
+    let mut v: Vec<Stored> = all_stored(data_dir)
         .into_iter()
-        .find(|(_, s)| key(&s.addr) == k)
         .map(|(_, s)| s)
+        .filter(|s| key(&s.addr) == k)
+        .collect();
+    v.sort_by(|a, b| (a.paired_at, &a.creds.regist_key).cmp(&(b.paired_at, &b.creds.regist_key)));
+    v
 }
 
-/// Keep a pairing (mode 0600; any older pairing for the same address or MAC is replaced).
+/// The pairing for the PS4 at `addr`, if there is one: the chosen user's.
+pub fn load(data_dir: &Path, addr: &str) -> Option<Stored> {
+    crate::rp_users::pick(data_dir, addr, None)
+        .ok()
+        .map(|(s, _)| s)
+}
+
+/// `s` is who Remote Play plays as from now on.
+pub(crate) fn mark_chosen(data_dir: &Path, s: &Stored) -> std::io::Result<()> {
+    for (p, mut x) in all_stored(data_dir) {
+        if x.creds == s.creds && x.addr == s.addr {
+            x.chosen_at = now_ms();
+            write_stored(&p, &x)?;
+        }
+    }
+    Ok(())
+}
+
+/// Keep a pairing with no user named (see [`save_user`]).
 pub fn save(data_dir: &Path, addr: &str, creds: &Credentials) -> std::io::Result<PathBuf> {
+    save_user(data_dir, addr, creds, "", "")
+}
+
+/// Keep a user's pairing, and choose it (mode 0600). It replaces that user's older one; the
+/// other users' stay, at the PS4's address now.
+pub fn save_user(
+    data_dir: &Path,
+    addr: &str,
+    creds: &Credentials,
+    account_id: &str,
+    user_name: &str,
+) -> std::io::Result<PathBuf> {
     let dir = rp_dir(data_dir);
     #[cfg(unix)]
     {
@@ -799,24 +889,56 @@ pub fn save(data_dir: &Path, addr: &str, creds: &Credentials) -> std::io::Result
     #[cfg(not(unix))]
     std::fs::create_dir_all(&dir)?;
     let stem = file_stem(&creds.mac, addr);
-    let path = dir.join(format!("{stem}.json"));
-    // Another file for the same PS4 (it moved address, or was paired before it said its MAC).
-    let k = key(addr);
-    for (p, s) in all_stored(data_dir) {
-        if p != path && (key(&s.addr) == k || (!creds.mac.is_empty() && s.creds.mac == creds.mac)) {
-            let _ = std::fs::remove_file(p);
-        }
-    }
-    let stored = Stored {
+    let mut path = dir.join(format!("{stem}.json"));
+    let account_id = account_id.trim();
+    let mut stored = Stored {
         addr: addr.trim().to_string(),
         creds: creds.clone(),
-        paired_at: std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0),
+        paired_at: now_ms() / 1000,
+        account_id: account_id.to_string(),
+        user_name: user_name.trim().to_string(),
+        chosen_at: now_ms(),
     };
-    let bytes = serde_json::to_vec_pretty(&stored).map_err(std::io::Error::other)?;
-    let tmp = dir.join(format!(".{stem}.json.tmp"));
+    // The PS4's other files (it may have moved address, or been paired before it said its MAC).
+    let k = key(addr);
+    let mut taken = false;
+    for (p, mut s) in all_stored(data_dir) {
+        if key(&s.addr) != k && (creds.mac.is_empty() || s.creds.mac != creds.mac) {
+            taken |= p == path;
+            continue;
+        }
+        // The same user's, or the same keys: replaced. One that does not say whose it was is
+        // replaced only by one that does not either.
+        let same = s.creds.regist_key == creds.regist_key || s.account_id == account_id;
+        if same {
+            if stored.user_name.is_empty() {
+                stored.user_name = s.user_name;
+            }
+            let _ = std::fs::remove_file(p);
+        } else {
+            taken |= p == path;
+            if s.addr != stored.addr {
+                s.addr.clone_from(&stored.addr);
+                let _ = write_stored(&p, &s);
+            }
+        }
+    }
+    if taken {
+        path = dir.join(format!(
+            "{stem}-{}.json",
+            crate::rp_users::pairing_id(&creds.regist_key)
+        ));
+    }
+    write_stored(&path, &stored)?;
+    Ok(path)
+}
+
+fn write_stored(path: &Path, stored: &Stored) -> std::io::Result<()> {
+    let bytes = serde_json::to_vec_pretty(stored).map_err(std::io::Error::other)?;
+    let mut name = std::ffi::OsString::from(".");
+    name.push(path.file_name().unwrap_or_default());
+    name.push(".tmp");
+    let tmp = path.with_file_name(name);
     {
         let mut o = std::fs::OpenOptions::new();
         o.write(true).create(true).truncate(true);
@@ -834,11 +956,22 @@ pub fn save(data_dir: &Path, addr: &str, creds: &Credentials) -> std::io::Result
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
     }
-    std::fs::rename(&tmp, &path)?;
-    Ok(path)
+    std::fs::rename(&tmp, path)
 }
 
-/// Remove the pairing for `addr`; true when there was one.
+/// Remove one user's pairing; true when there was one.
+pub(crate) fn forget_user(data_dir: &Path, stored: &Stored) -> std::io::Result<bool> {
+    let mut any = false;
+    for (p, s) in all_stored(data_dir) {
+        if s.creds == stored.creds && s.addr == stored.addr {
+            std::fs::remove_file(p)?;
+            any = true;
+        }
+    }
+    Ok(any)
+}
+
+/// Remove every pairing for `addr`; true when there was one.
 pub fn forget_stored(data_dir: &Path, addr: &str) -> std::io::Result<bool> {
     let k = key(addr);
     let mut any = false;
@@ -875,7 +1008,7 @@ fn data_dir(st: &AppState) -> Result<&Path, Box<Response>> {
     st.data_dir.as_deref().ok_or_else(no_data_dir)
 }
 
-fn no_data_dir() -> Box<Response> {
+pub(crate) fn no_data_dir() -> Box<Response> {
     Box::new(api_err(
         StatusCode::SERVICE_UNAVAILABLE,
         "internal",
@@ -883,7 +1016,7 @@ fn no_data_dir() -> Box<Response> {
     ))
 }
 
-fn not_registered() -> Response {
+pub(crate) fn not_registered() -> Response {
     api_err(
         StatusCode::CONFLICT,
         "not_registered",
@@ -907,6 +1040,8 @@ pub struct RegistBody {
     pin: Option<String>,
     /// The PSN account id (base64 of 8 bytes); read from the PS4 through the helper when absent.
     account_id: Option<String>,
+    /// That user's name, to list it by; read from the PS4 through the helper when absent.
+    user_name: Option<String>,
 }
 
 /// The reason code a failed pairing answers with.
@@ -1002,6 +1137,7 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
     };
     ps4upload_core::clog!(Info, LOG, "pairing with {addr}");
     let host = addr.clone();
+    let account_id = account.trim().to_string();
     let r =
         tokio::task::spawn_blocking(move || ps4upload_rp::register(&host, &pin, &account)).await;
     let creds = match r {
@@ -1024,7 +1160,20 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
             )
         }
     };
-    if let Err(e) = save(&dir, &addr, &creds) {
+    let name = match b.user_name.filter(|n| !n.trim().is_empty()) {
+        Some(n) => Some(n.trim().chars().take(64).collect::<String>()),
+        None if st.client.is_some() => {
+            crate::rp_users::name_of_account(&st, &addr, &account_id).await
+        }
+        None => None,
+    };
+    if let Err(e) = save_user(
+        &dir,
+        &addr,
+        &creds,
+        &account_id,
+        name.as_deref().unwrap_or(""),
+    ) {
         return api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal",
@@ -1033,15 +1182,28 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
     }
     st.rp.note_attempt(&addr, true, None, None);
     ps4upload_core::clog!(Info, LOG, "paired with {addr} ({})", creds.nickname);
-    Json(json!({ "ok": true, "nickname": creds.nickname, "mac": creds.mac })).into_response()
+    Json(json!({
+        "ok": true,
+        "nickname": creds.nickname,
+        "mac": creds.mac,
+        "user_name": name,
+        "users": crate::rp_users::view(&dir, &addr),
+    }))
+    .into_response()
 }
 
-/// `GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, session, error?}`.
+/// `GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen}],
+/// session, error?}`.
 pub async fn status(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
     let addr = tri!(need(q.addr));
     let stored = st.data_dir.as_deref().and_then(|d| load(d, &addr));
     let mut v = json!({
         "registered": stored.is_some(),
+        "users": st
+            .data_dir
+            .as_deref()
+            .map(|d| crate::rp_users::view(d, &addr))
+            .unwrap_or_default(),
         "session": Phase::Idle.as_str(),
     });
     if let Some(s) = stored {
@@ -1062,13 +1224,34 @@ pub async fn status(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Res
     Json(v).into_response()
 }
 
-async fn forget_addr(st: AppState, addr: Option<String>) -> Response {
-    let addr = tri!(need(addr));
+async fn forget_addr(st: AppState, q: ForgetArg) -> Response {
+    let addr = tri!(need(q.addr));
     let dir = tri!(data_dir(&st)).to_path_buf();
+    // One user's pairing, or all of them.
+    let one = match q.user.as_deref().filter(|u| !u.trim().is_empty()) {
+        None => None,
+        Some(u) => match crate::rp_users::pick(&dir, &addr, Some(u)) {
+            Ok((s, _)) => Some(s),
+            Err(crate::rp_users::NoUser::NotPaired) => return not_registered(),
+            Err(crate::rp_users::NoUser::NoSuchUser(n)) => {
+                return crate::rp_users::no_such_user(&n)
+            }
+        },
+    };
     if let Some(s) = st.rp.get(&addr) {
-        s.stop();
+        let theirs = one.as_ref().is_none_or(|o| {
+            s.user()
+                .is_none_or(|w| w.id == crate::rp_users::pairing_id(&o.creds.regist_key))
+        });
+        if theirs {
+            s.stop();
+        }
     }
-    match forget_stored(&dir, &addr) {
+    let gone = match &one {
+        Some(o) => forget_user(&dir, o),
+        None => forget_stored(&dir, &addr),
+    };
+    match gone {
         Ok(had) => {
             if had {
                 ps4upload_core::clog!(Info, LOG, "forgot the pairing with {addr}");
@@ -1083,14 +1266,22 @@ async fn forget_addr(st: AppState, addr: Option<String>) -> Response {
     }
 }
 
-/// `POST /api/ps4/rp/forget {addr}` → `{ok, forgotten}`.
-pub async fn forget(State(st): State<AppState>, Json(b): Json<AddrArg>) -> Response {
-    forget_addr(st, b.addr).await
+#[derive(Deserialize, Default)]
+pub struct ForgetArg {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// One user's pairing only (rp_users.rs); left out, all of them.
+    user: Option<String>,
 }
 
-/// `DELETE /api/ps4/rp/forget?addr=` → `{ok, forgotten}`.
-pub async fn forget_delete(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
-    forget_addr(st, q.addr).await
+/// `POST /api/ps4/rp/forget {addr, user?}` → `{ok, forgotten}`.
+pub async fn forget(State(st): State<AppState>, Json(b): Json<ForgetArg>) -> Response {
+    forget_addr(st, b).await
+}
+
+/// `DELETE /api/ps4/rp/forget?addr=&user=` → `{ok, forgotten}`.
+pub async fn forget_delete(State(st): State<AppState>, Query(q): Query<ForgetArg>) -> Response {
+    forget_addr(st, q).await
 }
 
 /// `POST /api/ps4/rp/wake {addr}` → `{ok}`: a DDP WAKEUP with the stored pairing.
@@ -1145,6 +1336,9 @@ pub struct StartBody {
     bitrate_kbps: Option<u32>,
     /// The picture, sound and controller on this device off for this session, or on.
     picture: Option<bool>,
+    /// Which paired user to play as, when there are several (rp_users.rs). A session already
+    /// running as another is 409 `busy_user`.
+    user: Option<String>,
     /// Set the session up for typing into the PS4's on-screen keyboard.
     #[serde(default)]
     keyboard: bool,
@@ -1210,6 +1404,9 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     wait_for_ending(&st.rp, &addr).await;
     if b.join {
         if let Some(s) = st.rp.get(&addr).filter(|s| s.shared.phase() != Phase::Idle) {
+            if plays_as_another(&st, &s, b.user.as_deref()) {
+                return busy_user(&s);
+            }
             s.touch();
             return Json(started_json(&s, false)).into_response();
         }
@@ -1223,9 +1420,14 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
         keep_alive_s: b.keep_alive_s.unwrap_or(KEEP_ALIVE_S),
         replay_s: b.replay_s,
         by_page: false,
+        user: b.user.clone(),
     };
     let session = match begin(&st, &addr, ask) {
         Ok(s) => s,
+        Err(NoStart::NoSuchUser(names)) => return crate::rp_users::no_such_user(&names),
+        Err(NoStart::Busy(old)) if plays_as_another(&st, &old, b.user.as_deref()) => {
+            return busy_user(&old)
+        }
         Err(NoStart::NoDataDir) => return *no_data_dir(),
         Err(NoStart::NotPaired) => return not_registered(),
         Err(NoStart::Damaged) => {
@@ -1980,6 +2182,48 @@ mod tests {
         assert!(forget_stored(&d, "192.0.2.11").unwrap());
         assert!(!forget_stored(&d, "192.0.2.11").unwrap());
         assert!(load(&d, "192.0.2.11").is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Two users of one PS4: each keeps a pairing, the last one paired or picked is played as,
+    /// and one can be forgotten alone.
+    #[test]
+    fn a_ps4_may_be_paired_as_several_users() {
+        let d = scratch("users");
+        let other = Credentials {
+            regist_key: "aa112233445566778899aabbccddeeff".into(),
+            ..creds()
+        };
+        save_user(&d, "192.0.2.10", &creds(), "AAAA", "Anna").unwrap();
+        save_user(&d, "192.0.2.10", &other, "BBBB", "Ben").unwrap();
+        let v = crate::rp_users::view(&d, "192.0.2.10");
+        assert_eq!(v.len(), 2);
+        assert_eq!(load(&d, "192.0.2.10").unwrap().user_name, "Ben");
+        let pick = |u: &str| crate::rp_users::pick(&d, "192.0.2.10", Some(u)).ok();
+        let (anna, _) = pick("anna").unwrap();
+        assert_eq!(anna.account_id, "AAAA");
+        for same in ["AAAA", "Anna", anna.creds.regist_key.as_str()] {
+            let id = crate::rp_users::pairing_id(same);
+            let by = if same.len() > 20 { id.as_str() } else { same };
+            assert_eq!(pick(by).unwrap().0.user_name, "Anna", "{by}");
+        }
+        assert!(pick("Zoe").is_none());
+        std::thread::sleep(Duration::from_millis(5));
+        mark_chosen(&d, &anna).unwrap();
+        assert_eq!(load(&d, "192.0.2.10").unwrap().user_name, "Anna");
+        // Paired again: replaced, not added, and it keeps its name.
+        save_user(&d, "192.0.2.10", &creds(), "AAAA", "").unwrap();
+        assert_eq!(stored_for(&d, "192.0.2.10").len(), 2);
+        assert_eq!(load(&d, "192.0.2.10").unwrap().user_name, "Anna");
+        // The PS4 has a new address: both users are there.
+        save_user(&d, "192.0.2.11", &other, "BBBB", "Ben").unwrap();
+        assert!(stored_for(&d, "192.0.2.10").is_empty());
+        assert_eq!(stored_for(&d, "192.0.2.11").len(), 2);
+        let (ben, _) = crate::rp_users::pick(&d, "192.0.2.11", Some("Ben"))
+            .ok()
+            .unwrap();
+        assert!(forget_user(&d, &ben).unwrap());
+        assert_eq!(load(&d, "192.0.2.11").unwrap().user_name, "Anna");
         let _ = std::fs::remove_dir_all(&d);
     }
 

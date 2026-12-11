@@ -154,6 +154,8 @@ pub struct Shared {
     decoder: Mutex<Vec<Value>>,
     /// What feeds the page's controller, as the page said.
     pad_from: Mutex<Option<Value>>,
+    /// Whether the user in front on the PS4 at the start is the session's own (rp_users.rs).
+    same_user: AtomicBool,
     /// While the PS4 waits for the user's passcode: whether the last one was wrong.
     passcode_ask: Mutex<Option<bool>>,
     passcode_answer: Mutex<Option<Passcode>>,
@@ -208,6 +210,7 @@ impl Shared {
             stages: Mutex::new(Vec::new()),
             decoder: Mutex::new(Vec::new()),
             pad_from: Mutex::new(None),
+            same_user: AtomicBool::new(false),
             passcode_ask: Mutex::new(None),
             passcode_answer: Mutex::new(None),
             keyboard_on: AtomicBool::new(false),
@@ -301,6 +304,11 @@ impl Shared {
     /// The engine's clock for a record's time.
     pub(crate) fn engine_time(&self, record_us: u64) -> u64 {
         self.t0_us.saturating_add(record_us)
+    }
+
+    /// The user in front on the PS4 at the start is the one the session plays as.
+    pub(crate) fn set_same_user(&self, same: bool) {
+        self.same_user.store(same, Ordering::Relaxed);
     }
 
     /// How the session ended, as the player is told (`{"stage": "ended" | "error", …}`).
@@ -877,7 +885,11 @@ impl StreamSink for WsSink {
                 }
                 let _ = sh.tx.send(Out::Old(json!({ "stats": s }).to_string()));
                 let st = stats_for_page(&s, sh.page_skips());
-                let v = json!({ "stage": "stats", "stats": st });
+                let mut v = json!({ "stage": "stats", "stats": st });
+                // The page warns before that user is picked on the couch.
+                if sh.same_user.load(Ordering::Relaxed) {
+                    v["same_user_in_front"] = true.into();
+                }
                 let _ = sh.tx.send(Out::Page(v.to_string()));
                 return;
             }

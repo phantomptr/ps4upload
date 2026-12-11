@@ -5,8 +5,9 @@
 //!
 //! * page → engine, text JSON: first the start message `{"host", "width"?, "height"?, "fps"?,
 //!   "bitrate_kbps"?, "codec"?, "keep_alive_s"?, "attach_only"?, "low_latency"?, "mic"?,
-//!   "keyboard"?, "replay_s"?, "timing"?, "picture"?}`. The pairing is the engine's own for that
-//!   PS4 (`regist_key`, `rp_key`, `account_id` and `dualsense` are taken and not used). A start
+//!   "keyboard"?, "replay_s"?, "timing"?, "picture"?, "user"?}`. The pairing is the engine's own
+//!   for that PS4, the chosen user's or `user`'s (rp_users.rs; `account_id` names one too).
+//!   `regist_key`, `rp_key` and `dualsense` are taken and not used. A start
 //!   for the PS4 already streaming joins that session; `attach_only` never starts one. Then
 //!   `{"pad": {"buttons", "l2", "r2", "lx", "ly", "rx", "ry", "touch"?, "motion"?, "turbo"?}}`
 //!   whenever the pad changes (with `"pad_from"` when what feeds it changed),
@@ -324,6 +325,12 @@ struct StartMsg {
     keyboard: bool,
     #[serde(default)]
     picture: Option<bool>,
+    /// Which paired user to play as (rp_users.rs): an id, a name or a number; or that user's
+    /// account id. Left out, the chosen user.
+    #[serde(default)]
+    user: Option<String>,
+    #[serde(default)]
+    account_id: Option<String>,
 }
 
 impl StartMsg {
@@ -345,7 +352,15 @@ impl StartMsg {
             keep_alive_s: self.keep_alive_s.unwrap_or(KEEP_ALIVE_S),
             replay_s: self.replay_s,
             by_page: true,
+            user: self.who().map(str::to_string),
         }
+    }
+
+    fn who(&self) -> Option<&str> {
+        [&self.user, &self.account_id]
+            .into_iter()
+            .filter_map(|u| u.as_deref().map(str::trim))
+            .find(|u| !u.is_empty())
     }
 }
 
@@ -380,6 +395,10 @@ fn no_start(e: &NoStart) -> Value {
         NoStart::NotPaired => (
             "pairing_unknown",
             "This PS4 is not paired for Remote Play yet. Pair it with the PIN from the PS4 first.",
+        ),
+        NoStart::NoSuchUser(_) => (
+            "pairing_unknown",
+            "That user of this PS4 is not paired for Remote Play here. Sign in to it on the PS4, then pair.",
         ),
         NoStart::Damaged => (
             "pairing_unknown",
@@ -424,6 +443,15 @@ pub(crate) async fn page(mut socket: WebSocket, st: AppState) {
         Some(s) if crate::rp::ending(&s) => {
             let v = if start.attach_only { gone() } else { busy() };
             return refuse(&mut socket, v, "stopping").await;
+        }
+        Some(s) if !start.attach_only && crate::rp::plays_as_another(&st, &s, start.who()) => {
+            let v = json!({
+                "stage": "error",
+                "code": "busy_user",
+                "user": s.user().map(|w| w.name.clone()),
+                "error": "Remote Play already runs with this PS4 as another user",
+            });
+            return refuse(&mut socket, v, "busy").await;
         }
         Some(s) => s,
         None if start.attach_only => return refuse(&mut socket, gone(), "no session").await,
