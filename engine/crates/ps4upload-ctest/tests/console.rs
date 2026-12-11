@@ -741,6 +741,15 @@ async fn uninstall_a_game_or_its_patch() {
     .await
     .unwrap();
     assert_eq!(r["err"], "not_installed", "{r}");
+    // The update a game left behind goes without the game.
+    let r = text(
+        &c,
+        gen::METHOD_PKG_INSTALL,
+        json!({"op":"uninstall","title_id":"CUSA00031","what":"patch"}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(r["ok"], true, "{r}");
     let r = text(
         &c,
         gen::METHOD_PKG_INSTALL,

@@ -831,32 +831,54 @@ async fn attach(mut socket: WebSocket, session: Option<Arc<crate::rp::Session>>)
             break;
         }
     }
+    let mut holding = false;
     if ok {
-        serve_page(&mut socket, &session, viewer, &mut rx, &mut ctl).await;
+        holding = serve_page(&mut socket, &session, viewer, &mut rx, &mut ctl).await;
     }
     shared.remove_viewer(viewer);
-    // The last page left: let go of its pad so nothing stays held on the console.
-    if shared.viewer_count() == 0 {
+    // The last page left, or one that held something: let go of its pad so nothing stays held on
+    // the console (another page that plays says what it holds twice a second).
+    if holding || shared.viewer_count() == 0 {
         session.page_pad(ControllerState::default());
     }
     let _ = socket.close().await;
 }
 
-/// Carries one page's socket until either side ends.
+/// Carries one page's socket until either side ends. True when the page was still holding something
+/// on the controller. A page that answers nothing at all for a few seconds (a phone out of Wi-Fi
+/// range mid-press: the close never comes) lets go of what it held, and keeps its picture: it may
+/// come back, and it says twice a second what it holds.
 async fn serve_page(
     socket: &mut WebSocket,
     session: &Arc<crate::rp::Session>,
     viewer: u64,
     rx: &mut broadcast::Receiver<Out>,
     ctl: &mut tmpsc::Receiver<String>,
-) {
+) -> bool {
     let shared = &session.shared;
+    let mut holding = false;
+    // The browser answers a ping itself, without the page's timers, which a hidden tab has hardly
+    // any of.
+    let mut tick = tokio::time::interval(crate::room_rp::PEER_PING_EVERY);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut quiet = 0u32;
     loop {
         tokio::select! {
+            _ = tick.tick() => {
+                quiet = quiet.saturating_add(1);
+                if quiet > crate::room_rp::PEER_QUIET_PINGS {
+                    let_go(session, &mut holding);
+                }
+                let ping = socket.send(Message::Ping(Vec::new().into()));
+                if or_let_go(session, &mut holding, ping).await.is_err() {
+                    break;
+                }
+            },
             out = rx.recv() => match out {
                 Ok(o) => {
                     let idle = matches!(o, Out::End(_));
-                    if send(socket, o).await.is_err() || idle {
+                    let sent = or_let_go(session, &mut holding, send(socket, o)).await;
+                    if sent.is_err() || idle {
                         break;
                     }
                 }
@@ -866,17 +888,19 @@ async fn serve_page(
             },
             req = ctl.recv() => match req {
                 Some(t) => {
-                    if socket.send(Message::Text(t.into())).await.is_err() {
+                    let said = socket.send(Message::Text(t.into()));
+                    if or_let_go(session, &mut holding, said).await.is_err() {
                         break;
                     }
                 }
                 None => break,
             },
-            msg = socket.recv() => match msg {
+            msg = socket.recv() => { quiet = 0; match msg {
                 Some(Ok(Message::Text(t))) => {
                     session.touch();
                     match parse_client_text(t.as_str()) {
                         Some(ClientMsg::Pad(p)) => {
+                            holding = is_held(&p);
                             session.page_pad(p);
                         }
                         Some(ClientMsg::Keyframe) => shared.ask_keyframe(),
@@ -921,14 +945,53 @@ async fn serve_page(
                     } else if b.first() == Some(&KIND_MIC) && b.len() > 1 && b.len() <= 1 + 1275 {
                         shared.mic_send(MicInput::Frame(b[1..].to_vec()));
                     } else if let Some(p) = parse_pad_binary(&b) {
+                        holding = is_held(&p);
                         session.page_pad(p);
                     }
                 }
                 Some(Ok(_)) => {}
                 Some(Err(_)) | None => break,
-            },
+            } },
         }
     }
+    holding
+}
+
+/// Lets go of what a page that can't be heard holds.
+fn let_go(session: &crate::rp::Session, holding: &mut bool) {
+    if std::mem::take(holding) {
+        ps4upload_core::clog!(
+            Info,
+            "rp",
+            "a page showing {} went silent: let go of its controller",
+            session.addr
+        );
+        session.page_pad(ControllerState::default());
+    }
+}
+
+/// Waits for a send to a page; one that takes as long as to a page that is gone (its socket is
+/// full of pictures nobody reads) lets go of what that page holds meanwhile.
+async fn or_let_go<F: std::future::Future>(
+    session: &crate::rp::Session,
+    holding: &mut bool,
+    f: F,
+) -> F::Output {
+    tokio::pin!(f);
+    if let Ok(r) = tokio::time::timeout(crate::room_rp::PEER_SEND_STALL, &mut f).await {
+        return r;
+    }
+    let_go(session, holding);
+    f.await
+}
+
+/// Whether a page's pad holds anything (its motion sensors are not something held).
+fn is_held(p: &ControllerState) -> bool {
+    let idle = ControllerState::default();
+    ControllerState {
+        motion: idle.motion,
+        ..*p
+    } != idle
 }
 
 async fn send(socket: &mut WebSocket, o: Out) -> Result<(), axum::Error> {

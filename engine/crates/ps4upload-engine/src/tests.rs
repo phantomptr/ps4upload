@@ -2047,6 +2047,71 @@ async fn remote_play_routes_without_a_console() {
     assert_eq!(code, 503);
 }
 
+/// What a page holds on the controller is let go when the page goes: one that vanished without a
+/// close (out of Wi-Fi range), and one that left while another page still shows the stream.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_that_goes_lets_go_of_what_it_held() {
+    use futures_util::{SinkExt, StreamExt};
+    use ps4upload_rp::{button, ControllerState};
+    use tokio_tungstenite::tungstenite::Message as TMsg;
+
+    let st = state(None);
+    let a = start(st.clone()).await;
+    let (tx, pads) = std::sync::mpsc::channel::<ControllerState>();
+    let shared = Arc::new(rp_ws::Shared::new());
+    let session = Arc::new(rp::Session::new(
+        st.rp.next_id(),
+        "192.0.2.10",
+        ps4upload_rp::StreamConfig::preset(720, 30),
+        shared.clone(),
+        tx,
+        None,
+    ));
+    assert!(st.rp.insert(session).is_ok());
+    let url = format!("ws://{a}/api/ps4/rp/ws?addr=192.0.2.10");
+    let cross = {
+        let mut b = vec![0u8; 20];
+        b[0] = b'P';
+        b[1..5].copy_from_slice(&button::CROSS.to_le_bytes());
+        b
+    };
+    let until = |want: u32| {
+        let pads = &pads;
+        async move {
+            for _ in 0..500 {
+                if pads.try_iter().any(|p| p.buttons == want) {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            false
+        }
+    };
+    // A page that stays, answering pings (read here), holding nothing.
+    let (mut stays, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    let stays = tokio::spawn(async move {
+        while let Some(Ok(m)) = stays.next().await {
+            drop(m);
+        }
+    });
+    // One that leaves mid-press.
+    let (mut leaves, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    leaves
+        .send(TMsg::Binary(cross.clone().into()))
+        .await
+        .unwrap();
+    assert!(until(button::CROSS).await);
+    drop(leaves);
+    assert!(until(0).await, "a page that left");
+    // One that vanishes mid-press: nothing reads its socket, so no ping is answered.
+    let (mut silent, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    silent.send(TMsg::Binary(cross.into())).await.unwrap();
+    assert!(until(button::CROSS).await);
+    assert!(until(0).await, "a page that went silent");
+    assert!(!stays.is_finished(), "a page that answers stays");
+    stays.abort();
+}
+
 /// The session routes on a stand-in session (no console): what runs, the passcode, the keyboard,
 /// held input merged with the page's controller, settings, a frame with no page, and stop.
 #[tokio::test(flavor = "multi_thread")]
