@@ -6,11 +6,13 @@ import {
   installSummary,
   isAlreadyInstalledCode,
   isBusy,
+  isInstalling,
   isOkCode,
   isPackagePath,
   packageKindKey,
   packageName,
   queueProblem,
+  showsBar,
   titleIdFromName,
 } from "./install";
 
@@ -200,5 +202,39 @@ describe("the list's counts", () => {
     expect(installSummary(rows)).toEqual({ waiting: 1, busy: 1, done: 1, failed: 1 });
     expect(rows.map(canRemove)).toEqual([true, false, true, true, true]);
     expect(rows.map(isBusy)).toEqual([false, true, false, false, false]);
+  });
+});
+
+describe("a failed install", () => {
+  const item = (extra: Partial<QueueItem>) =>
+    fromQueueItem({
+      id: "q1",
+      console: A,
+      addr: A,
+      kind: "install",
+      label: "",
+      status: "failed",
+      request: { src: "https://example.com/a.pkg" },
+      runs: 1,
+      info: {},
+      progress: {},
+      ...extra,
+    });
+
+  it("has no bar when nothing was sent", () => {
+    expect(showsBar(item({}))).toBe(false);
+    expect(showsBar(item({ progress: { transferred: 0, length: 100 } }))).toBe(false);
+    expect(showsBar(item({ progress: { transferred: 30, length: 100 } }))).toBe(true);
+    expect(showsBar(item({ status: "running", phase: "starting" }))).toBe(true);
+    expect(showsBar(item({ status: "done" }))).toBe(true);
+  });
+
+  it("can be asked for again, and one still to install cannot", () => {
+    const src = "https://example.com/a.pkg";
+    expect(isInstalling([item({})], A, src)).toBe(false);
+    expect(isInstalling([item({}), item({ status: "queued" })], A, src)).toBe(true);
+    expect(isInstalling([item({ status: "running", phase: "installing" })], A, src)).toBe(true);
+    expect(isInstalling([item({ status: "done" })], A, src)).toBe(false);
+    expect(isInstalling([item({ status: "queued" })], "192.168.1.51", src)).toBe(false);
   });
 });

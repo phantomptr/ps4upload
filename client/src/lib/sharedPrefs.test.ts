@@ -10,6 +10,7 @@ vi.mock("./safeStorage", () => {
     safeGetItem: (k: string) => store.get(k) ?? null,
     safeSetItem: (k: string, v: string) => (store.set(k, v), wrote(k)),
     safeRemoveItem: (k: string) => (store.delete(k), wrote(k)),
+    storageClosed: () => false,
     onStorageWrite: (f: (k: string) => void) => (listeners.add(f), () => listeners.delete(f)),
   };
 });

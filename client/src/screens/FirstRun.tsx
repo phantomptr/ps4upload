@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
 import { CheckCircle2, Loader2, Plus, RefreshCw, Send } from "lucide-react";
 import { getConsoleStatus, type ConsoleStatus } from "../api/engine";
@@ -99,7 +99,18 @@ export default function FirstRun() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [light]);
 
+  // It opened by itself with no PS4 (a browser that was never here), and the engine's PS4s came
+  // after: there is nothing to set up.
+  const navigate = useNavigate();
+  const consoles = useConsolesStore((s) => s.consoles.length);
+  const [startedWithNone] = useState(consoles === 0);
+  const adding = useRef(false);
+  useEffect(() => {
+    if (startedWithNone && consoles > 0 && !adding.current) void navigate("/home", { replace: true });
+  }, [startedWithNone, consoles, navigate]);
+
   const onAdded = (a: string, name?: string, helperRunning = false) => {
+    adding.current = true;
     add(a, name);
     setAddr(a);
     setExpectHelper(helperRunning);

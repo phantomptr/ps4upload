@@ -248,6 +248,17 @@ export function isBusy(item: InstallItem): boolean {
   );
 }
 
+/** Whether the row has a bar: working, done, or failed with something sent before it did. */
+export function showsBar(item: InstallItem): boolean {
+  return isBusy(item) || item.state === "done" || (item.state === "failed" && item.transferred > 0 && item.length > 0);
+}
+
+/** Whether this package is on the list for that PS4 now, still to install: one that failed or ended
+ *  can be asked for again. */
+export function isInstalling(items: readonly InstallItem[], addr: string | null, path: string | undefined): boolean {
+  return items.some((i) => i.addr === addr && i.path === path && (i.state === "waiting" || isBusy(i)));
+}
+
 /** Counts for the summary line. */
 export function installSummary(items: InstallItem[]): {
   waiting: number;
