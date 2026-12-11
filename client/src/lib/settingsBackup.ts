@@ -50,6 +50,7 @@ export const BACKUP_KEYS: readonly string[] = [
   "ps4upload.share_name.v1",
   // How lists are shown.
   "ps4upload.files.sort",
+  "ps4upload.files.folders.v1",
   "ps4upload.files.twoPane.v1",
   "ps4upload.collection.view.v1",
   "ps4upload.sidebar.collapsed.v1",
