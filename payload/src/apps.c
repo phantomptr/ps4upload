@@ -22,7 +22,6 @@
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/param.h>
-#include <sys/resource.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <sys/ucred.h>
@@ -366,7 +365,10 @@ static long long sysctl_num(const char *name) {
  * is 0x09000000) and the seconds since it booted. Any that do not answer are null. */
 int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len) {
     char model[128], cpus[24], mem[24], sdk[24], up[24], load[64];
-    struct loadavg avg;
+    struct { /* FreeBSD's struct loadavg (vm.loadavg) */
+        uint32_t ldavg[3];
+        long fscale;
+    } avg;
     size_t alen = sizeof avg;
     struct timeval boot;
     size_t blen = sizeof boot;

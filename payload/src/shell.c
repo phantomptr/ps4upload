@@ -914,13 +914,17 @@ static int c_stat(sh_t *s) {
 static int c_mount(sh_t *s) { return c_true(s); }
 static int c_df(sh_t *s) { return c_true(s); }
 #else
-/* The mounted file systems, in memory of their own (getmntinfo's is shared by every caller). */
+/* The mounted file systems, copied out of getmntinfo's list (one for the whole process). */
 static int mounts(struct statfs **out) {
-    int n = getfsstat(NULL, 0, MNT_NOWAIT);
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    struct statfs *all = NULL;
+    int n;
     *out = NULL;
-    if (n <= 0 || !(*out = calloc((size_t)n + 4, sizeof **out))) return 0;
-    n = getfsstat(*out, (long)(((size_t)n + 4) * sizeof **out), MNT_NOWAIT);
-    return n < 0 ? 0 : n;
+    pthread_mutex_lock(&lock);
+    n = getmntinfo(&all, MNT_NOWAIT);
+    if (n > 0 && all && (*out = calloc((size_t)n, sizeof **out)) != NULL) memcpy(*out, all, (size_t)n * sizeof **out);
+    pthread_mutex_unlock(&lock);
+    return *out ? n : 0;
 }
 
 static int c_mount(sh_t *s) {

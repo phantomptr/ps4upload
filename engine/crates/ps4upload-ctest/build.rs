@@ -134,13 +134,15 @@ fn main() {
     // virtual controllers; payload/tests/vpad_ps4_selftest.c tests its rules, fake_ps4.c answers
     // for it here), cheats_mem.c (a running game's memory) and rp_pair.c (a program for the
     // console's loader), both the same way with their own selftests, tailnet_node.c (the console's Tailscale node, which links ../tailnet;
-    // payload/tests/tailnet_node_selftest.c tests it).
+    // payload/tests/tailnet_node_selftest.c tests it), console_hw.c (the console's network list, clock and
+    // ICC calls; its rules have payload/tests/console_hw_selftest.c, and fake_ps4.c answers for it).
     let bsd = [
         "apps.c",
         "usb_eject.c",
         "sys_log.c",
         "proc_list.c",
         "proc_self.c",
+        "shell.c",
     ];
     let skip = [
         "main.c",
@@ -154,6 +156,7 @@ fn main() {
         "tailnet_node.c",
         "path_policy.c",
         "ava1_glue.c",
+        "console_hw.c",
     ];
     let mut plain = Vec::new();
     let mut bsd_files = Vec::new();

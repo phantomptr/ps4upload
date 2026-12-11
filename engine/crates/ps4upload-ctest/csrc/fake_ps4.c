@@ -899,3 +899,24 @@ int tailnet_node_let_in(uint32_t ip_net) {
     (void)ip_net;
     return 0;
 }
+
+/* console_hw.c is the console's own (build.rs): here each of its methods says it is not on this PS4. */
+static int not_here(uint8_t *out, size_t cap, size_t *out_len) {
+    static const char text[] = "{\"ok\":false,\"err\":\"unavailable\"}";
+    if (cap < sizeof text) return -1;
+    memcpy(out, text, sizeof text - 1);
+    *out_len = sizeof text - 1;
+    return 0;
+}
+int net_interfaces_rpc(uint8_t *out, size_t cap, size_t *out_len) { return not_here(out, cap, out_len); }
+int power_telemetry_rpc(uint8_t *out, size_t cap, size_t *out_len) { return not_here(out, cap, out_len); }
+int time_set_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    (void)body;
+    (void)len;
+    return not_here(out, cap, out_len);
+}
+int periph_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    (void)body;
+    (void)len;
+    return not_here(out, cap, out_len);
+}
