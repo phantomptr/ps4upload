@@ -14,7 +14,7 @@ import {
   type Answer,
 } from "./fixtures/engine";
 
-const TITLE = "Screenshots & clips";
+const TITLE = "Screenshots & Clips";
 
 const CAPTURES: Answer = {
   body: {
@@ -42,14 +42,16 @@ test("screenshots show first, and the clips are one press away", async ({ page }
   await seedConsole(page);
   const asked = await mockEngine(page, (path) => (path === "/api/ps4/captures" ? CAPTURES : undefined));
   await openScreen(page, "/captures", TITLE);
-  const kinds = page.getByRole("group", { name: "Show" });
-  await expect(kinds.getByRole("button", { name: /Screenshots/ })).toHaveAttribute("aria-pressed", "true");
+  const kinds = page.getByRole("tablist", { name: "Captures" });
+  await expect(kinds.getByRole("tab", { name: "Screenshots" })).toHaveAttribute("aria-selected", "true");
   await expect(list(page).getByRole("button", { name: "Open one.jpg" })).toBeVisible();
   await expect(list(page).getByRole("button", { name: "Open two.jpg" })).toBeVisible();
   await expect(list(page).getByRole("button", { name: "Open clip.mp4" })).toHaveCount(0);
-  await kinds.getByRole("button", { name: /Video clips/ }).click();
+  await kinds.getByRole("tab", { name: "Video clips" }).click();
   await expect(list(page).getByRole("button", { name: "Open clip.mp4" })).toBeVisible();
   await expect(list(page).getByRole("button", { name: "Open one.jpg" })).toHaveCount(0);
+  // The tab is in the address: a link opens it.
+  await expect(page).toHaveURL(/tab=videos/);
   expect(asked).toContain("/api/ps4/captures");
   expect(errors).toEqual([]);
 });
@@ -127,7 +129,7 @@ test("no captures: each kind says so", async ({ page }) => {
   await mockEngine(page, (path) => (path === "/api/ps4/captures" ? { body: { items: [], truncated: false } } : undefined));
   await openScreen(page, "/captures", TITLE);
   await expect(page.getByText("No screenshots found on this PS4 or its USB drives.")).toBeVisible();
-  await page.getByRole("button", { name: /Video clips/ }).click();
+  await page.getByRole("tab", { name: "Video clips" }).click();
   await expect(page.getByText("No video clips found on this PS4 or its USB drives.")).toBeVisible();
   expect(errors).toEqual([]);
 });

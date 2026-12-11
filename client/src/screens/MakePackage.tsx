@@ -522,7 +522,7 @@ function BuildCard({ build: b, onStop }: { build: PackageBuild; onStop: () => vo
   // Install's own checks first, as for a package picked there.
   const install = () => {
     useOpenedPackages.setState((s) => ({ packages: s.packages.includes(b.output) ? s.packages : [...s.packages, b.output] }));
-    void navigate("/install");
+    void navigate("/send");
   };
   return (
     <Card

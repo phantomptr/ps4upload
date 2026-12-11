@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Pages and names.** The sidebar is shorter. Install is now Upload & Install, Saves is Save Data,
+  Network sources is Shared Folders, Hardware is Console, Users is Accounts and Console backup is
+  Backup & Restore. Search and Disk usage are inside Files, and Processes is inside Payloads. Your
+  pins and old links still work.
+- **Settings** has two tabs, App and This PS4, with everything in groups.
+- **Pin as many screens as you like.** The Pin button stopped working after 12.
+- **Clear** the app's log, the helper's logs and the PS4's kernel log on the Logs screen, the install
+  history, and jobs stuck as running in Activity. Clearing a log only empties the view: bug reports
+  still have it.
+- **New icons.** PS4Upload Play's icon has a play button, and Minion's page has its own icon.
+
 ## 0.0.14
 
 Tried on a PS4 Pro: PS4Upload Play installs, updates, opens, lists the public rooms and closes. Joining a

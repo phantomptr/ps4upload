@@ -21,9 +21,9 @@ export function announceVideoRecovery(): boolean {
         )
       : trStatic(
           "video_recovered_notice",
-          "Play crashed while starting the picture last time, so the picture is now decoded without the graphics card (Settings › Messages & window › Graphics › Hardware video decoding to change it).",
+          "Play crashed while starting the picture last time, so the picture is now decoded without the graphics card (Settings › Window › Graphics › Hardware video decoding to change it).",
         );
-  pushNotification("warning", { title: trStatic("video_recovered_title", "Picture now decoded in software"), body: msg, link: "/settings?tab=messages" });
+  pushNotification("warning", { title: trStatic("video_recovered_title", "Picture now decoded in software"), body: msg, link: "/settings#graphics" });
   useToasts.getState().push({ tone: "warn", label: "", text: msg, duration: 15000 });
   return true;
 }
@@ -37,9 +37,9 @@ export function announceGpuRendererRevert(): boolean {
   gpuAnnounced = true;
   const msg = trStatic(
     "gpu_renderer_reverted_notice",
-    "The app crashed twice in a row with Faster video on, so it is now off (Settings › Messages & window › Graphics to try it again).",
+    "The app crashed twice in a row with Faster video on, so it is now off (Settings › Window › Graphics to try it again).",
   );
-  pushNotification("warning", { title: trStatic("gpu_renderer_reverted_title", "Faster video turned off"), body: msg, link: "/settings?tab=messages" });
+  pushNotification("warning", { title: trStatic("gpu_renderer_reverted_title", "Faster video turned off"), body: msg, link: "/settings#graphics" });
   useToasts.getState().push({ tone: "warn", label: "", text: msg, duration: 15000 });
   return true;
 }

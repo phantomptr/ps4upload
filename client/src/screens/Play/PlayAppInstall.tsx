@@ -153,7 +153,7 @@ export function PlayAppInstall({ host }: { host: string | null }) {
         )}
       </div>
       {listed.length > 0 && (
-        <Link to="/install" className="block w-fit text-sm font-medium text-[var(--color-accent)] underline-offset-2 hover:underline">
+        <Link to="/send" className="block w-fit text-sm font-medium text-[var(--color-accent)] underline-offset-2 hover:underline">
           {tr("nav_install")}
         </Link>
       )}

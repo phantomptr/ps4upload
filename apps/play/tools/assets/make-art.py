@@ -104,8 +104,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
 
-    # icon0: PS4Upload's icon (branding/png/icon-1024.png) flattened onto white, 512x512 RGB
-    icon = Image.open(branding / "icon-1024.png").convert("RGBA")
+    # icon0: the Play icon (branding/png/icon-play-1024.png: the logo with a play badge)
+    # flattened onto white, 512x512 RGB
+    icon = Image.open(branding / "icon-play-1024.png").convert("RGBA")
     tile = Image.new("RGBA", icon.size, (255, 255, 255, 255))
     tile.alpha_composite(icon)
     tile = tile.convert("RGB")

@@ -225,7 +225,7 @@ function CollectionView({ addr }: { addr?: string }) {
       {added > 0 && (
         <p role="status" className="rounded-[var(--radius-field)] bg-[var(--color-good-soft)] px-4 py-3 text-sm text-[var(--color-good)]">
           {tr("library_added", { count: added })}{" "}
-          <Link to="/install" className="font-medium underline underline-offset-2">
+          <Link to="/send" className="font-medium underline underline-offset-2">
             {tr("library_see_install")}
           </Link>
         </p>

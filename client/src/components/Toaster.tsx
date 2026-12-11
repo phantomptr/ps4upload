@@ -67,7 +67,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         )}
         {toast.kind && (
           <Link
-            to="/activity"
+            to="/tasks"
             onClick={() => dismiss(toast.id)}
             className="mt-1 inline-flex text-xs font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
           >

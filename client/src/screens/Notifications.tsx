@@ -11,6 +11,7 @@ import { Button } from "../components";
 import { PageHeader } from "../components/Card";
 import { EmptyState } from "../components/EmptyState";
 import { NeedConsole } from "../components/NeedConsole";
+import { Tabs } from "../components/Tabs";
 import { PS4Messages } from "../components/PS4Messages";
 import { NotificationItem, useSeenWhileOpen } from "../layout/notificationList";
 import { useTr } from "../state/lang";
@@ -78,22 +79,12 @@ export default function Notifications() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("notifications_screen")} description={tr("notifications_intro")} />
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label={tr("notifications_screen")}>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            data-active={tab === t.id ? "true" : undefined}
-            onClick={() => setParams(t.id === "app" ? {} : { tab: t.id }, { replace: true })}
-            className="chip min-h-9 gap-1.5 px-4 text-sm"
-          >
-            <t.icon className="h-4 w-4" aria-hidden />
-            {tr(t.key)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel={tr("notifications_screen")}
+        value={tab}
+        onChange={(id) => setParams(id === "app" ? {} : { tab: id }, { replace: true })}
+        tabs={tabs.map((t) => ({ id: t.id, label: tr(t.key), icon: t.icon }))}
+      />
       {tab === "app" && <AppList />}
       {tab === "ps4" && (ps4 ? <PS4Messages key={ps4.addr} addr={ps4.addr} /> : <NeedConsole />)}
       {tab === "settings" && <NotificationsCard />}

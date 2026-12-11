@@ -29,6 +29,7 @@ export default function Activity() {
   const tr = useTr();
   const entries = useActivity((s) => s.entries);
   const clear = useActivity((s) => s.clear);
+  const clearRunning = useActivity((s) => s.clearRunning);
   const running = useRunning();
   const [kind, setKind] = useState<KindFilter>("all");
   const [outcome, setOutcome] = useState<OutcomeFilter>("all");
@@ -48,7 +49,15 @@ export default function Activity() {
       <StatsCard entries={entries} />
 
       {running.length > 0 && (
-        <Card title={tr("activity_running_title")}>
+        <Card
+          title={tr("activity_running_title")}
+          actions={
+            <Button variant="ghost" onClick={clearRunning} data-testid="activity-clear-running">
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {tr("activity_clear_running")}
+            </Button>
+          }
+        >
           <ul className="flex flex-col gap-4">
             {running.map((e) => (
               <li key={e.id}>
@@ -108,7 +117,7 @@ export default function Activity() {
         )}
         <p className="mt-4 text-xs text-[var(--color-muted)]">{tr("activity_kept_note")}</p>
         <Link
-          to="/transfers"
+          to="/tasks?view=now"
           className="mt-2 inline-flex text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
         >
           {tr("open_transfers")}

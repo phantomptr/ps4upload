@@ -7,7 +7,7 @@ import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fi
 test("Hardware asks for a PS4 first", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -28,7 +28,7 @@ test("Hardware waits for the helper, and leads to the health check", async ({ pa
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/ps4/status" ? { body: { ok: false } } : undefined));
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await expect(page.getByText("Shown once the helper answers.").first()).toBeVisible();
   await expect(page.getByText("The health check and the network check are on Connection:")).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Health Check", exact: true }).click();
@@ -73,7 +73,7 @@ test("a PS4 that reports no temperatures says so", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/ps4/temps" ? { body: { ok: true, cpu: null, soc: null } } : undefined));
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await expect(page.getByText("No temperatures")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -110,7 +110,7 @@ test("each partition has its row, with the processor's use and nexHEN's fan targ
     if (path === "/api/ps4/nexhen") return { body: { installed: true, running: true, autoload: false, ...(newer ? { fan_target: 65 } : {}) } };
     return undefined;
   });
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await expect(page.getByTestId("drive-part")).toHaveText(["/mnt/usb0 · msdosfs · da0s1", "/mnt/usb1 · exfatfs · da0s2"]);
   await expect(page.getByTestId("hw-cpu-usage")).toContainText("37%");
   await expect(page.getByTestId("fan-nexhen")).toContainText("its Fan Target is 65 °C");

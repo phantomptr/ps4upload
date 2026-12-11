@@ -232,7 +232,7 @@ export default function CatalogPanel({
       onDownload={(tag, file) => void download(i, tag, file)}
       onSend={i.id === SIGN_IN ? null : () => void send(i)}
       onSendFile={isDesktopApp() ? () => void sendFile(i) : null}
-      onSignIn={() => void navigate("/users")}
+      onSignIn={() => void navigate("/accounts")}
       onSwitch={(v) => void switchTo(i, v)}
       onRemove={() => void remove(i)}
     />

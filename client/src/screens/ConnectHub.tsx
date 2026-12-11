@@ -1,22 +1,22 @@
 import type { ReactNode } from "react";
-import { Cable, Stethoscope } from "lucide-react";
+import { Cable, MonitorSmartphone, Stethoscope } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Tabs, tabId } from "../components/Tabs";
 import { useTr } from "../state/lang";
 
-export type ConnectTab = "consoles" | "health";
+export type ConnectTab = "consoles" | "devices" | "health";
 
-/** The tab `?tab=` asks for: Health, else the consoles list. */
+/** The tab `?tab=` asks for: Devices, Health, else the consoles list. */
 export function connectTabOf(param: string | null): ConnectTab {
-  return param === "health" ? "health" : "consoles";
+  return param === "devices" || param === "health" ? param : "consoles";
 }
 
 /**
  * Connection: reaching the PS4, as views of one screen (`?tab=`): the consoles (adding one,
- * sending the helper) and Health (the common problems the app checks for, the network check and
+ * sending the helper), the devices that use the PS4, and Health (the common problems the app checks for, the network check and
  * a speed test).
  */
-export function ConnectHub({ consoles, health }: { consoles: ReactNode; health: ReactNode }) {
+export function ConnectHub({ consoles, devices, health }: { consoles: ReactNode; devices: ReactNode; health: ReactNode }) {
   const tr = useTr();
   const [params, setParams] = useSearchParams();
   const tab = connectTabOf(params.get("tab"));
@@ -39,12 +39,13 @@ export function ConnectHub({ consoles, health }: { consoles: ReactNode; health: 
           panelId="connect-panel"
           tabs={[
             { id: "consoles", icon: Cable, label: tr("connect_tab_consoles") },
+            { id: "devices", icon: MonitorSmartphone, label: tr("mesh_devices") },
             { id: "health", icon: Stethoscope, label: tr("connect_tab_health") },
           ]}
         />
       </div>
       <div id="connect-panel" role="tabpanel" aria-labelledby={tabId("connect", tab)}>
-        {tab === "health" ? health : consoles}
+        {tab === "devices" ? devices : tab === "health" ? health : consoles}
       </div>
     </>
   );

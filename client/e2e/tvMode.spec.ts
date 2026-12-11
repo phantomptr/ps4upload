@@ -29,7 +29,7 @@ test("TV mode opens on a big Play button, the arrows move between buttons and Es
   await expect(play).toHaveText("Play");
   await expect(play).toBeFocused();
   // No sidebar in TV mode.
-  await expect(page.getByRole("link", { name: "Hardware", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Console", exact: true })).toHaveCount(0);
   await page.keyboard.press("ArrowDown");
   await expect(page.getByTestId("tv-go-install")).toBeFocused();
   await page.keyboard.press("ArrowUp");
@@ -54,7 +54,6 @@ test("Settings turns TV mode on", async ({ page }) => {
   await seedConsole(page);
   await mockEngine(page);
   await page.goto("/#/settings");
-  await page.getByRole("tab", { name: "Sidebar & TV mode", exact: true }).click();
   const toggle = page.getByTestId("settings-tv-mode");
   await expect(toggle).not.toBeChecked();
   // A click, not check(): turning it on goes straight to TV home, so the switch is gone before

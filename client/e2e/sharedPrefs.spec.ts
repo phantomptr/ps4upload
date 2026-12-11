@@ -54,7 +54,7 @@ test("TV mode's menus work with only a controller", async ({ page }) => {
   await expect(page.getByTestId("tv-go-install")).toBeFocused();
   // A screen of the full app, and back.
   await press(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Install", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Upload & Install", exact: true })).toBeVisible();
   await press(1);
   await expect(page.getByTestId("tv-home")).toBeVisible();
 });

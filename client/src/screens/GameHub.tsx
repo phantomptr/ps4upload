@@ -2,15 +2,16 @@
  * A game's page in the Collection: its cover, what the PS4 has of it, the next step (install the
  * newest of what you have, make one package of the game and its update), every copy on this
  * computer with its status and actions, and its extra copies. Its updates and add-ons have a tab
- * each, which follow an install from the list to "on the PS4".
+ * each, which follow an install from the list to "on the PS4", and so do its cheats and saves on
+ * the PS4.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft,
   Copy,
+  Download,
   Info,
-  LayoutDashboard,
   Loader2,
   MonitorPlay,
   PackageCheck,
@@ -18,11 +19,10 @@ import {
   PencilLine,
   Play,
   Images,
-  Puzzle,
-  RefreshCw,
+  Package,
+  Shield,
   Save,
   Share2,
-  Sparkles,
   Square,
   Trash2,
 } from "lucide-react";
@@ -33,7 +33,7 @@ import { Button, ErrorCard, OverflowMenu, Spinner, Tabs, tabId, useConfirm } fro
 import { Card, PageHeader } from "../components/Card";
 import { Badge } from "../components/Badge";
 import { CollectionCover, ExtrasDialog } from "../components/CollectionParts";
-import { ConsoleLine } from "../components/NeedConsole";
+import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
 import { PreflightDialog } from "../components/PreflightDialog";
 import { RenameDialog } from "../components/RenameDialog";
@@ -69,6 +69,8 @@ import { useRpPairing } from "../state/rpPairing";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useRunningGame } from "./Play/game/runningGame";
 import { useStreamLaunch } from "./Play/game/streamLaunch";
+import { GameCheats } from "./Cheats";
+import { SavesView } from "./Saves";
 import { SharePanel } from "./Share/SharePanel";
 
 const linkClass = "font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline";
@@ -224,11 +226,13 @@ function Hub({
   const updates = updateCopies(t.copies);
   const tabLabels: Record<GameTab, string> = {
     overview: tr("game_tab_overview"),
-    updates: tr("game_tab_updates"),
+    cheats: tr("nav_cheats"),
+    saves: tr("game_tab_saves"),
     addons: tr("collection_addons_title"),
+    updates: tr("game_tab_updates"),
   };
-  const tabIcons = { overview: LayoutDashboard, updates: RefreshCw, addons: Puzzle };
-  const tabCounts: Record<GameTab, number> = { overview: 0, updates: updates.length, addons: t.addOns.length };
+  const tabIcons = { overview: Info, cheats: Shield, saves: Save, addons: Package, updates: Download };
+  const tabCounts: Record<GameTab, number> = { overview: 0, cheats: 0, saves: 0, addons: t.addOns.length, updates: updates.length };
   const onDeleted = (contentId: string) => {
     setDeleted((d) => ({ of: loadedTitle, ids: new Set([...(d?.of === loadedTitle ? d.ids : []), contentId]) }));
     if (!addr) return;
@@ -287,18 +291,6 @@ function Hub({
               {tr("nav_captures")}
             </Link>
             {addr && (
-              <>
-                <Link to={`/saves?game=${encodeURIComponent(t.titleId)}`} className="chip min-h-8 gap-1.5 px-3 text-xs">
-                  <Save className="h-3.5 w-3.5" aria-hidden />
-                  {tr("nav_saves")}
-                </Link>
-                <Link to={`/cheats?game=${encodeURIComponent(t.titleId)}`} className="chip min-h-8 gap-1.5 px-3 text-xs">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                  {tr("nav_cheats")}
-                </Link>
-              </>
-            )}
-            {addr && (
               <button type="button" className="chip min-h-8 gap-1.5 px-3 text-xs" onClick={() => setSharing(true)} data-testid="game-share">
                 <Share2 className="h-3.5 w-3.5" aria-hidden />
                 {tr("share_with_friend")}
@@ -322,7 +314,7 @@ function Hub({
       {added > 0 && (
         <p role="status" className="rounded-[var(--radius-field)] bg-[var(--color-good-soft)] px-4 py-3 text-sm text-[var(--color-good)]">
           {tr("library_added", { count: added })}{" "}
-          <Link to="/install" className="font-medium underline underline-offset-2">
+          <Link to="/send" className="font-medium underline underline-offset-2">
             {tr("library_see_install")}
           </Link>
         </p>
@@ -342,6 +334,8 @@ function Hub({
         panelId="game-panel"
       />
       <div id="game-panel" role="tabpanel" aria-labelledby={tabId("game", tab)} className="flex flex-col gap-4">
+      {tab === "cheats" && (addr ? <GameCheats key={addr} addr={addr} titleId={t.titleId} /> : <NeedConsole />)}
+      {tab === "saves" && (addr ? <SavesView key={addr} addr={addr} name={name} only={t.titleId} /> : <NeedConsole />)}
       {tab === "overview" && (
       <>
       <Card title={tr("collection_on_ps4_title")}>

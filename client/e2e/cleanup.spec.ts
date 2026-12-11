@@ -15,7 +15,7 @@ import {
 test("Cleanup asks for a PS4 first", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/cleanup", "Cleanup");
+  await openScreen(page, "/cleanup", "Clean Up");
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Open Connection" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
@@ -26,7 +26,7 @@ test("Cleanup says what to press before a look, then lists the leftovers by kind
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/cleanup", "Cleanup");
+  await openScreen(page, "/cleanup", "Clean Up");
   await expect(page.getByText("Press Look for leftovers to find files the PS4 no longer needs.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Delete 0/ })).toBeDisabled();
   await page.getByRole("button", { name: "Look for leftovers" }).click();
@@ -48,7 +48,7 @@ test("Cleanup deletes the picked leftovers after asking", async ({ page }) => {
     }
     return undefined;
   });
-  await openScreen(page, "/cleanup", "Cleanup");
+  await openScreen(page, "/cleanup", "Clean Up");
   await page.getByRole("button", { name: "Look for leftovers" }).click();
   const packages = page.getByRole("region", { name: "Package files" });
   await packages.getByRole("button", { name: "Select all" }).click();
@@ -69,7 +69,7 @@ test("Cancel in the delete question deletes nothing", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/cleanup", "Cleanup");
+  await openScreen(page, "/cleanup", "Clean Up");
   await page.getByRole("button", { name: "Look for leftovers" }).click();
   await page.getByRole("region", { name: "Empty folders" }).getByRole("checkbox").check();
   await page.getByRole("button", { name: /^Delete 1 \(/ }).click();
@@ -101,7 +101,7 @@ test("Cleanup says so when there is nothing to clean up", async ({ page }) => {
         }
       : undefined,
   );
-  await openScreen(page, "/cleanup", "Cleanup");
+  await openScreen(page, "/cleanup", "Clean Up");
   await page.getByRole("button", { name: "Look for leftovers" }).click();
   await expect(page.getByText("Nothing to clean up: no leftovers in the data folder.")).toBeVisible();
   expect(errors).toEqual([]);
@@ -113,7 +113,7 @@ test("a failed look is shown in plain words and can be retried", async ({ page }
   await seedConsole(page);
   let fail = true;
   await mockEngine(page, (path) => (path === "/api/ps4/cleanup/scan" && fail ? INTERNAL : undefined));
-  await openScreen(page, "/cleanup", "Cleanup");
+  await openScreen(page, "/cleanup", "Clean Up");
   await page.getByRole("button", { name: "Look for leftovers" }).click();
   await expect(page.getByRole("alert").filter({ hasText: INTERNAL_TEXT })).toBeVisible();
   fail = false;

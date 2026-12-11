@@ -61,7 +61,7 @@ const MEASURED: Answer = {
 test("Disk usage asks for a PS4 first", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/disk-usage", "Disk usage");
+  await openScreen(page, "/files?view=space", "Files");
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -82,7 +82,7 @@ test("before a measure it says what to press, and the drives include each USB dr
         }
       : undefined,
   );
-  await openScreen(page, "/disk-usage", "Disk usage");
+  await openScreen(page, "/files?view=space", "Files");
   await expect(page.getByText("Choose a drive and press Measure to see what takes its space.")).toBeVisible();
   const drive = page.getByRole("combobox", { name: /Drive or folder/ });
   await expect(drive.locator("option")).toHaveText([
@@ -104,7 +104,7 @@ test("Measure sizes the picked drive and lists its folders", async ({ page }) =>
     }
     return undefined;
   });
-  await openScreen(page, "/disk-usage", "Disk usage");
+  await openScreen(page, "/files?view=space", "Files");
   await page.getByRole("combobox", { name: /Drive or folder/ }).selectOption("/data");
   await page.getByRole("button", { name: "Measure" }).click();
   await expect(page.getByText("Sizes in /user")).toBeVisible();
@@ -121,7 +121,7 @@ test("a folder opens one level down, and the path and Up lead back", async ({ pa
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/ps4/disk-usage" ? MEASURED : undefined));
-  await openScreen(page, "/disk-usage", "Disk usage");
+  await openScreen(page, "/files?view=space", "Files");
   await page.getByRole("button", { name: "Measure" }).click();
   const folders = page.getByRole("region", { name: "Folders by size" });
   const up = folders.getByRole("button", { name: "Up one level" });
@@ -145,7 +145,7 @@ test("a measure that could not start is shown in plain words and retried", async
   await seedConsole(page);
   let fail = true;
   await mockEngine(page, (path) => (path === "/api/ps4/disk-usage" ? (fail ? INTERNAL : MEASURED) : undefined));
-  await openScreen(page, "/disk-usage", "Disk usage");
+  await openScreen(page, "/files?view=space", "Files");
   await page.getByRole("button", { name: "Measure" }).click();
   await expect(page.getByRole("alert").filter({ hasText: INTERNAL_TEXT })).toBeVisible();
   fail = false;
@@ -167,7 +167,7 @@ test("a measure that failed on the PS4 says which folder it couldn't read", asyn
         }
       : undefined,
   );
-  await openScreen(page, "/disk-usage", "Disk usage");
+  await openScreen(page, "/files?view=space", "Files");
   await page.getByRole("button", { name: "Measure" }).click();
   await expect(page.getByText("Couldn't read /user")).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("Details: helper went away");

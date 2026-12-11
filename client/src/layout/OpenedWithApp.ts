@@ -35,7 +35,7 @@ const FILES_EVENT = "ps4upload-open-files";
 
 /**
  * What the app is opened with, at launch and while it runs: a .pkg file ("Open with PS4Upload")
- * opens Install with its checks, a ps4upload:// link opens the screen it names (lib/openLinks).
+ * opens Upload & Install with its checks, a ps4upload:// link opens the screen it names (lib/openLinks).
  * Mounted once, in the shell. The listeners are set up before the first take, so nothing that
  * arrives meanwhile is lost.
  */
@@ -58,7 +58,7 @@ export function useOpenedWithApp(): void {
           const paths = await invoke<string[]>("opened_files_take").catch(() => []);
           if (gone || paths.length === 0) return;
           logAction(`opened with the app: ${paths.length} package(s)`);
-          open(paths, "/install");
+          open(paths, "/send");
         };
         const takeLinks = async () => {
           const links = await invoke<string[]>("open_links_take").catch(() => []);
@@ -73,7 +73,7 @@ export function useOpenedWithApp(): void {
         const takeSharing = async () => {
           for (const s of takeShared()) {
             if (s.kind === "text") {
-              if (s.link) open([s.link], "/install");
+              if (s.link) open([s.link], "/send");
               else pushNotice("warn", tr("share_in_no_link"));
               continue;
             }
@@ -85,7 +85,7 @@ export function useOpenedWithApp(): void {
             }
             const paths = s.kind === "path" ? [s.path] : await toLocalPaths([s.uri]);
             // Taken from the app's queue already: it lands even when the screen changed meanwhile.
-            if (paths.length > 0 && kind === "package") open(paths, "/install");
+            if (paths.length > 0 && kind === "package") open(paths, "/send");
             else if (paths.length > 0) {
               useOpenedArchives.setState((st) => ({ archives: [...st.archives, ...paths] }));
               navigate("/files");

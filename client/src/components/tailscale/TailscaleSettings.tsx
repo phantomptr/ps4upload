@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Cable, ChevronDown, ChevronRight, ExternalLink, Loader2 } from "lucide-react";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Button } from "../Button";
 import { useConfirm } from "../ConfirmDialog";
 import { useTr } from "../../state/lang";
@@ -29,9 +29,7 @@ import { NameField, OnPausedSwitch, RenewButton } from "./TailnetBits";
 export function TailscaleSettings() {
   const tr = useTr();
   const navigate = useNavigate();
-  const { hash } = useLocation();
   const { confirm, dialog } = useConfirm();
-  const root = useRef<HTMLDivElement>(null);
   const st = useTailnet();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -92,18 +90,13 @@ export function TailscaleSettings() {
     if (ok) await run("logout");
   };
 
-  // The Connection screen's "Open Settings › Tailscale" lands here.
-  useEffect(() => {
-    if (hash === "#tailscale") root.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [hash]);
-
   const state = st?.state ?? "off";
   const days = st ? expiryDays(st.key_expiry) : null;
   const setUp = !!st && (st.enabled || !!st.signed_in);
   const usingSystem = !!st && !setUp && st.backend === "system";
   const defaultName = st?.default_hostname ?? "";
   return (
-    <div ref={root} id="tailscale" className="flex flex-col gap-2 scroll-mt-4" data-testid="tailscale-settings">
+    <div className="flex flex-col gap-2" data-testid="tailscale-settings">
       {dialog}
       <p className="text-xs text-[var(--color-muted)]">
         {tr("tn_app_sub")}

@@ -12,9 +12,8 @@ import {
   type SearchStatus,
 } from "../api/engine";
 import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
+import { Card } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
-import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { downloadToPath, isDesktopApp, pickSavePath, saveTextFile } from "../lib/desktop";
 import { toCsv } from "../lib/csv";
@@ -24,7 +23,6 @@ import { parent } from "../lib/ps4Path";
 import { SEARCH_FOLDERS, endNote, matchGames } from "../lib/search";
 import { errorWords, setStopper, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
-import { useSelectedConsole } from "../state/selectedConsole";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -34,22 +32,13 @@ const POLL_MS = 700;
 /** Games shown at most. */
 const MAX_GAMES = 50;
 
-/** Find files and folders on the PS4 by name under a folder, and games by title or ID. */
-export default function Search() {
-  const tr = useTr();
-  const ps4 = useSelectedConsole();
+/** Files' Search view: files and folders on the PS4 by name under a folder, and games by title or
+ *  ID. */
+export function SearchPanel({ addr }: { addr: string }) {
   return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_search")} description={tr("search_intro")} />
-      {ps4 ? (
-        <>
-          <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <FileSearch key={`f-${ps4.addr}`} addr={ps4.addr} />
-          <GameSearch key={`g-${ps4.addr}`} addr={ps4.addr} />
-        </>
-      ) : (
-        <NeedConsole />
-      )}
+    <div className="flex flex-col gap-4">
+      <FileSearch addr={addr} />
+      <GameSearch addr={addr} />
     </div>
   );
 }

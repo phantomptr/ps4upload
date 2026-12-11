@@ -35,9 +35,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     await seedConsole(page);
     await mockEngine(page);
-    await openScreen(page, "/captures", "Screenshots & clips");
+    await openScreen(page, "/captures", "Screenshots & Clips");
 
-    await page.getByRole("button", { name: "Video clips" }).click();
+    await page.getByRole("tab", { name: "Video clips" }).click();
     const open = page.getByRole("button", { name: "Open clip.mp4" });
     const card = page.getByRole("listitem").filter({ has: open });
     await expect(card).toHaveCSS("border-radius", "15.75px");
@@ -61,7 +61,7 @@ test("More leads to update status and refreshes the stable Docker instructions",
   await openScreen(page, "/more", "More");
   await page.getByRole("searchbox", { name: "Search screens" }).fill("update");
   await page.getByRole("main").getByRole("link", { name: "Updates", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Updates", exact: true })).toBeVisible();
+  await expect(page.locator("#settings-updates")).toBeInViewport();
   await page.getByRole("button", { name: "Check for updates" }).click();
   await expect(page.getByText("docker compose pull", { exact: false })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "0.0.4" })).toBeVisible();

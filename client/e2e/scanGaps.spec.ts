@@ -77,7 +77,7 @@ test("leaving Play keeps the stream in a small window; a tap goes back, × hides
   await expect(page.getByTestId("rp-stage").getByTestId("rp-canvas")).toBeVisible();
   await expect(mini).toHaveCount(0);
   expect([opened, closed]).toEqual([1, 0]);
-  await nav.getByRole("link", { name: "Saves", exact: true }).click();
+  await nav.getByRole("link", { name: "Save Data", exact: true }).click();
   await mini.getByTestId("rp-mini-close").click();
   await expect(mini).toHaveCount(0);
   // Hidden, not stopped: the bar on every screen still has it.
@@ -101,7 +101,7 @@ test("the install history stays after the list is cleared", async ({ page }) => 
         }
       : undefined,
   );
-  await openScreen(page, "/install", "Install");
+  await openScreen(page, "/send", "Upload & Install");
   const list = page.getByTestId("install-history");
   await expect(list.getByText("Game.pkg", { exact: true })).toBeVisible();
   await expect(list.getByText("Other Game.pkg")).toBeVisible();
@@ -146,7 +146,7 @@ test("a game's page leads to its saves, named by user and with their last backup
       return { body: { dir: "/b", backups: [{ title_id: "CUSA00001", folder: "/b/x", created: "20200101-000000", auto: true, before_restore: false, console: TEST_PS4.addr, users: [], files: 1, bytes: 1 }] } };
     return undefined;
   });
-  await openScreen(page, "/saves?game=CUSA00001", "Saves");
+  await openScreen(page, "/saves?game=CUSA00001", "Save Data");
   await expect(page.getByText("Backed up", { exact: false }).first()).toBeVisible();
   await expect(page.getByText("CUSA00002", { exact: true })).toHaveCount(0);
   await page.getByRole("searchbox").fill("");
@@ -165,7 +165,7 @@ test("an undo of a user's activation that fails says so, and it stays", async ({
     if (path === "/api/ps4/users/restore") return { status: 500, body: { error: "something broke", reason: "internal" } };
     return undefined;
   });
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Undo" }).click();
   const why = page.getByText("The app's engine ran into a problem.");
@@ -184,7 +184,7 @@ test("the web UI over plain http says why Play has no picture, and Copy works", 
   await mockEngine(page, (path) => (path === "/api/ps4/rp/status" ? { body: { registered: true, nickname: "x", session: "idle" } } : undefined));
   await openScreen(page, "/play", "Play");
   await expect(page.getByTestId("rp-insecure-page")).toContainText("PS4UPLOAD_HTTPS=1");
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await page.evaluate(() => navigator.clipboard.writeText("hello"));
   expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe("hello");
 });

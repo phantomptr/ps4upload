@@ -11,8 +11,18 @@ import { useTr } from "../state/lang";
 const fieldClass =
   "min-h-10 w-28 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
 
-/** The upload speed limit, kept by the engine for every app that uses it. */
+/** Activity: the upload speed limit as a card of its own. */
 export function SpeedLimitCard() {
+  const tr = useTr();
+  return (
+    <Card title={tr("speed_limit_title")}>
+      <SpeedLimit />
+    </Card>
+  );
+}
+
+/** The upload speed limit, kept by the engine for every app that uses it. */
+export function SpeedLimit() {
   const tr = useTr();
   const [value, setValue] = useState("");
   const [saved, setSaved] = useState<number | null | undefined>(undefined);
@@ -59,7 +69,6 @@ export function SpeedLimitCard() {
   };
 
   return (
-    <Card title={tr("speed_limit_title")}>
       <form onSubmit={(e) => void save(e)} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1 text-sm">
@@ -93,6 +102,5 @@ export function SpeedLimitCard() {
           </p>
         )}
       </form>
-    </Card>
   );
 }

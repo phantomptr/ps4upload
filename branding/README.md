@@ -13,6 +13,8 @@ needed to use the files.
 | --- | --- |
 | `icon.svg` | App icon: black mark on a white rounded tile |
 | `icon-dark.svg` | White mark on a black tile |
+| `icon-play.svg` | PS4Upload Play app icon: the mark with a play badge |
+| `icon-minion.svg` | Minion's page: the mark with a browser-window badge (`engine/crates/ps4upload-engine/minion/icon.svg` is a copy) |
 | `mark.svg`, `mark-white.svg` | The mark alone, transparent |
 | `lockup-horizontal-black.svg`, `-white.svg` | Mark beside the name, transparent (made by the script below) |
 | `lockup-stacked-black.svg`, `-white.svg` | Mark above the name, transparent (made by the script below) |

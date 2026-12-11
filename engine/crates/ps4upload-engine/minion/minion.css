@@ -3,6 +3,8 @@ body{font-family:Helvetica,Arial,sans-serif;font-size:24px;line-height:1.35}
 a{color:#9cc8ff}
 .top{background:#162033;padding:10px 24px 6px 24px;border-bottom:2px solid #24324d}
 .brand{font-size:22px;color:#8fa3c4;margin:0 0 6px 0}
+.brand svg{width:52px;height:52px;margin:0 12px 0 0;vertical-align:middle}
+[dir=rtl] .brand svg{margin:0 0 0 12px}
 .nav{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap}
 .nav a{display:block;padding:12px 20px;margin:0 8px 8px 0;border-radius:10px;background:#1e2b44;color:#e8edf5;text-decoration:none;font-size:24px;border:3px solid #1e2b44}
 .nav a.on{background:#2f5da8;border-color:#2f5da8}

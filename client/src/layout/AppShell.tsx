@@ -11,7 +11,7 @@ import { LiveAnnouncer } from "../components/LiveAnnouncer";
 import { SkipNav } from "../components/SkipNav";
 import { PhoneRunningPill, useRunning } from "../components/RunningJobs";
 import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, navIsCurrent, type NavItem } from "./navItems";
-import { arrangeNav, isArrangeable, MAX_PINNED, togglePin, toggleHidden } from "./navPrefs";
+import { arrangeNav, isArrangeable, togglePin, toggleHidden } from "./navPrefs";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
 import { SHARED_EVENT } from "../lib/sharedPrefs";
@@ -80,7 +80,6 @@ function Sidebar() {
   const hasUpdate = useSettingsDot();
   const arranged = arrangeNav(hiddenNav, pinnedNav);
   const hiddenCount = hiddenNav.filter((to) => isArrangeable(to)).length;
-  const pinFull = arranged.pinned.length >= MAX_PINNED;
   const { pathname, search } = useLocation();
 
   const toggleCollapsed = () =>
@@ -126,10 +125,9 @@ function Sidebar() {
     const hasButtons = kind !== "fixed" && !collapsed && isArrangeable(item.to);
     const isPinned = pinnedNav.includes(item.to);
     const pinLabel = isPinned ? tr("nav_unpin_item", { name: label }) : tr("nav_pin_item", { name: label });
-    const pinDisabled = !isPinned && pinFull;
     const showUpdate = item.to === "/settings" && hasUpdate;
     const buttonClass =
-      "flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-float)] text-[var(--color-muted)] opacity-0 hover:text-[var(--color-text)] focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed";
+      "flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-float)] text-[var(--color-muted)] opacity-0 hover:text-[var(--color-text)] focus-visible:opacity-100 group-hover:opacity-100";
     return (
       <li key={`${kind}-${item.to}`} className="group relative">
         <Link
@@ -159,12 +157,11 @@ function Sidebar() {
             <button
               type="button"
               tabIndex={-1}
-              disabled={pinDisabled}
               onKeyDown={betweenButtons}
               onClick={() => setSettings({ pinnedNav: togglePin(pinnedNav, item.to) })}
               aria-pressed={kind === "section" ? isPinned : undefined}
               aria-label={pinLabel}
-              title={pinDisabled ? tr("nav_pin_full", { max: MAX_PINNED }) : pinLabel}
+              title={pinLabel}
               className={buttonClass}
             >
               {isPinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}

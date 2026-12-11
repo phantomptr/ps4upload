@@ -63,8 +63,8 @@ test("low space on the PS4 shows a card that leads to Cleanup", async ({ page })
   await openScreen(page, "/home", "Home");
   await expect(page.getByText("The PS4 is running out of space")).toBeVisible();
   await expect(page.getByTestId("home-health-problems")).toContainText("less than 10 GiB free");
-  await page.getByRole("main").getByRole("link", { name: "Cleanup", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Cleanup", exact: true })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Clean Up", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Clean Up", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

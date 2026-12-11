@@ -17,7 +17,7 @@ const GAMES = { body: { games: [{ title_id: "CUSA07211", name: "Game One", versi
 test("Saves asks for a PS4 first", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -26,7 +26,7 @@ test("the games with saves are listed by name, with each save", async ({ page })
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/ps4/saves" ? SAVES : path === "/api/ps4/games" ? GAMES : undefined));
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await expect(page.getByText("Games with saves: 2")).toBeVisible();
   await expect(page.getByText("Game One", { exact: true })).toBeVisible();
   // A game the PS4 doesn't name shows its title ID.
@@ -50,7 +50,7 @@ test("Back up copies one game's saves and says where they went", async ({ page }
     }
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByRole("button", { name: "Back up", exact: true }).first().click();
   await expect(page.getByText("Saved to /backups/CUSA07211/20261209")).toBeVisible();
   expect(sent).toEqual({ addr: "192.0.2.10", title_id: "CUSA07211" });
@@ -70,7 +70,7 @@ test("Back up all backs up every game and counts them", async ({ page }) => {
     }
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByRole("button", { name: "Back up all" }).click();
   await expect(page.getByText("Backed up 2 of 2 games.")).toBeVisible();
   expect(backedUp.sort()).toEqual(["CUSA00002", "CUSA07211"]);
@@ -86,7 +86,7 @@ test("a game with no saves left to back up is said so", async ({ page }) => {
     if (path === "/api/ps4/saves/backup") return { status: 404, body: { error: "no saves", reason: "not_found" } };
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByRole("button", { name: "Back up", exact: true }).first().click();
   await expect(page.getByText("This game has no saves to back up now.")).toBeVisible();
   expect(errors).toEqual([]);
@@ -96,7 +96,7 @@ test("no saves on the PS4: the list says so and Back up all stays off", async ({
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/ps4/saves" ? { body: { titles: [] } } : undefined));
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await expect(page.getByText("No saves on this PS4.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Back up all" })).toBeDisabled();
   expect(errors).toEqual([]);
@@ -108,7 +108,7 @@ test("a list that could not be read is shown in plain words and retried", async 
   await seedConsole(page);
   let fail = true;
   await mockEngine(page, (path) => (path === "/api/ps4/saves" ? (fail ? INTERNAL : SAVES) : undefined));
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await expect(page.getByRole("alert").filter({ hasText: INTERNAL_TEXT }).first()).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "Retry" }).first().click();
@@ -133,7 +133,7 @@ test("saves go to another PS4 only after asking, with both named", async ({ page
     }
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   const card = page.getByTestId("saves-copy");
   await card.getByRole("button", { name: "Copy saves" }).click();
   const ask = page.getByRole("alertdialog", { name: "Copy CUSA00002's saves to Bedroom?" });
@@ -159,14 +159,14 @@ test("a restore is followed to its end even when the person looks elsewhere mean
       return { body: { transfers: [{ id: "t1", addr: "192.0.2.10", src: "/b", dest: "/d", state, bytes_done: 1, bytes_total: 2 }] } };
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByRole("button", { name: "Restore…" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Restore saves" });
   await dialog.getByRole("textbox").fill("/backups/CUSA07211");
   await dialog.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(page.getByTestId("save-progress")).toBeVisible();
-  await page.evaluate(() => (window.location.hash = "#/search"));
-  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await page.evaluate(() => (window.location.hash = "#/volumes"));
+  await expect(page.getByRole("heading", { level: 1, name: "Volumes" })).toBeVisible();
   await page.waitForTimeout(1500);
   state = "done";
   await page.evaluate(() => (window.location.hash = "#/saves"));
@@ -194,7 +194,7 @@ test("a save says when it changed, and the notice on the PS4 is off until ticked
     }
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await expect(page.getByText(/Changed .*2025/).first()).toBeVisible();
   const box = page.getByRole("checkbox", { name: "Show a notice on the PS4 when a backup check finishes" });
   await expect(box).not.toBeChecked();
@@ -215,7 +215,7 @@ test("the restore question names the game, the PS4 and whose saves are replaced;
       return { status: 400, body: { error: "this backup holds saves of CUSA00002, not CUSA07211", reason: "wrong_title", code: "wrong_title" } };
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByRole("button", { name: "Restore…" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Restore saves" });
   await expect(dialog.getByText("Put this backup's saves back for Game One (CUSA07211) on Living room (192.0.2.10)?")).toBeVisible();
@@ -253,7 +253,7 @@ test("a backup that is only on the server is copied here, and then the restore a
     if (path === "/api/ps4/saves/restore") restored = true;
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByRole("button", { name: "Versions" }).first().click();
   // The one that is here too is not listed twice.
   const server = page.getByTestId("versions-server");
@@ -291,7 +291,7 @@ test("a backup on this computer is named, and deleted only after asking", async 
     }
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByRole("button", { name: "Versions" }).first().click();
   await page.getByRole("button", { name: "Name this backup" }).click();
   await page.getByTestId("prompt-input").fill("Before the boss");

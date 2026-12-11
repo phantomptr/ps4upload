@@ -277,7 +277,7 @@ export function Ps4Tailscale({ host }: { host: string }) {
                   <p className="text-xs" data-testid="tailnet-self-off">
                     {tr("tn_this_device_off")}
                   </p>
-                  <Button size="sm" variant="secondary" leftIcon={<Settings2 size={14} />} onClick={() => navigate("/settings?tab=ps4#tailscale")}>
+                  <Button size="sm" variant="secondary" leftIcon={<Settings2 size={14} />} onClick={() => navigate("/settings#tailscale")}>
                     {tr("tn_open_settings")}
                   </Button>
                 </div>

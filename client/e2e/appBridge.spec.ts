@@ -71,7 +71,7 @@ test.describe("the Android app", () => {
   test("picks a package where it is, after asking once for the phone's files", async ({ page }) => {
     const { errors } = watchErrors(page);
     const seen = await android(page, false);
-    await openScreen(page, "/install", "Install");
+    await openScreen(page, "/send", "Upload & Install");
     await page.getByRole("button", { name: "Choose .pkg files" }).click();
     await expect(page.getByTestId("phone-files-grant")).toBeVisible();
     await page.getByTestId("phone-files-allow").click();
@@ -101,7 +101,7 @@ test.describe("the Android app", () => {
     await expect(page.getByRole("dialog", { name: "Before installing" })).toBeVisible();
     await expect.poll(() => seen.checked.at(-1)).toEqual(["https://example.com/a/Shared.pkg", "/storage/emulated/0/Download/Game.pkg"]);
     await expect(page.getByText("This is none of those.", { exact: false })).toBeVisible();
-    await expect(page).toHaveURL(/#\/install/);
+    await expect(page).toHaveURL(/#\/send/);
   });
 });
 

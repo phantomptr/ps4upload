@@ -11,41 +11,22 @@ import {
   type Volume,
 } from "../api/engine";
 import { Button } from "../components/Button";
-import { Card, PageHeader } from "../components/Card";
+import { Card } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
-import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
 import { driveChoices, folderAt, noteKey, partialKey, share, trailPath } from "../lib/diskUsage";
 import { needsConnection } from "../lib/errorText";
 import { formatBytes, formatDuration } from "../lib/format";
 import { useTr } from "../state/lang";
-import { useSelectedConsole } from "../state/selectedConsole";
 import { formatNumber } from "../lib/formatDate";
 
 const POLL_MS = 800;
 const selectClass =
   "min-h-9 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-sm";
 
-export default function DiskUsage() {
-  const tr = useTr();
-  const ps4 = useSelectedConsole();
-  return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_disk_usage")} description={tr("du_intro")} />
-      {ps4 ? (
-        <>
-          <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <Sizer key={ps4.addr} addr={ps4.addr} />
-        </>
-      ) : (
-        <NeedConsole />
-      )}
-    </div>
-  );
-}
-
-function Sizer({ addr }: { addr: string }) {
+/** Files' "What takes space?" view: a drive's folders by size, opened one by one. */
+export function DiskUsagePanel({ addr }: { addr: string }) {
   const tr = useTr();
   const [volumes, setVolumes] = useState<Volume[]>([]);
   const [path, setPath] = useState("/user");

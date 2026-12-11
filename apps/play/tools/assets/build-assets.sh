@@ -50,8 +50,8 @@ step() { printf '== %s\n' "$*"; }
 # 1. art: icon0, pic0/pic1 (PNG + raw RGBA), logo, in-app background
 art_outs=("$out/icon0.png" "$out/pic0.png" "$out/pic1.png" "$work/pic0.rgba" "$work/pic1.rgba"
           "$out/logo.rgba" "$out/ui-bg.rgba")
-# icon0 is PS4Upload's own icon (branding/png/icon-1024.png) with the console tag.
-if stale "${art_outs[@]}" -- "$here/make-art.py" "$branding/icon-1024.png" "$branding/mark-white-1024.png"; then
+# icon0 is the Play icon (branding/png/icon-play-1024.png) with the console tag.
+if stale "${art_outs[@]}" -- "$here/make-art.py" "$branding/icon-play-1024.png" "$branding/mark-white-1024.png"; then
     step "art"
     python3 "$here/make-art.py" "$branding" "$out" "$work"
 fi

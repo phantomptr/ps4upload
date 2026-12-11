@@ -3937,6 +3937,11 @@ export async function clearHelperNotifications(addr: string, opts?: RequestOptio
   return num(json.removed);
 }
 
+/** Forgets the installs that ended on a PS4; running ones stay. */
+export async function clearInstallHistory(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/install/history/clear", { method: "POST", json: { addr }, ...opts });
+}
+
 /** Puts renamed or organized packages back (`from`: where each is now, `to`: where it was). */
 export async function undoRename(
   moves: { from: string; to: string }[],

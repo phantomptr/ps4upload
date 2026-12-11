@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
+import { ArrowUpDown, Check, Copy, Loader2, MessageSquareText, RefreshCw, Rocket, ScrollText, Terminal, Trash2, type LucideIcon } from "lucide-react";
 import {
   EngineError,
   getDetailedLogs,
@@ -20,22 +20,20 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
-import { PS4Messages } from "../components/PS4Messages";
-import { AuditLog } from "../components/AuditLog";
+import { Tabs } from "../components/Tabs";
 import { formatBytes } from "../lib/format";
+import { afterMark, clearMark, setClearMark } from "../lib/logClear";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
-type Tab = "engine" | "audit" | HelperLogFile | "kernel" | "messages";
+type Tab = "engine" | "kernel" | HelperLogFile;
 
-const TABS: { id: Tab; key: string }[] = [
-  { id: "engine", key: "logs_tab_engine" },
-  { id: "audit", key: "logs_tab_audit" },
-  { id: "startup", key: "logs_tab_startup" },
-  { id: "stderr", key: "logs_tab_stderr" },
-  { id: "events", key: "logs_tab_events" },
-  { id: "kernel", key: "logs_tab_kernel" },
-  { id: "messages", key: "logs_tab_messages" },
+const TABS: { id: Tab; key: string; icon: LucideIcon }[] = [
+  { id: "engine", key: "logs_tab_engine", icon: ScrollText },
+  { id: "kernel", key: "logs_tab_kernel", icon: Terminal },
+  { id: "startup", key: "logs_tab_startup", icon: Rocket },
+  { id: "stderr", key: "logs_tab_stderr", icon: MessageSquareText },
+  { id: "events", key: "logs_tab_events", icon: ArrowUpDown },
 ];
 
 /** The lowest level shown; "all" shows every line. */
@@ -68,30 +66,19 @@ export default function Logs() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_logs")} description={tr("logs_intro")} />
-      <div role="tablist" aria-label={tr("nav_logs")} className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className="chip min-h-8 px-3 text-xs"
-          >
-            {tr(t.key)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        size="sm"
+        ariaLabel={tr("nav_logs")}
+        value={tab}
+        onChange={(id) => setTab(id as Tab)}
+        tabs={TABS.map((t) => ({ id: t.id, icon: t.icon, label: tr(t.key) }))}
+      />
       {tab === "engine" ? (
         <EngineLog />
-      ) : tab === "audit" ? (
-        <AuditLog />
       ) : ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          {tab === "messages" ? (
-            <PS4Messages key={ps4.addr} addr={ps4.addr} />
-          ) : tab === "kernel" ? (
+          {tab === "kernel" ? (
             <KernelLogView key={ps4.addr} addr={ps4.addr} />
           ) : (
             <>
@@ -129,6 +116,25 @@ function CopyButton({ text }: { text: string }) {
       {state === "copied" ? tr("logs_copied") : state === "failed" ? tr("logs_copy_failed") : tr("logs_copy")}
     </Button>
   );
+}
+
+/** Clears the view: what is in the log now is not shown again on this device. The log itself
+ *  stays, so a bug report still has it. */
+function ClearButton({ onClear, disabled }: { onClear: () => void; disabled: boolean }) {
+  const tr = useTr();
+  return (
+    <Button onClick={onClear} disabled={disabled}>
+      <Trash2 className="h-4 w-4" aria-hidden />
+      {tr("activity_clear")}
+    </Button>
+  );
+}
+
+/** A log's text from where it was last cleared, and Clear. */
+function useClearedText(key: string, full: string): [string, () => void] {
+  const [mark, setMark] = useState(() => clearMark(key));
+  const clear = () => setMark(setClearMark(key, full));
+  return [afterMark(full, mark), clear];
 }
 
 /** Monospace lines, newest at the bottom; follows new lines unless the user scrolled up. */
@@ -218,7 +224,13 @@ function EngineLog() {
     };
   }, [nudge]);
 
-  const visible = lines ? shown(lines, filter) : [];
+  const [clearedAt, setClearedAt] = useState(() => Number(clearMark("engine")) || 0);
+  const visible = lines ? shown(lines, filter).filter((l) => l.ts > clearedAt) : [];
+  const clear = () => {
+    const newest = Math.max(0, ...(lines ?? []).map((l) => l.ts));
+    setClearMark("engine", String(newest));
+    setClearedAt(newest);
+  };
   const text = visible.map(engineLineText).join("\n");
   const last = visible.length ? visible[visible.length - 1].ts : 0;
 
@@ -239,6 +251,7 @@ function EngineLog() {
             <option value="error">{tr("logs_level_error")}</option>
           </select>
           <CopyButton text={text} />
+          <ClearButton onClear={clear} disabled={visible.length === 0} />
         </>
       }
     >
@@ -308,7 +321,7 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
   }, [load]);
 
   const tab = TABS.find((t) => t.id === file);
-  const text = s.state === "ok" ? s.log.text : "";
+  const [text, clear] = useClearedText(`${addr}/${file}`, s.state === "ok" ? s.log.text : "");
 
   return (
     <Card
@@ -324,6 +337,7 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
             {tr("logs_refresh")}
           </Button>
           <CopyButton text={text} />
+          <ClearButton onClear={clear} disabled={!text} />
         </>
       }
     >
@@ -357,8 +371,8 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
       {s.state === "missing" && <EmptyState title={tr("logs_not_there")} />}
       {s.state === "error" && <ErrorCard error={s.error} onRetry={() => void load()} retrying={loading} />}
       {s.state === "ok" && (
-        <LogBox version={s.log}>
-          {s.log.text ? s.log.text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}
+        <LogBox version={text}>
+          {text ? text : <span className="text-[var(--color-muted)]">{tr("logs_empty")}</span>}
         </LogBox>
       )}
     </Card>
@@ -369,7 +383,9 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
  *  away. */
 function KernelLogView({ addr }: { addr: string }) {
   const tr = useTr();
-  const [text, setText] = useState<string | null>(null);
+  const [full, setText] = useState<string | null>(null);
+  const [seen, clear] = useClearedText(`${addr}/kernel`, full ?? "");
+  const text = full === null ? null : seen;
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
   const load = useCallback(async () => {
@@ -396,6 +412,7 @@ function KernelLogView({ addr }: { addr: string }) {
             {tr("logs_refresh")}
           </Button>
           <CopyButton text={text ?? ""} />
+          <ClearButton onClear={clear} disabled={!text} />
         </>
       }
     >

@@ -64,6 +64,14 @@ async fn an_install_on_the_ps4_goes_through_its_steps_and_is_kept() {
     // Kept on this computer, per PS4.
     let kept = crate::install_runs::read_history(&dir.0, "localhost", 10);
     assert_eq!(kept[0].id, id);
+    // Cleared: nothing is left of it, and clearing again is no error.
+    for _ in 0..2 {
+        let b = body(json!({"addr": "localhost"}));
+        let (code, v) = req(a, "POST", "/api/ps4/install/history/clear", &b).await;
+        assert_eq!(code, 200, "{v}");
+        let (_, v) = req(a, "GET", "/api/ps4/install/history?addr=localhost", b"").await;
+        assert!(!v["runs"].as_array().unwrap().iter().any(|r| r["id"] == id));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

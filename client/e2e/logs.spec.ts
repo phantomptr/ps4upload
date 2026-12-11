@@ -18,7 +18,7 @@ test("the engine's log lists its lines, and Show keeps only the errors", async (
   const { errors } = watchErrors(page);
   const asked = await mockEngine(page, (path) => (path === "/api/logs/recent" ? LINES : undefined));
   await page.goto("/#/logs");
-  await expect(page.getByRole("tab", { name: "App engine" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "App", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("listening on 127.0.0.1:19310", { exact: false })).toBeVisible();
   await expect(page.getByText("slow link", { exact: false })).toBeVisible();
   await page.getByRole("combobox", { name: "Show" }).selectOption("error");
@@ -89,7 +89,7 @@ test("the PS4's logs ask for a PS4 first", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await page.goto("/#/logs");
-  await page.getByRole("tab", { name: "PS4 kernel" }).click();
+  await page.getByRole("tab", { name: "Kernel" }).click();
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
 import { listGames, type Game } from "../api/engine";
 import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
-import { MAX_PINNED, isArrangeable, togglePin } from "../layout/navPrefs";
+import { isArrangeable, togglePin } from "../layout/navPrefs";
 import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
 import { sendHelperTo } from "../state/helperSend";
 import { useConsolesStore } from "../state/consoles";
@@ -33,26 +33,28 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/go-live": ["stream", "twitch", "youtube", "broadcast"],
   "/more": ["menu", "all screens"],
   "/faq": ["faq", "help", "questions"],
-  "/activity": ["history", "stats", "schedules", "missed"],
-  "/transfers": ["upload", "download", "queue"],
-  "/install": ["pkg", "package", "link", "url", "http", "download"],
+  "/tasks": ["activity", "history", "stats", "schedules", "missed", "transfers", "queue", "logs", "audit"],
+  "/send": ["install", "upload", "pkg", "package", "link", "url", "http", "download", "transfers"],
   "/games": ["apps", "installed", "uninstall", "collection", "library"],
   "/saves": ["backup", "restore", "save data"],
   "/payloads": ["elf", "bin", "send", "9021", "9090", "catalog", "update", "rollback", "release", "github"],
-  "/sources": ["nas", "server", "smb", "share", "ftp", "sftp", "webdav", "network", "remote"],
+  "/shared-folders": ["sources", "nas", "server", "smb", "share", "ftp", "sftp", "webdav", "network", "remote"],
   "/cheats": ["goldhen", "patch", "repository", "download"],
-  "/hardware": ["temperature", "temps"],
+  "/console": ["hardware", "temperature", "temps", "fan"],
   "/connection?tab=health": ["health", "network", "speed test", "clock"],
+  "/cleanup": ["cleanup", "free space", "leftovers"],
+  "/files?view=search": ["find", "look for"],
+  "/files?view=space": ["disk usage", "size", "free space"],
   "/volumes": ["usb", "drive", "eject", "extended storage"],
   "/console-backup": ["backup", "reset", "restore"],
-  "/users": ["account", "activate", "offline", "psn", "remote play"],
-  "/processes": ["process", "kill", "task manager", "ports", "network"],
+  "/accounts": ["users", "account", "activate", "offline", "psn", "remote play"],
+  "/payloads?tab=ps4&open=processes": ["process", "kill", "task manager", "ports", "network"],
   "/bug-report": ["report", "problem", "issue"],
   "/mcp-api": ["mcp", "api", "agent", "automation"],
   "/faq?tab=about": ["version", "license"],
   "/thanks": ["support", "donate"],
   "/faq?tab=whats-new": ["changelog", "release notes", "version"],
-  "/settings?tab=app": ["check for updates", "update", "version", "release"],
+  "/settings#updates": ["check for updates", "update", "version", "release"],
 };
 
 /** The games of the selected PS4 that Play can start: read when the palette opens, and only where
@@ -97,8 +99,12 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
     const others = [
       { to: "/go-live", key: "nav_go_live" },
       { to: "/more", key: "nav_more" },
+      { to: "/files?view=search", key: "nav_search" },
+      { to: "/files?view=space", key: "nav_disk_usage" },
+      { to: "/payloads?tab=ps4&open=processes", key: "nav_processes" },
+      { to: "/connection?tab=devices", key: "mesh_devices" },
       { to: "/connection?tab=health", key: "connect_tab_health" },
-      { to: "/settings?tab=app", key: "update_title" },
+      { to: "/settings#updates", key: "update_title" },
     ];
     const screens = [...ALL_NAV_ITEMS, ...HELP_ITEMS.filter((i) => !ALL_NAV_ITEMS.some((n) => n.to === i.to)), ...others].map(
       (i): PaletteCommand => ({
@@ -135,7 +141,7 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
       {
         id: "nav:/settings?tab=ps4",
         label: tr("cmd_settings_ps4"),
-        keywords: ["rest", "start folder"],
+        keywords: ["rest", "minion", "tailscale"],
         group: "screens",
         run: go("/settings?tab=ps4"),
       },
@@ -195,7 +201,7 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
           },
         }),
       );
-    const pins = NAV_ITEMS.filter((i) => isArrangeable(i.to) && (pinned.includes(i.to) || pinned.length < MAX_PINNED)).map(
+    const pins = NAV_ITEMS.filter((i) => isArrangeable(i.to)).map(
       (i): PaletteCommand => {
         const name = tr(i.key);
         const isPinned = pinned.includes(i.to);

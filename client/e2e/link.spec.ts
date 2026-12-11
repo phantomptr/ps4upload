@@ -43,7 +43,7 @@ test("a link goes through the checks onto the Install list", async ({ page }) =>
     }
     return undefined;
   });
-  await openScreen(page, "/install", "Install");
+  await openScreen(page, "/send", "Upload & Install");
 
   const field = page.getByLabel("Link to a .pkg file (http or https)");
   await field.fill("example.com/game.pkg");
