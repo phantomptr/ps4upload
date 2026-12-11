@@ -119,6 +119,9 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
  *  stream already running and "refused" is the PS4 turning the pairing down. */
 const RP_REASON_KEYS: Readonly<Record<string, string>> = {
   busy: "rp_err_busy",
+  // Several paired users of one PS4 (the engine's rp_users.rs).
+  busy_user: "rp_err_busy",
+  no_such_user: "rp_err_not_registered",
   refused: "rp_err_refused",
   no_session: "rp_err_no_session",
   no_passcode_asked: "rp_err_no_passcode_asked",

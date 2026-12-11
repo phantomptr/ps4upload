@@ -1035,6 +1035,18 @@ export interface StreamError {
   detail: string;
   /** start: what the engine answered (lib/errorText words it). */
   cause?: unknown;
+  /** console_ended as taken over: the stream's own PS4 user is in front on the console now.
+   *  `picked`: it came to the front right at the end (someone picked it at the PS4); `in_front`:
+   *  it already was, so that is only the likely cause. */
+  sameUser?: SameUserEnd;
+}
+
+/** How the engine explained a takeover by the stream's own PS4 user. */
+export type SameUserEnd = "picked" | "in_front";
+
+/** The engine's `same_user`, or undefined for anything else (an older engine sends none). */
+export function sameUserOf(v: unknown): SameUserEnd | undefined {
+  return v === "picked" || v === "in_front" ? v : undefined;
 }
 
 /** The console waits for the user's sign-in passcode. */
@@ -1047,6 +1059,8 @@ export { isPasscode };
 
 export interface StreamOptions {
   host: string;
+  /** Which paired PS4 user to play as (the engine's id for the pairing); the chosen one without. */
+  user?: string;
   width: number;
   height: number;
   fps?: number;
@@ -1500,6 +1514,8 @@ export class RemotePlayStream {
   private codec = "";
   private statsTimer = 0;
   private lastLoss = { lossPct: 0, rebuilt: 0, lost: 0 };
+  /** The engine saw the stream's own PS4 user in front on the console when it started. */
+  private sameUserInFront = false;
   private consoleRttMs: number | null = null;
   private ps4Mbps: number | null = null;
   /** The engine's own count of frames from the PS4 last second, and of pictures it skipped
@@ -2049,6 +2065,7 @@ export class RemotePlayStream {
         stages,
         decoderRestarts: this.decoderRestarts,
         ...this.lastLoss,
+        sameUserInFront: this.sameUserInFront,
       });
       lastDecoded = this.decoded;
       lastBytes = this.bytes;
@@ -2441,6 +2458,7 @@ export class RemotePlayStream {
         keepAliveS: this.o.keepAliveS,
         bitrateKbps: this.o.bitrateKbps,
         lowLatency: !!this.o.lowLatency,
+        user: this.o.user,
       });
     } catch (e) {
       if (!this.ended && !this.stopping) {
@@ -2459,17 +2477,18 @@ export class RemotePlayStream {
     return true;
   }
 
-  /** The session is over, from the engine (`{"stage": "idle", "error"?, "code"?}`). */
-  private sessionOver(error: string, code: string): void {
+  /** The session is over, from the engine (`{"stage": "idle", "error"?, "code"?, "retry_s"?,
+   *  "same_user"?}`). */
+  private sessionOver(error: string, code: string, end: { retryS?: number; sameUser?: SameUserEnd } = {}): void {
     this.engineEnded = true;
     this.endReason ??= error || "ended";
     // The player's own Stop needs no word; anything else does, or the picture just goes.
     if (this.stopping) return;
     const say = (c: string, detail: string) => {
       if (this.ended || this.stopping) return;
-      const said = /^The PS4 ended the session: (.*)$/s.exec(detail);
-      if (said) this.o.onError({ code: "console_ended", detail: said[1] });
-      else if (detail || c) this.o.onError({ code: c || "other", detail });
+      const said = /^The PS4 ended the session: (.*)$/s.exec(detail)?.[1];
+      if (said) this.o.onError({ code: "console_ended", detail: said, ...(end.sameUser ? { sameUser: end.sameUser } : {}) });
+      else if (detail || c) this.o.onError({ code: c || "other", detail, ...(end.retryS ? { retryS: end.retryS } : {}) });
       // Nothing to say why: it was already over when this page came back to it.
       else if (this.joining && !this.attached) this.o.onError({ code: "no_session", detail: "" });
     };
@@ -2889,6 +2908,8 @@ export class RemotePlayStream {
       wait_s?: number;
       snapshot?: unknown;
       picture?: unknown;
+      same_user?: unknown;
+      same_user_in_front?: unknown;
     };
     try {
       s = JSON.parse(text);
@@ -2924,6 +2945,7 @@ export class RemotePlayStream {
     }
     if (s.stats && typeof s.stats === "object") {
       const st: Record<string, unknown> = s.stats;
+      this.sameUserInFront = s.same_user_in_front === true;
       const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
       const units = num(st.units);
       this.lastLoss = {
@@ -2982,7 +3004,10 @@ export class RemotePlayStream {
         this.o.onStopAsk?.();
         break;
       case "idle":
-        this.sessionOver(s.error ?? "", s.code ?? "");
+        this.sessionOver(s.error ?? "", s.code ?? "", {
+          retryS: typeof s.retry_s === "number" ? s.retry_s : undefined,
+          sameUser: sameUserOf(s.same_user),
+        });
         break;
       case "moved":
         this.moved = true;

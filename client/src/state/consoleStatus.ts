@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { EngineError, getConsoleStatus, type ConsoleStatus } from "../api/engine";
 import { ENGINE_STARTUP_GRACE_MS } from "../lib/shellBanners";
+import { noteConsoleLights } from "../lib/rpRefusals";
 import { applyCheck, nextCheckDelay, WAKE_WINDOW_MS, type CheckAnswer, type CheckOutcome } from "../lib/statusSchedule";
 import { useConsolesStore } from "./consoles";
 
@@ -31,6 +32,9 @@ export const useConsoleStatusStore = create<ConsoleStatusState>((set) => ({
   byAddr: {},
   set: (addr, rt) => set((s) => ({ byAddr: { ...s.byAddr, [addr]: rt } })),
 }));
+
+// A start the PS4 refuses right after it was away is said so (lib/rpRefusals).
+useConsoleStatusStore.subscribe((s) => noteConsoleLights(s.byAddr));
 
 /** The light a status answer gives. */
 export function lightFor(s: ConsoleStatus): ConsoleLight {

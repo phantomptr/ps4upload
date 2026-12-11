@@ -79,7 +79,7 @@ export function RemotePlayHost() {
     // Seen on Play counts as told.
     toldErrors.add(error);
     if (onPlay) return;
-    pushNotification("error", { title: streamErrorMessage(tr, error), link: "/play" });
+    pushNotification("error", { title: streamErrorMessage(tr, error, useRemotePlayStore.getState().target?.userName), link: "/play" });
     // Once per error.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);

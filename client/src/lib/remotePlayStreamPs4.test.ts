@@ -71,7 +71,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const flush = () => new Promise((r) => setTimeout(r, 5));
 
-function stream(opts: { attach?: boolean } = {}) {
+function stream(opts: { attach?: boolean; user?: string } = {}) {
   const phases: string[] = [];
   const errors: StreamError[] = [];
   const s = new RemotePlayStream({
@@ -176,6 +176,29 @@ describe("a session with a PS4", () => {
     sockets[0].say({ stage: "streaming" });
     sockets[0].say({ stage: "idle", error: "The PS4 ended the session: Server shutting down", code: "other" });
     expect(errors).toEqual([{ code: "console_ended", detail: "Server shutting down" }]);
+  });
+
+  it("ended by its own user at the PS4 says so", async () => {
+    const { s, errors } = stream();
+    await s.start();
+    sockets[0].onopen?.();
+    sockets[0].say({ stage: "streaming" });
+    sockets[0].say({ stage: "idle", error: "The PS4 ended the session: Server shutting down", code: "other", reason: "Server shutting down", same_user: "picked" });
+    expect(errors).toEqual([{ code: "console_ended", detail: "Server shutting down", sameUser: "picked" }]);
+  });
+
+  it("the PS4 is not ready for says why, and when to try again", async () => {
+    const { s, errors } = stream();
+    await s.start();
+    sockets[0].onopen?.();
+    sockets[0].say({ stage: "idle", error: "session init closed", code: "busy", retry_s: 12 });
+    expect(errors).toEqual([{ code: "busy", detail: "session init closed", retryS: 12 }]);
+  });
+
+  it("plays as the user it was started for", async () => {
+    const { s } = stream({ user: "0a1b2c3d" });
+    await s.start();
+    expect(rpStart).toHaveBeenCalledWith("192.168.1.50", { height: 720, fps: 60 }, expect.objectContaining({ user: "0a1b2c3d" }));
   });
 
   it("gone while this page was away is said; one that just ended is not", async () => {

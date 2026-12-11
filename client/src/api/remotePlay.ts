@@ -14,8 +14,24 @@ const WAKE_TIMEOUT_MS = 15_000;
 
 export type RpSession = "idle" | "starting" | "streaming" | "ending";
 
+/** A user of the PS4 this engine is paired as (one pairing per user). */
+export interface RpUser {
+  /** A short name for the pairing, never a key. */
+  id: string;
+  /** The PS4 user's name, or "user N" for a pairing that kept none. */
+  name: string;
+  /** Start, Wake and Wake & sign in use this one. */
+  chosen: boolean;
+  /** The pairing kept its account, so it can be told whether that user is still on the PS4. */
+  accountKnown: boolean;
+}
+
 export interface RpStatus {
   registered: boolean;
+  /** The paired users; empty when the PS4 is not paired, and from an engine that keeps one. */
+  users: RpUser[];
+  /** The engine can pair by itself through the helper, with no number to type. */
+  autoPair: boolean;
   nickname: string | null;
   session: RpSession;
   /** Why the last session ended, when it did not end on our stop. */
@@ -40,6 +56,30 @@ export interface RpPairAttempt {
 export interface RpRegistered {
   nickname: string;
   mac: string;
+  /** The PS4 user it was paired as, when known. */
+  userName: string;
+}
+
+/** A user of the PS4, as Remote Play sees it. */
+export interface RpPs4User {
+  userId: number;
+  name: string;
+  inFront: boolean;
+  /** It has an account ID, which Remote Play pairs with. */
+  hasAccount: boolean;
+  /** The id of its pairing here, or null. */
+  paired: string | null;
+}
+
+/** Who is using the PS4 (`GET /api/ps4/rp/signed-in`, through the helper). */
+export interface RpSignedIn {
+  signedIn: boolean;
+  userId: number | null;
+  name: string;
+  hasAccount: boolean;
+  /** The id of that user's pairing here, or null. */
+  paired: string | null;
+  users: RpPs4User[];
 }
 
 export interface RpStarted {
@@ -66,10 +106,21 @@ function strOrNull(v: unknown): string | null {
   return typeof v === "string" && v ? v : null;
 }
 
+/** The paired users of a status (or of a changed choice). */
+export function rpUsersFrom(v: unknown): RpUser[] {
+  return (Array.isArray(v) ? v : []).flatMap((x) => {
+    const o = obj(x);
+    const id = strOrNull(o.id);
+    return id ? [{ id, name: strOrNull(o.name) ?? "", chosen: o.chosen === true, accountKnown: o.account_known === true }] : [];
+  });
+}
+
 export async function rpStatus(addr: string, opts?: RequestOptions): Promise<RpStatus> {
   const j = obj(await request(`/api/ps4/rp/status?addr=${q(addr)}`, opts));
   return {
     registered: j.registered === true,
+    users: rpUsersFrom(j.users),
+    autoPair: j.auto_pair === true,
     nickname: strOrNull(j.nickname),
     session: sessionOf(j.session),
     error: strOrNull(j.error),
@@ -94,24 +145,87 @@ export async function rpPairAttempts(opts?: RequestOptions): Promise<RpPairAttem
   });
 }
 
+function registeredFrom(v: unknown): RpRegistered {
+  const j = obj(v);
+  return { nickname: strOrNull(j.nickname) ?? "", mac: strOrNull(j.mac) ?? "", userName: strOrNull(j.user_name) ?? "" };
+}
+
 /** Pair with the 8-digit PIN from the PS4's Add Device screen. The engine reads the PSN account id
- *  from the PS4 through the helper. */
-export async function rpRegister(addr: string, pin: string, opts?: RequestOptions): Promise<RpRegistered> {
-  const j = obj(
+ *  from the PS4 through the helper, unless one is given. */
+export async function rpRegister(addr: string, pin: string, opts?: RequestOptions & { accountIdB64?: string }): Promise<RpRegistered> {
+  const { accountIdB64, ...rest } = opts ?? {};
+  return registeredFrom(
     await request("/api/ps4/rp/regist", {
       method: "POST",
-      json: { addr, pin },
+      json: { addr, pin, ...(accountIdB64 ? { account_id: accountIdB64 } : {}) },
+      timeoutMs: REGIST_TIMEOUT_MS,
+      ...rest,
+    }),
+  );
+}
+
+/** Pair the user using the PS4 now with no PIN to type (the helper makes it). Only where the
+ *  status says `autoPair`. With Remote Play off on the PS4 it answers 409 `remote_play_off` until
+ *  `turnOn` says the user wants it switched on. */
+export async function rpPairAuto(addr: string, turnOn = false, opts?: RequestOptions): Promise<RpRegistered> {
+  return registeredFrom(
+    await request("/api/ps4/rp/pair", {
+      method: "POST",
+      json: { addr, ...(turnOn ? { turn_on_remote_play: true } : {}) },
       timeoutMs: REGIST_TIMEOUT_MS,
       ...opts,
     }),
   );
-  return { nickname: strOrNull(j.nickname) ?? "", mac: strOrNull(j.mac) ?? "" };
 }
 
-/** Remove the saved pairing; true when there was one. */
-export async function rpForget(addr: string, opts?: RequestOptions): Promise<boolean> {
-  const j = obj(await request("/api/ps4/rp/forget", { method: "POST", json: { addr }, ...opts }));
+/** Remove the saved pairing of one user, or every one; true when there was one. */
+export async function rpForget(addr: string, user?: string, opts?: RequestOptions): Promise<boolean> {
+  const j = obj(await request("/api/ps4/rp/forget", { method: "POST", json: { addr, ...(user ? { user } : {}) }, ...opts }));
   return j.forgotten === true;
+}
+
+/** Start, Wake and Wake & sign in as this paired user from now on. */
+export async function rpChooseUser(addr: string, user: string, opts?: RequestOptions): Promise<RpUser[]> {
+  return rpUsersFrom(obj(await request("/api/ps4/rp/user", { method: "POST", json: { addr, user }, ...opts })).users);
+}
+
+/** The PS4's own facts for pairing: the user in front, that user's registry slot (0 when nobody,
+ *  or not found) and account ID (base64, "" when none). */
+export interface RpReadiness {
+  foreground: number;
+  slot: number;
+  accountIdB64: string;
+}
+
+export async function rpReadiness(addr: string, opts?: RequestOptions): Promise<RpReadiness> {
+  const j = obj(await request(`/api/ps4/rp/readiness?addr=${q(addr)}`, opts));
+  const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : 0);
+  return { foreground: n(j.foreground), slot: n(j.slot), accountIdB64: strOrNull(j.account_id) ?? "" };
+}
+
+export async function rpSignedIn(addr: string, opts?: RequestOptions): Promise<RpSignedIn> {
+  const j = obj(await request(`/api/ps4/rp/signed-in?addr=${q(addr)}`, opts));
+  const users = (Array.isArray(j.users) ? j.users : []).flatMap((x): RpPs4User[] => {
+    const o = obj(x);
+    if (typeof o.user_id !== "number") return [];
+    return [
+      {
+        userId: o.user_id,
+        name: strOrNull(o.name) ?? "",
+        inFront: o.in_front === true,
+        hasAccount: o.has_account === true,
+        paired: strOrNull(o.paired),
+      },
+    ];
+  });
+  return {
+    signedIn: j.signed_in === true,
+    userId: typeof j.user_id === "number" ? j.user_id : null,
+    name: strOrNull(j.name) ?? "",
+    hasAccount: j.has_account === true,
+    paired: strOrNull(j.paired),
+    users,
+  };
 }
 
 export async function rpWake(addr: string, opts?: RequestOptions): Promise<void> {
@@ -169,12 +283,12 @@ export async function wakeLoginPasscode(
 export async function rpStart(
   addr: string,
   quality: RpQuality,
-  opts?: RequestOptions & { mic?: boolean; replayS?: number; keepAliveS?: number; bitrateKbps?: number; lowLatency?: boolean },
+  opts?: RequestOptions & { mic?: boolean; replayS?: number; keepAliveS?: number; bitrateKbps?: number; lowLatency?: boolean; user?: string },
 ): Promise<RpStarted> {
   const j = obj(
     await request("/api/ps4/rp/start", {
       method: "POST",
-      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}), ...(opts?.replayS ? { replay_s: opts.replayS } : {}), ...(opts?.keepAliveS ? { keep_alive_s: opts.keepAliveS } : {}), ...(opts?.bitrateKbps ? { bitrate_kbps: opts.bitrateKbps } : {}), ...(opts?.lowLatency ? { low_latency: true } : {}) },
+      json: { addr, height: quality.height, fps: quality.fps, keyboard: true, ...(opts?.mic ? { mic: true } : {}), ...(opts?.replayS ? { replay_s: opts.replayS } : {}), ...(opts?.keepAliveS ? { keep_alive_s: opts.keepAliveS } : {}), ...(opts?.bitrateKbps ? { bitrate_kbps: opts.bitrateKbps } : {}), ...(opts?.lowLatency ? { low_latency: true } : {}), ...(opts?.user ? { user: opts.user } : {}) },
       ...opts,
     }),
   );

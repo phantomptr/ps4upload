@@ -217,6 +217,10 @@ export function loadRpPrefs(): RpPrefs {
 export interface RpTarget {
   host: string;
   name: string;
+  /** Which paired PS4 user it plays as (the engine's id for the pairing), where there are several. */
+  user?: string;
+  /** That user's name, when known: the end message names it. */
+  userName?: string;
 }
 
 /** The capture device's sound plays in place of Remote Play's (state/capturePicture.ts). */
@@ -463,6 +467,7 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
         if (get().stream === stream) set({ pictureHere: on });
       },
       host: t.host,
+      user: t.user,
       width,
       height,
       fps: light ? CAPTURE_LIGHT.fps : prefs.fps,
