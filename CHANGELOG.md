@@ -6,97 +6,48 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **Play** has a new player: a bar over the picture (stats, screenshot, record, sound, picture
-  size, phones, room, go live, PS button, game menu, full screen), and full screen made for phones.
-- **Play over plain http** shows the picture now, through the browser's media player. When the engine
-  has HTTPS on, one link opens the secure page.
-- **Play settings** have four tabs: Picture, Sound, Controls and Session. New: bitrate, video
-  decoding, low delay, lower quality on a busy network, sharpening and upscaling, crop to 21:9, sound
-  buffer, dead zones for each stick, touchpad swipes on a button, stats on the picture. Your settings
-  are kept.
-- **Play comes back by itself** when the connection to the engine drops for a moment, and says what
-  ended a stream, on any screen.
-- **Cheats, on and off from here.** While a game runs, switch its cheats in Play's game menu or on the
-  Cheats screen. It works only for the version of the game you have. If a cheat doesn't match, nothing
-  is changed. What you leave on is applied again when the game starts. Not tested on a PS4 yet.
-- **Reset all settings & data** (Settings): start over on this device. Your save backups stay, and
-  nothing on your PS4 changes.
-- **Game menu** in Play: start another game, see the temperatures, set turbo buttons, macros and
-  mouse aim. Not tested on a PS4 yet.
-- **Play › Set up** is a page of its own: one step at a time, each ticked by itself where the PS4 can
-  be read, with the button that does it. After an offline sign-in it checks what came of it, and an
-  account ID a restart dropped can be put back. Home's Play card shows how far you are. Not tested on
-  a PS4 yet.
-- **Play as another user.** Pair several users of one PS4 and pick who to play as. A guide adds the
-  second one, so you can play on the PS4 while friends watch or join. Not tested on a PS4 yet.
-- **Play says why** it can't start or why it ended, what to check, and has the button that fixes it.
-  When the PS4 is still letting go of the last stream, Play waits and starts by itself.
-- **Play Room.** When your stream ends while your room is open, Play says why and offers Restart with
-  the same settings, which brings the room back too. Not tested on a PS4 yet.
-- **Drop a package on the picture** to install it on that PS4, now or when you stop playing. Not tested
-  on a PS4 yet.
-- **Play a game from its page**, from the Games list, from the search box or from Home: Play starts the
-  stream, then the game. It asks before it closes the one running. Only with Settings › Experimental ›
-  Launch and close games on. Not tested on a PS4 yet.
-- **Go live** has a new panel in Play: when a site takes a lower bitrate, one button restarts Play with
-  it. Not tested on a PS4 yet.
-- **Capture device.** In the desktop app, Play can show the picture and sound of a capture device your
-  PS4 is connected to (Settings › Picture).
-- **Controller touchpad.** In Chrome and Edge, the touchpad of a DualShock 4 or DualSense works in the
-  game, also for friends (Settings › Controls). Not tested on a PS4 yet.
-- **Play Room.** Opening a room goes step by step: the room, a check that your PS4 is ready, then Open
-  room, which also starts Remote Play. Your room then shows the invite, who is asking, a card for each
-  player with how good their connection is, and the people watching, with everything you can do for each
-  of them. Not tested on a PS4 yet.
-- **Join a friend.** A friend's room plays inside PS4Upload instead of in your browser: from Rooms, a
-  room code, an invite link, or a QR code you scan. Rooms on your own network show up by themselves. An
-  invite opened in a browser can be opened in the app. Not tested on a PS4 yet.
-- **A phone as a controller.** A phone that has the app can be the controller of a game another device
-  plays. Not tested on a PS4 yet.
-- **Picture in picture on a computer.** In the app, Play's picture can go into a small window of its
-  own that stays on top, keeps the picture's shape and opens where you left it.
-- **Screenshots and clips** from Play are saved without asking: into Photos or the gallery on a
-  phone, into Downloads on a computer.
-- **Full screen on phones.** Android hides its bars and turns the screen sideways; iPhone hides the
-  clock. On iPhone and Mac the PS button goes to the game.
-- **Your controller on a computer.** The app reads the touchpad of a DualSense or DUALSHOCK 4, a
-  DualSense's motion, and shows the game's rumble and light bar on it. On Windows, "Controller keeps
-  playing when PS4Upload is not in front" works. Not tested on a PS4 yet.
-- **Game menu** in Play: back up the running game's save, see its cheat files, and Fan boost, which
-  cools the PS4 for half an hour. Not tested on a PS4 yet.
-- **Game mode** while you play, where the system has one.
-- **Linux.** Settings › Messages & window › Graphics has switches for a window that stays white, for
-  decoding on the graphics card and for faster video. Play says when the picture is decoded without
-  the graphics card. A crashed page reloads by itself.
-- **Settings › Play Room.** Your own hub, join page and STUN servers can be set.
-- **Go live** works from the phone and iPad apps. Not tested on a PS4 yet.
-- **Remote Play** starts from Docker, and through a VPN or Tailscale relay: it said "the PS4 does
-  not answer on the network" there. Automatic wake for uploads too; that part is not tested on a PS4
-  yet.
-- **Remote Play.** A window that falls behind skips to the newest picture, instead of playing a
-  growing delay. Not tested on a PS4 yet.
-- **Remote Play** on a PS4 that is not a Pro asks for 720p when 1080p is chosen. Not tested on a
-  PS4 yet.
-- **Remote Play** can be paired as several users of one PS4: pick who to play as, or forget one of
-  them alone. Not tested on a PS4 yet.
-- **Play** waits by itself when the PS4 is still letting go of the last stream, and says to run the
-  jailbreak again when a restarted PS4 does not finish starting one.
-- **Switches.** On/off settings are switches.
-- **Play Together.** The host's own chat and voice work in the Remote Play window.
-- **Play Together.** Give a player one of the PS4's users, take their controller back and give it
-  back, and start the stream again at a lower bitrate while the room stays open. Send the helper
-  again to get the list of users. Not tested on a PS4 yet.
+Play was tried on a PS4 Pro: 720p and 1080p at 60 fps, the keyboard, the stats and the settings.
+Everything else here is not tested on a PS4 yet. Send the helper again after updating.
 
-- **Your settings are saved as you change them**, also in a file on your computer
-  (`.ps4upload/settings.json` in your user folder). They come back after a reinstall or when the
-  app's own storage is cleared. In a browser, more of them are the same everywhere you open the page.
-- **The same settings on every device.** The sidebar, your folders in Files, rest mode and your list of
-  PS4s now follow you between the phone and the computer that use the same PS4. Send the helper again
-  to get this. Not tested on a PS4 yet.
-- **Settings backups.** The app keeps a copy of your settings each day and before a restore, on the
-  computer and on the PS4: Settings › Backup. Passwords and pairings are never in them. The PS4 part
-  is not tested on a PS4 yet.
-- **Make package** and **Rename** remember what you chose last.
+**Play**
+- **A new player.** A bar over the picture has stats, screenshot, record, sound, picture size, phones,
+  your room, go live, the PS button, the game menu and full screen. Reconnects by itself, and says what
+  ended a stream.
+- **Docker and VPN.** Play starts from Docker, and through a VPN or Tailscale relay. It said "the PS4
+  does not answer on the network" there.
+- **Plain http pages** show the picture too. When the engine has HTTPS on, one link opens the secure
+  page.
+- **More settings**, in four tabs: bitrate, video decoding, low delay, sharpening and upscaling, crop
+  to 21:9, sound buffer, dead zones for each stick and more. Your settings are kept.
+- **Set up Play** goes one step at a time and ticks what it can read from the PS4.
+- **Play as another user.** Pair several users of one PS4 and pick who to play as.
+- **Game menu.** Turbo buttons, macros, mouse aim, cheats, save backup, temperatures and Fan boost.
+- **Drop a package on the picture** to install it, now or when you stop playing.
+- **Play a game from its page**, the Games list, the search box or Home, with Settings › Experimental ›
+  Launch and close games on.
+- **In the apps.** Picture in picture that stays on top, full screen made for phones, screenshots and
+  clips saved to Photos or Downloads, a capture device's picture, and your controller's touchpad,
+  rumble and light bar. Linux gets switches for video problems.
+
+**Play with friends**
+- **Play Room.** Opening a room goes step by step. Your room shows who is asking, the players and how
+  good their connection is, and who is watching.
+- **Join a friend** inside PS4Upload: from Rooms, a code, a link or a QR code. Rooms on your own network
+  show up by themselves.
+- **Phones as controllers** work from the app too.
+- **Go live** has a new panel, and works from the phone and iPad apps.
+
+**Cheats**
+- **Switch a running game's cheats on and off**, in Play's game menu or on the Cheats screen. If a cheat
+  doesn't match your game's version, nothing is changed.
+
+**Settings**
+- **Saved as you change them**, also in a file on your computer, so they come back after a reinstall.
+  More of them are the same in every browser and on every device that uses the same PS4.
+- **Backups.** A copy of your settings is kept each day: Settings › Backup. Passwords and pairings are
+  never in it.
+- **Reset all settings & data** starts over on this device. Your save backups stay, and nothing on your
+  PS4 changes.
 
 ## 0.0.12
 
