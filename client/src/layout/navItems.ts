@@ -174,6 +174,7 @@ const NAV_INTO: Readonly<Record<string, string>> = {
   "/backup": "/files",
   "/processes": "/payloads",
   "/upload": "/send",
+  "/mesh-drive": "/shared-folders",
 };
 
 /**
