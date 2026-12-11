@@ -405,6 +405,10 @@
               "keep_both": {
                 "description": "When a file of the package's name is in the output folder, name it ` (2)` (and so on)\ninstead of refusing with 409 `exists`.",
                 "type": "boolean"
+              },
+              "make": {
+                "$ref": "#/components/schemas/Make",
+                "description": "`pkg` (the default), or `folder`: the files of a package written out as a game folder."
               }
             },
             "type": "object"
@@ -444,6 +448,18 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CancelReq": {
+        "properties": {
+          "path": {
+            "description": "One copy's check; every queued and running check when absent.",
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -526,52 +542,68 @@
         },
         "type": "object"
       },
-      "CheckReq": {
+      "CheckStatus": {
         "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host"
+          "bytes_done": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "damage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Damage"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
-          "console": {
-            "description": "Check `hub` on this other console instead (linking a drive to it).",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "drive": {
-            "description": "Checked for this drive (joining it): its own folders are not \"taken\".",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hub": {
-            "description": "The console folder (or the folder a new one goes in, with `hub_name`).",
+          "error": {
             "type": [
               "string",
               "null"
             ]
           },
-          "hub_name": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "finished_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "method": {
+            "description": "`package` (against its own digests) or `bytes` (read from start to end); \"\" until known.",
+            "type": "string"
           },
           "path": {
-            "description": "This device's folder.",
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array"
+          },
+          "started_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "description": "`queued`, `running`, `ok`, `problems`, `failed` (it could not be checked: `error` says\nwhy) or `cancelled`.",
+            "type": "string"
           }
         },
+        "required": [
+          "path",
+          "state",
+          "method",
+          "bytes_done",
+          "bytes_total",
+          "problems",
+          "started_ms",
+          "finished_ms"
+        ],
         "type": "object"
       },
       "ChmodBody": {
@@ -1001,6 +1033,41 @@
           "name",
           "hub",
           "path"
+        ],
+        "type": "object"
+      },
+      "Damage": {
+        "description": "What the problems add up to, for a screen to say in plain words.",
+        "properties": {
+          "blocks_bad": {
+            "description": "`data`: blocks that don't match, of how many (0 when the package has no block table).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "blocks_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes_have": {
+            "description": "`truncated`: how long the file is, and how long its header says it should be.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes_need": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The worst of the problems' kinds.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "blocks_bad",
+          "blocks_total",
+          "bytes_have",
+          "bytes_need"
         ],
         "type": "object"
       },
@@ -1852,6 +1919,18 @@
           },
           "path": {
             "description": "The .zip on the PS4.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "FilesBody": {
+        "properties": {
+          "source": {
+            "description": "A game folder or a PS4 package on this computer: its full path.",
             "type": [
               "string",
               "null"
@@ -2914,6 +2993,14 @@
         },
         "type": "object"
       },
+      "Make": {
+        "description": "What a build makes of its source.",
+        "enum": [
+          "pkg",
+          "folder"
+        ],
+        "type": "string"
+      },
       "MeSet": {
         "properties": {
           "name": {
@@ -3422,6 +3509,10 @@
           "file": {
             "type": "string"
           },
+          "folder": {
+            "description": "A game folder (`sce_sys/param.sfo` in it) rather than a package: what the Workshop makes a\npackage of; it is not installed as it is.",
+            "type": "boolean"
+          },
           "has_icon": {
             "description": "It carries an icon (icon0.png) that can be read.",
             "type": "boolean"
@@ -3429,6 +3520,11 @@
           "kind": {
             "description": "\"game\" | \"update\" | \"addon\" | \"other\"",
             "type": "string"
+          },
+          "modified": {
+            "description": "When the file last changed (Unix seconds; 0 when it is not known).",
+            "minimum": 0,
+            "type": "integer"
           },
           "path": {
             "type": "string"
@@ -3470,7 +3566,9 @@
           "pkg_ver",
           "system_ver",
           "content_type",
-          "has_icon"
+          "has_icon",
+          "folder",
+          "modified"
         ],
         "type": "object"
       },
@@ -3843,6 +3941,22 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "`truncated` (the file ends early), `data` (the game's data), `structure` (the package's\ntables) or `metadata` (its header only).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "error"
+        ],
         "type": "object"
       },
       "Protocol": {
@@ -6647,6 +6761,17 @@
         },
         "type": "object"
       },
+      "engine.collection.check.CheckReq": {
+        "properties": {
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "engine.console_backup.StartBody": {
         "properties": {
           "addr": {
@@ -6961,6 +7086,54 @@
             "description": "A new device waits until one already connected allows it.",
             "type": [
               "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.mesh_drive.CheckReq": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host"
+            ]
+          },
+          "console": {
+            "description": "Check `hub` on this other console instead (linking a drive to it).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "drive": {
+            "description": "Checked for this drive (joining it): its own folders are not \"taken\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hub": {
+            "description": "The console folder (or the folder a new one goes in, with `hub_name`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hub_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "This device's folder.",
+            "type": [
+              "string",
               "null"
             ]
           }
@@ -8051,9 +8224,223 @@
         }
       }
     },
+    "/api/collection/check": {
+      "get": {
+        "description": "`GET /api/collection/check` → `{checks:[…]}`: every check this engine has run or is running.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "items": {
+                        "$ref": "#/components/schemas/CheckStatus"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The checks of copies this engine ran or runs: where each stands and what it found",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/collection/check` `{paths}`: checks these copies, one after another, and answers\nas `GET` does. A copy whose check is queued or running is left to it; a path that is no copy\nin the Collection: 404 `not_found`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.collection.check.CheckReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "items": {
+                        "$ref": "#/components/schemas/CheckStatus"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Check copies against their own digests, one after another in the background",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/check/cancel": {
+      "post": {
+        "description": "`POST /api/collection/check/cancel` `{path?}`: stops a copy's check, or every check.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checks": {
+                      "items": {
+                        "$ref": "#/components/schemas/CheckStatus"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a copy's check, or every check",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/copies/remove": {
+      "post": {
+        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files in the watched folders on this computer.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "failed": {},
+                    "freed": {
+                      "type": "integer"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "removed": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Move packages of the collection to this computer's trash, or delete them for good",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/collection/export": {
       "get": {
-        "description": "`GET /api/collection/export?format=csv|json[&addr=<PS4>]` → the list as a file to save\n(`ps4-games.csv` or `ps4-games.json`).",
+        "description": "`GET /api/collection/export?format=csv|md|json[&addr=<PS4>]` → the list as a file to save\n(`ps4-games.csv`, `.md` or `.json`).",
         "parameters": [
           {
             "in": "query",
@@ -8115,7 +8502,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The collection as a file to save: CSV (one line per game) or JSON",
+        "summary": "The collection as a file to save: CSV (one line per game), Markdown or JSON",
         "tags": [
           "collection"
         ],
@@ -8202,17 +8589,24 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "failed": {},
-                    "freed": {
-                      "type": "integer"
-                    },
-                    "mode": {
+                  "anyOf": [
+                    {
                       "type": "string"
                     },
-                    "removed": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "failed": {},
+                        "freed": {
+                          "type": "integer"
+                        },
+                        "mode": {
+                          "type": "string"
+                        },
+                        "removed": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -8245,7 +8639,7 @@
         ],
         "x-ps4upload": {
           "access": "loopback",
-          "response_schema": "literal"
+          "response_schema": "mixed"
         }
       }
     },
@@ -8975,7 +9369,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CheckReq"
+                "$ref": "#/components/schemas/engine.mesh_drive.CheckReq"
               }
             }
           },
@@ -10263,7 +10657,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Make a PS4 package of a game folder or package, optionally with its update merged in (a background build)",
+        "summary": "Make a PS4 package of a game folder or package, optionally with its update merged in, or write a package out as a game folder (a background build)",
         "tags": [
           "packages"
         ],
@@ -10401,6 +10795,146 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/fpkg/file": {
+      "get": {
+        "description": "`GET /api/fpkg/file?source=&path=` → one file of a package (or game folder), as a file to\nsave. Not in it: 404 `not_found`; more than 512 MiB: 400 `too_big` (make a folder instead).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file (Content-Disposition: attachment)."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One file inside a package (or game folder) on this computer, to save",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/fpkg/files": {
+      "post": {
+        "description": "`POST /api/fpkg/files` `{source}` → `{files:[{path, size}], count, bytes, empty_dirs,\ntruncated}`: what a package (or game folder) holds. Only packages made with the usual\nall-zero passcode can be read: 400 `unreadable` for another.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "count": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "empty_dirs": {},
+                    "files": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    },
+                    "truncated": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The files inside a package (or game folder) on this computer",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },

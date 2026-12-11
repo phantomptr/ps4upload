@@ -1,10 +1,80 @@
 /**
- * The Library screen's pure parts: the folders it remembers, packages grouped by game, the
- * filters, the status badge each package gets and what "Install all" would add.
+ * Packages on this computer, the pure parts: the status badge each gets, whether it can be
+ * installed, its kind in words, and the lists of folders that are remembered.
  */
-import type { Game, LibraryKind, LibraryPackage, LibraryScan } from "../api/engine";
+import type { Game, LibraryKind, LibraryPackage } from "../api/engine";
 
-export type LibraryFilter = "all" | "missing" | "newer";
+export type BadgeTone = "good" | "accent" | "muted" | "warn";
+
+export interface LibraryBadge {
+  key: string;
+  tone: BadgeTone;
+  params?: Record<string, string>;
+}
+
+/** The status badge in words, or null when the scan was made without a PS4. */
+export function libraryBadge(p: LibraryPackage, installedVersion: string): LibraryBadge | null {
+  switch (p.onPs4) {
+    case "not_installed":
+      return { key: "library_badge_not_on_ps4", tone: "accent" };
+    case "installed":
+      return { key: "library_badge_on_ps4", tone: "muted" };
+    case "newer":
+      return installedVersion
+        ? { key: "library_badge_newer_than", tone: "good", params: { version: installedVersion } }
+        : { key: "library_badge_newer", tone: "good" };
+    case "older_or_same":
+      return { key: "library_badge_has_newer", tone: "muted" };
+    case "needs_game":
+      return { key: "library_badge_needs_game", tone: "warn" };
+    default:
+      return null;
+  }
+}
+
+/** Install is offered ("yes"), offered but turned off because the game isn't on the PS4
+ *  ("needs_game"), or not offered: the PS4 already has this or newer. */
+export function installOffer(p: LibraryPackage): "yes" | "needs_game" | "no" {
+  if (p.onPs4 === "older_or_same") return "no";
+  if (p.onPs4 === "needs_game") return "needs_game";
+  return "yes";
+}
+
+/** The i18n key of a package's kind in words. */
+export function kindKey(kind: LibraryKind): string {
+  switch (kind) {
+    case "game":
+      return "install_kind_game";
+    case "update":
+      return "install_kind_update";
+    case "addon":
+      return "install_kind_addon";
+    default:
+      return "library_kind_other";
+  }
+}
+
+/** The remembered folders, read back: a JSON list of non-empty strings, anything else is none. */
+export function parseFolders(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!Array.isArray(v)) return [];
+    return uniqueFolders(v.filter((x): x is string => typeof x === "string"));
+  } catch {
+    return [];
+  }
+}
+
+/** Trimmed, non-empty, each once, in order. */
+export function uniqueFolders(list: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of list) {
+    const f = raw.trim();
+    if (f && !out.includes(f)) out.push(f);
+  }
+  return out;
+}
 
 /** Packages of one game (one title ID). */
 export interface LibraryGroup {
@@ -17,34 +87,6 @@ export interface LibraryGroup {
   /** The version the PS4 runs ("" when not installed or not known). */
   installedVersion: string;
   packages: LibraryPackage[];
-}
-
-/** Several folders scanned: every package once (by path), the unreadable files, and the folders
- *  that had more packages than were read. */
-export function mergeScans(scans: LibraryScan[]): {
-  packages: LibraryPackage[];
-  unreadable: { path: string; why: string }[];
-  truncated: string[];
-} {
-  const seen = new Set<string>();
-  const packages: LibraryPackage[] = [];
-  const unreadable: { path: string; why: string }[] = [];
-  const unreadableSeen = new Set<string>();
-  const truncated: string[] = [];
-  for (const s of scans) {
-    for (const p of s.packages) {
-      if (seen.has(p.path)) continue;
-      seen.add(p.path);
-      packages.push(p);
-    }
-    for (const u of s.unreadable) {
-      if (unreadableSeen.has(u.path)) continue;
-      unreadableSeen.add(u.path);
-      unreadable.push(u);
-    }
-    if (s.truncated) truncated.push(s.dir);
-  }
-  return { packages, unreadable, truncated };
 }
 
 const KIND_ORDER: Record<LibraryKind, number> = { game: 0, update: 1, addon: 2, other: 3 };
@@ -98,126 +140,5 @@ export function groupPackages(packages: LibraryPackage[], games: Game[], locale?
     (a, b) =>
       a.name.localeCompare(b.name, locale, { sensitivity: "base", numeric: true }) || a.key.localeCompare(b.key),
   );
-  return out;
-}
-
-/** The package fits the filter: everything, not on the PS4, or an update newer than the PS4's. */
-export function matchesFilter(p: LibraryPackage, filter: LibraryFilter): boolean {
-  if (filter === "missing") return p.onPs4 === "not_installed";
-  if (filter === "newer") return p.onPs4 === "newer";
-  return true;
-}
-
-/** The groups and packages that match the search words (game name, title ID, package title, file
- *  name, content ID) and the filter; a group with no package left is left out. */
-export function filterGroups(groups: LibraryGroup[], query: string, filter: LibraryFilter): LibraryGroup[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const out: LibraryGroup[] = [];
-  for (const g of groups) {
-    const packages = g.packages.filter((p) => {
-      if (!matchesFilter(p, filter)) return false;
-      if (!words.length) return true;
-      const hay = `${g.name} ${g.titleId} ${p.title} ${p.file} ${p.contentId}`.toLowerCase();
-      return words.every((w) => hay.includes(w));
-    });
-    if (packages.length) out.push({ ...g, packages });
-  }
-  return out;
-}
-
-export type BadgeTone = "good" | "accent" | "muted" | "warn";
-
-export interface LibraryBadge {
-  key: string;
-  tone: BadgeTone;
-  params?: Record<string, string>;
-}
-
-/** The status badge in words, or null when the scan was made without a PS4. */
-export function libraryBadge(p: LibraryPackage, installedVersion: string): LibraryBadge | null {
-  switch (p.onPs4) {
-    case "not_installed":
-      return { key: "library_badge_not_on_ps4", tone: "accent" };
-    case "installed":
-      return { key: "library_badge_on_ps4", tone: "muted" };
-    case "newer":
-      return installedVersion
-        ? { key: "library_badge_newer_than", tone: "good", params: { version: installedVersion } }
-        : { key: "library_badge_newer", tone: "good" };
-    case "older_or_same":
-      return { key: "library_badge_has_newer", tone: "muted" };
-    case "needs_game":
-      return { key: "library_badge_needs_game", tone: "warn" };
-    default:
-      return null;
-  }
-}
-
-/** Install is offered ("yes"), offered but turned off because the game isn't on the PS4
- *  ("needs_game"), or not offered: the PS4 already has this or newer. */
-export function installOffer(p: LibraryPackage): "yes" | "needs_game" | "no" {
-  if (p.onPs4 === "older_or_same") return "no";
-  if (p.onPs4 === "needs_game") return "needs_game";
-  return "yes";
-}
-
-/** The i18n key of a package's kind in words. */
-export function kindKey(kind: LibraryKind): string {
-  switch (kind) {
-    case "game":
-      return "install_kind_game";
-    case "update":
-      return "install_kind_update";
-    case "addon":
-      return "install_kind_addon";
-    default:
-      return "library_kind_other";
-  }
-}
-
-/** What "Install all" adds from `groups` (the ones the search shows, before the filter): the
- *  updates newer than the PS4's, or everything not on the PS4. "Not on the PS4" also takes the
- *  updates and add-ons of a game it installs (their game isn't on the PS4 yet; the list installs
- *  the game first, since a group keeps its game package first). */
-export function bulkTargets(
-  groups: LibraryGroup[],
-  which: "newer" | "missing",
-): { paths: string[]; count: number; size: number } {
-  const paths: string[] = [];
-  let size = 0;
-  for (const g of groups) {
-    const gameComing = g.packages.some((p) => p.kind === "game" && p.onPs4 === "not_installed");
-    for (const p of g.packages) {
-      const take =
-        which === "newer"
-          ? p.onPs4 === "newer"
-          : p.onPs4 === "not_installed" || (gameComing && p.onPs4 === "needs_game");
-      if (!take) continue;
-      paths.push(p.path);
-      size += p.size;
-    }
-  }
-  return { paths, count: paths.length, size };
-}
-
-/** The remembered folders, read back: a JSON list of non-empty strings, anything else is none. */
-export function parseFolders(raw: string | null): string[] {
-  if (!raw) return [];
-  try {
-    const v: unknown = JSON.parse(raw);
-    if (!Array.isArray(v)) return [];
-    return uniqueFolders(v.filter((x): x is string => typeof x === "string"));
-  } catch {
-    return [];
-  }
-}
-
-/** Trimmed, non-empty, each once, in order. */
-export function uniqueFolders(list: string[]): string[] {
-  const out: string[] = [];
-  for (const raw of list) {
-    const f = raw.trim();
-    if (f && !out.includes(f)) out.push(f);
-  }
   return out;
 }

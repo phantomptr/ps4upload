@@ -584,11 +584,8 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
     return undefined;
   });
   await openScreen(page, "/games", "Games");
-  await page.getByRole("button", { name: "Test Game" }).click();
-  await expect(page.getByRole("dialog", { name: "Test Game" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Launch", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("game-card")).toHaveCount(1);
   await expect(page.getByTestId("card-play")).toHaveCount(0);
-  await page.keyboard.press("Escape");
 
   await openScreen(page, "/settings", "Settings");
   const toggle = page.getByTestId("experimental-launch");
@@ -599,17 +596,12 @@ test("Launch and Close stay hidden until Settings › Experimental turns them on
   expect(launchGames).toBe(true);
 
   await openScreen(page, "/games", "Games");
-  // On, the game's card has its own Play; the card itself still opens the details.
+  // On, the game's card has its own Play.
   await expect(page.getByTestId("card-play")).toHaveAccessibleName("Play: Test Game");
-  await page.getByRole("button", { name: /^PS4 Test Game/ }).click();
-  await page.getByRole("button", { name: "Launch", exact: true }).click();
-  const confirm = page.getByRole("alertdialog");
-  await expect(confirm).toContainText("Start Test Game on the PS4?");
-  await expect(confirm).toContainText("can crash the PS4");
   expect(launched).toEqual([]);
-  await page.getByRole("button", { name: "Launch anyway" }).click();
-  await expect(page.getByText("Started on the PS4.")).toBeVisible();
-  expect(launched).toEqual(["CUSA00001"]);
+  await page.getByTestId("card-play").click();
+  await expect.poll(() => launched).toEqual(["CUSA00001"]);
+  await expect(page.getByTestId("card-play")).toHaveAttribute("data-state", "starting");
   expect(errors).toEqual([]);
 });
 
@@ -651,8 +643,7 @@ test("the command palette opens a screen and ? lists the shortcuts", async ({ pa
   // Each screen is there once.
   await page.keyboard.press("ControlOrMeta+k");
   const rows = page.locator("#command-list").getByRole("option");
-  await expect(rows.filter({ hasText: /^Collection$/ })).toHaveCount(1);
-  await expect(rows.filter({ hasText: /^Library$/ })).toHaveCount(1);
+  await expect(rows.filter({ hasText: /^Games$/ })).toHaveCount(1);
   await expect(rows.filter({ hasText: /^Thanks & Support$/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
@@ -776,12 +767,10 @@ test("Collection groups a game, opens its page and finds its extra copy", async 
         return undefined;
     }
   });
-  // The old address opens Games on its Collection tab.
+  // The old address opens Games.
   await openScreen(page, "/collection", "Games");
-  await expect(page.getByRole("tab", { name: "Collection", selected: true })).toBeVisible();
-  await expect(page.getByText("Update to 01.09")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Install what Resident Evil 2 is missing" })).toBeVisible();
-  await page.getByRole("button", { name: "Open Resident Evil 2" }).click();
+  await expect(page.getByTestId("game-card").getByText("Update 01.09")).toBeVisible();
+  await page.getByRole("button", { name: "Resident Evil 2", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Resident Evil 2", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/#\/games\/CUSA33878$/);
   await expect(page.getByText("Copies on this computer: 3")).toBeVisible();
@@ -1045,7 +1034,9 @@ test("a game's next packages can go to another saved PS4 too", async ({ page }) 
     state: "update_available",
     installed: { version: "01.04", location: "internal", size: 30, add_ons: 0 },
     newest_version: "01.09",
-    copies: [],
+    copies: [
+      { path: "/games/re2-u9.pkg", file: "re2-u9.pkg", size: 12, title_id: "CUSA33878", kind: "update", version: "01.09", on_ps4: "newer", origin: "folder", place: "/games" },
+    ],
     add_ons: [],
     missing_add_ons: 0,
     size: 12,
@@ -1064,10 +1055,10 @@ test("a game's next packages can go to another saved PS4 too", async ({ page }) 
     return undefined;
   });
   await page.goto("/#/games/CUSA33878");
-  const also = page.getByTestId("also-on");
-  await also.getByRole("button", { name: "Bedroom" }).click();
-  await expect(also.getByRole("button", { name: "Bedroom" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Install (1)" }).click();
+  // The selected PS4 from the next step, the other one from its own row.
+  await page.getByTestId("game-next-step").getByRole("button", { name: "Install (1)" }).click();
+  await expect.poll(() => [...queued]).toEqual(["192.0.2.10"]);
+  await page.getByRole("button", { name: "Install: Bedroom" }).click();
   await expect.poll(() => [...queued].sort()).toEqual(["192.0.2.10", "192.0.2.11"]);
   expect(errors).toEqual([]);
 });
@@ -1287,42 +1278,6 @@ test("a slow upload links to the network check", async ({ page }) => {
   await page.getByRole("link", { name: "Why so slow? Check the network" }).click();
   await expect(page).toHaveURL(/#\/connection\?tab=health&focus=network$/);
   await expect(page.getByRole("button", { name: "Check the connection" })).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test("the Collection can be a table, and a row opens the game", async ({ page }) => {
-  const { errors } = watchErrors(page);
-  await seedConsole(page);
-  const title = {
-    title_id: "CUSA33878",
-    name: "Resident Evil 2",
-    state: "installed",
-    installed: { version: "01.00", location: "internal", size: 30, add_ons: 0 },
-    newest_version: "01.00",
-    copies: [],
-    add_ons: [],
-    missing_add_ons: 0,
-    size: 2_000_000_000,
-    reclaimable: 0,
-    install_next: [],
-    install_next_size: 0,
-  };
-  await mockEngine(page, (path) => {
-    if (path === "/api/collection/settings") return { body: { folders: ["/games"], online_covers: false, trash: true } };
-    if (path === "/api/collection/library")
-      return { body: { folders: ["/games"], titles: [title], ps4: true, totals: { titles: 1, packages: 0, size: 0, reclaimable: 0, update_available: 0 } } };
-    if (path === "/api/collection/games/CUSA33878") return { body: { ...title, ps4: true } };
-    return undefined;
-  });
-  await openScreen(page, "/collection", "Games");
-  await page.getByRole("button", { name: "Table" }).click();
-  const table = page.getByTestId("collection-table");
-  await expect(table.getByRole("cell", { name: "CUSA33878" })).toBeVisible();
-  await table.getByRole("button", { name: "Resident Evil 2" }).click();
-  await expect(page).toHaveURL(/#\/games\/CUSA33878$/);
-  // The choice is kept.
-  await page.goBack();
-  await expect(page.getByTestId("collection-table")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

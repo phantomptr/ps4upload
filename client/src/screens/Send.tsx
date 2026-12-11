@@ -33,7 +33,7 @@ import { useSettings } from "../state/settings";
 import { uploadTo, type UploadSaid } from "../state/uploadTo";
 import { UploadList } from "./Transfers";
 import { formatBytes, percent } from "../lib/format";
-import { gamesTabLink } from "../lib/gamesTab";
+import { GAMES_LINK } from "../lib/gamesTab";
 import { faqLink, installFixes, type InstallFix } from "../lib/installFix";
 import { installStages } from "../lib/installStages";
 import {
@@ -759,7 +759,7 @@ function InstallRow({
 
 const FIX_LINK: Record<Exclude<InstallFix, "retry">, { to: string; key: string }> = {
   free_space: { to: "/cleanup", key: "install_fix_free_space" },
-  find_game: { to: gamesTabLink("collection"), key: "install_fix_find_game" },
+  find_game: { to: GAMES_LINK, key: "install_fix_find_game" },
   check_games: { to: "/games", key: "install_fix_check_games" },
   check_network: { to: "/connection?tab=health", key: "install_fix_check_network" },
 };

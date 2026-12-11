@@ -61,6 +61,11 @@ pub struct Package {
     pub content_type: String,
     /// It carries an icon (icon0.png) that can be read.
     pub has_icon: bool,
+    /// A game folder (`sce_sys/param.sfo` in it) rather than a package: what the Workshop makes a
+    /// package of; it is not installed as it is.
+    pub folder: bool,
+    /// When the file last changed (Unix seconds; 0 when it is not known).
+    pub modified: u64,
     /// Where the icon is in the file: (offset, size).
     #[serde(skip)]
     pub icon: Option<(u64, u32)>,
@@ -225,6 +230,8 @@ pub fn package_from(
         system_ver,
         content_type: info.bgft_type.unwrap_or_default().to_string(),
         has_icon: icon.is_some(),
+        folder: false,
+        modified: 0,
         icon,
     })
 }
@@ -294,7 +301,10 @@ pub async fn remote_package(
     if let Some(hit) = hit {
         return hit;
     }
-    let r = read_remote(remote).await;
+    let r = read_remote(remote).await.map(|mut p| {
+        p.modified = stamp.1;
+        p
+    });
     cache
         .by_path
         .lock()
@@ -423,7 +433,10 @@ pub fn cached_package(cache: &LibraryCache, p: &Path) -> Result<Package, String>
         .filter(|(s, _)| *s == stamp)
         .map(|(_, r)| r.clone());
     hit.unwrap_or_else(|| {
-        let r = read_package(p);
+        let r = read_package(p).map(|mut pkg| {
+            pkg.modified = stamp.1;
+            pkg
+        });
         cache
             .by_path
             .lock()

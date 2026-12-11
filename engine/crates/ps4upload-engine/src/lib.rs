@@ -792,8 +792,22 @@ pub fn router(state: AppState) -> Router {
             post(collection::post_remove),
         )
         .route("/api/collection/export", get(collection::get_export))
+        .route(
+            "/api/collection/check",
+            get(collection::check::get_checks).post(collection::check::post_check),
+        )
+        .route(
+            "/api/collection/check/cancel",
+            post(collection::check::post_cancel),
+        )
+        .route(
+            "/api/collection/copies/remove",
+            post(collection::post_remove_copies),
+        )
         .route("/api/fpkg/inspect", post(fpkg::inspect))
         .route("/api/fpkg/build", post(fpkg::build))
+        .route("/api/fpkg/files", post(fpkg::files))
+        .route("/api/fpkg/file", get(fpkg::file))
         .route("/api/fpkg/builds", get(fpkg::list))
         .route("/api/fpkg/builds/{id}", get(fpkg::status))
         .route("/api/fpkg/builds/{id}/cancel", post(fpkg::cancel))

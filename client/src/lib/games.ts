@@ -1,45 +1,4 @@
-import type { Game } from "../api/engine";
 import { formatDate } from "./formatDate";
-
-export type GameKindFilter = "all" | "game" | "app";
-export type GameSort = "newest" | "name" | "size";
-
-/** The games that match the search words (name, title id or content id) and the kind filter. */
-export function filterGames(games: Game[], query: string, kind: GameKindFilter): Game[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return games.filter((g) => {
-    if (kind !== "all" && g.kind !== kind) return false;
-    if (!words.length) return true;
-    const hay = `${g.name} ${g.titleId} ${g.contentId}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
-  });
-}
-
-/** A sorted copy: newest install first, by name (A to Z), or biggest first. */
-export function sortGames(games: Game[], sort: GameSort, locale?: string): Game[] {
-  const byName = (a: Game, b: Game) =>
-    a.name.localeCompare(b.name, locale, { sensitivity: "base", numeric: true }) ||
-    a.titleId.localeCompare(b.titleId);
-  const out = [...games];
-  switch (sort) {
-    case "name":
-      out.sort(byName);
-      break;
-    case "size":
-      out.sort((a, b) => b.size - a.size || byName(a, b));
-      break;
-    case "newest":
-      // "YYYY-MM-DD HH:MM:SS" sorts as text; unknown dates go last.
-      out.sort((a, b) => {
-        if (a.installedAt === b.installedAt) return byName(a, b);
-        if (!a.installedAt) return 1;
-        if (!b.installedAt) return -1;
-        return a.installedAt < b.installedAt ? 1 : -1;
-      });
-      break;
-  }
-  return out;
-}
 
 /** Up to two letters for a tile without an icon: "The Last Guardian" → "TL", "Spotify" → "SP". */
 export function initials(name: string): string {

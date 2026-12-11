@@ -2510,6 +2510,36 @@ export interface PackageInspection {
   free?: number;
   needed: number;
   room: boolean;
+  /** Its files can be written out as a game folder, at `folderOutput`. */
+  canFolder: boolean;
+  folderOutput: string;
+  folderExists: boolean;
+}
+
+/** A file inside a package (or game folder). */
+export interface PackagedFile {
+  path: string;
+  size: number;
+}
+
+/** What a package holds. */
+export async function listPackagedFiles(
+  source: string,
+  opts?: RequestOptions,
+): Promise<{ files: PackagedFile[]; count: number; bytes: number; truncated: boolean }> {
+  const o = obj(await request("/api/fpkg/files", { method: "POST", json: { source }, timeoutMs: 120000, ...opts }));
+  const files: PackagedFile[] = [];
+  for (const v of Array.isArray(o.files) ? o.files : []) {
+    const f = obj(v);
+    const path = str(f, "path");
+    if (path) files.push({ path, size: num(f.size) });
+  }
+  return { files, count: num(o.count), bytes: num(o.bytes), truncated: o.truncated === true };
+}
+
+/** One file of a package, to save. */
+export function packagedFileUrl(source: string, path: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/fpkg/file?source=${q(source)}&path=${q(path)}`;
 }
 
 function packageBody(r: PackageRequest): Record<string, unknown> {
@@ -2560,6 +2590,9 @@ export function parseInspection(v: unknown): PackageInspection {
     free: typeof o.free === "number" ? o.free : undefined,
     needed: num(o.needed),
     room: o.room !== false,
+    canFolder: o.can_folder === true,
+    folderOutput: str(o, "folder_output") ?? "",
+    folderExists: o.folder_exists === true,
   };
 }
 
@@ -2577,6 +2610,8 @@ export type BuildStage = "write" | "hash" | "verify";
 /** A package build as the engine reports it. */
 export interface PackageBuild {
   id: string;
+  /** A package, or a game folder. */
+  make: "pkg" | "folder";
   state: BuildState;
   stage: BuildStage;
   /** 0 to 1 over writing, hashing and reading back. */
@@ -2602,6 +2637,7 @@ export function parseBuild(v: unknown): PackageBuild {
   const st = o.stage;
   return {
     id: str(o, "id") ?? "",
+    make: o.make === "folder" ? "folder" : "pkg",
     state: s === "done" || s === "failed" || s === "cancelled" ? s : "running",
     stage: st === "hash" || st === "verify" ? st : "write",
     progress: Math.min(1, Math.max(0, num(o.progress))),
@@ -2623,13 +2659,14 @@ export function parseBuild(v: unknown): PackageBuild {
  *  room (reason no_space), a file of that name (exists), another build (busy), or a source no
  *  package can be made of (its why_code). */
 export async function startPackageBuild(
-  r: PackageRequest & { keepBoth?: boolean; gentle?: boolean },
+  r: PackageRequest & { keepBoth?: boolean; gentle?: boolean; make?: "pkg" | "folder" },
   opts?: RequestOptions,
 ): Promise<PackageBuild> {
   const json = {
     ...packageBody(r),
     ...(r.keepBoth ? { keep_both: true } : {}),
     ...(r.gentle ? { gentle: true } : {}),
+    ...(r.make === "folder" ? { make: "folder" } : {}),
   };
   return parseBuild(await request("/api/fpkg/build", { method: "POST", json, timeoutMs: 120000, ...opts }));
 }

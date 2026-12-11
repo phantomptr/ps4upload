@@ -27,12 +27,12 @@ const Volumes = lazyWithReload(() => import("./screens/Volumes"));
 const ConsoleBackup = lazyWithReload(() => import("./screens/ConsoleBackup"));
 const BugReport = lazyWithReload(() => import("./screens/BugReport"));
 const GameHub = lazyWithReload(() => import("./screens/GameHub"));
-const GamesScreen = lazyWithReload(() => import("./screens/GamesScreen"));
+const GamesScreen = lazyWithReload(() => import("./screens/Games"));
 const Hardware = lazyWithReload(() => import("./screens/Hardware"));
 const RemotePlay = lazyWithReload(() => import("./screens/RemotePlay"));
 const PlaySetup = lazyWithReload(() => import("./screens/Play/setup"));
 const PadRemote = lazyWithReload(() => import("./screens/Play/PadRemote"));
-const MakePackage = lazyWithReload(() => import("./screens/MakePackage"));
+const Workshop = lazyWithReload(() => import("./screens/Workshop"));
 const Saves = lazyWithReload(() => import("./screens/Saves"));
 const Captures = lazyWithReload(() => import("./screens/Captures"));
 const Cheats = lazyWithReload(() => import("./screens/Cheats"));
@@ -191,10 +191,10 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/upload" element={<MovedTo to="/send" />} />
         {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
             is the Workshop. The old addresses still open them (saved links, old pins). */}
-        <Route path="/collection" element={<MovedTo to="/games" tab="collection" />} />
+        <Route path="/collection" element={<MovedTo to="/games" />} />
         <Route path="/collection/:titleId" element={<ToGamePage />} />
-        <Route path="/library" element={<MovedTo to="/games" tab="library" />} />
-        <Route path="/workshop" element={<MakePackage />} />
+        <Route path="/library" element={<MovedTo to="/games" />} />
+        <Route path="/workshop" element={<Workshop />} />
         <Route path="/make-package" element={<MovedTo to="/workshop" />} />
         <Route path="/games" element={<GamesScreen />} />
         <Route path="/games/:titleId" element={<GameHub />} />
