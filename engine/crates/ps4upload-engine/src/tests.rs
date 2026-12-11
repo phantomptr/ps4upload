@@ -2624,6 +2624,14 @@ async fn the_upload_speed_limit_is_a_setting() {
     );
     let v = set(json!({"bandwidth_cap_mbps": 3})).await;
     assert_eq!(v["wake_for_uploads"].as_bool(), Some(false));
+    // Each PS4 has its own; one that chose nothing has the value for all of them.
+    let v = set(json!({"addr": "10.0.0.5:9130", "wake_for_uploads": true})).await;
+    assert_eq!(v["wake_for_uploads"].as_bool(), Some(true), "{v}");
+    for (addr, on) in [("10.0.0.5", true), ("10.0.0.6", false), ("", false)] {
+        let path = format!("/api/transfers/settings?addr={addr}");
+        let (_, v) = req(a, "GET", &path, b"").await;
+        assert_eq!(v["wake_for_uploads"].as_bool(), Some(on), "{addr}: {v}");
+    }
     for bad in [
         json!({"bandwidth_cap_mbps": -1}),
         json!({"bandwidth_cap_mbps": 1e9}),

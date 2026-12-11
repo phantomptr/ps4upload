@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X } from "lucide-react";
 import { BrowserPick } from "../../components/BrowserPick";
-import { PayloadPlaylist } from "../../components/PayloadPlaylist";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { EmptyState } from "../../components";
@@ -19,7 +18,8 @@ import {
   type RecentPayload,
 } from "../../lib/payloads";
 import { useLangStore, useTr } from "../../state/lang";
-import { sendPayload, type PayloadSend, type SendResult } from "./usePayloadSend";
+import PlaylistsPanel from "./PlaylistsPanel";
+import type { PayloadSend, SendResult } from "./usePayloadSend";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
@@ -227,14 +227,7 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
           </ul>
         )}
       </Card>
-      {/* The playlist goes on when this screen is left, so it sends by itself (not through this
-          panel, which may be gone): to the port saved for this PS4 when it started. */}
-      <PayloadPlaylist
-        addr={addr}
-        recent={recent.map((r) => r.path)}
-        canSend={portOk && !sending}
-        send={async (path) => (await sendPayload(tr, addr, port, path))?.ok ?? false}
-      />
+      <PlaylistsPanel addr={addr} />
     </>
   );
 }

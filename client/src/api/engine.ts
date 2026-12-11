@@ -3213,8 +3213,9 @@ function parseTransferSettings(v: unknown): TransferSettings {
   };
 }
 
-export async function getTransferSettings(opts?: RequestOptions): Promise<TransferSettings> {
-  return parseTransferSettings(await request("/api/transfers/settings", opts));
+/** `addr`: whether that PS4 is woken (each has its own choice). */
+export async function getTransferSettings(opts?: RequestOptions, addr?: string): Promise<TransferSettings> {
+  return parseTransferSettings(await request(`/api/transfers/settings${addr ? `?addr=${q(addr)}` : ""}`, opts));
 }
 
 /** The speed limit (MB/s, null or 0 for none): uploads that start or resume from now on use it. */
@@ -3231,10 +3232,10 @@ export async function setTransferSettings(
   );
 }
 
-/** Wake a PS4 in rest mode when an upload waits for it, or not. */
-export async function setWakeForUploads(on: boolean, opts?: RequestOptions): Promise<TransferSettings> {
+/** Wake this PS4 when it is in rest mode and an upload waits for it, or not. */
+export async function setWakeForUploads(on: boolean, addr: string, opts?: RequestOptions): Promise<TransferSettings> {
   return parseTransferSettings(
-    await request("/api/transfers/settings", { method: "POST", json: { wake_for_uploads: on }, ...opts }),
+    await request("/api/transfers/settings", { method: "POST", json: { wake_for_uploads: on, addr }, ...opts }),
   );
 }
 

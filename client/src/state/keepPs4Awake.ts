@@ -1,15 +1,15 @@
 /**
  * The PS4 stays out of rest mode while the app works with it: one that rested by itself in the
  * middle of a long upload or install ended it. Every two minutes the helper is asked to start the
- * PS4's idle time again (payload/src/power_tick.h), for the PS4s the Settings choice names.
+ * PS4's idle time again (payload/src/power_tick.h), for each PS4 as its Settings say.
  */
 import { powerTick } from "../api/engine";
 import { keepPs4AwakeTargets } from "../lib/keepPs4Awake";
 import { useActivity } from "./activity";
+import { consoleSettings } from "./consoleSettings";
 import { useConsolesStore } from "./consoles";
 import { useConsoleStatusStore } from "./consoleStatus";
 import { useInstallQueue } from "./installQueue";
-import { useSettings } from "./settings";
 
 export const TICK_MS = 2 * 60_000;
 /** How often it is looked at again with nothing else changing. */
@@ -23,7 +23,7 @@ const cannot = new Map<string, string>();
 export function lookAtKeepPs4Awake(now = Date.now()): void {
   const byAddr = useConsoleStatusStore.getState().byAddr;
   const targets = keepPs4AwakeTargets(
-    useSettings.getState().keepPs4Awake,
+    (addr) => consoleSettings(addr).keepPs4Awake,
     useConsolesStore.getState().consoles.map((c) => c.addr),
     byAddr,
     useActivity.getState().entries,

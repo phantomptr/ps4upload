@@ -6,7 +6,9 @@ import { formatBytes } from "../../lib/format";
 import { ELF_LOADER_PORT, fileName, usePayloadsStore, type RecentPayload } from "../../lib/payloads";
 import { isPhoneCopy, releaseCopy } from "../../lib/pickedFiles";
 import { track } from "../../state/activity";
-import { useTr, type Translator } from "../../state/lang";
+import { useTr } from "../../state/lang";
+
+type Tr = (key: string, vars?: Record<string, string | number>) => string;
 
 /** How a send went, in the user's words. */
 export interface SendResult {
@@ -27,7 +29,7 @@ export interface PayloadSend {
 }
 
 /** A failed send in the user's words. */
-function sendError(tr: Translator, e: unknown, port: number): string {
+function sendError(tr: Tr, e: unknown, port: number): string {
   if (e instanceof EngineError) {
     if (e.reason === "unreachable") return withDetails(tr, "payloads_err_loader", e, { port });
     if (e.reason === "not_found") return withDetails(tr, "payloads_err_missing", e);
@@ -42,7 +44,7 @@ const useSending = create<{ byAddr: Record<string, string> }>(() => ({ byAddr: {
 
 /** Sends one payload file to the PS4's loader on `port`; null when another send to that PS4 runs.
  *  `once`: a copy made for this one send (a file picked in a browser), not kept in the recent list. */
-export async function sendPayload(tr: Translator, addr: string, port: number, path: string, once = false): Promise<SendResult | null> {
+export async function sendPayload(tr: Tr, addr: string, port: number, path: string, once = false): Promise<SendResult | null> {
   if (useSending.getState().byAddr[addr]) return null;
   useSending.setState((s) => ({ byAddr: { ...s.byAddr, [addr]: path } }));
   const { record } = usePayloadsStore.getState();

@@ -232,8 +232,8 @@ test("the web page sends a picked payload, and keeps one named by its path for p
     await expect(page.getByText(p, { exact: true })).toBeVisible();
   }
   sent.length = 0;
-  const playlist = page.getByTestId("payload-playlist");
-  await playlist.getByRole("button", { name: /Send/ }).click();
+  // The one playlist of before is the first of the list now.
+  await page.getByTestId("playlist").getByRole("button", { name: "Run", exact: true }).click();
   await expect.poll(() => sent, { timeout: 10_000 }).toEqual(["/srv/one.elf", "/srv/two.elf"]);
   expect(errors).toEqual([]);
 });
@@ -263,11 +263,11 @@ test("a playlist left running is in Activity with a Stop, and stopping it there 
     window.localStorage.setItem("ps4upload.payloads.playlist.v1", JSON.stringify({ paths: ["/srv/one.elf", "/srv/two.elf"], gap: 3 }));
   });
   await openSend(page);
-  await page.getByTestId("payload-playlist").getByRole("button", { name: /Send 2 in order/ }).click();
+  await page.getByTestId("playlist").getByRole("button", { name: "Run", exact: true }).click();
   await expect.poll(() => sent).toEqual(["/srv/one.elf"]);
   // Leave the screen during the wait before the second payload.
   await page.goto("/#/activity");
-  const stop = page.getByRole("button", { name: "Stop Playlist of 2 payloads" });
+  const stop = page.getByRole("button", { name: "Stop New playlist" });
   await expect(stop).toBeVisible();
   await stop.click();
   await expect(stop).toHaveCount(0);
@@ -276,6 +276,6 @@ test("a playlist left running is in Activity with a Stop, and stopping it there 
   expect(sent).toEqual(["/srv/one.elf"]);
   // Back on Payloads the playlist is ready to be sent again, not shown as still running.
   await openSend(page);
-  await expect(page.getByTestId("payload-playlist").getByRole("button", { name: /Send 2 in order/ })).toBeEnabled();
+  await expect(page.getByTestId("playlist").getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   expect(errors).toEqual([]);
 });

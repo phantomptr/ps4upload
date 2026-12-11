@@ -1243,8 +1243,8 @@ a week are removed when the next one starts.
 | `POST /api/transfers/{id}/pause` | `{"ok":true}`; a finished one: 409 `busy` |
 | `POST /api/transfers/{id}/resume` | `{"ok":true}`; only a paused one (else 409 `busy`) |
 | `POST /api/transfers/{id}/send-now` | `{"ok":true}`; a finished one: 409 `busy` |
-| `GET /api/transfers/settings` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default) |
-| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?}` | the settings now (a field left out stays); out of range: 400 `bad_request` |
+| `GET /api/transfers/settings?addr=` | `{"bandwidth_cap_mbps":n\|null,"wake_for_uploads":bool,"wake_by_ps4"?:{"<address>":bool}}` (`wake_for_uploads`: a PS4 in rest mode, paired for Remote Play, is woken when an upload waits for it; on by default. With `addr`, as it is for that PS4; without, for every PS4 with no choice of its own in `wake_by_ps4`) |
+| `POST /api/transfers/settings` `{"bandwidth_cap_mbps"?:n\|0\|null,"wake_for_uploads"?,"addr"?}` (`addr`: `wake_for_uploads` for that PS4 only) | the settings now (a field left out stays); out of range: 400 `bad_request` |
 
 Uploads go through AVA1's own upload jobs (resume, read-back check), never `fs.write`.
 

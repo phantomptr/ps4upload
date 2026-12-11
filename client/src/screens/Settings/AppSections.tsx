@@ -110,13 +110,13 @@ export function TextSizePicker() {
   );
 }
 
-/** Wake a resting PS4 for a waiting upload: kept by the engine, for every app that uses it. */
-export function WakeToggle() {
+/** Wake this PS4 for a waiting upload: kept by the engine, for every app that uses it. */
+export function WakeToggle({ addr }: { addr: string }) {
   const tr = useTr();
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
     let gone = false;
-    getTransferSettings({ quiet: true })
+    getTransferSettings({ quiet: true }, addr)
       .then((s) => {
         if (!gone) setOn(s.wakeForUploads);
       })
@@ -126,10 +126,10 @@ export function WakeToggle() {
     return () => {
       gone = true;
     };
-  }, []);
+  }, [addr]);
   const change = (next: boolean) => {
     setOn(next);
-    setWakeForUploads(next).then(
+    setWakeForUploads(next, addr).then(
       (s) => setOn(s.wakeForUploads),
       () => setOn(!next),
     );

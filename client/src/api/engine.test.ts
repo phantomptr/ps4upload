@@ -506,8 +506,8 @@ describe("v0.1 routes", () => {
       body: { bandwidth_cap_mbps: 4 },
     });
     const w = answering(200, '{"bandwidth_cap_mbps":4,"wake_for_uploads":false}');
-    await expect(setWakeForUploads(false, { fetchImpl: w.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4, wakeForUploads: false });
-    expect(w.calls[0].body).toEqual({ wake_for_uploads: false });
+    await expect(setWakeForUploads(false, "10.0.0.5", { fetchImpl: w.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4, wakeForUploads: false });
+    expect(w.calls[0].body).toEqual({ wake_for_uploads: false, addr: "10.0.0.5" });
     const n = answering(200, '{"bandwidth_cap_mbps":null}');
     await setTransferSettings(null, { fetchImpl: n.fetchImpl });
     expect(n.calls[0].body).toEqual({ bandwidth_cap_mbps: 0 });

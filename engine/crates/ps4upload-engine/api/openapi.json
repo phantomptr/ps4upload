@@ -6954,6 +6954,17 @@
       },
       "engine.transfer_controls.SettingsBody": {
         "properties": {
+          "addr": {
+            "description": "The PS4 `wake_for_uploads` is for; left out: every PS4 with no choice of its own.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
           "bandwidth_cap_mbps": {
             "description": "MB/s; null or 0 for no limit.",
             "x-rust-type": "Option<Option<f64>>"
@@ -6977,8 +6988,15 @@
               "null"
             ]
           },
+          "wake_by_ps4": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "The same for one PS4, by its address without a port ([`Settings::wakes`]).",
+            "type": "object"
+          },
           "wake_for_uploads": {
-            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`).",
+            "description": "A PS4 in rest mode is woken when an upload waits for it (`wake_waiting`): for a PS4 with no\nchoice of its own (the one value for all of them, before each had one).",
             "type": "boolean"
           }
         },
@@ -32938,15 +32956,35 @@
     },
     "/api/transfers/settings": {
       "get": {
-        "description": "`GET /api/transfers/settings` → `{bandwidth_cap_mbps, wake_for_uploads}`: the speed limit for\neach upload, in MB/s (null: none), and whether a PS4 in rest mode is woken when an upload waits\nfor it (one paired for Remote Play).",
+        "description": "`GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?}`:\nthe speed limit for each upload, in MB/s (null: none), and whether a PS4 in rest mode (one\npaired for Remote Play) is woken when an upload waits for it: the PS4 at `addr`, or, without\none, any PS4 with no choice of its own in `wake_by_ps4`.",
+        "parameters": [
+          {
+            "description": "The PS4 whose `wake_for_uploads` is asked for.",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/engine.transfers.Settings"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "403": {
             "$ref": "#/components/responses/Error",
@@ -32957,17 +32995,26 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The upload speed limit",
+        "summary": "The upload speed limit, and whether a resting PS4 is woken for an upload",
         "tags": [
           "transfers"
         ],
         "x-ps4upload": {
           "access": "loopback",
-          "response_schema": "json-unknown"
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "struct"
         }
       },
       "post": {
-        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?}` → the settings now. A\nfield left out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, addr?}` → the settings\nnow (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field\nleft out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -33006,12 +33053,21 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Set the upload speed limit",
+        "summary": "Set the upload speed limit, and whether a resting PS4 is woken for an upload",
         "tags": [
           "transfers"
         ],
         "x-ps4upload": {
           "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
           "response_schema": "struct"
         }
       }
