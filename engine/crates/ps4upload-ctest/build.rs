@@ -132,7 +132,8 @@ fn main() {
     // kernel), takeover.c and life_port.c (another helper's process), platform_ps4.c (the
     // library's PS4 platform file: this computer uses the POSIX one), vpad_ps4.c (the console's
     // virtual controllers; payload/tests/vpad_ps4_selftest.c tests its rules, fake_ps4.c answers
-    // for it here), tailnet_node.c (the console's Tailscale node, which links ../tailnet;
+    // for it here), cheats_mem.c (a running game's memory) and rp_pair.c (a program for the
+    // console's loader), both the same way with their own selftests, tailnet_node.c (the console's Tailscale node, which links ../tailnet;
     // payload/tests/tailnet_node_selftest.c tests it).
     let bsd = [
         "apps.c",
@@ -148,6 +149,8 @@ fn main() {
         "life_port.c",
         "platform_ps4.c",
         "vpad_ps4.c",
+        "cheats_mem.c",
+        "rp_pair.c",
         "tailnet_node.c",
         "path_policy.c",
         "ava1_glue.c",
