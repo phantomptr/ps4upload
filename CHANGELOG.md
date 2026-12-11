@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 0.0.13
+
 Play was tried on a PS4 Pro: 720p and 1080p at 60 fps, the keyboard, the stats and the settings.
 Everything else here is not tested on a PS4 yet. Send the helper again after updating.
 
