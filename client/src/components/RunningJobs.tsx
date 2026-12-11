@@ -50,7 +50,7 @@ export function RunningRow({ entry, compact = false }: { entry: ActivityEntry; c
             {tr("activity_stop")}
           </Button>
         ) : isInstall && !compact ? (
-          <Link to="/install" className="text-xs font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+          <Link to="/send" className="text-xs font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
             {tr("open_install")}
           </Link>
         ) : null}
@@ -67,7 +67,7 @@ export function SidebarRunning() {
   if (running.length === 0) return null;
   return (
     <section aria-label={tr("activity_running_title")} className="mx-3 mt-3 flex flex-col gap-2 rounded-[var(--radius-field)] border border-[var(--color-border)] p-3">
-      <Link to="/activity" className="flex items-center gap-2 text-xs font-semibold text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+      <Link to="/tasks" className="flex items-center gap-2 text-xs font-semibold text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
         {tr("activity_running_count", { count: running.length })}
       </Link>
@@ -87,7 +87,7 @@ export function PhoneRunningPill() {
   const total = first.totalBytes ?? 0;
   return (
     <Link
-      to="/activity"
+      to="/tasks"
       className="glass-bar fixed inset-x-6 bottom-[calc(5.25rem+var(--safe-bottom))] z-20 flex items-center gap-2 rounded-full border border-[var(--glass-edge)] px-4 py-2 text-sm shadow-[var(--shadow-2)] md:hidden"
     >
       <ActivityIcon className="h-4 w-4 shrink-0 text-[var(--color-accent-bright)]" aria-hidden />

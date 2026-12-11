@@ -235,7 +235,7 @@ test("updating the helper while another device uploads asks, naming it", async (
 test.describe("the devices of a PS4", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("are on its Connection card: connected now, first seen, block, remove, ask first", async ({ page }) => {
+  test("are Connection › Devices: connected now, first seen, block, remove, ask first", async ({ page }) => {
     const { errors } = watchErrors(page);
     await seedConsole(page);
     const changes: unknown[] = [];
@@ -247,7 +247,7 @@ test.describe("the devices of a PS4", () => {
       }
       return undefined;
     });
-    await openScreen(page, "/connection", "Connection");
+    await openScreen(page, "/connection?tab=devices", "Devices");
     const card = page.getByTestId("devices");
     const rows = card.getByTestId("device");
     await expect(rows).toHaveCount(3);
@@ -290,13 +290,13 @@ test.describe("the devices of a PS4", () => {
     await expect(ask).toHaveCount(0);
   });
 
-  test("an older engine without devices shows nothing about them", async ({ page }) => {
+  test("an older engine without devices says the helper is too old for the list", async ({ page }) => {
     const { errors, allow } = watchErrors(page);
     allow(/status of 404/);
     await seedConsole(page);
     await mockEngine(page, (path) => (path.startsWith("/api/mesh/") ? { status: 404, body: { error: "no" } } : undefined));
-    await openScreen(page, "/connection", "Connection");
-    await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+    await openScreen(page, "/connection?tab=devices", "Devices");
+    await expect(page.getByText("Update the helper to see devices")).toBeVisible();
     await expect(page.getByTestId("devices")).toHaveCount(0);
     expect(errors).toEqual([]);
   });

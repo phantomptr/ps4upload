@@ -106,7 +106,7 @@ export function StatusBar() {
       )}
       <KeepAwakeNote />
       <Link
-        to="/activity"
+        to="/tasks"
         className="ms-auto flex items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)]"
         data-testid="status-running"
       >

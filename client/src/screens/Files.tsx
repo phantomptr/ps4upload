@@ -1,4 +1,3 @@
-import { namesIn } from "../lib/folderNames";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { takeOpenedArchives, useOpenedArchives } from "../layout/OpenedWithApp";
@@ -7,6 +6,7 @@ import clsx from "clsx";
 import {
   ArrowDown,
   ArrowUp,
+  ChartPie,
   ChevronRight,
   ClipboardPaste,
   Copy,
@@ -40,10 +40,7 @@ import {
 import {
   EngineError,
   cancelJob,
-  checkArchive,
   copyPath,
-  createArchiveTransfer,
-  createTransfer,
   deletePath,
   downloadUrl,
   freeSpace,
@@ -53,7 +50,6 @@ import {
   makeDir,
   movePath,
   renamePath,
-  type ArchiveCheck,
   type FreeSpace,
   type FsEntry,
 } from "../api/engine";
@@ -65,7 +61,8 @@ import { SHARED_EVENT } from "../lib/sharedPrefs";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
-import { FolderDiffNote } from "../components/FolderDiffNote";
+import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
+import { FilesViewFrame } from "../components/FilesViewFrame";
 import { LocalPane } from "../components/LocalPane";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
@@ -82,7 +79,7 @@ import { CopyToPs4Dialog } from "../components/CopyToPs4";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
-import { DEFAULT_EXCLUDES, isArchivePath, needsPassword, parseExcludes, roomFor } from "../lib/archive";
+import { isArchivePath } from "../lib/archive";
 import {
   downloadToPath,
   isDesktopApp,
@@ -96,19 +93,23 @@ import {
 import { useEdgeFade } from "../lib/edgeFade";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
-import { isPhoneApp, releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
+import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
 import { crumbs, join, localBaseName, normalize, parent, validName } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
 import { usePayloadsStore } from "../lib/payloads";
 import { isHelperName, isPayloadName, runPayload, RunRefused } from "../lib/runPayload";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { errorWords, followTransfers, setStopper, track, useActivity } from "../state/activity";
+import { errorWords, setStopper, track, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useLangStore, useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { pushNotice } from "../state/toasts";
+import { uploadTo } from "../state/uploadTo";
+import { filesPathKey, filesViewLink, parseFilesView } from "../lib/filesViews";
+import { DiskUsagePanel } from "./DiskUsage";
+import { SearchPanel } from "./Search";
 import {
   filesKeyAction,
   nextSort,
@@ -131,7 +132,6 @@ const JOB_POLL_MS = 700;
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
 
-const pathKey = (addr: string) => `ps4upload.files.path.${addr}`;
 const SORT_KEY = "ps4upload.files.sort";
 const MAC = typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent);
 
@@ -171,12 +171,6 @@ interface DownloadState {
 
 type Notice = { tone: "good" | "bad"; text: string; toTransfers?: boolean; toInstall?: boolean };
 
-/** An archive on this computer to extract into a PS4 folder. */
-interface ArchiveAsk {
-  src: string;
-  dest: string;
-}
-
 const TWO_PANE_KEY = "ps4upload.files.twoPane.v1";
 
 export default function Files() {
@@ -188,7 +182,7 @@ export default function Files() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <Browser key={ps4.addr} addr={ps4.addr} />
+          <FilesViews key={ps4.addr} addr={ps4.addr} />
         </>
       ) : (
         <NeedConsole />
@@ -197,7 +191,44 @@ export default function Files() {
   );
 }
 
-function Browser({ addr }: { addr: string }) {
+/** The listing, and the views Files opens over it (`?view=`): finding files by name, and what
+ *  takes the space. The listing stays as it was left underneath, and so does a search. */
+function FilesViews({ addr }: { addr: string }) {
+  const tr = useTr();
+  const [params, setParams] = useSearchParams();
+  const view = parseFilesView(params.get("view"));
+  const [searched, setSearched] = useState(view === "search");
+  useEffect(() => {
+    if (view === "search") setSearched(true);
+  }, [view]);
+  const back = () =>
+    setParams((p) => {
+      const q = new URLSearchParams(p);
+      q.delete("view");
+      return q;
+    });
+  return (
+    <>
+      {(searched || view === "search") && (
+        <div hidden={view !== "search"}>
+          <FilesViewFrame icon={SearchIcon} title={tr("nav_search")} description={tr("search_intro")} backLabel={tr("fs_view_back")} onBack={back}>
+            <SearchPanel addr={addr} />
+          </FilesViewFrame>
+        </div>
+      )}
+      {view === "space" && (
+        <FilesViewFrame icon={ChartPie} title={tr("nav_disk_usage")} description={tr("du_intro")} backLabel={tr("fs_view_back")} onBack={back}>
+          <DiskUsagePanel addr={addr} />
+        </FilesViewFrame>
+      )}
+      <div hidden={view !== null}>
+        <Browser addr={addr} shown={view === null} />
+      </div>
+    </>
+  );
+}
+
+function Browser({ addr, shown }: { addr: string; shown: boolean }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
@@ -213,7 +244,7 @@ function Browser({ addr }: { addr: string }) {
     normalize(
       (asked?.startsWith("/") ? asked : "") ||
         useSettings.getState().startFolder ||
-        (safeGetItem(pathKey(addr)) ?? "/"),
+        (safeGetItem(filesPathKey(addr)) ?? "/"),
     ),
   );
   const [listing, setListing] = useState<Listing>({ state: "loading" });
@@ -306,7 +337,7 @@ function Browser({ addr }: { addr: string }) {
   const folderSaved = savedFolders.includes(path);
   const setPath = (p: string) => {
     const n = normalize(p);
-    safeSetItem(pathKey(addr), n);
+    safeSetItem(filesPathKey(addr), n);
     setRecent((list) => {
       const next = withRecent(list, n);
       saveRecent(addr, next);
@@ -387,84 +418,19 @@ function Browser({ addr }: { addr: string }) {
 
   const upload = useCallback(
     async (all: string[]) => {
-      if (all.length === 0) return;
       const dest = pathRef.current;
-      // Names already in this folder: ask before replacing them (or leave them out). The list on
-      // screen may be its first page only, or still on its way: the whole folder is read then.
-      let here: ReadonlyMap<string, FsEntry["kind"]>;
-      if (listedRef.current.path === dest && listedRef.current.whole) here = listedRef.current.names;
-      else {
-        try {
-          here = await namesIn(addr, dest);
-        } catch (e) {
-          for (const src of all) releaseCopy(src);
-          setNotice({ tone: "bad", text: errorText(tr, e) });
-          return;
-        }
-      }
-      const clashes = all.filter((src) => here.has(localBaseName(src)));
-      const dirs = new Set([...here].filter(([, kind]) => kind === "dir").map(([name]) => name));
-      let sources = all;
-      if (clashes.length > 0) {
-        const replace = await confirm({
-          title: tr("upload_replace_title", { count: clashes.length }),
-          // A folder over a folder: what it would change, for the first few.
-          body: (
-            <div className="flex flex-col gap-2">
-              <p>{tr("upload_replace_body")}</p>
-              {clashes
-                .filter((src) => dirs.has(localBaseName(src)))
-                .slice(0, 3)
-                .map((src) => (
-                  <FolderDiffNote key={src} addr={addr} src={src} dest={join(dest, localBaseName(src))} />
-                ))}
-            </div>
-          ),
-          details: clashes.map(localBaseName),
-          confirmLabel: tr("upload_replace"),
-          cancelLabel: tr("upload_skip_these"),
-          // Replacing overwrites what is on the PS4: the red button, and Enter lands on Skip.
-          danger: true,
-        });
-        if (!replace) {
-          sources = all.filter((src) => !clashes.includes(src));
-          for (const src of clashes) releaseCopy(src);
-        }
-        if (sources.length === 0) return;
-      }
-      let added = 0;
-      let firstError: unknown = null;
-      const { start, finish } = useActivity.getState();
-      for (const src of sources) {
-        try {
-          const id = await createTransfer(addr, src, dest);
-          // A file picked on a phone was copied into the app: the copy goes once this is over.
-          releaseAfterTransfer(id, src);
-          followTransfers(start("upload", localBaseName(src), { addr, detail: dest, transfers: [id] }), [id]);
-          added++;
-        } catch (e) {
-          releaseCopy(src);
-          finish(start("upload", localBaseName(src), { addr, detail: dest }), "failed", { error: errorWords(e) });
-          firstError ??= e;
-        }
-      }
-      logAction(`upload: ${added}/${sources.length} item(s) to ${dest}`);
-      if (firstError) {
-        setNotice({
-          tone: "bad",
-          text: `${tr("upload_add_failed", { count: sources.length - added })} ${errorText(tr, firstError)}`,
-          toTransfers: added > 0,
-        });
-      } else {
-        setNotice({ tone: "good", text: tr("upload_added", { count: added }), toTransfers: true });
-      }
+      // The list on screen may be its first page only, or still on its way: the whole folder is
+      // read then.
+      const here = listedRef.current.path === dest && listedRef.current.whole ? listedRef.current.names : undefined;
+      const said = await uploadTo({ addr, dest, sources: all, here, confirm, tr });
+      if (said) setNotice(said);
     },
     [addr, tr, confirm],
   );
 
   // Files dropped on the window (desktop app): their paths become uploads into this folder.
   useEffect(() => {
-    if (!desktop) return;
+    if (!desktop || !shown) return;
     let unlisten: (() => void) | undefined;
     let gone = false;
     void import("@tauri-apps/api/webview")
@@ -490,7 +456,7 @@ function Browser({ addr }: { addr: string }) {
       gone = true;
       unlisten?.();
     };
-  }, [desktop, upload]);
+  }, [desktop, shown, upload]);
 
   const pick = async (folder: boolean) => {
     try {
@@ -540,16 +506,10 @@ function Browser({ addr }: { addr: string }) {
     setArchive(null);
   };
 
-  /** Starts the extracting upload; throws for the dialog to say why it did not start. The
-   *  password goes to the engine only: never into the log or the history. */
-  const startArchive = async ({ src, dest }: ArchiveAsk, password: string, excludes: string[]) => {
-    const id = await createArchiveTransfer(addr, src, dest, password || undefined, undefined, excludes);
-    releaseAfterTransfer(id, src);
-    const { start } = useActivity.getState();
-    followTransfers(start("extract", localBaseName(src), { addr, detail: dest, transfers: [id] }), [id]);
-    logAction(`archive upload: ${src} extracted into ${dest}`);
+  const startArchive = async (ask: ArchiveAsk, password: string, excludes: string[]) => {
+    await startArchiveUpload(addr, ask, password, excludes);
     setArchive(null);
-    setNotice({ tone: "good", text: tr("archive_added", { name: localBaseName(src) }), toTransfers: true });
+    setNotice({ tone: "good", text: tr("archive_added", { name: localBaseName(ask.src) }), toTransfers: true });
   };
 
   // ------------------------------------------------------------ delete job
@@ -899,11 +859,13 @@ function Browser({ addr }: { addr: string }) {
   useEffect(() => {
     keyRef.current = onKey;
   });
+  // Not under one of Files' views: its keys are not for a list that is not on screen.
   useEffect(() => {
+    if (!shown) return;
     const fn = (ev: KeyboardEvent) => keyRef.current(ev);
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
-  }, []);
+  }, [shown]);
 
   const selectionActions: SelectionAction[] = [
     ...(onlyOne && onlyOne.kind !== "file"
@@ -1030,9 +992,13 @@ function Browser({ addr }: { addr: string }) {
             {tr("files_this_computer")}
           </button>
         )}
-        <Link to="/search" className="chip min-h-9 gap-2 px-4 text-sm text-[var(--color-muted)]" data-testid="files-search">
+        <Link to={filesViewLink("search")} className="chip min-h-9 gap-2 px-4 text-sm text-[var(--color-muted)]" data-testid="files-search">
           <SearchIcon size={14} aria-hidden />
           {tr("files_search_drives")}
+        </Link>
+        <Link to={filesViewLink("space")} className="chip min-h-9 gap-2 px-4 text-sm" data-testid="files-space">
+          <ChartPie size={14} aria-hidden />
+          {tr("nav_disk_usage")}
         </Link>
         {desktop && (
           <>
@@ -1233,12 +1199,12 @@ function Browser({ addr }: { addr: string }) {
           <span>
             {notice.text}{" "}
             {notice.toTransfers && (
-              <Link to="/transfers" className="font-medium underline underline-offset-2">
+              <Link to="/tasks?view=now" className="font-medium underline underline-offset-2">
                 {tr("open_transfers")}
               </Link>
             )}
             {notice.toInstall && (
-              <Link to="/install" className="font-medium underline underline-offset-2">
+              <Link to="/send" className="font-medium underline underline-offset-2">
                 {tr("open_install")}
               </Link>
             )}
@@ -1659,213 +1625,6 @@ function Browser({ addr }: { addr: string }) {
       <LocalPane dest={path} onUpload={(paths) => void upload(paths)} />
       {ps4Pane}
     </div>
-  );
-}
-
-type ArchiveStep =
-  | { step: "checking" }
-  | { step: "password"; wrong: boolean }
-  | { step: "ready"; check: ArchiveCheck }
-  | { step: "error"; text: string; reason?: string };
-
-/** The "Leave out" box starts with the usual clutter, one pattern per line. */
-const DEFAULT_EXCLUDES_TEXT = DEFAULT_EXCLUDES.join("\n");
-
-/** Extract an archive into the PS4 folder: read it first (and a .rar's password when it has
- *  one), say what will happen and whether it fits, then start. The files to leave out can be
- *  changed; "Check again" reads the archive with the new list, and Start sends that list. */
-function ArchiveDialog({
-  addr,
-  ask,
-  onClose,
-  onStart,
-}: {
-  addr: string;
-  ask: ArchiveAsk;
-  onClose: () => void;
-  onStart: (password: string, excludes: string[]) => Promise<void>;
-}) {
-  const tr = useTr();
-  const [state, setState] = useState<ArchiveStep>({ step: "checking" });
-  const [password, setPassword] = useState("");
-  const [excludesText, setExcludesText] = useState(DEFAULT_EXCLUDES_TEXT);
-  /** The list the shown answer was read with: Start waits for a check of the list as typed. */
-  const [checkedExcludes, setCheckedExcludes] = useState<string[]>(() => parseExcludes(DEFAULT_EXCLUDES_TEXT));
-  const [busy, setBusy] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
-  const name = localBaseName(ask.src);
-  const excludes = parseExcludes(excludesText);
-  const excludesChanged = excludes.join("\n") !== checkedExcludes.join("\n");
-
-  const check = useCallback(
-    async (pw: string, list: string[]) => {
-      setState({ step: "checking" });
-      setStartError(null);
-      setCheckedExcludes(list);
-      try {
-        setState({
-          step: "ready",
-          check: await checkArchive(addr, ask.src, ask.dest, pw || undefined, undefined, list),
-        });
-      } catch (e) {
-        const reason = e instanceof EngineError ? e.reason : undefined;
-        if (needsPassword(reason)) setState({ step: "password", wrong: pw !== "" });
-        else setState({ step: "error", text: errorText(tr, e), reason });
-      }
-    },
-    [addr, ask.src, ask.dest, tr],
-  );
-
-  useEffect(() => {
-    void check("", parseExcludes(DEFAULT_EXCLUDES_TEXT));
-    // Read once when the dialog opens; the password step and "Check again" ask again themselves.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const start = async () => {
-    setBusy(true);
-    setStartError(null);
-    try {
-      await onStart(password, checkedExcludes);
-    } catch (e) {
-      setBusy(false);
-      const reason = e instanceof EngineError ? e.reason : undefined;
-      if (needsPassword(reason)) setState({ step: "password", wrong: password !== "" });
-      else setStartError(errorText(tr, e));
-    }
-  };
-
-  const room = state.step === "ready" ? roomFor(state.check) : null;
-  const leaveOut = (
-    <label className="flex flex-col gap-1">
-      <span className="text-[var(--color-muted)]">{tr("archive_leave_out")}</span>
-      <textarea
-        className={clsx(fieldClass, "py-1.5 font-mono text-xs")}
-        rows={4}
-        value={excludesText}
-        onChange={(e) => setExcludesText(e.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-        dir="ltr"
-      />
-      <span className="text-xs text-[var(--color-muted)]">{tr("archive_leave_out_hint")}</span>
-    </label>
-  );
-  return (
-    <Dialog title={tr("archive_title", { name })} onClose={onClose}>
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr" title={ask.src}>
-          {ask.src}
-        </p>
-        {state.step === "checking" && (
-          <p className="flex items-center gap-2 text-[var(--color-muted)]">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            {tr("archive_checking")}
-          </p>
-        )}
-        {state.step === "password" && (
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (password) void check(password, excludes);
-            }}
-          >
-            <p role={state.wrong ? "alert" : undefined} className={state.wrong ? "text-[var(--color-bad)]" : undefined}>
-              {tr(state.wrong ? "err_archive_password_wrong" : "err_archive_password_required")}
-            </p>
-            <label className="flex flex-col gap-1">
-              <span className="text-[var(--color-muted)]">{tr("archive_password")}</span>
-              <input
-                type="password"
-                className={fieldClass}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                dir="ltr"
-              />
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button onClick={onClose}>{tr("cancel")}</Button>
-              <Button type="submit" variant="primary" disabled={!password}>
-                {tr("archive_continue")}
-              </Button>
-            </div>
-          </form>
-        )}
-        {state.step === "error" && (
-          <>
-            <p role="alert" className="error-text text-[var(--color-bad)]">
-              {state.text}
-            </p>
-            {/* Nothing left to upload: the list may be what to change. */}
-            {state.reason === "archive_empty" && leaveOut}
-            <div className="flex justify-end gap-2">
-              <Button onClick={onClose}>{tr("close")}</Button>
-              {state.reason === "archive_empty" && (
-                <Button variant="primary" onClick={() => void check(password, excludes)} disabled={!excludesChanged}>
-                  {tr("archive_check_again")}
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-        {state.step === "ready" && (
-          <>
-            <p>
-              {tr("archive_summary", { count: state.check.files, size: formatBytes(state.check.bytes) })}
-            </p>
-            <p>
-              {tr("archive_into")}{" "}
-              <span className="font-mono" dir="ltr">
-                {ask.dest}
-              </span>
-            </p>
-            <p className="text-[var(--color-muted)]">{tr("archive_replaces")}</p>
-            {state.check.leftOut > 0 && (
-              <p className="text-[var(--color-muted)]">{tr("archive_left_out", { count: state.check.leftOut })}</p>
-            )}
-            {leaveOut}
-            {room === "fits" && (
-              <p className="text-[var(--color-muted)]">
-                {tr("archive_free", { free: formatBytes(state.check.freeBytes ?? 0) })}
-              </p>
-            )}
-            {room === "unknown" && <p className="text-[var(--color-muted)]">{tr("archive_free_unknown")}</p>}
-            {room === "no_room" && (
-              <p role="alert" className="text-[var(--color-bad)]">
-                {tr("archive_no_room", {
-                  size: formatBytes(state.check.bytes),
-                  free: formatBytes(state.check.freeBytes ?? 0),
-                })}
-              </p>
-            )}
-            {startError && (
-              <p role="alert" className="error-text text-[var(--color-bad)]">
-                {startError}
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <Button onClick={onClose}>{tr("cancel")}</Button>
-              {excludesChanged && (
-                <Button onClick={() => void check(password, excludes)} disabled={busy}>
-                  {tr("archive_check_again")}
-                </Button>
-              )}
-              <Button
-                variant="primary"
-                onClick={() => void start()}
-                disabled={busy || room === "no_room" || excludesChanged}
-              >
-                {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                {tr("archive_start")}
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </Dialog>
   );
 }
 

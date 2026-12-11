@@ -29,7 +29,7 @@ describe("navigation", () => {
     const routed = [...appSource.matchAll(/path="(\/[a-z-]+)"/g)].map((m) => m[1]);
     const reached = new Set([...ALL_NAV_ITEMS, ...HELP_ITEMS].map((i) => i.to));
     for (const m of paletteSource.matchAll(/to: "(\/[a-z-]+)"|go\("(\/[a-z-]+)/g)) reached.add(m[1] ?? m[2]);
-    const others = ["/upload", "/first-run", "/tv"];
+    const others = ["/first-run", "/tv"];
     // An old address counts when the screen that holds it now is reached.
     expect(routed.filter((r) => !reached.has(navMoved(r)) && !others.includes(r))).toEqual([]);
     // Every sidebar screen has its route.
@@ -39,8 +39,8 @@ describe("navigation", () => {
   it("sends an old address to the screen that holds it now", () => {
     expect(navMoved("/make-package")).toBe("/workshop");
     expect(navMoved("/library")).toBe("/games");
-    expect(navMoved("/logs")).toBe("/activity");
-    expect(navMoved("/transfers")).toBe("/activity");
+    expect(navMoved("/logs")).toBe("/tasks");
+    expect(navMoved("/transfers")).toBe("/tasks");
     expect(navMoved("/cheats")).toBe("/cheats");
   });
 

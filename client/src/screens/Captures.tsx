@@ -1,21 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import clsx from "clsx";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Film,
-  ImageOff,
-  Images,
-  Loader2,
-  RefreshCw,
-  Share2,
-  Square,
-  SquareCheck,
-  Trash2,
-  Usb,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, ImageOff, Images, Loader2, RefreshCw, Share2, Square, SquareCheck, Trash2, Usb, Video } from "lucide-react";
+import { Tabs } from "../components/Tabs";
 import {
   captureFileUrl,
   captureThumbUrl,
@@ -97,7 +84,22 @@ function Gallery({ addr }: { addr: string }) {
   const lang = useLangStore((s) => s.lang);
   const desktop = isDesktopApp();
   const [list, setList] = useState<ListState>({ state: "loading" });
-  const [kind, setKind] = useState<CaptureKind>("photo");
+  const [params, setParams] = useSearchParams();
+  const kind: CaptureKind = params.get("tab") === "videos" ? "video" : "photo";
+  const showKind = useCallback(
+    (k: CaptureKind) =>
+      setParams(
+        (p) => {
+          const q = new URLSearchParams(p);
+          q.delete("game");
+          if (k === "video") q.set("tab", "videos");
+          else q.delete("tab");
+          return q;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
   const [game, setGame] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [work, setWork] = useState<Work | null>(null);
@@ -127,35 +129,28 @@ function Gallery({ addr }: { addr: string }) {
   const items = useMemo(() => (list.state === "ok" ? list.items : []), [list]);
   // A game's page links here with its name: its captures only, when there are any. Used up, so
   // the filter can be changed after.
-  const [params, setParams] = useSearchParams();
   const asked = params.get("game");
   useEffect(() => {
     if (asked === null || list.state !== "ok") return;
     const found = capturesOfGame(list.items, asked);
     if (found) {
-      setKind(found.kind);
       setGame(found.game);
       setSelected(new Set());
     }
-    setParams(
-      (p) => {
-        const q = new URLSearchParams(p);
-        q.delete("game");
-        return q;
-      },
-      { replace: true },
-    );
-  }, [asked, list, setParams]);
+    // The address is used up, whether or not there were any.
+    showKind(found ? found.kind : kind);
+  }, [asked, list, kind, showKind]);
   const games = useMemo(() => captureGames(items, kind), [items, kind]);
   const shown = useMemo(() => sortCaptures(filterCaptures(items, kind, game), sort), [items, kind, game, sort]);
   const picked = shown.filter((c) => selected.has(c.path));
   const pickedDeletable = picked.filter((c) => c.deletable);
   const running = !!work && !work.finished;
 
+  // The tab is in the address (`?tab=videos`): a link can open one, and Back goes back to it.
   const switchKind = (k: CaptureKind) => {
-    setKind(k);
     setGame(null);
     setSelected(new Set());
+    showKind(k);
   };
   const toggle = (path: string) =>
     setSelected((s) => {
@@ -287,25 +282,15 @@ function Gallery({ addr }: { addr: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
-          <div role="group" aria-label={tr("captures_kind")} className="flex flex-wrap gap-2">
-              {(["photo", "video"] as const).map((k) => {
-                const Icon = k === "photo" ? Images : Film;
-                const count = items.filter((c) => c.kind === k).length;
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={kind === k}
-                    onClick={() => switchKind(k)}
-                    className="chip min-h-9 gap-2 px-4 text-sm"
-                  >
-                    <Icon className="h-4 w-4" aria-hidden />
-                    {tr(k === "photo" ? "captures_screenshots" : "captures_videos")}
-                    {list.state === "ok" && <span className="text-xs text-[var(--color-muted)]">{count}</span>}
-                  </button>
-                );
-              })}
-          </div>
+          <Tabs
+            ariaLabel={tr("captures_list")}
+            value={kind === "video" ? "videos" : "screenshots"}
+            onChange={(id) => switchKind(id === "videos" ? "video" : "photo")}
+            tabs={[
+              { id: "screenshots", label: tr("captures_screenshots"), icon: ImageIcon },
+              { id: "videos", label: tr("captures_videos"), icon: Video },
+            ]}
+          />
           <div className="flex flex-wrap items-center gap-2">
             {/* A long game name narrows the list, not the word before it. */}
             <label className="flex min-w-0 max-w-full items-center gap-2 text-sm">

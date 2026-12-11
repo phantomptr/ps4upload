@@ -139,7 +139,7 @@ Yes. They use different ports, so both apps can be open at the same time:
 
 ## How do I install a game, an update or an add-on?
 
-Open **Install** and drop the `.pkg` files in (or pick them). **Stream & install** sends nothing
+Open **Upload & Install** and drop the `.pkg` files in (or pick them). **Stream & install** sends nothing
 ahead: the PS4 downloads the package straight from your computer and installs it, so there is no
 copy to clean up afterwards. Keep the app open until the install finishes. A 5 GB game took about
 a minute and a half on a wired PS4 Pro.
@@ -155,11 +155,11 @@ PS4 Pro with firmware 9.00.
 
 ## An install failed. What does the code mean?
 
-**Install** shows the PS4's reason under the package, with buttons that can help: **Try again**,
+**Upload & Install** shows the PS4's reason under the package, with buttons that can help: **Try again**,
 **Free up space**, **Find the game**, **Check the network**.
 
 - `0x80990039`, `0x80a30002`, `0x80990085`: not enough free space on the PS4. Delete games or apps
-  you don't need, or check Cleanup and Disk usage, then try again.
+  you don't need, or look at Clean Up and Files › What takes space?, then try again.
 - `0x80990088`, `0x80990015`: already installed. Uninstall it first to install it again.
 - `0x80a30004`, `0x80a3000a`, `0x80020002`: the game this update or add-on belongs to isn't
   installed. Install the game first.
@@ -196,8 +196,8 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 - The helper is running: send it from Home after the jailbreak.
 - A user is using the PS4.
-- That user is activated: Users › Activate (offline), or use a real PSN account.
-- That user is signed in: **Users › Sign in to PlayStation Network (offline)**, then restart the PS4.
+- That user is activated: Accounts › Activate (offline), or use a real PSN account.
+- That user is signed in: **Accounts › Sign in to PlayStation Network (offline)**, then restart the PS4.
 - Remote Play is on: on the PS4, Settings › Remote Play Connection Settings › Enable Remote Play. The app cannot read this one, so tick it yourself.
 - This app is paired: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Play screen.
 
@@ -219,7 +219,7 @@ work only at home. It is off until you turn it on, and not tested on a PS4 yet.
 
 ## What does the offline sign-in change, and how do I undo it?
 
-**Users › Sign in to PlayStation Network (offline)** makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. On the desktop app you can also pick a file yourself.
+**Accounts › Sign in to PlayStation Network (offline)** makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. On the desktop app you can also pick a file yourself.
 
 Before it is sent, the PS4 saves everything the sign-in changes: its account settings for that user and for the first user's slot (the sign-in writes there too), and four files in the user's folders. The app keeps a copy of that backup on this computer.
 
@@ -251,7 +251,7 @@ makes it the first time it starts). Turn a cheat on in GoldHEN's menu on the PS4
 
 ## How do I share saves, captures and cheats with a friend?
 
-Press **Share** in **Saves**, **Cheats**, **Screenshots & clips** or on a game's page, pick what to
+Press **Share** in **Save Data**, **Cheats**, **Screenshots & Clips** or on a game's page, pick what to
 send, and send your friend the link. They open it in PS4Upload on the **Share** screen and ask for
 what they want. Nothing goes until you press **Allow**; a friend who asks after you closed the
 panel is on your own **Share** screen.
@@ -266,21 +266,21 @@ friend's save may not load for you. Not tried on a PS4 yet.
 
 ## How do I back up and restore saves?
 
-**Saves** copies a game's saves from the PS4 to this computer as they are, and puts a backup
+**Save Data** copies a game's saves from the PS4 to this computer as they are, and puts a backup
 back. A backup goes back to the same PS4 and the same user it came from. The app can also back up
 saves on a schedule: **Settings › This PS4 › Scheduled tasks**. Close the game before you put its
 saves back.
 
 ## What does activating a user offline do?
 
-**Users › Activate offline** gives a local user an account ID without PlayStation Network. The
+**Accounts › Activate offline** gives a local user an account ID without PlayStation Network. The
 PS4 needs one for Remote Play and for the offline sign-in. A backup of what was there is saved on
 this computer first, and Undo puts it back. Restart the PS4 if Remote Play does not see the user
 yet. Not tested on a PS4 yet.
 
 ## Can I make the PS4's fan speed up sooner?
 
-Yes: **Hardware › Fan** sets the temperature at which the fan speeds up. A lower number makes the
+Yes: **Console › Fan** sets the temperature at which the fan speeds up. A lower number makes the
 fan louder and the PS4 cooler; the PS4 still protects itself from overheating. The PS4 forgets the
 setting when it loses power, so the app sets it again each time the helper starts. "Back to the
 PS4's own" undoes it. Not tested on a PS4 yet.

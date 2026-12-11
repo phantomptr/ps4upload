@@ -278,7 +278,7 @@ function LibraryView({ addr }: { addr?: string }) {
         >
           <span>
             {tr("library_added", { count: added })}{" "}
-            <Link to="/install" className="font-medium underline underline-offset-2">
+            <Link to="/send" className="font-medium underline underline-offset-2">
               {tr("library_see_install")}
             </Link>
           </span>
@@ -633,7 +633,7 @@ function PackageRow({
           {canInstall &&
             offer !== "no" &&
             (queued ? (
-              <Link to="/install" className={clsx("text-sm", linkClass)}>
+              <Link to="/send" className={clsx("text-sm", linkClass)}>
                 {tr("library_in_list")}
               </Link>
             ) : (

@@ -35,7 +35,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     await seedConsole(page);
     await mockEngine(page);
-    await openScreen(page, "/captures", "Screenshots & clips");
+    await openScreen(page, "/captures", "Screenshots & Clips");
 
     await page.getByRole("button", { name: "Video clips" }).click();
     const open = page.getByRole("button", { name: "Open clip.mp4" });

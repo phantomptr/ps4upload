@@ -4,11 +4,11 @@ import { linkTarget } from "./openLinks";
 describe("ps4upload:// links", () => {
   it("opens Install with a package link for its checks", () => {
     expect(linkTarget("ps4upload://install?url=http%3A%2F%2F192.168.1.5%2Fgame.pkg")).toEqual({
-      route: "/install",
+      route: "/send",
       packages: ["http://192.168.1.5/game.pkg"],
     });
     // Not a package link: Install only.
-    expect(linkTarget("ps4upload://install?url=file%3A%2F%2F%2Fetc%2Fpasswd")).toEqual({ route: "/install", packages: [] });
+    expect(linkTarget("ps4upload://install?url=file%3A%2F%2F%2Fetc%2Fpasswd")).toEqual({ route: "/send", packages: [] });
   });
 
   it("opens a screen, a game's page, and keeps the query", () => {

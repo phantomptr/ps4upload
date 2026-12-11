@@ -133,8 +133,8 @@ test("All games leads back to the Collection, and the captures link opens that g
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/collection/games/CUSA07211" ? { body: INSTALLED } : undefined));
   await page.goto("/#/games/CUSA07211");
-  await page.getByTestId("game-hero").getByRole("link", { name: "Screenshots & clips" }).click();
-  await expect(heading(page, "Screenshots & clips")).toBeVisible();
+  await page.getByTestId("game-hero").getByRole("link", { name: "Screenshots & Clips" }).click();
+  await expect(heading(page, "Screenshots & Clips")).toBeVisible();
   await expect(page).toHaveURL(/#\/captures/);
   await page.goBack();
   await page.getByRole("link", { name: "All games" }).click();

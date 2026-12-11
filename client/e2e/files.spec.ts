@@ -179,8 +179,8 @@ test("leaving Files ends a delete of several items: the rest are never deleted l
   await page.getByRole("alertdialog", { name: "Delete 2 items?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("Deleting one.pkg")).toBeVisible();
   // To another screen while the first one is being deleted.
-  await page.evaluate(() => (window.location.hash = "#/search"));
-  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await page.evaluate(() => (window.location.hash = "#/volumes"));
+  await expect(page.getByRole("heading", { level: 1, name: "Volumes" })).toBeVisible();
   const said = /deleting stopped after one\.pkg: 1 of 2 deleted/;
   await expect(page.getByText(said).filter({ visible: true })).toBeVisible();
   running = false;
@@ -201,15 +201,15 @@ test("a link to a folder opens it in a Files screen already open, once", async (
   const go = (hash: string) => page.evaluate((h) => (window.location.hash = h), hash);
   await page.goto("/#/files?path=%2Fdata");
   await expect(files(page).getByText("note.txt")).toBeVisible();
-  await go("#/search");
-  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await go("#/volumes");
+  await expect(page.getByRole("heading", { level: 1, name: "Volumes" })).toBeVisible();
   await go("#/files?path=%2Fdata%2Fpkg");
   await expect(files(page).getByText("one.pkg")).toBeVisible();
   // Left in another folder: coming back shows that one.
   await page.getByRole("button", { name: "Up one level" }).click();
   await expect(files(page).getByText("note.txt")).toBeVisible();
-  await go("#/search");
-  await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+  await go("#/volumes");
+  await expect(page.getByRole("heading", { level: 1, name: "Volumes" })).toBeVisible();
   await go("#/files");
   await expect(files(page).getByText("note.txt")).toBeVisible();
   expect(errors).toEqual([]);

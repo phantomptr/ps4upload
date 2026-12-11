@@ -7,9 +7,6 @@ import { groupNavItems, isArrangeable, NAV_ITEMS, type NavGroup, type NavItem } 
 
 export { isArrangeable };
 
-/** How many screens can be pinned: past this the sidebar's top is all pins. */
-export const MAX_PINNED = 12;
-
 export interface ArrangedNav {
   pinned: NavItem[];
   groups: NavGroup[];
@@ -37,11 +34,10 @@ export function arrangeNav(
   return { pinned: pins, groups };
 }
 
-/** Pins or unpins a screen; a pin past MAX_PINNED is refused (the list comes back unchanged). */
+/** Pins or unpins a screen. Any number of them can be pinned. */
 export function togglePin(pinned: readonly string[], to: string): string[] {
   if (!isArrangeable(to)) return [...pinned];
-  if (pinned.includes(to)) return pinned.filter((p) => p !== to);
-  return pinned.length >= MAX_PINNED ? [...pinned] : [...pinned, to];
+  return pinned.includes(to) ? pinned.filter((p) => p !== to) : [...pinned, to];
 }
 
 /** Hides or shows a screen; a hidden screen is unpinned too. */

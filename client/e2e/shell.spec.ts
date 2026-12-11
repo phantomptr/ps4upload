@@ -29,9 +29,9 @@ test("on a phone, More lists every screen and finds one by name", async ({ page 
   await page.locator("[data-bottom-nav]").getByRole("link", { name: "More", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "More", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Files & Storage" })).toBeVisible();
-  await page.getByPlaceholder("Search screens").fill("proc");
-  await page.getByRole("link", { name: "Processes" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Processes", exact: true })).toBeVisible();
+  await page.getByPlaceholder("Search screens").fill("clean");
+  await page.getByRole("link", { name: "Clean Up" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Clean Up", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -96,7 +96,7 @@ test("Activity › Stats sums up what ended and saves it as CSV", async ({ page 
   expect(errors).toEqual([]);
 });
 
-test("Logs › Audit log lists changes and filters by who asked", async ({ page }) => {
+test("Audit log lists changes and filters by who asked", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const now = Date.now();
@@ -112,7 +112,7 @@ test("Logs › Audit log lists changes and filters by who asked", async ({ page 
         }
       : undefined,
   );
-  await page.goto("/#/activity?tab=logs");
+  await page.goto("/#/tasks");
   await page.getByRole("tab", { name: "Audit log" }).click();
   const log = page.getByTestId("audit-log");
   await expect(log.getByText("POST /api/ps4/fs/delete")).toBeVisible();
@@ -210,5 +210,49 @@ test("a saved PS4 that answers at a new address is offered, and Switch moves it 
     consoles: [{ addr: "192.0.2.77", name: TEST_PS4.name }],
     selected: "192.0.2.77",
   });
+  expect(errors).toEqual([]);
+});
+
+test("every screen's old address opens what holds it now", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  const moved: [string, RegExp, string][] = [
+    ["/install", /#\/send$/, "Upload & Install"],
+    ["/upload", /#\/send$/, "Upload & Install"],
+    ["/sources", /#\/shared-folders$/, "Shared Folders"],
+    ["/hardware", /#\/console$/, "Hardware"],
+    ["/users#remote-play", /#\/accounts#remote-play$/, "Accounts"],
+    ["/search", /#\/files\?view=search$/, "Files"],
+    ["/disk-usage", /#\/files\?view=space$/, "Files"],
+    ["/processes", /#\/payloads\?tab=ps4&open=processes$/, "Payloads"],
+    ["/activity", /#\/tasks\?view=history$/, "Activity & Logs"],
+    ["/transfers", /#\/tasks\?view=now$/, "Activity & Logs"],
+    ["/logs", /#\/tasks\?tab=logs$/, "Activity & Logs"],
+  ];
+  for (const [old, now, title] of moved) {
+    await page.goto(`/#${old}`);
+    await expect(page, old).toHaveURL(now);
+    await expect(page.getByRole("heading", { level: 1, name: title, exact: true }), old).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("every screen can be pinned, each with a live button", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/home", "Home");
+  const nav = page.getByTestId("desktop-sidebar");
+  const pins = nav.getByRole("button", { name: /^Pin / });
+  const all = await pins.count();
+  expect(all).toBeGreaterThan(12);
+  for (let left = all; left > 0; left--) {
+    await expect(pins.first()).toBeEnabled();
+    await pins.first().focus();
+    await page.keyboard.press("Enter");
+    await expect(pins).toHaveCount(left - 1);
+  }
+  await expect(nav.getByTestId("nav-pinned").getByRole("link")).toHaveCount(all);
   expect(errors).toEqual([]);
 });

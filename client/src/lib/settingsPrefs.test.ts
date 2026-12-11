@@ -3,7 +3,7 @@ import type { ActivityEntry } from "./activity";
 import { restTrigger, stillBusy } from "./restAfterJobs";
 import { BACKUP_APP, BACKUP_KEYS, PLAY_KEYS, applyBackup, backupFileName, makeBackup, readBackup } from "./settingsBackup";
 import { whatsNewState, WHATS_NEW_SHOW_MS, parseSeen } from "./whatsNew";
-import { arrangeNav, MAX_PINNED, toggleHidden, togglePin } from "../layout/navPrefs";
+import { arrangeNav, isArrangeable, toggleHidden, togglePin } from "../layout/navPrefs";
 import { NAV_ITEMS } from "../layout/navItems";
 import { cleanNavList, cleanUiScale, parseSettings } from "../state/settings";
 
@@ -39,7 +39,7 @@ describe("settings", () => {
     // Workshop holds only Make package; Games holds Collection and Library too, so it stays.
     expect(s.hiddenNav).toEqual(["/workshop"]);
     // Logs is a tab of Activity & Logs now: its pin carries over.
-    expect(s.pinnedNav).toEqual(["/games", "/activity"]);
+    expect(s.pinnedNav).toEqual(["/games", "/tasks"]);
     expect(parseSettings(JSON.stringify({ hiddenNav: ["/collection", "/library"] })).hiddenNav).toEqual(["/games"]);
     expect(parseSettings(JSON.stringify({ hiddenNav: ["/workshop", "/nope"] })).hiddenNav).toEqual(["/workshop"]);
   });
@@ -56,15 +56,15 @@ describe("settings", () => {
 
 describe("sidebar", () => {
   it("puts the pins first in order, then the sections without the pinned and hidden screens", () => {
-    const { pinned, groups } = arrangeNav(["/logs"], ["/cheats", "/games"]);
+    const { pinned, groups } = arrangeNav(["/volumes"], ["/cheats", "/games"]);
     expect(pinned.map((i) => i.to)).toEqual(["/cheats", "/games"]);
     const rest = groups.flatMap((g) => g.items.map((i) => i.to));
-    expect(rest).not.toContain("/logs");
+    expect(rest).not.toContain("/volumes");
     expect(rest).not.toContain("/cheats");
     expect(rest).toContain("/settings");
-    // Games opened its section: with it pinned, the section's name rides on Install now.
+    // Games opened its section: with it pinned, the section's name rides on Upload & Install now.
     expect(groups[0].section).toBe("nav_section_games");
-    expect(groups[0].items[0].to).toBe("/install");
+    expect(groups[0].items[0].to).toBe("/send");
   });
 
   it("drops a section with every screen hidden", () => {
@@ -82,12 +82,14 @@ describe("sidebar", () => {
     }
   });
 
-  it("caps the pins and unpins a screen that is hidden", () => {
-    const full = NAV_ITEMS.map((i) => i.to)
-      .filter((to) => to !== "/settings")
-      .slice(0, MAX_PINNED);
-    expect(togglePin(full, "/faq")).toEqual(full);
-    expect(togglePin(full, full[0])).not.toContain(full[0]);
+  it("pins every screen there is, kept across a restart, and unpins a screen that is hidden", () => {
+    const all = NAV_ITEMS.map((i) => i.to).filter(isArrangeable);
+    expect(all.length).toBeGreaterThan(12);
+    const pinned = all.reduce<string[]>((list, to) => togglePin(list, to), []);
+    expect(pinned).toEqual(all);
+    expect(arrangeNav([], pinned).pinned.map((i) => i.to)).toEqual(all);
+    expect(parseSettings(JSON.stringify({ pinnedNav: pinned })).pinnedNav).toEqual(all);
+    expect(togglePin(all, all[0])).not.toContain(all[0]);
     expect(toggleHidden([], ["/cheats"], "/cheats")).toEqual({ hidden: ["/cheats"], pinned: [] });
     expect(toggleHidden(["/cheats"], [], "/cheats")).toEqual({ hidden: [], pinned: [] });
   });

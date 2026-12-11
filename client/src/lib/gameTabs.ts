@@ -1,13 +1,13 @@
 /**
- * A game page's tabs (Overview, Updates, Add-ons) and what they say about an install while it
+ * A game page's tabs (Overview, Cheats, Saves, Add-ons, Updates) and what they say about an install while it
  * runs and right after it, before the PS4 has been read again. Pure (lib/gameTabs.test.ts).
  */
 import type { CollectionAddOn, CollectionCopy, CollectionTitle } from "../api/collection";
 import { isBusy, type InstallItem } from "./install";
 import { compareVersions } from "./version";
 
-export type GameTab = "overview" | "updates" | "addons";
-export const GAME_TABS: readonly GameTab[] = ["overview", "updates", "addons"];
+export type GameTab = "overview" | "cheats" | "saves" | "addons" | "updates";
+export const GAME_TABS: readonly GameTab[] = ["overview", "cheats", "saves", "addons", "updates"];
 
 /** The tab a `?tab=` asks for, else Overview. */
 export function gameTab(value: string | null | undefined): GameTab {

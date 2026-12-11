@@ -1,10 +1,10 @@
 // What the app was opened with: a ps4upload:// link (a web page's "Open in PS4Upload", a
 // shortcut) or a .pkg file ("Open with PS4Upload", a double-click). The app keeps them
 // (src-tauri open_links.rs, opened_files.rs) until the page takes them; this decides what each one
-// opens. Nothing is installed from a link or a file by itself: a package lands on Install's
+// opens. Nothing is installed from a link or a file by itself: a package lands on Upload & Install's
 // checks, and the person starts it there.
 
-import { ALL_NAV_ITEMS, HELP_ITEMS } from "../layout/navItems";
+import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_MOVED } from "../layout/navItems";
 import { isShareLink } from "../api/share";
 import { isPackageLink } from "./install";
 import { joinLinkFromAppLink } from "./joinProtocol";
@@ -17,10 +17,11 @@ export interface LinkTarget {
   packages: string[];
 }
 
-/** Screens a link may name: the app's own, by their first part (`games`, `install`, `faq`). */
+/** Screens a link may name: the app's own, by their first part (`games`, `send`, `faq`), and the
+ *  names they had before (`install`, `users`), which App.tsx sends on. */
 const SCREENS = new Set(
-  [...ALL_NAV_ITEMS, ...HELP_ITEMS, { to: "/volumes" }, { to: "/console-backup" }].map(
-    (i) => i.to.split("?")[0].split("/")[1],
+  [...[...ALL_NAV_ITEMS, ...HELP_ITEMS].map((i) => i.to), ...Object.keys(NAV_MOVED)].map(
+    (to) => to.split("?")[0].split("/")[1],
   ),
 );
 
@@ -28,7 +29,7 @@ const SCREENS = new Set(
 const PART = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** What a `ps4upload://` link opens, or null when it is not one of ours or names nothing the
- *  app has. `ps4upload://install?url=<a .pkg link>` opens Install with that package's checks;
+ *  app has. `ps4upload://install?url=<a .pkg link>` opens Upload & Install with that package's checks;
  *  `ps4upload://games/CUSA00001` opens that game's page; `ps4upload://settings?tab=app` opens
  *  Settings on that tab; `ps4upload://receive?link=<a friend's Share link>` opens Share with it;
  *  `ps4upload://join?link=<a friend's Play Room invite>` opens Play with it. */
@@ -61,9 +62,9 @@ export function linkTarget(link: string): LinkTarget | null {
   }
   if (!SCREENS.has(screen)) return null;
   const params = new URLSearchParams(u.search);
-  if (screen === "install") {
+  if (screen === "install" || screen === "send") {
     const url = params.get("url")?.trim() ?? "";
-    return { route: "/install", packages: url && isPackageLink(url) ? [url] : [] };
+    return { route: "/send", packages: url && isPackageLink(url) ? [url] : [] };
   }
   const query = params.toString();
   return { route: `/${[screen, ...parts.slice(1)].join("/")}${query ? `?${query}` : ""}`, packages: [] };

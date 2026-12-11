@@ -3,7 +3,7 @@ import { Pin, PinOff } from "lucide-react";
 import { Button } from "../Button";
 import { Card } from "../Card";
 import { NAV_ITEMS } from "../../layout/navItems";
-import { MAX_PINNED, isArrangeable, toggleHidden, togglePin } from "../../layout/navPrefs";
+import { isArrangeable, toggleHidden, togglePin } from "../../layout/navPrefs";
 import { useTr } from "../../state/lang";
 import { useSettings } from "../../state/settings";
 
@@ -14,7 +14,6 @@ export function SidebarSettings() {
   const pinned = useSettings((s) => s.pinnedNav);
   const set = useSettings((s) => s.set);
   const items = NAV_ITEMS.filter((i) => isArrangeable(i.to));
-  const full = pinned.length >= MAX_PINNED;
   return (
     <Card
       title={tr("sidebar_title")}
@@ -26,7 +25,7 @@ export function SidebarSettings() {
         ) : undefined
       }
     >
-      <p className="text-sm text-[var(--color-muted)]">{tr("sidebar_hint", { n: MAX_PINNED })}</p>
+      <p className="text-sm text-[var(--color-muted)]">{tr("sidebar_hint")}</p>
       <ul className="mt-3 grid gap-1 sm:grid-cols-2" data-testid="sidebar-settings">
         {items.map((item) => {
           const Icon = item.icon;
@@ -54,7 +53,7 @@ export function SidebarSettings() {
               </label>
               <button
                 type="button"
-                disabled={isHidden || (!isPinned && full)}
+                disabled={isHidden}
                 aria-pressed={isPinned}
                 aria-label={tr(isPinned ? "sidebar_unpin" : "sidebar_pin", { name })}
                 title={tr(isPinned ? "sidebar_unpin" : "sidebar_pin", { name })}

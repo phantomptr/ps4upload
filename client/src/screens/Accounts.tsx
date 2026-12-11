@@ -33,7 +33,7 @@ const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
 
 /** The PS4's local users, offline activation (with a backup first and an undo). */
-export default function Users() {
+export default function Accounts() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
   return (
@@ -274,7 +274,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
   );
 }
 
-/** The anchor of the Remote Play section: /users#remote-play scrolls here. */
+/** The anchor of the Remote Play section: /accounts#remote-play scrolls here. */
 const REMOTE_PLAY_ANCHOR = "remote-play";
 
 /** Remote Play, where its accounts are: play here, or the checklist that gets the PS4 ready. */

@@ -44,7 +44,7 @@ test("a paired PS4 is ready, and each big button opens its screen with a way bac
   await page.goto("/");
   await expect(page.getByTestId("tv-console-state")).toHaveText("Ready for Remote Play. A PS4 in rest mode is woken first.");
   for (const [id, title] of [
-    ["tv-go-install", "Install"],
+    ["tv-go-install", "Upload & Install"],
     ["tv-go-games", "Games"],
     ["tv-go-files", "Files"],
     ["tv-go-settings", "Settings"],

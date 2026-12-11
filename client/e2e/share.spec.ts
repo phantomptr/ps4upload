@@ -82,7 +82,7 @@ for (const width of [1280, 390]) {
     const { errors } = watchErrors(page);
     await page.setViewportSize({ width, height: 900 });
     const { state, posts } = await setup(page);
-    await openScreen(page, "/saves", "Saves");
+    await openScreen(page, "/saves", "Save Data");
     await page.getByTestId("save-share").click();
     const dialog = page.getByRole("dialog");
     await expect(page.getByTestId("share-save")).toHaveAttribute("data-state", "on");
@@ -120,7 +120,7 @@ for (const width of [1280, 390]) {
 
 test("captures and cheats are shared from their own screens", async ({ page }) => {
   const { posts } = await setup(page);
-  await openScreen(page, "/captures", "Screenshots & clips");
+  await openScreen(page, "/captures", "Screenshots & Clips");
   await expect(page.getByTestId("captures-share")).toBeDisabled();
   await page.getByRole("button", { name: "Pick 2.jpg" }).or(page.locator('button[aria-pressed="false"]').filter({ has: page.locator("svg.lucide-square") })).first().click();
   await page.getByTestId("captures-share").click();

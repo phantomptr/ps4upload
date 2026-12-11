@@ -29,29 +29,27 @@ const BugReport = lazyWithReload(() => import("./screens/BugReport"));
 const GameHub = lazyWithReload(() => import("./screens/GameHub"));
 const GamesScreen = lazyWithReload(() => import("./screens/GamesScreen"));
 const Hardware = lazyWithReload(() => import("./screens/Hardware"));
-const Install = lazyWithReload(() => import("./screens/Install"));
 const RemotePlay = lazyWithReload(() => import("./screens/RemotePlay"));
 const PlaySetup = lazyWithReload(() => import("./screens/Play/setup"));
 const PadRemote = lazyWithReload(() => import("./screens/Play/PadRemote"));
 const MakePackage = lazyWithReload(() => import("./screens/MakePackage"));
 const Saves = lazyWithReload(() => import("./screens/Saves"));
-const Search = lazyWithReload(() => import("./screens/Search"));
 const Captures = lazyWithReload(() => import("./screens/Captures"));
 const Cheats = lazyWithReload(() => import("./screens/Cheats"));
 const Cleanup = lazyWithReload(() => import("./screens/Cleanup"));
 const Files = lazyWithReload(() => import("./screens/Files"));
-const DiskUsage = lazyWithReload(() => import("./screens/DiskUsage"));
 const Help = lazyWithReload(() => import("./screens/Help"));
+const Devices = lazyWithReload(() => import("./screens/Devices"));
 const FirstRun = lazyWithReload(() => import("./screens/FirstRun"));
 const McpApi = lazyWithReload(() => import("./screens/McpApi"));
 const More = lazyWithReload(() => import("./screens/More"));
 const Payloads = lazyWithReload(() => import("./screens/Payloads"));
-const Processes = lazyWithReload(() => import("./screens/Processes"));
 const Settings = lazyWithReload(() => import("./screens/Settings"));
+const Send = lazyWithReload(() => import("./screens/Send"));
 const Share = lazyWithReload(() => import("./screens/Share"));
 const Sources = lazyWithReload(() => import("./screens/Sources"));
 const Thanks = lazyWithReload(() => import("./screens/Thanks"));
-const Users = lazyWithReload(() => import("./screens/Users"));
+const Accounts = lazyWithReload(() => import("./screens/Accounts"));
 const TvHome = lazyWithReload(() => import("./screens/Tv"));
 
 /** How many consoles keep their screens alive at once (the selected one included). */
@@ -170,17 +168,26 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
     <Routes location={location}>
       <Route element={<KeptScreens active={active} className={SCREEN_CLASS} />}>
         <Route path="/home" element={<Home />} />
-        {/* Connection: the consoles, and Health (the checks and the network) as a tab. */}
-        <Route path="/connection" element={<ConnectHub consoles={<Connection />} health={<Health />} />} />
+        {/* Connection: the consoles, the devices that use the PS4, and Health (the checks and the
+            network) as tabs. */}
+        <Route path="/connection" element={<ConnectHub consoles={<Connection />} devices={<Devices />} health={<Health />} />} />
         <Route path="/health" element={<MovedTo to="/connection" tab="health" />} />
         <Route path="/volumes" element={<Volumes />} />
         <Route path="/console-backup" element={<ConsoleBackup />} />
         <Route path="/files" element={<Files />} />
-        <Route path="/search" element={<Search />} />
-        <Route path="/transfers" element={<ActivityLogs />} />
-        <Route path="/activity" element={<ActivityLogs />} />
+        {/* Search and Disk usage are views of Files. */}
+        <Route path="/search" element={<MovedTo to="/files" set={{ view: "search" }} />} />
+        <Route path="/disk-usage" element={<MovedTo to="/files" set={{ view: "space" }} />} />
+        {/* Activity & Logs: Tasks (now, history, stats), Logs and the Audit log are its tabs. */}
+        <Route path="/tasks" element={<ActivityLogs />} />
+        <Route path="/transfers" element={<MovedTo to="/tasks" set={{ view: "now" }} />} />
+        <Route path="/activity" element={<MovedTo to="/tasks" set={{ view: "history" }} />} />
+        <Route path="/logs" element={<MovedTo to="/tasks" tab="logs" />} />
         <Route path="/notifications" element={<Notifications />} />
-        <Route path="/upload" element={<Navigate to="/transfers" replace />} />
+        {/* Uploads and installs are one screen. */}
+        <Route path="/send" element={<Send />} />
+        <Route path="/install" element={<MovedTo to="/send" />} />
+        <Route path="/upload" element={<MovedTo to="/send" />} />
         {/* Collection and Library are tabs of Games, and a game's page is under it; Make package
             is the Workshop. The old addresses still open them (saved links, old pins). */}
         <Route path="/collection" element={<MovedTo to="/games" tab="collection" />} />
@@ -188,7 +195,6 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/library" element={<MovedTo to="/games" tab="library" />} />
         <Route path="/workshop" element={<MakePackage />} />
         <Route path="/make-package" element={<MovedTo to="/workshop" />} />
-        <Route path="/install" element={<Install />} />
         <Route path="/games" element={<GamesScreen />} />
         <Route path="/games/:titleId" element={<GameHub />} />
         <Route path="/play" element={<RemotePlay />} />
@@ -200,14 +206,15 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/saves" element={<Saves />} />
         <Route path="/captures" element={<Captures />} />
         <Route path="/share" element={<Share />} />
-        <Route path="/disk-usage" element={<DiskUsage />} />
         <Route path="/cleanup" element={<Cleanup />} />
         <Route path="/cheats" element={<Cheats />} />
         <Route path="/payloads" element={<Payloads />} />
-        <Route path="/hardware" element={<Hardware />} />
-        <Route path="/processes" element={<Processes />} />
-        <Route path="/users" element={<Users />} />
-        <Route path="/logs" element={<ActivityLogs />} />
+        <Route path="/console" element={<Hardware />} />
+        <Route path="/hardware" element={<MovedTo to="/console" />} />
+        {/* What runs on the PS4 is at the end of Payloads › On the PS4. */}
+        <Route path="/processes" element={<MovedTo to="/payloads" tab="ps4" set={{ open: "processes" }} />} />
+        <Route path="/accounts" element={<Accounts />} />
+        <Route path="/users" element={<MovedTo to="/accounts" />} />
         <Route path="/bug-report" element={<BugReport />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/mcp-api" element={<McpApi />} />
@@ -219,7 +226,8 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
         <Route path="/whats-new" element={<MovedTo to="/faq" tab="whats-new" />} />
         <Route path="/thanks" element={<Thanks />} />
         <Route path="/first-run" element={<FirstRun />} />
-        <Route path="/sources" element={<Sources />} />
+        <Route path="/shared-folders" element={<Sources />} />
+        <Route path="/sources" element={<MovedTo to="/shared-folders" />} />
         <Route path="/tv" element={<TvHome />} />
         <Route path="*" element={<StartScreen />} />
       </Route>
@@ -228,11 +236,12 @@ function AppRoutes({ location, active }: { location: Location; active: boolean }
 }
 
 /** An old address of a screen that moved: the new one, with the old query kept (and `tab` set
- *  when the screen became a tab). */
-function MovedTo({ to, tab }: { to: string; tab?: string }) {
+ *  when the screen became a tab). `set`: what else the query gets, where the old one does not say. */
+function MovedTo({ to, tab, set = {} }: { to: string; tab?: string; set?: Record<string, string> }) {
   const { search, hash } = useLocation();
   const params = new URLSearchParams(search);
   if (tab) params.set("tab", tab);
+  for (const [k, v] of Object.entries(set)) if (!params.has(k)) params.set(k, v);
   const query = params.toString();
   return <Navigate to={{ pathname: to, search: query ? `?${query}` : "", hash }} replace />;
 }

@@ -190,7 +190,8 @@ async function transfersNow(): Promise<Transfer[]> {
   }
 }
 
-function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
+/** The saves on a PS4, to back up and put back. `only`: one game's, on its page. */
+export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: string; only?: string }) {
   const tr = useTr();
   // The PS4 as a question names it: a restore says where the saves go, by name and address.
   const ps4Label = ps4Name ? `${ps4Name} (${addr})` : addr;
@@ -204,7 +205,7 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
   // A game's page links here with its title ID: the list shows that game. Used up, so the search
   // can be changed after.
   const [params, setParams] = useSearchParams();
-  const asked = params.get("game");
+  const asked = only ? null : params.get("game");
   useEffect(() => {
     if (asked === null) return;
     setQuery(asked);
@@ -255,7 +256,7 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
     try {
       const titles = await listSaves(addr);
       if (seq.current === mine)
-        setList({ state: "ok", groups: groupSaves(titles) });
+        setList({ state: "ok", groups: groupSaves(titles).filter((g) => !only || g.titleId === only) });
     } catch (e) {
       if (seq.current === mine)
         setList({
@@ -266,7 +267,7 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
     } finally {
       if (seq.current === mine) setBusy(false);
     }
-  }, [addr, loadBackups]);
+  }, [addr, loadBackups, only]);
 
   useEffect(() => {
     void load();
@@ -452,7 +453,9 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
   return (
     <Card
       title={
-        list.state === "ok"
+        only
+          ? tr("nav_saves")
+          : list.state === "ok"
           ? tr("saves_count", { count: groups.length })
           : tr("saves_list")
       }
@@ -466,14 +469,16 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
             )}
             {tr("refresh")}
           </Button>
-          <Button
-            variant="primary"
-            onClick={() => void run(shown.map((g) => g.titleId))}
-            disabled={running || shown.length === 0}
-          >
-            <HardDriveDownload className="h-4 w-4" aria-hidden />
-            {tr("saves_backup_all")}
-          </Button>
+          {!only && (
+            <Button
+              variant="primary"
+              onClick={() => void run(shown.map((g) => g.titleId))}
+              disabled={running || shown.length === 0}
+            >
+              <HardDriveDownload className="h-4 w-4" aria-hidden />
+              {tr("saves_backup_all")}
+            </Button>
+          )}
         </>
       }
     >
@@ -512,10 +517,10 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
         />
       )}
       {list.state === "ok" && groups.length === 0 && (
-        <EmptyState icon={Gamepad2} title={tr("saves_empty")} />
+        <EmptyState icon={Gamepad2} title={tr(only ? "game_no_saves" : "saves_empty")} />
       )}
 
-      {(groups.length > 5 || owners.length > 1 || query !== "") && (
+      {!only && (groups.length > 5 || owners.length > 1 || query !== "") && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <label className="relative min-w-48 flex-1">
             <span className="sr-only">{tr("games_search")}</span>
@@ -533,7 +538,7 @@ function SavesView({ addr, name: ps4Name }: { addr: string; name?: string }) {
               className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm"
               value={user}
               onChange={(e) => setUser(e.target.value)}
-              aria-label={tr("nav_users")}
+              aria-label={tr("cbackup_step_users")}
             >
               <option value="">{tr("saves_user_all")}</option>
               {owners.map((o) => (

@@ -185,9 +185,9 @@ test("GoldHEN is a page only, the sign-in goes by way of Users, and nothing is s
   await row(page, "klogsrv").getByRole("button", { name: "Download klogsrv" }).click();
   await expect(row(page, "klogsrv").getByText("has to be downloaded in a web browser", { exact: false })).toBeVisible();
   await expect(row(page, "klogsrv").getByRole("button", { name: "Open the release page" })).toBeVisible();
-  await expect(row(page, "klogsrv").getByRole("button", { name: "Users", exact: true })).toHaveCount(0);
+  await expect(row(page, "klogsrv").getByRole("button", { name: "Accounts", exact: true })).toHaveCount(0);
   await row(page, "np-fake-signin").getByRole("button", { name: "Download np-fake-signin" }).click();
-  await row(page, "np-fake-signin").getByRole("button", { name: "Users", exact: true }).click();
-  await expect(page).toHaveURL(/\/users/);
+  await row(page, "np-fake-signin").getByRole("button", { name: "Accounts", exact: true }).click();
+  await expect(page).toHaveURL(/\/accounts/);
   expect(errors).toEqual([]);
 });

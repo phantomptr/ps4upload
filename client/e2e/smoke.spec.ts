@@ -10,24 +10,23 @@ const SIDEBAR: (string | [string, string])[] = [
   "Play",
   "Bug Report",
   "Games",
-  "Install",
+  "Upload & Install",
   "Workshop",
-  "Saves",
+  "Save Data",
   "Cheats",
-  "Screenshots & clips",
+  "Screenshots & Clips",
+  "Share",
   "Files",
+  "Shared Folders",
   "Volumes",
-  "Search",
-  "Network sources",
-  "Disk usage",
-  "Cleanup",
-  "Hardware",
-  "Processes",
+  "Clean Up",
+  ["Console", "Hardware"],
   "Payloads",
-  "Users",
-  "Console backup",
+  "Accounts",
+  "Backup & Restore",
   "Connection",
   "Activity & Logs",
+  "Notifications",
   "Settings",
   "MCP & API",
   "Help",
@@ -96,8 +95,8 @@ test("the app opens on Home once a PS4 is added, and on the setup steps before",
   await expect(page.getByText("CPU 54 °C", { exact: false })).toBeVisible();
   await expect(page.getByText("No game is open on the PS4")).toBeVisible();
   await expect(page.getByText("Internal storage").first()).toBeVisible();
-  await page.getByRole("link", { name: "Install", exact: true }).last().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Install", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Upload & Install", exact: true }).last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Upload & Install", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -105,7 +104,7 @@ test("a search on the PS4 finds a file and opens its folder in Files", async ({ 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/search", "Search");
+  await openScreen(page, "/files?view=search", "Files");
   await page.getByLabel("Name", { exact: true }).fill("*.pkg");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
@@ -129,7 +128,7 @@ test("Hardware shows the temperatures and the drives, Connection › Health the 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await expect(page.getByText("54 °C", { exact: true })).toBeVisible();
   await expect(page.getByText("Internal storage").first()).toBeVisible();
   await page.getByRole("link", { name: "Health Check" }).click();
@@ -147,19 +146,20 @@ test("Processes lists what runs, stops a game after asking, and finds the ports 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/processes", "Processes");
-  await expect(page.getByText("eboot.bin", { exact: true })).toBeVisible();
+  await openScreen(page, "/payloads?tab=ps4&open=processes", "Payloads");
+  const list = page.getByTestId("payloads-processes");
+  await expect(list.getByText("eboot.bin", { exact: true })).toBeVisible();
   // The helper's own process can't be stopped; system processes stay hidden until asked for.
-  await expect(page.getByText("The helper itself", { exact: true })).toBeVisible();
-  await expect(page.getByText("SceShellUI", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Stop eboot.bin" }).click();
+  await expect(list.getByText("The helper itself", { exact: true })).toBeVisible();
+  await expect(list.getByText("SceShellUI", { exact: true })).toHaveCount(0);
+  await list.getByRole("button", { name: "Stop eboot.bin" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Stop eboot.bin?" });
   await expect(dialog.getByText("without saving", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(page.getByText("eboot.bin (process 80) was stopped.")).toBeVisible();
+  await expect(list.getByText("eboot.bin (process 80) was stopped.")).toBeVisible();
   expect(asked).toContain("/api/ps4/process/kill");
-  await page.getByRole("button", { name: "Find ports in use" }).click();
-  await expect(page.getByText("9130/tcp", { exact: true })).toBeVisible();
+  await list.getByRole("button", { name: "Find ports in use" }).click();
+  await expect(list.getByText("9130/tcp", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +217,7 @@ test("the sidebar switches between saved PS4s", async ({ page }) => {
     );
   }, TEST_PS4);
   await mockEngine(page);
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   // The console card under the brand opens a menu of the saved PS4s.
   const card = page.getByTestId("console-switcher");
   await expect(card).toContainText(TEST_PS4.name);
@@ -231,12 +231,12 @@ test("the sidebar switches between saved PS4s", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("Logs › Messages sends a message to the PS4 and lists what the helper showed", async ({ page }) => {
+test("Notifications › On the PS4 sends a message to the PS4 and lists what the helper showed", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/logs", "Activity & Logs");
-  await page.getByRole("tab", { name: "Messages on the PS4" }).click();
+  await openScreen(page, "/notifications", "Notifications");
+  await page.getByRole("tab", { name: "On the PS4" }).click();
   await expect(page.getByText("PS4Upload 0.0.2 ready")).toBeVisible();
   await page.getByRole("textbox", { name: "A message for the PS4's screen" }).fill("Dinner is ready");
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -301,7 +301,7 @@ test("Hardware ejects a USB drive after asking", async ({ page }) => {
         }
       : undefined,
   );
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await page.getByRole("button", { name: /^Eject / }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("pull it out safely", { exact: false })).toBeVisible();
@@ -315,7 +315,7 @@ test("Hardware finds which registry key a setting changed, read only", async ({ 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await page.getByRole("button", { name: "Read the settings" }).click();
   await expect(page.getByText("812 keys read", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "What changed" }).click();
@@ -332,7 +332,7 @@ test("Health says the PS4's clock is off, and Logs shows the kernel's log", asyn
   await openScreen(page, "/connection?tab=health", "Health Check");
   await expect(page.getByText("The PS4's clock is 10 minutes ahead of this computer's.")).toBeVisible();
   await openScreen(page, "/logs", "Activity & Logs");
-  await page.getByRole("tab", { name: "PS4 kernel" }).click();
+  await page.getByRole("tab", { name: "Kernel" }).click();
   await expect(page.getByText("hello from the kernel", { exact: false })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -341,7 +341,7 @@ test("Hardware sets the fan threshold after a warning", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/hardware", "Hardware");
+  await openScreen(page, "/console", "Hardware");
   await expect(page.getByText("The PS4 says 79 °C now.", { exact: false })).toBeVisible();
   await page.getByRole("slider").fill("70");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
@@ -382,7 +382,7 @@ test("Users activates a local user offline after a warning", async ({ page }) =>
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await page.getByRole("button", { name: "Activate offline: Player" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("A backup", { exact: false })).toBeVisible();
@@ -396,7 +396,7 @@ test("Users signs in offline after showing the file, then says to restart", asyn
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await expect(page.getByText("Sign in to PlayStation Network (offline)")).toBeVisible();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -435,7 +435,7 @@ test("Users renames a user, and Delete stays hidden until Settings › Experimen
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await expect(page.getByText("Switch User › New User", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete Player" })).toHaveCount(0);
   await page.getByRole("button", { name: "Rename Player" }).click();
@@ -451,9 +451,9 @@ test("a console backup runs to the end, and Games reports a game missing from th
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/users", "Users");
-  await page.getByRole("link", { name: "Console backup" }).last().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Console backup" })).toBeVisible();
+  await openScreen(page, "/accounts", "Accounts");
+  await page.getByRole("link", { name: "Backup & Restore" }).last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Backup & Restore" })).toBeVisible();
   await page.getByRole("button", { name: "Back up this PS4" }).click();
   await expect(page.getByText("Backed up: 12 files", { exact: false })).toBeVisible();
   expect(asked).toContain("/api/ps4/backup");
@@ -873,7 +873,7 @@ test("Install shows the engine's queue; Uninstall and install again asks the eng
     if (/^\/api\/queue\/q\d\/(resume|remove|pause|move)$/.test(path)) return { body: { ok: true } };
     return undefined;
   });
-  await openScreen(page, "/install", "Install");
+  await openScreen(page, "/send", "Upload & Install");
   await expect(page.getByText("Old.pkg")).toBeVisible();
   await expect(page.getByText("40 B / 100 B (40%)")).toBeVisible();
   await page.getByRole("button", { name: "Uninstall and install again" }).click();
@@ -923,7 +923,7 @@ test("Saves: automatic backups turn on for this PS4, and a game's versions can b
       };
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   await page.getByLabel("Back up this PS4's saves by themselves").click();
   await expect(page.getByLabel("Back up this PS4's saves by themselves")).toBeChecked();
   await expect.poll(() => posted.find((p) => p.path === "/api/ps4/saves/auto")?.body).toEqual({
@@ -978,7 +978,7 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
     return undefined;
   });
   await openScreen(page, "/settings?tab=ps4", "Settings");
-  await expect(page.getByText("Leftovers found: 2 (2.00 KiB). Nothing was deleted: see Cleanup.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Leftovers found: 2 (2.00 KiB). Nothing was deleted: see Clean Up.", { exact: false })).toBeVisible();
   await expect(page.getByText("Sun, Sat at 03:00", { exact: false })).toBeVisible();
   await expect(page.getByText("the engine was not running then", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Run now" }).click();
@@ -1407,7 +1407,7 @@ test("Saves lists a USB drive's saves and restores one", async ({ page }) => {
     }
     return undefined;
   });
-  await openScreen(page, "/saves", "Saves");
+  await openScreen(page, "/saves", "Save Data");
   const usb = page.getByTestId("saves-usb");
   await expect(usb.getByText("CUSA33878")).toBeVisible();
   await usb.getByRole("button", { name: "Restore" }).click();

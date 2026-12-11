@@ -1,3 +1,5 @@
+/** What runs on the PS4: its processes (stop one, after a confirm) and the ports something on it
+ *  holds. Shown at the end of Payloads › On the PS4. */
 import { useCallback, useEffect, useState } from "react";
 import { Lock, RefreshCw, Square } from "lucide-react";
 import {
@@ -10,39 +12,17 @@ import {
   type Ps4Process,
 } from "../api/engine";
 import { Button, ErrorCard, OpenConnectionLink, SkeletonRows, useConfirm } from "../components";
-import { Card, PageHeader } from "../components/Card";
+import { Card } from "../components/Card";
 import { Toggle } from "../components/Toggle";
-import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
 import { errorText, needsConnection } from "../lib/errorText";
 import { guardKey, stopThenReload, stopWarningKeys, visibleProcesses, type ProcessSort } from "../lib/processes";
 import { errorWords, useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
-import { useSelectedConsole } from "../state/selectedConsole";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
-
-/** The PS4's processes (stop one, after a confirm) and the ports something on it holds. */
-export default function Processes() {
-  const tr = useTr();
-  const ps4 = useSelectedConsole();
-  return (
-    <div className="app-page flex flex-col gap-4">
-      <PageHeader title={tr("nav_processes")} description={tr("proc_intro")} />
-      {ps4 ? (
-        <>
-          <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <ProcessList key={`p-${ps4.addr}`} ps4={ps4} />
-          <PortList key={`n-${ps4.addr}`} ps4={ps4} />
-        </>
-      ) : (
-        <NeedConsole />
-      )}
-    </div>
-  );
-}
 
 type Failure = { text: string; connection: boolean };
 

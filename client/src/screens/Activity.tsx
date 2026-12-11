@@ -108,7 +108,7 @@ export default function Activity() {
         )}
         <p className="mt-4 text-xs text-[var(--color-muted)]">{tr("activity_kept_note")}</p>
         <Link
-          to="/transfers"
+          to="/tasks?view=now"
           className="mt-2 inline-flex text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
         >
           {tr("open_transfers")}

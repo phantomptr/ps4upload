@@ -32,7 +32,7 @@ export function LowSpaceCard({ volumes }: { volumes: Volume[] }) {
           <Link to="/cleanup" className={linkClass}>
             {tr("nav_cleanup")}
           </Link>
-          <Link to="/disk-usage" className={linkClass}>
+          <Link to="/files?view=space" className={linkClass}>
             {tr("nav_disk_usage")}
           </Link>
           <Link to="/games" className={linkClass}>
@@ -146,7 +146,7 @@ export function HealthCard({
     <Card
       title={tr("home_health_title")}
       actions={
-        <Link to="/hardware" className={linkClass}>
+        <Link to="/console" className={linkClass}>
           {tr("home_health_open")}
         </Link>
       }

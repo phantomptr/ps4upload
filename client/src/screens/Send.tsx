@@ -1,21 +1,31 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { CircleHelp, FilePlus, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { CircleHelp, FilePlus, Files, FolderInput, Info, Link2, Loader2, OctagonX, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, resumeQueueItem } from "../api/engine";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, ErrorCard, RateFigures, Spinner } from "../components";
 import { BrowserPick } from "../components/BrowserPick";
 import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
+import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
+import { useConfirm } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
 import { InstallHistory } from "../components/InstallHistory";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
 import { PreflightDialog } from "../components/PreflightDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
-import { isDesktopApp, pickPackages } from "../lib/desktop";
-import { isPhoneApp } from "../lib/pickedFiles";
+import { isDesktopApp, pickFiles, pickFolder, pickPackages } from "../lib/desktop";
+import { isArchivePath } from "../lib/archive";
+import { filesPathKey } from "../lib/filesViews";
+import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
+import { localBaseName, normalize } from "../lib/ps4Path";
+import { safeGetItem } from "../lib/safeStorage";
+import { readSavedFolders } from "../lib/savedFolders";
+import { useSettings } from "../state/settings";
+import { uploadTo, type UploadSaid } from "../state/uploadTo";
+import { UploadList } from "./Transfers";
 import { formatBytes, percent } from "../lib/format";
 import { gamesTabLink } from "../lib/gamesTab";
 import { faqLink, installFixes, type InstallFix } from "../lib/installFix";
@@ -61,9 +71,16 @@ function problemText(tr: Tr, p: InstallProblem): string {
   return p.details ? `${words}\n${tr("err_details", { details: p.details })}` : words;
 }
 
-type Notice = { tone: "good" | "bad"; text: string };
+type Notice = UploadSaid;
 
-export default function Install() {
+/**
+ * Upload & Install (/send): every way something gets onto the PS4, on one page. Drop or pick
+ * anything: a package goes through its checks onto the install list, anything else is uploaded
+ * into a folder on the PS4 (an archive can be extracted there). Then packages from a link, the
+ * install list, the uploads, and what was installed before. The old /install and /upload land
+ * here.
+ */
+export default function Send() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
   return (
@@ -72,7 +89,7 @@ export default function Install() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <InstallView addr={ps4.addr} />
+          <SendView key={ps4.addr} addr={ps4.addr} />
         </>
       ) : (
         <NeedConsole />
@@ -81,7 +98,7 @@ export default function Install() {
   );
 }
 
-function InstallView({ addr }: { addr: string }) {
+function SendView({ addr }: { addr: string }) {
   const tr = useTr();
   const desktop = isDesktopApp();
   const items = useInstallQueue((s) => s.items);
@@ -98,18 +115,26 @@ function InstallView({ addr }: { addr: string }) {
   const [details, setDetails] = useState<string | null>(null);
   /** Packages from this computer waiting for their checks before they go on the list. */
   const [pending, setPending] = useState<string[] | null>(null);
+  /** Files and folders that are not packages, waiting for the folder they go into. */
+  const [toUpload, setToUpload] = useState<string[]>([]);
+  const [archive, setArchive] = useState<ArchiveAsk | null>(null);
+  const { confirm: askFirst, dialog: confirmDialog } = useConfirm();
 
-  /** Packages from this computer: the .pkg files go on the list, anything else is skipped. */
-  const addLocal = useCallback(
-    (paths: string[]) => {
-      const pkgs = paths.filter(isPackagePath);
-      const skipped = paths.length - pkgs.length;
-      if (pkgs.length > 0) setPending((prev) => [...(prev ?? []), ...pkgs]);
-      if (skipped > 0) setNotice({ tone: "bad", text: tr("install_skipped_not_pkg", { count: skipped }) });
-      else if (pkgs.length > 0) setNotice(null);
-    },
-    [tr],
-  );
+  /** From this computer: the .pkg files go to the install checks, anything else is uploaded. */
+  const addLocal = useCallback((paths: string[]) => {
+    const pkgs = paths.filter(isPackagePath);
+    const others = paths.filter((p) => !isPackagePath(p));
+    if (pkgs.length > 0) setPending((prev) => [...(prev ?? []), ...pkgs]);
+    if (others.length > 0) setToUpload((prev) => [...prev, ...others.filter((p) => !prev.includes(p))]);
+    if (paths.length > 0) setNotice(null);
+  }, []);
+
+  const upload = async (dest: string) => {
+    const sources = toUpload;
+    setToUpload([]);
+    const said = await uploadTo({ addr, dest, sources, confirm: askFirst, tr });
+    if (said) setNotice(said);
+  };
 
   // A .pkg (or a package link) the app was opened with: into the checks, as if picked here.
   const opened = useOpenedPackages((s) => s.packages);
@@ -149,9 +174,15 @@ function InstallView({ addr }: { addr: string }) {
     };
   }, [desktop, addLocal]);
 
-  const pick = async () => {
+  const pick = async (what: "packages" | "files" | "folder") => {
     try {
-      addLocal(await pickPackages(tr("install_pick"), tr("install_pkg_filter")));
+      addLocal(
+        what === "packages"
+          ? await pickPackages(tr("install_pick"), tr("install_pkg_filter"))
+          : what === "files"
+            ? await pickFiles(tr("upload_pick_files"))
+            : await pickFolder(tr("upload_pick_folder")),
+      );
     } catch (e) {
       setNotice({ tone: "bad", text: withDetails(tr, "dialog_failed", e) });
     }
@@ -163,7 +194,7 @@ function InstallView({ addr }: { addr: string }) {
     <div className="relative flex flex-col gap-4">
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
-          <div className="surface-panel px-6 py-4 text-base font-semibold">{tr("install_drop_here")}</div>
+          <div className="surface-panel px-6 py-4 text-base font-semibold">{tr("install_drop_title")}</div>
         </div>
       )}
 
@@ -184,16 +215,25 @@ function InstallView({ addr }: { addr: string }) {
           </div>
           {desktop ? (
             <>
-              <Button variant="primary" size="lg" leftIcon={<FilePlus className="h-4 w-4" aria-hidden />} onClick={() => void pick()}>
-                {tr("install_pick")}
-              </Button>
-              {!canBrowsePhone() && (
-                <p className="max-w-xl text-xs text-[var(--color-muted)]">{tr(isPhoneApp() ? "picked_copy_hint" : "install_drop_hint")}</p>
-              )}
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button variant="primary" size="lg" leftIcon={<FilePlus className="h-4 w-4" aria-hidden />} onClick={() => void pick("packages")}>
+                  {tr("install_pick")}
+                </Button>
+                <Button size="lg" leftIcon={<Files className="h-4 w-4" aria-hidden />} onClick={() => void pick("files")}>
+                  {tr("browser_pick_files")}
+                </Button>
+                {/* A phone's own file window picks files only. */}
+                {(!isPhoneApp() || canBrowsePhone()) && (
+                  <Button size="lg" leftIcon={<FolderInput className="h-4 w-4" aria-hidden />} onClick={() => void pick("folder")}>
+                    {tr("browser_pick_folder")}
+                  </Button>
+                )}
+              </div>
+              {isPhoneApp() && !canBrowsePhone() && <p className="max-w-xl text-xs text-[var(--color-muted)]">{tr("picked_copy_hint")}</p>}
             </>
           ) : (
             <>
-              <BrowserPick accept=".pkg,.PKG" onStaged={(st) => addLocal(st.paths)} />
+              <BrowserPick folder onStaged={(st) => addLocal(st.root ? [st.root] : st.paths)} />
               <details className="w-full max-w-2xl text-start">
                 <summary className="cursor-pointer text-xs text-[var(--color-muted)]">{tr("browser_pick_by_path")}</summary>
                 <div className="mt-2">
@@ -226,7 +266,14 @@ function InstallView({ addr }: { addr: string }) {
               : "bg-[var(--color-bad-soft)] text-[var(--color-bad)]",
           )}
         >
-          <span>{notice.text}</span>
+          <span>
+            {notice.text}{" "}
+            {notice.toTransfers && (
+              <Link to="/tasks?view=now" className="font-medium underline underline-offset-2">
+                {tr("open_transfers")}
+              </Link>
+            )}
+          </span>
           <button type="button" onClick={() => setNotice(null)} aria-label={tr("dismiss")} title={tr("dismiss")}>
             <X className="h-4 w-4" aria-hidden />
           </button>
@@ -266,7 +313,41 @@ function InstallView({ addr }: { addr: string }) {
         </>
       )}
 
+      <UploadList addr={addr} />
+
       <InstallHistory key={addr} addr={addr} />
+
+      {confirmDialog}
+      {toUpload.length > 0 && (
+        <UploadDialog
+          addr={addr}
+          sources={toUpload}
+          onClose={() => {
+            for (const src of toUpload) releaseCopy(src);
+            setToUpload([]);
+          }}
+          onUpload={(dest) => void upload(dest)}
+          onExtract={(src, dest) => {
+            setToUpload([]);
+            setArchive({ src, dest });
+          }}
+        />
+      )}
+      {archive && (
+        <ArchiveDialog
+          addr={addr}
+          ask={archive}
+          onClose={() => {
+            releaseCopy(archive.src);
+            setArchive(null);
+          }}
+          onStart={async (password, excludes) => {
+            await startArchiveUpload(addr, archive, password, excludes);
+            setArchive(null);
+            setNotice({ tone: "good", text: tr("archive_added", { name: localBaseName(archive.src) }), toTransfers: true });
+          }}
+        />
+      )}
 
       {details && <PackageDetailsDialog path={details} addr={addr} onClose={() => setDetails(null)} />}
 
@@ -291,6 +372,87 @@ function InstallView({ addr }: { addr: string }) {
         />
       )}
     </div>
+  );
+}
+
+/** Where what is not a package goes: the folder on the PS4 it is uploaded into. Starts at the
+ *  start folder from Settings, else the folder Files was left in. */
+function UploadDialog({
+  addr,
+  sources,
+  onClose,
+  onUpload,
+  onExtract,
+}: {
+  addr: string;
+  sources: string[];
+  onClose: () => void;
+  onUpload: (dest: string) => void;
+  /** One archive: extract it into the folder instead. */
+  onExtract: (src: string, dest: string) => void;
+}) {
+  const tr = useTr();
+  const [dest, setDest] = useState(() => {
+    const last = safeGetItem(filesPathKey(addr)) ?? "";
+    return useSettings.getState().startFolder || (last !== "/" ? last : "") || "/data";
+  });
+  const saved = readSavedFolders();
+  const ok = dest.trim().startsWith("/");
+  const folder = normalize(dest.trim());
+  const archive = sources.length === 1 && isArchivePath(sources[0]) ? sources[0] : null;
+  return (
+    <Dialog title={tr("activity_kind_upload")} onClose={onClose}>
+      <form
+        className="flex flex-col gap-3 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ok) onUpload(folder);
+        }}
+      >
+        <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
+          {sources.map((s) => (
+            <li key={s} className="truncate" dir="auto" title={s}>
+              {localBaseName(s)}
+            </li>
+          ))}
+        </ul>
+        <label className="flex flex-col gap-1">
+          <span className="text-[var(--color-muted)]">{tr("sources_send_dest")}</span>
+          <input
+            className={`${fieldClass} font-mono`}
+            value={dest}
+            onChange={(e) => setDest(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            dir="ltr"
+            data-testid="send-dest"
+          />
+        </label>
+        {saved.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {saved.map((f) => (
+              <button key={f} type="button" className="chip min-h-8 max-w-full px-3 text-xs" aria-pressed={f === folder} onClick={() => setDest(f)}>
+                <span className="truncate" dir="ltr">
+                  {f}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={onClose}>{tr("cancel")}</Button>
+          {archive && (
+            <Button disabled={!ok} onClick={() => onExtract(archive, folder)}>
+              {tr("archive_extract_here")}
+            </Button>
+          )}
+          <Button type="submit" variant="primary" disabled={!ok}>
+            {tr("upload_here")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -573,7 +735,8 @@ function ReinstallDialog({
   );
 }
 
-/** In a browser there is no file window: type the path of a .pkg on the computer running the app. */
+/** In a browser there is no file window: type the path of a file or folder on the computer running
+ *  the app. */
 function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
   const tr = useTr();
   const [value, setValue] = useState("");
@@ -587,18 +750,18 @@ function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
       <label className="flex flex-1 flex-col gap-1 text-sm">
-        <span className="text-[var(--color-muted)]">{tr("install_by_path")}</span>
+        <span className="text-[var(--color-muted)]">{tr("upload_by_path")}</span>
         <input
           className={fieldClass}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={tr("install_by_path_placeholder")}
+          placeholder={tr("upload_by_path_placeholder")}
           autoComplete="off"
           spellCheck={false}
           dir="ltr"
         />
       </label>
-      <BrowseEngine kind="file" types={[".pkg"]} onPick={onAdd} />
+      <BrowseEngine kind="any" onPick={onAdd} />
       <Button type="submit" variant="primary" disabled={!value.trim()}>
         {tr("install_add")}
       </Button>

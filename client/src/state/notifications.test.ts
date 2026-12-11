@@ -120,7 +120,7 @@ describe("keeping days", () => {
 
 describe("what feeds the bell", () => {
   it("a job that ended: done opens Activity, failed the bug report, running nothing", () => {
-    expect(jobNotification(entry({}))).toMatchObject({ level: "success", input: { kind: "upload", link: "/activity" } });
+    expect(jobNotification(entry({}))).toMatchObject({ level: "success", input: { kind: "upload", link: "/tasks?view=history" } });
     expect(jobNotification(entry({ outcome: "failed", error: "boom" }))).toMatchObject({
       level: "error",
       input: { error: "boom", link: undefined },

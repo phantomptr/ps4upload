@@ -27,7 +27,7 @@ export function jobNotification(entry: ActivityEntry): { level: NotificationLeve
       title: entry.label || undefined,
       error: failed ? entry.error : undefined,
       errorKey: failed ? entry.errorKey : undefined,
-      link: failed ? undefined : "/activity",
+      link: failed ? undefined : "/tasks?view=history",
     },
   };
 }

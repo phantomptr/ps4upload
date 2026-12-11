@@ -239,7 +239,7 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
               </div>
             </Callout>
           )}
-          <Button size="sm" variant="primary" onClick={() => void navigate("/users")}>
+          <Button size="sm" variant="primary" onClick={() => void navigate("/accounts")}>
             {tr("nav_users")}
           </Button>
         </div>

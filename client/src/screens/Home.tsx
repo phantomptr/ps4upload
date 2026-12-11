@@ -4,15 +4,15 @@ import { useShallow } from "zustand/react/shallow";
 import clsx from "clsx";
 import {
   ArrowRight,
-  ArrowUpDown,
   Cable,
   ChevronRight,
-  Cpu,
   FolderTree,
   Gamepad2,
-  HardDriveDownload,
   Loader2,
   PackagePlus,
+  Rocket,
+  Save,
+  Upload,
   RefreshCw,
   Send,
   WifiOff,
@@ -385,12 +385,13 @@ function useRunningApp(addr: string, enabled: boolean): RunningApp | null {
 }
 
 const ACTIONS: { to: string; key: string; icon: LucideIcon; needsHelper: boolean }[] = [
-  { to: "/install", key: "home_action_install", icon: PackagePlus, needsHelper: true },
-  { to: "/transfers", key: "home_action_upload", icon: ArrowUpDown, needsHelper: true },
+  { to: "/send", key: "nav_install", icon: Upload, needsHelper: true },
+  // A payload goes to the PS4's loader, not to the helper.
+  { to: "/payloads?tab=send", key: "home_action_payloads", icon: Rocket, needsHelper: false },
   { to: "/games", key: "home_action_games", icon: Gamepad2, needsHelper: true },
   { to: "/files", key: "home_action_files", icon: FolderTree, needsHelper: true },
-  { to: "/saves", key: "home_action_saves", icon: HardDriveDownload, needsHelper: true },
-  { to: "/payloads", key: "home_action_payloads", icon: Cpu, needsHelper: false },
+  { to: "/saves", key: "home_action_saves", icon: Save, needsHelper: true },
+  { to: "/workshop", key: "nav_workshop", icon: PackagePlus, needsHelper: false },
 ];
 
 function RunningNow() {
@@ -439,7 +440,7 @@ function RecentActivity() {
             </button>
           ))}
         </div>
-        <Link to="/activity" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+        <Link to="/tasks" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
           {tr("home_see_all")}
         </Link>
       </div>

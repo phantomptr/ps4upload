@@ -9,6 +9,8 @@ import { deviceName, itemText, pollMesh, refreshMesh, useMesh } from "../state/m
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { useConfirm, usePrompt } from "./ConfirmDialog";
+import { EmptyState } from "./EmptyState";
+import { Spinner } from "./Spinner";
 import { Toggle } from "./Toggle";
 
 /** How often an open card reads the list. */
@@ -29,8 +31,8 @@ export function sortDevices(devices: readonly MeshDevice[], you: string): MeshDe
   return [...devices].sort((a, b) => rank(a) - rank(b) || b.last - a.last);
 }
 
-/** The devices that use a PS4, on its Connection card: who they are, who is connected now, the
- *  ones asking to be let in, and whether the PS4 asks first. Nothing with an older helper. */
+/** The devices that use a PS4 (Connection › Devices): who they are, who is connected now, the ones
+ *  asking to be let in, and whether the PS4 asks first. */
 export function DevicesSection({ addr, name }: { addr: string; name: string }) {
   const tr = useTr();
   const { state, supported, at } = useMesh(addr);
@@ -45,7 +47,14 @@ export function DevicesSection({ addr, name }: { addr: string; name: string }) {
     }, EVERY_MS);
     return () => clearInterval(id);
   }, [addr]);
-  if (!supported || !state) return null;
+  if (!supported) return <EmptyState icon={MonitorSmartphone} title={tr("mesh_old_helper")} />;
+  if (!state)
+    return (
+      <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+        <Spinner />
+        {tr("loading")}
+      </p>
+    );
 
   const run = async (what: string, f: () => Promise<unknown>) => {
     setBusy(true);
@@ -93,14 +102,10 @@ export function DevicesSection({ addr, name }: { addr: string; name: string }) {
 
   return (
     <section
-      aria-labelledby={`devices-${addr}`}
-      className="flex flex-col gap-3 rounded-[var(--radius-field)] border border-[var(--color-border)] p-3"
+      aria-label={tr("mesh_devices")}
+      className="elev-1 flex flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] p-4 sm:p-5"
       data-testid="devices"
     >
-      <h3 id={`devices-${addr}`} className="flex items-center gap-2 text-sm font-semibold">
-        <MonitorSmartphone className="h-4 w-4 text-[var(--color-accent-bright)]" aria-hidden />
-        {tr("mesh_devices")}
-      </h3>
       {state.asks.map((a) => (
         <div
           key={a.id}

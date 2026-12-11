@@ -39,7 +39,7 @@ test("a saved source is tested, browsed, and its package goes on the Install lis
     }
     return undefined;
   });
-  await openScreen(page, "/sources", "Network sources");
+  await openScreen(page, "/shared-folders", "Shared Folders");
   await expect(page.getByText("Home NAS", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Test", exact: true }).click();
@@ -83,9 +83,9 @@ test("adding a source checks the form and sends no password back to the page", a
       };
     return undefined;
   });
-  await openScreen(page, "/sources", "Network sources");
+  await openScreen(page, "/shared-folders", "Shared Folders");
   await expect(page.getByText("No source saved yet.", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Add a source" }).click();
+  await page.getByRole("button", { name: "Add a server" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
   await dialog.getByLabel("Name", { exact: true }).fill("Home NAS");
@@ -112,8 +112,8 @@ test("an NFS source takes an export and IDs, no password, and renaming stays off
     if (path === "/api/sources") return { body: { sources: [] } };
     return undefined;
   });
-  await openScreen(page, "/sources", "Network sources");
-  await page.getByRole("button", { name: "Add a source" }).click();
+  await openScreen(page, "/shared-folders", "Shared Folders");
+  await page.getByRole("button", { name: "Add a server" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Kind of server").selectOption("nfs");
   await dialog.getByLabel("Name", { exact: true }).fill("Linux box");
@@ -157,7 +157,7 @@ test("a next page that arrives after another folder was opened is not listed the
       return json([{ name: "Inside.pkg", is_dir: false, size: 1, mtime: null }], null);
     },
   );
-  await openScreen(page, "/sources", "Network sources");
+  await openScreen(page, "/shared-folders", "Shared Folders");
   await page.getByRole("button", { name: "Browse", exact: true }).click();
   const screen = page.getByRole("main");
   await expect(screen.getByText("First.pkg", { exact: true })).toBeVisible();
@@ -185,7 +185,7 @@ test("a file on a source goes to the PS4 in one upload, with no copy made here f
     }
     return undefined;
   });
-  await openScreen(page, "/sources", "Network sources");
+  await openScreen(page, "/shared-folders", "Shared Folders");
   await page.getByRole("button", { name: "Browse", exact: true }).click();
   await page.getByRole("button", { name: "Send Game Two to the PS4" }).click();
   const dialog = page.getByRole("dialog");

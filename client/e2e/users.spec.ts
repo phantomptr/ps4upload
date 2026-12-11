@@ -26,7 +26,7 @@ const TWO_USERS = {
 test("Users asks for a PS4 first", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -35,7 +35,7 @@ test("each user shows its slot, and only a user not activated offers Activate", 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page, (path) => (path === "/api/ps4/users" ? TWO_USERS : undefined));
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await expect(page.getByText("Slot 1", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Slot 2 · 00000000000000aa/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Activate offline: Player" })).toBeVisible();
@@ -58,7 +58,7 @@ test("activation takes a chosen account ID and refuses one that isn't 16 hex dig
     }
     return undefined;
   });
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await page.getByRole("button", { name: "Activate offline: Player" }).click();
   const dialog = page.getByRole("dialog", { name: "Activate Player offline?" });
   const id = dialog.getByRole("textbox", { name: "Account ID (16 hex digits)" });
@@ -76,7 +76,7 @@ test("Cancel in the activation question changes nothing", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await page.getByRole("button", { name: "Activate offline: Player" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -103,7 +103,7 @@ test("an account backup is listed, and Undo puts it back after asking", async ({
     }
     return undefined;
   });
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await expect(page.getByText("Account backups")).toBeVisible();
   await expect(page.getByText("— → 0123456789abcdef")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
@@ -118,7 +118,7 @@ test("no local users: the list says so", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page, (path) => (path === "/api/ps4/users" ? { body: { ok: true, users: [] } } : undefined));
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await expect(page.getByText("No local users were found.")).toBeVisible();
   await expect(page.getByText("Switch User › New User", { exact: false })).toBeVisible();
   expect(errors).toEqual([]);
@@ -130,7 +130,7 @@ test("a failed list is shown in plain words and retried", async ({ page }) => {
   await seedConsole(page);
   let fail = true;
   await mockEngine(page, (path) => (path === "/api/ps4/users" && fail ? INTERNAL : undefined));
-  await openScreen(page, "/users", "Users");
+  await openScreen(page, "/accounts", "Accounts");
   await expect(page.getByRole("alert").filter({ hasText: INTERNAL_TEXT }).first()).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "Retry" }).first().click();

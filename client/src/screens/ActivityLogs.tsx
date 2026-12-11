@@ -1,35 +1,36 @@
 /**
  * Activity & Logs, one screen like the sibling app's: Tasks (Now: the uploads and what runs;
- * History: every job and its result) and Logs (the engine's, the helper's, the PS4's). Each part
- * is the screen it used to be, shown as a tab; the old addresses (/transfers, /logs) open their
- * tab. A bug report is one click away in the header.
+ * History: every job and its result), Logs (the engine's, the helper's, the PS4's) and the Audit
+ * log. The old addresses (/activity, /transfers, /logs) open their tab. A bug report is one click away in the header.
  */
-import { Activity as ActivityIcon, BarChart3, Bug, History, ListTodo, Radio, ScrollText } from "lucide-react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Activity as ActivityIcon, Bug, ScrollText, ShieldCheck } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
 import { EmbeddedScreen, PageHeader } from "../components/Card";
 import { Tabs, tabId } from "../components/Tabs";
+import { AuditLog } from "../components/AuditLog";
 import { ActivityStats } from "../components/ActivityStats";
 import { useTr } from "../state/lang";
 import Activity from "./Activity";
 import Logs from "./Logs";
 import Transfers from "./Transfers";
 
-type Top = "tasks" | "logs";
+type Top = "tasks" | "logs" | "audit";
 type View = "now" | "history" | "stats";
 
-/** The tab an address and its `?tab=` / `?view=` ask for: /logs is Logs, /transfers is Tasks › Now,
- *  /activity is Tasks › History unless the query says otherwise. */
-export function activityTabs(pathname: string, tab: string | null, view: string | null): { top: Top; view: View } {
-  const top: Top = tab === "logs" || tab === "tasks" ? tab : pathname.startsWith("/logs") ? "logs" : "tasks";
-  const v: View = view === "now" || view === "history" || view === "stats" ? view : pathname.startsWith("/transfers") ? "now" : "history";
-  return { top, view: v };
+/** The tab `?tab=` and `?view=` ask for: Tasks › Now unless they say another. */
+export function activityTabs(tab: string | null, view: string | null): { top: Top; view: View } {
+  return {
+    top: tab === "logs" || tab === "audit" ? tab : "tasks",
+    view: view === "history" || view === "stats" ? view : "now",
+  };
 }
+
+const INTRO: Record<Top, string> = { tasks: "activity_intro", logs: "logs_intro", audit: "audit_intro" };
 
 export default function ActivityLogs() {
   const tr = useTr();
-  const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
-  const { top, view } = activityTabs(pathname, params.get("tab"), params.get("view"));
+  const { top, view } = activityTabs(params.get("tab"), params.get("view"));
   const set = (patch: Record<string, string>) =>
     setParams((p) => {
       const q = new URLSearchParams(p);
@@ -42,7 +43,7 @@ export default function ActivityLogs() {
       <PageHeader
         title={tr("activity_logs_title")}
         icon={ActivityIcon}
-        description={tr(top === "logs" ? "logs_intro" : view === "now" ? "transfers_intro" : "activity_intro")}
+        description={tr(top === "tasks" && view === "now" ? "transfers_intro" : INTRO[top])}
         help="logs"
         right={
           <Link to="/bug-report" className="chip min-h-9 gap-2 px-4 text-sm">
@@ -53,8 +54,9 @@ export default function ActivityLogs() {
       />
       <Tabs
         tabs={[
-          { id: "tasks", label: tr("activity_tab_tasks"), icon: ListTodo },
+          { id: "tasks", label: tr("activity_tab_tasks"), icon: ActivityIcon },
           { id: "logs", label: tr("nav_logs"), icon: ScrollText },
+          { id: "audit", label: tr("logs_tab_audit"), icon: ShieldCheck },
         ]}
         value={top}
         onChange={(id) => set({ tab: id })}
@@ -68,9 +70,9 @@ export default function ActivityLogs() {
             <Tabs
               size="sm"
               tabs={[
-                { id: "now", label: tr("activity_view_now"), icon: Radio },
-                { id: "history", label: tr("activity_view_history"), icon: History },
-                { id: "stats", label: tr("activity_view_stats"), icon: BarChart3 },
+                { id: "now", label: tr("activity_view_now") },
+                { id: "history", label: tr("activity_view_history") },
+                { id: "stats", label: tr("activity_view_stats") },
               ]}
               value={view}
               onChange={(id) => set({ tab: "tasks", view: id })}
@@ -85,6 +87,7 @@ export default function ActivityLogs() {
             </div>
           </>
         )}
+        {top === "audit" && <AuditLog />}
         {top === "logs" && (
           <EmbeddedScreen.Provider value={true}>
             <Logs />

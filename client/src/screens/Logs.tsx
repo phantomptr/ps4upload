@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
+import { ArrowUpDown, Check, Copy, Loader2, MessageSquareText, RefreshCw, Rocket, ScrollText, Terminal, type LucideIcon } from "lucide-react";
 import {
   EngineError,
   getDetailedLogs,
@@ -20,22 +20,19 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
-import { PS4Messages } from "../components/PS4Messages";
-import { AuditLog } from "../components/AuditLog";
+import { Tabs } from "../components/Tabs";
 import { formatBytes } from "../lib/format";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
-type Tab = "engine" | "audit" | HelperLogFile | "kernel" | "messages";
+type Tab = "engine" | "kernel" | HelperLogFile;
 
-const TABS: { id: Tab; key: string }[] = [
-  { id: "engine", key: "logs_tab_engine" },
-  { id: "audit", key: "logs_tab_audit" },
-  { id: "startup", key: "logs_tab_startup" },
-  { id: "stderr", key: "logs_tab_stderr" },
-  { id: "events", key: "logs_tab_events" },
-  { id: "kernel", key: "logs_tab_kernel" },
-  { id: "messages", key: "logs_tab_messages" },
+const TABS: { id: Tab; key: string; icon: LucideIcon }[] = [
+  { id: "engine", key: "logs_tab_engine", icon: ScrollText },
+  { id: "kernel", key: "logs_tab_kernel", icon: Terminal },
+  { id: "startup", key: "logs_tab_startup", icon: Rocket },
+  { id: "stderr", key: "logs_tab_stderr", icon: MessageSquareText },
+  { id: "events", key: "logs_tab_events", icon: ArrowUpDown },
 ];
 
 /** The lowest level shown; "all" shows every line. */
@@ -68,30 +65,19 @@ export default function Logs() {
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_logs")} description={tr("logs_intro")} />
-      <div role="tablist" aria-label={tr("nav_logs")} className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className="chip min-h-8 px-3 text-xs"
-          >
-            {tr(t.key)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        size="sm"
+        ariaLabel={tr("nav_logs")}
+        value={tab}
+        onChange={(id) => setTab(id as Tab)}
+        tabs={TABS.map((t) => ({ id: t.id, icon: t.icon, label: tr(t.key) }))}
+      />
       {tab === "engine" ? (
         <EngineLog />
-      ) : tab === "audit" ? (
-        <AuditLog />
       ) : ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          {tab === "messages" ? (
-            <PS4Messages key={ps4.addr} addr={ps4.addr} />
-          ) : tab === "kernel" ? (
+          {tab === "kernel" ? (
             <KernelLogView key={ps4.addr} addr={ps4.addr} />
           ) : (
             <>

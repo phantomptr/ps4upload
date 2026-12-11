@@ -352,6 +352,48 @@ function CheatsView({ addr }: { addr: string }) {
   );
 }
 
+/** A game's page › Cheats: what the PS4 has for it, switched on and off here. */
+export function GameCheats({ addr, titleId }: { addr: string; titleId: string }) {
+  const tr = useTr();
+  const [list, setList] = useState<ListState>({ state: "loading" });
+  const load = useCallback(async () => {
+    try {
+      const l = await listCheats(addr);
+      setList({ state: "ok", goldhen: l.goldhen, games: l.games });
+    } catch (e) {
+      setList({ state: "error", error: e, connection: needsConnection(e) });
+    }
+  }, [addr]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const game = list.state === "ok" ? list.games.find((g) => g.titleId === titleId) : undefined;
+  return (
+    <Card title={tr("nav_cheats")}>
+      {list.state === "loading" && (
+        <p className="flex items-center gap-2 text-sm text-[var(--color-muted)]">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {tr("cheats_reading")}
+        </p>
+      )}
+      {list.state === "error" && <ErrorCard error={list.error} onRetry={() => void load()} />}
+      {list.state === "ok" &&
+        (game ? (
+          <ul>
+            <CheatRow addr={addr} game={game} onRemoved={() => void load()} />
+          </ul>
+        ) : (
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-sm text-[var(--color-muted)]">{tr(list.goldhen ? "game_no_cheats" : "cheats_no_goldhen")}</p>
+            <Link to={`/cheats?game=${encodeURIComponent(titleId)}`} className="chip min-h-9 px-4 text-sm">
+              {tr("game_get_cheats")}
+            </Link>
+          </div>
+        ))}
+    </Card>
+  );
+}
+
 function Badge({ tone, children }: { tone: "good" | "muted" | "accent"; children: string }) {
   return (
     <span

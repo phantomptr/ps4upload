@@ -16,7 +16,6 @@ import { Badge, Button, useConfirm } from "../components";
 import { NexhenLine } from "../components/NexhenLine";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
-import { DevicesSection } from "../components/DevicesSection";
 import { FindButton, FoundConsoles } from "../components/FoundConsoles";
 import { PairButton } from "../components/PairingDialog";
 import { StopHelperButton } from "../components/StopHelper";
@@ -536,8 +535,6 @@ function ConsoleCard({
             <PairButton addr={c.addr} />
           </div>
         )}
-
-        {helperUp && !needsPairing && <DevicesSection addr={c.addr} name={shownName} />}
 
         <Ps4TailscaleRow addr={c.addr} ready={helperUp && !needsPairing} />
 

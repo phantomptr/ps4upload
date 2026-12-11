@@ -77,14 +77,26 @@ function isClearable(t: Transfer): boolean {
   return t.state === "done" || t.state === "cancelled";
 }
 
+/** Activity & Logs › Tasks › Now: the engine's queue and every upload. */
 export default function Transfers() {
+  return <TransfersView />;
+}
+
+/** This PS4's uploads, on Upload & Install; nothing while there are none. The queue is not
+ *  repeated there: its installs are the list above. */
+export function UploadList({ addr }: { addr: string }) {
+  return <TransfersView only={addr} />;
+}
+
+function TransfersView({ only }: { only?: string }) {
   const tr = useTr();
   const { state, cancel, retry, pause, resume, sendNow, refresh } = useTransfers();
   const consoles = useConsolesStore((s) => s.consoles);
   // Finished uploads cleared here: out of this device's list (the engine keeps its last ones, for
   // a retry and for the jobs that still look at them).
   const [cleared, setCleared] = useState<ReadonlySet<string>>(readCleared);
-  const items = orderTransfers(state.items).filter((t) => !(cleared.has(keyOf(t)) && isClearable(t)));
+  const mine = only ? state.items.filter((t) => t.addr === only) : state.items;
+  const items = orderTransfers(mine).filter((t) => !(cleared.has(keyOf(t)) && isClearable(t)));
   const clearable = items.filter(isClearable);
   const clear = () => {
     // Only the ones the engine still lists are worth keeping.
@@ -92,7 +104,7 @@ export default function Transfers() {
     safeSetItem(CLEARED_KEY, JSON.stringify(next));
     setCleared(new Set(next));
   };
-  const sum = transfersSummary(state.items);
+  const sum = transfersSummary(mine);
 
   // A retried upload is a new entry in Activity.
   const retryAndFollow = async (t: Transfer) => {
@@ -113,9 +125,15 @@ export default function Transfers() {
     return c?.name || tr("ps4_default_name");
   };
 
+  if (only && items.length === 0) return null;
+  const Frame = only ? "section" : "div";
   return (
-    <div className="app-page flex flex-col gap-4">
+    <Frame className={only ? "flex flex-col gap-4" : "app-page flex flex-col gap-4"} aria-label={only ? tr("activity_filter_upload") : undefined} data-testid={only ? "send-uploads" : undefined}>
+      {only ? (
+        <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em]">{tr("activity_filter_upload")}</h2>
+      ) : (
       <PageHeader title={tr("nav_transfers")} description={tr("transfers_intro")} />
+      )}
 
       {state.pollError && (
         <ErrorCard words={plainText(tr, state.pollError)} onRetry={() => void refresh()} />
@@ -140,7 +158,7 @@ export default function Transfers() {
         </Card>
       )}
 
-      <QueueCard />
+      {!only && <QueueCard />}
 
       <SpeedLimitCard />
 
@@ -277,6 +295,6 @@ export default function Transfers() {
           );
         })}
       </ul>
-    </div>
+    </Frame>
   );
 }

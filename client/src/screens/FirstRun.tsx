@@ -306,7 +306,7 @@ export default function FirstRun() {
                 {tr("firstrun_go_home")}
               </Link>
               <Link
-                to="/transfers"
+                to="/send"
                 className="inline-flex min-h-9 items-center rounded-[var(--radius-control)] bg-[var(--color-surface-3)] px-4 text-sm font-medium"
               >
                 {tr("firstrun_go_upload")}

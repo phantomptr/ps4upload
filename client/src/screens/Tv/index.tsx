@@ -249,7 +249,7 @@ export default function TvHome() {
       </section>
 
       <nav aria-label={tr("nav_label")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <TvButton icon={<PackagePlus size={24} />} onClick={() => go("/install")} testId="tv-go-install">
+        <TvButton icon={<PackagePlus size={24} />} onClick={() => go("/send")} testId="tv-go-install">
           {tr("nav_install")}
         </TvButton>
         <TvButton icon={<Gamepad2 size={24} />} onClick={() => go("/games")} testId="tv-go-games">

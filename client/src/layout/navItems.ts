@@ -7,34 +7,33 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   ArchiveRestore,
-  HardDrive,
-  BrushCleaning,
+  Bell,
+  Boxes,
   Bug,
   Cable,
-  ChartPie,
   CircleHelp,
+  CircleUserRound,
   Cpu,
+  Eraser,
+  FolderSync,
   FolderTree,
   Gamepad2,
   Globe,
   Hammer,
-  HardDriveDownload,
+  HardDrive,
   Heart,
-  House,
-  Images,
+  Image as ImageIcon,
+  Inbox,
   Info,
-  ListTree,
+  LayoutDashboard,
   MonitorPlay,
-  PackagePlus,
   Plug,
-  Search,
-  Server,
-  Share2,
+  Save,
+  Send,
   Settings,
   Sparkles,
-  Thermometer,
-  Users,
-  Wand2, Bell } from "lucide-react";
+  WandSparkles,
+} from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -55,7 +54,7 @@ export interface NavGroup {
 /** Above every section, in this order, never hidden or pinned: a way back to a known screen,
  *  the console's picture, and the way to report a problem. */
 export const FIXED_NAV_ITEMS: readonly NavItem[] = [
-  { to: "/home", key: "nav_home", icon: House },
+  { to: "/home", key: "nav_home", icon: LayoutDashboard },
   // Go live is a panel of Remote Play (its own address, /go-live, still opens it).
   { to: "/play", key: "nav_remote_play", icon: MonitorPlay },
   // The public rooms to join or watch: /rooms opens Play on its Rooms tab (ROOMS_ROUTE).
@@ -64,32 +63,33 @@ export const FIXED_NAV_ITEMS: readonly NavItem[] = [
   { to: "/thanks", key: "thanks_nav", icon: Heart },
 ];
 
-/** The sections, grouped by what someone is trying to do. */
+/** The sections, grouped by what someone is trying to do: the same screens, names, icons and
+ *  order as the sibling app's sidebar. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/games", key: "nav_games", icon: Gamepad2, section: "nav_section_games" },
-  { to: "/install", key: "nav_install", icon: PackagePlus },
+  // Every way something gets onto the PS4: packages installed, files and folders copied.
+  { to: "/send", key: "nav_install", icon: Send },
   { to: "/workshop", key: "nav_workshop", icon: Hammer },
-  { to: "/saves", key: "nav_saves", icon: HardDriveDownload },
-  { to: "/cheats", key: "nav_cheats", icon: Wand2 },
-  { to: "/captures", key: "nav_captures", icon: Images },
-  { to: "/share", key: "share_screen_title", icon: Share2 },
+  { to: "/saves", key: "nav_saves", icon: Save },
+  { to: "/cheats", key: "nav_cheats", icon: WandSparkles },
+  { to: "/captures", key: "nav_captures", icon: ImageIcon },
+  { to: "/share", key: "share_screen_title", icon: Inbox },
 
+  // Search and what takes space are views of Files (lib/filesViews).
   { to: "/files", key: "nav_files", icon: FolderTree, section: "nav_section_files" },
+  { to: "/shared-folders", key: "nav_sources", icon: FolderSync },
   { to: "/volumes", key: "volumes", icon: HardDrive },
-  { to: "/search", key: "nav_search", icon: Search },
-  { to: "/sources", key: "nav_sources", icon: Server },
-  { to: "/disk-usage", key: "nav_disk_usage", icon: ChartPie },
-  { to: "/cleanup", key: "nav_cleanup", icon: BrushCleaning },
+  { to: "/cleanup", key: "nav_cleanup", icon: Eraser },
 
-  { to: "/hardware", key: "nav_hardware", icon: Thermometer, section: "nav_section_console" },
-  { to: "/processes", key: "nav_processes", icon: ListTree },
-  { to: "/payloads", key: "nav_payloads", icon: Cpu },
-  { to: "/users", key: "nav_users", icon: Users },
+  { to: "/console", key: "nav_console", icon: Cpu, section: "nav_section_console" },
+  // What runs on the PS4 (processes, ports) is at the end of Payloads' "On the PS4".
+  { to: "/payloads", key: "nav_payloads", icon: Boxes },
+  { to: "/accounts", key: "nav_users", icon: CircleUserRound },
   { to: "/console-backup", key: "nav_console_backup", icon: ArchiveRestore },
 
   { to: "/connection", key: "nav_connection", icon: Cable, section: "nav_section_connect" },
 
-  { to: "/activity", key: "nav_activity_logs", icon: Activity, section: "nav_section_diagnostics" },
+  { to: "/tasks", key: "nav_activity_logs", icon: Activity, section: "nav_section_diagnostics" },
   { to: "/notifications", key: "nav_notifications", icon: Bell },
 
   { to: "/settings", key: "nav_settings", icon: Settings, section: "nav_section_app" },
@@ -115,7 +115,7 @@ export const ROOMS_ROUTE = "/play?mode=rooms";
 export const MORE_ROUTE = "/more";
 
 /** The phone's bottom bar, before its More button. */
-export const PHONE_NAV_ROUTES: readonly string[] = ["/home", "/games", "/play", "/files", "/install"];
+export const PHONE_NAV_ROUTES: readonly string[] = ["/home", "/games", "/play", "/files", "/console"];
 
 /** Never hidden or moved: the fixed screens, and Settings (where a hidden screen comes back). */
 export const FIXED_NAV: readonly string[] = [...FIXED_NAV_ITEMS.map((i) => i.to), "/settings"];
@@ -140,22 +140,43 @@ export function isArrangeable(to: string): boolean {
   return !FIXED_NAV.includes(to) && NAV_ITEMS.some((i) => i.to === to);
 }
 
-/**
- * Screens folded into another one, by their old address. A pin or a hidden entry for the old
- * screen carries over to the screen that holds it now (the old addresses still open).
- */
-export const NAV_MOVED: Readonly<Record<string, string>> = {
+/** Screens with a new address and nothing else changed: a pin or a hidden entry goes along. */
+const NAV_RENAMED: Readonly<Record<string, string>> = {
+  "/install": "/send",
+  "/sources": "/shared-folders",
+  "/hardware": "/console",
+  "/users": "/accounts",
+  "/activity": "/tasks",
+};
+
+/** Screens made into one new screen, by their old address. */
+const NAV_JOINED: Readonly<Record<string, string>> = {
   "/collection": "/games",
   "/library": "/games",
   "/make-package": "/workshop",
   "/go-live": "/play",
-  "/transfers": "/activity",
-  "/logs": "/activity",
+  "/transfers": "/tasks",
+  "/logs": "/tasks",
   "/whats-new": "/faq",
   "/changelog": "/faq",
   "/about": "/faq",
   "/health": "/connection",
 };
+
+/** Screens that became a part of a screen that was there already. Its own entry says whether it
+ *  is hidden: hiding Search never meant hiding Files. */
+const NAV_INTO: Readonly<Record<string, string>> = {
+  "/search": "/files",
+  "/disk-usage": "/files",
+  "/processes": "/payloads",
+  "/upload": "/send",
+};
+
+/**
+ * Where each old address is now. A pin for the old screen carries over to the screen that holds
+ * it now, and so does a hidden entry (cleanHidden); the old addresses still open (App.tsx).
+ */
+export const NAV_MOVED: Readonly<Record<string, string>> = { ...NAV_RENAMED, ...NAV_JOINED, ...NAV_INTO };
 
 /** The address a screen lives at now: its new home if it was folded into another, else itself. */
 export function navMoved(to: string): string {
@@ -164,17 +185,19 @@ export function navMoved(to: string): string {
 
 /**
  * A stored hidden list made current: old addresses become the screen that holds them now. A
- * screen made from several old ones stays hidden only if every one of them was hidden, so
- * nothing someone used disappears from the sidebar.
+ * screen made from several old ones stays hidden only if every one of them was hidden, and one
+ * that took another in only if it was hidden itself, so nothing someone used disappears from the
+ * sidebar.
  */
 export function cleanHidden(list: readonly unknown[]): string[] {
   const given = new Set(list.filter((v): v is string => typeof v === "string"));
   const out: string[] = [];
   for (const v of given) {
+    if (NAV_INTO[v]) continue;
     const to = navMoved(v);
     if (out.includes(to) || !isArrangeable(to)) continue;
-    const sources = Object.keys(NAV_MOVED).filter((k) => NAV_MOVED[k] === to);
-    if (to !== v && !sources.every((k) => given.has(k))) continue;
+    const sources = Object.keys(NAV_JOINED).filter((k) => NAV_JOINED[k] === to);
+    if (NAV_JOINED[v] && !sources.every((k) => given.has(k))) continue;
     out.push(to);
   }
   return out;
