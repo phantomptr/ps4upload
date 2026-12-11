@@ -16,6 +16,7 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { EmptyState, ErrorCard } from "../components";
 import { useConfirm } from "../components/ConfirmDialog";
+import { CheatSwitches } from "../components/CheatSwitches";
 import { CheatRepoBrowser } from "../components/CheatRepoBrowser";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { logAction } from "../lib/appLog";
@@ -371,6 +372,7 @@ function CheatRow({ addr, game, onRemoved }: { addr: string; game: CheatGame; on
   const badge = cheatBadge(game);
   const [sharing, setSharing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { confirm, dialog } = useConfirm();
   const remove = async () => {
@@ -440,6 +442,12 @@ function CheatRow({ addr, game, onRemoved }: { addr: string; game: CheatGame; on
         </p>
       )}
       {dialog}
+      {game.cheats.length > 0 && (
+        <details className="ms-13 text-sm" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="cheats-switches">
+          <summary className="cursor-pointer text-[var(--color-muted)]">{tr("nav_cheats")}</summary>
+          {open && <CheatSwitches addr={addr} titleId={game.titleId} name={game.name} />}
+        </details>
+      )}
       <details className="ms-13 text-sm">
         <summary className="cursor-pointer text-[var(--color-muted)]">{tr("cheats_files")}</summary>
         <ul className="mt-1 flex flex-col gap-0.5">

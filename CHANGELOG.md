@@ -17,6 +17,11 @@ What's new in PS4Upload, written for humans.
   are kept.
 - **Play comes back by itself** when the connection to the engine drops for a moment, and says what
   ended a stream, on any screen.
+- **Cheats, on and off from here.** While a game runs, switch its cheats in Play's game menu or on the
+  Cheats screen. It works only for the version of the game you have. If a cheat doesn't match, nothing
+  is changed. What you leave on is applied again when the game starts. Not tested on a PS4 yet.
+- **Reset all settings & data** (Settings): start over on this device. Your save backups stay, and
+  nothing on your PS4 changes.
 - **Game menu** in Play: start another game, see the temperatures, set turbo buttons, macros and
   mouse aim. Not tested on a PS4 yet.
 - **Play › Set up** is a page of its own: one step at a time, each ticked by itself where the PS4 can

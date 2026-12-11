@@ -62,7 +62,9 @@ fn text_of(b: &[u8]) -> String {
     let be = b.starts_with(&[0xfe, 0xff]);
     if le || be {
         let units: Vec<u16> = b
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| {
                 if le {
                     u16::from_le_bytes([c[0], c[1]])
@@ -354,9 +356,8 @@ fn mc4(data: &[u8]) -> Result<Vec<u8>, &'static str> {
     }
     let cipher = aes::Aes256::new(&(*MC4_KEY).into());
     let mut before = *MC4_START;
-    for chunk in b.chunks_exact_mut(16) {
-        let mut sealed = [0u8; 16];
-        sealed.copy_from_slice(chunk);
+    for chunk in b.as_chunks_mut::<16>().0 {
+        let sealed = *chunk;
         let mut block = aes::Block::from(sealed);
         cipher.decrypt_block(&mut block);
         for (i, out) in chunk.iter_mut().enumerate() {
@@ -482,7 +483,7 @@ mod tests {
         b.extend(std::iter::repeat_n(fill as u8, fill));
         let cipher = aes::Aes256::new(&(*MC4_KEY).into());
         let mut before = *MC4_START;
-        for chunk in b.chunks_exact_mut(16) {
+        for chunk in b.as_chunks_mut::<16>().0 {
             let mut x = [0u8; 16];
             for (i, v) in x.iter_mut().enumerate() {
                 *v = chunk[i] ^ before[i];
