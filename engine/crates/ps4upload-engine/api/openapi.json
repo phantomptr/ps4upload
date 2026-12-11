@@ -6436,6 +6436,10 @@
             "description": "Set the session up for typing into the PS4's on-screen keyboard.",
             "type": "boolean"
           },
+          "low_latency": {
+            "description": "Least delay: a page that falls behind skips ahead sooner.",
+            "type": "boolean"
+          },
           "mic": {
             "description": "Set the session up for the page's microphone (voice chat). Not tried on a PS4 yet.",
             "type": "boolean"
@@ -15035,7 +15039,7 @@
     },
     "/api/ps4/apps/running": {
       "get": {
-        "description": "`GET /api/ps4/apps/running?addr=` → `{ok:true, running, app_id}`.",
+        "description": "`GET /api/ps4/apps/running?addr=` → `{ok:true, running, app_id, title_id}` (`title_id` null\nwhen nothing runs, or the PS4 does not say).",
         "parameters": [
           {
             "in": "query",
@@ -15068,10 +15072,17 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {
+                    "op": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
           },
           "400": {
             "$ref": "#/components/responses/Error",
@@ -15139,7 +15150,7 @@
             "name": "addr",
             "required": false
           },
-          "response_schema": "json-unknown"
+          "response_schema": "literal"
         }
       }
     },
@@ -24258,9 +24269,7 @@
                     },
                     {
                       "properties": {
-                        "code": {
-                          "type": "string"
-                        },
+                        "code": {},
                         "end": {},
                         "error": {
                           "type": "string"

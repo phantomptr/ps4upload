@@ -3845,20 +3845,24 @@ fn apply(console: &str, fx: Vec<Effect>) {
             Effect::SeatPad(id, state) => crate::room_rp::push_guest_pad(console, id, state),
             Effect::Seat(None) => free_seat(console),
             Effect::Seat(Some(id)) => claim_seat(console, id),
-            Effect::Remake(id, seat) => match runtime() {
-                Some(h) => {
-                    h.spawn(quickplay::remake_pad(console.to_string(), id, seat));
+            // (The quick play tests' rooms have no pad to make; a runtime another test keeps would
+            // try, and let the player go.)
+            Effect::Remake(id, seat) => {
+                match runtime().filter(|_| !cfg!(test) || !console.starts_with("10.88.")) {
+                    Some(h) => {
+                        h.spawn(quickplay::remake_pad(console.to_string(), id, seat));
+                    }
+                    None => {
+                        // Nothing can make it: not left "being made" (that keeps the picking turn
+                        // theirs, with no end, and everyone behind them waiting).
+                        with_party(&host_key(console), |p| {
+                            if let Some(g) = p.guest_mut(id) {
+                                g.qp.remaking = false;
+                            }
+                        });
+                    }
                 }
-                None => {
-                    // Nothing can make it: not left "being made" (that keeps the picking turn
-                    // theirs, with no end, and everyone behind them waiting).
-                    with_party(&host_key(console), |p| {
-                        if let Some(g) = p.guest_mut(id) {
-                            g.qp.remaking = false;
-                        }
-                    });
-                }
-            },
+            }
             Effect::AutoPick(id) => {
                 if let Some(h) = runtime() {
                     h.spawn(quickplay::run_script(console.to_string(), id));

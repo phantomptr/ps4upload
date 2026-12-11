@@ -326,7 +326,8 @@ fn take_back_and_give_back() {
         )
     })
     .unwrap();
-    assert_eq!((given, remaking), (Some(0x5000), true));
+    // (No engine runs here to make the pad, so nothing is left being made.)
+    assert_eq!((given, remaking), (Some(0x5000), false));
     assert_ne!(word, "taken_back");
 
     // Take back all: both.
