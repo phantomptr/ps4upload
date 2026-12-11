@@ -4702,6 +4702,10 @@ const zhTW: Translations = {
   pt_picture_hint: "關閉後，此裝置只用來邀請好友：這裡沒有畫面、聲音和控制器，好友的遊戲繼續進行。適合在電視上玩。",
   pt_lower_for_all: "{name} 的連線大約能承載 {got} Mbps。把串流降到 {to} Mbps，讓大家都跟得上嗎？畫面會重新開始幾秒鐘，每個人都保留自己的位置。",
   pt_lower_to: "降到 {to} Mbps",
+  rp_hid_touchpad: "使用控制器觸控板",
+  rp_hid_touchpad_hint: "瀏覽器會詢問使用哪個控制器：請選擇你的 DualSense 或 DualShock 4。",
+  rp_touchpad_bt_limited: "使用目前的藍牙連線時，控制器不會回報手指在觸控板上的位置。若要滑動，請用 USB 線連接。",
+  rp_hid_touchpad_on: "控制器觸控板正在這個瀏覽器中讀取。",
 };
 
 export default zhTW;

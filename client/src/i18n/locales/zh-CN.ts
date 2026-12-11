@@ -4702,6 +4702,10 @@ const zhCN: Translations = {
   pt_picture_hint: "关闭后，此设备只用来邀请好友：这里没有画面、声音和手柄，好友的游戏继续进行。适合在电视上玩。",
   pt_lower_for_all: "{name} 的连接大约能承载 {got} Mbps。把串流降到 {to} Mbps，让大家都跟得上吗？画面会重新开始几秒钟，每个人都保留自己的位置。",
   pt_lower_to: "降到 {to} Mbps",
+  rp_hid_touchpad: "使用手柄触摸板",
+  rp_hid_touchpad_hint: "浏览器会询问使用哪个手柄：请选择你的 DualSense 或 DualShock 4。",
+  rp_touchpad_bt_limited: "使用当前的蓝牙连接时，手柄不会报告手指在触摸板上的位置。要滑动，请用 USB 线连接。",
+  rp_hid_touchpad_on: "手柄触摸板正在这个浏览器中读取。",
 };
 
 export default zhCN;

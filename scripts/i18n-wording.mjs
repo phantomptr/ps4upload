@@ -28,7 +28,7 @@ export const PS5_OK = new Set([
   // (PS4Upload Play runs there too).
   "faq_ps5_q", "faq_ps5_a", "np_wrong_ps5", "join_ps5_play", "join_ps5_scan", "join_ps5_need_invite",
   // A DualSense connected to this computer.
-  "rp_pad_background_win",
+  "rp_pad_background_win", "rp_hid_touchpad_hint",
   // PS4Upload Play.
   "phone_text", "ps4_on_ps5", "host_asks_ps5", "card_no_ps5", "rooms_no_ps5",
   // The Play Room: friends who join from a PS5.

@@ -4702,6 +4702,10 @@ const ko: Translations = {
   pt_picture_hint: "끄면 이 기기는 친구 초대만 합니다. 여기서는 화면, 소리, 컨트롤러가 없고 친구들의 게임은 계속됩니다. TV로 플레이할 때 쓰세요.",
   pt_lower_for_all: "{name} 님의 연결은 약 {got} Mbps를 감당합니다. 모두가 따라올 수 있게 스트림을 {to} Mbps로 낮출까요? 화면이 몇 초 동안 다시 시작되고 모두 자리는 그대로입니다.",
   pt_lower_to: "{to} Mbps로 낮추기",
+  rp_hid_touchpad: "컨트롤러 터치패드 사용",
+  rp_hid_touchpad_hint: "브라우저가 어떤 컨트롤러인지 묻습니다. DualSense 또는 DualShock 4를 선택하세요.",
+  rp_touchpad_bt_limited: "이 블루투스 연결에서는 컨트롤러가 터치 패드 위의 손가락 위치를 알려 주지 않습니다. 밀기를 사용하려면 USB 케이블로 연결하세요.",
+  rp_hid_touchpad_on: "이 브라우저에서 컨트롤러 터치패드를 읽고 있습니다.",
 };
 
 export default ko;

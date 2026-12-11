@@ -6,7 +6,7 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **Play** works as in PS5Upload: a bar over the picture (stats, screenshot, record, sound, picture
+- **Play** has a new player: a bar over the picture (stats, screenshot, record, sound, picture
   size, phones, room, go live, PS button, game menu, full screen), and full screen made for phones.
   Not tested on a PS4 yet.
 - **Play over plain http** shows the picture now, through the browser's media player. When the engine
@@ -19,6 +19,12 @@ What's new in PS4Upload, written for humans.
   ended a stream, on any screen.
 - **Game menu** in Play: start another game, see the temperatures, set turbo buttons, macros and
   mouse aim. Not tested on a PS4 yet.
+- **Go live** has a new panel in Play: when a site takes a lower bitrate, one button restarts Play with
+  it. Not tested on a PS4 yet.
+- **Capture device.** In the desktop app, Play can show the picture and sound of a capture device your
+  PS4 is connected to (Settings › Picture).
+- **Controller touchpad.** In Chrome and Edge, the touchpad of a DualShock 4 or DualSense works in the
+  game, also for friends (Settings › Controls). Not tested on a PS4 yet.
 - **Play Room.** Opening a room goes step by step: the room, a check that your PS4 is ready, then Open
   room, which also starts Remote Play. Your room then shows the invite, who is asking, a card for each
   player with how good their connection is, and the people watching, with everything you can do for each

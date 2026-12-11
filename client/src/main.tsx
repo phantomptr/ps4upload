@@ -25,7 +25,7 @@ import { startKeepPs4Awake } from "./state/keepPs4Awake";
 import { startKeepAwake } from "./state/keepAwake";
 import { installNativePad } from "./lib/nativePad";
 import { startNativePads } from "./lib/nativePadDesktop";
-import { installPadTouch } from "./lib/androidPadTouch";
+import { installPadTouchReceiver } from "./lib/padTouchpad";
 import { installKeyboardScroll } from "./lib/keyboardScroll";
 import { startSharedPrefs } from "./state/sharedPrefs";
 import { startNotificationFeeds } from "./state/notificationFeeds";
@@ -60,7 +60,7 @@ installAccidentalReloadGuard();
 // A controller the Android app reads itself, and its touchpad.
 installNativePad();
 void startNativePads();
-installPadTouch();
+installPadTouchReceiver();
 // Android's Back closes an open dialog or menu before it changes the screen.
 installSystemBack();
 // A mouse wheel over a focused number box (the upload speed limit) must not change it.

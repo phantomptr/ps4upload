@@ -4709,6 +4709,10 @@ const en: Translations = {
   pt_picture_hint: "Off, this device only invites your friends: no picture, sound or controller here, and your friends' game carries on. For playing on your TV.",
   pt_lower_for_all: "{name}'s connection carries about {got} Mbps. Lower the stream to {to} Mbps so everyone keeps up? The picture restarts for a few seconds and everyone keeps their place.",
   pt_lower_to: "Lower to {to} Mbps",
+  rp_hid_touchpad: "Use the controller touchpad",
+  rp_hid_touchpad_hint: "The browser asks which controller: pick your DualSense or DualShock 4.",
+  rp_touchpad_bt_limited: "Over this Bluetooth connection, your controller doesn't say where your finger is on its touchpad. To swipe, connect it with a USB cable.",
+  rp_hid_touchpad_on: "The controller touchpad is read in this browser.",
 };
 
 export default en;

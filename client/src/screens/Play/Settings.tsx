@@ -11,6 +11,7 @@ import { AUTO_MAX_KBPS, RP_BITRATES, useRemotePlayStore, type RpPrefs, padsCanno
 import { RpMotionSetup } from "../../components/RpMotionSetup";
 import { MicSetting } from "./MicControl";
 import { CaptureSetting } from "./CaptureSetting";
+import { PadTouchpadNote } from "./PadTouchpadNote";
 import { ControllerSetup } from "./ControllerSetup";
 import { ButtonRemap } from "./ButtonRemap";
 import { KeyRemap, type KeyRemapButton } from "./KeyRemap";
@@ -557,6 +558,7 @@ export function SettingsBody({ tab, running }: { tab: SettingsTab; running: bool
 
       <Section title={tr("rp_pads_title", undefined, "Controllers")}>
         <ControllerSetup />
+        <PadTouchpadNote />
         <Hint>
           {tr("rp_ps_button")}
         </Hint>

@@ -30,7 +30,7 @@ import { deadzonesFor, profileFor } from "../lib/padProfiles";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { holdAwake } from "../lib/holdAwake";
 import { setPadForwardReason } from "../lib/androidPadBridge";
-import { padTouch, onPadTouch } from "../lib/androidPadTouch";
+import { padTouchState, setPadTouchpad } from "../lib/padTouchpad";
 import { currentMotion } from "../lib/rpMotion";
 import { applyControls } from "../lib/gameControls";
 import { DEFAULT_PICTURE, readPicture, type PictureTools } from "../lib/rpPicture";
@@ -363,9 +363,9 @@ function readPad(): PadState {
     background: padsInBackground(),
   });
   const read = live ? padFromGamepads(rpGamepads(), profileFor, (g) => deadzonesFor(g) ?? usualDeadzones(s.prefs.deadzone)) : IDLE_PAD;
-  // A DualShock 4's own touchpad on Android (lib/androidPadTouch.ts): the same rule as its
+  // A controller's own touchpad, which the Gamepad API never gives (lib/padTouchpad.ts): the same rule as its
   // buttons, and the click is the touchpad button whatever the browser reports.
-  const pt = live ? padTouch() : null;
+  const pt = live ? padTouchState() : null;
   // Controller buttons sent as Settings › Controller buttons says (the keyboard has its own map).
   const asRead = pt?.click ? { ...read, buttons: read.buttons | PadButton.TOUCHPAD } : read;
   const mapped = remapPad(asRead, s.prefs.buttonMap);
@@ -586,9 +586,10 @@ useRemotePlayStore.subscribe((s) => holdAwake("remote-play", !!s.stream && s.pha
 // Controllers are the page's while there is a stream (lib/androidPadBridge).
 useRemotePlayStore.subscribe((s) => setPadForwardReason("remote-play", !!s.stream && s.pictureHere));
 
-// A DualShock 4's touchpad on Android (lib/androidPadTouch.ts): each change sends the pad at once,
-// like a key, so a quick tap is not lost between two frames.
-onPadTouch(() => useRemotePlayStore.getState().stream?.sendPad());
+// A DualSense's or DualShock 4's touchpad (lib/padTouchpad.ts) is read while a stream plays; each
+// change sends the pad at once, like a key, so a quick tap is not lost between two frames.
+setPadTouchpad(false, () => useRemotePlayStore.getState().stream?.sendPad());
+useRemotePlayStore.subscribe((s) => setPadTouchpad(!!s.stream && s.phase === "playing" && s.pictureHere));
 
 /** When this app's stream with each PS4 last ended: one just ended may still hold the PS4's slot. */
 const endedAt = new Map<string, number>();

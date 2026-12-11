@@ -4702,6 +4702,10 @@ const ptBR: Translations = {
   pt_picture_hint: "Desligado, este dispositivo só convida seus amigos: sem imagem, som nem controle aqui, e o jogo deles continua. Para jogar na TV.",
   pt_lower_for_all: "A conexão de {name} aguenta cerca de {got} Mbps. Baixar a transmissão para {to} Mbps para todo mundo acompanhar? A imagem reinicia por alguns segundos e todos mantêm o lugar.",
   pt_lower_to: "Baixar para {to} Mbps",
+  rp_hid_touchpad: "Usar o touchpad do controle",
+  rp_hid_touchpad_hint: "O navegador pergunta qual controle: escolha seu DualSense ou DualShock 4.",
+  rp_touchpad_bt_limited: "Nesta conexão Bluetooth, o controle não informa onde está seu dedo no touchpad. Para deslizar, conecte-o com um cabo USB.",
+  rp_hid_touchpad_on: "O touchpad do controle é lido neste navegador.",
 };
 
 export default ptBR;

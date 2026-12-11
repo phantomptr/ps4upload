@@ -4702,6 +4702,10 @@ const pl: Translations = {
   pt_picture_hint: "Po wyłączeniu to urządzenie tylko zaprasza znajomych: bez obrazu, dźwięku i kontrolera tutaj, a ich gra toczy się dalej. Do grania na telewizorze.",
   pt_lower_for_all: "Połączenie {name} uciąga około {got} Mb/s. Obniżyć strumień do {to} Mb/s, żeby wszyscy nadążali? Obraz uruchomi się ponownie na kilka sekund, a każdy zachowa swoje miejsce.",
   pt_lower_to: "Obniż do {to} Mb/s",
+  rp_hid_touchpad: "Używaj panelu dotykowego kontrolera",
+  rp_hid_touchpad_hint: "Przeglądarka zapyta, który kontroler: wybierz DualSense lub DualShock 4.",
+  rp_touchpad_bt_limited: "Przy tym połączeniu Bluetooth kontroler nie podaje, gdzie na touchpadzie jest palec. Aby przesuwać po touchpadzie, podłącz go kablem USB.",
+  rp_hid_touchpad_on: "Panel dotykowy kontrolera jest odczytywany w tej przeglądarce.",
 };
 
 export default pl;

@@ -4702,6 +4702,10 @@ const de: Translations = {
   pt_picture_hint: "Aus: Dieses Gerät lädt nur deine Freunde ein. Kein Bild, Ton oder Controller hier, und das Spiel deiner Freunde läuft weiter. Zum Spielen am Fernseher.",
   pt_lower_for_all: "Die Verbindung von {name} schafft etwa {got} Mbit/s. Den Stream auf {to} Mbit/s senken, damit alle mithalten? Das Bild startet für ein paar Sekunden neu, alle behalten ihren Platz.",
   pt_lower_to: "Auf {to} Mbit/s senken",
+  rp_hid_touchpad: "Touchpad des Controllers verwenden",
+  rp_hid_touchpad_hint: "Der Browser fragt nach dem Controller: Wähle deinen DualSense oder DualShock 4.",
+  rp_touchpad_bt_limited: "Über diese Bluetooth-Verbindung meldet dein Controller nicht, wo dein Finger auf dem Touchpad ist. Schließe ihn zum Wischen mit einem USB-Kabel an.",
+  rp_hid_touchpad_on: "Das Touchpad des Controllers wird in diesem Browser gelesen.",
 };
 
 export default de;

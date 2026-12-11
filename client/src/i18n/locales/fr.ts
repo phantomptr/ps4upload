@@ -4702,6 +4702,10 @@ const fr: Translations = {
   pt_picture_hint: "Désactivé, cet appareil ne fait qu'inviter vos amis : pas d'image, de son ni de manette ici, et leur partie continue. Pour jouer sur votre télé.",
   pt_lower_for_all: "La connexion de {name} tient environ {got} Mbit/s. Baisser le flux à {to} Mbit/s pour que tout le monde suive ? L'image redémarre quelques secondes et chacun garde sa place.",
   pt_lower_to: "Baisser à {to} Mbit/s",
+  rp_hid_touchpad: "Utiliser le pavé tactile de la manette",
+  rp_hid_touchpad_hint: "Le navigateur demande quelle manette : choisissez votre DualSense ou DualShock 4.",
+  rp_touchpad_bt_limited: "Avec cette connexion Bluetooth, votre manette n'indique pas où se trouve votre doigt sur le pavé tactile. Pour balayer, branchez-la avec un câble USB.",
+  rp_hid_touchpad_on: "Le pavé tactile de la manette est lu dans ce navigateur.",
 };
 
 export default fr;

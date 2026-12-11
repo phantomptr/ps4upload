@@ -18,6 +18,7 @@ import {
   padFromGamepads,
   PadButton,
   padFromKeys,
+  swipesFromKeys,
   playRumble,
   type PadState,
 } from "../lib/remotePlayStream";
@@ -25,6 +26,8 @@ import { makeWatchPlayer, type MsePlayer, type SoundReport, type WatchPlayer, ty
 import { rpInput } from "../state/rpInput";
 import { setScreenWakeReason } from "../lib/androidScreenWake";
 import { setPadForwardReason } from "../lib/androidPadBridge";
+import { SwipePlayer } from "../lib/padSwipe";
+import { installPadTouchReceiver, padTouchState, setPadTouchpad } from "../lib/padTouchpad";
 import type { NetPath } from "./netPath";
 import type { JoinTransport } from "./rtcTransport";
 import { TrackPlayer } from "./trackPlayer";
@@ -192,6 +195,9 @@ export function withRoute(
   };
 }
 
+/** The swipes of the guest's own keys. */
+const guestSwipes = new SwipePlayer();
+
 /** The pad this device is: connected controllers (each through its profile), the keyboard and the
  *  on-screen one, merged. */
 export function devicePad(): PadState {
@@ -201,8 +207,12 @@ export function devicePad(): PadState {
   const touch = rpInput.touchPad;
   const merged = mergePads(mergePads(pads, padFromKeys(guestHeld, guestKeymap())), touch);
   // The page's own PS button (the bar's, the guide's).
-  const buttons = rpInput.ps ? merged.buttons | PadButton.PS : merged.buttons;
-  return { ...merged, buttons, touch: touch.touch ?? null, motion: rpInput.motion ?? null };
+  // The controller's own touchpad, which the Gamepad API never gives (lib/padTouchpad.ts), then a
+  // key set to swipe.
+  const pt = padTouchState();
+  const swipe = guestSwipes.read(swipesFromKeys(guestHeld, guestKeymap()), performance.now());
+  const buttons = merged.buttons | (rpInput.ps ? PadButton.PS : 0) | (pt.click ? PadButton.TOUCHPAD : 0);
+  return { ...merged, buttons, touch: pt.touch ?? touch.touch ?? swipe, motion: rpInput.motion ?? null };
 }
 
 export class JoinSession {
@@ -527,12 +537,16 @@ export function holdWhileJoined(session: JoinSession): () => void {
     setScreenWakeReason("play-together", on);
     // A viewer has no controller: the device's own are left alone.
     setPadForwardReason("play-together", on && !session.snapshot.viewer);
+    // …and a controller's touchpad with them.
+    setPadTouchpad(on && !session.snapshot.viewer, undefined, "guest");
   };
+  installPadTouchReceiver();
   apply();
   const off = session.subscribe(apply);
   return () => {
     off();
     setScreenWakeReason("play-together", false);
     setPadForwardReason("play-together", false);
+    setPadTouchpad(false, undefined, "guest");
   };
 }

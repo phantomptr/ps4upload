@@ -4702,6 +4702,10 @@ const tr: Translations = {
   pt_picture_hint: "Kapalıyken bu cihaz yalnızca arkadaşlarını davet eder: burada görüntü, ses ve kumanda yok, arkadaşlarının oyunu sürer. Televizyonda oynamak için.",
   pt_lower_for_all: "{name} adlı kişinin bağlantısı yaklaşık {got} Mbps taşıyor. Herkes yetişebilsin diye yayını {to} Mbps'e düşürelim mi? Görüntü birkaç saniye yeniden başlar, herkes yerini korur.",
   pt_lower_to: "{to} Mbps'e düşür",
+  rp_hid_touchpad: "Kumandanın dokunmatik yüzeyini kullan",
+  rp_hid_touchpad_hint: "Tarayıcı hangi kumandayı soracak: DualSense veya DualShock 4'ünüzü seçin.",
+  rp_touchpad_bt_limited: "Bu Bluetooth bağlantısında kumandanız, parmağınızın dokunmatik yüzeyin neresinde olduğunu bildirmiyor. Kaydırmak için USB kablosuyla bağlayın.",
+  rp_hid_touchpad_on: "Kumandanın dokunmatik yüzeyi bu tarayıcıda okunuyor.",
 };
 
 export default tr;

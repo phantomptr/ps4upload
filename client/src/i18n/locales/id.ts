@@ -4702,6 +4702,10 @@ const id: Translations = {
   pt_picture_hint: "Saat mati, perangkat ini hanya mengundang teman: tanpa gambar, suara, atau kontroler di sini, dan game teman tetap berjalan. Untuk bermain di TV.",
   pt_lower_for_all: "Koneksi {name} kuat sekitar {got} Mbps. Turunkan stream ke {to} Mbps supaya semua bisa ikut? Gambar dimulai ulang beberapa detik dan semua tetap di tempatnya.",
   pt_lower_to: "Turunkan ke {to} Mbps",
+  rp_hid_touchpad: "Gunakan touchpad kontroler",
+  rp_hid_touchpad_hint: "Browser menanyakan kontroler mana: pilih DualSense atau DualShock 4 Anda.",
+  rp_touchpad_bt_limited: "Lewat koneksi Bluetooth ini, kontroler tidak memberi tahu posisi jari Anda di touchpad. Untuk mengusap, sambungkan dengan kabel USB.",
+  rp_hid_touchpad_on: "Touchpad kontroler dibaca di browser ini.",
 };
 
 export default id;

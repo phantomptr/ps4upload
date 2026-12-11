@@ -4702,6 +4702,10 @@ const it: Translations = {
   pt_picture_hint: "Se disattivato, questo dispositivo invita solo i tuoi amici: niente immagine, audio o controller qui, e la loro partita continua. Per giocare sulla TV.",
   pt_lower_for_all: "La connessione di {name} regge circa {got} Mbps. Abbassare lo stream a {to} Mbps perché tutti stiano al passo? L'immagine riparte per qualche secondo e ognuno tiene il suo posto.",
   pt_lower_to: "Abbassa a {to} Mbps",
+  rp_hid_touchpad: "Usa il touchpad del controller",
+  rp_hid_touchpad_hint: "Il browser chiede quale controller: scegli il tuo DualSense o DualShock 4.",
+  rp_touchpad_bt_limited: "Con questa connessione Bluetooth il controller non indica dove si trova il dito sul touchpad. Per scorrere, collegalo con un cavo USB.",
+  rp_hid_touchpad_on: "Il touchpad del controller viene letto in questo browser.",
 };
 
 export default it;

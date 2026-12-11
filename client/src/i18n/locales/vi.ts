@@ -4702,6 +4702,10 @@ const vi: Translations = {
   pt_picture_hint: "Khi tắt, thiết bị này chỉ mời bạn bè: không có hình, tiếng hay tay cầm ở đây, và trò chơi của bạn bè vẫn tiếp tục. Dùng khi chơi trên TV.",
   pt_lower_for_all: "Kết nối của {name} chịu được khoảng {got} Mbps. Hạ luồng xuống {to} Mbps để mọi người theo kịp? Hình sẽ khởi động lại vài giây và mọi người vẫn giữ chỗ.",
   pt_lower_to: "Hạ xuống {to} Mbps",
+  rp_hid_touchpad: "Dùng bàn cảm ứng của tay cầm",
+  rp_hid_touchpad_hint: "Trình duyệt sẽ hỏi tay cầm nào: hãy chọn DualSense hoặc DualShock 4 của bạn.",
+  rp_touchpad_bt_limited: "Qua kết nối Bluetooth này, tay cầm không báo ngón tay bạn đang ở đâu trên bàn di cảm ứng. Để vuốt, hãy nối bằng cáp USB.",
+  rp_hid_touchpad_on: "Bàn cảm ứng của tay cầm đang được đọc trong trình duyệt này.",
 };
 
 export default vi;

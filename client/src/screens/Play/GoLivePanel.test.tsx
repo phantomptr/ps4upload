@@ -9,7 +9,7 @@ vi.mock("../../state/remotePlay", async () => {
 import type { LiveCheck, LiveRun, StreamStatus } from "../../lib/goLive";
 import { useGoLiveStore } from "../../state/goLive";
 import { GoLiveChip, GoLivePanel, goLiveAvailable, obsFeedAvailable, ObsFeedView, problemText } from "./GoLivePanel";
-import { loadErrorText, removeAfterConfirm, removeConfirmOptions } from "./goLiveText";
+import { removeAfterConfirm, removeConfirmOptions } from "./goLiveText";
 
 // No DOM here (vitest runs in node): static markup, asserting on what is shown.
 const html = (node: React.ReactNode) => renderToStaticMarkup(<>{node}</>);

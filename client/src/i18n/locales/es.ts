@@ -4702,6 +4702,10 @@ const es: Translations = {
   pt_picture_hint: "Desactivado, este dispositivo solo invita a tus amigos: sin imagen, sonido ni mando aquí, y su partida continúa. Para jugar en la tele.",
   pt_lower_for_all: "La conexión de {name} aguanta unos {got} Mbps. ¿Bajar la emisión a {to} Mbps para que todos vayan al día? La imagen se reinicia unos segundos y todos conservan su sitio.",
   pt_lower_to: "Bajar a {to} Mbps",
+  rp_hid_touchpad: "Usar el panel táctil del mando",
+  rp_hid_touchpad_hint: "El navegador pregunta qué mando usar: elige tu DualSense o DualShock 4.",
+  rp_touchpad_bt_limited: "Con esta conexión Bluetooth, tu mando no indica dónde está tu dedo en el panel táctil. Para deslizar, conéctalo con un cable USB.",
+  rp_hid_touchpad_on: "El panel táctil del mando se lee en este navegador.",
 };
 
 export default es;

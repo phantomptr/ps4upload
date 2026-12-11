@@ -4702,6 +4702,10 @@ const ja: Translations = {
   pt_picture_hint: "オフにすると、このデバイスは友達を招待するだけになります。ここでは映像・音声・コントローラーはなく、友達のゲームは続きます。テレビでプレイするときに。",
   pt_lower_for_all: "{name} さんの接続は約 {got} Mbps です。全員が遅れないようにストリームを {to} Mbps に下げますか？映像が数秒間再起動しますが、全員の席はそのままです。",
   pt_lower_to: "{to} Mbps に下げる",
+  rp_hid_touchpad: "コントローラーのタッチパッドを使う",
+  rp_hid_touchpad_hint: "ブラウザがどのコントローラーかを尋ねます。DualSense または DualShock 4 を選んでください。",
+  rp_touchpad_bt_limited: "この Bluetooth 接続では、タッチパッド上の指の位置がコントローラーから送られません。スワイプするには USB ケーブルで接続してください。",
+  rp_hid_touchpad_on: "コントローラーのタッチパッドはこのブラウザで読み取られます。",
 };
 
 export default ja;

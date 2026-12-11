@@ -4702,6 +4702,10 @@ const hu: Translations = {
   pt_picture_hint: "Kikapcsolva ez az eszköz csak meghívja a barátaidat: itt nincs kép, hang és kontroller, a barátaid játéka pedig folytatódik. Tévén játszáshoz.",
   pt_lower_for_all: "{name} kapcsolata kb. {got} Mbit/s-ot bír. Lecsökkented a streamet {to} Mbit/s-ra, hogy mindenki lépést tartson? A kép néhány másodpercre újraindul, mindenki megtartja a helyét.",
   pt_lower_to: "Csökkentés {to} Mbit/s-ra",
+  rp_hid_touchpad: "A kontroller érintőpaneljének használata",
+  rp_hid_touchpad_hint: "A böngésző megkérdezi, melyik kontroller: válaszd a DualSense vagy DualShock 4 kontrolleredet.",
+  rp_touchpad_bt_limited: "Ezen a Bluetooth-kapcsolaton a kontroller nem közli, hol van az ujjad az érintőpadon. A húzáshoz csatlakoztasd USB-kábellel.",
+  rp_hid_touchpad_on: "Ez a böngésző olvassa a kontroller érintőpaneljét.",
 };
 
 export default hu;
