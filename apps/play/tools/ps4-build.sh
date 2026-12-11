@@ -51,7 +51,7 @@ if [[ $stage == pkg ]]; then
     # The toolchain samples' about/right.sprx and sce_module (libc.prx, libSceFios2.prx).
     cp "$tc/samples/graphics/sce_sys/about/right.sprx" "$pk/sce_sys/about/"
     cp "$tc/samples/graphics/sce_module/"*.prx "$pk/sce_module/"
-    cp "$root/tools/ps4/icon0.png" "$pk/sce_sys/" # PS4Upload's icon with a PS4 tag (tools/assets/tag-icon.py)
+    cp "$root/tools/ps4/icon0.png" "$pk/sce_sys/" # the Play icon with a PS4 tag (made by scripts/release/brand-assets.py)
     cp "$assets/font.bin" "$assets/ui-bg.rgba" "$assets/logo.rgba" "$assets/music.pcm" "$pk/assets/"
     cp "$assets/i18n/"*.bin "$pk/assets/i18n/"
     cp "$root/supporters.json" "$pk/assets/"

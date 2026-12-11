@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **New icons.** PS4Upload Play's icon has a play button, and Minion's page has its own icon.
+
 ## 0.0.14
 
 Tried on a PS4 Pro: PS4Upload Play installs, updates, opens, lists the public rooms and closes. Joining a

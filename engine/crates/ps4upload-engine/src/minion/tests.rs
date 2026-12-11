@@ -1421,3 +1421,15 @@ async fn an_accepted_install_can_be_stopped_after_asking() {
     assert!(calls(&t, "POST /api/ps4/install/cancel")[0].contains("\"task\":7"));
     assert_eq!(t.m.events_after(0)[0].kind, "install_cancel");
 }
+
+/// Every page shows Minion's icon, the one kept with the other logos.
+#[test]
+fn the_page_has_minions_icon() {
+    let master =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../branding/icon-minion.svg");
+    let master = std::fs::read_to_string(master).unwrap();
+    assert!(
+        super::html::ICON == master,
+        "copy branding/icon-minion.svg to minion/icon.svg"
+    );
+}

@@ -6,6 +6,8 @@ use super::strings::{rtl, tr, trf};
 
 pub const CSS: &str = include_str!("../../minion/minion.css");
 pub const JS: &str = include_str!("../../minion/minion.js");
+/// The page's icon: the logo with a browser window (branding/icon-minion.svg).
+pub const ICON: &str = include_str!("../../minion/icon.svg");
 
 /// Text for HTML: `& < > " '` as entities.
 pub fn esc(s: &str) -> String {
@@ -166,8 +168,9 @@ impl Frame<'_> {
         format!(
             "<!DOCTYPE html>\n<html lang=\"{lang}\" dir=\"{dir}\"><head><meta charset=\"utf-8\">\
              <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-             <title>{title} · {brand}</title><style>{css}</style></head>\
-             <body{body_attrs}><div class=\"top\"><div class=\"brand\">{brand}</div>\
+             <title>{title} · {brand}</title>\
+             <link rel=\"icon\" href=\"data:image/svg+xml,{icon_url}\"><style>{css}</style></head>\
+             <body{body_attrs}><div class=\"top\"><div class=\"brand\">{ICON}{brand}</div>\
              <div class=\"nav\">{links}</div></div><div class=\"main\" id=\"main\"><h1>{title}</h1>\
              {body}</div><div class=\"foot\">{controls}<br>{footer}</div>\
              <script src=\"{js}\"></script></body></html>",
@@ -176,6 +179,7 @@ impl Frame<'_> {
             title = esc(title),
             brand = self.t("minion_title"),
             css = CSS,
+            icon_url = enc(ICON),
             controls = self.t("minion_controls"),
             footer = self.tf("minion_footer", &[("version", crate::VERSION)]),
             js = self.href("/minion.js"),

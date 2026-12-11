@@ -14,6 +14,9 @@ The masters are SVG: the app icon (branding/icon.svg, icon-dark.svg) and the bar
                   github-social-preview.png (1280x640, the repository's social preview),
                   discord-server-icon.png (512x512) and discord-banner.png (960x540)
 
+  apps/play/tools/ps4/icon0.png                  PS4Upload Play's tile on a PS4, from icon-play.svg
+  engine/crates/ps4upload-engine/minion/icon.svg  Minion's icon, a copy of icon-minion.svg
+
 The app's own icons are made from png/icon-1024.png by `npx tauri icon` (branding/README.md).
 
 Needs rsvg-convert (brew install librsvg / apt install librsvg2-bin), Pillow and fontTools
@@ -23,6 +26,7 @@ Needs rsvg-convert (brew install librsvg / apt install librsvg2-bin), Pillow and
 """
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -132,7 +136,7 @@ def main() -> None:
         for colour in ("black", "white"):
             (B / f"lockup-{shape}-{colour}.svg").write_text(lockup(colour, shape == "stacked"))
 
-    for name in ("icon", "icon-dark"):
+    for name in ("icon", "icon-dark", "icon-play"):
         render(B / f"{name}.svg", PNG / f"{name}-1024.png", w=1024)
     for name in ("mark", "mark-white"):
         render(B / f"{name}.svg", PNG / f"{name}-1024.png", w=1024)
@@ -149,6 +153,18 @@ def main() -> None:
     card((1280, 640), wide, 0.725).save(PNG / "github-social-preview.png", optimize=True)
     card((960, 540), wide, 0.7).save(PNG / "discord-banner.png", optimize=True)
     card((512, 512), mark, 0.6).save(PNG / "discord-server-icon.png", optimize=True)
+    # PS4Upload Play's tile on a PS4: the play icon with a "PS4" tag (the PS5 one: make-art.py).
+    play = ROOT / "apps/play/tools"
+    with tempfile.TemporaryDirectory() as tmp:
+        icon = Image.open(PNG / "icon-play-1024.png").convert("RGBA")
+        flat = Image.new("RGBA", icon.size, (255, 255, 255, 255))
+        flat.alpha_composite(icon)
+        flat.convert("RGB").save(Path(tmp) / "flat.png")
+        args = [sys.executable, str(play / "assets/tag-icon.py"), str(Path(tmp) / "flat.png")]
+        subprocess.run([*args, str(play / "ps4/icon0.png"), "PS4"], check=True)
+    # Minion's page shows its icon (the engine builds without this folder, so it has a copy).
+    minion = (B / "icon-minion.svg").read_text()
+    (ROOT / "engine/crates/ps4upload-engine/minion/icon.svg").write_text(minion)
     print("brand assets written")
 
 
