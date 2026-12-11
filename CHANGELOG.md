@@ -6,6 +6,21 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+Tried on a PS4 Pro: PS4Upload Play installs, opens, lists the public rooms and closes. Joining a
+room is not tested on a PS4 yet. Send the helper again after updating.
+
+- **Install PS4Upload Play** works. It failed with "The engine couldn't use that request", and so did
+  every package from an https link. Your computer now passes the package on, so keep PS4Upload open
+  until it is installed.
+- **Installs** that worked are no longer shown as failed.
+- **Cancelling an install** frees the queue at once.
+- **Rest, restart and power off** say so when the PS4 didn't do it.
+- **Profile pictures** up to 20 MB can be sent. Over about 1.5 MB failed.
+- **Public Play Rooms** always need your yes first, also when another program opens the room.
+- **PS4Upload Play's logo** is no longer cut off on the TV.
+- **Mac:** a capture device's picture shows in Play. **Linux:** a DualShock 4's touchpad and light bar
+  work with the .deb and .rpm. **iPhone:** taking a photo for a user picture no longer closes the app.
+
 ## 0.0.13
 
 Play was tried on a PS4 Pro: 720p and 1080p at 60 fps, the keyboard, the stats and the settings.
