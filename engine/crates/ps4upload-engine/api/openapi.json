@@ -104,6 +104,21 @@
         ],
         "type": "object"
       },
+      "AgainBody": {
+        "properties": {
+          "ids": {
+            "description": "The items to do again (Retry); left out: the whole last run's PS4 again (Continue).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AgentAccessChange": {
         "additionalProperties": false,
         "properties": {
@@ -383,6 +398,17 @@
         "allOf": [
           {
             "properties": {
+              "destination": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/engine.fpkg.Destination"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a game folder goes: `{\"kind\":\"local\"}` (the default: `output_dir` on this computer)\nor `{\"kind\":\"server\",\"source_id\":…,\"dir\":…}`, a folder on a saved server. A package is\nalways made on this computer."
+              },
               "gentle": {
                 "description": "Use less of this computer: about half the cores, at low priority.",
                 "type": "boolean"
@@ -1088,42 +1114,6 @@
         ],
         "type": "object"
       },
-      "Destination": {
-        "description": "A saved destination as the API shows it (never the key).",
-        "properties": {
-          "bandwidth_test": {
-            "description": "Twitch: stream without going public (`?bandwidthtest=true`).",
-            "type": "boolean"
-          },
-          "enabled": {
-            "description": "Included when Go live starts.",
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "description": "The user's name for it (defaults to the site's).",
-            "type": "string"
-          },
-          "preset": {
-            "type": "string"
-          },
-          "server": {
-            "description": "Kick: the server URL from the dashboard. Custom: scheme://host[:port] only (the URL as\nentered is kept with the key, since it often carries one).",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "preset",
-          "label",
-          "server",
-          "bandwidth_test",
-          "enabled"
-        ],
-        "type": "object"
-      },
       "DestinationInput": {
         "description": "What an add or change asks for.",
         "properties": {
@@ -1196,7 +1186,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/components/schemas/Destination"
+            "$ref": "#/components/schemas/engine.golive_dest.Destination"
           }
         ]
       },
@@ -2055,6 +2045,39 @@
         ],
         "type": "object"
       },
+      "FolderRestoreBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ForgetArg": {
         "properties": {
           "addr": {
@@ -2407,6 +2430,13 @@
       "InspectBody": {
         "description": "What a request asks to make: the source, the update to merge in, the output.",
         "properties": {
+          "leave_out_languages": {
+            "description": "Leave these languages' files out (codes as `POST /api/fpkg/languages` lists them: `fr`,\n`pt-BR`, …). Only file and folder names are matched; the game may then miss a file it\nneeds. An unknown code is refused (400).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "name": {
             "description": "The package's file name without `.pkg`; `<CONTENT_ID>-A<APP_VER>-V<VERSION>` by default.",
             "type": [
@@ -6174,6 +6204,18 @@
         ],
         "type": "object"
       },
+      "UncheckedBody": {
+        "properties": {
+          "path": {
+            "description": "The unchecked package: `<name>.pkg.partial`, its full path.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UndoBody": {
         "properties": {
           "moves": {
@@ -7011,6 +7053,88 @@
         },
         "type": "object"
       },
+      "engine.fpkg.Destination": {
+        "description": "Where a build's game folder goes.",
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "local"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "server"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "dir": {
+                    "type": "string"
+                  },
+                  "source_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "dir"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        ]
+      },
+      "engine.golive_dest.Destination": {
+        "description": "A saved destination as the API shows it (never the key).",
+        "properties": {
+          "bandwidth_test": {
+            "description": "Twitch: stream without going public (`?bandwidthtest=true`).",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Included when Go live starts.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "The user's name for it (defaults to the site's).",
+            "type": "string"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "server": {
+            "description": "Kick: the server URL from the dashboard. Custom: scheme://host[:port] only (the URL as\nentered is kept with the key, since it often carries one).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "preset",
+          "label",
+          "server",
+          "bandwidth_test",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "engine.join.AddrBody": {
         "properties": {
           "addr": {
@@ -7816,6 +7940,13 @@
               "null"
             ]
           },
+          "console_drive": {
+            "description": "Also copy each backup to this PS4 drive; \"\" turns it off.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "consoles": {
             "description": "The whole list of PS4s to back up.",
             "items": {
@@ -7838,6 +7969,22 @@
               "null"
             ]
           },
+          "folders": {
+            "description": "The whole list of console folders to back up with the saves.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "game_names": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "interval_minutes": {
             "minimum": 0,
             "type": [
@@ -7849,6 +7996,13 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "layout": {
+            "description": "`by_game` or `by_user`.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -10785,6 +10939,14 @@
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
           },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
           "507": {
             "$ref": "#/components/responses/Error",
             "description": "Not enough space"
@@ -11125,6 +11287,255 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/fpkg/languages": {
+      "post": {
+        "description": "`POST /api/fpkg/languages {source, update?, whole_game?}` → `{languages:[{code, name, files,\nbytes, examples}], total_bytes}`: the languages the game's file and folder names name, the\nlargest first. Only names are read. Refused as `inspect` refuses.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "languages": {},
+                    "total_bytes": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The languages a game's file and folder names name, to leave out of a build",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/unchecked": {
+      "get": {
+        "description": "`GET /api/fpkg/unchecked?dir=` → `{packages:[{path, bytes, output, title, version}]}`: the\npackages in `dir` a build wrote in full and never checked (it, or the engine, stopped while\nit read them back). Not the one a build is working on now.",
+        "parameters": [
+          {
+            "description": "A folder on this computer: its full path.",
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "packages": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Packages in a folder that a build wrote in full but never checked",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/unchecked/delete": {
+      "post": {
+        "description": "`POST /api/fpkg/unchecked/delete {path}` → `{ok:true}`: the unchecked package and what was\nkept beside it are removed. Only such a package: never another file.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UncheckedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove a package a build wrote in full but never checked",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/unchecked/finish": {
+      "post": {
+        "description": "`POST /api/fpkg/unchecked/finish {path}` → 202 and the check's status, followed as a build's\n(`/api/fpkg/builds/{id}`): the package is read back against what was written and, when it\nreads the same, named. Nothing is built again. When it fails the package is kept as it was:\nonly the user's Delete removes it. 409 `busy` while a build runs; 409 `exists` when a file of\nits name is there.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UncheckedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "202": {
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Check a package a build wrote in full and name it (a background check)",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
         }
       }
     },
@@ -29636,6 +30047,124 @@
         }
       }
     },
+    "/api/ps4/saves/auto/runs": {
+      "get": {
+        "description": "`GET /api/ps4/saves/auto/runs` → `{run, summary, history:[summary…], now}`: the last run whole\nand the last runs in short, newest first.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The automatic save backups' last run, each game and folder in each place, and the runs before it",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/saves/auto/runs/cancel": {
+      "post": {
+        "description": "`POST /api/ps4/saves/auto/runs/cancel` → `{cancelled}`: the passes running now stop after the\ngame they are on.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "cancelled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop the automatic save backups running now, after the game they are on",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/auto/runs/continue": {
+      "post": {
+        "description": "`POST /api/ps4/saves/auto/runs/continue {ids?}` → the runs view: a pass for the last run's\nPS4 again (what is done already is not copied twice), or only for `ids` of it. 409 `busy` while\na pass runs for it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Continue the last automatic save backup, or do some of its games again",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/saves/auto/server-test": {
       "post": {
         "description": "`POST /api/ps4/saves/auto/server-test {source, folder}` → `{ok, folder}`: whether backups can\nbe written there (the folder made, a small file written, read back and removed).",
@@ -30133,6 +30662,214 @@
               "host",
               "console",
               "from"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/folders": {
+      "get": {
+        "description": "`GET /api/ps4/saves/folders?addr=&from=local|drive` → `{folders:[{path, backups:[{file, stamp,\nsize, tag}]}]}`: each chosen folder with its backups, newest first.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "`local` (the backup folder on this computer, the default) or `drive` (the PS4 drive).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folders": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4 folders backed up with the saves, and their backups",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/folders/check": {
+      "get": {
+        "description": "`GET /api/ps4/saves/folders/check?path=` → `{ok, path?, error?}`: whether the console folder can\nbe backed up with the saves, its path made plain.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether a PS4 folder can be backed up with the saves",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/folders/restore": {
+      "post": {
+        "description": "`POST /api/ps4/saves/folders/restore {addr, from, path, file}` → `{ok, files, kept}`: the folder\nbackup `file` of the chosen folder `path` written back into it on the PS4. What the folder holds\nnow is zipped first (`kept`, tagged `beforerestore`). Files the backup does not have stay.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "files": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "kept": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a PS4 folder's backup back, keeping what it holds now first",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
             ],
             "in": "body",
             "name": "addr",

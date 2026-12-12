@@ -2,11 +2,17 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FolderOpen, HardDriveDownload, Loader2 } from "lucide-react";
 import {
   getAutoBackup,
+  listUsers,
   runAutoBackup,
   setAutoBackup,
   type AutoBackupChange,
   type AutoBackupState,
 } from "../api/engine";
+import { AutoBackupConsoles } from "./autoBackup/AutoBackupConsoles";
+import { BackupLayoutChoice, layoutSupported } from "./autoBackup/BackupLayoutChoice";
+import { BackupProgressDialog, BackupRunBar, useBackupRuns } from "./autoBackup/BackupProgress";
+import { ConsoleCopyChoice } from "./autoBackup/ConsoleCopyChoice";
+import { FolderBackupChoice, foldersSupported } from "./autoBackup/FolderBackupChoice";
 import { BrowseEngine } from "./BrowseEngine";
 import { Button } from "./Button";
 import { Card } from "./Card";
@@ -14,6 +20,7 @@ import { ErrorCard } from "./ErrorCard";
 import { SaveServerSection } from "./SaveServerSection";
 import { consoleOf, INTERVAL_CHOICES, intervalKey, isOnFor, KEEP_CHOICES, passWords } from "../lib/autoBackup";
 import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { errorText, plainText } from "../lib/errorText";
 import { logAction } from "../lib/appLog";
 import { useOnChange } from "../lib/useOnChange";
@@ -21,6 +28,17 @@ import { useLangStore, useTr } from "../state/lang";
 import { formatDate } from "../lib/formatDate";
 
 const POLL_MS = 5000;
+/** The PS4s the person said No to adding to the automatic backups (on this device). */
+const DECLINED_KEY = "ps4upload.auto_backup.declined";
+
+function readDeclined(): string[] {
+  try {
+    const v: unknown = JSON.parse(safeGetItem(DECLINED_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
 
@@ -36,6 +54,9 @@ export function AutoBackupCard({ addr }: { addr: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dir, setDir] = useState("");
+  const [declined, setDeclined] = useState(readDeclined);
+  const [progressOpen, setProgressOpen] = useState(false);
+  const [userNames, setUserNames] = useState<Map<number, string>>(new Map());
 
   const load = useCallback(async () => {
     try {
@@ -62,6 +83,16 @@ export function AutoBackupCard({ addr }: { addr: string }) {
   }, [load]);
 
   useOnChange(state?.settings.dir, () => setDir(state?.settings.dir ?? ""));
+  const anyRunning = !!state?.consoles.some((c) => c.running);
+  // The record of the runs: asked again whenever a pass starts or ends.
+  const lastPass = state ? (consoleOf(state, addr)?.lastPassMs ?? 0) : 0;
+  const runs = useBackupRuns(false, `${anyRunning}-${lastPass}`);
+  useEffect(() => {
+    if (!progressOpen) return;
+    listUsers(addr, { quiet: true })
+      .then((u) => setUserNames(new Map(u.map((x) => [x.userId >>> 0, x.name]))))
+      .catch(() => undefined);
+  }, [progressOpen, addr]);
 
   const change = async (c: AutoBackupChange, what: string) => {
     setBusy(true);
@@ -73,6 +104,22 @@ export function AutoBackupCard({ addr }: { addr: string }) {
       setError(errorText(tr, e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** A PS4 turned on (its first backup starts when the backups are on) or off. */
+  const choose = async (a: string, on: boolean) => {
+    if (on) {
+      await change({ addConsole: a }, "add console");
+      if (state?.settings.enabled) await runAutoBackup(a).catch(() => undefined);
+      const next = declined.filter((d) => d !== a);
+      setDeclined(next);
+      safeSetItem(DECLINED_KEY, JSON.stringify(next));
+    } else {
+      await change({ removeConsole: a }, "remove console");
+      const next = declined.includes(a) ? declined : [...declined, a];
+      setDeclined(next);
+      safeSetItem(DECLINED_KEY, JSON.stringify(next));
     }
   };
 
@@ -233,6 +280,31 @@ export function AutoBackupCard({ addr }: { addr: string }) {
 
         <SaveServerSection server={s.server} busy={busy} onChange={(server) => void change({ server }, "server")} />
 
+        <AutoBackupConsoles settings={s} busy={busy} declined={declined} onChoose={(a, on) => void choose(a, on)} />
+        {s.consoleDrive !== undefined && (
+          <ConsoleCopyChoice
+            addr={addr}
+            drive={s.consoleDrive}
+            status={state.consoleCopy}
+            disabled={busy}
+            onChange={(consoleDrive) => {
+              if (consoleDrive !== s.consoleDrive) void change({ consoleDrive }, "PS4 drive copy");
+            }}
+          />
+        )}
+        {layoutSupported(s) && (
+          <BackupLayoutChoice settings={s} disabled={busy} onChange={(patch) => void change(patch, "layout")} />
+        )}
+        {foldersSupported(s) && (
+          <FolderBackupChoice
+            addr={addr}
+            folders={s.folders ?? []}
+            driveCopies={!!s.consoleDrive}
+            disabled={busy}
+            onChange={(folders) => void change({ folders }, "folders")}
+          />
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => void runNow()} disabled={busy || !!mine?.running}>
             {mine?.running ? (
@@ -264,8 +336,12 @@ export function AutoBackupCard({ addr }: { addr: string }) {
             ))}
           </div>
         )}
+        <BackupRunBar runs={runs} running={!!mine?.running} onOpen={() => setProgressOpen(true)} onStarted={() => void load()} />
         <p className="text-xs text-[var(--color-muted)]">{tr("auto_backup_same_ps4")}</p>
         {error && <ErrorCard words={error} onDismiss={() => setError(null)} />}
+        {progressOpen && (
+          <BackupProgressDialog onClose={() => setProgressOpen(false)} userName={(id) => userNames.get(id >>> 0)} />
+        )}
       </div>
     </Card>
   );

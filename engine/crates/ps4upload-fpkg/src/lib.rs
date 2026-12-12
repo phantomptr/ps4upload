@@ -17,6 +17,7 @@ pub mod cnt;
 pub mod crypto;
 pub mod keys;
 pub mod kind;
+pub mod languages;
 pub mod license;
 pub mod pfs_source;
 pub mod ps4_app_pkg;
