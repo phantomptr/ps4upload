@@ -26,6 +26,32 @@ async function chord(page: Page) {
   await page.keyboard.up("Control");
 }
 
+/** The card's "Got it" is the top element at its centre (nothing covers it, the picture does not
+ *  clip it), and a press there closes the card. The press is a real mouse press at that point:
+ *  where the browser grants the pointer lock (Linux CI) it goes to the picture, and the card
+ *  takes any press as "Got it"; where it does not, it lands on the button. */
+async function pressGotIt(page: Page) {
+  const ok = page.getByTestId("rp-kbm-card").getByTestId("rp-kbm-card-ok");
+  await expect(ok).toBeVisible();
+  const at = await ok.evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    return {
+      x,
+      y,
+      top: document.elementFromPoint(x, y) === b,
+      inView: y > 0 && y < innerHeight && x > 0 && x < innerWidth,
+      locked: !!document.pointerLockElement,
+    };
+  });
+  if (process.env.KBM_E2E_DEBUG) console.log(`card press: pointer locked = ${at.locked}`);
+  expect(at.top, "the button is the element at its centre").toBe(true);
+  expect(at.inView).toBe(true);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId("rp-kbm-card")).toHaveCount(0);
+}
+
 const stageHasKeys = (page: Page) =>
   page.evaluate(() => !!document.querySelector('[data-testid="rp-stage"]')?.contains(document.activeElement));
 
@@ -45,8 +71,7 @@ test("the release key: shown while playing, gives the keyboard and mouse back, c
   const card = page.getByTestId("rp-kbm-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Your keyboard & mouse now control the PS4. Press Ctrl+Alt to get them back.");
-  await card.getByTestId("rp-kbm-card-ok").click();
-  await expect(card).toBeHidden();
+  await pressGotIt(page);
   const chip = page.getByTestId("rp-kbm-chip");
   await expect(chip).toHaveText("Ctrl+Alt to release");
   await expect(chip).toHaveAttribute("aria-label", "Press Ctrl+Alt to release the keyboard & mouse");
@@ -79,6 +104,9 @@ test("the release key: shown while playing, gives the keyboard and mouse back, c
   await page.keyboard.press("Control+Alt+KeyD");
   await expect(chip).toBeVisible();
   expect(await stageHasKeys(page)).toBe(true);
+  // Released again before using the app's bar (a locked mouse's presses are the picture's).
+  await chord(page);
+  await expect(chip).toHaveCount(0);
 
   // Settings › Controls › Shortcuts: F8 instead; a lone letter is refused with the reason.
   await stage.hover();
@@ -126,3 +154,57 @@ test("the release key: shown while playing, gives the keyboard and mouse back, c
   await expect.poll(() => stageHasKeys(page)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+for (const [w, h] of [
+  [1280, 720],
+  [390, 844],
+] as const) {
+  test.describe(`at ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h } });
+
+    test("the card's button and the chip are over the picture, in a window and in full screen", async ({ page }) => {
+      const { errors } = watchErrors(page);
+      await seedConsole(page);
+      await mockEngine(page, (p) => streaming(p));
+      await padSocket(page);
+      await openScreen(page, "/play", "Play");
+      await page.getByRole("button", { name: "Show it here" }).click();
+      const stage = page.getByTestId("rp-stage");
+      await expect(stage).toBeVisible();
+      const chip = page.getByTestId("rp-kbm-chip");
+      const card = page.getByTestId("rp-kbm-card");
+
+      // In a window: the first card, pressed away.
+      const box = (await stage.boundingBox())!;
+      await page.mouse.click(box.x + 20, box.y + box.height / 2);
+      await expect(card).toHaveAttribute("data-reason", "first");
+      await pressGotIt(page);
+      await expect(chip).toBeVisible();
+      const inStage = async (sel: string) =>
+        page.evaluate((s) => {
+          const el = document.querySelector(`[data-testid="${s}"]`)!.getBoundingClientRect();
+          const st = document.querySelector('[data-testid="rp-stage"]')!.getBoundingClientRect();
+          return el.top >= st.top && el.bottom <= st.bottom && el.left >= st.left && el.right <= st.right;
+        }, sel);
+      expect(await inStage("rp-kbm-chip")).toBe(true);
+      await chord(page);
+      await expect(chip).toHaveCount(0);
+
+      // Full screen (a double click from the free pointer): Esc twice shows the card again, and
+      // its button is on top there too.
+      await page.mouse.dblclick(box.x + 20, box.y + box.height / 2);
+      await expect(stage).toHaveAttribute("data-full", /.+/);
+      await expect(chip).toBeVisible();
+      expect(await inStage("rp-kbm-chip")).toBe(true);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(card).toHaveAttribute("data-reason", "attempt");
+      await expect(card).toContainText("To get your keyboard & mouse back, press Ctrl+Alt.");
+      await pressGotIt(page);
+      await chord(page);
+      await expect(chip).toHaveCount(0);
+      expect(await stageHasKeys(page)).toBe(false);
+      expect(errors).toEqual([]);
+    });
+  });
+}

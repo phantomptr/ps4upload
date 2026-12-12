@@ -191,6 +191,41 @@ export function useKbmRelease({
     };
   }, [locked, playing, escape, showHint]);
 
+  // The card over a captured mouse: the pointer is hidden and held (the browser's lock sends
+  // every press to the picture; the Mac app's grab keeps the cursor where the picture was
+  // clicked), so its button cannot be pointed at. Any press is "Got it" then: it closes the card
+  // and goes nowhere else (not the game, not the picture).
+  const hintUp = !!hint;
+  useEffect(() => {
+    if (!hintUp || !locked) return;
+    let swallowing = false;
+    const stop = (e: Event) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const down = (e: Event) => {
+      swallowing = true;
+      stop(e);
+      setHint(null);
+    };
+    const up = (e: Event) => {
+      if (!swallowing) return;
+      stop(e);
+      if (e.type === "click") swallowing = false;
+    };
+    const downs = ["pointerdown", "mousedown"];
+    const ups = ["pointerup", "mouseup", "click"];
+    for (const t of downs) window.addEventListener(t, down, true);
+    for (const t of ups) window.addEventListener(t, up, true);
+    return () => {
+      for (const t of downs) window.removeEventListener(t, down, true);
+      // The press's own release may come after the card is gone: still swallowed, once.
+      window.setTimeout(() => {
+        for (const t of ups) window.removeEventListener(t, up, true);
+      }, 1000);
+    };
+  }, [hintUp, locked]);
+
   const onKey = useCallback(
     (e: KeyEvt, down: boolean): boolean => {
       if (!playing || typingTarget(e.target)) return false;
