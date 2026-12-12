@@ -111,7 +111,7 @@ import { justEnded } from "../../state/remotePlay";
 
 import { mouseMoved } from "../../lib/gameControls";
 import { captureDelta, isCaptured, releaseCapture, requestCapture, subscribeCapture } from "../../lib/pointerCapture";
-import { DEFAULT_SHORTCUTS } from "../../lib/kbmShortcuts";
+import { useKbmStore } from "../../state/kbm";
 import { installCaptureSafety } from "../../lib/captureSafety";
 import { usePlayPointer } from "./usePlayPointer";
 import { keysFor } from "../../lib/remotePlayStream";
@@ -172,6 +172,8 @@ import { CaptureVideo } from "./CaptureVideo";
 import { SoftwareDecodeNote } from "./SoftwareDecodeNote";
 import { linuxSoftwareVideo, linuxSoftwareVideoAfterCrash } from "../../lib/videoDecoderGuard";
 import { RpKeyboardBox } from "./RpKeyboardBox";
+import { KbmCaptureCard, KbmReleaseChip } from "./KbmHints";
+import { useKbmRelease } from "./useKbmRelease";
 import { RpPasscodeBox } from "./RpPasscodeBox";
 import { pressClosedSettings, SETTINGS_OPENER, SettingsDrawer } from "./SettingsDrawer";
 import { useRpQualityStore } from "../../state/rpQuality";
@@ -626,6 +628,17 @@ export function StreamPanel({
   useEffect(() => setControlsTitle(runningGame ?? ALL_GAMES), [runningGame, setControlsTitle]);
   // The mouse captured on the picture (mouse aim, or the pointer hidden while playing).
   const kbm = usePlayPointer(stage, playing);
+  // The release key (Settings › Controls › Shortcuts): the keyboard and mouse back to this
+  // computer, every key and button they hold on the PS4 let go, the keys back to the app.
+  const kbmKeys = useKbmRelease({
+    stage,
+    playing,
+    onReleased: () => {
+      rpInput.held.clear();
+      stream?.sendPad();
+      showChrome();
+    },
+  });
   const mouseAim = useGameControlsStore((s) => (s.title ? !!s.byTitle[s.title]?.mouse : false));
   // Mouse aim: while the pointer is captured on the picture, its movement and buttons are the
   // right stick and the triggers.
@@ -668,8 +681,8 @@ export function StreamPanel({
   useEffect(() => {
     if (!running) return;
     installCaptureSafety({
-      shortcut: () => DEFAULT_SHORTCUTS.release,
-      escHold: () => true,
+      shortcut: () => useKbmStore.getState().shortcuts.release,
+      escHold: () => useRemotePlayStore.getState().prefs.escHoldRelease,
       log: (m) => log.info("remote-play", m),
     });
   }, [running]);
@@ -1036,12 +1049,22 @@ export function StreamPanel({
   useEffect(() => dropEscRelease, [dropEscRelease]);
   const onKey = useCallback(
     (e: React.KeyboardEvent, down: boolean) => {
+      // The release shortcut first: it is never the game's.
+      if (kbmKeys.onKey(e, down)) {
+        dropEscRelease();
+        return;
+      }
       if (e.code === "Escape" && !full) {
         if (!down) dropEscRelease();
-        else if (!e.repeat && escRelease.current === null && kbm.captured)
+        else if (
+          !e.repeat &&
+          escRelease.current === null &&
+          kbm.captured &&
+          useRemotePlayStore.getState().prefs.escHoldRelease
+        )
           escRelease.current = window.setTimeout(() => {
             escRelease.current = null;
-            kbm.release("esc_held");
+            kbmKeys.release("esc_held");
           }, ESC_HOLD_MS);
       }
       if (e.code === "Escape" && full && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -1086,7 +1109,7 @@ export function StreamPanel({
       else rpInput.held.delete(e.code);
       stream?.sendPad();
     },
-    [full, exitFull, stream, running, dropEscHold, dropEscRelease, kbm],
+    [full, exitFull, stream, running, dropEscHold, dropEscRelease, kbm, kbmKeys],
   );
 
   /** The mouse is working the touch pad now (prefs.mouseTouchpad). */
@@ -1357,6 +1380,22 @@ export function StreamPanel({
             >
               {tr("rp_capture_hint", undefined, "Click the picture to capture the mouse")}
             </div>
+          )}
+          {/* While the stream has the keyboard and mouse: the key that gives them back. */}
+          {playing && kbmKeys.held && prefs.kbmChip && !kbm.captureHint && !settingsOpen && !pip && !kbmKeys.hint && (
+            <KbmReleaseChip low={showBar && !compact} />
+          )}
+          {playing && kbmKeys.hint && !settingsOpen && !pip && (
+            <KbmCaptureCard
+              key={kbmKeys.hint.n}
+              reason={kbmKeys.hint.reason}
+              onDone={() => {
+                // The button is about to go: without this the focus falls to the page, and the
+                // keys (the release key too) stop reaching the picture.
+                stage.current?.focus();
+                kbmKeys.dismissHint();
+              }}
+            />
           )}
           {/* The browser held the sound back (no click right before the session started): any
               click or key starts it; this button says so and is one. */}

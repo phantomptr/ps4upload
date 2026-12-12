@@ -17,7 +17,9 @@ import { ButtonRemap } from "./ButtonRemap";
 import { KeyRemap, type KeyRemapButton } from "./KeyRemap";
 import { RpNetworkSettings } from "./NetworkExtras";
 import { RES_OPTIONS } from "./resOptions";
-import { DEFAULT_SHORTCUTS, shortcutLabel } from "../../lib/kbmShortcuts";
+import { shortcutLabel } from "../../lib/kbmShortcuts";
+import { useKbmStore } from "../../state/kbm";
+import { KbmShortcutsSection } from "./KbmShortcutsSection";
 
 /** Remote Play's settings, one tab at a time (in the settings drawer, SettingsDrawer.tsx). */
 export type SettingsTab = "picture" | "sound" | "controls" | "session";
@@ -331,7 +333,7 @@ export function SettingsBody({ tab, running }: { tab: SettingsTab; running: bool
   const keymap = useRemotePlayStore((s) => s.keymap);
   const setKeymap = useRemotePlayStore((s) => s.setKeymap);
   const num = (v: string) => Number(v);
-  const releaseKey = shortcutLabel(DEFAULT_SHORTCUTS.release);
+  const releaseKey = useKbmStore((s) => shortcutLabel(s.shortcuts.release));
   const later = running ? tr("rp_set_applies_next", undefined, "Applies when you start again") : undefined;
 
   if (tab === "picture") {
@@ -511,6 +513,7 @@ export function SettingsBody({ tab, running }: { tab: SettingsTab; running: bool
 
   return (
     <div className="space-y-6">
+      <KbmShortcutsSection />
       <Section>
         <Toggle
           checked={prefs.capturePointer}

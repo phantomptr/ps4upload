@@ -64,6 +64,11 @@ export interface RpPrefs {
   keepAliveS: number;
   /** Clicking the picture takes the keyboard and hides the pointer. */
   capturePointer: boolean;
+  /** While the stream has the keyboard and mouse, a faint "⌃ ⌥ to release" shows over the
+   *  picture (Settings › Controls › Shortcuts). */
+  kbmChip: boolean;
+  /** Esc held (in a window) gives the keyboard and mouse back too, besides the release key. */
+  escHoldRelease: boolean;
   rumble: boolean;
   /** The controller drawn over the picture: on touch screens (auto), always, or never. */
   touchControls: "auto" | "on" | "off";
@@ -135,6 +140,8 @@ export const DEFAULT_RP_PREFS: RpPrefs = {
   audioBufferMs: 60,
   keepAliveS: 60,
   capturePointer: true,
+  kbmChip: true,
+  escHoldRelease: true,
   rumble: true,
   touchControls: "auto",
   touchOpacity: 1,
