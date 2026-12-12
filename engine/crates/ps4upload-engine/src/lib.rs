@@ -121,6 +121,7 @@ pub mod preflight;
 mod public_limit;
 pub mod queue;
 pub mod registry;
+pub mod remote_sends;
 pub mod remove_helper;
 mod room_art;
 mod room_env;
@@ -579,12 +580,18 @@ pub fn router(state: AppState) -> Router {
             get(api::transfer_list).post(api::transfer_add),
         )
         .route("/api/transfers/archive", post(archives::add_route))
+        .route("/api/transfers/remote", get(remote_sends::list))
         .route("/api/transfers/archive/check", post(archives::check_route))
         .route("/api/transfers/{id}/cancel", post(api::transfer_cancel))
         .route("/api/transfers/{id}/retry", post(api::transfer_retry))
         .route("/api/ps4/logs", get(api::helper_log))
         .route("/api/ps4/games", get(games::list))
         .route("/api/ps4/games/icon", get(games::icon))
+        .route("/api/ps4/games/icon-cache", get(games::icon_cache))
+        .route(
+            "/api/ps4/games/icon-cache/clear",
+            post(games::icon_cache_clear),
+        )
         .route("/api/ps4/apps/launch", post(api::app_launch))
         .route("/api/ps4/apps/stop", post(api::app_stop))
         .route("/api/ps4/apps/running", get(api::app_running))
@@ -878,6 +885,10 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/folder-sizes/cancel", post(folder_sizes::cancel))
         .route("/api/ps4/folder-sizes/queue", get(folder_sizes::queue))
+        .route(
+            "/api/ps4/folder-sizes/settings",
+            post(folder_sizes::settings),
+        )
         .route("/api/ps4/disk-usage/{id}", get(disk_usage::status))
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))
@@ -949,6 +960,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/cheats/download", post(cheat_repos::download))
         // Upload controls: pause, resume, send now, the speed limit.
         .route("/api/transfers/{id}/pause", post(transfer_controls::pause))
+        .route("/api/transfers/{id}/files", get(transfer_controls::files))
         .route(
             "/api/transfers/{id}/resume",
             post(transfer_controls::resume),
@@ -1350,6 +1362,8 @@ pub async fn serve_with(
         state.cheats_live.start(state.clone());
         // A PS4 in rest mode is woken for an upload that waits for it.
         wake_waiting::start(state.clone());
+        // Copies between PS4s say on the receiving PS4 who runs them (remote_sends.rs).
+        remote_sends::start(state.clone());
     }
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {

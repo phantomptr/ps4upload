@@ -37,6 +37,7 @@ import { WhatsNewOnLaunch } from "./WhatsNewOnLaunch";
 import { useConsoleStatusPolling } from "../state/consoleStatus";
 import { usePlayTimeTracking } from "../state/playTime";
 import { useTendPs4Minion } from "../state/minionMemory";
+import { useUploadSettingsLoad } from "../state/uploadSettings";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
 const COLLAPSED_KEY = "ps4upload.sidebar.collapsed.v1";
@@ -355,6 +356,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useMovedConsoleWatch();
   // A .pkg file or a ps4upload:// link the app was opened with.
   useOpenedWithApp();
+  // The engine's upload switches (Settings › Uploads), so what the app adds follows them.
+  useUploadSettingsLoad();
   const tvFrame = useTvFrame();
   if (tvFrame) {
     return (

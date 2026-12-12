@@ -143,7 +143,7 @@ pub struct Uploaded {
 }
 
 /// Knobs for one upload (tests pace it).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Tuning {
     /// Bytes/s for the whole job.
     pub bandwidth_cap: Option<u64>,
@@ -151,6 +151,20 @@ pub struct Tuning {
     pub backoff: Option<Duration>,
     /// How long a PS4 that stopped answering is waited for; default [`AWAY_LIMIT`].
     pub away_limit: Option<Duration>,
+    /// Ask the PS4 to read large files back before they count as written, when its helper can
+    /// (`CAP_READBACK`). On unless turned off.
+    pub readback: bool,
+}
+
+impl Default for Tuning {
+    fn default() -> Self {
+        Tuning {
+            bandwidth_cap: None,
+            backoff: None,
+            away_limit: None,
+            readback: true,
+        }
+    }
 }
 
 /// `dir` + `/` + `name`, one slash between.
@@ -499,7 +513,7 @@ pub(crate) async fn send(
             }
         };
         connected = true;
-        let readback = session.peer_caps() & gen::CAP_READBACK != 0;
+        let readback = tuning.readback && session.peer_caps() & gen::CAP_READBACK != 0;
         let mut opts = SendOptions::upload(&root);
         opts.flags = if readback {
             flags | gen::JF_READBACK
@@ -800,6 +814,7 @@ mod tests {
                 bandwidth_cap: Some(4 << 20),
                 backoff: Some(Duration::from_millis(5)),
                 away_limit,
+                ..Tuning::default()
             },
         )
         .await;

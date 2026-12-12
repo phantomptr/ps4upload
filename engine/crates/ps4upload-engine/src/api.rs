@@ -72,6 +72,9 @@ pub struct PathQuery {
     #[serde(alias = "host", alias = "console")]
     addr: Option<String>,
     path: Option<String>,
+    /// Downloads only: read system files too (Settings › Files & saves › System files).
+    #[serde(default)]
+    unsafe_read: Option<String>,
 }
 
 /// `GET /api/ps4/fs/stat?addr=&path=`
@@ -234,9 +237,15 @@ pub(crate) fn disposition_as(kind: &str, path: &str) -> String {
     format!("{kind}; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
 }
 
-/// `GET /api/ps4/fs/download?addr=&path=`: the file's bytes, read from the PS4 with `fs.read`
-/// as the response streams.
+/// `GET /api/ps4/fs/download?addr=&path=&unsafe_read=`: the file's bytes, read from the PS4 with
+/// `fs.read` as the response streams (a folder: a zip of it). `unsafe_read=1` also reads system
+/// files outside the folders the helper writes to (`FSR_UNSAFE`); reading only, never a change.
 pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+    let flags = if matches!(q.unsafe_read.as_deref(), Some("1" | "true")) {
+        gen::FSR_UNSAFE
+    } else {
+        0
+    };
     let (c, addr) = match client_and_addr(&st, q.addr) {
         Ok(v) => v,
         Err(r) => return *r,
@@ -245,23 +254,23 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
         return bad_path();
     };
     match c.fs_stat(&addr, &path).await {
-        Ok(s) if s.kind == gen::ENTRY_DIR => return folder_download(c, addr, path),
+        Ok(s) if s.kind == gen::ENTRY_DIR => return folder_download(c, addr, path, flags),
         Ok(_) => {}
         Err(e) => return ava1_err(&e),
     }
     let disp = disposition_as("attachment", &path);
-    stream_file(c, addr, path, 0, "application/octet-stream", disp).await
+    stream_file(c, addr, path, flags, "application/octet-stream", disp).await
 }
 
 /// A PS4 folder as a zip (folder_zip.rs).
-fn folder_download(c: std::sync::Arc<Client>, addr: String, path: String) -> Response {
+fn folder_download(c: std::sync::Arc<Client>, addr: String, path: String, flags: u32) -> Response {
     let name = path
         .rsplit('/')
         .find(|n| !n.is_empty())
         .unwrap_or("PS4")
         .to_string();
     let disp = disposition_as("attachment", &format!("{name}.zip"));
-    let zip = crate::folder_zip::stream(c, addr, path, name);
+    let zip = crate::folder_zip::stream(c, addr, path, name, flags);
     (
         [
             (header::CONTENT_TYPE, "application/zip".to_string()),
@@ -462,10 +471,14 @@ pub struct NewTransfer {
     dest: Option<String>,
     /// An earlier transfer's `job_id` (32 hex digits): this one resumes it.
     job_id: Option<String>,
+    /// Added paused: it waits until it is resumed (Start queue).
+    #[serde(default)]
+    paused: bool,
 }
 
-/// `POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this
+/// `POST /api/transfers {addr, src, dest, job_id?, paused?}`: queues an upload of a file or folder on this
 /// computer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.
+/// `paused`: it is added paused and waits for a resume.
 /// `src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it
 /// is read from there, with no copy kept on this computer.
 pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>) -> Response {
@@ -525,7 +538,7 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
     let staged = crate::sources::fetch::staging_root()
         .and_then(|root| crate::sources::fetch::staging_dir_of(&root, &src));
     let src = remote.map_or(src, std::path::PathBuf::from);
-    match st.transfers.add_job(c, addr, src, dest, job_id) {
+    match st.transfers.add_job(c, addr, src, dest, job_id, b.paused) {
         Ok(id) => {
             if let Some(dir) = staged {
                 crate::sources::fetch::release_after_transfer(

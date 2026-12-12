@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { HINT_AFTER_MS, LINK_100_BPS, etaParts, slowCause } from "./slowHint";
+
+const MIB = 1024 * 1024;
+
+describe("slowCause", () => {
+  it("says nothing before half a minute, or without a measured cause", () => {
+    expect(slowCause({ bytesPerSec: MIB, bottleneck: "disk", sustainedMs: HINT_AFTER_MS - 1, capMbps: null })).toBeNull();
+    expect(slowCause({ bytesPerSec: MIB, bottleneck: undefined, sustainedMs: HINT_AFTER_MS, capMbps: null })).toBeNull();
+    // A full receive window says too little by itself.
+    expect(slowCause({ bytesPerSec: MIB, bottleneck: "memory", sustainedMs: HINT_AFTER_MS, capMbps: null })).toBeNull();
+  });
+
+  it("names what holds a slow upload back, but not a fast one", () => {
+    expect(slowCause({ bytesPerSec: MIB, bottleneck: "disk", sustainedMs: HINT_AFTER_MS, capMbps: null })).toBe("disk");
+    expect(slowCause({ bytesPerSec: LINK_100_BPS * 2, bottleneck: "network", sustainedMs: HINT_AFTER_MS, capMbps: null })).toBeNull();
+  });
+
+  it("says a speed limit holds it back when it runs at the limit", () => {
+    expect(slowCause({ bytesPerSec: 4 * MIB, bottleneck: "network", sustainedMs: HINT_AFTER_MS, capMbps: 4 })).toBe("cap");
+    expect(slowCause({ bytesPerSec: MIB, bottleneck: "network", sustainedMs: HINT_AFTER_MS, capMbps: 4 })).toBeNull();
+  });
+});
+
+describe("etaParts", () => {
+  it("splits the time left into sending and the PS4 writing", () => {
+    const e = etaParts({ bytesTotal: 1000, bytesSent: 600, bytesDone: 200, speedBps: 10, writtenBps: 4 });
+    expect(e).toEqual({ transfer: 40, commit: 160, total: 200 });
+  });
+
+  it("takes the PS4 to keep up without a writing pace, and waits for a speed", () => {
+    expect(etaParts({ bytesTotal: 100, bytesSent: 50, bytesDone: 50, speedBps: 5, writtenBps: 0 })).toEqual({
+      transfer: 10,
+      commit: 0,
+      total: 10,
+    });
+    expect(etaParts({ bytesTotal: 100, bytesSent: 50, bytesDone: 50, speedBps: 0 })).toBeNull();
+  });
+});
