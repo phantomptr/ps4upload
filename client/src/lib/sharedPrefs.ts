@@ -71,6 +71,10 @@ export const SHARED: readonly SharedSetting[] = [
   { id: "package.keep_both", key: "ps4upload.package.keep_both" },
   { id: "package.gentle", key: "ps4upload.package.gentle" },
   { id: "notifications.keep_days", key: "ps4upload.notif_prune_days.v1" },
+  // Settings › Uploads and Files & saves.
+  { id: "uploads.always_overwrite", key: "ps4upload.always_overwrite" },
+  { id: "uploads.show_files", key: "ps4upload.show_transfer_files" },
+  { id: "files.system_read", key: "ps4upload.system_file_read" },
 ];
 
 /** The ones every device that uses a PS4 shares through it (lib/meshShare). */

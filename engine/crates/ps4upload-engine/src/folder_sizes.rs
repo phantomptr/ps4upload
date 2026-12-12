@@ -19,6 +19,11 @@
 //! [`MAX_PER_CONSOLE`] folders a PS4, the oldest dropped first), with the time each was measured,
 //! so the app shows how old it is: a change made since (an upload, a delete) is not seen until
 //! the folder is measured again. Not tried on a PS4 yet.
+//!
+//! "Keep folder sizes fresh" (`POST /api/ps4/folder-sizes/settings {keep_fresh}`, off by default,
+//! `keep_fresh` in the queue): when nothing waits here and no upload runs on that PS4, known sizes
+//! older than a day of the folders in a folder opened in Files in the last week are measured
+//! again, each at most once a day.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -66,7 +71,27 @@ struct Stored {
     /// PS4 host → folder → size.
     #[serde(default)]
     consoles: BTreeMap<String, BTreeMap<String, Entry>>,
+    /// Measure known sizes again in the background ("Keep folder sizes fresh").
+    #[serde(default)]
+    keep_fresh: bool,
+    /// PS4 host → the address it was opened at and the folders opened in Files, with when.
+    #[serde(default)]
+    opened: BTreeMap<String, Opened>,
 }
+
+#[derive(Default, Clone, Serialize, Deserialize)]
+struct Opened {
+    addr: String,
+    dirs: BTreeMap<String, u64>,
+}
+
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+/// Folders opened within this long are kept fresh.
+const OPENED_WITHIN_MS: u64 = 7 * DAY_MS;
+/// Opened folders remembered per PS4.
+const MAX_OPENED: usize = 200;
+/// How often the fresh sweep looks.
+const SWEEP_EVERY: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Default)]
 struct Queue {
@@ -85,6 +110,8 @@ pub struct FolderSizes {
     stop: Arc<AtomicBool>,
     started: AtomicBool,
     wake: tokio::sync::Notify,
+    /// When the fresh sweep last tried each (host, folder): at most once a day.
+    tried: Mutex<std::collections::HashMap<(String, String), u64>>,
 }
 
 fn host_key(addr: &str) -> String {
@@ -106,6 +133,91 @@ impl FolderSizes {
             stop: Arc::new(AtomicBool::new(false)),
             started: AtomicBool::new(false),
             wake: tokio::sync::Notify::new(),
+            tried: Mutex::default(),
+        }
+    }
+
+    pub fn keep_fresh(&self) -> bool {
+        self.store().keep_fresh
+    }
+
+    pub fn set_keep_fresh(&self, on: bool) {
+        self.store().keep_fresh = on;
+        self.save();
+        self.wake.notify_one();
+    }
+
+    /// Notes that `dir` was opened in Files (kept for the fresh sweep). True when it was not noted
+    /// in the last hour (the file is then worth writing).
+    pub fn note_opened(&self, addr: &str, dir: &str, now: u64) -> bool {
+        let mut s = self.store();
+        let o = s.opened.entry(host_key(addr)).or_default();
+        o.addr = addr.to_string();
+        let dir = normalize(dir);
+        let fresh = o
+            .dirs
+            .get(&dir)
+            .is_some_and(|at| now.saturating_sub(*at) < 3_600_000);
+        o.dirs.insert(dir, now);
+        while o.dirs.len() > MAX_OPENED {
+            let oldest = o
+                .dirs
+                .iter()
+                .min_by_key(|(_, at)| **at)
+                .map(|(k, _)| k.clone());
+            match oldest {
+                Some(k) => o.dirs.remove(&k),
+                None => break,
+            };
+        }
+        !fresh
+    }
+
+    /// The (address, folder) pairs the fresh sweep would measure again now: known sizes older
+    /// than a day, directly in a folder opened in the last week, not tried in the last day.
+    pub fn stale_opened(&self, now: u64) -> Vec<(String, String)> {
+        let s = self.store();
+        let tried = self.tried.lock().unwrap_or_else(|e| e.into_inner());
+        let mut out = Vec::new();
+        for (host, o) in &s.opened {
+            let Some(m) = s.consoles.get(host) else {
+                continue;
+            };
+            for (dir, at) in &o.dirs {
+                if now.saturating_sub(*at) > OPENED_WITHIN_MS {
+                    continue;
+                }
+                let prefix = if dir == "/" {
+                    "/".to_string()
+                } else {
+                    format!("{dir}/")
+                };
+                for (p, e) in m
+                    .range(prefix.clone()..)
+                    .take_while(|(p, _)| p.starts_with(&prefix))
+                {
+                    let rest = &p[prefix.len()..];
+                    if rest.is_empty() || rest.contains('/') {
+                        continue;
+                    }
+                    let recent = tried
+                        .get(&(host.clone(), p.clone()))
+                        .is_some_and(|t| now.saturating_sub(*t) < DAY_MS);
+                    if now.saturating_sub(e.measured_at_ms) > DAY_MS && !recent {
+                        out.push((o.addr.clone(), p.clone()));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The sweep tried these now.
+    fn mark_tried(&self, items: &[(String, String)], now: u64) {
+        let mut t = self.tried.lock().unwrap_or_else(|e| e.into_inner());
+        t.retain(|_, at| now.saturating_sub(*at) < DAY_MS);
+        for (a, p) in items {
+            t.insert((host_key(a), p.clone()), now);
         }
     }
 
@@ -208,11 +320,12 @@ impl FolderSizes {
             "running": q.running.as_ref().map(|(a, p)| json!({ "addr": a, "path": p })),
             "queued": q.waiting.iter().map(|(a, p)| json!({ "addr": a, "path": p })).collect::<Vec<_>>(),
             "last_error": q.last_error,
+            "keep_fresh": self.keep_fresh(),
         })
     }
 
     /// Starts the worker (once): one folder at a time.
-    fn start(self: &Arc<Self>, st: AppState) {
+    pub fn start(self: &Arc<Self>, st: AppState) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -226,7 +339,25 @@ impl FolderSizes {
                     n
                 };
                 let Some((addr, path)) = next else {
-                    me.wake.notified().await;
+                    // Nothing asked for: with "keep fresh" on, sizes gone stale where nothing runs.
+                    if me.keep_fresh() {
+                        let now = crate::logs::now_ms();
+                        let stale: Vec<(String, String)> = me
+                            .stale_opened(now)
+                            .into_iter()
+                            .filter(|(a, _)| !st.transfers.busy_on(a))
+                            .take(MAX_QUEUE / 10)
+                            .collect();
+                        if !stale.is_empty() {
+                            me.mark_tried(&stale, now);
+                            let mut q = me.q();
+                            for (a, p) in stale {
+                                q.waiting.push_back((a, p));
+                            }
+                            continue;
+                        }
+                    }
+                    let _ = tokio::time::timeout(SWEEP_EVERY, me.wake.notified()).await;
                     continue;
                 };
                 me.stop.store(false, Ordering::Relaxed);
@@ -331,6 +462,12 @@ pub async fn known(State(st): State<AppState>, Query(q): Query<KnownQuery>) -> R
     };
     let fs = global(st.data_dir.as_deref());
     let dir = normalize(if q.dir.is_empty() { "/" } else { &q.dir });
+    if fs.keep_fresh() {
+        if fs.note_opened(&addr, &dir, crate::logs::now_ms()) {
+            fs.save();
+        }
+        fs.start(st.clone());
+    }
     let (me, children) = fs.known(&addr, &dir);
     Json(json!({ "dir": dir, "self": me, "children": children, "queue": fs.queue_json() }))
         .into_response()
@@ -401,6 +538,23 @@ pub async fn queue(State(st): State<AppState>) -> Response {
     Json(global(st.data_dir.as_deref()).queue_json()).into_response()
 }
 
+#[derive(Deserialize)]
+pub struct SettingsBody {
+    keep_fresh: bool,
+}
+
+/// `POST /api/ps4/folder-sizes/settings {keep_fresh}` → the queue (with `keep_fresh`): measure the
+/// sizes Files knows again in the background, at most once a day, only in folders opened there
+/// and only while no upload runs on that PS4. Off by default.
+pub async fn settings(State(st): State<AppState>, Json(b): Json<SettingsBody>) -> Response {
+    let fs = global(st.data_dir.as_deref());
+    fs.set_keep_fresh(b.keep_fresh);
+    if b.keep_fresh {
+        fs.start(st.clone());
+    }
+    Json(fs.queue_json()).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -456,6 +610,33 @@ mod tests {
         assert_eq!(q["queued"][0]["addr"], "b");
         f.put("b", "/x", e(1, 1));
         assert!(f.queue_json()["rev"].as_u64().unwrap() > r0);
+    }
+
+    #[test]
+    fn keep_fresh_measures_old_sizes_in_opened_folders_once_a_day() {
+        let f = FolderSizes::new(None);
+        let now = 100 * DAY_MS;
+        f.put("ps4", "/data/games/Old", e(1, now - 2 * DAY_MS));
+        f.put("ps4", "/data/games/New", e(1, now - DAY_MS / 2));
+        f.put("ps4", "/data/games/Old/inner", e(1, now - 5 * DAY_MS));
+        f.put("ps4", "/data/elsewhere/Old", e(1, now - 3 * DAY_MS));
+        // Nothing opened: nothing to do.
+        assert!(f.stale_opened(now).is_empty());
+        f.note_opened("ps4:9130", "/data/games", now - DAY_MS);
+        let stale = f.stale_opened(now);
+        assert_eq!(
+            stale,
+            vec![("ps4:9130".to_string(), "/data/games/Old".to_string())]
+        );
+        f.mark_tried(&stale, now);
+        assert!(f.stale_opened(now + 1000).is_empty(), "once a day");
+        // A day on, it is due again (and the newer one has gone stale too).
+        assert_eq!(f.stale_opened(now + DAY_MS + 1).len(), 2);
+        // Opened more than a week ago: left alone.
+        let g = FolderSizes::new(None);
+        g.put("ps4", "/data/games/Old", e(1, now - 2 * DAY_MS));
+        g.note_opened("ps4", "/data/games", now - 8 * DAY_MS);
+        assert!(g.stale_opened(now).is_empty());
     }
 
     #[test]

@@ -13,6 +13,7 @@ import { ArrowUp, Folder, HardDrive, Loader2 } from "lucide-react";
 import { getVolumes, listDir, type FsEntry, type Volume } from "../api/engine";
 import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
+import { formatBytes } from "../lib/format";
 import { join, parent } from "../lib/ps4Path";
 import { useTr } from "../state/lang";
 import { BrowseDialog } from "./BrowseEngine";
@@ -64,19 +65,27 @@ type Listing = { state: "loading" } | { state: "ok"; folders: FsEntry[] } | { st
 /** Pages of a folder read at most: its folders, not its files, are what is looked for. */
 const MAX_PAGES = 20;
 
-function Ps4FolderDialog({
+/** A folder on a PS4, browsed from `start` ("/data" by default). `confirmLabel` names the button;
+ *  `note` says what picking a folder does (`bad`: it can't be picked). */
+export function Ps4FolderDialog({
   addr,
   title,
   onClose,
   onPick,
+  start = "/data",
+  confirmLabel,
+  note,
 }: {
   addr: string;
   title: string;
   onClose: () => void;
   onPick: (path: string) => void;
+  start?: string;
+  confirmLabel?: string;
+  note?: (path: string) => { text: string; bad: boolean } | null;
 }) {
   const tr = useTr();
-  const [path, setPath] = useState("/data");
+  const [path, setPath] = useState(start);
   const [again, setAgain] = useState(0);
   const [drives, setDrives] = useState<Volume[]>([]);
   const [listing, setListing] = useState<Listing>({ state: "loading" });
@@ -116,7 +125,9 @@ function Ps4FolderDialog({
   }, [addr, path, again, tr]);
 
   const roots = [...new Set(["/data", ...drives.map((d) => d.path).filter((p) => p.startsWith("/mnt/"))])];
+  const freeOf = (r: string) => drives.find((d) => d.path === r || (r === "/data" && d.path === "/user"))?.free;
   const up = roots.includes(path) ? null : parent(path);
+  const said = note?.(path) ?? null;
   return (
     <Dialog
       title={title}
@@ -126,8 +137,13 @@ function Ps4FolderDialog({
           <Button variant="ghost" onClick={onClose}>
             {tr("cancel")}
           </Button>
-          <Button variant="primary" disabled={listing.state !== "ok"} onClick={() => onPick(path)} data-testid="ps4-use-folder">
-            {tr("auto_backup_use_folder")}
+          <Button
+            variant="primary"
+            disabled={listing.state !== "ok" || !!said?.bad}
+            onClick={() => onPick(path)}
+            data-testid="ps4-use-folder"
+          >
+            {confirmLabel ?? tr("auto_backup_use_folder")}
           </Button>
         </>
       }
@@ -138,6 +154,9 @@ function Ps4FolderDialog({
             <button key={r} type="button" className="chip min-h-9 gap-1.5 px-3 text-xs" aria-pressed={path === r || path.startsWith(`${r}/`)} onClick={() => setPath(r)}>
               <HardDrive size={13} aria-hidden />
               <span dir="ltr">{r}</span>
+              {freeOf(r) !== undefined && (
+                <span className="text-[var(--color-muted)]">{tr("drive_free_short", { size: formatBytes(freeOf(r) ?? 0) })}</span>
+              )}
             </button>
           ))}
         </div>
@@ -181,6 +200,17 @@ function Ps4FolderDialog({
               </li>
             ))}
           </ul>
+        )}
+        {said && (
+          <p
+            role={said.bad ? "alert" : undefined}
+            data-testid="ps4-folder-note"
+            className={`rounded-[var(--radius-field)] border px-3 py-2 text-sm break-words ${
+              said.bad ? "border-[var(--color-bad)] text-[var(--color-bad)]" : "border-[var(--color-border)]"
+            }`}
+          >
+            {said.text}
+          </p>
         )}
       </div>
     </Dialog>

@@ -105,3 +105,81 @@ test("Clear finished takes the uploads that are over off the list, and a failed 
   await expect(page.getByText("done.pkg", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a running upload says what holds it back and splits its time left", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/transfers")
+      return {
+        body: {
+          transfers: [
+            {
+              ...base,
+              id: "t7",
+              src: "/pc/game",
+              state: "running",
+              bytes_done: 1_000_000,
+              bytes_sent: 2_000_000,
+              bytes_total: 10_000_000,
+              speed_bps: 1_000_000,
+              written_bps: 500_000,
+              bottleneck: "disk",
+            },
+          ],
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/transfers", TITLE);
+  await expect(page.getByTestId("bottleneck-line")).toHaveText("Limited by: console disk");
+  const eta = page.getByTestId("eta-breakdown");
+  await expect(eta).toContainText("Transfer");
+  await expect(eta).toContainText("PS4 commit");
+  await expect(eta).toContainText("Total");
+  expect(errors).toEqual([]);
+});
+
+test("a copy another device runs can be taken over from Tasks", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: unknown }[] = [];
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posted.push({ path, body: req.postDataJSON() });
+    if (path === "/api/transfers") return { body: { transfers: [] } };
+    if (path === "/api/transfers/remote")
+      return {
+        body: {
+          supported: true,
+          sends: [
+            {
+              tx_id: "0123456789abcdef0123456789abcdef",
+              from: "192.0.2.11:9130",
+              to: TEST_PS4.addr,
+              src: "/data/games/Big Game",
+              dest: "/data/games",
+              owner_name: "Kitchen phone",
+              mine: false,
+              class: "running_elsewhere",
+              bytes_done: 1024,
+              bytes_total: 4096,
+              updated_ms: 1,
+              can_take_over: true,
+              can_watch: false,
+            },
+          ],
+        },
+      };
+    if (path === "/api/ps4/fs/copy-to") return { body: { id: "t9" } };
+    return undefined;
+  });
+  await openScreen(page, "/transfers", TITLE);
+  const row = page.getByTestId("remote-send");
+  await expect(row).toContainText("Big Game");
+  await expect(row).toContainText("Running on Kitchen phone");
+  await page.getByTestId("remote-send-take").click();
+  await expect
+    .poll(() => posted.find((p) => p.path === "/api/ps4/fs/copy-to")?.body)
+    .toMatchObject({ addr: "192.0.2.11:9130", to: TEST_PS4.addr, job_id: "0123456789abcdef0123456789abcdef", adopt: "take" });
+  expect(errors).toEqual([]);
+});

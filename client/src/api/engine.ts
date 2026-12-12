@@ -832,12 +832,19 @@ export async function deletePath(
 }
 
 /** The URL that answers with the file's bytes (a browser download link, or fetched on desktop). */
+/** Downloads read the PS4's system files too (Settings › Files & saves › System files; set by
+ *  state/uploadSettings). */
+let systemReads = false;
+export function setDownloadSystemFiles(on: boolean): void {
+  systemReads = on;
+}
+
 export function downloadUrl(
   addr: string,
   path: string,
   baseUrl = ENGINE_URL,
 ): string {
-  return `${baseUrl}/api/ps4/fs/download?addr=${q(addr)}&path=${q(path)}`;
+  return `${baseUrl}/api/ps4/fs/download?addr=${q(addr)}&path=${q(path)}${systemReads ? "&unsafe_read=1" : ""}`;
 }
 
 // ---------------------------------------------------------------- Search on the PS4
@@ -1003,7 +1010,18 @@ export interface Transfer {
   jobId?: string;
   /** A copy from another PS4: that PS4's address (`src` is a path on it). */
   fromAddr?: string;
+  /** Bytes the PS4 has received (`bytesDone` is what it has written to its drive). */
+  bytesSent?: number;
+  /** How fast the PS4 writes what it received, while running. */
+  writtenBps?: number;
+  /** What holds a running upload back, as the transfer measures it. */
+  bottleneck?: Bottleneck;
 }
+
+/** What holds an upload back: the network, reading the files on this computer, the PS4's drive,
+ *  the PS4 still creating files, or its full receive window. */
+export type Bottleneck = "network" | "source" | "disk" | "workers" | "memory";
+const BOTTLENECKS: readonly string[] = ["network", "source", "disk", "workers", "memory"];
 
 export type ArchiveFormat = "zip" | "7z" | "rar" | "tar";
 
@@ -1048,7 +1066,36 @@ export function parseTransfer(v: unknown): Transfer | null {
     sendNow: o.send_now === true,
     stalled: o.stalled === true,
     stalledS: num(o.stalled_s),
+    bytesSent: typeof o.bytes_sent === "number" ? num(o.bytes_sent) : undefined,
+    writtenBps: typeof o.written_bps === "number" ? num(o.written_bps) : undefined,
+    bottleneck: typeof o.bottleneck === "string" && BOTTLENECKS.includes(o.bottleneck) ? (o.bottleneck as Bottleneck) : undefined,
   };
+}
+
+/** Settings › Uploads › "Start the queue when you add something" off: what the app adds waits,
+ *  paused, for Start queue (state/uploadSettings sets it from the engine's setting). */
+let holdNew = false;
+export function setHoldNewWork(on: boolean): void {
+  holdNew = on;
+}
+/** `{paused: true}` while new work is held, else nothing. */
+function held(): { paused?: true } {
+  return holdNew ? { paused: true } : {};
+}
+
+/** The files an upload of a file or folder on this computer sends (`more`: there are more than
+ *  listed). Empty for an archive, a copy or a file on a network share. */
+export async function transferFiles(
+  id: string,
+  limit = 200,
+  opts?: RequestOptions,
+): Promise<{ files: { path: string; size: number }[]; more: boolean }> {
+  const o = obj(await request(`/api/transfers/${q(id)}/files?limit=${limit}`, opts));
+  const files = (Array.isArray(o.files) ? o.files : [])
+    .map((f) => obj(f))
+    .filter((f) => typeof f.path === "string")
+    .map((f) => ({ path: f.path as string, size: num(f.size) }));
+  return { files, more: o.more === true };
 }
 
 /** Upload a local file or folder (`src`, a path on this computer) into the PS4 folder `dest`. */
@@ -1061,7 +1108,7 @@ export async function createTransfer(
   const json = obj(
     await request("/api/transfers", {
       method: "POST",
-      json: { addr, src, dest },
+      json: { addr, src, dest, ...held() },
       ...opts,
     }),
   );
@@ -1141,7 +1188,7 @@ export async function createArchiveTransfer(
   const json = obj(
     await request("/api/transfers/archive", {
       method: "POST",
-      json: archiveBody(addr, archive, dest, password, excludes),
+      json: { ...archiveBody(addr, archive, dest, password, excludes), ...held() },
       ...opts,
     }),
   );
@@ -3261,7 +3308,17 @@ export async function sendTransferNow(id: string, opts?: RequestOptions): Promis
   await request(`/api/transfers/${q(id)}/send-now`, { method: "POST", ...opts });
 }
 
-export interface TransferSettings {
+/** The upload switches the engine keeps (Settings › Uploads › Behavior). */
+export interface TransferOptions {
+  /** An upload whose PS4 stopped answering goes on by itself once it is back. */
+  autoResume: boolean;
+  /** The PS4 reads large files back from its drive to check them. */
+  verifyWrites: boolean;
+  /** What is added starts in its turn; off: added paused, for Start queue. */
+  startOnAdd: boolean;
+}
+
+export interface TransferSettings extends TransferOptions {
   /** MB/s for each upload; null for no limit. */
   bandwidthCapMbps: number | null;
   /** A PS4 in rest mode is woken when an upload waits for it. */
@@ -3274,7 +3331,19 @@ function parseTransferSettings(v: unknown): TransferSettings {
   return {
     bandwidthCapMbps: typeof n === "number" && n > 0 ? n : null,
     wakeForUploads: o.wake_for_uploads !== false,
+    autoResume: o.auto_resume !== false,
+    verifyWrites: o.verify_writes !== false,
+    startOnAdd: o.start_on_add !== false,
   };
+}
+
+/** Changes the engine's upload switches; the ones left out stay as they are. */
+export async function setTransferOptions(patch: Partial<TransferOptions>, opts?: RequestOptions): Promise<TransferSettings> {
+  const json: Record<string, boolean> = {};
+  if (patch.autoResume !== undefined) json.auto_resume = patch.autoResume;
+  if (patch.verifyWrites !== undefined) json.verify_writes = patch.verifyWrites;
+  if (patch.startOnAdd !== undefined) json.start_on_add = patch.startOnAdd;
+  return parseTransferSettings(await request("/api/transfers/settings", { method: "POST", json, ...opts }));
 }
 
 /** `addr`: whether that PS4 is woken (each has its own choice). */
@@ -3410,7 +3479,7 @@ export async function addToQueue(
   opts?: RequestOptions,
 ): Promise<QueueItem> {
   const item = parseQueueItem(
-    await request("/api/queue", { method: "POST", json: { addr, kind, request: req, ...extra }, ...opts }),
+    await request("/api/queue", { method: "POST", json: { addr, kind, request: req, ...held(), ...extra }, ...opts }),
   );
   if (!item) throw new EngineError("bad_response", "/api/queue: no item");
   return item;
@@ -4273,13 +4342,89 @@ export async function startCopyTo(
   dest: string,
   overwrite = false,
   opts?: RequestOptions,
+  /** Takes up a copy another device started (`jobId`: its transfer's), ending it there first. */
+  take?: { jobId: string },
 ): Promise<string> {
+  const body = take
+    ? { addr, path, to, dest, overwrite: true, job_id: take.jobId, adopt: "take" }
+    : { addr, path, to, dest, overwrite, ...held() };
   const json = obj(
-    await request("/api/ps4/fs/copy-to", { method: "POST", json: { addr, path, to, dest, overwrite }, timeoutMs: 60000, ...opts }),
+    await request("/api/ps4/fs/copy-to", { method: "POST", json: body, timeoutMs: 60000, ...opts }),
   );
   const id = str(json, "id");
   if (!id) throw new EngineError("bad_response", "/api/ps4/fs/copy-to: no id");
   return id;
+}
+
+/** A copy between two PS4s, as the receiving PS4 keeps it for every device that uses it. */
+export interface RemoteSend {
+  /** Its upload job's id (a transfer's `jobId`). */
+  txId: string;
+  /** The PS4 it is read from and the one it goes to, as the device running it names them. */
+  from: string;
+  to: string;
+  src: string;
+  dest: string;
+  /** The device that runs or ran it. */
+  ownerName: string;
+  /** Started from this engine. */
+  mine: boolean;
+  /** `mine`: running here; else running on another device, paused there, or stopped. */
+  cls: "mine" | "running_elsewhere" | "paused" | "interrupted";
+  bytesDone: number;
+  bytesTotal: number;
+  updatedMs: number;
+  error: string | null;
+  canTakeOver: boolean;
+  canWatch: boolean;
+}
+
+const SEND_CLASSES: readonly string[] = ["mine", "running_elsewhere", "paused", "interrupted"];
+
+export function parseRemoteSends(v: unknown): { supported: boolean; sends: RemoteSend[] } {
+  const o = obj(v);
+  const sends = (Array.isArray(o.sends) ? o.sends : []).flatMap((x): RemoteSend[] => {
+    const r = obj(x);
+    const txId = str(r, "tx_id");
+    const cls = typeof r.class === "string" && SEND_CLASSES.includes(r.class) ? (r.class as RemoteSend["cls"]) : null;
+    if (!txId || !cls) return [];
+    return [
+      {
+        txId,
+        from: str(r, "from") ?? "",
+        to: str(r, "to") ?? "",
+        src: str(r, "src") ?? "",
+        dest: str(r, "dest") ?? "",
+        ownerName: str(r, "owner_name") ?? "",
+        mine: r.mine === true,
+        cls,
+        bytesDone: num(r.bytes_done),
+        bytesTotal: num(r.bytes_total),
+        updatedMs: num(r.updated_ms),
+        error: str(r, "error") ?? null,
+        canTakeOver: r.can_take_over === true,
+        canWatch: r.can_watch === true,
+      },
+    ];
+  });
+  return { supported: o.supported === true, sends };
+}
+
+/** The copies into the PS4 at `addr` that some device started. */
+export async function fetchRemoteSends(addr: string, opts?: RequestOptions): Promise<{ supported: boolean; sends: RemoteSend[] }> {
+  return parseRemoteSends(await request(`/api/transfers/remote?addr=${q(addr)}`, { quiet: true, ...opts }));
+}
+
+/** The game pictures the engine keeps on this computer. */
+export async function getIconCache(opts?: RequestOptions): Promise<{ files: number; bytes: number }> {
+  const o = obj(await request("/api/ps4/games/icon-cache", opts));
+  return { files: num(o.files), bytes: num(o.bytes) };
+}
+
+/** Removes them; each is read from its PS4 again when next shown. What is left (none). */
+export async function clearIconCache(opts?: RequestOptions): Promise<{ files: number; bytes: number }> {
+  const o = obj(await request("/api/ps4/games/icon-cache/clear", { method: "POST", ...opts }));
+  return { files: num(o.files), bytes: num(o.bytes) };
 }
 
 /** Deletes the partial files an unfinished transfer left on a PS4 (one already gone is fine). */

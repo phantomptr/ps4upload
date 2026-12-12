@@ -791,6 +791,11 @@ impl Queue {
 
     /// Ends an item. One someone asked to remove goes away instead.
     async fn finish(self: &Arc<Self>, id: &str, end: End) {
+        // Settings › Uploads: off, an upload whose PS4 went away waits for Retry.
+        let auto_resume = self
+            .transfers
+            .get()
+            .is_none_or(|t| t.settings().auto_resume);
         let console = {
             let mut book = self.book();
             let Some(at) = book.find(id) else { return };
@@ -805,6 +810,7 @@ impl Queue {
                     Status::Paused
                 } else if end.status == Status::Failed
                     && intent.is_none()
+                    && auto_resume
                     && i.comes_back(end.code.as_deref())
                 {
                     Status::Queued
@@ -1403,6 +1409,9 @@ pub struct AddBody {
     /// Among the PS4's waiting items, from 0. Left out: the end of the line.
     #[serde(default)]
     position: Option<usize>,
+    /// Added paused: it waits until it is resumed (Start queue).
+    #[serde(default)]
+    paused: bool,
 }
 
 /// An http(s) link, or a package on a saved network source: the install route reads those.
@@ -1542,8 +1551,9 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
     }
 }
 
-/// `POST /api/queue {addr, kind: "upload"|"archive"|"install", request, label?, position?}` → 201 with the
-/// item. It runs in its turn, after anything else using that PS4 ends.
+/// `POST /api/queue {addr, kind: "upload"|"archive"|"install", request, label?, position?, paused?}` → 201
+/// with the item. It runs in its turn, after anything else using that PS4 ends; with `paused` it
+/// waits for a resume first.
 pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response {
     let Some((addr, console)) = named_console(b.addr) else {
         return crate::missing_addr();
@@ -1583,7 +1593,11 @@ pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response
         addr,
         kind,
         label,
-        status: Status::Queued,
+        status: if b.paused {
+            Status::Paused
+        } else {
+            Status::Queued
+        },
         request,
         added_at_ms: now_ms(),
         started_at_ms: None,

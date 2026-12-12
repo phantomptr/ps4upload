@@ -234,6 +234,10 @@
               "string",
               "null"
             ]
+          },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -948,8 +952,22 @@
               "console"
             ]
           },
+          "adopt": {
+            "description": "`take`, with `job_id`: take up a copy another device started (`remote_sends`), ending it\nthere first when it still runs.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "dest": {
             "description": "The folder on the other PS4 it goes into.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job_id": {
+            "description": "An earlier copy's `job_id` (32 hex digits): this one goes on from what it left.",
             "type": [
               "string",
               "null"
@@ -965,6 +983,10 @@
               "string",
               "null"
             ]
+          },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
           },
           "to": {
             "description": "The other PS4's address.",
@@ -3398,6 +3420,10 @@
               "string",
               "null"
             ]
+          },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
           },
           "src": {
             "type": [
@@ -7011,6 +7037,17 @@
         },
         "type": "object"
       },
+      "engine.folder_sizes.SettingsBody": {
+        "properties": {
+          "keep_fresh": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "keep_fresh"
+        ],
+        "type": "object"
+      },
       "engine.join.AddrBody": {
         "properties": {
           "addr": {
@@ -7491,6 +7528,10 @@
               "string",
               "null"
             ]
+          },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
           },
           "position": {
             "description": "Among the PS4's waiting items, from 0. Left out: the end of the line.",
@@ -7982,9 +8023,27 @@
               "console"
             ]
           },
+          "auto_resume": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "bandwidth_cap_mbps": {
             "description": "MB/s; null or 0 for no limit.",
             "x-rust-type": "Option<Option<f64>>"
+          },
+          "start_on_add": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "verify_writes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "wake_for_uploads": {
             "type": [
@@ -7998,12 +8057,24 @@
       "engine.transfers.Settings": {
         "description": "The settings every upload uses.",
         "properties": {
+          "auto_resume": {
+            "description": "An upload that failed because its PS4 stopped answering goes on by itself once the helper\nanswers again (a few times, while something new lands each time). Off: only Retry.",
+            "type": "boolean"
+          },
           "bandwidth_cap_mbps": {
             "description": "MB/s (1 MB = 1,048,576 bytes) for each upload; none or 0: no limit.",
             "type": [
               "number",
               "null"
             ]
+          },
+          "start_on_add": {
+            "description": "What is added starts when its turn comes. Off: uploads, copies and the engine queue's\nitems are added paused, and nothing runs until they are resumed (Start queue).",
+            "type": "boolean"
+          },
+          "verify_writes": {
+            "description": "The PS4 reads each large file back from its drive and checks it before it counts as\nwritten (when its helper can: `CAP_READBACK`).",
+            "type": "boolean"
           },
           "wake_by_ps4": {
             "additionalProperties": {
@@ -8019,7 +8090,10 @@
         },
         "required": [
           "bandwidth_cap_mbps",
-          "wake_for_uploads"
+          "wake_for_uploads",
+          "auto_resume",
+          "verify_writes",
+          "start_on_add"
         ],
         "type": "object"
       },
@@ -18453,6 +18527,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -20804,7 +20890,9 @@
                       "type": "string"
                     },
                     "queue": {},
-                    "self": {}
+                    "self": {
+                      "type": "string"
+                    }
                   },
                   "type": "object"
                 }
@@ -20979,6 +21067,47 @@
         }
       }
     },
+    "/api/ps4/folder-sizes/settings": {
+      "post": {
+        "description": "`POST /api/ps4/folder-sizes/settings {keep_fresh}` → the queue (with `keep_fresh`): measure the\nsizes Files knows again in the background, at most once a day, only in folders opened there\nand only while no upload runs on that PS4. Off by default.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.folder_sizes.SettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Measure the folder sizes Files knows again in the background, or not",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/fs/chmod": {
       "post": {
         "description": "`POST /api/ps4/fs/chmod {addr, path, mode: \"755\"}` → `{ok:true, mode:\"755\"}`: one file or\nfolder (not what is inside it).",
@@ -21119,7 +21248,7 @@
     },
     "/api/ps4/fs/copy-to": {
       "post": {
-        "description": "`POST /api/ps4/fs/copy-to {addr, path, to, dest, overwrite?}` → `{id}`: copies a file or folder\nfrom the PS4 `addr` into the folder `dest` of the PS4 `to`, through this computer, as a transfer\n(`GET /api/transfers` follows it). Something with that name already there and no `overwrite`:\n409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`. When it does\nnot fit, the transfer ends with `no_room` before anything is sent.",
+        "description": "`POST /api/ps4/fs/copy-to {addr, path, to, dest, overwrite?, job_id?, adopt?, paused?}` → `{id}`:\ncopies a file or folder\nfrom the PS4 `addr` into the folder `dest` of the PS4 `to`, through this computer, as a transfer\n(`GET /api/transfers` follows it). Something with that name already there and no `overwrite`:\n409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`. When it does\nnot fit, the transfer ends with `no_room` before anything is sent.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21390,7 +21519,7 @@
     },
     "/api/ps4/fs/download": {
       "get": {
-        "description": "`GET /api/ps4/fs/download?addr=&path=`: the file's bytes, read from the PS4 with `fs.read`\nas the response streams.",
+        "description": "`GET /api/ps4/fs/download?addr=&path=&unsafe_read=`: the file's bytes, read from the PS4 with\n`fs.read` as the response streams (a folder: a zip of it). `unsafe_read=1` also reads system\nfiles outside the folders the helper writes to (`FSR_UNSAFE`); reading only, never a change.",
         "parameters": [
           {
             "in": "query",
@@ -21410,6 +21539,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -21544,6 +21685,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -21932,6 +22085,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -22227,6 +22392,80 @@
             "required": true
           },
           "response_schema": "binary"
+        }
+      }
+    },
+    "/api/ps4/games/icon-cache": {
+      "get": {
+        "description": "`GET /api/ps4/games/icon-cache` → `{files, bytes}`: the game pictures kept on this computer (the\nengine's), so a screen of games reads each from the PS4 once.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "files": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How many game pictures are kept on this computer, and their size",
+        "tags": [
+          "games"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/games/icon-cache/clear": {
+      "post": {
+        "description": "`POST /api/ps4/games/icon-cache/clear` → `{files, bytes}` left (0 and 0 once cleared): removes\nthe kept game pictures; each is read from its PS4 again when next shown.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "files": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove the game pictures kept on this computer",
+        "tags": [
+          "games"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -22692,6 +22931,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -23266,6 +23517,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -23904,6 +24167,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -28351,6 +28626,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -31202,6 +31489,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -32540,6 +32839,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -32693,7 +33004,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/queue {addr, kind: \"upload\"|\"archive\"|\"install\", request, label?, position?}` → 201 with the\nitem. It runs in its turn, after anything else using that PS4 ends.",
+        "description": "`POST /api/queue {addr, kind: \"upload\"|\"archive\"|\"install\", request, label?, position?, paused?}` → 201\nwith the item. It runs in its turn, after anything else using that PS4 ends; with `paused` it\nwaits for a resume first.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36419,7 +36730,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer.",
+        "description": "`POST /api/transfers {addr, src, dest, job_id?, paused?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`paused`: it is added paused and waits for a resume.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36496,7 +36807,7 @@
     },
     "/api/transfers/archive": {
       "post": {
-        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
+        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?, paused?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36641,9 +36952,96 @@
         }
       }
     },
+    "/api/transfers/remote": {
+      "get": {
+        "description": "`GET /api/transfers/remote?addr=` → `{supported, sends}`: the copies into the PS4 at `addr`\nthat some device started, each with its `class` for this engine (`mine`, `running_elsewhere`,\n`paused`, `interrupted`), `can_take_over` and `can_watch` (always false: a copy's bytes go\nthrough the device that runs it). `supported` false: a helper without shared documents.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "sends": {
+                          "type": "array"
+                        },
+                        "supported": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "sends": {
+                          "items": {},
+                          "type": "array"
+                        },
+                        "supported": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copies into a PS4 that other devices started, to take over or resume",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/transfers/settings": {
       "get": {
-        "description": "`GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?}`:\nthe speed limit for each upload, in MB/s (null: none), and whether a PS4 in rest mode (one\npaired for Remote Play) is woken when an upload waits for it: the PS4 at `addr`, or, without\none, any PS4 with no choice of its own in `wake_by_ps4`.",
+        "description": "`GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?,\nauto_resume, verify_writes, start_on_add}`: the speed limit for each upload, in MB/s (null:\nnone), and whether a PS4 in rest mode (one paired for Remote Play) is woken when an upload waits\nfor it: the PS4 at `addr`, or, without one, any PS4 with no choice of its own in `wake_by_ps4`.\n`auto_resume`: an upload whose PS4 stopped answering goes on by itself once it is back;\n`verify_writes`: the PS4 reads large files back to check them; `start_on_add`: what the app adds\nstarts in its turn (off: it is added paused, for Start queue).",
         "parameters": [
           {
             "description": "The PS4 whose `wake_for_uploads` is asked for.",
@@ -36682,7 +37080,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The upload speed limit, and whether a resting PS4 is woken for an upload",
+        "summary": "The upload speed limit, waking a resting PS4, and the upload switches",
         "tags": [
           "transfers"
         ],
@@ -36701,7 +37099,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, addr?}` → the settings\nnow (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field\nleft out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, auto_resume?,\nverify_writes?, start_on_add?, addr?}` → the settings\nnow (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field\nleft out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36740,7 +37138,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Set the upload speed limit, and whether a resting PS4 is woken for an upload",
+        "summary": "Set the upload speed limit, waking a resting PS4, and the upload switches",
         "tags": [
           "transfers"
         ],
@@ -36806,6 +37204,74 @@
           }
         },
         "summary": "Cancel an upload",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/transfers/{id}/files": {
+      "get": {
+        "description": "`GET /api/transfers/{id}/files?limit=` → `{files: [{path, size}], more}`: what an upload of a\nfile or folder from this computer sends, sorted by path, at most `limit` (200 by default,\n[`MAX_FILES_LISTED`] at most). An archive, a copy from another PS4 or a file on a network\nshare lists nothing. 404 for a transfer that is not there.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "files": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    },
+                    "more": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The files an upload from this computer sends",
         "tags": [
           "transfers"
         ],

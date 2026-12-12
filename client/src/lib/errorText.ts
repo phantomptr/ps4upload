@@ -38,6 +38,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   // Reached through Tailscale now, which does not carry this.
   tailnet_home_only: "tn_home_only",
   exists: "err_exists",
+  // A copy between PS4s another device took over (engine remote_sends.rs).
+  taken_over: "err_taken_over",
   // Two names that are one file where capitals do not count (a USB drive, most Mac and Windows disks).
   name_clash: "err_name_clash",
   undone: "err_restore_undone",

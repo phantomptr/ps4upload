@@ -20,6 +20,8 @@ export interface FolderSizeQueue {
   running: { addr: string; path: string } | null;
   queued: { addr: string; path: string }[];
   lastError: string | null;
+  /** Known sizes are measured again in the background (Settings › Files & saves). */
+  keepFresh: boolean;
 }
 
 export interface FolderSizes {
@@ -58,6 +60,7 @@ export function parseQueue(v: unknown): FolderSizeQueue {
     running: place(o.running),
     queued: (Array.isArray(o.queued) ? o.queued : []).map(place).filter((p): p is { addr: string; path: string } => !!p),
     lastError: typeof o.last_error === "string" ? o.last_error : null,
+    keepFresh: o.keep_fresh === true,
   };
 }
 
@@ -89,6 +92,16 @@ export async function cancelFolderSizes(addr: string, opts?: RequestOptions): Pr
 }
 
 /** Whether this PS4 has folders being measured or waiting. */
+export async function getFolderSizeQueue(opts?: RequestOptions): Promise<FolderSizeQueue> {
+  return parseQueue(await request("/api/ps4/folder-sizes/queue", opts));
+}
+
+/** "Keep folder sizes fresh": the sizes Files knows are measured again, at most once a day, only
+ *  in folders opened there and only while no upload runs on that PS4. */
+export async function setKeepFoldersFresh(on: boolean, opts?: RequestOptions): Promise<FolderSizeQueue> {
+  return parseQueue(await request("/api/ps4/folder-sizes/settings", { method: "POST", json: { keep_fresh: on }, ...opts }));
+}
+
 export function measuringFor(queue: FolderSizeQueue, addr: string): boolean {
   return queue.running?.addr === addr || queue.queued.some((p) => p.addr === addr);
 }

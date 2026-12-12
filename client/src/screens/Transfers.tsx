@@ -1,11 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 /** Below this an upload on a home network is slow: Transfers links to the network check. */
 const SLOW_BPS = 5 * 1024 * 1024;
 import clsx from "clsx";
 import { ChevronsUp, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
-import type { Transfer } from "../api/engine";
+import { startCopyTo, type Transfer } from "../api/engine";
+import { RemoteSends } from "../components/RemoteSends";
+import { BottleneckLine, EtaBreakdown, MirrorButton, SlowTransferHint, TransferFileList } from "../components/TransferExtras";
+import { useUploadElsewhere } from "../components/UploadElsewhereDialog";
+import { useUploadSettings } from "../state/uploadSettings";
 import { DiscardUnfinished } from "../components/DiscardUnfinished";
 import { Button, ErrorCard, RateFigures, Spinner } from "../components";
 import { Card, PageHeader, StatusDot } from "../components/Card";
@@ -105,6 +109,31 @@ function TransfersView({ only }: { only?: string }) {
     setCleared(new Set(next));
   };
   const sum = transfersSummary(mine);
+  const elsewhere = useUploadElsewhere();
+  const loadSettings = useUploadSettings((s) => s.load);
+  // The speed limit as it is now, for the slow-upload hint.
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
+  const jobsKey = state.items.map((t) => t.jobId ?? "").join(",");
+  const ownJobs = useMemo(() => new Set(jobsKey.split(",").filter(Boolean)), [jobsKey]);
+
+  // A copy whose name was taken over there: the same copy into another folder.
+  const copyElsewhere = async (t: Transfer) => {
+    if (!t.fromAddr) return;
+    const folder = await elsewhere.pick(t.addr, t.dest, localBaseName(t.src));
+    if (!folder) return;
+    try {
+      const id = await startCopyTo(t.fromAddr, t.src, t.addr, folder);
+      const act = useActivity
+        .getState()
+        .start("copy_to_ps4", localBaseName(t.src), { addr: t.addr, fromAddr: t.fromAddr, detail: folder, transfers: [id] });
+      followTransfers(act, [id]);
+      void refresh();
+    } catch {
+      // Said on the new row's place: the old one stays for Retry.
+    }
+  };
 
   // A retried upload is a new entry in Activity.
   const retryAndFollow = async (t: Transfer) => {
@@ -158,7 +187,11 @@ function TransfersView({ only }: { only?: string }) {
         </Card>
       )}
 
+      {elsewhere.dialog}
+
       {!only && <QueueCard />}
+
+      {!only && <RemoteSends ownJobs={ownJobs} />}
 
       <SpeedLimitCard />
 
@@ -254,10 +287,15 @@ function TransfersView({ only }: { only?: string }) {
                   <span>{tr("files_progress", { done: t.filesDone, total: t.filesTotal })}</span>
                 )}
                 {t.state === "running" && <span dir="ltr">{formatSpeed(t.speedBps)}</span>}
-                {left !== null && <span>{tr("time_left", { time: formatDuration(left) })}</span>}
+                {left !== null && !t.writtenBps && <span>{tr("time_left", { time: formatDuration(left) })}</span>}
               </div>
 
-              {t.state === "running" && !t.stalled && t.speedBps > 0 && t.speedBps < SLOW_BPS && (
+              {t.state === "running" && !t.stalled && <EtaBreakdown t={t} />}
+              {t.state === "running" && !t.stalled && <BottleneckLine cause={t.bottleneck} />}
+              {t.state === "running" && !t.stalled && <SlowTransferHint t={t} />}
+              <TransferFileList t={t} />
+
+              {t.state === "running" && !t.stalled && !t.bottleneck && t.speedBps > 0 && t.speedBps < SLOW_BPS && (
                 <p className="text-xs text-[var(--color-muted)]">
                   <Link to="/connection?tab=health&focus=network" className="text-[var(--color-accent-bright)] hover:underline">
                     {tr("transfer_why_slow")}
@@ -285,6 +323,14 @@ function TransfersView({ only }: { only?: string }) {
               {t.state === "failed" && (
                 <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>
               )}
+              {t.state === "failed" && t.fromAddr && t.reason === "exists" && (
+                <div>
+                  <Button variant="ghost" size="sm" onClick={() => void copyElsewhere(t)} data-testid="copy-elsewhere">
+                    {tr("upload_elsewhere_title")}
+                  </Button>
+                </div>
+              )}
+              {(t.state === "running" || t.state === "done") && <MirrorButton t={t} />}
               {t.fromAddr && <DiscardUnfinished transfer={t} />}
               {actionError && (
                 <p role="alert" className="text-sm text-[var(--color-bad)]">

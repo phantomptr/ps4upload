@@ -11,6 +11,7 @@ import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
 import { useConfirm } from "../components/ConfirmDialog";
+import { useUploadElsewhere } from "../components/UploadElsewhereDialog";
 import { Dialog } from "../components/Dialog";
 import { OnPs4Packages } from "../components/OnPs4Packages";
 import { InstallHistory } from "../components/InstallHistory";
@@ -131,7 +132,8 @@ function SendView({ addr }: { addr: string }) {
   /** Several sources: reviewed on the page before anything starts. */
   const [batch, setBatch] = useState<BatchRow[]>([]);
   const [batchDest, setBatchDest] = useState(() => firstDest(addr));
-  const { confirm: askFirst, dialog: confirmDialog } = useConfirm();
+  const { confirm: askFirst, choose, dialog: confirmDialog } = useConfirm();
+  const elsewhere = useUploadElsewhere();
 
   const batchRef = useRef(batch);
   useEffect(() => {
@@ -156,7 +158,7 @@ function SendView({ addr }: { addr: string }) {
   const upload = async (dest: string) => {
     const sources = toUpload;
     setToUpload([]);
-    const said = await uploadTo({ addr, dest, sources, confirm: askFirst, tr });
+    const said = await uploadTo({ addr, dest, sources, confirm: askFirst, choose, elsewhere: elsewhere.pick, tr });
     if (said) setNotice(said);
   };
 
@@ -170,7 +172,7 @@ function SendView({ addr }: { addr: string }) {
     if (plan.install.length > 0) setPending((prev) => [...(prev ?? []), ...plan.install]);
     if (plan.unpack.length > 0) setArchives((prev) => [...prev, ...plan.unpack.map((src) => ({ src, dest }))]);
     if (plan.upload.length > 0) {
-      const said = await uploadTo({ addr, dest, sources: plan.upload, confirm: askFirst, tr });
+      const said = await uploadTo({ addr, dest, sources: plan.upload, confirm: askFirst, choose, elsewhere: elsewhere.pick, tr });
       if (said) setNotice(said);
     }
   };
@@ -382,6 +384,7 @@ function SendView({ addr }: { addr: string }) {
       <InstallHistory key={addr} addr={addr} />
 
       {confirmDialog}
+      {elsewhere.dialog}
       {toUpload.length > 0 && (
         <UploadDialog
           addr={addr}
