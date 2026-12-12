@@ -467,7 +467,9 @@ pub struct NewTransfer {
 /// `POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this
 /// computer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.
 /// `src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it
-/// is read from there, with no copy kept on this computer.
+/// is read from there, with no copy kept on this computer. Or an http(s) link: this computer
+/// downloads it piece by piece as it goes to the PS4, saved under the link's file name (the link
+/// must say its size and answer byte ranges).
 pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>) -> Response {
     let (c, addr) = match client_and_addr(&st, b.addr) {
         Ok(v) => v,
@@ -484,7 +486,7 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
         .src
         .as_deref()
         .map(str::trim)
-        .filter(|s| crate::sources::path::is_remote(s))
+        .filter(|s| crate::sources::path::is_remote(s) || crate::link::is_link(s))
         .map(str::to_string);
     let Some(src) = b
         .src
@@ -494,10 +496,29 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
         return api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
-            "src must be an absolute path on this computer, or a remote:// path on a saved source",
+            "src must be an absolute path on this computer, a remote:// path on a saved source, or an http(s) link",
         );
     };
-    if let Some(remote) = &remote {
+    if let Some(link) = remote.as_deref().filter(|s| crate::link::is_link(s)) {
+        // Looked at before it is queued: a link that names no file, cannot be reached or cannot
+        // be read in pieces says so now, not as a failed upload.
+        if let Err(why) = crate::link::save_name(link) {
+            return api_err(StatusCode::BAD_REQUEST, "bad_request", why);
+        }
+        let u = link.to_string();
+        match tokio::task::spawn_blocking(move || crate::link::probe(&u)).await {
+            Ok(Ok(p)) if p.ranges => {}
+            Ok(Ok(_)) => {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "unsupported",
+                    "this link's server cannot send the file in pieces",
+                )
+            }
+            Ok(Err(e)) => return crate::link::link_err(&e),
+            Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+        }
+    } else if let Some(remote) = &remote {
         if let Err(e) = crate::sources::api::stat(remote).await {
             return crate::sources::api::remote_err(&e);
         }

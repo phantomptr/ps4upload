@@ -728,6 +728,7 @@ live feed with this ffmpeg (the next keyframe, at most one a second); without ff
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/packages?addr=` | `{"packages":[...],"truncated"}`: the .pkg files on the drives plugged into the PS4 and in its own `/data`, each as `library/scan` gives it plus `"drive"` (`/mnt/usb0`, `/data`) and `"unread"` (why its header could not be read). At most 256, folders five deep; never the installed games on an extended-storage drive. Nothing is changed |
+| `POST /api/ps4/packages/names` `{"addr","path":"/mnt/usb0/x.pkg","patterns":["{title} [{title_id}]",...]}` | `{"path","file","content_id","title_id","title","kind","version","names":[{"pattern","name"}\|{"pattern","error"}]}`: what a .pkg on the PS4 says about itself, and the file name each pattern gives it (the words of `library/rename`; each name once; none given: the default pattern; at most 20). Nothing is changed: rename it with `fs/rename`. Not a package: 400 `not_a_package` |
 | `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
 | `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
 | `GET /api/library/package/icon?path=<.pkg>` | The package's icon0.png; 404 `not_found` when it carries none that can be read |
@@ -860,6 +861,8 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length`. An install through nexHEN also has `"via":"nexhen"`, and `message` when it failed (`error` `nexhen_failed`, `nexhen_paused` or `nexhen_stuck`) |
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
+| `GET /api/ps4/install/links` | `{"links":[{"id","name","url","size","sent","requests","idle_s","src"}]}`: the packages this computer is serving to a PS4's installer (Stream & install), the most recently asked for first. `sent` counts every byte sent (a part asked for again counts again); `name` is the content ID |
+| `POST /api/ps4/install/links/stop` `{"ids":[...]}` | `{"stopped"}`: those links answer 404 from now on; an install still downloading one stops getting it |
 | `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
 | `GET /api/ps4/install/history?addr=&limit=50` | `{"addr","runs":[{"id","addr","source","src","state","phase","phases":[{"name","state","started_at_ms","ended_at_ms"?,"message"?}],"content_id","title_id","kind","size","patch","task","url"?,"reach"?,"verified"?,"reason"?,"error"?,"ps4_code"?,"started_at_ms","finished_at_ms"?}]}`: this PS4's installs, running ones first, then the ended ones kept, newest first |
 | `POST /api/ps4/install/history/clear` `{"addr"}` | `{"ok":true}`: forgets this PS4's ended installs; running ones stay, and nothing on the PS4 changes |
@@ -1048,7 +1051,7 @@ What is broken or left over among a PS4's games, and the fixes that can be made 
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/health/scan?addr=` | `{"findings":[{"id","kind","severity":"warn"\|"info","title_id"?,"path"?,"size"?,"message","fix":"uninstall"\|"uninstall_patch"\|"delete"\|null}],"checked":{"games","game_folders","patches","addons"}}`. Read only |
-| `GET /api/ps4/health/junk?addr=` | `{"findings":[...leftovers],"total_bytes"}`: a quick look at `/data` and `/data/pkg` only (the cleanup scan walks all of `/data`) |
+| `GET /api/ps4/health/junk?addr=` | `{"findings":[...leftovers],"total_bytes"}`: a quick look at `/data` and `/data/pkg` only (the cleanup scan walks all of `/data`), and the speed test's files left in `/data/ps4upload/speedtest` for over ten minutes (none while a speed test runs) |
 | `POST /api/ps4/health/fix` `{"addr","ids":["leftover:/data/pkg/a.pkg.ava-part",...]}` | `{"results":[{"id","ok","fix"?,"job"?,"error"?}]}`: scans again, then fixes each finding named. `error`: `not_found` (no longer there), `no_fix`, `refused` (the PS4 said no), `not_allowed` |
 
 What a scan finds:
@@ -1290,7 +1293,7 @@ a week are removed when the next one starts.
 |---|---|
 | `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it, and the listing stops when the request is dropped). Into a USB drive (`/mnt/usbN`), two names that differ only in capital letters: 409 `name_clash` with both names, as the upload itself answers before sending anything |
-| `POST /api/transfers` `{"addr","src":"<local file or folder, or a remote:// path>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it |
+| `POST /api/transfers` `{"addr","src":"<local file or folder, a remote:// path, or an http(s) link>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it. A link: this computer downloads it piece by piece as it goes to the PS4, saved under the link's file name; it is looked at first: no file name in it 400 `bad_request`, a server that does not answer byte ranges 400 `unsupported`, not there 404 `not_found`, not reached 502 `link_unreachable` |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}`. The 500 newest that ended are kept; one that waits, runs or is paused always |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4); one a save restore undid (`reason: "undone"`): 409 `undone` |

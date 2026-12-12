@@ -3374,6 +3374,35 @@
         ],
         "type": "object"
       },
+      "NamesBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "path": {
+            "description": "The .pkg on the PS4.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patterns": {
+            "description": "The patterns to name it by (`pkg_rename::TOKENS`); none: the default one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "NewTransfer": {
         "properties": {
           "addr": {
@@ -5682,6 +5711,17 @@
           "cancelled"
         ],
         "type": "string"
+      },
+      "StopBody": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
       },
       "StreamBody": {
         "properties": {
@@ -22473,7 +22513,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Leftover files from uploads and writes that did not finish, in /data and /data/pkg",
+        "summary": "Leftover files from uploads and writes that did not finish, in /data and /data/pkg, and old speed-test files",
         "tags": [
           "storage"
         ],
@@ -23169,6 +23209,92 @@
             "name": "addr",
             "required": true
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/install/links": {
+      "get": {
+        "description": "`GET /api/ps4/install/links` → `{links:[{id, name, url, size, sent, requests, idle_s, src}]}`:\nthe packages this computer is serving to a PS4's installer (Stream & install), the most\nrecently asked for first. `sent` counts every byte sent (a part asked for again counts again).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The install links this computer is serving to a PS4's installer",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/install/links/stop": {
+      "post": {
+        "description": "`POST /api/ps4/install/links/stop {ids}` → `{stopped}`: those links answer 404 from now on (an\ninstall still downloading one stops getting it).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "stopped": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop serving install links",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }
@@ -25108,6 +25234,75 @@
               "console"
             ],
             "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/packages/names": {
+      "post": {
+        "description": "`POST /api/ps4/packages/names {addr, path, patterns}` → `{path, file, content_id, title_id,\ntitle, kind, version, names:[{pattern, name}|{pattern, error}]}`: what a .pkg on the PS4 says\nabout itself (its header and param.sfo, read with a few small reads), and the file name each\npattern gives it (as Rename does for packages on this computer). Nothing is changed: Files\nrenames it with `POST /api/ps4/fs/rename`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "content_id": {},
+                    "file": {},
+                    "kind": {},
+                    "names": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "path": {},
+                    "title": {},
+                    "title_id": {},
+                    "version": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What a package on the PS4 says about itself, and the file name each pattern gives it",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
             "name": "addr",
             "required": false
           },
@@ -36419,7 +36614,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer.",
+        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer. Or an http(s) link: this computer\ndownloads it piece by piece as it goes to the PS4, saved under the link's file name (the link\nmust say its size and answer byte ranges).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36475,7 +36670,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Queue an upload of a file or folder to the PS4",
+        "summary": "Queue an upload of a file or folder to the PS4 (or of a link's file, downloaded by this computer)",
         "tags": [
           "transfers"
         ],

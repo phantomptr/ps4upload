@@ -228,6 +228,108 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<PackagesQuery>) ->
     Json(json!({ "packages": list, "truncated": truncated })).into_response()
 }
 
+#[derive(Deserialize)]
+pub struct NamesBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// The .pkg on the PS4.
+    pub path: Option<String>,
+    /// The patterns to name it by (`pkg_rename::TOKENS`); none: the default one.
+    #[serde(default)]
+    pub patterns: Vec<String>,
+}
+
+/// At most this many patterns in one request.
+const MAX_PATTERNS: usize = 20;
+
+/// The names `p` gets by `patterns`, in their order, each once; a pattern with a mistake gets its
+/// `error` instead.
+pub fn names_for(p: &Package, patterns: &[String]) -> Vec<serde_json::Value> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for pattern in patterns {
+        match crate::pkg_rename::check_pattern(pattern) {
+            Err(why) => out.push(json!({ "pattern": pattern, "error": why })),
+            Ok(()) => {
+                let name = crate::pkg_rename::file_name(pattern, p);
+                if seen.insert(name.clone()) {
+                    out.push(json!({ "pattern": pattern, "name": name }));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `POST /api/ps4/packages/names {addr, path, patterns}` → `{path, file, content_id, title_id,
+/// title, kind, version, names:[{pattern, name}|{pattern, error}]}`: what a .pkg on the PS4 says
+/// about itself (its header and param.sfo, read with a few small reads), and the file name each
+/// pattern gives it (as Rename does for packages on this computer). Nothing is changed: Files
+/// renames it with `POST /api/ps4/fs/rename`.
+pub async fn names(State(st): State<AppState>, Json(b): Json<NamesBody>) -> Response {
+    let Some(path) = b
+        .path
+        .map(|p| p.trim().to_string())
+        .filter(|p| p.starts_with('/') && p.to_ascii_lowercase().ends_with(".pkg"))
+    else {
+        return crate::api_err(
+            axum::http::StatusCode::BAD_REQUEST,
+            "bad_request",
+            "path is a .pkg on the PS4",
+        );
+    };
+    if b.patterns.len() > MAX_PATTERNS {
+        return crate::api_err(
+            axum::http::StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("at most {MAX_PATTERNS} patterns"),
+        );
+    }
+    let (c, addr) = match crate::api::client_and_addr_pub(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let stat = match c.fs_stat(&addr, &path).await {
+        Ok(s) => s,
+        Err(e) => return ava1_err(&e),
+    };
+    let read = library::console_package(
+        &st.library,
+        &format!("ps4://{addr}{path}"),
+        (stat.size, stat.mtime),
+        &path,
+        Arc::new(ConsoleFile {
+            client: c.clone(),
+            addr: addr.clone(),
+            path: path.clone(),
+            size: stat.size,
+        }),
+    )
+    .await;
+    let pkg = match read {
+        Ok(p) => p,
+        Err(why) => {
+            return crate::api_err(axum::http::StatusCode::BAD_REQUEST, "not_a_package", why)
+        }
+    };
+    let patterns = if b.patterns.is_empty() {
+        vec![crate::pkg_rename::DEFAULT_PATTERN.to_string()]
+    } else {
+        b.patterns
+    };
+    Json(json!({
+        "path": pkg.path,
+        "file": pkg.file,
+        "content_id": pkg.content_id,
+        "title_id": pkg.title_id,
+        "title": pkg.title,
+        "kind": pkg.kind,
+        "version": pkg.version,
+        "names": names_for(&pkg, &patterns),
+    }))
+    .into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,5 +355,35 @@ mod tests {
         assert!(goes_into("/data", "/data", 0, "pkg"));
         assert!(!goes_into("/data", "/data/a/b/c/d", 4, "e"));
         assert!(!goes_into("/mnt/usb0", "/mnt/usb0", 0, ".Trashes"));
+    }
+
+    #[test]
+    fn each_pattern_names_the_package_once() {
+        let p = Package {
+            file: "x.pkg".into(),
+            content_id: "UP0102-CUSA33878_00-RE2RBIOHAZARD200".into(),
+            title_id: "CUSA33878".into(),
+            title: "Resident Evil 2".into(),
+            kind: "game".into(),
+            version: "01.00".into(),
+            ..Package::default()
+        };
+        let pats: Vec<String> = [
+            "{title} [{title_id}] [v{version}] [{kind}]",
+            "{title} [{title_id}] [v{version}] [{kind}]",
+            "{title_id}",
+            "{nope}",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let got = names_for(&p, &pats);
+        assert_eq!(got.len(), 3);
+        assert_eq!(
+            got[0]["name"],
+            "Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg"
+        );
+        assert_eq!(got[1]["name"], "CUSA33878.pkg");
+        assert!(got[2]["error"].is_string());
     }
 }
