@@ -478,6 +478,64 @@ pub(crate) async fn icon_png(
     Ok(bytes)
 }
 
+/// The game pictures kept on this computer: every PS4's `icons` folder under `<data>/games`.
+fn icon_dirs(st: &AppState) -> Vec<PathBuf> {
+    let root = st
+        .data_dir
+        .clone()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("games");
+    let Ok(rd) = std::fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    rd.flatten()
+        .map(|e| e.path().join("icons"))
+        .filter(|p| p.is_dir())
+        .collect()
+}
+
+/// Files and bytes of the kept game pictures.
+pub fn icon_cache_stats(st: &AppState) -> (u64, u64) {
+    let (mut files, mut bytes) = (0u64, 0u64);
+    for d in icon_dirs(st) {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            if let Ok(m) = e.metadata() {
+                if m.is_file() {
+                    files += 1;
+                    bytes += m.len();
+                }
+            }
+        }
+    }
+    (files, bytes)
+}
+
+/// `GET /api/ps4/games/icon-cache` → `{files, bytes}`: the game pictures kept on this computer (the
+/// engine's), so a screen of games reads each from the PS4 once.
+pub async fn icon_cache(State(st): State<AppState>) -> Response {
+    let (files, bytes) = tokio::task::spawn_blocking(move || icon_cache_stats(&st))
+        .await
+        .unwrap_or((0, 0));
+    Json(json!({ "files": files, "bytes": bytes })).into_response()
+}
+
+/// `POST /api/ps4/games/icon-cache/clear` → `{files, bytes}` left (0 and 0 once cleared): removes
+/// the kept game pictures; each is read from its PS4 again when next shown.
+pub async fn icon_cache_clear(State(st): State<AppState>) -> Response {
+    let (files, bytes) = tokio::task::spawn_blocking(move || {
+        for d in icon_dirs(&st) {
+            if let Err(e) = std::fs::remove_dir_all(&d) {
+                ps4upload_core::clog!(Warn, "games", "cannot clear {}: {e}", d.display());
+            }
+        }
+        icon_cache_stats(&st)
+    })
+    .await
+    .unwrap_or((0, 0));
+    ps4upload_core::clog!(Info, "games", "cached game pictures cleared");
+    Json(json!({ "files": files, "bytes": bytes })).into_response()
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;

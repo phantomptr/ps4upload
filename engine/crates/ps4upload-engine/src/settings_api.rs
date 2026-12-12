@@ -211,6 +211,27 @@ const SETTINGS: &[Setting] = &[
         default: Default_::Bool(false),
         description: "Make package goes easy on the computer.",
     },
+    Setting {
+        name: "always_overwrite",
+        key: "uploads.always_overwrite",
+        kind: TRUE_FALSE,
+        default: Default_::Bool(false),
+        description: "Uploads replace what has the same name in the PS4 folder without asking.",
+    },
+    Setting {
+        name: "show_file_list",
+        key: "uploads.show_files",
+        kind: TRUE_FALSE,
+        default: Default_::Bool(true),
+        description: "Show an upload's files under its progress bar.",
+    },
+    Setting {
+        name: "system_file_read",
+        key: "files.system_read",
+        kind: TRUE_FALSE,
+        default: Default_::Bool(false),
+        description: "Files may download the PS4's system files too (reading only).",
+    },
 ];
 
 fn json_number(n: f64) -> Value {

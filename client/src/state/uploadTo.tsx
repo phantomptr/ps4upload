@@ -1,5 +1,5 @@
 import { createTransfer, type FsEntry } from "../api/engine";
-import type { ConfirmOptions } from "../components/ConfirmDialog";
+import type { ConfirmOptions, ConfirmResult } from "../components/ConfirmDialog";
 import { FolderDiffNote } from "../components/FolderDiffNote";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
@@ -8,6 +8,7 @@ import { releaseAfterTransfer, releaseCopy } from "../lib/pickedFiles";
 import { join, localBaseName } from "../lib/ps4Path";
 import { errorWords, followTransfers, useActivity } from "./activity";
 import type { Translator } from "./lang";
+import { useUploadSettings } from "./uploadSettings";
 
 /** How starting an upload went, in words. */
 export interface UploadSaid {
@@ -15,12 +16,16 @@ export interface UploadSaid {
   text: string;
   /** Some uploads did start: they can be followed. */
   toTransfers?: boolean;
+  /** How many were added. */
+  added?: number;
 }
 
 /**
  * Uploads files and folders of this computer into a folder on the PS4, from Files or from
- * Upload & Install. Names already there are asked about first: replace them, or leave them out.
- * Null when there was nothing to do, or everything was left out.
+ * Upload & Install. Names already there are asked about first: replace them, put them in another
+ * folder (with `ask` and `elsewhere`), or leave them out. Settings › Uploads › "Always
+ * overwrite without asking" replaces them unasked. Null when there was nothing to do, or
+ * everything was left out.
  */
 export async function uploadTo({
   addr,
@@ -28,6 +33,8 @@ export async function uploadTo({
   sources: all,
   here: known,
   confirm,
+  ask,
+  elsewhere,
   tr,
 }: {
   addr: string;
@@ -36,6 +43,11 @@ export async function uploadTo({
   /** What is in the folder already, when the caller has read all of it. */
   here?: ReadonlyMap<string, FsEntry["kind"]>;
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
+  /** Asks Replace, Another folder or Leave these out (useConfirm's `ask`); without it, Replace or
+   *  Leave these out. */
+  ask?: (opts: ConfirmOptions) => Promise<ConfirmResult>;
+  /** Picks the other folder (components/UploadElsewhereDialog). */
+  elsewhere?: (addr: string, dest: string, name: string) => Promise<string | null>;
   tr: Translator;
 }): Promise<UploadSaid | null> {
   if (all.length === 0) return null;
@@ -46,10 +58,13 @@ export async function uploadTo({
     for (const src of all) releaseCopy(src);
     return { tone: "bad", text: errorText(tr, e) };
   }
-  const clashes = all.filter((src) => here.has(localBaseName(src)));
+  const clashes = useUploadSettings.getState().alwaysOverwrite
+    ? []
+    : all.filter((src) => here.has(localBaseName(src)));
   let sources = all;
+  let moved: UploadSaid | null = null;
   if (clashes.length > 0) {
-    const replace = await confirm({
+    const question: ConfirmOptions = {
       title: tr("upload_replace_title", { count: clashes.length }),
       // A folder over a folder: what it would change, for the first few.
       body: (
@@ -64,16 +79,29 @@ export async function uploadTo({
         </div>
       ),
       details: clashes.map(localBaseName),
-      confirmLabel: tr("upload_replace"),
-      cancelLabel: tr("upload_skip_these"),
       // Replacing overwrites what is on the PS4: the red button, and Enter lands on Skip.
       danger: true,
-    });
-    if (!replace) {
-      sources = all.filter((src) => !clashes.includes(src));
-      for (const src of clashes) releaseCopy(src);
+    };
+    const labels = { confirmLabel: tr("upload_replace"), cancelLabel: tr("upload_skip_these") };
+    let answer: "replace" | "elsewhere" | "skip";
+    if (ask && elsewhere) {
+      const r = await ask({ ...question, ...labels, otherLabel: tr("upload_elsewhere_choice") });
+      answer = r.confirmed ? "replace" : r.choice === "other" ? "elsewhere" : "skip";
+    } else {
+      answer = (await confirm({ ...question, ...labels })) ? "replace" : "skip";
     }
-    if (sources.length === 0) return null;
+    if (answer !== "replace") {
+      sources = all.filter((src) => !clashes.includes(src));
+      const folder =
+        answer === "elsewhere" && elsewhere ? await elsewhere(addr, dest, localBaseName(clashes[0])) : null;
+      if (folder) {
+        // The other folder may have them too: asked again there.
+        moved = await uploadTo({ addr, dest: folder, sources: clashes, confirm, ask, elsewhere, tr });
+      } else {
+        for (const src of clashes) releaseCopy(src);
+      }
+    }
+    if (sources.length === 0) return moved;
   }
   let added = 0;
   let firstError: unknown = null;
@@ -99,5 +127,8 @@ export async function uploadTo({
       toTransfers: added > 0,
     };
   }
-  return { tone: "good", text: tr("upload_added", { count: added }), toTransfers: true };
+  // The ones put in another folder: their trouble is said, else all of them count.
+  if (moved?.tone === "bad") return { ...moved, toTransfers: true };
+  const count = added + (moved?.added ?? 0);
+  return { tone: "good", text: tr("upload_added", { count }), toTransfers: true, added: count };
 }

@@ -62,6 +62,16 @@ pub struct CopyToBody {
     /// Replace files with the same names (a folder keeps its other files).
     #[serde(default)]
     pub overwrite: bool,
+    /// An earlier copy's `job_id` (32 hex digits): this one goes on from what it left.
+    #[serde(default)]
+    pub job_id: Option<String>,
+    /// `take`, with `job_id`: take up a copy another device started (`remote_sends`), ending it
+    /// there first when it still runs.
+    #[serde(default)]
+    pub adopt: Option<String>,
+    /// Added paused: it waits until it is resumed (Start queue).
+    #[serde(default)]
+    pub paused: bool,
 }
 
 /// A copy as asked for, its paths checked.
@@ -231,13 +241,29 @@ fn exists() -> &'static str {
     "something with that name is already on the other PS4"
 }
 
-/// `POST /api/ps4/fs/copy-to {addr, path, to, dest, overwrite?}` → `{id}`: copies a file or folder
+/// `POST /api/ps4/fs/copy-to {addr, path, to, dest, overwrite?, job_id?, adopt?, paused?}` → `{id}`:
+/// copies a file or folder
 /// from the PS4 `addr` into the folder `dest` of the PS4 `to`, through this computer, as a transfer
 /// (`GET /api/transfers` follows it). Something with that name already there and no `overwrite`:
 /// 409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`. When it does
 /// not fit, the transfer ends with `no_room` before anything is sent.
 pub async fn start(State(st): State<AppState>, Json(b): Json<CopyToBody>) -> Response {
-    let overwrite = b.overwrite;
+    let job = match b.job_id.as_deref().map(str::trim).filter(|j| !j.is_empty()) {
+        None => None,
+        Some(j) => match crate::transfers::parse_job_id(j) {
+            Some(id) => Some((j.to_ascii_lowercase(), id)),
+            None => return *bad("job_id is 32 hex digits"),
+        },
+    };
+    let take = match b.adopt.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+        None => false,
+        Some("take") if job.is_some() => true,
+        Some("take") => return *bad("taking up a copy needs its job_id"),
+        Some(_) => return *bad("adopt is take"),
+    };
+    // A copy taken up goes on in what it already wrote.
+    let overwrite = b.overwrite || take;
+    let held = b.paused;
     let a = match ask(&st, b) {
         Ok(a) => a,
         Err(r) => return *r,
@@ -265,12 +291,20 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<CopyToBody>) -> Res
         a.target,
         a.to
     );
+    if take {
+        let hex = job.as_ref().map(|(h, _)| h.as_str()).unwrap_or_default();
+        if let Err(e) = crate::remote_sends::take(&st, &a.to, hex).await {
+            return api_err(StatusCode::BAD_GATEWAY, TO_GONE, e);
+        }
+    }
     match st.transfers.add_copy(
         a.client,
         a.to,
         a.path.into(),
         a.dest,
         CopyFrom::new(a.from, overwrite),
+        job.map(|(_, id)| id),
+        held,
     ) {
         Ok(id) => Json(json!({ "id": id })).into_response(),
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),

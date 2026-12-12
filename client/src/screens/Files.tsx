@@ -116,6 +116,7 @@ import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { pushNotice } from "../state/toasts";
 import { uploadTo } from "../state/uploadTo";
+import { useUploadElsewhere } from "../components/UploadElsewhereDialog";
 import { filesPathKey, filesViewLink, parseFilesView } from "../lib/filesViews";
 import { DiskUsagePanel } from "./DiskUsage";
 import { SearchPanel } from "./Search";
@@ -319,7 +320,8 @@ function Browser({
   const [archive, setArchive] = useState<ArchiveAsk | null>(null);
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
-  const { confirm, dialog: confirmDialog } = useConfirm();
+  const { confirm, ask: askThree, dialog: confirmDialog } = useConfirm();
+  const elsewhere = useUploadElsewhere();
   const listedRef = useRef<{ path: string; names: ReadonlyMap<string, FsEntry["kind"]>; whole: boolean }>({ path: "", names: new Map(), whole: false });
   // "This computer" beside the PS4 (the engine's computer), as on the sibling app; kept.
   const [twoPane, setTwoPaneState] = useState(() => safeGetItem(TWO_PANE_KEY) === "1");
@@ -470,10 +472,10 @@ function Browser({
       // The list on screen may be its first page only, or still on its way: the whole folder is
       // read then.
       const here = listedRef.current.path === dest && listedRef.current.whole ? listedRef.current.names : undefined;
-      const said = await uploadTo({ addr, dest, sources: all, here, confirm, tr });
+      const said = await uploadTo({ addr, dest, sources: all, here, confirm, ask: askThree, elsewhere: elsewhere.pick, tr });
       if (said) setNotice(said);
     },
-    [addr, tr, confirm],
+    [addr, tr, confirm, askThree, elsewhere.pick],
   );
 
   // Files dropped on the window (desktop app): their paths become uploads into this folder.
@@ -1033,6 +1035,7 @@ function Browser({
   const ps4Pane = (
     <div className="relative flex flex-col gap-4">
       {confirmDialog}
+      {elsewhere.dialog}
       {previewing && <FilePreview addr={addr} {...previewing} onClose={() => setPreviewing(null)} />}
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">

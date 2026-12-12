@@ -81,6 +81,8 @@ struct Zip {
     left_out: Vec<String>,
     /// Entries in the list at its end so far.
     count: u64,
+    /// `fs.read` flags (`FSR_UNSAFE`: system files too).
+    flags: u32,
 }
 
 /// A Unix time as a zip's (date, time), in UTC.
@@ -191,7 +193,7 @@ impl Zip {
         (size, mtime): (u64, u64),
     ) -> Result<(), Stop> {
         // Read before its header goes out: one that cannot be read is left out whole.
-        let mut piece = match read_patiently(c, addr, path, 0, 0).await {
+        let mut piece = match read_patiently(c, addr, path, 0, self.flags).await {
             Ok(r) => r,
             Err(e) if is_away(&e) => return Err(Stop::Broken(classify(&e).message)),
             Err(_) => {
@@ -214,7 +216,7 @@ impl Zip {
             if listed.size >= size {
                 break;
             }
-            piece = read_patiently(c, addr, path, listed.size, 0)
+            piece = read_patiently(c, addr, path, listed.size, self.flags)
                 .await
                 .map_err(|e| Stop::Broken(classify(&e).message))?;
         }
@@ -336,12 +338,14 @@ async fn make(z: &mut Zip, c: &Client, addr: &str, root: &str, name: &str) -> Re
     z.finish().await
 }
 
-/// The zip of the PS4 folder `path`, its files under `name/`.
+/// The zip of the PS4 folder `path`, its files under `name/`. `flags`: `fs.read`'s
+/// (`FSR_UNSAFE` reads system files too).
 pub fn stream(
     c: Arc<Client>,
     addr: String,
     path: String,
     name: String,
+    flags: u32,
 ) -> impl futures_util::Stream<Item = Piece> {
     let (to, from) = tokio::sync::mpsc::channel(4);
     tokio::spawn(async move {
@@ -351,6 +355,7 @@ pub fn stream(
             list: Vec::new(),
             left_out: Vec::new(),
             count: 0,
+            flags,
         };
         if let Err(Stop::Broken(why)) = make(&mut z, &c, &addr, &path, &name).await {
             ps4upload_core::clog!(Warn, "files", "download of {path} stopped: {why}");
@@ -389,6 +394,7 @@ mod tests {
             node.console(),
             "/data/Game".into(),
             "Game".into(),
+            0,
         )
         .collect()
         .await;

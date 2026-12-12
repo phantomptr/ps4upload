@@ -36,6 +36,8 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   /** "Cancel" by default. */
   cancelLabel?: string;
+  /** A third answer between Cancel and Confirm: `ask` resolves unconfirmed with `choice` "other". */
+  otherLabel?: string;
   /** The user types this (a game's name) before Confirm works. */
   typeToConfirm?: string;
   checkbox?: { label: string; required?: boolean; initial?: boolean };
@@ -234,6 +236,11 @@ function ConfirmBody({ opts, onSettle }: { opts: ConfirmOptions; onSettle: (r: C
           >
             {opts.cancelLabel ?? tr("cancel")}
           </Button>
+          {opts.otherLabel && (
+            <Button variant="secondary" onClick={() => onSettle({ confirmed: false, checked: false, choice: "other" })} data-testid="confirm-other">
+              {opts.otherLabel}
+            </Button>
+          )}
           <Button
             ref={confirmRef}
             type="submit"

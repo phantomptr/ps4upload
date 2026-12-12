@@ -2650,6 +2650,69 @@ async fn the_upload_speed_limit_is_a_setting() {
     assert!(v["bandwidth_cap_mbps"].is_null());
 }
 
+/// Settings › Uploads › Behavior: the engine's switches are on until turned off, each by itself;
+/// an upload added paused waits, lists its files, and is sent once resumed.
+#[tokio::test(flavor = "multi_thread")]
+async fn upload_switches_and_an_upload_added_paused() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (_, v) = req(a, "GET", "/api/transfers/settings", b"").await;
+    for k in ["auto_resume", "verify_writes", "start_on_add"] {
+        assert_eq!(v[k].as_bool(), Some(true), "{k}: {v}");
+    }
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers/settings",
+        &body(json!({"auto_resume": false, "start_on_add": false})),
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert_eq!(
+        (
+            v["auto_resume"].as_bool(),
+            v["verify_writes"].as_bool(),
+            v["start_on_add"].as_bool()
+        ),
+        (Some(false), Some(true), Some(false))
+    );
+
+    let dir = node.scratch().join("held");
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(dir.join("a.bin"), b"aaaa").unwrap();
+    std::fs::write(dir.join("sub/b.bin"), b"bb").unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/transfers",
+        &body(json!({"addr": "127.0.0.1", "src": dir, "dest": "/data", "paused": true})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let (_, list) = req(a, "GET", "/api/transfers", b"").await;
+    let t = list["transfers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["id"] == id.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(t["state"], "paused", "{t}");
+    assert_eq!(node.file("/data/held/a.bin"), None);
+    let (code, f) = req(a, "GET", &format!("/api/transfers/{id}/files"), b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(f["files"][0]["path"], "a.bin", "{f}");
+    assert_eq!(f["files"][1]["path"], "sub/b.bin", "{f}");
+    let (code, _) = req(a, "POST", &format!("/api/transfers/{id}/resume"), b"").await;
+    assert_eq!(code, 200);
+    wait_for(a, &id, |t| t["state"] == "done").await;
+    assert_eq!(node.file("/data/held/sub/b.bin"), Some(b"bb".to_vec()));
+    let (code, _) = req(a, "GET", "/api/transfers/t999/files", b"").await;
+    assert_eq!(code, 404);
+}
+
 /// One queue item, by id.
 async fn queue_item(a: SocketAddr, id: &str) -> serde_json::Value {
     let (code, v) = req(a, "GET", &format!("/api/queue/{id}"), b"").await;

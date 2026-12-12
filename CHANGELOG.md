@@ -34,6 +34,22 @@ Not tested on a PS4 or in the Mac app yet: tested in a browser.
 - **Haptic feedback** on Android phones and tablets: a short vibration on switches and choices.
   Turn it off in Settings › Accessibility.
 - **Activity**: an entry's details show how much of how much went, the speed, and how it ended.
+- **Settings › Uploads › Behavior**: Always overwrite without asking, Show the file list during
+  uploads, Start the queue when you add something (off: what you add waits until Start queue),
+  Auto-resume uploads after a failure, and Check files on the PS4 after writing. Not tested on a
+  PS4 yet.
+- **Another folder** when an upload's name is already in the PS4 folder: pick a drive or folder,
+  and see where it will land. A copy to another PS4 that failed for the same reason can go
+  somewhere else from its row too.
+- **Mirror now** on an upload sends the same files to your other PS4s.
+- **Uploads say what slows them down** ("Limited by: network", the PS4's drive, the files on this
+  computer), with a short hint after half a minute of slow speed, and split the time left into
+  sending, the PS4 writing, and the total. Not tested on a PS4 yet.
+- **Sends from other devices** in Tasks: a copy between PS4s started on another phone or computer
+  can be taken over or resumed here. Not tested on a PS4 yet.
+- **Settings › Files & saves**: download the PS4's system files (off by default, reading only),
+  and keep folder sizes fresh in the background (off by default). **Data & reset** shows the game
+  pictures kept on this computer and can clear them.
 - **Accounts › Remote Play** is now a full card: whether this app is paired with the PS4, the
   PS4's name, and the signed-in user's account ID as base64 and as a number, each with a copy
   button. Pair right there with the number the PS4 shows at Settings › Remote Play Connection

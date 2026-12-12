@@ -105,6 +105,14 @@ pub struct View {
     pub files_done: u64,
     pub files_total: u64,
     pub speed_bps: u64,
+    /// Bytes the PS4 has received (`bytes_done` is what it has written to its drive).
+    pub bytes_sent: u64,
+    /// How fast the PS4 writes what it received, bytes/s, while running.
+    pub written_bps: u64,
+    /// What holds a running upload back, as the transfer measures it: `network`, `source`
+    /// (reading it on this computer), `disk` (the PS4's drive), `workers` (the PS4 still
+    /// creating files) or `memory` (the PS4's receive window is full). None until it knows.
+    pub bottleneck: Option<&'static str>,
     pub error: Option<String>,
     /// Why it failed, as a token (`helper_not_running`, `not_paired`, `no_room`, ...).
     pub reason: Option<&'static str>,
@@ -186,6 +194,9 @@ impl Item {
                 files_done: 0,
                 files_total: 0,
                 speed_bps: 0,
+                bytes_sent: 0,
+                written_bps: 0,
+                bottleneck: None,
                 error: None,
                 reason: None,
                 placed: None,
@@ -273,6 +284,18 @@ pub struct Settings {
     /// The same for one PS4, by its address without a port ([`Settings::wakes`]).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub wake_by_ps4: std::collections::BTreeMap<String, bool>,
+    /// An upload that failed because its PS4 stopped answering goes on by itself once the helper
+    /// answers again (a few times, while something new lands each time). Off: only Retry.
+    #[serde(default = "yes")]
+    pub auto_resume: bool,
+    /// The PS4 reads each large file back from its drive and checks it before it counts as
+    /// written (when its helper can: `CAP_READBACK`).
+    #[serde(default = "yes")]
+    pub verify_writes: bool,
+    /// What is added starts when its turn comes. Off: uploads, copies and the engine queue's
+    /// items are added paused, and nothing runs until they are resumed (Start queue).
+    #[serde(default = "yes")]
+    pub start_on_add: bool,
 }
 
 /// How a PS4 is named in [`Settings::wake_by_ps4`].
@@ -290,6 +313,9 @@ impl Default for Settings {
             bandwidth_cap_mbps: None,
             wake_for_uploads: true,
             wake_by_ps4: Default::default(),
+            auto_resume: true,
+            verify_writes: true,
+            start_on_add: true,
         }
     }
 }
@@ -572,9 +598,11 @@ impl Transfers {
 
     fn tuning_now(&self) -> Tuning {
         let mut t = self.tuning.clone();
-        if let Some(cap) = self.settings().cap_bps() {
+        let s = self.settings();
+        if let Some(cap) = s.cap_bps() {
             t.bandwidth_cap = Some(cap);
         }
+        t.readback = t.readback && s.verify_writes;
         t
     }
 
@@ -654,11 +682,12 @@ impl Transfers {
         src: PathBuf,
         dest: String,
     ) -> std::io::Result<String> {
-        self.add_job(client, addr, src, dest, None)
+        self.add_job(client, addr, src, dest, None, false)
     }
 
     /// [`Self::add`] with the upload job's id: the same id as an earlier transfer of the same
-    /// files resumes it (what the PS4 already holds is not sent again).
+    /// files resumes it (what the PS4 already holds is not sent again). `held`: it is added
+    /// paused, and waits for a resume.
     pub fn add_job(
         self: &Arc<Self>,
         client: Arc<Client>,
@@ -666,6 +695,7 @@ impl Transfers {
         src: PathBuf,
         dest: String,
         job_id: Option<[u8; 16]>,
+        held: bool,
     ) -> std::io::Result<String> {
         self.push(
             client,
@@ -677,6 +707,7 @@ impl Transfers {
             OpenOptions::default(),
             None,
             None,
+            held,
         )
     }
 
@@ -693,7 +724,9 @@ impl Transfers {
     ) -> std::io::Result<String> {
         let opts = OpenOptions::default();
         let needs = Some(needs.to_string());
-        self.push(client, addr, src, dest, None, None, opts, None, needs)
+        self.push(
+            client, addr, src, dest, None, None, opts, None, needs, false,
+        )
     }
 
     /// Ends a transfer that did not finish as failed for good, with `error` as its words: a
@@ -716,6 +749,27 @@ impl Transfers {
         true
     }
 
+    /// Ends a copy another device took over (`remote_sends`): failed with `taken_over`, never
+    /// going on by itself or by Retry. False while it still runs, or when it is not there.
+    pub fn taken_over(&self, id: &str, by: &str) -> bool {
+        let mut items = self.items();
+        let Some(i) = items.iter_mut().find(|i| i.view.id == id) else {
+            return false;
+        };
+        if i.view.state == State::Running {
+            return false;
+        }
+        i.void = true;
+        i.comes_back = false;
+        i.view.state = State::Failed;
+        i.view.error = Some(format!("{by} took this copy over"));
+        i.view.reason = Some(crate::remote_sends::TAKEN_OVER);
+        i.view.paused_by = None;
+        i.view.send_now = false;
+        i.send_now_at = None;
+        true
+    }
+
     /// Adds an archive transfer: `archive` is extracted on the way into the PS4 folder `dest`.
     /// `job_id` resumes an earlier one, as for [`Self::add_job`].
     #[allow(clippy::too_many_arguments)]
@@ -728,6 +782,7 @@ impl Transfers {
         opts: OpenOptions,
         dest: String,
         job_id: Option<[u8; 16]>,
+        held: bool,
     ) -> std::io::Result<String> {
         self.push(
             client,
@@ -739,10 +794,13 @@ impl Transfers {
             opts,
             None,
             None,
+            held,
         )
     }
 
     /// Adds a copy: `src` on the PS4 `from` goes into the folder `dest` of the PS4 `addr`.
+    /// `job_id` takes up an earlier copy of the same files (one another device started).
+    #[allow(clippy::too_many_arguments)]
     pub fn add_copy(
         self: &Arc<Self>,
         client: Arc<Client>,
@@ -750,9 +808,22 @@ impl Transfers {
         src: PathBuf,
         dest: String,
         from: CopyFrom,
+        job_id: Option<[u8; 16]>,
+        held: bool,
     ) -> std::io::Result<String> {
         let opts = OpenOptions::default();
-        self.push(client, addr, src, dest, None, None, opts, Some(from), None)
+        self.push(
+            client,
+            addr,
+            src,
+            dest,
+            job_id,
+            None,
+            opts,
+            Some(from),
+            None,
+            held,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -767,6 +838,7 @@ impl Transfers {
         opts: OpenOptions,
         copy: Option<CopyFrom>,
         needs: Option<String>,
+        held: bool,
     ) -> std::io::Result<String> {
         let job_id: [u8; 16] = match job_id {
             Some(j) => {
@@ -784,7 +856,7 @@ impl Transfers {
         };
         let id = format!("t{}", self.next.fetch_add(1, Ordering::Relaxed) + 1);
         let src = src.to_string_lossy().into_owned();
-        self.items().push(Item::new(
+        let mut item = Item::new(
             id.clone(),
             client,
             addr.clone(),
@@ -795,8 +867,18 @@ impl Transfers {
             opts,
             copy,
             needs,
-        ));
-        ps4upload_core::clog!(Info, "transfer", "{id} queued");
+        );
+        if held {
+            item.view.state = State::Paused;
+            item.view.paused_by = Some(PausedBy::User);
+        }
+        self.items().push(item);
+        ps4upload_core::clog!(
+            Info,
+            "transfer",
+            "{id} {}",
+            if held { "added paused" } else { "queued" }
+        );
         self.forget_old();
         self.pump(&addr);
         Ok(id)
@@ -1212,6 +1294,7 @@ impl Transfers {
         tokio::pin!(fut);
         let mut tick = tokio::time::interval(TICK.min(stall_after));
         let (mut last_at, mut last_sent) = (Instant::now(), 0u64);
+        let mut last_written = progress.bytes_durable.load(Ordering::Relaxed);
         let (mut moved_at, mut moved_mark) = (Instant::now(), 0u64);
         let result = loop {
             tokio::select! {
@@ -1225,10 +1308,14 @@ impl Transfers {
                     let still = moved_at.elapsed();
                     let dt = last_at.elapsed().as_secs_f64();
                     let speed = if dt > 0.0 { (sent.saturating_sub(last_sent) as f64 / dt) as u64 } else { 0 };
-                    (last_at, last_sent) = (Instant::now(), sent);
+                    let written = progress.bytes_durable.load(Ordering::Relaxed);
+                    let written_bps = if dt > 0.0 { (written.saturating_sub(last_written) as f64 / dt) as u64 } else { 0 };
+                    (last_at, last_sent, last_written) = (Instant::now(), sent, written);
                     self.update(id, run, |v| {
                         fill(v, &progress);
                         v.speed_bps = speed;
+                        v.written_bps = written_bps;
+                        v.bottleneck = bottleneck_name(progress.bottleneck.load(Ordering::Relaxed));
                         v.stalled = still >= stall_after;
                         v.stalled_s = if v.stalled { still.as_secs() } else { 0 };
                     });
@@ -1245,6 +1332,8 @@ impl Transfers {
         self.update(id, run, |v| {
             fill(v, &progress);
             v.speed_bps = 0;
+            v.written_bps = 0;
+            v.bottleneck = None;
             v.stalled = false;
             v.stalled_s = 0;
             match &result {
@@ -1275,6 +1364,7 @@ impl Transfers {
                 }
             }
         });
+        let auto_resume = self.settings().auto_resume;
         // A transfer sent now that ended no longer goes ahead.
         {
             let mut items = self.items();
@@ -1286,6 +1376,7 @@ impl Transfers {
                 }
                 // One that never sent a byte is for the person (the helper was not running).
                 i.comes_back = gone
+                    && auto_resume
                     && !i.queued
                     && !into_saves(&i.view.dest)
                     && had > 0
@@ -1356,8 +1447,45 @@ fn fill(v: &mut View, p: &Progress) {
         v.bytes_total = total;
         v.files_total = p.files_total.load(Ordering::Relaxed);
         v.bytes_done = p.bytes_durable.load(Ordering::Relaxed).min(total);
+        v.bytes_sent = p
+            .bytes_sent
+            .load(Ordering::Relaxed)
+            .min(total)
+            .max(v.bytes_done);
         v.files_done = p.files_durable.load(Ordering::Relaxed).min(v.files_total);
     }
+}
+
+/// The word for a transfer's bottleneck (`ava1::gen::BN_*`), as `View::bottleneck` says it.
+pub fn bottleneck_name(b: u8) -> Option<&'static str> {
+    use ava1::gen;
+    match b {
+        gen::BN_NETWORK => Some("network"),
+        gen::BN_SOURCE => Some("source"),
+        gen::BN_DISK => Some("disk"),
+        gen::BN_WORKERS => Some("workers"),
+        gen::BN_CREDIT => Some("memory"),
+        _ => None,
+    }
+}
+
+/// A view with nothing in it, for other modules' tests.
+#[cfg(test)]
+pub(crate) fn blank_view() -> View {
+    let client = Arc::new(Client::open(&std::env::temp_dir().join("ps4u-blank-view")).unwrap());
+    Item::new(
+        "t0".into(),
+        client,
+        String::new(),
+        String::new(),
+        String::new(),
+        [0; 16],
+        None,
+        OpenOptions::default(),
+        None,
+        None,
+    )
+    .view
 }
 
 #[cfg(test)]
