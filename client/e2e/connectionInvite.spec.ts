@@ -25,7 +25,7 @@ test("an invite link opened in the app fills in Add a PS4", async ({ page }) => 
   await expect(page.getByTestId("invite-received")).toContainText("Den");
   await expect(page.getByLabel("PS4 IP address")).toHaveValue("192.0.2.44");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByText("192.0.2.44", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your PS4s" }).getByText("192.0.2.44", { exact: true })).toBeVisible();
   await expect(page.getByTestId("invite-received")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
