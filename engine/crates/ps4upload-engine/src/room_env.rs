@@ -465,16 +465,16 @@ mod tests {
     #[test]
     fn a_container_looks_on_the_home_network() {
         let env = |name: &str| match name {
-            "PS4UPLOAD_PKG_HOST_IP" => Some("192.168.86.199".to_string()),
+            "PS4UPLOAD_PKG_HOST_IP" => Some("192.168.1.10".to_string()),
             "PS4UPLOAD_ALLOW_IP" => {
-                Some("192.168.0.0/24, 192.168.86.0/24,100.64.0.0/10,10.0.0.0/8".to_string())
+                Some("192.168.0.0/24, 192.168.1.0/24,100.64.0.0/10,10.0.0.0/8".to_string())
             }
             _ => None,
         };
         let docker = [[192, 168, 65, 3], [172, 17, 0, 1], [172, 20, 0, 1]].map(Ipv4Addr::from);
         assert_eq!(
             container_nets(&docker, &[], env),
-            [[192, 168, 86], [192, 168, 0]]
+            [[192, 168, 1], [192, 168, 0]]
         );
         // On a Linux server, its own address on the home network is enough.
         let server = [[172, 17, 0, 1], [192, 168, 1, 5]].map(Ipv4Addr::from);
