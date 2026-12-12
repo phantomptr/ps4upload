@@ -401,7 +401,7 @@ test("Users signs in offline after showing the file, then says to restart", asyn
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/accounts", "Accounts");
-  await expect(page.getByText("Sign in to PlayStation Network (offline)")).toBeVisible();
+  await expect(page.getByText("Sign in to PlayStation Network (offline)", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("d375e0ad450ef6b030baa4390e8450b29517e6e7144cdcdf834dc2bb4f9bc126")).toBeVisible();

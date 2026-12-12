@@ -30,6 +30,11 @@ What's new in PS4Upload, written for humans.
 - **Haptic feedback** on Android phones and tablets: a short vibration on switches and choices.
   Turn it off in Settings › Accessibility.
 - **Activity**: an entry's details show how much of how much went, the speed, and how it ended.
+- **Accounts › Remote Play** is now a full card: whether this app is paired with the PS4, the
+  PS4's name, and the signed-in user's account ID as base64 and as a number, each with a copy
+  button. Pair right there with the number the PS4 shows at Settings › Remote Play Connection
+  Settings › Add Device (a PS4 can't make the number for the app), using the signed-in user's
+  account ID or one you type. Not tried on a PS4 yet.
 
 ## 0.0.17
 
