@@ -873,7 +873,7 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         // Asked of the user's local file picker only: the server is reached before anything
         // starts, so a wrong password or a folder that can't be written says so now.
         if let Err(r) = server_ready(id, dir).await {
-            return r;
+            return *r;
         }
     }
     let checked = match tokio::task::spawn_blocking(move || {
@@ -1631,9 +1631,14 @@ fn server_join(dir: &str, name: &str) -> String {
 }
 
 /// The saved server reached and the folder on it made, before a build starts.
-async fn server_ready(id: &str, dir: &str) -> Result<(), Response> {
-    let r = crate::sources::pool::global()
-        .map_err(|e| api_err(StatusCode::SERVICE_UNAVAILABLE, "internal", e.to_string()))?;
+async fn server_ready(id: &str, dir: &str) -> Result<(), Box<Response>> {
+    let r = crate::sources::pool::global().map_err(|e| {
+        Box::new(api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            e.to_string(),
+        ))
+    })?;
     let dir = dir.to_string();
     r.pool
         .with_fs(&r.store, id, |fs| {
@@ -1641,17 +1646,19 @@ async fn server_ready(id: &str, dir: &str) -> Result<(), Response> {
             async move { crate::sources::create_dir_all(&*fs, &dir).await }
         })
         .await
-        .map_err(|e| match e {
-            crate::sources::RemoteError::UnknownConnection(_) => api_err(
-                StatusCode::NOT_FOUND,
-                "not_found",
-                "that server is not saved any more: choose another",
-            ),
-            other => api_err(
-                StatusCode::BAD_GATEWAY,
-                "server",
-                format!("the server can't be written to: {other}"),
-            ),
+        .map_err(|e| {
+            Box::new(match e {
+                crate::sources::RemoteError::UnknownConnection(_) => api_err(
+                    StatusCode::NOT_FOUND,
+                    "not_found",
+                    "that server is not saved any more: choose another",
+                ),
+                other => api_err(
+                    StatusCode::BAD_GATEWAY,
+                    "server",
+                    format!("the server can't be written to: {other}"),
+                ),
+            })
         })
 }
 
