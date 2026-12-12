@@ -6,6 +6,20 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+Tried on a PS4 Pro: Minion from the PS4 itself (opened by the PS4Upload Minion app), its pages, a
+package install from the PS4, a payload download, and backing up and putting back saves. Installs
+from network shares and links are not tested on a PS4 yet. Send the helper again after updating.
+
+- **Minion runs on the PS4 itself**, with no computer on: open the PS4Upload Minion app, or type
+  `http://127.0.0.1:9133/` in the PS4's browser. Install from the PS4, USB drives, network shares and
+  links, follow the queue, your game folders, games, cheats, payloads, saves and power. It is on by
+  default; turn it off for a PS4 in Settings › This PS4 › Minion, where you can also let phones and
+  computers at home open it. What only the computer has stays in **Minion from this computer** (off
+  by default).
+- **In the PS4's browser** move the pointer onto a choice with the left stick, then press ✕.
+
+## 0.0.16
+
 Tried on a PS4 Pro: Shell, snapshots, Mesh Drive, packages already on the PS4, the network list, the
 clock and the PS4Upload Minion app. The rest is not tested on a PS4 yet. Send the helper again after
 updating.
@@ -30,13 +44,6 @@ updating.
 - **Home, More, TV mode, Help, Backup & Restore and Accounts** look and work like the rest now.
 - **PS4Upload Minion**: a small app that opens Minion from the PS4's home screen, and the steps to
   open Minion in the PS4's browser. Tried on a PS4 Pro.
-- **Minion runs on the PS4 itself**, with no computer on: the helper serves it at
-  `http://127.0.0.1:9133/` in the PS4's browser. Install from the PS4, USB drives, network shares
-  and links, the queue, your game folders, games, cheats, payloads, saves and power. It is on by
-  default; turn it off for a PS4 in Settings › This PS4 › Minion, where you can also let phones
-  and computers at home open it. What only the computer has stays in **Minion from this computer**
-  (off by default). The PS4Upload Minion app opens the PS4's own Minion first. Not tried on a PS4
-  yet.
 
 ## 0.0.15
 
