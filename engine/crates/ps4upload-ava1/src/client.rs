@@ -587,17 +587,64 @@ impl Client {
         }
     }
 
-    /// `node.status`.
+    /// `node.status`. Each check is kept, phase by phase, as its console's last
+    /// (`crate::timings`).
     pub async fn node_status(&self, console: &str) -> Result<gen::NodeStatus, Ava1Error> {
-        let b = self
-            .call(
-                console,
-                gen::METHOD_NODE_STATUS,
-                &[],
-                self.wait_for(console, STATUS_TIMEOUT, STATUS_TIMEOUT_AWAY),
-            )
-            .await?;
-        Ok(gen::NodeStatus::decode(&b)?)
+        use std::time::Instant;
+        let host = host_of(console);
+        let mut t = crate::timings::ConnectTiming {
+            console: host.clone(),
+            at_ms: crate::timings::now_ms(),
+            ..Default::default()
+        };
+        let started = Instant::now();
+        t.reused_session = self.open_session(&host).await.is_some();
+        let r = async {
+            if !t.reused_session {
+                let opening = Instant::now();
+                let s = self.session(console).await;
+                t.handshake_ms = Some(opening.elapsed().as_millis() as u64);
+                s?;
+            }
+            let asked = Instant::now();
+            let b = self
+                .call(
+                    console,
+                    gen::METHOD_NODE_STATUS,
+                    &[],
+                    self.wait_for(console, STATUS_TIMEOUT, STATUS_TIMEOUT_AWAY),
+                )
+                .await;
+            t.status_ms = Some(asked.elapsed().as_millis() as u64);
+            Ok(gen::NodeStatus::decode(&b?)?)
+        }
+        .await;
+        t.total_ms = started.elapsed().as_millis() as u64;
+        t.path = Some(
+            if self.is_away(&host) {
+                "tailnet"
+            } else {
+                "lan"
+            }
+            .to_string(),
+        );
+        match &r {
+            Ok(s) => {
+                t.ok = true;
+                t.version = Some(s.version.clone()).filter(|v| !v.is_empty());
+            }
+            Err(e) => t.reason = Some(classify(e).reason.to_string()),
+        }
+        crate::timings::record(t);
+        r
+    }
+
+    /// Whether `host` was last dialled through Tailscale.
+    fn is_away(&self, host: &str) -> bool {
+        self.away
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(host)
     }
 
     /// `node.shutdown`: asks the helper to exit. True when it agreed. Its session ends with it.

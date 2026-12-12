@@ -919,6 +919,29 @@
           }
         ]
       },
+      "ConsoleLink": {
+        "description": "The PS4's own link, as its helper reported it.",
+        "properties": {
+          "at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "iface": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LinkKind"
+          }
+        },
+        "required": [
+          "kind",
+          "at_ms"
+        ],
+        "type": "object"
+      },
       "ControlReq": {
         "properties": {
           "id": {
@@ -1558,6 +1581,15 @@
           }
         ]
       },
+      "DropWhy": {
+        "description": "Why a check failed, as far as it counts as a drop.",
+        "enum": [
+          "timeout",
+          "refused",
+          "other"
+        ],
+        "type": "string"
+      },
       "EjectBody": {
         "properties": {
           "addr": {
@@ -2146,6 +2178,51 @@
           "add_ons"
         ],
         "type": "object"
+      },
+      "Hint": {
+        "properties": {
+          "drive_at_ms": {
+            "description": "When the USB drive was first seen (for `usb_wifi`).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "drops": {
+            "description": "Drops in this episode.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HintKind"
+          },
+          "last_ms": {
+            "description": "The episode's last drop.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "since_ms": {
+            "description": "The episode's first drop: what a dismissal is keyed on, so a new episode shows again.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "drops",
+          "since_ms",
+          "last_ms"
+        ],
+        "type": "object"
+      },
+      "HintKind": {
+        "description": "What the app should say about a PS4's connection.",
+        "enum": [
+          "usb_wifi",
+          "keeps_dropping"
+        ],
+        "type": "string"
       },
       "HostKeyBody": {
         "properties": {
@@ -2826,6 +2903,241 @@
           }
         ],
         "description": "One master link, as seen from this console."
+      },
+      "LinkEvent": {
+        "description": "One thing that happened to a PS4's connection.",
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "drop"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "why": {
+                    "$ref": "#/components/schemas/DropWhy"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "why"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A check failed after one that answered."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "back"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "after_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "after_ms"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A check answered again, `after_ms` after the drop."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "helper_restarted"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prior": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "at_ms"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "Another helper instance answers: the helper started over (sent again, or restarted).\n`prior` is how the new one says the previous one ended."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "drive_added"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "absent_at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "usb": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "path",
+                  "usb",
+                  "absent_at_ms"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A drive appeared in the PS4's volume list. `usb`: a USB drive. `absent_at_ms`: the last\nlist it was not in."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "drive_removed"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "path"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A drive went from the volume list."
+          }
+        ]
+      },
+      "LinkKind": {
+        "description": "What kind of link carries the traffic.",
+        "enum": [
+          "wired",
+          "wifi",
+          "vpn",
+          "virtual",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "LinkReport": {
+        "description": "The record as the route answers it.",
+        "properties": {
+          "events": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/LinkEvent"
+            },
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsoleLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The PS4's link, when it was read (only while it drops, or when asked)."
+          },
+          "up": {
+            "description": "Whether the PS4's last check answered (`None`: no check yet).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "events",
+          "link",
+          "hint",
+          "up"
+        ],
+        "type": "object"
       },
       "LinkReq": {
         "properties": {
@@ -20266,6 +20578,68 @@
         }
       }
     },
+    "/api/ps4/connect-timings": {
+      "get": {
+        "description": "`GET /api/ps4/connect-timings[?addr=]` → `{timing:{console, at_ms, total_ms, ok, reason?,\npath?, reused_session, handshake_ms?, status_ms?, version?}|null}` for one PS4, or\n`{consoles:[...]}` for every PS4 (newest first): the last status check, phase by phase. Read\nfrom memory; the PS4 is not asked.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "timing": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's last status check, phase by phase",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/disk-usage": {
       "post": {
         "description": "`POST /api/ps4/disk-usage {addr, path}`: starts the walk (or joins the same one) and answers\nits status; another walk running on this PS4: 409 `busy` with its `id`.",
@@ -22580,6 +22954,70 @@
         }
       }
     },
+    "/api/ps4/helper-silence": {
+      "get": {
+        "description": "`GET /api/ps4/helper-silence?addr=` → `{silence: {at_unix_ms, helper_from, firmware, model,\nbytes_sent, seconds_after_send, sent_by, hold_until_unix_ms}, answered_since, held}`, or\n`{silence: null}`: whether the PS4 stopped answering right after the last helper send. Read\nfrom what the engine noted; the PS4 is not asked.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "silence": {
+                      "type": "null"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the PS4 stopped answering right after the last helper send",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/helper/check": {
       "get": {
         "description": "`GET /api/ps4/helper/check?addr=` — what sending this engine's helper would replace there:\nthe running helper, the work it would cut off (this engine's and other devices'), and whether\nit goes back to an older one. Sends nothing.",
@@ -23879,6 +24317,85 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/link-history": {
+      "get": {
+        "description": "`GET /api/ps4/link-history?addr=[&read_link=1]` → `{events:[{kind: drop|back|\nhelper_restarted|drive_added|drive_removed, at_ms, ...}], link:{kind: wired|wifi|unknown,\niface?, at_ms}|null, hint:{kind: usb_wifi|keeps_dropping, drops, since_ms, last_ms,\ndrive_at_ms?}|null, up}`: how the PS4's connection has been holding up, from the status\nchecks the app makes. Read from memory; only `read_link=1` asks the PS4 (its network\ninterfaces) when its link is not known yet.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "`1`: ask the helper for the PS4's link first when it is not known.",
+            "in": "query",
+            "name": "read_link",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LinkReport"
+                    },
+                    {
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How the PS4's connection has been holding up, and whether it keeps dropping",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "mixed"
         }
       }
     },

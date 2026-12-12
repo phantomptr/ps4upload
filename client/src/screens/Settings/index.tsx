@@ -10,7 +10,8 @@ import { BackupSettings } from "../../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../../components/settings/ExperimentalSettings";
 import { KeepAwakeSettings, keepsScreenOnly } from "../../components/settings/KeepAwakeSettings";
 import { LinuxGraphicsSettings } from "../../components/settings/LinuxGraphicsSettings";
-import { MinionSettings } from "../../components/settings/MinionSettings";
+import { EngineSettings } from "../../components/settings/EngineSettings";
+import { MinionDefaults, MinionSettings } from "../../components/settings/MinionSettings";
 import { NotificationSettings } from "../../components/settings/NotificationSettings";
 import { PlayTogetherSettings } from "../../components/settings/PlayTogetherSettings";
 import { ResetSettings } from "../../components/settings/ResetSettings";
@@ -22,6 +23,7 @@ import { TailscaleSettings } from "../../components/tailscale/TailscaleSettings"
 import { t } from "../../i18n";
 import { UpdateRow } from "../../layout/UpdateToast";
 import { linuxGraphicsPossible } from "../../lib/linuxGraphics";
+import { engineUrlSettable } from "../../lib/engineUrl";
 import { isMobile } from "../../lib/platform";
 import { settingsMatches } from "../../lib/settingsSearch";
 import { isTauriEnv } from "../../lib/tauriEnv";
@@ -199,6 +201,10 @@ function appGroups(): Group[] {
         },
         ...(tauri ? [] : [{ id: "secure", titleKey: "secure_conn_title", words: ["https", "certificate"], full: true, node: <SecureConnection /> }]),
         ...(tauri && isMobile() ? [{ id: "engine", titleKey: "settings_card_engine", full: true, node: <EngineBuiltIn /> }] : []),
+        ...(engineUrlSettable()
+          ? [{ id: "engine", titleKey: "settings_card_engine", words: ["engine", "url", "address", "docker", "restart"], full: true, node: <EngineSettings /> }]
+          : []),
+        { id: "minion-default", titleKey: "minion_title", words: ["minion", "browser", "new", "add"], full: true, node: <MinionDefaults /> },
         { id: "sidebar", titleKey: "sidebar_title", words: ["pin", "hide", "menu"], full: true, node: <SidebarSettings /> },
       ],
     },

@@ -1341,6 +1341,8 @@ describe("engineUrlFor", () => {
   it("is the local engine outside a page the engine served", () => {
     expect(engineUrlFor(undefined, undefined)).toBe(LOCAL_ENGINE_URL);
     expect(engineUrlFor(page(null), "http://127.0.0.1:1430")).toBe(LOCAL_ENGINE_URL);
+    // The desktop app pointed at an engine elsewhere (Settings › App › Engine).
+    expect(engineUrlFor(undefined, undefined, "http://192.168.1.10:19310")).toBe("http://192.168.1.10:19310");
     expect(ENGINE_URL).toBe(LOCAL_ENGINE_URL);
   });
 
@@ -1348,5 +1350,7 @@ describe("engineUrlFor", () => {
     expect(engineUrlFor(page(""), "http://nas.local:19310")).toBe("http://nas.local:19310");
     expect(engineUrlFor(page("/ps4"), "https://home.example")).toBe("https://home.example/ps4");
     expect(engineUrlFor(page("/ps4/"), "https://home.example")).toBe("https://home.example/ps4");
+    // A page the engine served is its own engine, whatever the desktop app was pointed at.
+    expect(engineUrlFor(page(""), "http://nas.local:19310", "http://192.168.1.10:19310")).toBe("http://nas.local:19310");
   });
 });

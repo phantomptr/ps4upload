@@ -18,6 +18,7 @@ import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
+import { KeptUserGoneNote } from "../components/KeptUserGoneNote";
 import { forgetAccountId, keepAccountId } from "../lib/accountIdMemory";
 import { accountIdToPairingB64 } from "../lib/remoteplay";
 import { logAction } from "../lib/appLog";
@@ -135,6 +136,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
               </p>
             )}
             {users && users.length === 0 && <p className="text-[var(--color-muted)]">{tr("users_none")}</p>}
+            {users && <KeptUserGoneNote addr={ps4.addr} knownUids={users.map((u) => u.userId)} />}
             {users && users.length > 0 && (
               <ul className="flex flex-col gap-2">
                 {users.map((u) => (

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useId, type KeyboardEvent } from "react";
 import type { LucideIcon } from "lucide-react";
+import { haptic } from "../lib/haptics";
 import { readingKey, rovingIndex } from "./Tabs";
 
 export interface Segment {
@@ -32,6 +33,7 @@ export function SegmentedControl({ segments, value, onChange, ariaLabel, classNa
     const next = rovingIndex(readingKey(e.key), current, segments.length);
     if (next < 0) return;
     e.preventDefault();
+    haptic("selection");
     onChange(segments[next].value);
     document.getElementById(`${groupId}-${next}`)?.focus();
   };
@@ -56,7 +58,10 @@ export function SegmentedControl({ segments, value, onChange, ariaLabel, classNa
             role="radio"
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
-            onClick={() => onChange(seg.value)}
+            onClick={() => {
+              haptic("selection");
+              onChange(seg.value);
+            }}
             className={clsx(
               "inline-flex min-h-8 items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] px-3 text-xs font-medium transition-colors",
               checked
