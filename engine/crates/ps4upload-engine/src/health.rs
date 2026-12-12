@@ -17,7 +17,8 @@
 //! * `orphan_addcont`: add-ons in `/user/addcont` for a game that is not installed. No fix from
 //!   here: the PS4 keeps them for when the game comes back.
 //! * `leftover`: an upload that never finished (`.ava-part`) or a write that was cut off
-//!   (`.ps4upload.tmp`) in `/data` or `/data/pkg`. Fix: `delete`.
+//!   (`.ps4upload.tmp`) in `/data` or `/data/pkg`, or a speed test's file left in the helper's
+//!   `/data/ps4upload/speedtest` for over ten minutes (none while a test runs). Fix: `delete`.
 //!
 //! Nothing outside what [`crate::path_policy::cleanup_may_delete`] allows is ever deleted.
 
@@ -40,6 +41,23 @@ use crate::{api_err, ava1_err, is_missing, AppState};
 pub const LEFTOVER_DIRS: &[&str] = &["/data", "/data/pkg"];
 /// Names that mark a leftover.
 pub const LEFTOVER_SUFFIXES: &[&str] = &[".ava-part", ".ps4upload.tmp"];
+/// The speed test's folder on the PS4 (the helper's own): what a test that did not end left there.
+pub const SPEEDTEST_DIR: &str = crate::net_doctor::PS4_DIR;
+/// A speed test's file this new may be one running now: it is kept.
+pub const SPEEDTEST_AGE_S: u64 = 10 * 60;
+
+/// Whether an entry last written at `mtime` (Unix seconds, the PS4's clock) is old enough to go
+/// at `now` (this computer's clock). One "from the future" means the clocks disagree: its age is
+/// not known, and it is kept.
+pub fn is_stale(mtime: u64, now: u64, min_age_s: u64) -> bool {
+    mtime > 0 && mtime <= now && now - mtime >= min_age_s
+}
+
+/// What a leftover's delete may take: what Cleanup may, or a file in the speed test's folder.
+pub fn may_delete_leftover(p: &str) -> bool {
+    crate::path_policy::cleanup_may_delete(p)
+        || (crate::path_policy::under(p, SPEEDTEST_DIR, true) && crate::path_policy::may_delete(p))
+}
 
 /// Where the PS4 keeps updates.
 const PATCH_ROOTS: [&str; 3] = [
@@ -205,6 +223,19 @@ pub async fn leftovers(st: &AppState, c: &Client, addr: &str) -> Vec<(String, u6
             }
         }
     }
+    if !st.speed_tests.running_on(addr) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        if let Ok(list) = list_all(c, addr, SPEEDTEST_DIR).await {
+            for e in list
+                .into_iter()
+                .filter(|e| is_stale(e.mtime, now, SPEEDTEST_AGE_S))
+            {
+                out.push((join(SPEEDTEST_DIR, &e.name), e.size));
+            }
+        }
+    }
     out
 }
 
@@ -351,7 +382,7 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
                     Err(_) => json!({ "id": id, "ok": false, "fix": how, "error": "refused" }),
                 }
             }
-            (Some("delete"), _, Some(p)) if crate::path_policy::cleanup_may_delete(p) => {
+            (Some("delete"), _, Some(p)) if may_delete_leftover(p) => {
                 let args = json!({ "path": p }).to_string();
                 match c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
                     Ok(job) => {
@@ -400,6 +431,33 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_speed_test_file_that_sat_long_enough_goes() {
+        let now = 1_000_000;
+        assert!(is_stale(now - SPEEDTEST_AGE_S, now, SPEEDTEST_AGE_S));
+        assert!(!is_stale(now - 5, now, SPEEDTEST_AGE_S));
+        // No time, or a time ahead of this computer's: its age is not known.
+        assert!(!is_stale(0, now, 60));
+        assert!(!is_stale(now + 5, now, 60));
+    }
+
+    #[test]
+    fn a_leftover_delete_stays_in_its_folders() {
+        assert!(may_delete_leftover("/data/a.pkg.ava-part"));
+        assert!(may_delete_leftover(
+            "/data/ps4upload/speedtest/ps4upload-speedtest.bin"
+        ));
+        for no in [
+            "/data/ps4upload/speedtest",
+            "/data/ps4upload/ava/key",
+            "/data/ps4upload/backups/x",
+            "/data/ps4upload/speedtest/../ava",
+            "/user/app/CUSA00001",
+        ] {
+            assert!(!may_delete_leftover(no), "{no}");
+        }
+    }
 
     fn set(v: &[&str]) -> BTreeSet<String> {
         v.iter().map(|s| s.to_string()).collect()

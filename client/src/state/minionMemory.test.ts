@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installWindowStub } from "../test-utils/storage";
 import type { Ps4Minion, Ps4MinionChange } from "./minion";
 import {
+  minionDefaultApplies,
+  minionHandled,
   minionLangChange,
   minionNeedsReapply,
+  minionOffForNew,
   minionRememberedOff,
   rememberMinion,
   resetMinionTending,
+  setMinionOffForNew,
   tendPs4Minion,
   type MinionApi,
 } from "./minionMemory";
@@ -104,5 +108,37 @@ describe("tending Minion when a PS4's helper connects", () => {
     };
     expect(await tendPs4Minion("192.168.1.50", "en", api)).toBeNull();
     expect(api.set).not.toHaveBeenCalled();
+  });
+});
+
+describe("Minion off on PS4s added from now on", () => {
+  it("turns it off once on a new PS4, and leaves the ones already saved", async () => {
+    setMinionOffForNew(true, ["192.168.1.50"]);
+    expect(minionOffForNew()).toBe(true);
+    // Saved before the switch went on: as it is.
+    const saved = fakeApi(state());
+    await tendPs4Minion("192.168.1.50", "en", saved);
+    expect(saved.changes).toEqual([]);
+    // New here: off, once.
+    const fresh = fakeApi(state());
+    await tendPs4Minion("192.168.1.60", "en", fresh);
+    expect(fresh.changes).toEqual([{ enabled: false }]);
+    expect(minionHandled("192.168.1.60")).toBe(true);
+    // Turned back on by hand there: it stays on.
+    rememberMinion("192.168.1.60", false);
+    resetMinionTending();
+    const again = fakeApi(state());
+    await tendPs4Minion("192.168.1.60", "en", again);
+    expect(again.changes).toEqual([]);
+  });
+
+  it("does nothing while the switch is off", async () => {
+    expect(minionOffForNew()).toBe(false);
+    const api = fakeApi(state());
+    await tendPs4Minion("192.168.1.70", "en", api);
+    expect(api.changes).toEqual([]);
+    expect(minionDefaultApplies(false, false, state())).toBe(false);
+    expect(minionDefaultApplies(true, true, state())).toBe(false);
+    expect(minionDefaultApplies(true, false, { supported: false })).toBe(false);
   });
 });

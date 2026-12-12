@@ -30,6 +30,8 @@ export interface Accessibility {
   dyslexia: boolean;
   /** Read out each job's result to a screen reader. */
   announce: boolean;
+  /** A short vibration on taps and switches (phones only). */
+  haptics: boolean;
 }
 
 function media(query: string): boolean {
@@ -47,6 +49,7 @@ export function defaultAccessibility(prefersMoreContrast = media("(prefers-contr
     transparency: "auto",
     dyslexia: false,
     announce: true,
+    haptics: true,
   };
 }
 
@@ -67,6 +70,7 @@ export function parseAccessibility(raw: string | null, d: Accessibility = defaul
       : d.transparency,
     dyslexia: typeof o.dyslexia === "boolean" ? o.dyslexia : d.dyslexia,
     announce: typeof o.announce === "boolean" ? o.announce : d.announce,
+    haptics: typeof o.haptics === "boolean" ? o.haptics : d.haptics,
   };
 }
 

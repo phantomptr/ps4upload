@@ -32,6 +32,9 @@ describe("ps4upload:// links", () => {
       "/play/pad?url=ws%3A%2F%2F192.168.1.5%3A19310%2Fapi%2Fpad%2Fws&name=192.168.1.5&t=0f0f0f0f0f0f0f0f&w=1",
     );
     expect(linkTarget("ps4upload://pad?link=http%3A%2F%2Fexample.com%2F")).toBeNull();
+    const inviteLink = "ps4upload://console?n=Living+room&h=192.168.1.50&t=100.64.0.9";
+    expect(linkTarget(inviteLink)?.route).toBe(`/connection?invite=${encodeURIComponent(inviteLink)}`);
+    expect(linkTarget("ps4upload://console?n=x")).toBeNull();
     expect(linkTarget("ps4upload://games/a/b")).toBeNull();
     expect(linkTarget("ps4upload://games/..%2F..")).toBeNull();
     expect(linkTarget("ps4upload://")).toBeNull();

@@ -11,6 +11,7 @@ import { Folder, FolderOpen, FolderSearch, ListPlus, Loader2, Package, PackageOp
 import {
   EngineError,
   cancelPackageBuild,
+  finishUncheckedPackage,
   inspectPackage,
   listPackageBuilds,
   packageBuildStatus,
@@ -35,8 +36,11 @@ import { useTr } from "../../state/lang";
 import { trackBuild, usePackageBuilds } from "../../state/packageBuilds";
 import { pushNotice } from "../../state/toasts";
 import { resumeWorkshopQueue, useWorkshopQueue } from "../../state/workshopQueue";
+import { LeaveOutLanguages } from "./LeaveOutLanguages";
 import { LookInside } from "./LookInside";
 import { QueueCard } from "./QueueCard";
+import { ServerDestination, type ServerFolder } from "./ServerDestination";
+import { foldersToLook, UncheckedPackages } from "./UncheckedPackages";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -91,6 +95,10 @@ const OUTPUT_KEY = "ps4upload.package.output_dir";
 const KEEP_BOTH_KEY = "ps4upload.package.keep_both";
 const GENTLE_KEY = "ps4upload.package.gentle";
 const MAKE_KEY = "ps4upload.package.make";
+/** A game folder goes to: "" this computer, "server" a saved server. */
+const SAVE_TO_KEY = "ps4upload.package.save_to";
+const SERVER_KEY = "ps4upload.package.server";
+const SERVER_DIR_KEY = "ps4upload.package.server_dir";
 
 /** A text setting kept in storage under `key`; "" when there is none. */
 function useSaved(key: string): [string, (v: string) => void] {
@@ -137,6 +145,13 @@ function Maker() {
   const gentle = gentleNow === "1";
   const setKeepBoth = (on: boolean) => setKeepBothNow(on ? "1" : "0");
   const setGentle = (on: boolean) => setGentleNow(on ? "1" : "0");
+  const [saveToNow, setSaveToNow] = useSaved(SAVE_TO_KEY);
+  const [serverId, setServerId] = useSaved(SERVER_KEY);
+  const [serverDir, setServerDir] = useSaved(SERVER_DIR_KEY);
+  const toServer = makeWhat === "folder" && saveToNow === "server";
+  const serverFolder: ServerFolder = { sourceId: serverId, dir: serverDir };
+  // Never remembered: for the game checked here only.
+  const [leaveOut, setLeaveOut] = useState<string[]>([]);
   const [check, setCheck] = useState<Check>({ state: "idle" });
   const [notice, setNotice] = useState("");
   const [starting, setStarting] = useState(false);
@@ -196,6 +211,11 @@ function Maker() {
     };
   }, [buildId, build]);
 
+  // Another game: nothing stays ticked for the one before.
+  useEffect(() => {
+    setLeaveOut([]);
+  }, [source, update, wholeGame]);
+
   // Check what would be made whenever the choices change (after a pause in typing).
   useEffect(() => {
     const mine = ++seq.current;
@@ -212,6 +232,7 @@ function Maker() {
         wholeGame,
         outputDir: outputDir.trim() || undefined,
         name: name.trim() || undefined,
+        leaveOutLanguages: leaveOut,
       })
         .then((inspection) => {
           if (seq.current === mine) setCheck({ state: "done", inspection });
@@ -225,7 +246,7 @@ function Maker() {
     }, CHECK_DELAY_MS);
     return () => clearTimeout(timer);
     // Re-checked after a build ends too (the file it made is now there).
-  }, [source, update, wholeGame, outputDir, name, tr, build?.state]);
+  }, [source, update, wholeGame, outputDir, name, leaveOut, tr, build?.state]);
 
   /** Puts these games in the queue with the choices set here. */
   const enqueue = (sources: string[]) => {
@@ -266,9 +287,17 @@ function Maker() {
   const inspection = check.state === "done" ? check.inspection : null;
   const running = build?.state === "running";
   const folder = makeWhat === "folder";
-  const taken = !!inspection && (folder ? inspection.folderExists : inspection.outputExists);
+  // On a server the engine checks the name there when it starts.
+  const taken =
+    !!inspection && !toServer && (folder ? inspection.folderExists : inspection.outputExists || inspection.unchecked);
   const possible = !!inspection && (folder ? inspection.canFolder : inspection.canBuild);
-  const ready = possible && !!inspection?.room && (!taken || keepBoth) && !running && !starting;
+  const serverChosen = !!serverId.trim();
+  const ready =
+    possible &&
+    (toServer ? serverChosen : !!inspection?.room) &&
+    (!taken || keepBoth) &&
+    !running &&
+    !starting;
 
   const make = async () => {
     if (!inspection) return;
@@ -285,6 +314,8 @@ function Maker() {
         keepBoth,
         gentle,
         make: makeWhat,
+        leaveOutLanguages: leaveOut,
+        toServer: toServer ? { sourceId: serverId.trim(), dir: serverDir.trim() } : undefined,
       });
       setLocalBuild(b);
       setBuildId(b.id);
@@ -292,6 +323,7 @@ function Maker() {
     } catch (e) {
       const reason = e instanceof EngineError ? e.reason : undefined;
       if (reason === "busy") setNotice(tr("mkpkg_busy"));
+      else if (reason === "unchecked") setNotice(tr("fpkg.unchecked.in_the_way", undefined, "A package of this name was written but never checked: check it or delete it below first."));
       else {
         const key = whyKey(reason) ?? (reason === "no_space" ? "mkpkg_err_no_space" : null);
         setNotice(key ? `${tr(key)}\n${tr("err_details", { details: (e as Error).message })}` : errorText(tr, e));
@@ -305,6 +337,22 @@ function Maker() {
   const install = (path: string) => {
     useOpenedPackages.setState((st) => ({ packages: st.packages.includes(path) ? st.packages : [...st.packages, path] }));
     void navigate("/send");
+  };
+
+  /** Checks a package written earlier and names it; followed as a build is. */
+  const finishUnchecked = async (path: string) => {
+    setNotice("");
+    logAction(`make package: check ${path}`);
+    try {
+      const b = await finishUncheckedPackage(path);
+      setLocalBuild(b);
+      setBuildId(b.id);
+      trackBuild(b);
+    } catch (e) {
+      const reason = e instanceof EngineError ? e.reason : undefined;
+      if (reason !== "busy") throw e;
+      setNotice(tr("mkpkg_busy"));
+    }
   };
 
   const stop = async () => {
@@ -444,10 +492,46 @@ function Maker() {
           ))}
         </div>
         <p className="mt-2 text-xs text-[var(--color-muted)]">{tr(folder ? "workshop_to_folder_hint" : "mkpkg_not_compressed")}</p>
+        {folder && (
+          <div className="mt-3 flex flex-col gap-2 text-sm" data-testid="save-to">
+            <label className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="text-[var(--color-muted)]">{tr("fpkg.save_to", undefined, "Save to")}</span>
+              <select
+                className="min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+                value={toServer ? "server" : "local"}
+                onChange={(e) => setSaveToNow(e.target.value === "server" ? "server" : "")}
+                data-testid="save-to-select"
+              >
+                <option value="local">{tr("fpkg.save_to_computer", undefined, "This computer")}</option>
+                <option value="server">{tr("fpkg.save_to_server", undefined, "A server")}</option>
+              </select>
+            </label>
+            {toServer && (
+              <>
+                <ServerDestination
+                  value={serverFolder}
+                  folderName={inspection?.folderOutput.split(/[\\/]/).pop()}
+                  onChange={(v) => {
+                    setServerId(v.sourceId);
+                    setServerDir(v.dir);
+                  }}
+                />
+                <p className="text-xs text-[var(--color-muted)]">
+                  {tr(
+                    "fpkg.save_to_server_note_v2",
+                    undefined,
+                    "Written to the server one file at a time, each read back there before it gets its name; eboot.bin and param.sfo go last. Each file passes through this computer's temporary folder on its way.",
+                  )}
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card title={tr("fpkg.card.options_v2")}>
         <div className="flex flex-col gap-3">
+          {!toServer && (
           <PathField
             id="mkpkg-output"
             browse={desktop ? undefined : "folder"}
@@ -465,6 +549,7 @@ function Maker() {
               )
             }
           />
+          )}
           <PathField
             id="mkpkg-name"
             label={tr("mkpkg_name_label")}
@@ -484,18 +569,44 @@ function Maker() {
               <span className="mt-0.5 block text-xs text-[var(--color-muted)]">{tr("mkpkg_gentle_hint")}</span>
             </span>
           </label>
+          <LeaveOutLanguages
+            request={
+              source.trim()
+                ? { source: source.trim(), update: update.trim() || undefined, wholeGame }
+                : null
+            }
+            picked={leaveOut}
+            onChange={setLeaveOut}
+          />
           {inspection && (
             <div className="flex flex-col gap-1 text-sm">
+              {!toServer && (
               <p className="break-all" dir="auto">
                 {tr("mkpkg_output_path", { path: folder ? inspection.folderOutput : inspection.output })}
               </p>
+              )}
+              {inspection.leftOutFiles !== undefined && inspection.leftOutFiles > 0 && (
+                <p className="text-[var(--color-warn)]" data-testid="leave-out-languages-total">
+                  {tr(
+                    "fpkg.langs.left_out",
+                    { files: inspection.leftOutFiles, size: formatBytes(inspection.leftOutBytes ?? 0) },
+                    "Leaves out {files} files ({size}).",
+                  )}
+                </p>
+              )}
               <p className="text-[var(--color-muted)]">
                 {inspection.free !== undefined
                   ? tr("mkpkg_space", { needed: formatBytes(inspection.needed), free: formatBytes(inspection.free) })
                   : tr("mkpkg_space_unknown", { needed: formatBytes(inspection.needed) })}
               </p>
-              {!inspection.room && <p className="text-[var(--color-bad)]">{tr("mkpkg_no_room")}</p>}
-              {taken && !keepBoth && <p className="text-[var(--color-warn)]">{tr("mkpkg_output_exists")}</p>}
+              {!inspection.room && !toServer && <p className="text-[var(--color-bad)]">{tr("mkpkg_no_room")}</p>}
+              {taken && !keepBoth && (
+                <p className="text-[var(--color-warn)]">
+                  {!folder && inspection.unchecked && !inspection.outputExists
+                    ? tr("fpkg.unchecked.in_the_way", undefined, "A package of this name was written but never checked: check it or delete it below first.")
+                    : tr("mkpkg_output_exists")}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -537,6 +648,7 @@ function Maker() {
         </div>
       </Card>
 
+      <UncheckedPackages folders={foldersToLook(outputDir.trim() || inspection?.outputDir || "", build)} running={running} onFinish={finishUnchecked} />
       {build && <BuildCard build={build} onStop={() => void stop()} onInstall={install} />}
       <QueueCard onInstall={install} />
     </div>
@@ -691,7 +803,13 @@ function BuildCard({ build: b, onStop, onInstall }: { build: PackageBuild; onSto
         {b.state === "done" && (
           <>
             <p className="break-all text-[var(--color-good)]" dir="auto">
-              {tr("mkpkg_done", { path: b.output, size: formatBytes(b.size ?? 0) })}
+              {b.server
+                ? tr(
+                    "fpkg.save_to_server_done",
+                    { path: b.output, size: formatBytes(b.size ?? 0) },
+                    "Written to the server: {path} ({size}).",
+                  )
+                : tr("mkpkg_done", { path: b.output, size: formatBytes(b.size ?? 0) })}
             </p>
             {b.make === "pkg" && (
               <>
@@ -704,7 +822,7 @@ function BuildCard({ build: b, onStop, onInstall }: { build: PackageBuild; onSto
                 </div>
               </>
             )}
-            {canShowInFolder() && (
+            {canShowInFolder() && !b.server && (
               <div>
                 <Button onClick={() => void showInFolder(b.output).catch(() => undefined)}>
                   <FolderOpen className="h-4 w-4" aria-hidden />
@@ -715,6 +833,15 @@ function BuildCard({ build: b, onStop, onInstall }: { build: PackageBuild; onSto
           </>
         )}
         {b.state === "cancelled" && <p className="text-[var(--color-muted)]">{tr("mkpkg_stopped")}</p>}
+        {b.state !== "running" && b.state !== "done" && b.unchecked && (
+          <p className="text-[var(--color-warn)]" data-testid="build-unchecked">
+            {tr(
+              "fpkg.unchecked.kept",
+              undefined,
+              "The package was written in full and kept, but not checked yet: check it below to finish it.",
+            )}
+          </p>
+        )}
         {b.state === "failed" && (
           <p role="alert" className={clsx("whitespace-pre-line text-[var(--color-bad)]")}>
             {tr("mkpkg_failed")}

@@ -60,6 +60,9 @@ import {
   sendTransferNow,
   getTransferSettings,
   setTransferSettings,
+  setDownloadSystemFiles,
+  setHoldNewWork,
+  setTransferOptions,
   setWakeForUploads,
 } from "./engine";
 
@@ -374,6 +377,27 @@ describe("v0.1 routes", () => {
     });
   });
 
+  it("new work is added paused while Start the queue when you add something is off", async () => {
+    setHoldNewWork(true);
+    try {
+      const c = answering(200, '{"id":"t1"}');
+      await createTransfer(A, "/g", "/data", { fetchImpl: c.fetchImpl });
+      expect(c.calls[0].body).toEqual({ addr: A, src: "/g", dest: "/data", paused: true });
+    } finally {
+      setHoldNewWork(false);
+    }
+  });
+
+  it("downloads read system files only when allowed", () => {
+    expect(downloadUrl(A, "/system/x")).not.toContain("unsafe_read");
+    setDownloadSystemFiles(true);
+    try {
+      expect(downloadUrl(A, "/system/x")).toContain("&unsafe_read=1");
+    } finally {
+      setDownloadSystemFiles(false);
+    }
+  });
+
   it("transfers: create, list, cancel, retry", async () => {
     const c = answering(200, '{"id":"t1"}');
     await expect(
@@ -497,16 +521,29 @@ describe("v0.1 routes", () => {
       [`${ENGINE_URL}/api/transfers/t1/send-now`, "POST"],
     ]);
     const g = answering(200, '{"bandwidth_cap_mbps":null}');
-    await expect(getTransferSettings({ fetchImpl: g.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: null, wakeForUploads: true });
+    await expect(getTransferSettings({ fetchImpl: g.fetchImpl })).resolves.toMatchObject({ bandwidthCapMbps: null, wakeForUploads: true });
+    // An engine that does not say: every switch on.
+    await expect(getTransferSettings({ fetchImpl: answering(200, "{}").fetchImpl })).resolves.toMatchObject({
+      autoResume: true,
+      verifyWrites: true,
+      startOnAdd: true,
+    });
+    const o = answering(200, '{"auto_resume":false,"verify_writes":true,"start_on_add":false}');
+    await expect(setTransferOptions({ autoResume: false, startOnAdd: false }, { fetchImpl: o.fetchImpl })).resolves.toMatchObject({
+      autoResume: false,
+      verifyWrites: true,
+      startOnAdd: false,
+    });
+    expect(o.calls[0].body).toEqual({ auto_resume: false, start_on_add: false });
     const p = answering(200, '{"bandwidth_cap_mbps":4}');
-    await expect(setTransferSettings(4, { fetchImpl: p.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4, wakeForUploads: true });
+    await expect(setTransferSettings(4, { fetchImpl: p.fetchImpl })).resolves.toMatchObject({ bandwidthCapMbps: 4, wakeForUploads: true });
     expect(p.calls[0]).toEqual({
       url: `${ENGINE_URL}/api/transfers/settings`,
       method: "POST",
       body: { bandwidth_cap_mbps: 4 },
     });
     const w = answering(200, '{"bandwidth_cap_mbps":4,"wake_for_uploads":false}');
-    await expect(setWakeForUploads(false, "10.0.0.5", { fetchImpl: w.fetchImpl })).resolves.toEqual({ bandwidthCapMbps: 4, wakeForUploads: false });
+    await expect(setWakeForUploads(false, "10.0.0.5", { fetchImpl: w.fetchImpl })).resolves.toMatchObject({ bandwidthCapMbps: 4, wakeForUploads: false });
     expect(w.calls[0].body).toEqual({ wake_for_uploads: false, addr: "10.0.0.5" });
     const n = answering(200, '{"bandwidth_cap_mbps":null}');
     await setTransferSettings(null, { fetchImpl: n.fetchImpl });
@@ -1341,6 +1378,8 @@ describe("engineUrlFor", () => {
   it("is the local engine outside a page the engine served", () => {
     expect(engineUrlFor(undefined, undefined)).toBe(LOCAL_ENGINE_URL);
     expect(engineUrlFor(page(null), "http://127.0.0.1:1430")).toBe(LOCAL_ENGINE_URL);
+    // The desktop app pointed at an engine elsewhere (Settings › App › Engine).
+    expect(engineUrlFor(undefined, undefined, "http://192.168.1.10:19310")).toBe("http://192.168.1.10:19310");
     expect(ENGINE_URL).toBe(LOCAL_ENGINE_URL);
   });
 
@@ -1348,5 +1387,7 @@ describe("engineUrlFor", () => {
     expect(engineUrlFor(page(""), "http://nas.local:19310")).toBe("http://nas.local:19310");
     expect(engineUrlFor(page("/ps4"), "https://home.example")).toBe("https://home.example/ps4");
     expect(engineUrlFor(page("/ps4/"), "https://home.example")).toBe("https://home.example/ps4");
+    // A page the engine served is its own engine, whatever the desktop app was pointed at.
+    expect(engineUrlFor(page(""), "http://nas.local:19310", "http://192.168.1.10:19310")).toBe("http://nas.local:19310");
   });
 });

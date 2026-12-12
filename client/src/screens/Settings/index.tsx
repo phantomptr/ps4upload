@@ -10,7 +10,8 @@ import { BackupSettings } from "../../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../../components/settings/ExperimentalSettings";
 import { KeepAwakeSettings, keepsScreenOnly } from "../../components/settings/KeepAwakeSettings";
 import { LinuxGraphicsSettings } from "../../components/settings/LinuxGraphicsSettings";
-import { MinionSettings } from "../../components/settings/MinionSettings";
+import { EngineSettings } from "../../components/settings/EngineSettings";
+import { MinionDefaults, MinionSettings } from "../../components/settings/MinionSettings";
 import { NotificationSettings } from "../../components/settings/NotificationSettings";
 import { PlayTogetherSettings } from "../../components/settings/PlayTogetherSettings";
 import { ResetSettings } from "../../components/settings/ResetSettings";
@@ -22,6 +23,7 @@ import { TailscaleSettings } from "../../components/tailscale/TailscaleSettings"
 import { t } from "../../i18n";
 import { UpdateRow } from "../../layout/UpdateToast";
 import { linuxGraphicsPossible } from "../../lib/linuxGraphics";
+import { engineUrlSettable } from "../../lib/engineUrl";
 import { isMobile } from "../../lib/platform";
 import { settingsMatches } from "../../lib/settingsSearch";
 import { isTauriEnv } from "../../lib/tauriEnv";
@@ -34,6 +36,7 @@ import { PlayAppInstall } from "../Play/PlayAppInstall";
 import { LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
 import { Connecting, NoPs4, OnOtherScreens, Ps4Picker, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
 import { SecureConnection } from "./SecureConnection";
+import { ArtworkCache, FolderSizesSetting, SystemFiles, UploadBehavior } from "./UploadSections";
 import { GroupHeading, Section } from "./SettingsLayout";
 import { settingsConsole, settingsPlace, type SettingsTab } from "./settingsTabs";
 import { useScrollToSection } from "./useScrollToSection";
@@ -199,6 +202,10 @@ function appGroups(): Group[] {
         },
         ...(tauri ? [] : [{ id: "secure", titleKey: "secure_conn_title", words: ["https", "certificate"], full: true, node: <SecureConnection /> }]),
         ...(tauri && isMobile() ? [{ id: "engine", titleKey: "settings_card_engine", full: true, node: <EngineBuiltIn /> }] : []),
+        ...(engineUrlSettable()
+          ? [{ id: "engine", titleKey: "settings_card_engine", words: ["engine", "url", "address", "docker", "restart"], full: true, node: <EngineSettings /> }]
+          : []),
+        { id: "minion-default", titleKey: "minion_title", words: ["minion", "browser", "new", "add"], full: true, node: <MinionDefaults /> },
         { id: "sidebar", titleKey: "sidebar_title", words: ["pin", "hide", "menu"], full: true, node: <SidebarSettings /> },
       ],
     },
@@ -239,13 +246,26 @@ function appGroups(): Group[] {
       id: "uploads",
       tab: "app",
       titleKey: "settings_group_uploads",
-      entries: [{ id: "speed", titleKey: "settings_card_upload_speed", words: ["upload", "speed", "limit"], full: true, node: <SpeedLimit /> }],
+      entries: [
+        {
+          id: "behavior",
+          titleKey: "settings_card_upload_behavior",
+          words: ["upload", "overwrite", "replace", "queue", "start", "resume", "check", "verify", "files", "list"],
+          full: true,
+          node: <UploadBehavior />,
+        },
+        { id: "speed", titleKey: "settings_card_upload_speed", words: ["upload", "speed", "limit"], full: true, node: <SpeedLimit /> },
+      ],
     },
     {
       id: "files",
       tab: "app",
       titleKey: "settings_group_files_saves",
-      entries: [{ id: "start", titleKey: "start_folder_title", words: ["folder", "files", "start"], full: true, node: <StartFolder /> }],
+      entries: [
+        { id: "start", titleKey: "start_folder_title", words: ["folder", "files", "start"], full: true, node: <StartFolder /> },
+        { id: "system_files", titleKey: "settings_card_system_files", words: ["system", "download", "files", "read"], node: <SystemFiles /> },
+        { id: "folder_sizes", titleKey: "settings_card_folder_sizes", words: ["folder", "size", "measure", "fresh"], node: <FolderSizesSetting /> },
+      ],
     },
     {
       id: "notifications",
@@ -295,6 +315,13 @@ function appGroups(): Group[] {
       entries: [
         ...(tauri ? [{ id: "storage", titleKey: "storage", words: ["file", "json"], full: true, node: <SettingsFile /> }] : []),
         { id: "backup", titleKey: "backup_title", words: ["backup", "restore", "export"], full: true, node: <BackupSettings /> },
+        {
+          id: "artwork",
+          titleKey: "settings_section_artwork_cache",
+          words: ["artwork", "picture", "icon", "cover", "cache", "clear"],
+          full: true,
+          node: <ArtworkCache />,
+        },
         { id: "reset", titleKey: "settings_section_reset", words: ["reset", "delete", "erase", "start over"], full: true, node: <ResetSettings /> },
       ],
     },

@@ -71,6 +71,7 @@ pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
 pub mod health;
 pub mod helper_send;
+mod helper_silence;
 mod host_helper;
 pub mod https_serve;
 mod hub_status;
@@ -91,6 +92,7 @@ mod join_voice;
 pub mod keep_awake;
 pub mod library;
 pub mod link;
+mod link_drops;
 pub mod local_fs;
 pub mod logs;
 mod mcp;
@@ -121,6 +123,7 @@ pub mod preflight;
 mod public_limit;
 pub mod queue;
 pub mod registry;
+pub mod remote_sends;
 pub mod remove_helper;
 mod room_art;
 mod room_env;
@@ -137,6 +140,7 @@ pub(crate) mod rp_users;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
+pub mod saves_extra;
 pub mod saves_server;
 pub mod saves_usb;
 pub mod scan_jobs;
@@ -481,6 +485,9 @@ pub fn router(state: AppState) -> Router {
             get(shared_consoles::get).put(shared_consoles::put),
         )
         .route("/api/ps4/status", get(ps4_status))
+        .route("/api/ps4/connect-timings", get(link_drops::connect_timings))
+        .route("/api/ps4/link-history", get(link_drops::link_history))
+        .route("/api/ps4/helper-silence", get(helper_silence::route))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/remove-helper", post(remove_helper::remove))
         .route("/api/ps4/nexhen", get(nexhen::status))
@@ -579,12 +586,18 @@ pub fn router(state: AppState) -> Router {
             get(api::transfer_list).post(api::transfer_add),
         )
         .route("/api/transfers/archive", post(archives::add_route))
+        .route("/api/transfers/remote", get(remote_sends::list))
         .route("/api/transfers/archive/check", post(archives::check_route))
         .route("/api/transfers/{id}/cancel", post(api::transfer_cancel))
         .route("/api/transfers/{id}/retry", post(api::transfer_retry))
         .route("/api/ps4/logs", get(api::helper_log))
         .route("/api/ps4/games", get(games::list))
         .route("/api/ps4/games/icon", get(games::icon))
+        .route("/api/ps4/games/icon-cache", get(games::icon_cache))
+        .route(
+            "/api/ps4/games/icon-cache/clear",
+            post(games::icon_cache_clear),
+        )
         .route("/api/ps4/apps/launch", post(api::app_launch))
         .route("/api/ps4/apps/stop", post(api::app_stop))
         .route("/api/ps4/apps/running", get(api::app_running))
@@ -813,6 +826,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/install", post(api::install_start))
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
+        .route("/api/ps4/install/links", get(pkg_host::links))
+        .route("/api/ps4/packages/names", post(console_packages::names))
+        .route("/api/ps4/install/links/stop", post(pkg_host::links_stop))
         .route("/api/ps4/install/preflight", post(preflight::preflight))
         .route("/api/ps4/uninstall", post(api::uninstall))
         .route("/api/library/scan", get(library::scan))
@@ -855,6 +871,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/fpkg/builds", get(fpkg::list))
         .route("/api/fpkg/builds/{id}", get(fpkg::status))
         .route("/api/fpkg/builds/{id}/cancel", post(fpkg::cancel))
+        .route("/api/fpkg/languages", post(fpkg::languages))
+        .route("/api/fpkg/unchecked", get(fpkg::unchecked))
+        .route("/api/fpkg/unchecked/finish", post(fpkg::finish_unchecked))
+        .route("/api/fpkg/unchecked/delete", post(fpkg::delete_unchecked))
         .route("/api/ps4/payloads/send", post(payloads::send))
         .route("/api/ps4/search", post(search::start))
         .route("/api/ps4/search/{id}", get(search::status))
@@ -878,6 +898,10 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/folder-sizes/cancel", post(folder_sizes::cancel))
         .route("/api/ps4/folder-sizes/queue", get(folder_sizes::queue))
+        .route(
+            "/api/ps4/folder-sizes/settings",
+            post(folder_sizes::settings),
+        )
         .route("/api/ps4/disk-usage/{id}", get(disk_usage::status))
         .route("/api/ps4/disk-usage/{id}/cancel", post(disk_usage::cancel))
         .route("/api/ps4/cheats", get(cheats::list))
@@ -949,6 +973,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/cheats/download", post(cheat_repos::download))
         // Upload controls: pause, resume, send now, the speed limit.
         .route("/api/transfers/{id}/pause", post(transfer_controls::pause))
+        .route("/api/transfers/{id}/files", get(transfer_controls::files))
         .route(
             "/api/transfers/{id}/resume",
             post(transfer_controls::resume),
@@ -968,6 +993,24 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
         .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
+        .route("/api/ps4/saves/auto/runs", get(saves_extra::runs_view))
+        .route(
+            "/api/ps4/saves/auto/runs/cancel",
+            post(saves_extra::runs_cancel),
+        )
+        .route(
+            "/api/ps4/saves/auto/runs/continue",
+            post(saves_extra::runs_again),
+        )
+        .route("/api/ps4/saves/folders", get(saves_extra::folder_list))
+        .route(
+            "/api/ps4/saves/folders/check",
+            get(saves_extra::folder_check),
+        )
+        .route(
+            "/api/ps4/saves/folders/restore",
+            post(saves_extra::folder_restore),
+        )
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
         .route("/api/ps4/saves/backups/name", post(saves_auto::name_backup))
         .route(
@@ -1350,6 +1393,8 @@ pub async fn serve_with(
         state.cheats_live.start(state.clone());
         // A PS4 in rest mode is woken for an upload that waits for it.
         wake_waiting::start(state.clone());
+        // Copies between PS4s say on the receiving PS4 who runs them (remote_sends.rs).
+        remote_sends::start(state.clone());
     }
     let minion = state.minion.clone();
     if let Ok(a) = listener.local_addr() {
@@ -1654,7 +1699,11 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
             fan::reapply(&st, &addr, s.instance_id);
             // The helper's log into the engine's (helper_send.rs).
             helper_send::mirror(&st, &addr);
-            Json(status_json(&s)).into_response()
+            let j = status_json(&s);
+            // How the connection holds up, and whether a helper just sent started.
+            link_drops::after_status_ok(&st, &addr, &j);
+            helper_silence::after_status_ok(&addr, &j);
+            Json(j).into_response()
         }
         Err(e) => match ps4upload_ava1::client::not_in(&e) {
             Some(n) => Json(not_in_json(&st, &addr, n).await).into_response(),
@@ -1664,23 +1713,37 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
 }
 
 /// A helper that does not answer: a PS4 in rest mode says so itself (`power`: `standby`), so the
-/// app does not take it for one that needs setting up.
+/// app does not take it for one that needs setting up. The failure goes into the connection's
+/// record (link_drops.rs) and the watch after a helper send (helper_silence.rs).
 async fn no_helper(addr: &str, e: &ava1::Ava1Error) -> Response {
     use ps4upload_ava1::client as c;
-    let reason = classify(e).reason;
+    let failure = classify(e);
+    let reason = failure.reason;
+    ps4upload_ava1::timings::update(addr, |t| t.reason = Some(reason.to_string()));
+    let mut ddp = None;
     if reason == c::HELPER_NOT_RUNNING || reason == c::UNREACHABLE {
-        let addr = addr.to_string();
-        let code = tokio::task::spawn_blocking(move || mesh_drive_io::standby(&addr)).await;
-        if code.ok().flatten() == Some(ps4upload_core::ddp::CODE_STANDBY) {
-            return (
-                StatusCode::BAD_GATEWAY,
-                Json(json!({
-                    "error": "The PS4 is in rest mode.", "reason": c::HELPER_NOT_RUNNING,
-                    "code": c::HELPER_NOT_RUNNING, "power": "standby",
-                })),
-            )
-                .into_response();
-        }
+        let a = addr.to_string();
+        ddp = tokio::task::spawn_blocking(move || mesh_drive_io::standby(&a))
+            .await
+            .ok()
+            .flatten();
+    }
+    let resting = ddp == Some(ps4upload_core::ddp::CODE_STANDBY);
+    link_drops::after_status_failed(
+        addr,
+        link_drops::classify(reason, &failure.message, resting),
+    );
+    // Nothing at all answers: no network discovery reply, and the helper's port silent.
+    helper_silence::after_status_failed(addr, reason == c::UNREACHABLE && ddp.is_none());
+    if resting {
+        return (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({
+                "error": "The PS4 is in rest mode.", "reason": c::HELPER_NOT_RUNNING,
+                "code": c::HELPER_NOT_RUNNING, "power": "standby",
+            })),
+        )
+            .into_response();
     }
     ava1_err(e)
 }
@@ -1900,6 +1963,16 @@ pub(crate) async fn helper_image(st: &AppState) -> Result<Vec<u8>, Box<Response>
     }
 }
 
+/// A failed send to a loader: 502 `loader_closed` when nothing took the connection on the port
+/// (no loader runs there; nothing was sent), else 502 `unreachable` with what went wrong.
+pub(crate) fn send_failed(e: String) -> Response {
+    if payload::loader_not_answering(&e) {
+        api_err(StatusCode::BAD_GATEWAY, "loader_closed", e)
+    } else {
+        json_err(StatusCode::BAD_GATEWAY, e)
+    }
+}
+
 /// `POST /api/payload/send?host=&port=` — the body (an ELF) to the loader, or the helper when
 /// the body is empty. Port defaults to 9021 (the ELF loader; GoldHEN's 9090 when asked).
 async fn payload_send(
@@ -1947,6 +2020,13 @@ async fn payload_send(
     if let Ok(Ok(sent)) = &r {
         helper_send::after_send(&st, &host2, sent.helper);
         if sent.helper {
+            helper_silence::after_send(
+                &host2,
+                helper_silence::SendFacts {
+                    bytes: sent.bytes,
+                    auto: false,
+                },
+            );
             nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
         }
     }
@@ -1959,7 +2039,7 @@ async fn payload_send(
             "status": sent.status,
         }))
         .into_response(),
-        Ok(Err(e)) => json_err(StatusCode::BAD_GATEWAY, e),
+        Ok(Err(e)) => crate::send_failed(e),
         Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }

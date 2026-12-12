@@ -104,6 +104,21 @@
         ],
         "type": "object"
       },
+      "AgainBody": {
+        "properties": {
+          "ids": {
+            "description": "The items to do again (Retry); left out: the whole last run's PS4 again (Continue).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AgentAccessChange": {
         "additionalProperties": false,
         "properties": {
@@ -234,6 +249,10 @@
               "string",
               "null"
             ]
+          },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -383,6 +402,17 @@
         "allOf": [
           {
             "properties": {
+              "destination": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/engine.fpkg.Destination"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where a game folder goes: `{\"kind\":\"local\"}` (the default: `output_dir` on this computer)\nor `{\"kind\":\"server\",\"source_id\":…,\"dir\":…}`, a folder on a saved server. A package is\nalways made on this computer."
+              },
               "gentle": {
                 "description": "Use less of this computer: about half the cores, at low priority.",
                 "type": "boolean"
@@ -919,6 +949,29 @@
           }
         ]
       },
+      "ConsoleLink": {
+        "description": "The PS4's own link, as its helper reported it.",
+        "properties": {
+          "at_ms": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "iface": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LinkKind"
+          }
+        },
+        "required": [
+          "kind",
+          "at_ms"
+        ],
+        "type": "object"
+      },
       "ControlReq": {
         "properties": {
           "id": {
@@ -948,8 +1001,22 @@
               "console"
             ]
           },
+          "adopt": {
+            "description": "`take`, with `job_id`: take up a copy another device started (`remote_sends`), ending it\nthere first when it still runs.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "dest": {
             "description": "The folder on the other PS4 it goes into.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job_id": {
+            "description": "An earlier copy's `job_id` (32 hex digits): this one goes on from what it left.",
             "type": [
               "string",
               "null"
@@ -965,6 +1032,10 @@
               "string",
               "null"
             ]
+          },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
           },
           "to": {
             "description": "The other PS4's address.",
@@ -1088,42 +1159,6 @@
         ],
         "type": "object"
       },
-      "Destination": {
-        "description": "A saved destination as the API shows it (never the key).",
-        "properties": {
-          "bandwidth_test": {
-            "description": "Twitch: stream without going public (`?bandwidthtest=true`).",
-            "type": "boolean"
-          },
-          "enabled": {
-            "description": "Included when Go live starts.",
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "description": "The user's name for it (defaults to the site's).",
-            "type": "string"
-          },
-          "preset": {
-            "type": "string"
-          },
-          "server": {
-            "description": "Kick: the server URL from the dashboard. Custom: scheme://host[:port] only (the URL as\nentered is kept with the key, since it often carries one).",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "preset",
-          "label",
-          "server",
-          "bandwidth_test",
-          "enabled"
-        ],
-        "type": "object"
-      },
       "DestinationInput": {
         "description": "What an add or change asks for.",
         "properties": {
@@ -1196,7 +1231,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/components/schemas/Destination"
+            "$ref": "#/components/schemas/engine.golive_dest.Destination"
           }
         ]
       },
@@ -1557,6 +1592,15 @@
             "type": "object"
           }
         ]
+      },
+      "DropWhy": {
+        "description": "Why a check failed, as far as it counts as a drop.",
+        "enum": [
+          "timeout",
+          "refused",
+          "other"
+        ],
+        "type": "string"
       },
       "EjectBody": {
         "properties": {
@@ -2055,6 +2099,39 @@
         ],
         "type": "object"
       },
+      "FolderRestoreBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ForgetArg": {
         "properties": {
           "addr": {
@@ -2146,6 +2223,51 @@
           "add_ons"
         ],
         "type": "object"
+      },
+      "Hint": {
+        "properties": {
+          "drive_at_ms": {
+            "description": "When the USB drive was first seen (for `usb_wifi`).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "drops": {
+            "description": "Drops in this episode.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HintKind"
+          },
+          "last_ms": {
+            "description": "The episode's last drop.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "since_ms": {
+            "description": "The episode's first drop: what a dismissal is keyed on, so a new episode shows again.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "drops",
+          "since_ms",
+          "last_ms"
+        ],
+        "type": "object"
+      },
+      "HintKind": {
+        "description": "What the app should say about a PS4's connection.",
+        "enum": [
+          "usb_wifi",
+          "keeps_dropping"
+        ],
+        "type": "string"
       },
       "HostKeyBody": {
         "properties": {
@@ -2407,6 +2529,13 @@
       "InspectBody": {
         "description": "What a request asks to make: the source, the update to merge in, the output.",
         "properties": {
+          "leave_out_languages": {
+            "description": "Leave these languages' files out (codes as `POST /api/fpkg/languages` lists them: `fr`,\n`pt-BR`, …). Only file and folder names are matched; the game may then miss a file it\nneeds. An unknown code is refused (400).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "name": {
             "description": "The package's file name without `.pkg`; `<CONTENT_ID>-A<APP_VER>-V<VERSION>` by default.",
             "type": [
@@ -2826,6 +2955,241 @@
           }
         ],
         "description": "One master link, as seen from this console."
+      },
+      "LinkEvent": {
+        "description": "One thing that happened to a PS4's connection.",
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "drop"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "why": {
+                    "$ref": "#/components/schemas/DropWhy"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "why"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A check failed after one that answered."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "back"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "after_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "after_ms"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A check answered again, `after_ms` after the drop."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "helper_restarted"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "prior": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "at_ms"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "Another helper instance answers: the helper started over (sent again, or restarted).\n`prior` is how the new one says the previous one ended."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "drive_added"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "absent_at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "usb": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "path",
+                  "usb",
+                  "absent_at_ms"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A drive appeared in the PS4's volume list. `usb`: a USB drive. `absent_at_ms`: the last\nlist it was not in."
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "drive_removed"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "at_ms": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at_ms",
+                  "path"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "A drive went from the volume list."
+          }
+        ]
+      },
+      "LinkKind": {
+        "description": "What kind of link carries the traffic.",
+        "enum": [
+          "wired",
+          "wifi",
+          "vpn",
+          "virtual",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "LinkReport": {
+        "description": "The record as the route answers it.",
+        "properties": {
+          "events": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/LinkEvent"
+            },
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsoleLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The PS4's link, when it was read (only while it drops, or when asked)."
+          },
+          "up": {
+            "description": "Whether the PS4's last check answered (`None`: no check yet).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "events",
+          "link",
+          "hint",
+          "up"
+        ],
+        "type": "object"
       },
       "LinkReq": {
         "properties": {
@@ -3374,6 +3738,35 @@
         ],
         "type": "object"
       },
+      "NamesBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "path": {
+            "description": "The .pkg on the PS4.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patterns": {
+            "description": "The patterns to name it by (`pkg_rename::TOKENS`); none: the default one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "NewTransfer": {
         "properties": {
           "addr": {
@@ -3398,6 +3791,10 @@
               "string",
               "null"
             ]
+          },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
           },
           "src": {
             "type": [
@@ -5683,6 +6080,17 @@
         ],
         "type": "string"
       },
+      "StopBody": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "StreamBody": {
         "properties": {
           "addr": {
@@ -6172,6 +6580,18 @@
         "required": [
           "tag"
         ],
+        "type": "object"
+      },
+      "UncheckedBody": {
+        "properties": {
+          "path": {
+            "description": "The unchecked package: `<name>.pkg.partial`, its full path.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "UndoBody": {
@@ -7011,6 +7431,99 @@
         },
         "type": "object"
       },
+      "engine.folder_sizes.SettingsBody": {
+        "properties": {
+          "keep_fresh": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "keep_fresh"
+        ],
+        "type": "object"
+      },
+      "engine.fpkg.Destination": {
+        "description": "Where a build's game folder goes.",
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "local"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "server"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "dir": {
+                    "type": "string"
+                  },
+                  "source_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "dir"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        ]
+      },
+      "engine.golive_dest.Destination": {
+        "description": "A saved destination as the API shows it (never the key).",
+        "properties": {
+          "bandwidth_test": {
+            "description": "Twitch: stream without going public (`?bandwidthtest=true`).",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Included when Go live starts.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "description": "The user's name for it (defaults to the site's).",
+            "type": "string"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "server": {
+            "description": "Kick: the server URL from the dashboard. Custom: scheme://host[:port] only (the URL as\nentered is kept with the key, since it often carries one).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "preset",
+          "label",
+          "server",
+          "bandwidth_test",
+          "enabled"
+        ],
+        "type": "object"
+      },
       "engine.join.AddrBody": {
         "properties": {
           "addr": {
@@ -7492,6 +8005,10 @@
               "null"
             ]
           },
+          "paused": {
+            "description": "Added paused: it waits until it is resumed (Start queue).",
+            "type": "boolean"
+          },
           "position": {
             "description": "Among the PS4's waiting items, from 0. Left out: the end of the line.",
             "minimum": 0,
@@ -7816,6 +8333,13 @@
               "null"
             ]
           },
+          "console_drive": {
+            "description": "Also copy each backup to this PS4 drive; \"\" turns it off.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "consoles": {
             "description": "The whole list of PS4s to back up.",
             "items": {
@@ -7838,6 +8362,22 @@
               "null"
             ]
           },
+          "folders": {
+            "description": "The whole list of console folders to back up with the saves.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "game_names": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "interval_minutes": {
             "minimum": 0,
             "type": [
@@ -7849,6 +8389,13 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "layout": {
+            "description": "`by_game` or `by_user`.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -7982,9 +8529,27 @@
               "console"
             ]
           },
+          "auto_resume": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "bandwidth_cap_mbps": {
             "description": "MB/s; null or 0 for no limit.",
             "x-rust-type": "Option<Option<f64>>"
+          },
+          "start_on_add": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "verify_writes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "wake_for_uploads": {
             "type": [
@@ -7998,12 +8563,24 @@
       "engine.transfers.Settings": {
         "description": "The settings every upload uses.",
         "properties": {
+          "auto_resume": {
+            "description": "An upload that failed because its PS4 stopped answering goes on by itself once the helper\nanswers again (a few times, while something new lands each time). Off: only Retry.",
+            "type": "boolean"
+          },
           "bandwidth_cap_mbps": {
             "description": "MB/s (1 MB = 1,048,576 bytes) for each upload; none or 0: no limit.",
             "type": [
               "number",
               "null"
             ]
+          },
+          "start_on_add": {
+            "description": "What is added starts when its turn comes. Off: uploads, copies and the engine queue's\nitems are added paused, and nothing runs until they are resumed (Start queue).",
+            "type": "boolean"
+          },
+          "verify_writes": {
+            "description": "The PS4 reads each large file back from its drive and checks it before it counts as\nwritten (when its helper can: `CAP_READBACK`).",
+            "type": "boolean"
           },
           "wake_by_ps4": {
             "additionalProperties": {
@@ -8019,7 +8596,10 @@
         },
         "required": [
           "bandwidth_cap_mbps",
-          "wake_for_uploads"
+          "wake_for_uploads",
+          "auto_resume",
+          "verify_writes",
+          "start_on_add"
         ],
         "type": "object"
       },
@@ -10785,6 +11365,14 @@
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
           },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
           "507": {
             "$ref": "#/components/responses/Error",
             "description": "Not enough space"
@@ -11125,6 +11713,255 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/fpkg/languages": {
+      "post": {
+        "description": "`POST /api/fpkg/languages {source, update?, whole_game?}` → `{languages:[{code, name, files,\nbytes, examples}], total_bytes}`: the languages the game's file and folder names name, the\nlargest first. Only names are read. Refused as `inspect` refuses.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "languages": {},
+                    "total_bytes": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The languages a game's file and folder names name, to leave out of a build",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/unchecked": {
+      "get": {
+        "description": "`GET /api/fpkg/unchecked?dir=` → `{packages:[{path, bytes, output, title, version}]}`: the\npackages in `dir` a build wrote in full and never checked (it, or the engine, stopped while\nit read them back). Not the one a build is working on now.",
+        "parameters": [
+          {
+            "description": "A folder on this computer: its full path.",
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "packages": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Packages in a folder that a build wrote in full but never checked",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/unchecked/delete": {
+      "post": {
+        "description": "`POST /api/fpkg/unchecked/delete {path}` → `{ok:true}`: the unchecked package and what was\nkept beside it are removed. Only such a package: never another file.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UncheckedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove a package a build wrote in full but never checked",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/fpkg/unchecked/finish": {
+      "post": {
+        "description": "`POST /api/fpkg/unchecked/finish {path}` → 202 and the check's status, followed as a build's\n(`/api/fpkg/builds/{id}`): the package is read back against what was written and, when it\nreads the same, named. Nothing is built again. When it fails the package is kept as it was:\nonly the user's Delete removes it. 409 `busy` while a build runs; 409 `exists` when a file of\nits name is there.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UncheckedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "202": {
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Check a package a build wrote in full and name it (a background check)",
+        "tags": [
+          "packages"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
         }
       }
     },
@@ -16840,7 +17677,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader",
+        "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader (502 loader_closed: nothing answered on the port)",
         "tags": [
           "payloads"
         ],
@@ -18446,6 +19283,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -20266,6 +21115,68 @@
         }
       }
     },
+    "/api/ps4/connect-timings": {
+      "get": {
+        "description": "`GET /api/ps4/connect-timings[?addr=]` → `{timing:{console, at_ms, total_ms, ok, reason?,\npath?, reused_session, handshake_ms?, status_ms?, version?}|null}` for one PS4, or\n`{consoles:[...]}` for every PS4 (newest first): the last status check, phase by phase. Read\nfrom memory; the PS4 is not asked.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "timing": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4's last status check, phase by phase",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/disk-usage": {
       "post": {
         "description": "`POST /api/ps4/disk-usage {addr, path}`: starts the walk (or joins the same one) and answers\nits status; another walk running on this PS4: 409 `busy` with its `id`.",
@@ -20804,7 +21715,9 @@
                       "type": "string"
                     },
                     "queue": {},
-                    "self": {}
+                    "self": {
+                      "type": "string"
+                    }
                   },
                   "type": "object"
                 }
@@ -20979,6 +21892,47 @@
         }
       }
     },
+    "/api/ps4/folder-sizes/settings": {
+      "post": {
+        "description": "`POST /api/ps4/folder-sizes/settings {keep_fresh}` → the queue (with `keep_fresh`): measure the\nsizes Files knows again in the background, at most once a day, only in folders opened there\nand only while no upload runs on that PS4. Off by default.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.folder_sizes.SettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Measure the folder sizes Files knows again in the background, or not",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/fs/chmod": {
       "post": {
         "description": "`POST /api/ps4/fs/chmod {addr, path, mode: \"755\"}` → `{ok:true, mode:\"755\"}`: one file or\nfolder (not what is inside it).",
@@ -21119,7 +22073,7 @@
     },
     "/api/ps4/fs/copy-to": {
       "post": {
-        "description": "`POST /api/ps4/fs/copy-to {addr, path, to, dest, overwrite?}` → `{id}`: copies a file or folder\nfrom the PS4 `addr` into the folder `dest` of the PS4 `to`, through this computer, as a transfer\n(`GET /api/transfers` follows it). Something with that name already there and no `overwrite`:\n409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`. When it does\nnot fit, the transfer ends with `no_room` before anything is sent.",
+        "description": "`POST /api/ps4/fs/copy-to {addr, path, to, dest, overwrite?, job_id?, adopt?, paused?}` → `{id}`:\ncopies a file or folder\nfrom the PS4 `addr` into the folder `dest` of the PS4 `to`, through this computer, as a transfer\n(`GET /api/transfers` follows it). Something with that name already there and no `overwrite`:\n409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`. When it does\nnot fit, the transfer ends with `no_room` before anything is sent.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21390,7 +22344,7 @@
     },
     "/api/ps4/fs/download": {
       "get": {
-        "description": "`GET /api/ps4/fs/download?addr=&path=`: the file's bytes, read from the PS4 with `fs.read`\nas the response streams.",
+        "description": "`GET /api/ps4/fs/download?addr=&path=&unsafe_read=`: the file's bytes, read from the PS4 with\n`fs.read` as the response streams (a folder: a zip of it). `unsafe_read=1` also reads system\nfiles outside the folders the helper writes to (`FSR_UNSAFE`); reading only, never a change.",
         "parameters": [
           {
             "in": "query",
@@ -21410,6 +22364,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -21544,6 +22510,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -21932,6 +22910,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -22230,6 +23220,80 @@
         }
       }
     },
+    "/api/ps4/games/icon-cache": {
+      "get": {
+        "description": "`GET /api/ps4/games/icon-cache` → `{files, bytes}`: the game pictures kept on this computer (the\nengine's), so a screen of games reads each from the PS4 once.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "files": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How many game pictures are kept on this computer, and their size",
+        "tags": [
+          "games"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/games/icon-cache/clear": {
+      "post": {
+        "description": "`POST /api/ps4/games/icon-cache/clear` → `{files, bytes}` left (0 and 0 once cleared): removes\nthe kept game pictures; each is read from its PS4 again when next shown.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "bytes": {},
+                    "files": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove the game pictures kept on this computer",
+        "tags": [
+          "games"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/games/missing": {
       "get": {
         "description": "`GET /api/ps4/games/missing?addr=` → `{missing:[{title_id, location}], folders, listed}`:\ngames installed on the PS4's drives that its home screen does not list (after Rebuild\nDatabase, for example). Read only.",
@@ -22473,7 +23537,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Leftover files from uploads and writes that did not finish, in /data and /data/pkg",
+        "summary": "Leftover files from uploads and writes that did not finish, in /data and /data/pkg, and old speed-test files",
         "tags": [
           "storage"
         ],
@@ -22571,6 +23635,70 @@
             "aliases": [
               "host",
               "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/helper-silence": {
+      "get": {
+        "description": "`GET /api/ps4/helper-silence?addr=` → `{silence: {at_unix_ms, helper_from, firmware, model,\nbytes_sent, seconds_after_send, sent_by, hold_until_unix_ms}, answered_since, held}`, or\n`{silence: null}`: whether the PS4 stopped answering right after the last helper send. Read\nfrom what the engine noted; the PS4 is not asked.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "silence": {
+                      "type": "null"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the PS4 stopped answering right after the last helper send",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
             ],
             "in": "query",
             "name": "addr",
@@ -22692,6 +23820,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -23173,6 +24313,92 @@
         }
       }
     },
+    "/api/ps4/install/links": {
+      "get": {
+        "description": "`GET /api/ps4/install/links` → `{links:[{id, name, url, size, sent, requests, idle_s, src}]}`:\nthe packages this computer is serving to a PS4's installer (Stream & install), the most\nrecently asked for first. `sent` counts every byte sent (a part asked for again counts again).",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "links": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The install links this computer is serving to a PS4's installer",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/install/links/stop": {
+      "post": {
+        "description": "`POST /api/ps4/install/links/stop {ids}` → `{stopped}`: those links answer 404 from now on (an\ninstall still downloading one stops getting it).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "stopped": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop serving install links",
+        "tags": [
+          "install"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/install/preflight": {
       "post": {
         "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
@@ -23266,6 +24492,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -23882,6 +25120,85 @@
         }
       }
     },
+    "/api/ps4/link-history": {
+      "get": {
+        "description": "`GET /api/ps4/link-history?addr=[&read_link=1]` → `{events:[{kind: drop|back|\nhelper_restarted|drive_added|drive_removed, at_ms, ...}], link:{kind: wired|wifi|unknown,\niface?, at_ms}|null, hint:{kind: usb_wifi|keeps_dropping, drops, since_ms, last_ms,\ndrive_at_ms?}|null, up}`: how the PS4's connection has been holding up, from the status\nchecks the app makes. Read from memory; only `read_link=1` asks the PS4 (its network\ninterfaces) when its link is not known yet.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "`1`: ask the helper for the PS4's link first when it is not known.",
+            "in": "query",
+            "name": "read_link",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LinkReport"
+                    },
+                    {
+                      "properties": {},
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How the PS4's connection has been holding up, and whether it keeps dropping",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "mixed"
+        }
+      }
+    },
     "/api/ps4/log-level": {
       "get": {
         "description": "`GET /api/ps4/log-level?addr=` reads the helper's log levels; `POST /api/ps4/log-level\n{addr, level?, cats?, until_s?}` sets them (levels 1 error .. 5 trace; a level above info\nends after `until_s` seconds, at most a day). Answer: the helper's `{ok, level, cats, until_s}`.",
@@ -23904,6 +25221,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -25115,6 +26444,75 @@
         }
       }
     },
+    "/api/ps4/packages/names": {
+      "post": {
+        "description": "`POST /api/ps4/packages/names {addr, path, patterns}` → `{path, file, content_id, title_id,\ntitle, kind, version, names:[{pattern, name}|{pattern, error}]}`: what a .pkg on the PS4 says\nabout itself (its header and param.sfo, read with a few small reads), and the file name each\npattern gives it (as Rename does for packages on this computer). Nothing is changed: Files\nrenames it with `POST /api/ps4/fs/rename`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "content_id": {},
+                    "file": {},
+                    "kind": {},
+                    "names": {
+                      "items": {},
+                      "type": "array"
+                    },
+                    "path": {},
+                    "title": {},
+                    "title_id": {},
+                    "version": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What a package on the PS4 says about itself, and the file name each pattern gives it",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/pad/press": {
       "post": {
         "description": "`POST /api/ps4/pad/press`",
@@ -25454,7 +26852,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Send a payload file from this computer to the PS4's loader",
+        "summary": "Send a payload file from this computer to the PS4's loader (502 loader_closed: nothing answered on the port)",
         "tags": [
           "payloads"
         ],
@@ -28351,6 +29749,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -29636,6 +31046,124 @@
         }
       }
     },
+    "/api/ps4/saves/auto/runs": {
+      "get": {
+        "description": "`GET /api/ps4/saves/auto/runs` → `{run, summary, history:[summary…], now}`: the last run whole\nand the last runs in short, newest first.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The automatic save backups' last run, each game and folder in each place, and the runs before it",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/ps4/saves/auto/runs/cancel": {
+      "post": {
+        "description": "`POST /api/ps4/saves/auto/runs/cancel` → `{cancelled}`: the passes running now stop after the\ngame they are on.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "cancelled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop the automatic save backups running now, after the game they are on",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/auto/runs/continue": {
+      "post": {
+        "description": "`POST /api/ps4/saves/auto/runs/continue {ids?}` → the runs view: a pass for the last run's\nPS4 again (what is done already is not copied twice), or only for `ids` of it. 409 `busy` while\na pass runs for it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgainBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Continue the last automatic save backup, or do some of its games again",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/ps4/saves/auto/server-test": {
       "post": {
         "description": "`POST /api/ps4/saves/auto/server-test {source, folder}` → `{ok, folder}`: whether backups can\nbe written there (the folder made, a small file written, read back and removed).",
@@ -30133,6 +31661,214 @@
               "host",
               "console",
               "from"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/folders": {
+      "get": {
+        "description": "`GET /api/ps4/saves/folders?addr=&from=local|drive` → `{folders:[{path, backups:[{file, stamp,\nsize, tag}]}]}`: each chosen folder with its backups, newest first.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "`local` (the backup folder on this computer, the default) or `drive` (the PS4 drive).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folders": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The PS4 folders backed up with the saves, and their backups",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/folders/check": {
+      "get": {
+        "description": "`GET /api/ps4/saves/folders/check?path=` → `{ok, path?, error?}`: whether the console folder can\nbe backed up with the saves, its path made plain.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether a PS4 folder can be backed up with the saves",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/folders/restore": {
+      "post": {
+        "description": "`POST /api/ps4/saves/folders/restore {addr, from, path, file}` → `{ok, files, kept}`: the folder\nbackup `file` of the chosen folder `path` written back into it on the PS4. What the folder holds\nnow is zipped first (`kept`, tagged `beforerestore`). Files the backup does not have stay.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRestoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "files": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "kept": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a PS4 folder's backup back, keeping what it holds now first",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
             ],
             "in": "body",
             "name": "addr",
@@ -31195,6 +32931,18 @@
           {
             "in": "query",
             "name": "path",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
             "required": false,
             "schema": {
               "type": [
@@ -32540,6 +34288,18 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Downloads only: read system files too (Settings › Files & saves › System files).",
+            "in": "query",
+            "name": "unsafe_read",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -32693,7 +34453,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/queue {addr, kind: \"upload\"|\"archive\"|\"install\", request, label?, position?}` → 201 with the\nitem. It runs in its turn, after anything else using that PS4 ends.",
+        "description": "`POST /api/queue {addr, kind: \"upload\"|\"archive\"|\"install\", request, label?, position?, paused?}` → 201\nwith the item. It runs in its turn, after anything else using that PS4 ends; with `paused` it\nwaits for a resume first.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36419,7 +38179,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers {addr, src, dest, job_id?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer.",
+        "description": "`POST /api/transfers {addr, src, dest, job_id?, paused?}`: queues an upload of a file or folder on this\ncomputer into the PS4 folder `dest`. With an earlier transfer's `job_id` it resumes that one.\n`paused`: it is added paused and waits for a resume.\n`src` may also be on a saved network source (`remote://<id>/<path>`): it goes to the PS4 as it\nis read from there, with no copy kept on this computer. Or an http(s) link: this computer\ndownloads it piece by piece as it goes to the PS4, saved under the link's file name (the link\nmust say its size and answer byte ranges).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36475,7 +38235,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Queue an upload of a file or folder to the PS4",
+        "summary": "Queue an upload of a file or folder to the PS4 (or of a link's file, downloaded by this computer)",
         "tags": [
           "transfers"
         ],
@@ -36496,7 +38256,7 @@
     },
     "/api/transfers/archive": {
       "post": {
-        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
+        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?, paused?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36641,9 +38401,96 @@
         }
       }
     },
+    "/api/transfers/remote": {
+      "get": {
+        "description": "`GET /api/transfers/remote?addr=` → `{supported, sends}`: the copies into the PS4 at `addr`\nthat some device started, each with its `class` for this engine (`mine`, `running_elsewhere`,\n`paused`, `interrupted`), `can_take_over` and `can_watch` (always false: a copy's bytes go\nthrough the device that runs it). `supported` false: a helper without shared documents.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "sends": {
+                          "type": "array"
+                        },
+                        "supported": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "sends": {
+                          "items": {},
+                          "type": "array"
+                        },
+                        "supported": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copies into a PS4 that other devices started, to take over or resume",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/transfers/settings": {
       "get": {
-        "description": "`GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?}`:\nthe speed limit for each upload, in MB/s (null: none), and whether a PS4 in rest mode (one\npaired for Remote Play) is woken when an upload waits for it: the PS4 at `addr`, or, without\none, any PS4 with no choice of its own in `wake_by_ps4`.",
+        "description": "`GET /api/transfers/settings?addr=` → `{bandwidth_cap_mbps, wake_for_uploads, wake_by_ps4?,\nauto_resume, verify_writes, start_on_add}`: the speed limit for each upload, in MB/s (null:\nnone), and whether a PS4 in rest mode (one paired for Remote Play) is woken when an upload waits\nfor it: the PS4 at `addr`, or, without one, any PS4 with no choice of its own in `wake_by_ps4`.\n`auto_resume`: an upload whose PS4 stopped answering goes on by itself once it is back;\n`verify_writes`: the PS4 reads large files back to check them; `start_on_add`: what the app adds\nstarts in its turn (off: it is added paused, for Start queue).",
         "parameters": [
           {
             "description": "The PS4 whose `wake_for_uploads` is asked for.",
@@ -36682,7 +38529,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The upload speed limit, and whether a resting PS4 is woken for an upload",
+        "summary": "The upload speed limit, waking a resting PS4, and the upload switches",
         "tags": [
           "transfers"
         ],
@@ -36701,7 +38548,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, addr?}` → the settings\nnow (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field\nleft out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
+        "description": "`POST /api/transfers/settings {bandwidth_cap_mbps?, wake_for_uploads?, auto_resume?,\nverify_writes?, start_on_add?, addr?}` → the settings\nnow (those of the PS4 at `addr`, when one is named: `wake_for_uploads` is then its own). A field\nleft out stays as it is. Uploads that start or\nresume from now on use the limit; one running now keeps its own until it is paused and\nresumed.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36740,7 +38587,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Set the upload speed limit, and whether a resting PS4 is woken for an upload",
+        "summary": "Set the upload speed limit, waking a resting PS4, and the upload switches",
         "tags": [
           "transfers"
         ],
@@ -36806,6 +38653,74 @@
           }
         },
         "summary": "Cancel an upload",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/transfers/{id}/files": {
+      "get": {
+        "description": "`GET /api/transfers/{id}/files?limit=` → `{files: [{path, size}], more}`: what an upload of a\nfile or folder from this computer sends, sorted by path, at most `limit` (200 by default,\n[`MAX_FILES_LISTED`] at most). An archive, a copy from another PS4 or a file on a network\nshare lists nothing. 404 for a transfer that is not there.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "files": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    },
+                    "more": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The files an upload from this computer sends",
         "tags": [
           "transfers"
         ],

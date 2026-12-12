@@ -40,7 +40,7 @@ import {
   Scissors,
   Search as SearchIcon,
   Trash2,
-  X, Columns2 } from "lucide-react";
+  X, Columns2, Tags } from "lucide-react";
 import {
   EngineError,
   cancelJob,
@@ -116,6 +116,7 @@ import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { pushNotice } from "../state/toasts";
 import { uploadTo } from "../state/uploadTo";
+import { useUploadElsewhere } from "../components/UploadElsewhereDialog";
 import { filesPathKey, filesViewLink, parseFilesView } from "../lib/filesViews";
 import { DiskUsagePanel } from "./DiskUsage";
 import { SearchPanel } from "./Search";
@@ -134,6 +135,8 @@ import {
 } from "./files/filesView";
 import { SnapshotsPanel, type SnapshotPrefill } from "./files/Snapshots";
 import { SelectionBar, type SelectionAction } from "./files/SelectionBar";
+import { LinkToFolderDialog } from "./files/LinkToFolder";
+import { RenameFromTitleDialog } from "./files/RenameFromTitleDialog";
 import { useFolderSizes } from "../lib/useFolderSizes";
 import { formatDate } from "../lib/formatDate";
 
@@ -154,6 +157,8 @@ type Ask =
   | { kind: "mkdir" }
   | { kind: "text" }
   | { kind: "rename"; entry: FsEntry }
+  | { kind: "rename_title"; entry: FsEntry }
+  | { kind: "link" }
   | { kind: "copy" | "move"; entry: FsEntry }
   | { kind: "copy_to"; entries: FsEntry[] }
   | { kind: "chmod"; entry: FsEntry }
@@ -319,7 +324,8 @@ function Browser({
   const [archive, setArchive] = useState<ArchiveAsk | null>(null);
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
-  const { confirm, dialog: confirmDialog } = useConfirm();
+  const { confirm, ask: askThree, dialog: confirmDialog } = useConfirm();
+  const elsewhere = useUploadElsewhere();
   const listedRef = useRef<{ path: string; names: ReadonlyMap<string, FsEntry["kind"]>; whole: boolean }>({ path: "", names: new Map(), whole: false });
   // "This computer" beside the PS4 (the engine's computer), as on the sibling app; kept.
   const [twoPane, setTwoPaneState] = useState(() => safeGetItem(TWO_PANE_KEY) === "1");
@@ -470,10 +476,10 @@ function Browser({
       // The list on screen may be its first page only, or still on its way: the whole folder is
       // read then.
       const here = listedRef.current.path === dest && listedRef.current.whole ? listedRef.current.names : undefined;
-      const said = await uploadTo({ addr, dest, sources: all, here, confirm, tr });
+      const said = await uploadTo({ addr, dest, sources: all, here, confirm, ask: askThree, elsewhere: elsewhere.pick, tr });
       if (said) setNotice(said);
     },
-    [addr, tr, confirm],
+    [addr, tr, confirm, askThree, elsewhere.pick],
   );
 
   // Files dropped on the window (desktop app): their paths become uploads into this folder.
@@ -1000,6 +1006,9 @@ function Browser({
         onSelect: () => setAsk({ kind: "rename", entry: e }),
         separator: items.length > 0,
       },
+      ...(e.kind === "file" && isPackagePath(e.name)
+        ? [{ label: tr("fs_rename_from_title"), icon: <Tags className={menuIcon} />, onSelect: () => setAsk({ kind: "rename_title", entry: e }) }]
+        : []),
       { label: tr("fileops_copy"), icon: <Copy className={menuIcon} />, onSelect: () => setAsk({ kind: "copy", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_move"), icon: <FolderInput className={menuIcon} />, onSelect: () => setAsk({ kind: "move", entry: e }), disabled: !!fileJob },
       ...(otherPs4s.length > 0
@@ -1033,6 +1042,7 @@ function Browser({
   const ps4Pane = (
     <div className="relative flex flex-col gap-4">
       {confirmDialog}
+      {elsewhere.dialog}
       {previewing && <FilePreview addr={addr} {...previewing} onClose={() => setPreviewing(null)} />}
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
@@ -1113,6 +1123,13 @@ function Browser({
               disabled: path === "/",
             },
             { label: tr("snap_see"), icon: <Archive className={menuIcon} />, onSelect: onSnapshots },
+            {
+              label: tr("fs_link_download"),
+              icon: <Link2 className={menuIcon} />,
+              onSelect: () => setAsk({ kind: "link" }),
+              disabled: path === "/",
+              separator: true,
+            },
           ]}
         />
       </div>
@@ -1673,6 +1690,33 @@ function Browser({
             logAction(`rename: ${from} -> ${to}`);
             setAsk(null);
             void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "rename_title" && (
+        <RenameFromTitleDialog
+          addr={addr}
+          path={join(path, ask.entry.name)}
+          name={ask.entry.name}
+          onClose={() => setAsk(null)}
+          onRename={async (name) => {
+            const from = join(path, ask.entry.name);
+            const to = join(path, name);
+            await renamePath(addr, from, to);
+            logAction(`rename: ${from} -> ${to}`);
+            setAsk(null);
+            void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "link" && (
+        <LinkToFolderDialog
+          addr={addr}
+          dir={path}
+          onClose={() => setAsk(null)}
+          onStarted={(name) => {
+            setAsk(null);
+            setNotice({ tone: "good", text: tr("fs_link_started", { name }), toTransfers: true });
           }}
         />
       )}

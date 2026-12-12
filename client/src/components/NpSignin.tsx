@@ -285,6 +285,8 @@ function SigninDialog({
                 {error}
               </p>
             )}
+            {/* Here (a browser, a phone) no file can be picked: the desktop app can. */}
+            {browserOnly && !isDesktopApp() && <p className="text-[var(--color-muted)]">{tr("np_web_pick")}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               {browserOnly && (
                 <Button variant="ghost" onClick={() => void openLink(RELEASES_URL)}>

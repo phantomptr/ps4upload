@@ -1,7 +1,8 @@
-import { Type, Waves } from "lucide-react";
+import { Type, Vibrate, Waves } from "lucide-react";
 import { SegmentedControl } from "../SegmentedControl";
 import { Toggle } from "../Toggle";
 import { MOTION_MODES, transparencyReduced, useAccessibility, type MotionMode } from "../../state/accessibility";
+import { hapticsPossible } from "../../lib/haptics";
 import { useTr } from "../../state/lang";
 
 /** Settings › Accessibility: motion, glass, contrast, a reading font and spoken job results. */
@@ -56,6 +57,21 @@ export function AccessibilitySettings() {
           label={tr("a11y_announce")}
           hint={tr("a11y_announce_hint")}
         />
+        {/* Only where the app can vibrate (an Android phone or tablet). */}
+        {hapticsPossible() && (
+          <Toggle
+            checked={a.haptics}
+            onChange={(on) => a.set({ haptics: on })}
+            label={
+              <span className="inline-flex items-center gap-1.5">
+                <Vibrate className="h-3.5 w-3.5 text-[var(--color-muted)]" aria-hidden />
+                {tr("a11y_haptics")}
+              </span>
+            }
+            hint={tr("a11y_haptics_hint")}
+            testId="a11y-haptics"
+          />
+        )}
       </div>
   );
 }

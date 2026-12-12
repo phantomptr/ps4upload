@@ -40,6 +40,16 @@ pub(crate) async fn wanted(st: &AppState, console: &str) -> bool {
     if helper_send::sent_lately(console) || !helper_send::running_on(st, console).is_empty() {
         return false;
     }
+    // The PS4 went silent right after a helper send lately: not again by itself.
+    if crate::helper_silence::auto_send_refusal(console).is_some() {
+        crate::log_at!(
+            Info,
+            "together",
+            "play app: hosting on {console}: the helper is not sent by itself for now (the PS4 \
+             stopped answering right after the last send)"
+        );
+        return false;
+    }
     let host = ps4upload_ava1::client::host_of(console);
     refuses(&host, st.lifecycle.helper_port).await && refuses(&host, st.lifecycle.life_port).await
 }
@@ -66,6 +76,7 @@ pub(crate) async fn start(st: &AppState, console: &str, loader: u16) -> bool {
         );
         return false;
     }
+    crate::helper_silence::mark_auto(console);
     let host = ps4upload_ava1::client::host_of(console);
     let until = tokio::time::Instant::now() + READY_WAIT;
     while tokio::time::Instant::now() < until {

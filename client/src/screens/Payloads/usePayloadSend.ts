@@ -31,7 +31,7 @@ export interface PayloadSend {
 /** A failed send in the user's words. */
 function sendError(tr: Tr, e: unknown, port: number): string {
   if (e instanceof EngineError) {
-    if (e.reason === "unreachable") return withDetails(tr, "payloads_err_loader", e, { port });
+    if (e.reason === "unreachable" || e.reason === "loader_closed") return withDetails(tr, "payloads_err_loader", e, { port });
     if (e.reason === "not_found") return withDetails(tr, "payloads_err_missing", e);
     if (e.reason === "bad_request") return withDetails(tr, "payloads_err_file", e);
   }

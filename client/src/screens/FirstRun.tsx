@@ -11,6 +11,9 @@ import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText, helperSendError } from "../lib/errorText";
 import { ELF_LOADER_PORT, GOLDHEN_PORT, usePayloadsStore } from "../lib/payloads";
 import { firstRunStep } from "../lib/firstRun";
+import { faqLink } from "../lib/faq";
+import { showLoaderHelp } from "../lib/loaderStart";
+import { LoaderClosedCard } from "../components/LoaderClosedCard";
 import { useConsolesStore } from "../state/consoles";
 import { useConsoleRuntime } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
@@ -36,7 +39,9 @@ type HelperState =
   | { kind: "waiting" }
   | { kind: "no_answer" }
   /** Asking failed (`check`), or sending did. */
-  | { kind: "error"; from: "check" | "send"; text: string };
+  | { kind: "error"; from: "check" | "send"; text: string }
+  /** The send found nothing on port 9021: how to start the ELF loader. */
+  | { kind: "loader_closed" };
 
 function helperFrom(s: ConsoleStatus): HelperState {
   if (!s.helperUp) return { kind: "not_running" };
@@ -152,7 +157,8 @@ export default function FirstRun() {
       poll(addr, POLL_TRIES);
     } catch (e) {
       if (!live.current) return;
-      setHelper({ kind: "error", from: "send", text: helperSendError(tr, e) });
+      if (showLoaderHelp(e, port)) setHelper({ kind: "loader_closed" });
+      else setHelper({ kind: "error", from: "send", text: helperSendError(tr, e) });
     }
   };
 
@@ -214,6 +220,14 @@ export default function FirstRun() {
             <p className="text-sm text-[var(--color-muted)]">
               {tr(port === ELF_LOADER_PORT ? "guide_step_loader" : "firstrun_loader_text")}
             </p>
+            {port === ELF_LOADER_PORT && (
+              <p className="mt-2 text-sm text-[var(--color-muted)]" data-testid="firstrun-loader-goldhen">
+                {tr("firstrun_loader_goldhen")}{" "}
+                <Link to={faqLink("loader")} className="font-medium text-[var(--color-accent-bright)] underline">
+                  {tr("loader_closed_help")}
+                </Link>
+              </p>
+            )}
             <fieldset
               className="mt-3 flex flex-col gap-2 text-sm"
               disabled={step < 4 || helper.kind === "sending" || helper.kind === "waiting"}
@@ -237,7 +251,7 @@ export default function FirstRun() {
           <Step n={4} title={tr("firstrun_send_title")} state={step < 4 ? "later" : "current"}>
             {step >= 4 && (
               <div className="flex flex-col gap-3">
-                {(helper.kind === "not_running" || helper.kind === "error" || helper.kind === "sending") && (
+                {(helper.kind === "not_running" || helper.kind === "error" || helper.kind === "sending" || helper.kind === "loader_closed") && (
                   <>
                     <p className="text-sm text-[var(--color-muted)]">
                       {tr("firstrun_send_text", { send: tr("send_helper"), port })}
@@ -267,6 +281,15 @@ export default function FirstRun() {
                     </p>
                     {checkAgain}
                   </div>
+                )}
+                {helper.kind === "loader_closed" && addr && (
+                  <LoaderClosedCard
+                    addr={addr}
+                    onSent={() => {
+                      setHelper({ kind: "waiting" });
+                      poll(addr, POLL_TRIES);
+                    }}
+                  />
                 )}
                 {helper.kind === "error" && helper.from === "send" && (
                   <p role="alert" className="error-text text-sm text-[var(--color-bad)]">

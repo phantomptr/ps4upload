@@ -120,3 +120,44 @@ test("Look Inside walks through a package's folders and finds a file", async ({ 
   await expect(page.getByLabel("Game folder or package")).toHaveValue("/games/one.pkg");
   expect(errors).toEqual([]);
 });
+
+test("a game folder goes straight to a saved server, and an unchecked package is checked", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let made: Record<string, unknown> | null = null;
+  let checked: Record<string, unknown> | null = null;
+  const done = { ...build("b2", "/games/one.pkg", "folder"), server: "nas", output: "/games/CUSA07211-app" };
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/fpkg/inspect") return { body: inspection("/games/one.pkg") };
+    if (path === "/api/sources") return { body: { sources: [{ id: "nas", name: "NAS", protocol: "smb", host: "nas", port: 445 }] } };
+    if (path === "/api/fpkg/unchecked")
+      return { body: { packages: checked ? [] : [{ path: "/games/old.pkg.partial", bytes: 2048, output: "/games/old.pkg" }] } };
+    if (path === "/api/fpkg/unchecked/finish") {
+      checked = bodyOf(req);
+      return { status: 202, body: build("b3", "/games/old.pkg.partial", "pkg") };
+    }
+    if (path === "/api/fpkg/builds/b3") return { body: build("b3", "/games/old.pkg.partial", "pkg") };
+    if (path === "/api/fpkg/build") {
+      made = bodyOf(req);
+      return { status: 202, body: done };
+    }
+    if (path === "/api/fpkg/builds/b2") return { body: done };
+    return undefined;
+  });
+  await page.goto("/#/workshop?source=%2Fgames%2Fone.pkg");
+  // A package written in full whose check stopped: checked, not made again.
+  await expect(page.getByTestId("unchecked-package")).toBeVisible();
+  await page.getByRole("button", { name: "Check and finish" }).click();
+  await expect.poll(() => checked).toEqual({ path: "/games/old.pkg.partial" });
+  await expect(page.getByTestId("unchecked-package")).toHaveCount(0);
+
+  await page.getByTestId("make-choice").getByRole("radio", { name: "A game folder" }).click();
+  await page.getByTestId("save-to-select").selectOption("server");
+  await page.getByTestId("server-dest-server").selectOption("nas");
+  await page.getByTestId("server-dest-dir").fill("/games");
+  await expect(page.getByTestId("server-dest-path")).toContainText("NAS › /games/CUSA07211-app");
+  await page.getByRole("button", { name: "Convert to folder" }).click();
+  await expect(page.getByText("Written to the server: /games/CUSA07211-app", { exact: false })).toBeVisible();
+  expect(made).toMatchObject({ make: "folder", destination: { kind: "server", source_id: "nas", dir: "/games" } });
+  expect(errors).toEqual([]);
+});

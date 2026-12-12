@@ -4,6 +4,8 @@
  * with a `kind` and `reason` the screens word for the user (lib/errorText.ts).
  */
 
+import { savedEngineUrl } from "../lib/engineUrl";
+
 /** The engine's usual port. */
 const ENGINE_PORT = 19310;
 
@@ -26,17 +28,20 @@ export const LOCAL_ENGINE_URL = `http://127.0.0.1:${localEnginePort(typeof windo
 export function engineUrlFor(
   doc: Pick<Document, "querySelector"> | undefined,
   origin: string | undefined,
+  /** An engine elsewhere the desktop app was pointed at (Settings › App › Engine); "" for none. */
+  chosen = "",
 ): string {
   const base = doc
     ?.querySelector('meta[name="ps4upload-base"]')
     ?.getAttribute("content");
-  if (base === null || base === undefined || !origin) return LOCAL_ENGINE_URL;
+  if (base === null || base === undefined || !origin) return chosen || LOCAL_ENGINE_URL;
   return origin + base.replace(/\/+$/, "");
 }
 
 export const ENGINE_URL = engineUrlFor(
   typeof document === "undefined" ? undefined : document,
   typeof window === "undefined" ? undefined : window.location.origin,
+  savedEngineUrl(),
 );
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -832,12 +837,19 @@ export async function deletePath(
 }
 
 /** The URL that answers with the file's bytes (a browser download link, or fetched on desktop). */
+/** Downloads read the PS4's system files too (Settings › Files & saves › System files; set by
+ *  state/uploadSettings). */
+let systemReads = false;
+export function setDownloadSystemFiles(on: boolean): void {
+  systemReads = on;
+}
+
 export function downloadUrl(
   addr: string,
   path: string,
   baseUrl = ENGINE_URL,
 ): string {
-  return `${baseUrl}/api/ps4/fs/download?addr=${q(addr)}&path=${q(path)}`;
+  return `${baseUrl}/api/ps4/fs/download?addr=${q(addr)}&path=${q(path)}${systemReads ? "&unsafe_read=1" : ""}`;
 }
 
 // ---------------------------------------------------------------- Search on the PS4
@@ -1003,7 +1015,18 @@ export interface Transfer {
   jobId?: string;
   /** A copy from another PS4: that PS4's address (`src` is a path on it). */
   fromAddr?: string;
+  /** Bytes the PS4 has received (`bytesDone` is what it has written to its drive). */
+  bytesSent?: number;
+  /** How fast the PS4 writes what it received, while running. */
+  writtenBps?: number;
+  /** What holds a running upload back, as the transfer measures it. */
+  bottleneck?: Bottleneck;
 }
+
+/** What holds an upload back: the network, reading the files on this computer, the PS4's drive,
+ *  the PS4 still creating files, or its full receive window. */
+export type Bottleneck = "network" | "source" | "disk" | "workers" | "memory";
+const BOTTLENECKS: readonly string[] = ["network", "source", "disk", "workers", "memory"];
 
 export type ArchiveFormat = "zip" | "7z" | "rar" | "tar";
 
@@ -1048,7 +1071,36 @@ export function parseTransfer(v: unknown): Transfer | null {
     sendNow: o.send_now === true,
     stalled: o.stalled === true,
     stalledS: num(o.stalled_s),
+    bytesSent: typeof o.bytes_sent === "number" ? num(o.bytes_sent) : undefined,
+    writtenBps: typeof o.written_bps === "number" ? num(o.written_bps) : undefined,
+    bottleneck: typeof o.bottleneck === "string" && BOTTLENECKS.includes(o.bottleneck) ? (o.bottleneck as Bottleneck) : undefined,
   };
+}
+
+/** Settings › Uploads › "Start the queue when you add something" off: what the app adds waits,
+ *  paused, for Start queue (state/uploadSettings sets it from the engine's setting). */
+let holdNew = false;
+export function setHoldNewWork(on: boolean): void {
+  holdNew = on;
+}
+/** `{paused: true}` while new work is held, else nothing. */
+function held(): { paused?: true } {
+  return holdNew ? { paused: true } : {};
+}
+
+/** The files an upload of a file or folder on this computer sends (`more`: there are more than
+ *  listed). Empty for an archive, a copy or a file on a network share. */
+export async function transferFiles(
+  id: string,
+  limit = 200,
+  opts?: RequestOptions,
+): Promise<{ files: { path: string; size: number }[]; more: boolean }> {
+  const o = obj(await request(`/api/transfers/${q(id)}/files?limit=${limit}`, opts));
+  const files = (Array.isArray(o.files) ? o.files : [])
+    .map((f) => obj(f))
+    .filter((f) => typeof f.path === "string")
+    .map((f) => ({ path: f.path as string, size: num(f.size) }));
+  return { files, more: o.more === true };
 }
 
 /** Upload a local file or folder (`src`, a path on this computer) into the PS4 folder `dest`. */
@@ -1061,7 +1113,7 @@ export async function createTransfer(
   const json = obj(
     await request("/api/transfers", {
       method: "POST",
-      json: { addr, src, dest },
+      json: { addr, src, dest, ...held() },
       ...opts,
     }),
   );
@@ -1141,7 +1193,7 @@ export async function createArchiveTransfer(
   const json = obj(
     await request("/api/transfers/archive", {
       method: "POST",
-      json: archiveBody(addr, archive, dest, password, excludes),
+      json: { ...archiveBody(addr, archive, dest, password, excludes), ...held() },
       ...opts,
     }),
   );
@@ -2469,6 +2521,8 @@ export interface PackageRequest {
   outputDir?: string;
   /** The file name without .pkg (the engine's default when left out). */
   name?: string;
+  /** Leave these languages' files out (codes as `packageLanguages` lists them). */
+  leaveOutLanguages?: string[];
 }
 
 export type PackageKind = "game" | "patch" | "addon" | "other";
@@ -2514,6 +2568,11 @@ export interface PackageInspection {
   canFolder: boolean;
   folderOutput: string;
   folderExists: boolean;
+  /** A package of its name was written in full but never checked (finish or delete it first). */
+  unchecked: boolean;
+  /** What the languages left out add up to. */
+  leftOutFiles?: number;
+  leftOutBytes?: number;
 }
 
 /** A file inside a package (or game folder). */
@@ -2549,6 +2608,7 @@ function packageBody(r: PackageRequest): Record<string, unknown> {
     ...(r.wholeGame ? { whole_game: true } : {}),
     ...(r.outputDir ? { output_dir: r.outputDir } : {}),
     ...(r.name ? { name: r.name } : {}),
+    ...(r.leaveOutLanguages?.length ? { leave_out_languages: r.leaveOutLanguages } : {}),
   };
 }
 
@@ -2593,6 +2653,9 @@ export function parseInspection(v: unknown): PackageInspection {
     canFolder: o.can_folder === true,
     folderOutput: str(o, "folder_output") ?? "",
     folderExists: o.folder_exists === true,
+    unchecked: o.unchecked === true,
+    leftOutFiles: typeof o.left_out_files === "number" ? o.left_out_files : undefined,
+    leftOutBytes: typeof o.left_out_bytes === "number" ? o.left_out_bytes : undefined,
   };
 }
 
@@ -2629,6 +2692,10 @@ export interface PackageBuild {
   /** The finished package's size. */
   size?: number;
   error?: string;
+  /** The saved server a game folder is written to (`output` is a path on it). */
+  server?: string;
+  /** Stopped while it was read back: the whole package, still to be checked. */
+  unchecked?: { path: string; bytes: number };
 }
 
 export function parseBuild(v: unknown): PackageBuild {
@@ -2652,14 +2719,29 @@ export function parseBuild(v: unknown): PackageBuild {
     elapsedMs: num(o.elapsed_ms),
     size: typeof o.size === "number" ? o.size : undefined,
     error: str(o, "error"),
+    server: str(o, "server"),
+    unchecked: parseUnchecked(o.unchecked),
   };
+}
+
+function parseUnchecked(v: unknown): { path: string; bytes: number } | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const u = obj(v);
+  const path = str(u, "path");
+  return path ? { path, bytes: num(u.bytes) } : undefined;
 }
 
 /** Starts making the package in the background. Refused before anything is written: too little
  *  room (reason no_space), a file of that name (exists), another build (busy), or a source no
  *  package can be made of (its why_code). */
 export async function startPackageBuild(
-  r: PackageRequest & { keepBoth?: boolean; gentle?: boolean; make?: "pkg" | "folder" },
+  r: PackageRequest & {
+    keepBoth?: boolean;
+    gentle?: boolean;
+    make?: "pkg" | "folder";
+    /** A game folder written straight to a folder on a saved server. */
+    toServer?: { sourceId: string; dir: string };
+  },
   opts?: RequestOptions,
 ): Promise<PackageBuild> {
   const json = {
@@ -2667,6 +2749,9 @@ export async function startPackageBuild(
     ...(r.keepBoth ? { keep_both: true } : {}),
     ...(r.gentle ? { gentle: true } : {}),
     ...(r.make === "folder" ? { make: "folder" } : {}),
+    ...(r.make === "folder" && r.toServer
+      ? { destination: { kind: "server", source_id: r.toServer.sourceId, dir: r.toServer.dir } }
+      : {}),
   };
   return parseBuild(await request("/api/fpkg/build", { method: "POST", json, timeoutMs: 120000, ...opts }));
 }
@@ -2682,6 +2767,78 @@ export async function listPackageBuilds(opts?: RequestOptions): Promise<PackageB
 
 export async function cancelPackageBuild(id: string, opts?: RequestOptions): Promise<PackageBuild> {
   return parseBuild(await request(`/api/fpkg/builds/${q(id)}/cancel`, { method: "POST", ...opts }));
+}
+
+/** One language a game's file and folder names name. */
+export interface LanguageGroup {
+  /** As a build's leaveOutLanguages names it: fr, pt-BR, zh-Hans, … */
+  code: string;
+  /** Its English name. */
+  name: string;
+  files: number;
+  bytes: number;
+  /** A few of its paths, the largest first. */
+  examples: string[];
+}
+
+export function parseLanguages(v: unknown): LanguageGroup[] {
+  const o = obj(v);
+  return (Array.isArray(o.languages) ? o.languages : [])
+    .map((x) => {
+      const g = obj(x);
+      return {
+        code: str(g, "code") ?? "",
+        name: str(g, "name") ?? "",
+        files: num(g.files),
+        bytes: num(g.bytes),
+        examples: (Array.isArray(g.examples) ? g.examples : []).filter((e): e is string => typeof e === "string"),
+      };
+    })
+    .filter((g) => g.code);
+}
+
+/** The languages a game's file and folder names name, the largest first. Only names are read. */
+export async function packageLanguages(r: PackageRequest, opts?: RequestOptions): Promise<LanguageGroup[]> {
+  const json = packageBody({ ...r, leaveOutLanguages: undefined });
+  return parseLanguages(await request("/api/fpkg/languages", { method: "POST", json, timeoutMs: 120000, ...opts }));
+}
+
+/** A package a build wrote in full and never checked (it stopped while it was read back). */
+export interface UncheckedPackage {
+  /** `<name>.pkg.partial`. */
+  path: string;
+  bytes: number;
+  /** The name it gets once checked. */
+  output: string;
+  title?: string;
+  version?: string;
+}
+
+/** The unchecked packages in a folder on the engine's computer. */
+export async function listUncheckedPackages(dir: string, opts?: RequestOptions): Promise<UncheckedPackage[]> {
+  const o = obj(await request(`/api/fpkg/unchecked?dir=${q(dir)}`, opts));
+  return (Array.isArray(o.packages) ? o.packages : [])
+    .map((v) => {
+      const p = obj(v);
+      return {
+        path: str(p, "path") ?? "",
+        bytes: num(p.bytes),
+        output: str(p, "output") ?? "",
+        title: str(p, "title"),
+        version: str(p, "version"),
+      };
+    })
+    .filter((p) => p.path);
+}
+
+/** Checks an unchecked package and names it; followed as a build. */
+export async function finishUncheckedPackage(path: string, opts?: RequestOptions): Promise<PackageBuild> {
+  return parseBuild(await request("/api/fpkg/unchecked/finish", { method: "POST", json: { path }, ...opts }));
+}
+
+/** Removes an unchecked package. */
+export async function deleteUncheckedPackage(path: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/fpkg/unchecked/delete", { method: "POST", json: { path }, ...opts });
 }
 
 // ─── Network sources: NAS and servers (SMB, FTP, FTPS, SFTP, WebDAV) ─────────────────────────────
@@ -3261,7 +3418,17 @@ export async function sendTransferNow(id: string, opts?: RequestOptions): Promis
   await request(`/api/transfers/${q(id)}/send-now`, { method: "POST", ...opts });
 }
 
-export interface TransferSettings {
+/** The upload switches the engine keeps (Settings › Uploads › Behavior). */
+export interface TransferOptions {
+  /** An upload whose PS4 stopped answering goes on by itself once it is back. */
+  autoResume: boolean;
+  /** The PS4 reads large files back from its drive to check them. */
+  verifyWrites: boolean;
+  /** What is added starts in its turn; off: added paused, for Start queue. */
+  startOnAdd: boolean;
+}
+
+export interface TransferSettings extends TransferOptions {
   /** MB/s for each upload; null for no limit. */
   bandwidthCapMbps: number | null;
   /** A PS4 in rest mode is woken when an upload waits for it. */
@@ -3274,7 +3441,19 @@ function parseTransferSettings(v: unknown): TransferSettings {
   return {
     bandwidthCapMbps: typeof n === "number" && n > 0 ? n : null,
     wakeForUploads: o.wake_for_uploads !== false,
+    autoResume: o.auto_resume !== false,
+    verifyWrites: o.verify_writes !== false,
+    startOnAdd: o.start_on_add !== false,
   };
+}
+
+/** Changes the engine's upload switches; the ones left out stay as they are. */
+export async function setTransferOptions(patch: Partial<TransferOptions>, opts?: RequestOptions): Promise<TransferSettings> {
+  const json: Record<string, boolean> = {};
+  if (patch.autoResume !== undefined) json.auto_resume = patch.autoResume;
+  if (patch.verifyWrites !== undefined) json.verify_writes = patch.verifyWrites;
+  if (patch.startOnAdd !== undefined) json.start_on_add = patch.startOnAdd;
+  return parseTransferSettings(await request("/api/transfers/settings", { method: "POST", json, ...opts }));
 }
 
 /** `addr`: whether that PS4 is woken (each has its own choice). */
@@ -3410,7 +3589,7 @@ export async function addToQueue(
   opts?: RequestOptions,
 ): Promise<QueueItem> {
   const item = parseQueueItem(
-    await request("/api/queue", { method: "POST", json: { addr, kind, request: req, ...extra }, ...opts }),
+    await request("/api/queue", { method: "POST", json: { addr, kind, request: req, ...held(), ...extra }, ...opts }),
   );
   if (!item) throw new EngineError("bad_response", "/api/queue: no item");
   return item;
@@ -3460,6 +3639,25 @@ export interface AutoBackupSettings {
   server: SaveServer | null;
   /** A notice on the PS4 when a check finishes; left out by an engine that can't show one. */
   notice?: boolean;
+  /** Each backup is also copied to this PS4 drive ("" off); left out by an older engine. */
+  consoleDrive?: string;
+  /** How the backup folder is arranged; left out by an older engine. */
+  layout?: BackupLayout;
+  /** By user: the game's name in its folder. */
+  gameNames?: boolean;
+  /** Folders on the PS4 backed up with the saves; left out by an older engine. */
+  folders?: string[];
+}
+
+export type BackupLayout = "by_game" | "by_user";
+
+/** How the last copies to the PS4 drive went. */
+export interface ConsoleCopyStatus {
+  at: number;
+  copied: number;
+  skipped: number;
+  failed: number;
+  note: string | null;
 }
 
 /** Where save backups go on a saved server (`/api/sources`). */
@@ -3491,6 +3689,8 @@ export interface AutoBackupState {
   /** The folder backups go to now. */
   dir: string;
   consoles: AutoBackupConsole[];
+  /** The last copies to the PS4 drive. */
+  consoleCopy?: ConsoleCopyStatus;
 }
 
 function parsePass(v: unknown): AutoBackupPass | undefined {
@@ -3528,7 +3728,22 @@ export function parseAutoBackup(v: unknown): AutoBackupState {
       server: str(obj(s.server), "source") ? { source: str(obj(s.server), "source") ?? "", folder: str(obj(s.server), "folder") ?? "" } : null,
       ...(typeof s.when_closed === "boolean" ? { whenClosed: s.when_closed } : {}),
       ...(typeof s.notice === "boolean" ? { notice: s.notice } : {}),
+      ...(typeof s.console_drive === "string" ? { consoleDrive: s.console_drive } : {}),
+      ...(s.layout === "by_game" || s.layout === "by_user" ? { layout: s.layout } : {}),
+      ...(typeof s.game_names === "boolean" ? { gameNames: s.game_names } : {}),
+      ...(Array.isArray(s.folders) ? { folders: s.folders.filter((f): f is string => typeof f === "string") } : {}),
     },
+    ...(o.console_copy && typeof o.console_copy === "object"
+      ? {
+          consoleCopy: {
+            at: num(obj(o.console_copy).at),
+            copied: num(obj(o.console_copy).copied),
+            skipped: num(obj(o.console_copy).skipped),
+            failed: num(obj(o.console_copy).failed),
+            note: str(obj(o.console_copy), "note") ?? null,
+          },
+        }
+      : {}),
     dir: str(o, "dir") ?? "",
     consoles: (Array.isArray(o.consoles) ? o.consoles : []).map((c) => {
       const x = obj(c);
@@ -3559,6 +3774,10 @@ export interface AutoBackupChange {
   /** null: this computer only. */
   server?: SaveServer | null;
   notice?: boolean;
+  consoleDrive?: string;
+  layout?: BackupLayout;
+  gameNames?: boolean;
+  folders?: string[];
 }
 
 export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOptions): Promise<AutoBackupState> {
@@ -3573,7 +3792,164 @@ export async function setAutoBackup(change: AutoBackupChange, opts?: RequestOpti
   if (change.removeConsole !== undefined) json.remove_console = change.removeConsole;
   if (change.server !== undefined) json.server = change.server;
   if (change.notice !== undefined) json.notice = change.notice;
+  if (change.consoleDrive !== undefined) json.console_drive = change.consoleDrive;
+  if (change.layout !== undefined) json.layout = change.layout;
+  if (change.gameNames !== undefined) json.game_names = change.gameNames;
+  if (change.folders !== undefined) json.folders = change.folders;
   return parseAutoBackup(await request("/api/ps4/saves/auto", { method: "POST", json, ...opts }));
+}
+
+// The record of the automatic backups' runs, as the progress view shows it.
+
+/** A place a backup goes to: this computer, the saved server, the PS4 drive. */
+export type BackupPlace = "share" | "drive" | "local";
+
+/** Where one save (or one place of it) stands in a run. */
+export type BackupStep = "waiting" | "reading" | "copying" | "checking" | "verified" | "failed" | "skipped";
+
+export interface BackupDestStatus {
+  step: BackupStep;
+  pct?: number;
+  error: string | null;
+  file: string | null;
+  tries: number;
+}
+
+/** One game's saves (or one console folder) in a run. */
+export interface BackupRunItem {
+  /** `<PS4>|<unit>`: what Retry names. */
+  id: string;
+  host: string;
+  /** `ps4` or `folder`. */
+  kind: string;
+  title_id: string;
+  /** By user: whose saves (0: every user's). */
+  user_id: number;
+  path: string;
+  size: number;
+  mtime: number;
+  step: BackupStep;
+  error: string | null;
+  tries: number;
+  dests: Partial<Record<BackupPlace, BackupDestStatus>>;
+}
+
+export type BackupRunState = "running" | "done" | "stopped" | "cancelled" | "interrupted";
+
+export interface BackupRun {
+  id: string;
+  host: string;
+  trigger: string;
+  started_at: number;
+  updated_at: number;
+  ended_at: number;
+  state: BackupRunState;
+  reason_code: string | null;
+  reason: string | null;
+  items: BackupRunItem[];
+  unreached: Record<string, string>;
+}
+
+export interface BackupPlaceCount {
+  verified: number;
+  failed: number;
+  skipped: number;
+  left: number;
+  first_error: string | null;
+}
+
+export interface BackupRunSummary {
+  id: string;
+  trigger: string;
+  started_at: number;
+  ended_at: number;
+  state: BackupRunState;
+  reason_code: string | null;
+  reason: string | null;
+  total: number;
+  verified: number;
+  failed: number;
+  skipped: number;
+  left: number;
+  read_failed: number;
+  bytes_total: number;
+  bytes_done: number;
+  first_error: string | null;
+  places: Partial<Record<BackupPlace, BackupPlaceCount>>;
+}
+
+export interface BackupRunsView {
+  run: BackupRun | null;
+  summary: BackupRunSummary | null;
+  history: BackupRunSummary[];
+  /** The engine's clock (Unix ms) when it answered. */
+  now: number;
+}
+
+/** The last run whole and the last runs in short. */
+export async function backupRuns(opts?: RequestOptions): Promise<BackupRunsView> {
+  const o = obj(await request("/api/ps4/saves/auto/runs", { quiet: true, ...opts }));
+  return {
+    run: o.run && typeof o.run === "object" ? (o.run as BackupRun) : null,
+    summary: o.summary && typeof o.summary === "object" ? (o.summary as BackupRunSummary) : null,
+    history: Array.isArray(o.history) ? (o.history as BackupRunSummary[]) : [],
+    now: num(o.now) || Date.now(),
+  };
+}
+
+/** Stops the passes running now, after the game they are on. */
+export async function cancelBackupRuns(opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/saves/auto/runs/cancel", { method: "POST", json: {}, ...opts });
+}
+
+/** Continue the last run (`ids` left out) or Retry those items of it. */
+export async function backupRunsAgain(ids?: string[], opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/saves/auto/runs/continue", { method: "POST", json: ids ? { ids } : {}, ...opts });
+}
+
+/** Where folder backups are listed and restored from. */
+export type FolderBackupFrom = "local" | "drive";
+
+export interface FolderBackup {
+  file: string;
+  /** `YYYY-MM-DD_HHMMSS` (UTC). */
+  stamp: string;
+  size: number;
+  /** `beforerestore`: the copy kept before a restore. */
+  tag: string | null;
+}
+
+/** Each chosen console folder with its backups in `from`, newest first. */
+export async function listFolderBackups(
+  addr: string,
+  from: FolderBackupFrom,
+  opts?: RequestOptions,
+): Promise<{ path: string; backups: FolderBackup[] }[]> {
+  const o = obj(await request(`/api/ps4/saves/folders?addr=${q(addr)}&from=${from}`, opts));
+  return (Array.isArray(o.folders) ? o.folders : []).map((f) => {
+    const x = obj(f);
+    return {
+      path: str(x, "path") ?? "",
+      backups: (Array.isArray(x.backups) ? x.backups : []).map((b) => {
+        const y = obj(b);
+        return { file: str(y, "file") ?? "", stamp: str(y, "stamp") ?? "", size: num(y.size), tag: str(y, "tag") ?? null };
+      }),
+    };
+  });
+}
+
+/** Whether a console folder may be chosen: the path made plain, or why not. */
+export async function checkBackupFolder(path: string, opts?: RequestOptions): Promise<{ ok: boolean; path?: string; error?: string }> {
+  const o = obj(await request(`/api/ps4/saves/folders/check?path=${q(path)}`, opts));
+  return { ok: o.ok === true, path: str(o, "path"), error: str(o, "error") };
+}
+
+/** Puts a folder backup back where it came from, keeping what is there first. */
+export async function restoreFolderBackup(
+  r: { addr: string; from: FolderBackupFrom; path: string; file: string },
+  opts?: RequestOptions,
+): Promise<void> {
+  await request("/api/ps4/saves/folders/restore", { method: "POST", json: r, timeoutMs: 600000, ...opts });
 }
 
 /** Whether save backups can be written to `folder` on the saved server `source`. Not tried on a
@@ -4273,13 +4649,89 @@ export async function startCopyTo(
   dest: string,
   overwrite = false,
   opts?: RequestOptions,
+  /** Takes up a copy another device started (`jobId`: its transfer's), ending it there first. */
+  take?: { jobId: string },
 ): Promise<string> {
+  const body = take
+    ? { addr, path, to, dest, overwrite: true, job_id: take.jobId, adopt: "take" }
+    : { addr, path, to, dest, overwrite, ...held() };
   const json = obj(
-    await request("/api/ps4/fs/copy-to", { method: "POST", json: { addr, path, to, dest, overwrite }, timeoutMs: 60000, ...opts }),
+    await request("/api/ps4/fs/copy-to", { method: "POST", json: body, timeoutMs: 60000, ...opts }),
   );
   const id = str(json, "id");
   if (!id) throw new EngineError("bad_response", "/api/ps4/fs/copy-to: no id");
   return id;
+}
+
+/** A copy between two PS4s, as the receiving PS4 keeps it for every device that uses it. */
+export interface RemoteSend {
+  /** Its upload job's id (a transfer's `jobId`). */
+  txId: string;
+  /** The PS4 it is read from and the one it goes to, as the device running it names them. */
+  from: string;
+  to: string;
+  src: string;
+  dest: string;
+  /** The device that runs or ran it. */
+  ownerName: string;
+  /** Started from this engine. */
+  mine: boolean;
+  /** `mine`: running here; else running on another device, paused there, or stopped. */
+  cls: "mine" | "running_elsewhere" | "paused" | "interrupted";
+  bytesDone: number;
+  bytesTotal: number;
+  updatedMs: number;
+  error: string | null;
+  canTakeOver: boolean;
+  canWatch: boolean;
+}
+
+const SEND_CLASSES: readonly string[] = ["mine", "running_elsewhere", "paused", "interrupted"];
+
+export function parseRemoteSends(v: unknown): { supported: boolean; sends: RemoteSend[] } {
+  const o = obj(v);
+  const sends = (Array.isArray(o.sends) ? o.sends : []).flatMap((x): RemoteSend[] => {
+    const r = obj(x);
+    const txId = str(r, "tx_id");
+    const cls = typeof r.class === "string" && SEND_CLASSES.includes(r.class) ? (r.class as RemoteSend["cls"]) : null;
+    if (!txId || !cls) return [];
+    return [
+      {
+        txId,
+        from: str(r, "from") ?? "",
+        to: str(r, "to") ?? "",
+        src: str(r, "src") ?? "",
+        dest: str(r, "dest") ?? "",
+        ownerName: str(r, "owner_name") ?? "",
+        mine: r.mine === true,
+        cls,
+        bytesDone: num(r.bytes_done),
+        bytesTotal: num(r.bytes_total),
+        updatedMs: num(r.updated_ms),
+        error: str(r, "error") ?? null,
+        canTakeOver: r.can_take_over === true,
+        canWatch: r.can_watch === true,
+      },
+    ];
+  });
+  return { supported: o.supported === true, sends };
+}
+
+/** The copies into the PS4 at `addr` that some device started. */
+export async function fetchRemoteSends(addr: string, opts?: RequestOptions): Promise<{ supported: boolean; sends: RemoteSend[] }> {
+  return parseRemoteSends(await request(`/api/transfers/remote?addr=${q(addr)}`, { quiet: true, ...opts }));
+}
+
+/** The game pictures the engine keeps on this computer. */
+export async function getIconCache(opts?: RequestOptions): Promise<{ files: number; bytes: number }> {
+  const o = obj(await request("/api/ps4/games/icon-cache", opts));
+  return { files: num(o.files), bytes: num(o.bytes) };
+}
+
+/** Removes them; each is read from its PS4 again when next shown. What is left (none). */
+export async function clearIconCache(opts?: RequestOptions): Promise<{ files: number; bytes: number }> {
+  const o = obj(await request("/api/ps4/games/icon-cache/clear", { method: "POST", ...opts }));
+  return { files: num(o.files), bytes: num(o.bytes) };
 }
 
 /** Deletes the partial files an unfinished transfer left on a PS4 (one already gone is fine). */
@@ -4449,6 +4901,11 @@ export async function getConsoleClock(addr: string, opts?: RequestOptions): Prom
   const json = obj(await request(`/api/ps4/time?addr=${q(addr)}`, opts));
   const offsetS = num(json.offset_s);
   return { offsetS, off: json.off === true || Math.abs(offsetS) > 120 };
+}
+
+/** Sets the PS4's clock to this computer's. */
+export async function syncConsoleClock(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/time/sync", { method: "POST", json: { addr }, ...opts });
 }
 
 // ---------------------------------------------------------------- Fan threshold
@@ -4755,6 +5212,100 @@ export async function fixGamesHealth(
     if (job) jobs.push(job);
   }
   return { failed, jobs };
+}
+
+/** A leftover file Health offers to delete. */
+export interface JunkFile {
+  /** The finding's id, what `fixGamesHealth` takes. */
+  id: string;
+  path: string;
+  size: number;
+}
+
+/** The leftover files on the PS4 (unfinished uploads and writes in /data and /data/pkg, old
+ *  speed-test files in the helper's folder): exactly what deleting them takes. */
+export async function healthJunk(addr: string, opts?: RequestOptions): Promise<{ files: JunkFile[]; totalBytes: number }> {
+  const json = obj(await request(`/api/ps4/health/junk?addr=${q(addr)}`, { timeoutMs: 60_000, ...opts }));
+  if (!Array.isArray(json.findings)) throw new EngineError("bad_response", "the engine did not say what it found");
+  const files = json.findings.map(obj).flatMap((o) => {
+    const id = str(o, "id");
+    const path = str(o, "path");
+    return id && path && str(o, "fix") === "delete" ? [{ id, path, size: num(o.size) }] : [];
+  });
+  return { files, totalBytes: num(json.total_bytes) };
+}
+
+/** An install link this computer is serving to a PS4's installer. */
+export interface ServedLink {
+  id: string;
+  name: string;
+  url: string;
+  size: number;
+  /** Bytes sent (a part asked for again counts again). */
+  sent: number;
+  requests: number;
+  idleS: number;
+  src: string;
+}
+
+/** The install links this computer is serving (Stream & install), the most recently used first. */
+export async function servedLinks(opts?: RequestOptions): Promise<ServedLink[]> {
+  const json = obj(await request("/api/ps4/install/links", opts));
+  return (Array.isArray(json.links) ? json.links : []).map(obj).flatMap((o) => {
+    const id = str(o, "id");
+    if (!id) return [];
+    return [
+      {
+        id,
+        name: str(o, "name") ?? "",
+        url: str(o, "url") ?? "",
+        size: num(o.size),
+        sent: num(o.sent),
+        requests: num(o.requests),
+        idleS: num(o.idle_s),
+        src: str(o, "src") ?? "",
+      },
+    ];
+  });
+}
+
+/** Stops serving those links: a PS4 still downloading one stops getting it. */
+export async function stopServedLinks(ids: string[], opts?: RequestOptions): Promise<number> {
+  const json = obj(await request("/api/ps4/install/links/stop", { method: "POST", json: { ids }, ...opts }));
+  return num(json.stopped);
+}
+
+/** What a .pkg on the PS4 says about itself, and the name each pattern gives it. */
+export interface ConsolePackageNames {
+  title: string;
+  titleId: string;
+  contentId: string;
+  version: string;
+  kind: string;
+  names: { pattern: string; name?: string; error?: string }[];
+}
+
+export async function consolePackageNames(
+  addr: string,
+  path: string,
+  patterns: string[],
+  opts?: RequestOptions,
+): Promise<ConsolePackageNames> {
+  const json = obj(
+    await request("/api/ps4/packages/names", { method: "POST", json: { addr, path, patterns }, timeoutMs: 60_000, ...opts }),
+  );
+  return {
+    title: str(json, "title") ?? "",
+    titleId: str(json, "title_id") ?? "",
+    contentId: str(json, "content_id") ?? "",
+    version: str(json, "version") ?? "",
+    kind: str(json, "kind") ?? "",
+    names: (Array.isArray(json.names) ? json.names : []).map(obj).map((o) => ({
+      pattern: str(o, "pattern") ?? "",
+      name: str(o, "name"),
+      error: str(o, "error"),
+    })),
+  };
 }
 
 /** An install the engine ran: still on its way, or ended. */

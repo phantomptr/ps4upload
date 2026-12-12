@@ -20,6 +20,7 @@ export const FAQ_ENTRIES: FaqEntry[] = [
   { id: "need", topic: "start" },
   { id: "download", topic: "start" },
   { id: "connect", topic: "start" },
+  { id: "loader", topic: "start" },
   { id: "pairing", topic: "start" },
   { id: "ps5", topic: "start" },
   { id: "install", topic: "games" },

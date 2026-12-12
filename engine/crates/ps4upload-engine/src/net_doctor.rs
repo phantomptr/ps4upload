@@ -590,7 +590,7 @@ impl SpeedTests {
         });
     }
 
-    fn running_on(&self, addr: &str) -> bool {
+    pub(crate) fn running_on(&self, addr: &str) -> bool {
         let key = host_key(addr);
         self.lock().values().any(|t| {
             let v = t.view.lock().unwrap_or_else(|e| e.into_inner());

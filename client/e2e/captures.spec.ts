@@ -77,7 +77,24 @@ test("a capture in the PS4's own storage can't be deleted here", async ({ page }
   await page.getByRole("button", { name: "Select one.jpg" }).click();
   await expect(page.getByRole("button", { name: "Select one.jpg" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Download (1)" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Delete (0)" })).toBeDisabled();
+  // No greyed "Delete (0)": the reason, where the button would be.
+  await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+  await expect(page.getByTestId("captures-delete-why")).toHaveText(
+    "Screenshots and clips on the PS4 itself are deleted in the PS4's Capture Gallery; copies on a USB drive can be deleted here.",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("a mixed selection counts only the USB copies for Delete", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/captures" ? CAPTURES : undefined));
+  await openScreen(page, "/captures", TITLE);
+  await page.getByRole("button", { name: "Select one.jpg" }).click();
+  await page.getByRole("button", { name: "Select two.jpg" }).click();
+  await expect(page.getByRole("button", { name: "Download (2)" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Delete (1)" })).toBeEnabled();
+  await expect(page.getByTestId("captures-delete-why")).toContainText("1 of the selected");
   expect(errors).toEqual([]);
 });
 

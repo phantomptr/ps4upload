@@ -18,6 +18,7 @@ import { Dialog } from "../components/Dialog";
 import { GameUpdates } from "../components/GameUpdates";
 import { SpacePlanner } from "../components/SpacePlanner";
 import { NotPlayedCard } from "../components/NotPlayedCard";
+import { HeldSpaceCard } from "../components/HeldSpaceCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
@@ -355,6 +356,8 @@ function Leftovers({ addr }: { addr: string }) {
       {!scan && !error && <EmptyState icon={Search} title={tr("cleanup_before", { button: tr("cleanup_look") })} />}
 
       <GameUpdates addr={addr} look={looks} onFound={setUpdates} />
+
+      <HeldSpaceCard addr={addr} />
 
       {groups.map((g) => {
         const keys = KIND_KEYS[g.kind];

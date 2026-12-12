@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { haptic } from "../lib/haptics";
 
 /** A switch with its label and a line saying what it does. */
 export function Toggle({
@@ -26,7 +27,10 @@ export function Toggle({
         checked={checked}
         disabled={disabled}
         data-testid={testId}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(e) => {
+          haptic("selection");
+          onChange(e.target.checked);
+        }}
       />
       <span>
         {label}

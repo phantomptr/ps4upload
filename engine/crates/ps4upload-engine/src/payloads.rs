@@ -159,6 +159,15 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     crate::nexhen::after_send(&st, &addr2);
     if let Ok(Ok(sent)) = &r {
         crate::helper_send::after_send(&st, &addr2, sent.helper);
+        if sent.helper {
+            crate::helper_silence::after_send(
+                &addr2,
+                crate::helper_silence::SendFacts {
+                    bytes: sent.bytes,
+                    auto: false,
+                },
+            );
+        }
     }
     match r {
         Ok(Ok(sent)) => Json(json!({
@@ -169,7 +178,7 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
             "status": sent.status,
         }))
         .into_response(),
-        Ok(Err(e)) => json_err(StatusCode::BAD_GATEWAY, e),
+        Ok(Err(e)) => crate::send_failed(e),
         Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }

@@ -6,6 +6,7 @@
 
 import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_MOVED } from "../layout/navItems";
 import { isShareLink } from "../api/share";
+import { parseInvite } from "./consoleInvite";
 import { isPackageLink } from "./install";
 import { joinLinkFromAppLink } from "./joinProtocol";
 import { parsePadLink, type PadLink } from "./padLink";
@@ -54,6 +55,11 @@ export function linkTarget(link: string): LinkTarget | null {
   if (screen === "pad" && parts.length === 1) {
     const pad = parsePadLink(new URLSearchParams(u.search).get("link") ?? "");
     return pad ? { route: padRoute(pad), packages: [] } : null;
+  }
+  // An invite to a PS4 (another device's Connection › Invite a device): Connection, the Add card
+  // filled in with it.
+  if (screen === "console" && parts.length === 1) {
+    return parseInvite(link) ? { route: `/connection?invite=${encodeURIComponent(link.trim())}`, packages: [] } : null;
   }
   // A friend's Share link (the website's share page): the Share screen, the link filled in.
   if (screen === "receive" && parts.length === 1) {

@@ -247,6 +247,11 @@ describe("a helper send that failed", () => {
     expect(explainError(soon).key).toBe("err_helper_cooldown");
     expect(explainError(busy).key).toBe("err_helper_busy");
   });
+  it("says no loader runs on the port when nothing took the connection", () => {
+    const closed = http(502, "loader_closed", "connect 192.0.2.10:9021: Connection refused (os error 61)");
+    expect(helperSendError(tr, closed)).toBe(en.err_loader_closed);
+    expect(explainError(closed).key).toBe("err_loader_closed");
+  });
   it("keeps the loader's own words for anything else", () => {
     expect(helperSendError(tr, http(502, "unreachable", "connection refused"))).toBe(
       `${en.send_failed}\nDetails: connection refused`,
