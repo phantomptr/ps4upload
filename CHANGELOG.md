@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Screenshots & Clips**: screenshots and clips on the PS4 itself can now be deleted too, not only
+  copies on a USB drive. You are asked first; deleted captures can't be brought back. Not tried on a
+  PS4 yet: if a deleted shot still shows in the PS4's Capture Gallery, restart the PS4.
 - **Firmware 13.52 to 14.04**: the helper no longer stops with "Unsupported firmware" there. It
   now starts on the firmwares its toolkit knows, up to 14.04. Not tried on those firmwares yet.
 - **"Nothing answered on port 9021"**: when Send helper finds no ELF loader, Connection and the

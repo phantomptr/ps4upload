@@ -3,7 +3,9 @@
  * Refused: anything path_may_write refuses (outside the writable roots, a root itself, the key
  * folders), any folder holding one, and a mount point (a drive's own folder). The sign-in backup
  * and PS4Upload Play's folder go only as a whole (path_whole_delete_ok). The walk
- * never follows a link and never enters another device. A partial failure names its first path. */
+ * never follows a link and never enters another device. A partial failure names its first path.
+ * One more place: a screenshot or clip in the PS4's own storage (path_capture_delete_ok), and its
+ * small picture there: a regular file only, on the same drive as its folder, never a folder. */
 #include "fs_delete.h"
 
 #include <dirent.h>
@@ -129,7 +131,7 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     char parent[DEL_PATH_MAX];
     size_t len;
     char *slash;
-    int rc = AVA1_STATUS_OK;
+    int rc = AVA1_STATUS_OK, capture = 0;
     (void)arg;
     if (!(d = calloc(1, sizeof *d))) {
         ava1_op_message(c, "fs_delete_oom");
@@ -143,8 +145,9 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     }
     len = strlen(d->path);
     while (len > 1 && d->path[len - 1] == '/') d->path[--len] = 0;
-    if (!path_whole_delete_ok(d->path) &&
-        (!path_may_write(d->path) || path_tree_op_refused(d->path) || path_in_saves(d->path))) {
+    if (!path_may_write(d->path) && path_capture_delete_ok(d->path)) capture = 1;
+    else if (!path_whole_delete_ok(d->path) &&
+             (!path_may_write(d->path) || path_tree_op_refused(d->path) || path_in_saves(d->path))) {
         ava1_op_message(c, "fs_delete_path_not_allowed");
         rc = AVA1_ERR_PATH;
         goto out;
@@ -156,11 +159,16 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         }
         goto out; /* already gone: done */
     }
+    if (capture && !S_ISREG(st.st_mode)) {
+        ava1_op_message(c, "fs_delete_capture_not_a_file");
+        rc = AVA1_ERR_PATH;
+        goto out;
+    }
     snprintf(parent, sizeof parent, "%s", d->path);
     slash = strrchr(parent, '/');
     if (slash == parent) parent[1] = 0;
     else if (slash) *slash = 0;
-    if (stat(parent, &pst) != 0 || (S_ISDIR(st.st_mode) && pst.st_dev != st.st_dev)) {
+    if (stat(parent, &pst) != 0 || ((S_ISDIR(st.st_mode) || capture) && pst.st_dev != st.st_dev)) {
         ava1_op_message(c, "fs_delete_path_is_mount_point");
         rc = AVA1_ERR_PATH;
         goto out;

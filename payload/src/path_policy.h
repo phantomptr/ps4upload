@@ -31,9 +31,15 @@ int path_save_target(const char *p);
 /* Anything under a user's savedata: the Files operations (delete, rename, mkdir) refuse it. */
 int path_in_saves(const char *p);
 int path_may_read(const char *p, int unsafe_read);
+/* 1 when `p` may be deleted as a screenshot or video clip in the PS4's own storage: a clean path
+ * strictly inside /user/av_contents/photo, /user/av_contents/video or /user/av_contents/thumbnails
+ * that really leads there too (no link out). Only the name is judged here: the delete itself takes
+ * a regular file only (fs_delete.c), never a folder. */
+int path_capture_delete_ok(const char *p);
 
 #ifdef PATH_POLICY_HOST_TEST
-/* The host test's own writable root (a temporary folder), besides the console's. */
+/* The host test's own writable root (a temporary folder), besides the console's; `<root>/cap`
+ * stands for the capture folders. */
 void path_policy_test_root(const char *root);
 #endif
 

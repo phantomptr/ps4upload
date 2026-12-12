@@ -145,7 +145,7 @@ test("Saves, the queue and Screenshots keep a game's name readable beside their 
       return {
         body: {
           items: ["Neon Drift", "The Extraordinarily Long Adventures of Captain Wolfeschlegelsteinhausenbergerdorff: Definitive Edition"].map((game, i) => ({
-            path: `/user/av_contents/photo/${i}.jpg`, name: `${i}.jpg`, kind: "photo", game, size: 1, mtime: 1767225600, location: "internal", deletable: false,
+            path: `/user/av_contents/photo/${i}.jpg`, name: `${i}.jpg`, kind: "photo", game, size: 1, mtime: 1767225600, location: "internal", deletable: true,
           })),
           truncated: false,
         },

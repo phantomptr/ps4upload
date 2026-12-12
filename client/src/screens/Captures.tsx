@@ -6,9 +6,8 @@ import { Tabs } from "../components/Tabs";
 import {
   captureFileUrl,
   captureThumbUrl,
-  deletePath,
+  deleteCaptures,
   listCaptures,
-  waitForJob,
   type Capture,
   type CaptureKind,
 } from "../api/engine";
@@ -23,7 +22,6 @@ import {
   CAPTURE_SORTS,
   captureGames,
   capturesOfGame,
-  deleteState,
   downloadNames,
   filterCaptures,
   joinLocal,
@@ -247,6 +245,8 @@ function Gallery({ addr }: { addr: string }) {
 
   // ------------------------------------------------------------ delete
 
+  // Each one goes with what the PS4 keeps beside it (engine captures.rs), one after another; one
+  // that fails does not stop the rest, and stays selected.
   const removeAll = async (caps: Capture[]) => {
     setAskDelete(null);
     const label = caps.length === 1 ? caps[0].name : tr("captures_count", { n: caps.length });
@@ -256,31 +256,38 @@ function Gallery({ addr }: { addr: string }) {
     setWork({ kind: "delete", done: 0, total: caps.length, bytes: 0, totalBytes: 0, finished: false });
     let gone = 0;
     let failure: string | undefined;
+    const failed = new Set<string>();
     for (const c of caps) {
       try {
-        const id = await deletePath(addr, c.path);
-        const job = await waitForJob(addr, id);
-        if (job !== "gone" && job.state !== "done") {
-          failure = failedWith(tr, "captures_delete_failed_name", job.error, { name: c.name });
-          break;
+        const [r] = await deleteCaptures(addr, [c.path]);
+        if (!r?.ok) {
+          failed.add(c.path);
+          failure ??= failedWith(tr, "captures_delete_failed_name", r?.error, { name: c.name });
+          continue;
         }
+        if (r.extraFailed.length) logAction(`captures delete: ${c.path}: ${r.extraFailed.length} file(s) beside it stayed`);
         gone++;
         setWork((w) => (w ? { ...w, done: gone } : w));
       } catch (e) {
-        failure = `${tr("captures_delete_failed_name", { name: c.name })}\n${errorText(tr, e)}`;
-        break;
+        failed.add(c.path);
+        failure ??= `${tr("captures_delete_failed_name", { name: c.name })}\n${errorText(tr, e)}`;
+        // The engine or the PS4 is not answering: no point asking for the rest.
+        if (needsConnection(e)) {
+          for (const rest of caps.slice(caps.indexOf(c) + 1)) failed.add(rest.path);
+          break;
+        }
       }
     }
+    if (failure && failed.size > 1) failure = `${tr("captures_delete_failed_some", { n: failed.size })}\n${failure}`;
     finish(act, failure ? "failed" : "done", failure ? { error: failure } : {});
     setWork((w) => (w ? { ...w, finished: true, error: failure } : w));
+    setSelected(failed);
     void load();
   };
 
   // ------------------------------------------------------------ rendering
 
-  const hasInternal = shown.some((c) => !c.deletable);
-  const { shown: deleteShown, why } = deleteState(picked.length, pickedDeletable.length, shown.some((c) => c.deletable));
-  const deleteWhy = why === "none" ? tr("captures_delete_none_here") : why === "some" ? tr("captures_delete_only_usb", { n: picked.length - pickedDeletable.length }) : "";
+  const deleteShown = shown.some((c) => c.deletable);
 
   return (
     <div className="flex flex-col gap-4">
@@ -346,21 +353,13 @@ function Gallery({ addr }: { addr: string }) {
               <Share2 className="h-4 w-4" aria-hidden />
               {tr("share_with_friend")}
             </Button>
-            {/* Delete counts only what can be deleted here (USB copies): with nothing like that
-                picked, there is no button but the reason, right where it would be. */}
             {deleteShown && (
               <Button variant="danger" disabled={!pickedDeletable.length || running} onClick={() => setAskDelete(pickedDeletable)}>
                 <Trash2 className="h-4 w-4" aria-hidden />
                 {tr("captures_delete_selected", { n: pickedDeletable.length })}
               </Button>
             )}
-            {deleteWhy && (
-              <p className="min-w-0 basis-full text-xs text-[var(--color-muted)]" data-testid="captures-delete-why">
-                {deleteWhy}
-              </p>
-            )}
           </div>
-          {hasInternal && !deleteWhy && <p className="text-xs text-[var(--color-muted)]">{tr("captures_internal_note")}</p>}
           <p className="text-xs text-[var(--color-muted)]">{tr("captures_untested")}</p>
       </div>
 
@@ -497,7 +496,8 @@ function Gallery({ addr }: { addr: string }) {
 
       {askDelete && (
         <Dialog title={tr("captures_delete_title", { n: askDelete.length })} onClose={() => setAskDelete(null)}>
-          <p className="text-sm">{tr("captures_delete_confirm", { n: askDelete.length })}</p>
+          <p className="text-sm">{tr("captures_delete_ps4_confirm", { n: askDelete.length })}</p>
+          <p className="mt-2 text-xs text-[var(--color-muted)]">{tr("captures_delete_untested")}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAskDelete(null)}>{tr("cancel")}</Button>
             <Button variant="danger" onClick={() => void removeAll(askDelete)}>

@@ -49,7 +49,7 @@ async function setup(page: Page) {
     if (path === "/api/ps4/saves") return { body: { titles: [save("10000001"), save("10000002")] } };
     if (path === "/api/ps4/games") return { body: { games: [{ title_id: ID, name: "Game One", version: "01.00" }] } };
     if (path === "/api/ps4/captures") {
-      const c = (n: number) => ({ path: `/user/av_contents/photo/Game One/${n}.jpg`, name: `${n}.jpg`, kind: "photo", game: "Game One", size: 2048, mtime: n, location: "internal", deletable: false });
+      const c = (n: number) => ({ path: `/user/av_contents/photo/Game One/${n}.jpg`, name: `${n}.jpg`, kind: "photo", game: "Game One", size: 2048, mtime: n, location: "internal", deletable: true });
       return { body: { items: [c(1), c(2)], truncated: false } };
     }
     if (path === "/api/ps4/cheats") {

@@ -374,6 +374,7 @@
   "POST /api/ps4/cheats/reload": { "summary": "Apply the cheats that are on to the running game again" },
   "POST /api/ps4/cheats/add": { "summary": "Upload a GoldHEN cheat file" },
   "POST /api/ps4/cheats/download": {"summary": "Download a repository's cheat file and add it to the PS4 (as cheats/add)"},
+  "POST /api/ps4/captures/delete": { "summary": "Delete screenshots and video clips on the PS4 or its USB drive, each with what the PS4 keeps beside it" },
   "POST /api/ps4/cleanup/delete": { "summary": "Delete leftovers the cleanup rules allow (a job each)" },
   "POST /api/ps4/cleanup/scan": { "summary": "Start looking for leftovers in the PS4's data folder" },
   "POST /api/ps4/cleanup/scan/{id}/cancel": { "summary": "Stop a cleanup scan" },

@@ -11,6 +11,9 @@
 //!   helper deletes the last two only as a whole, which only "Remove PS4Upload from this PS4"
 //!   and PS4Upload Play's uninstall ask for ([`whole_delete_ok`]).
 //! * The Files operations never touch save data (`/user/home/<user>/savedata/...`).
+//! * Screenshots and clips in the PS4's own storage: a file inside `/user/av_contents/photo`,
+//!   `/user/av_contents/video` or `/user/av_contents/thumbnails` may be deleted (never a folder;
+//!   the helper checks that). Nothing there is writable otherwise ([`capture_delete_ok`]).
 
 /// The key folders as written and as the kernel spells them.
 const STORE: [&str; 6] = [
@@ -35,6 +38,13 @@ const WRITE_ROOTS: &[&str] = &[
     "/mnt/usb7",
     "/mnt/ext0",
     "/mnt/ext1",
+];
+
+/// Where the PS4 keeps screenshots, clips and its small pictures of them.
+const CAPTURE_ROOTS: [&str; 3] = [
+    "/user/av_contents/photo",
+    "/user/av_contents/video",
+    "/user/av_contents/thumbnails",
 ];
 
 /// `p` is `root` or below it, compared on whole names (trailing slashes of `p` ignored);
@@ -101,6 +111,12 @@ pub fn may_delete(p: &str) -> bool {
     may_write(p) && !tree_op_refused(p) && !in_saves(p)
 }
 
+/// The helper deletes it as a capture in the PS4's own storage (payload
+/// `path_capture_delete_ok`): a clean path strictly inside one of the capture folders.
+pub fn capture_delete_ok(p: &str) -> bool {
+    is_clean(p) && !in_protected(p) && CAPTURE_ROOTS.iter().any(|r| under(p, r, true))
+}
+
 /// Cleanup's own rules, on top of [`may_delete`]: only inside the data folder, never the
 /// helper's own folder there. So never `/system*`, installed games (`/user/app`, `/user/patch`,
 /// `/user/addcont`) or save data either: they are not in /data.
@@ -123,6 +139,32 @@ mod tests {
         assert!(!under("/data/", "/data", true));
         assert!(!under("/database", "/data", false));
         assert!(under("/data//x", "/data", true));
+    }
+
+    #[test]
+    fn captures_in_the_ps4s_storage_may_be_deleted_and_nothing_else_there() {
+        for ok in [
+            "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212.jpg",
+            "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212.dat",
+            "/user/av_contents/thumbnails/photo/CUSA00001/CUSA00001/1/20261212.jpg.jpg",
+            "/user/av_contents/video/CUSA00001/clip.mp4",
+        ] {
+            assert!(capture_delete_ok(ok), "{ok}");
+            assert!(!may_write(ok) && !may_delete(ok), "{ok}");
+        }
+        for no in [
+            "/user/av_contents/photo",
+            "/user/av_contents/thumbnails",
+            "/user/av_contents",
+            "/user/av_contents/other/a.jpg",
+            "/user/av_contents/photos/a.jpg",
+            "/user/av_contents/photo/../../system/a.jpg",
+            "/user/av_contents/photo//a.jpg",
+            "/system_data/priv/mms/av_content_bg.db",
+            "user/av_contents/photo/a.jpg",
+        ] {
+            assert!(!capture_delete_ok(no), "{no}");
+        }
     }
 
     #[test]

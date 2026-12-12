@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCapture, type Capture } from "../api/engine";
-import { captureGames, capturesOfGame, deleteState, downloadNames, filterCaptures, joinLocal, safeFileName, sortCaptures, stepIndex } from "./captures";
+import { captureGames, capturesOfGame, downloadNames, filterCaptures, joinLocal, safeFileName, sortCaptures, stepIndex } from "./captures";
 
 const cap = (path: string, kind: "photo" | "video", game: string): Capture => ({
   path,
@@ -90,22 +90,5 @@ describe("stepIndex", () => {
     expect(stepIndex(2, 1, 3)).toBe(0);
     expect(stepIndex(0, -1, 3)).toBe(2);
     expect(stepIndex(0, 1, 0)).toBe(-1);
-  });
-});
-
-describe("deleteState", () => {
-  it("has no Delete, but the reason, when only the PS4's own captures are picked", () => {
-    expect(deleteState(2, 0, true)).toEqual({ shown: false, why: "none" });
-    expect(deleteState(1, 0, false)).toEqual({ shown: false, why: "none" });
-  });
-  it("counts the USB copies and says the rest stay when the selection is mixed", () => {
-    expect(deleteState(3, 1, true)).toEqual({ shown: true, why: "some" });
-  });
-  it("is a plain Delete when every pick can be deleted", () => {
-    expect(deleteState(2, 2, true)).toEqual({ shown: true, why: "" });
-  });
-  it("with nothing picked, is there only when something listed can be deleted", () => {
-    expect(deleteState(0, 0, true)).toEqual({ shown: true, why: "" });
-    expect(deleteState(0, 0, false)).toEqual({ shown: false, why: "" });
   });
 });
