@@ -922,7 +922,7 @@ int periph_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
 }
 
 /* Minion's network shares: minion_smb.c is built in its host-test mode (build.rs), which keeps the
- * saved shares but has no SMB client; here, as in payload/tests/minion_harness.c, no server is
+ * saved shares but has no SMB client; here, as in payload/harness/minion_harness.c, no server is
  * ever reached. */
 #include "minion_smb.h"
 static int no_server(char *err, size_t ecap) {
