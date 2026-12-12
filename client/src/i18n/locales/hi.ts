@@ -2089,7 +2089,7 @@ const hi: Translations = {
   minion_nav_saves: "सेव",
   minion_nav_power: "पावर",
   minion_nav_language: "भाषा",
-  minion_controls: "बाएँ स्टिक या तीर वाले बटनों से चलें, फिर ✕ दबाएँ।",
+  minion_controls: "बाएँ स्टिक से पॉइंटर को किसी विकल्प पर ले जाएँ, फिर ✕ दबाएँ।",
   minion_footer: "PS4Upload Minion {version}। अभी PS4 पर आज़माया नहीं गया।",
   minion_footer_tip: "सुझाव: अगली बार एक बटन में लौटने के लिए OPTIONS › Add Bookmark दबाएँ, या PS4Upload ऐप की सेटिंग्स से PS4Upload Minion ऐप इंस्टॉल करें।",
   minion_back: "वापस",

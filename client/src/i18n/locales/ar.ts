@@ -2089,7 +2089,7 @@ const ar: Translations = {
   minion_nav_saves: "الحفظ",
   minion_nav_power: "الطاقة",
   minion_nav_language: "اللغة",
-  minion_controls: "تنقّل باستخدام العصا اليسرى أو أزرار الاتجاهات، ثم اضغط ✕.",
+  minion_controls: "حرّك المؤشر إلى أحد الخيارات باستخدام العصا اليسرى، ثم اضغط ✕.",
   minion_footer: "PS4Upload Minion {version}. لم تتم تجربته على PS4 بعد.",
   minion_footer_tip: "نصيحة: اضغط OPTIONS › إضافة إشارة مرجعية لتعود بضغطة واحدة، أو ثبّت تطبيق PS4Upload Minion من الإعدادات في تطبيق PS4Upload.",
   minion_back: "رجوع",

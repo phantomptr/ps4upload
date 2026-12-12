@@ -2089,7 +2089,7 @@ const pl: Translations = {
   minion_nav_saves: "Zapisy",
   minion_nav_power: "Zasilanie",
   minion_nav_language: "Język",
-  minion_controls: "Poruszaj się lewą gałką lub przyciskami kierunkowymi, a potem naciśnij ✕.",
+  minion_controls: "Najedź wskaźnikiem na wybór lewą gałką, a potem naciśnij ✕.",
   minion_footer: "PS4Upload Minion {version}. Jeszcze nie testowane na PS4.",
   minion_footer_tip: "Wskazówka: naciśnij OPTIONS › Dodaj zakładkę, aby wracać jednym naciśnięciem, albo zainstaluj aplikację PS4Upload Minion w Ustawieniach aplikacji PS4Upload.",
   minion_back: "Wstecz",

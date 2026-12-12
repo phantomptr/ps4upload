@@ -3,6 +3,7 @@
  *
  * The list is read from the folders, without the home screen's database: each title folder in
  * /user/app (and /mnt/ext0/user/app, extended storage) is a game; its param.sfo comes from
+ * /system_data/priv/appmeta[/external]/<title id>/ (where a PS4 Pro on 9.00 keeps it), else
  * /user/appmeta/<title id>/ (or /user/appmeta/external/<title id>/ for extended storage, or the
  * game folder's sce_sys/ when neither has one). On a PS4 the appmeta copy is the one the home
  * screen shows: an installed patch replaces it, so its APP_VER is already the version that runs
@@ -168,6 +169,11 @@ static void size_walk(const char *path, int depth, uint64_t *sum, int *left) {
 /* The param.sfo that describes `tid` (see the top of the file) into buf. */
 static int game_sfo(const char *tid, int extended, uint8_t *buf, size_t cap, size_t *got) {
     char p[256];
+    /* A PS4 Pro on 9.00 keeps it only here: /user/appmeta/<id> has the pictures, no param.sfo. */
+    snprintf(p, sizeof p, MG_ROOT "/system_data/priv/appmeta/%s/param.sfo", tid);
+    if (read_small(p, buf, cap, got)) return 1;
+    snprintf(p, sizeof p, MG_ROOT "/system_data/priv/appmeta/external/%s/param.sfo", tid);
+    if (read_small(p, buf, cap, got)) return 1;
     snprintf(p, sizeof p, MG_ROOT "/user/appmeta/%s/param.sfo", tid);
     if (read_small(p, buf, cap, got)) return 1;
     snprintf(p, sizeof p, MG_ROOT "/user/appmeta/external/%s/param.sfo", tid);

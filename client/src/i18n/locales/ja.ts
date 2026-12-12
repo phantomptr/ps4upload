@@ -2089,7 +2089,7 @@ const ja: Translations = {
   minion_nav_saves: "セーブデータ",
   minion_nav_power: "電源",
   minion_nav_language: "言語",
-  minion_controls: "左スティックか方向キーで移動して、✕ を押してください。",
+  minion_controls: "左スティックでポインターを項目に合わせて、✕ を押してください。",
   minion_footer: "PS4Upload Minion {version}。まだ PS4 では試していません。",
   minion_footer_tip: "ヒント：OPTIONS › ブックマークに追加 で次からワンボタンで戻れます。PS4Upload アプリの設定から PS4Upload Minion アプリをインストールすることもできます。",
   minion_back: "戻る",

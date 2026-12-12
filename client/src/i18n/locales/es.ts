@@ -2089,7 +2089,7 @@ const es: Translations = {
   minion_nav_saves: "Partidas",
   minion_nav_power: "Energía",
   minion_nav_language: "Idioma",
-  minion_controls: "Muévete con el joystick izquierdo o los botones de dirección y luego pulsa ✕.",
+  minion_controls: "Lleva el puntero a una opción con el joystick izquierdo y luego pulsa ✕.",
   minion_footer: "PS4Upload Minion {version}. Aún no se ha probado en una PS4.",
   minion_footer_tip: "Consejo: pulsa OPTIONS › Añadir marcador para volver con una pulsación, o instala la app PS4Upload Minion desde Ajustes en la app PS4Upload.",
   minion_back: "Atrás",

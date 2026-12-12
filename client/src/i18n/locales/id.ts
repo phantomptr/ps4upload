@@ -2089,7 +2089,7 @@ const id: Translations = {
   minion_nav_saves: "Simpanan",
   minion_nav_power: "Daya",
   minion_nav_language: "Bahasa",
-  minion_controls: "Bergerak dengan stik kiri atau tombol panah, lalu tekan ✕.",
+  minion_controls: "Arahkan penunjuk ke pilihan dengan stik kiri, lalu tekan ✕.",
   minion_footer: "PS4Upload Minion {version}. Belum dicoba di PS4.",
   minion_footer_tip: "Tips: tekan OPTIONS › Tambah Bookmark agar bisa kembali dengan satu tekan, atau pasang aplikasi PS4Upload Minion dari Pengaturan di aplikasi PS4Upload.",
   minion_back: "Kembali",

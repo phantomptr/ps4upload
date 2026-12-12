@@ -2089,7 +2089,7 @@ const zhTW: Translations = {
   minion_nav_saves: "存檔",
   minion_nav_power: "電源",
   minion_nav_language: "語言",
-  minion_controls: "用左類比搖桿或方向鍵移動，然後按 ✕。",
+  minion_controls: "用左類比搖桿把指標移到選項上，然後按 ✕。",
   minion_footer: "PS4Upload Minion {version}。尚未在 PS4 上測試。",
   minion_footer_tip: "提示：按 OPTIONS › 加入書籤，下次一鍵返回；也可以在 PS4Upload 應用程式的設定中安裝 PS4Upload Minion 應用程式。",
   minion_back: "返回",

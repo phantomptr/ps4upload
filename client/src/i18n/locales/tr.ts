@@ -2089,7 +2089,7 @@ const tr: Translations = {
   minion_nav_saves: "Kayıtlar",
   minion_nav_power: "Güç",
   minion_nav_language: "Dil",
-  minion_controls: "Sol çubukla veya ok tuşlarıyla hareket et, sonra ✕'e bas.",
+  minion_controls: "Sol çubukla imleci bir seçeneğin üzerine getir, sonra ✕'e bas.",
   minion_footer: "PS4Upload Minion {version}. Henüz bir PS4'te denenmedi.",
   minion_footer_tip: "İpucu: tek tuşla geri gelmek için OPTIONS › Yer İmi Ekle'ye bas ya da PS4Upload uygulamasının Ayarlar bölümünden PS4Upload Minion uygulamasını yükle.",
   minion_back: "Geri",

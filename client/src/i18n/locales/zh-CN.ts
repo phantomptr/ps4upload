@@ -2089,7 +2089,7 @@ const zhCN: Translations = {
   minion_nav_saves: "存档",
   minion_nav_power: "电源",
   minion_nav_language: "语言",
-  minion_controls: "用左摇杆或方向键移动，然后按 ✕。",
+  minion_controls: "用左摇杆把指针移到选项上，然后按 ✕。",
   minion_footer: "PS4Upload Minion {version}。尚未在 PS4 上测试。",
   minion_footer_tip: "提示：按 OPTIONS › 添加书签，下次一键返回；也可以在 PS4Upload 应用的设置中安装 PS4Upload Minion 应用。",
   minion_back: "返回",

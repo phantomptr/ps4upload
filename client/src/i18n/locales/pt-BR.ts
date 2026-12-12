@@ -2089,7 +2089,7 @@ const ptBR: Translations = {
   minion_nav_saves: "Saves",
   minion_nav_power: "Energia",
   minion_nav_language: "Idioma",
-  minion_controls: "Mova com o analógico esquerdo ou os botões direcionais e depois aperte ✕.",
+  minion_controls: "Leve o ponteiro até uma opção com o analógico esquerdo e depois aperte ✕.",
   minion_footer: "PS4Upload Minion {version}. Ainda não testado em um PS4.",
   minion_footer_tip: "Dica: aperte OPTIONS › Adicionar favorito para voltar com um toque, ou instale o app PS4Upload Minion pelas Configurações do app PS4Upload.",
   minion_back: "Voltar",

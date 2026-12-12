@@ -2089,7 +2089,7 @@ const fr: Translations = {
   minion_nav_saves: "Sauvegardes",
   minion_nav_power: "Alimentation",
   minion_nav_language: "Langue",
-  minion_controls: "Déplacez-vous avec le joystick gauche ou les touches directionnelles, puis appuyez sur ✕.",
+  minion_controls: "Placez le pointeur sur un choix avec le joystick gauche, puis appuyez sur ✕.",
   minion_footer: "PS4Upload Minion {version}. Pas encore testé sur une PS4.",
   minion_footer_tip: "Astuce : appuyez sur OPTIONS › Ajouter un favori pour revenir en une pression, ou installez l'app PS4Upload Minion depuis les Réglages de l'app PS4Upload.",
   minion_back: "Retour",

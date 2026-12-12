@@ -312,7 +312,7 @@ void mp_page(mpg_t *pg, mnav_t nav, const char *title, mb_t *body, const char *p
     mb_put(&b, "</h1>");
     mb_putn(&b, mb_str(body), body->bad ? 0 : body->len);
     mb_put(&b, "</div><div class=\"foot\">");
-    mp_t(&b, pg, "minion_controls", "Move with the left stick or the arrow buttons, then press \xe2\x9c\x95.");
+    mp_t(&b, pg, "minion_controls", "Move the pointer onto a choice with the left stick, then press \xe2\x9c\x95.");
     mb_put(&b, "<br>");
     mp_t(&b, pg, "minion_helper_footer_tip",
          "Tip: press OPTIONS \xe2\x80\xba Add Bookmark to come back in one press, or open the PS4Upload Minion app on the "

@@ -2089,7 +2089,7 @@ const de: Translations = {
   minion_nav_saves: "Spielstände",
   minion_nav_power: "Ein/Aus",
   minion_nav_language: "Sprache",
-  minion_controls: "Bewege dich mit dem linken Stick oder den Richtungstasten und drücke dann ✕.",
+  minion_controls: "Bewege den Zeiger mit dem linken Stick auf eine Auswahl und drücke dann ✕.",
   minion_footer: "PS4Upload Minion {version}. Noch nicht auf einer PS4 ausprobiert.",
   minion_footer_tip: "Tipp: Drücke OPTIONS › Lesezeichen hinzufügen, um mit einem Tastendruck zurückzukommen, oder installiere die App PS4Upload Minion über die Einstellungen der PS4Upload-App.",
   minion_back: "Zurück",

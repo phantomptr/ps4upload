@@ -2089,7 +2089,7 @@ const th: Translations = {
   minion_nav_saves: "เซฟ",
   minion_nav_power: "พลังงาน",
   minion_nav_language: "ภาษา",
-  minion_controls: "เลื่อนด้วยอนาล็อกซ้ายหรือปุ่มลูกศร แล้วกด ✕",
+  minion_controls: "เลื่อนตัวชี้ไปที่ตัวเลือกด้วยอนาล็อกซ้าย แล้วกด ✕",
   minion_footer: "PS4Upload Minion {version} ยังไม่ได้ลองบน PS4 จริง",
   minion_footer_tip: "เคล็ดลับ: กด OPTIONS › เพิ่มบุ๊กมาร์ก เพื่อกลับมาด้วยปุ่มเดียว หรือติดตั้งแอป PS4Upload Minion จากการตั้งค่าในแอป PS4Upload",
   minion_back: "กลับ",

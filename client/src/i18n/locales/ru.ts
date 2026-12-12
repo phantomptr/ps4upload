@@ -2089,7 +2089,7 @@ const ru: Translations = {
   minion_nav_saves: "Сохранения",
   minion_nav_power: "Питание",
   minion_nav_language: "Язык",
-  minion_controls: "Перемещайтесь левым стиком или кнопками направлений, затем нажмите ✕.",
+  minion_controls: "Наведите указатель на пункт левым стиком, затем нажмите ✕.",
   minion_footer: "PS4Upload Minion {version}. На PS4 ещё не проверялось.",
   minion_footer_tip: "Совет: нажмите OPTIONS › «Добавить закладку», чтобы возвращаться одним нажатием, или установите приложение PS4Upload Minion в настройках приложения PS4Upload.",
   minion_back: "Назад",

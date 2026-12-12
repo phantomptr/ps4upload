@@ -2089,7 +2089,7 @@ const hu: Translations = {
   minion_nav_saves: "Mentések",
   minion_nav_power: "Tápellátás",
   minion_nav_language: "Nyelv",
-  minion_controls: "Mozogj a bal karral vagy a nyílgombokkal, majd nyomd meg a ✕ gombot.",
+  minion_controls: "Vidd a mutatót egy lehetőségre a bal karral, majd nyomd meg a ✕ gombot.",
   minion_footer: "PS4Upload Minion {version}. PS4-en még nincs kipróbálva.",
   minion_footer_tip: "Tipp: nyomd meg az OPTIONS › Könyvjelző hozzáadása lehetőséget, hogy egy gombnyomással visszajöhess, vagy telepítsd a PS4Upload Minion appot a PS4Upload app Beállításaiból.",
   minion_back: "Vissza",

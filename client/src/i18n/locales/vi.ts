@@ -2089,7 +2089,7 @@ const vi: Translations = {
   minion_nav_saves: "Dữ liệu lưu",
   minion_nav_power: "Nguồn",
   minion_nav_language: "Ngôn ngữ",
-  minion_controls: "Di chuyển bằng cần trái hoặc các nút mũi tên, rồi nhấn ✕.",
+  minion_controls: "Dùng cần trái đưa con trỏ tới một lựa chọn, rồi nhấn ✕.",
   minion_footer: "PS4Upload Minion {version}. Chưa thử trên PS4.",
   minion_footer_tip: "Mẹo: nhấn OPTIONS › Thêm dấu trang để quay lại chỉ với một lần nhấn, hoặc cài ứng dụng PS4Upload Minion từ Cài đặt trong ứng dụng PS4Upload.",
   minion_back: "Quay lại",

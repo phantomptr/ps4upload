@@ -2089,7 +2089,7 @@ const it: Translations = {
   minion_nav_saves: "Salvataggi",
   minion_nav_power: "Alimentazione",
   minion_nav_language: "Lingua",
-  minion_controls: "Muoviti con la levetta sinistra o i tasti direzionali, poi premi ✕.",
+  minion_controls: "Porta il puntatore su una voce con la levetta sinistra, poi premi ✕.",
   minion_footer: "PS4Upload Minion {version}. Non ancora provato su una PS4.",
   minion_footer_tip: "Suggerimento: premi OPTIONS › Aggiungi segnalibro per tornare qui con un tasto, oppure installa l'app PS4Upload Minion dalle Impostazioni dell'app PS4Upload.",
   minion_back: "Indietro",

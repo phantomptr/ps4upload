@@ -2089,7 +2089,7 @@ const ko: Translations = {
   minion_nav_saves: "세이브",
   minion_nav_power: "전원",
   minion_nav_language: "언어",
-  minion_controls: "왼쪽 스틱이나 방향 버튼으로 이동한 뒤 ✕를 누르세요.",
+  minion_controls: "왼쪽 스틱으로 포인터를 항목 위에 놓은 뒤 ✕를 누르세요.",
   minion_footer: "PS4Upload Minion {version}. 아직 PS4에서 시험해 보지 않았습니다.",
   minion_footer_tip: "팁: OPTIONS › 북마크 추가를 누르면 다음에 한 번에 돌아올 수 있습니다. PS4Upload 앱의 설정에서 PS4Upload Minion 앱을 설치할 수도 있습니다.",
   minion_back: "뒤로",

@@ -4,12 +4,15 @@
  *
  * - The pointer the left stick moves focuses what it is over, so the highlighted control and
  *   the one ✕ presses are the same.
- * - The arrow buttons move the focus to the nearest control in that direction.
+ * - The arrow buttons move the focus to the nearest control in that direction, except in the
+ *   PS4's own browser: its ✕ presses what the pointer is over, never the focus (seen on a PS4
+ *   Pro, 9.00), so there the left stick alone chooses, and nothing is focused for it at the start.
  * - A page with data-poll asks that address every few seconds and updates its progress bars;
  *   when what is listed changes (data-sig), the page reloads.
  */
 (function () {
   var doc = document;
+  var ps4 = /PlayStation 4/.test(navigator.userAgent || "");
 
   function focusable(el) {
     if (!el || el.nodeType !== 1 || el.disabled) return false;
@@ -80,6 +83,7 @@
   }, false);
 
   doc.addEventListener("keydown", function (e) {
+    if (ps4) return;
     var k = e.keyCode;
     var dir = k === 37 ? "left" : k === 38 ? "up" : k === 39 ? "right" : k === 40 ? "down" : null;
     if (!dir) return;
@@ -149,5 +153,5 @@
 
   var url = doc.body.getAttribute("data-poll");
   if (url) poll(url, 2500);
-  first();
+  if (!ps4) first();
 })();

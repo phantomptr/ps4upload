@@ -2025,7 +2025,7 @@ const en: Translations = {
   minion_nav_saves: "Saves",
   minion_nav_power: "Power",
   minion_nav_language: "Language",
-  minion_controls: "Move with the left stick or the arrow buttons, then press ✕.",
+  minion_controls: "Move the pointer onto a choice with the left stick, then press ✕.",
   minion_footer: "PS4Upload Minion {version}. Not tried on a PS4 yet.",
   minion_footer_tip: "Tip: press OPTIONS › Add Bookmark to come back in one press, or install the PS4Upload Minion app from Settings in the PS4Upload app.",
   minion_back: "Back",

@@ -2089,7 +2089,7 @@ const bn: Translations = {
   minion_nav_saves: "সেভ",
   minion_nav_power: "পাওয়ার",
   minion_nav_language: "ভাষা",
-  minion_controls: "বাঁ স্টিক বা দিকের বোতাম দিয়ে সরান, তারপর ✕ চাপুন।",
+  minion_controls: "বাঁ স্টিক দিয়ে পয়েন্টারটি একটি বিকল্পের উপর নিন, তারপর ✕ চাপুন।",
   minion_footer: "PS4Upload Minion {version}। এখনও PS4-এ চালিয়ে দেখা হয়নি।",
   minion_footer_tip: "টিপ: এক চাপে ফিরে আসতে OPTIONS › Add Bookmark চাপুন, অথবা PS4Upload অ্যাপের সেটিংস থেকে PS4Upload Minion অ্যাপ ইনস্টল করুন।",
   minion_back: "পিছনে",

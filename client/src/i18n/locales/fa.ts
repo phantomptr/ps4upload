@@ -2089,7 +2089,7 @@ const fa: Translations = {
   minion_nav_saves: "ذخیره‌ها",
   minion_nav_power: "روشن/خاموش",
   minion_nav_language: "زبان",
-  minion_controls: "با استیک چپ یا دکمه‌های جهت حرکت کنید، سپس ✕ را بزنید.",
+  minion_controls: "با استیک چپ نشانگر را روی یک گزینه ببرید، سپس ✕ را بزنید.",
   minion_footer: "PS4Upload Minion {version}. هنوز روی PS4 امتحان نشده است.",
   minion_footer_tip: "نکته: برای برگشتن با یک دکمه، OPTIONS › افزودن نشانک را بزنید، یا برنامهٔ PS4Upload Minion را از تنظیمات برنامهٔ PS4Upload نصب کنید.",
   minion_back: "بازگشت",
