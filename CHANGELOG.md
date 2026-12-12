@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## 0.0.18
+## Unreleased
 
 Not tested on a PS4 or in the Mac app yet: tested in a browser.
 
