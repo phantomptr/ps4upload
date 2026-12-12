@@ -4,7 +4,9 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.18
+
+Not tested on a PS4 or in the Mac app yet: tested in a browser.
 
 - **A key to get your keyboard and mouse back from Play.** Press Ctrl+Option (Mac) or Ctrl+Alt
   and let go: the keys stop playing the PS4, the pointer comes back, and the app's own shortcuts
