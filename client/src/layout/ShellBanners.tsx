@@ -21,6 +21,7 @@ import { sendHelperTo } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { AndroidLocalNetworkBanner } from "./AndroidLocalNetworkBanner";
 import { PairingBanner } from "./PairingBanner";
+import { LinkDropBanner } from "./LinkDropBanner";
 import { MovedConsoleBanner } from "./MovedConsoleBanner";
 
 /** How often the engine is asked whether it is there. */
@@ -113,6 +114,7 @@ export function ShellBanners() {
       <AndroidLocalNetworkBanner />
       {ps4 && <PairingBanner addr={ps4.addr} />}
       {engine.state === "up" && <MovedConsoleBanner />}
+      {engine.state === "up" && <LinkDropBanner />}
       {engine.state === "up" && <HelperUpdatePrompt key={ps4?.addr ?? "none"} engineVersion={engine.version} />}
     </>
   );

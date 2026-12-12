@@ -4,6 +4,8 @@
  * with a `kind` and `reason` the screens word for the user (lib/errorText.ts).
  */
 
+import { savedEngineUrl } from "../lib/engineUrl";
+
 /** The engine's usual port. */
 const ENGINE_PORT = 19310;
 
@@ -26,17 +28,20 @@ export const LOCAL_ENGINE_URL = `http://127.0.0.1:${localEnginePort(typeof windo
 export function engineUrlFor(
   doc: Pick<Document, "querySelector"> | undefined,
   origin: string | undefined,
+  /** An engine elsewhere the desktop app was pointed at (Settings › App › Engine); "" for none. */
+  chosen = "",
 ): string {
   const base = doc
     ?.querySelector('meta[name="ps4upload-base"]')
     ?.getAttribute("content");
-  if (base === null || base === undefined || !origin) return LOCAL_ENGINE_URL;
+  if (base === null || base === undefined || !origin) return chosen || LOCAL_ENGINE_URL;
   return origin + base.replace(/\/+$/, "");
 }
 
 export const ENGINE_URL = engineUrlFor(
   typeof document === "undefined" ? undefined : document,
   typeof window === "undefined" ? undefined : window.location.origin,
+  savedEngineUrl(),
 );
 
 const DEFAULT_TIMEOUT_MS = 8000;

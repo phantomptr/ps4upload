@@ -299,11 +299,45 @@ fn check_blocking(c: &Client, rt: &tokio::runtime::Handle, addr: &str) -> Value 
         (_, true) => backend.as_str(),
         _ => "none",
     };
+    let not_tried = tailnet_not_tried(home_ok, ip.is_some(), backend);
+    if used == "none" && tailnet.as_ref().is_some_and(|t| t["online"] == true) {
+        // Tailscale has the PS4 online, yet nothing behind it answered: its own list of devices
+        // turns this one away, or its helper is not running.
+        crate::log_at!(
+            Info,
+            "tailnet",
+            "connection check {host}: Tailscale shows the PS4 online but nothing answered \
+             through it. Is this device on the PS4's Tailscale list (connect once at home, or \
+             allow it in the PS4's Tailscale settings)? Is the helper running?"
+        );
+    }
+    crate::log_at!(
+        Info,
+        "tailnet",
+        "connection check {host}: home {}; Tailscale {}; used {used}",
+        if home_ok {
+            "answers"
+        } else {
+            "does not answer"
+        },
+        match (&tailnet, not_tried) {
+            (Some(t), _) => format!(
+                "through {} ({} of {} ports answer)",
+                t["backend"].as_str().unwrap_or(""),
+                t["checks"]
+                    .as_array()
+                    .map_or(0, |c| c.iter().filter(|x| x["open"] == true).count()),
+                TAILNET_PORTS.len()
+            ),
+            (None, Some(why)) => format!("not tried ({why})"),
+            (None, None) => "not needed".to_string(),
+        }
+    );
     json!({
         "home": home,
         "tailnet": tailnet,
         "tailnet_ip": ip.map(|i| i.to_string()),
-        "tailnet_not_tried": tailnet_not_tried(home_ok, ip.is_some(), backend),
+        "tailnet_not_tried": not_tried,
         "used": used,
         "device": {
             "backend": me["backend"],

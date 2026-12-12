@@ -17,6 +17,7 @@ pub mod client;
 pub mod copy;
 #[cfg(any(test, feature = "test-node"))]
 pub mod test_node;
+pub mod timings;
 pub mod upload;
 
 pub use client::{classify, Client, Failure, CALL_TIMEOUT};

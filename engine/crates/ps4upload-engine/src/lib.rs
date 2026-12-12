@@ -71,6 +71,7 @@ pub(crate) mod golive_dest;
 pub(crate) mod golive_ffmpeg;
 pub mod health;
 pub mod helper_send;
+mod helper_silence;
 mod host_helper;
 pub mod https_serve;
 mod hub_status;
@@ -91,6 +92,7 @@ mod join_voice;
 pub mod keep_awake;
 pub mod library;
 pub mod link;
+mod link_drops;
 pub mod local_fs;
 pub mod logs;
 mod mcp;
@@ -481,6 +483,9 @@ pub fn router(state: AppState) -> Router {
             get(shared_consoles::get).put(shared_consoles::put),
         )
         .route("/api/ps4/status", get(ps4_status))
+        .route("/api/ps4/connect-timings", get(link_drops::connect_timings))
+        .route("/api/ps4/link-history", get(link_drops::link_history))
+        .route("/api/ps4/helper-silence", get(helper_silence::route))
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/remove-helper", post(remove_helper::remove))
         .route("/api/ps4/nexhen", get(nexhen::status))
@@ -1654,7 +1659,11 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
             fan::reapply(&st, &addr, s.instance_id);
             // The helper's log into the engine's (helper_send.rs).
             helper_send::mirror(&st, &addr);
-            Json(status_json(&s)).into_response()
+            let j = status_json(&s);
+            // How the connection holds up, and whether a helper just sent started.
+            link_drops::after_status_ok(&st, &addr, &j);
+            helper_silence::after_status_ok(&addr, &j);
+            Json(j).into_response()
         }
         Err(e) => match ps4upload_ava1::client::not_in(&e) {
             Some(n) => Json(not_in_json(&st, &addr, n).await).into_response(),
@@ -1664,23 +1673,37 @@ async fn ps4_status(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
 }
 
 /// A helper that does not answer: a PS4 in rest mode says so itself (`power`: `standby`), so the
-/// app does not take it for one that needs setting up.
+/// app does not take it for one that needs setting up. The failure goes into the connection's
+/// record (link_drops.rs) and the watch after a helper send (helper_silence.rs).
 async fn no_helper(addr: &str, e: &ava1::Ava1Error) -> Response {
     use ps4upload_ava1::client as c;
-    let reason = classify(e).reason;
+    let failure = classify(e);
+    let reason = failure.reason;
+    ps4upload_ava1::timings::update(addr, |t| t.reason = Some(reason.to_string()));
+    let mut ddp = None;
     if reason == c::HELPER_NOT_RUNNING || reason == c::UNREACHABLE {
-        let addr = addr.to_string();
-        let code = tokio::task::spawn_blocking(move || mesh_drive_io::standby(&addr)).await;
-        if code.ok().flatten() == Some(ps4upload_core::ddp::CODE_STANDBY) {
-            return (
-                StatusCode::BAD_GATEWAY,
-                Json(json!({
-                    "error": "The PS4 is in rest mode.", "reason": c::HELPER_NOT_RUNNING,
-                    "code": c::HELPER_NOT_RUNNING, "power": "standby",
-                })),
-            )
-                .into_response();
-        }
+        let a = addr.to_string();
+        ddp = tokio::task::spawn_blocking(move || mesh_drive_io::standby(&a))
+            .await
+            .ok()
+            .flatten();
+    }
+    let resting = ddp == Some(ps4upload_core::ddp::CODE_STANDBY);
+    link_drops::after_status_failed(
+        addr,
+        link_drops::classify(reason, &failure.message, resting),
+    );
+    // Nothing at all answers: no network discovery reply, and the helper's port silent.
+    helper_silence::after_status_failed(addr, reason == c::UNREACHABLE && ddp.is_none());
+    if resting {
+        return (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({
+                "error": "The PS4 is in rest mode.", "reason": c::HELPER_NOT_RUNNING,
+                "code": c::HELPER_NOT_RUNNING, "power": "standby",
+            })),
+        )
+            .into_response();
     }
     ava1_err(e)
 }
@@ -1947,6 +1970,13 @@ async fn payload_send(
     if let Ok(Ok(sent)) = &r {
         helper_send::after_send(&st, &host2, sent.helper);
         if sent.helper {
+            helper_silence::after_send(
+                &host2,
+                helper_silence::SendFacts {
+                    bytes: sent.bytes,
+                    auto: false,
+                },
+            );
             nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
         }
     }

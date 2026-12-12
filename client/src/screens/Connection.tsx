@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import clsx from "clsx";
-import { Link } from "react-router";
-import { HardDrive, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Usb, Wand2, X, PackageX } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { HardDrive, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Usb, UserPlus, Wand2, X, PackageX } from "lucide-react";
 import {
   EngineError,
   getConsoleStatus,
@@ -18,12 +18,16 @@ import { NexhenLine } from "../components/NexhenLine";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
 import { FindButton, FoundConsoles } from "../components/FoundConsoles";
+import { HelperSilenceNotice } from "../components/HelperSilenceNotice";
+import { InviteSheet } from "../components/InviteSheet";
+import { PathCheck } from "../components/PathCheck";
 import { PairButton } from "../components/PairingDialog";
 import { StopHelperButton } from "../components/StopHelper";
 import { FoundOnTailscale } from "../components/tailscale/FoundOnTailscale";
 import { Ps4TailscaleRow } from "../components/tailscale/Ps4TailscaleRow";
 import { logAction } from "../lib/appLog";
 import { checkConsoleAddress } from "../lib/consoleAddress";
+import { inviteAddr, parseInvite, type Invite } from "../lib/consoleInvite";
 import { errorText, explainError, helperSendError, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -51,6 +55,16 @@ export default function Connection() {
   const selected = useConsolesStore((s) => s.selected);
   const shown = consoles.find((c) => c.addr === selected);
   const guideShown = consoles.length === 0 && !guideDismissed;
+  // An invite link opened in the app (ps4upload://console, lib/openLinks) lands here: the Add
+  // card is filled in with it.
+  const [params, setParams] = useSearchParams();
+  const invite = useMemo(() => parseInvite(params.get("invite") ?? ""), [params]);
+  const inviteDone = () => {
+    if (!params.has("invite")) return;
+    const next = new URLSearchParams(params);
+    next.delete("invite");
+    setParams(next, { replace: true });
+  };
 
   return (
     <div className="app-page flex flex-col gap-4">
@@ -79,7 +93,15 @@ export default function Connection() {
 
       <div id="add-console" className="grid items-start gap-4 xl:grid-cols-2">
         {/* "Set up step by step" once: in the guide while it shows, in this card after. */}
-        <AddConsole onAdd={add} guideLink={!guideShown} />
+        <AddConsole
+          key={invite ? `${invite.home}|${invite.tailnet}|${invite.name}` : "add"}
+          onAdd={(addr, name) => {
+            add(addr, name);
+            inviteDone();
+          }}
+          guideLink={!guideShown}
+          invite={invite}
+        />
         <FindConsoles onAdd={add} />
       </div>
 
@@ -157,11 +179,34 @@ function FirstRunGuide({ onDismiss }: { onDismiss: () => void }) {
   );
 }
 
-function AddConsole({ onAdd, guideLink }: { onAdd: (addr: string, name?: string) => void; guideLink: boolean }) {
+function AddConsole({
+  onAdd,
+  guideLink,
+  invite,
+}: {
+  onAdd: (addr: string, name?: string) => void;
+  guideLink: boolean;
+  /** An invite link opened in the app: the card starts filled in with it. */
+  invite?: Invite | null;
+}) {
   const tr = useTr();
-  const [addr, setAddr] = useState("");
-  const [name, setName] = useState("");
+  const [addr, setAddr] = useState(() => (invite ? inviteAddr(invite) : ""));
+  const [name, setName] = useState(() => invite?.name ?? "");
+  // The invite's Tailscale address, kept for the PS4 once it is added.
+  const [tailnet, setTailnet] = useState<string | null>(() => (invite?.home ? invite.tailnet : null));
   const [error, setError] = useState<string | null>(null);
+
+  /** An invite link pasted in the address field fills in the card. */
+  const typed = (text: string) => {
+    const inv = parseInvite(text);
+    if (!inv) {
+      setAddr(text);
+      return;
+    }
+    setAddr(inviteAddr(inv));
+    if (inv.name && !name.trim()) setName(inv.name);
+    setTailnet(inv.home ? inv.tailnet : null);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -171,8 +216,16 @@ function AddConsole({ onAdd, guideLink }: { onAdd: (addr: string, name?: string)
       return;
     }
     onAdd(check.addr, name);
+    // How to reach it away from home, as the invite said.
+    if (tailnet) {
+      void useTailnetStore
+        .getState()
+        .run("remember", { host: check.addr, ip: tailnet, name })
+        .catch(() => undefined);
+    }
     setAddr("");
     setName("");
+    setTailnet(null);
     setError(null);
   };
 
@@ -191,6 +244,11 @@ function AddConsole({ onAdd, guideLink }: { onAdd: (addr: string, name?: string)
         ) : undefined
       }
     >
+      {invite && (
+        <p className="mb-3 text-sm text-[var(--color-accent-bright)]" role="status" data-testid="invite-received">
+          {tr("cs_invite_received", { name: invite.name || tr("ps4_default_name") })}
+        </p>
+      )}
       {/* Side by side only when the card itself has the room (beside the sidebar on a tablet it
           has not): by the card's width, not the window's. */}
       <div className="@container">
@@ -200,7 +258,7 @@ function AddConsole({ onAdd, guideLink }: { onAdd: (addr: string, name?: string)
           <input
             className={fieldClass}
             value={addr}
-            onChange={(e) => setAddr(e.target.value)}
+            onChange={(e) => typed(e.target.value)}
             placeholder="192.168.1.50"
             inputMode="url"
             autoComplete="off"
@@ -293,6 +351,9 @@ function ConsoleCard({
     return () => clearTimeout(t);
   }, [sendResult]);
   const [volumes, setVolumes] = useState<Volume[] | null>(null);
+  const [inviting, setInviting] = useState(false);
+  // Each check that finds no PS4 (not the quiet ones) also says which way it answers, if any.
+  const [pathNonce, setPathNonce] = useState(0);
 
   const refresh = useCallback(async (quiet = false) => {
     if (!quiet) setStatus({ state: "checking" });
@@ -306,6 +367,7 @@ function ConsoleCard({
       setVolumes(null);
       // The engine answered but could not reach the PS4: say so about the PS4.
       setStatus({ state: "error", error: statusError(e) });
+      if (!quiet) setPathNonce((n) => n + 1);
     }
   }, [c.addr]);
 
@@ -454,6 +516,17 @@ function ConsoleCard({
           {helperUp && !needsPairing && (
             <Button
               variant="ghost"
+              onClick={() => setInviting(true)}
+              aria-label={tr("cs_card_invite")}
+              title={tr("cs_card_invite")}
+              data-testid="consoles-invite-open"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
+          {helperUp && !needsPairing && (
+            <Button
+              variant="ghost"
               onClick={() => void removeHelper()}
               aria-label={tr("remove_ps4u_title", { name: shownName })}
               title={tr("remove_ps4u_title", { name: shownName })}
@@ -510,6 +583,7 @@ function ConsoleCard({
                   {tr("err_details", { details: status.error.details })}
                 </p>
               )}
+              {pathNonce > 0 && <PathCheck host={c.addr} nonce={pathNonce} />}
             </>
           )}
           {status.state === "done" && (
@@ -525,6 +599,8 @@ function ConsoleCard({
             </div>
           )}
         </div>
+
+        <HelperSilenceNotice addr={c.addr} />
 
         {helperUp && volumes && <Storage volumes={volumes} />}
 
@@ -586,6 +662,7 @@ function ConsoleCard({
         )}
       </div>
       {dialog}
+      {inviting && <InviteSheet addr={c.addr} name={shownName} onClose={() => setInviting(false)} />}
     </Card>
   );
 }

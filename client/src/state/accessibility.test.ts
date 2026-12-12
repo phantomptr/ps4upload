@@ -25,6 +25,7 @@ describe("accessibility settings", () => {
       transparency: "auto",
       dyslexia: false,
       announce: true,
+      haptics: true,
     });
     expect(defaultAccessibility(true).contrast).toBe("high");
   });
@@ -39,6 +40,10 @@ describe("accessibility settings", () => {
     });
     expect(parseAccessibility('{"motion":"wild","transparency":7}', d)).toEqual(d);
     expect(parseAccessibility("not json", d)).toEqual(d);
+    // Haptic feedback is on until turned off.
+    expect(d.haptics).toBe(true);
+    expect(parseAccessibility('{"haptics":false}', d).haptics).toBe(false);
+    expect(parseAccessibility('{"haptics":"no"}', d).haptics).toBe(true);
   });
 
   it("auto follows the system", () => {
