@@ -110,3 +110,11 @@ export function accountIdToHex(raw: string): string {
   const hex = accountIdHex(raw);
   return hex === null || /^0+$/.test(hex) ? "" : `0x${hex}`;
 }
+
+/** An account id in any spelling as Accounts › Remote Play shows it: the console's base64, the
+ *  decimal number and the hex. null when it is not one (zero is "no account"). */
+export function accountIdViews(raw: string): { b64: string; number: string; hex: string } | null {
+  const b64 = accountIdToPairingB64(raw);
+  if (!b64) return null;
+  return { b64, number: accountIdToNumeric(raw), hex: accountIdToHex(raw) };
+}
