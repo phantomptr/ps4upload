@@ -1,6 +1,6 @@
 [package]
 name = "ps4upload-desktop"
-version = "0.0.16"
+version = "0.0.17"
 description = "Fast, resumable uploads and package installs for a jailbroken PS4."
 license = "GPL-3.0-or-later"
 edition = "2021"
