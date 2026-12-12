@@ -178,7 +178,7 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
             "status": sent.status,
         }))
         .into_response(),
-        Ok(Err(e)) => json_err(StatusCode::BAD_GATEWAY, e),
+        Ok(Err(e)) => crate::send_failed(e),
         Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }

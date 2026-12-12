@@ -555,6 +555,47 @@ async fn payload_send_guards() {
     assert!(v["error"].as_str().unwrap().contains("too large"));
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_send_nothing_answers_says_loader_closed() {
+    let dir = TempDir::new("payload-closed");
+    let mut st = state(None);
+    st.lifecycle = Arc::new(Lifecycle {
+        refused_retry: Duration::ZERO,
+        ..(*st.lifecycle).clone()
+    });
+    let a = start(st).await;
+    let port = closed_port();
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("/api/payload/send?host=127.0.0.1&port={port}"),
+        b"\x7FELF and the rest",
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (502, Some("loader_closed")),
+        "{v}"
+    );
+    assert!(
+        v["error"].as_str().unwrap().contains(&port.to_string()),
+        "{v}"
+    );
+    let path = dir.file("tool.elf", b"\x7FELF a user's payload");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/payloads/send",
+        &body(json!({ "addr": "127.0.0.1", "path": path, "port": port })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (502, Some("loader_closed")),
+        "{v}"
+    );
+}
+
 /// A temporary folder for a test's files (removed when dropped).
 struct TempDir(std::path::PathBuf);
 
@@ -673,11 +714,11 @@ async fn a_payload_send_checks_the_file_and_port_first() {
     assert_eq!(code, 400);
     assert!(v["error"].as_str().unwrap().contains("too large"), "{v}");
 
-    // The loader is closed: the send fails as unreachable.
+    // The loader is closed: nothing took the connection, nothing was sent.
     let (code, v) = send(json!({ "addr": "127.0.0.1", "path": elf, "port": closed })).await;
     assert_eq!(
         (code, v["reason"].as_str()),
-        (502, Some("unreachable")),
+        (502, Some("loader_closed")),
         "{v}"
     );
 }

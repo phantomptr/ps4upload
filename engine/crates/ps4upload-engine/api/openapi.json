@@ -17677,7 +17677,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader",
+        "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader (502 loader_closed: nothing answered on the port)",
         "tags": [
           "payloads"
         ],
@@ -26852,7 +26852,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Send a payload file from this computer to the PS4's loader",
+        "summary": "Send a payload file from this computer to the PS4's loader (502 loader_closed: nothing answered on the port)",
         "tags": [
           "payloads"
         ],

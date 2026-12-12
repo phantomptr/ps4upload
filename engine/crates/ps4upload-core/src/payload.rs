@@ -288,6 +288,12 @@ fn settle_for_loader(host: &str, port: u16, lc: &Lifecycle) -> Lifecycle {
     lc
 }
 
+/// Whether a failed send never reached a loader: nothing took the connection on its port (refused,
+/// or no answer in time). Nothing was sent then. Told by the words [`connect_loader`] fails with.
+pub fn loader_not_answering(err: &str) -> bool {
+    err.starts_with("connect ")
+}
+
 /// Connects to the loader, trying a refused one again for [`Lifecycle::refused_retry`].
 fn connect_loader(host: &str, port: u16, lc: &Lifecycle) -> Result<TcpStream, String> {
     let addr = join_host_port(host, port);
@@ -573,6 +579,32 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.contains("too large"), "{e}");
+    }
+
+    #[test]
+    fn a_loader_that_never_answered_is_told_apart() {
+        let lc = Lifecycle {
+            refused_retry: Duration::ZERO,
+            ..fast()
+        };
+        let e = send_raw_with("127.0.0.1", closed_port(), b"raw", &lc).unwrap_err();
+        assert!(loader_not_answering(&e), "{e}");
+        let e = send_payload_with(
+            "127.0.0.1",
+            closed_port(),
+            &elf(&[]),
+            &mut |_| (),
+            never_called(),
+            &lc,
+        )
+        .unwrap_err();
+        assert!(loader_not_answering(&e), "{e}");
+        // Failures after the connect, or before it for other reasons, are not this.
+        assert!(!loader_not_answering("write 1.2.3.4:9021: broken pipe"));
+        assert!(!loader_not_answering("send timed out: 1.2.3.4:9021"));
+        assert!(!loader_not_answering(
+            "payload is too large (9 bytes > 4 cap)"
+        ));
     }
 
     #[test]

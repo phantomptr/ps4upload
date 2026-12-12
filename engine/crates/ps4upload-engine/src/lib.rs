@@ -1963,6 +1963,16 @@ pub(crate) async fn helper_image(st: &AppState) -> Result<Vec<u8>, Box<Response>
     }
 }
 
+/// A failed send to a loader: 502 `loader_closed` when nothing took the connection on the port
+/// (no loader runs there; nothing was sent), else 502 `unreachable` with what went wrong.
+pub(crate) fn send_failed(e: String) -> Response {
+    if payload::loader_not_answering(&e) {
+        api_err(StatusCode::BAD_GATEWAY, "loader_closed", e)
+    } else {
+        json_err(StatusCode::BAD_GATEWAY, e)
+    }
+}
+
 /// `POST /api/payload/send?host=&port=` — the body (an ELF) to the loader, or the helper when
 /// the body is empty. Port defaults to 9021 (the ELF loader; GoldHEN's 9090 when asked).
 async fn payload_send(
@@ -2029,7 +2039,7 @@ async fn payload_send(
             "status": sent.status,
         }))
         .into_response(),
-        Ok(Err(e)) => json_err(StatusCode::BAD_GATEWAY, e),
+        Ok(Err(e)) => crate::send_failed(e),
         Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
