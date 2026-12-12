@@ -141,7 +141,11 @@ export function UncheckedPackages({
         setBusy(path);
         void onFinish(path)
           .catch((e: unknown) => setError(errorText(tr, e)))
-          .finally(() => setBusy(null));
+          .finally(() => {
+            setBusy(null);
+            // A check that ended at once (or one started) is not offered again.
+            void load();
+          });
       }}
       onDelete={(path) => {
         setBusy(path);
