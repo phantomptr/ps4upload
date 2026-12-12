@@ -12,11 +12,13 @@ PS4Upload is free and open source (GPLv3).
 
 ## What do I need on the PS4?
 
-- A **jailbroken PS4**. It is tested on firmware 9.00; firmware up to 12.02 is the aim, but not
-  every version has been tried.
+- A **jailbroken PS4**. It is tested on firmware 9.00. The helper starts on the firmwares its
+  toolkit knows, up to 14.04, but it has not been tried on those yet.
 - Load `elfldr.elf` on the PS4 after the jailbreak. The standard setup sends the helper to the
   ELF loader on **TCP port 9021**. Keep the loader running and make sure PS4Upload can reach
   that port before sending the helper.
+- The ELF loader's latest release (v0.7) knows firmware up to 13.50, so on 13.52 and newer it may
+  not start yet. nexHEN (its page lists firmware 4.74 to 14.04) starts its own ELF loader on 9021.
 - The PS4 and the computer on the **same network**.
 
 PS4Upload does not jailbreak your PS4 and cannot help with setting a jailbreak up.
@@ -48,6 +50,28 @@ can reach that port from the device running the app or Docker engine.
 
 Send the helper only once per PS4 start. If it does not answer, wait a minute before trying again.
 Sending it again and again while it is starting can make the PS4 stop answering.
+
+## The helper won't send or won't start
+
+**"Nothing answered on port 9021"**: no ELF loader runs on the PS4. The helper goes to the ELF
+loader, so start it first:
+
+- **GoldHEN**: on **Connection**, press **Start the ELF loader with GoldHEN**. The app sends the
+  ELF loader (elfldr) to GoldHEN's loader on port 9090, waits a few seconds, then sends the helper
+  to 9021. You can also send `elfldr.elf` from GoldHEN's payload loader yourself, or set GoldHEN to
+  load it after the jailbreak.
+- **nexHEN**: it starts the ELF loader on 9021 by itself. Send the helper once nexHEN is running.
+- Or send the helper to GoldHEN's port **9090**: it starts there too, but every payload shares one
+  process.
+
+**The helper was sent but never answers**: on a firmware its toolkit does not know, it stops at
+once (the PS4 may say "Unsupported firmware"). It knows firmware up to 14.04, but it has not been
+tried on firmware newer than 9.00 yet. The ELF loader's latest release (v0.7) knows firmware up to
+13.50: on 13.52 and newer use nexHEN (its page lists firmware 4.74 to 14.04), or wait for a newer
+ELF loader release.
+
+Still nothing? Check that the PS4 and this computer are on the same network. Send the helper once,
+then wait about two minutes before sending it again.
 
 ## The app asks for a code from the TV. What is that?
 
@@ -227,7 +251,7 @@ Afterwards: restart the PS4, run the jailbreak again, send the helper again, the
 
 Undo sign-in puts the saved settings and files back. Settings that could not be read before the sign-in are left as it wrote them; the app says how many. You can also sign out on the PS4: Settings › Account Management › Sign Out.
 
-Its author does not list which PS4 firmware it supports. Not tested on a PS4 yet.
+Its 1.4 build was made with a PS4 toolkit that knows firmware up to 13.50, so on 13.52 and newer it does not start until its author makes a new build. Its site may give the file to web browsers only: then download the PS4 file on its release page and, in the desktop app, pick it with Use a file instead…. Not tested on a PS4 yet.
 
 ## How do I know a newer version is out?
 

@@ -6,6 +6,19 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Firmware 13.52 to 14.04**: the helper no longer stops with "Unsupported firmware" there. It
+  now starts on the firmwares its toolkit knows, up to 14.04. Not tried on those firmwares yet.
+- **"Nothing answered on port 9021"**: when Send helper finds no ELF loader, Connection and the
+  setup steps say how to start it. With GoldHEN, one button sends the ELF loader to GoldHEN's port
+  9090, waits a few seconds, then sends the helper. You can also send the helper to 9090. Help has a
+  new answer, "The helper won't send or won't start". Not tested on a PS4 yet.
+- **Screenshots & Clips**: with only captures on the PS4 itself selected, there is no greyed
+  "Delete (0)" any more, but the reason: those are deleted in the PS4's Capture Gallery. Delete
+  counts only the copies on a USB drive.
+- **Offline sign-in**: the card says that the sign-in file's 1.4 build does not start on firmware
+  13.52 and newer (a limit of that build), and what to do when its site gives the file to web
+  browsers only.
+
 - **Invite a device**: on a PS4's card in Connection, a QR code and a link add that PS4 to
   another phone or computer's PS4Upload. The link only says where the PS4 is; with "Ask before a
   new device can connect" on, you allow the new device from the same window.

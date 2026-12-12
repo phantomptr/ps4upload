@@ -39,6 +39,9 @@ import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleRuntime, lightFor } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
 import { sendHelperTo } from "../state/helperSend";
+import { LoaderClosedCard } from "../components/LoaderClosedCard";
+import { showLoaderHelp } from "../lib/loaderStart";
+import { usePayloadsStore } from "../lib/payloads";
 import { useTr } from "../state/lang";
 import { useTailnetStore } from "../state/tailnet";
 import { useTvMode } from "../state/tvMode";
@@ -344,6 +347,8 @@ function ConsoleCard({
   const [status, setStatus] = useState<StatusState>({ state: "checking" });
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // The send found nothing on port 9021: how to start the ELF loader.
+  const [loaderClosed, setLoaderClosed] = useState(false);
   // "Helper sent" (and other successes) go by themselves after a moment; an error stays.
   useEffect(() => {
     if (!sendResult?.ok) return;
@@ -384,18 +389,28 @@ function ConsoleCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [light]);
 
+  const helperSent = () => {
+    setLoaderClosed(false);
+    setSendResult({ ok: true, text: tr("helper_sent") });
+    // The helper needs a few seconds to start before it answers.
+    setTimeout(() => void refresh(), 5000);
+  };
+
   const send = async () => {
     setSending(true);
     setSendResult(null);
+    setLoaderClosed(false);
     try {
       if (!(await sendHelperTo(c.addr, c.name, { how: "connection" }))) {
         void refresh(true);
         return;
       }
-      setSendResult({ ok: true, text: tr("helper_sent") });
-      // The helper needs a few seconds to start before it answers.
-      setTimeout(() => void refresh(), 5000);
+      helperSent();
     } catch (e) {
+      if (showLoaderHelp(e, usePayloadsStore.getState().portFor(c.addr))) {
+        setLoaderClosed(true);
+        return;
+      }
       // The loader's or the engine's own words, after ours.
       setSendResult({
         ok: false,
@@ -649,6 +664,7 @@ function ConsoleCard({
             </div>
           </div>
         )}
+        {loaderClosed && !helperUp && <LoaderClosedCard addr={c.addr} name={c.name} onSent={helperSent} />}
         {sendResult && (
           <p
             role="status"

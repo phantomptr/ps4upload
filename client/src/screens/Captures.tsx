@@ -23,6 +23,7 @@ import {
   CAPTURE_SORTS,
   captureGames,
   capturesOfGame,
+  deleteState,
   downloadNames,
   filterCaptures,
   joinLocal,
@@ -278,6 +279,8 @@ function Gallery({ addr }: { addr: string }) {
   // ------------------------------------------------------------ rendering
 
   const hasInternal = shown.some((c) => !c.deletable);
+  const { shown: deleteShown, why } = deleteState(picked.length, pickedDeletable.length, shown.some((c) => c.deletable));
+  const deleteWhy = why === "none" ? tr("captures_delete_none_here") : why === "some" ? tr("captures_delete_only_usb", { n: picked.length - pickedDeletable.length }) : "";
 
   return (
     <div className="flex flex-col gap-4">
@@ -343,12 +346,21 @@ function Gallery({ addr }: { addr: string }) {
               <Share2 className="h-4 w-4" aria-hidden />
               {tr("share_with_friend")}
             </Button>
-            <Button variant="danger" disabled={!pickedDeletable.length || running} onClick={() => setAskDelete(pickedDeletable)}>
-              <Trash2 className="h-4 w-4" aria-hidden />
-              {tr("captures_delete_selected", { n: pickedDeletable.length })}
-            </Button>
+            {/* Delete counts only what can be deleted here (USB copies): with nothing like that
+                picked, there is no button but the reason, right where it would be. */}
+            {deleteShown && (
+              <Button variant="danger" disabled={!pickedDeletable.length || running} onClick={() => setAskDelete(pickedDeletable)}>
+                <Trash2 className="h-4 w-4" aria-hidden />
+                {tr("captures_delete_selected", { n: pickedDeletable.length })}
+              </Button>
+            )}
+            {deleteWhy && (
+              <p className="min-w-0 basis-full text-xs text-[var(--color-muted)]" data-testid="captures-delete-why">
+                {deleteWhy}
+              </p>
+            )}
           </div>
-          {hasInternal && <p className="text-xs text-[var(--color-muted)]">{tr("captures_internal_note")}</p>}
+          {hasInternal && !deleteWhy && <p className="text-xs text-[var(--color-muted)]">{tr("captures_internal_note")}</p>}
           <p className="text-xs text-[var(--color-muted)]">{tr("captures_untested")}</p>
       </div>
 

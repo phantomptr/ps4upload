@@ -84,3 +84,17 @@ export function joinLocal(dir: string, name: string): string {
   const sep = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
   return dir.endsWith(sep) ? `${dir}${name}` : `${dir}${sep}${name}`;
 }
+
+/** What the Delete button shows for the selection. Only copies on a USB drive are deleted here
+ *  (`deletable`); the PS4's own captures are deleted in its Capture Gallery. `shown`: the button is
+ *  there (not with only the PS4's own picked, nor when nothing listed could be deleted). `why`:
+ *  "none" when nothing picked can be deleted here, "some" when only part of it can, "" otherwise. */
+export function deleteState(
+  picked: number,
+  pickedDeletable: number,
+  anyDeletable: boolean,
+): { shown: boolean; why: "" | "none" | "some" } {
+  if (picked > 0 && pickedDeletable === 0) return { shown: false, why: "none" };
+  if (picked > 0 && pickedDeletable < picked) return { shown: true, why: "some" };
+  return { shown: picked > 0 || anyDeletable, why: "" };
+}

@@ -21,6 +21,7 @@ type Tr = (key: string, vars?: Params) => string;
 /** The engine's reason tokens (`{error, reason}` bodies, and a failed transfer's `reason`). */
 const REASON_KEYS: Readonly<Record<string, string>> = {
   helper_not_running: "err_helper_not_running",
+  loader_closed: "err_loader_closed",
   not_paired: "err_not_paired",
   wrong_console: "err_wrong_console",
   helper_too_new: "err_helper_too_new",
@@ -378,7 +379,7 @@ export function remotePlayErrorText(tr: Tr, err: unknown): string {
 export function helperSendError(tr: Tr, err: unknown): string {
   if (err instanceof EngineError) {
     if (err.kind === "unreachable") return errorText(tr, err);
-    if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only") return tr(REASON_KEYS[err.reason]);
+    if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only" || err.reason === "loader_closed") return tr(REASON_KEYS[err.reason]);
   }
   return withDetails(tr, "send_failed", err);
 }
