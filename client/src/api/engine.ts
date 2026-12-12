@@ -4451,6 +4451,11 @@ export async function getConsoleClock(addr: string, opts?: RequestOptions): Prom
   return { offsetS, off: json.off === true || Math.abs(offsetS) > 120 };
 }
 
+/** Sets the PS4's clock to this computer's. */
+export async function syncConsoleClock(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/time/sync", { method: "POST", json: { addr }, ...opts });
+}
+
 // ---------------------------------------------------------------- Fan threshold
 
 export interface FanThreshold {
@@ -4755,6 +4760,100 @@ export async function fixGamesHealth(
     if (job) jobs.push(job);
   }
   return { failed, jobs };
+}
+
+/** A leftover file Health offers to delete. */
+export interface JunkFile {
+  /** The finding's id, what `fixGamesHealth` takes. */
+  id: string;
+  path: string;
+  size: number;
+}
+
+/** The leftover files on the PS4 (unfinished uploads and writes in /data and /data/pkg, old
+ *  speed-test files in the helper's folder): exactly what deleting them takes. */
+export async function healthJunk(addr: string, opts?: RequestOptions): Promise<{ files: JunkFile[]; totalBytes: number }> {
+  const json = obj(await request(`/api/ps4/health/junk?addr=${q(addr)}`, { timeoutMs: 60_000, ...opts }));
+  if (!Array.isArray(json.findings)) throw new EngineError("bad_response", "the engine did not say what it found");
+  const files = json.findings.map(obj).flatMap((o) => {
+    const id = str(o, "id");
+    const path = str(o, "path");
+    return id && path && str(o, "fix") === "delete" ? [{ id, path, size: num(o.size) }] : [];
+  });
+  return { files, totalBytes: num(json.total_bytes) };
+}
+
+/** An install link this computer is serving to a PS4's installer. */
+export interface ServedLink {
+  id: string;
+  name: string;
+  url: string;
+  size: number;
+  /** Bytes sent (a part asked for again counts again). */
+  sent: number;
+  requests: number;
+  idleS: number;
+  src: string;
+}
+
+/** The install links this computer is serving (Stream & install), the most recently used first. */
+export async function servedLinks(opts?: RequestOptions): Promise<ServedLink[]> {
+  const json = obj(await request("/api/ps4/install/links", opts));
+  return (Array.isArray(json.links) ? json.links : []).map(obj).flatMap((o) => {
+    const id = str(o, "id");
+    if (!id) return [];
+    return [
+      {
+        id,
+        name: str(o, "name") ?? "",
+        url: str(o, "url") ?? "",
+        size: num(o.size),
+        sent: num(o.sent),
+        requests: num(o.requests),
+        idleS: num(o.idle_s),
+        src: str(o, "src") ?? "",
+      },
+    ];
+  });
+}
+
+/** Stops serving those links: a PS4 still downloading one stops getting it. */
+export async function stopServedLinks(ids: string[], opts?: RequestOptions): Promise<number> {
+  const json = obj(await request("/api/ps4/install/links/stop", { method: "POST", json: { ids }, ...opts }));
+  return num(json.stopped);
+}
+
+/** What a .pkg on the PS4 says about itself, and the name each pattern gives it. */
+export interface ConsolePackageNames {
+  title: string;
+  titleId: string;
+  contentId: string;
+  version: string;
+  kind: string;
+  names: { pattern: string; name?: string; error?: string }[];
+}
+
+export async function consolePackageNames(
+  addr: string,
+  path: string,
+  patterns: string[],
+  opts?: RequestOptions,
+): Promise<ConsolePackageNames> {
+  const json = obj(
+    await request("/api/ps4/packages/names", { method: "POST", json: { addr, path, patterns }, timeoutMs: 60_000, ...opts }),
+  );
+  return {
+    title: str(json, "title") ?? "",
+    titleId: str(json, "title_id") ?? "",
+    contentId: str(json, "content_id") ?? "",
+    version: str(json, "version") ?? "",
+    kind: str(json, "kind") ?? "",
+    names: (Array.isArray(json.names) ? json.names : []).map(obj).map((o) => ({
+      pattern: str(o, "pattern") ?? "",
+      name: str(o, "name"),
+      error: str(o, "error"),
+    })),
+  };
 }
 
 /** An install the engine ran: still on its way, or ended. */

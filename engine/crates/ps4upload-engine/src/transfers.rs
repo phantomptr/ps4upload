@@ -1181,6 +1181,19 @@ impl Transfers {
                     )
                     .await
                 }
+                (None, None) if from_a_link(src) => {
+                    crate::link::send(
+                        client,
+                        addr,
+                        job_id,
+                        &src.to_string_lossy(),
+                        dest,
+                        progress.clone(),
+                        cancel.clone(),
+                        &tuning,
+                    )
+                    .await
+                }
                 (None, None) if from_a_source(src) => {
                     crate::sources::stream::send(
                         client,
@@ -1328,6 +1341,11 @@ const SAVE_AWAY: Duration = Duration::from_secs(15);
 /// Whether `src` is on a saved network source: it goes to the PS4 as it is read from there.
 fn from_a_source(src: &std::path::Path) -> bool {
     src.to_str().is_some_and(crate::sources::path::is_remote)
+}
+
+/// Whether `src` is an http(s) link: this computer downloads it as it goes to the PS4.
+fn from_a_link(src: &std::path::Path) -> bool {
+    src.to_str().is_some_and(crate::link::is_link)
 }
 
 /// Whether an upload ended because its PS4 stopped answering.

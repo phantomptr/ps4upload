@@ -40,7 +40,7 @@ import {
   Scissors,
   Search as SearchIcon,
   Trash2,
-  X, Columns2 } from "lucide-react";
+  X, Columns2, Tags } from "lucide-react";
 import {
   EngineError,
   cancelJob,
@@ -134,6 +134,8 @@ import {
 } from "./files/filesView";
 import { SnapshotsPanel, type SnapshotPrefill } from "./files/Snapshots";
 import { SelectionBar, type SelectionAction } from "./files/SelectionBar";
+import { LinkToFolderDialog } from "./files/LinkToFolder";
+import { RenameFromTitleDialog } from "./files/RenameFromTitleDialog";
 import { useFolderSizes } from "../lib/useFolderSizes";
 import { formatDate } from "../lib/formatDate";
 
@@ -154,6 +156,8 @@ type Ask =
   | { kind: "mkdir" }
   | { kind: "text" }
   | { kind: "rename"; entry: FsEntry }
+  | { kind: "rename_title"; entry: FsEntry }
+  | { kind: "link" }
   | { kind: "copy" | "move"; entry: FsEntry }
   | { kind: "copy_to"; entries: FsEntry[] }
   | { kind: "chmod"; entry: FsEntry }
@@ -1000,6 +1004,9 @@ function Browser({
         onSelect: () => setAsk({ kind: "rename", entry: e }),
         separator: items.length > 0,
       },
+      ...(e.kind === "file" && isPackagePath(e.name)
+        ? [{ label: tr("fs_rename_from_title"), icon: <Tags className={menuIcon} />, onSelect: () => setAsk({ kind: "rename_title", entry: e }) }]
+        : []),
       { label: tr("fileops_copy"), icon: <Copy className={menuIcon} />, onSelect: () => setAsk({ kind: "copy", entry: e }), disabled: !!fileJob },
       { label: tr("fileops_move"), icon: <FolderInput className={menuIcon} />, onSelect: () => setAsk({ kind: "move", entry: e }), disabled: !!fileJob },
       ...(otherPs4s.length > 0
@@ -1113,6 +1120,13 @@ function Browser({
               disabled: path === "/",
             },
             { label: tr("snap_see"), icon: <Archive className={menuIcon} />, onSelect: onSnapshots },
+            {
+              label: tr("fs_link_download"),
+              icon: <Link2 className={menuIcon} />,
+              onSelect: () => setAsk({ kind: "link" }),
+              disabled: path === "/",
+              separator: true,
+            },
           ]}
         />
       </div>
@@ -1673,6 +1687,33 @@ function Browser({
             logAction(`rename: ${from} -> ${to}`);
             setAsk(null);
             void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "rename_title" && (
+        <RenameFromTitleDialog
+          addr={addr}
+          path={join(path, ask.entry.name)}
+          name={ask.entry.name}
+          onClose={() => setAsk(null)}
+          onRename={async (name) => {
+            const from = join(path, ask.entry.name);
+            const to = join(path, name);
+            await renamePath(addr, from, to);
+            logAction(`rename: ${from} -> ${to}`);
+            setAsk(null);
+            void load(path);
+          }}
+        />
+      )}
+      {ask?.kind === "link" && (
+        <LinkToFolderDialog
+          addr={addr}
+          dir={path}
+          onClose={() => setAsk(null)}
+          onStarted={(name) => {
+            setAsk(null);
+            setNotice({ tone: "good", text: tr("fs_link_started", { name }), toTransfers: true });
           }}
         />
       )}

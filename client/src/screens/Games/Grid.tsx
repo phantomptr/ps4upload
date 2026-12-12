@@ -19,6 +19,7 @@ import { ExtrasDialog } from "../../components/CollectionParts";
 import { PackageDetailsDialog } from "../../components/PackageDetailsDialog";
 import { PreflightDialog } from "../../components/PreflightDialog";
 import { RenameDialog } from "../../components/RenameDialog";
+import { ServingLinks } from "../../components/ServingLinks";
 import type { PlayState } from "../../components/PlayControl";
 import { MOD_KEY } from "../../components/ShortcutsOverlay";
 import { logAction } from "../../lib/appLog";
@@ -410,6 +411,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
   return (
     <div className="flex flex-col" role="region" aria-label={tr("nav_games")}>
       <div className="mb-5 flex flex-wrap items-center justify-end gap-2">
+        <ServingLinks />
         <Button
           size="sm"
           variant="primary"
