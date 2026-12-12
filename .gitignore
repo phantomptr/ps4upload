@@ -284,3 +284,6 @@ engine/fuzz/coverage/
 
 # The website screenshots before they become site/assets/shots (client/site-shots).
 client/site-shots/out/
+
+# Release post drafts (local only)
+.release_posts/
