@@ -12,6 +12,24 @@ What's new in PS4Upload, written for humans.
   and the first time a card says so. Change the key, hide the reminder, or turn off "Hold Esc to
   release too" in Settings › Controls › Shortcuts. Not tested in the Mac app yet.
 - **Phones**: What's new and other windows stay below the status bar, so their close button can be tapped. It sat under the status bar on Android.
+- **Invite a device**: on a PS4's card in Connection, a QR code and a link add that PS4 to
+  another phone or computer's PS4Upload. The link only says where the PS4 is; with "Ask before a
+  new device can connect" on, you allow the new device from the same window.
+- **"The connection keeps dropping"**: when a PS4 drops in and out several times, the app says so,
+  with advice for a cable or Wi-Fi, and for a USB drive that disturbs the PS4's Wi-Fi. Not tested on
+  a PS4 yet.
+- **When a PS4 stops answering right after the helper was sent**, Connection says what to do
+  (restart it, run the jailbreak, send the helper again), and the app does not send the helper to it
+  by itself for 30 minutes. Not tested on a PS4 yet.
+- **Which way a PS4 answers**: when a check finds no PS4, its card shows what answered at home
+  and over Tailscale, port by port.
+- **Settings › App › Engine** (computers): point the app at an engine on another computer, or
+  restart this computer's engine.
+- **A user the app set an account ID for is gone from the PS4**: Users says so, until you press OK.
+- **Settings › App › Minion**: keep Minion off on PS4s you add from now on.
+- **Haptic feedback** on Android phones and tablets: a short vibration on switches and choices.
+  Turn it off in Settings › Accessibility.
+- **Activity**: an entry's details show how much of how much went, the speed, and how it ended.
 - **Accounts › Remote Play** is now a full card: whether this app is paired with the PS4, the
   PS4's name, and the signed-in user's account ID as base64 and as a number, each with a copy
   button. Pair right there with the number the PS4 shows at Settings › Remote Play Connection

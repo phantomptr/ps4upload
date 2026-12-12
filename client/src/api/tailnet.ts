@@ -445,6 +445,61 @@ export async function tailnetVia(host: string): Promise<TailnetVia> {
   }
 }
 
+// ---- the Connection check by path (engine /api/tailnet/check) ----
+
+/** One port checked on one path. */
+export interface PathCheck {
+  port: number;
+  open: boolean;
+  error: string | null;
+}
+
+/** What answered on the home network, and, when nothing did and the PS4 has a Tailscale address,
+ *  over Tailscale; plus this device's own Tailscale. */
+export interface TailnetCheck {
+  home: PathCheck[];
+  /** Only when nothing answered at home and the PS4 has a Tailscale address. */
+  tailnet: { backend: "builtin" | "system"; ip: string; online: boolean | null; checks: PathCheck[] } | null;
+  tailnet_ip: string | null;
+  /** Why Tailscale was not tried when home did not answer: no address known for the PS4 here, or
+   *  this device is not on Tailscale (null: it was tried, or home answered). */
+  tailnet_not_tried?: "no_address" | "device_off" | null;
+  /** The path that answered: "lan", "builtin", "system", or "none". */
+  used: "lan" | "builtin" | "system" | "none";
+  device: {
+    backend: "builtin" | "system" | "none";
+    enabled: boolean;
+    signed_in: boolean;
+    state: TailnetState;
+    system_detected: boolean;
+  };
+}
+
+/** The check by path; null from an engine without it (or one that is away). */
+export async function tailnetCheck(host: string): Promise<TailnetCheck | null> {
+  try {
+    const body = await request<TailnetCheck>(`/api/tailnet/check?addr=${encodeURIComponent(bareHost(host))}`, {
+      timeoutMs: 20_000,
+      quiet: true,
+    });
+    return Array.isArray(body?.home) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+/** This device's Tailscale in one word, for the Connection check: the built-in node on, paused
+ *  or signed out, the system's Tailscale app, or nothing. */
+export function deviceTailscale(
+  d: TailnetCheck["device"] | null | undefined,
+): "builtin-on" | "builtin-connecting" | "builtin-paused" | "system" | "signed-out" | "none" {
+  if (!d) return "none";
+  if (d.backend === "builtin") return d.state === "running" ? "builtin-on" : "builtin-connecting";
+  if (d.backend === "system") return "system";
+  if (d.signed_in) return "builtin-paused";
+  return d.system_detected ? "system" : "signed-out";
+}
+
 // ---- PS4s found on the Tailscale network (engine /api/tailnet/consoles) ----
 
 /** A PS4Upload console on this device's Tailscale network, met at home or not. */

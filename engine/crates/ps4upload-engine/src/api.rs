@@ -1000,6 +1000,8 @@ pub async fn volumes(State(st): State<AppState>, Query(q): Query<PathQuery>) -> 
     let addr = need_addr(q.addr.clone()).unwrap_or_default();
     match text_call_value(&st, q.addr, gen::METHOD_FS_VOLUMES, json!({})).await {
         Ok(mut v) => {
+            // A USB drive appearing goes into the connection's record (link_drops.rs).
+            crate::link_drops::note_volumes(&addr, &v);
             crate::drive_names::apply(&st, &addr, &mut v);
             Json(v).into_response()
         }

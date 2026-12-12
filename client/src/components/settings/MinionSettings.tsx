@@ -20,7 +20,8 @@ import {
   type Ps4Minion,
   type Ps4MinionChange,
 } from "../../state/minion";
-import { minionLangChange, rememberMinion } from "../../state/minionMemory";
+import { markMinionHandled, minionLangChange, minionOffForNew, rememberMinion, setMinionOffForNew } from "../../state/minionMemory";
+import { useConsolesStore } from "../../state/consoles";
 import { PlayAppInstall } from "../../screens/Play/PlayAppInstall";
 
 /** The app's game folders (Games keeps them). */
@@ -223,7 +224,11 @@ function Ps4MinionSection({ addr }: { addr: string }) {
       .then((s) => {
         // Turned off or on by hand here: remembered, so a PS4 that lost its settings is turned
         // off again (minionMemory).
-        if (typeof change.enabled === "boolean" && s.supported) rememberMinion(addr, !s.enabled);
+        if (typeof change.enabled === "boolean" && s.supported) {
+          rememberMinion(addr, !s.enabled);
+          // A choice made here for this PS4 stays (Settings › App's default is for new ones).
+          markMinionHandled(addr);
+        }
         setState(s);
       })
       .catch(setError)
@@ -377,6 +382,27 @@ function ComputerMinion({ addr }: { addr: string }) {
 
 /** Settings › This PS4 › Minion: first Minion on the PS4 itself (the helper's pages, on by
  *  default, no computer needed), then the extra pages this computer serves (off by default). */
+/** Settings › App: Minion off on PS4s added from now on. */
+export function MinionDefaults() {
+  const tr = useTr();
+  const [offForNew, setOffForNew] = useState(minionOffForNew);
+  return (
+    <Toggle
+      checked={offForNew}
+      onChange={(on) => {
+        setMinionOffForNew(
+          on,
+          useConsolesStore.getState().consoles.map((c) => c.addr),
+        );
+        setOffForNew(on);
+      }}
+      label={tr("minion_off_for_new_label")}
+      hint={tr("minion_off_for_new_hint")}
+      testId="minion-off-for-new"
+    />
+  );
+}
+
 export function MinionSettings({ addr }: { addr: string }) {
   const tr = useTr();
   return (

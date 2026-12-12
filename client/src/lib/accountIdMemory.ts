@@ -47,6 +47,26 @@ export function keptAccountId(addr: string, uid: number): KeptAccountId | null {
   return uid ? (load()[keyOf(addr, uid)] ?? null) : null;
 }
 
+export interface KeptUser extends KeptAccountId {
+  uid: number;
+}
+
+/** The users this app set an account ID for on this console that the console no longer lists.
+ *  An empty or unread list says nothing, so nobody is called gone on it. */
+export function keptUsersGone(addr: string, knownUids: readonly number[]): KeptUser[] {
+  if (!addr.trim() || knownUids.length === 0) return [];
+  const known = new Set(knownUids.map((u) => u >>> 0));
+  const prefix = `${addr.trim()}|`;
+  const out: KeptUser[] = [];
+  for (const [k, v] of Object.entries(load())) {
+    if (!k.startsWith(prefix)) continue;
+    const uid = Number(k.slice(prefix.length));
+    if (!Number.isInteger(uid) || uid <= 0 || known.has(uid >>> 0)) continue;
+    out.push({ uid: uid >>> 0, ...v });
+  }
+  return out.sort((a, b) => a.uid - b.uid);
+}
+
 /** Forget it: it was undone, or the user was deleted, on purpose. */
 export function forgetAccountId(addr: string, uid: number): void {
   const all = load();

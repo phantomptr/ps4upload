@@ -148,6 +148,46 @@ export default function Activity() {
   );
 }
 
+/** The rows of one entry's details: everything it carries, in words. Empty ones are left out. */
+export function activityDetails(
+  entry: ActivityEntry,
+  p: {
+    tr: (key: string, vars?: Record<string, string | number>) => string;
+    ps4?: string;
+    from?: string;
+    when: string;
+    ended?: string;
+    /** Seconds it took (null while running). */
+    took: number | null;
+    error?: string;
+  },
+): [string, string | undefined][] {
+  const { tr, took } = p;
+  const done = entry.bytes ?? 0;
+  const total = entry.totalBytes ?? 0;
+  const progress =
+    total > 0 && done > 0 && done < total
+      ? `${formatBytes(done)} / ${formatBytes(total)} (${Math.floor((done / total) * 100)}%)`
+      : total || done
+        ? formatBytes(total || done)
+        : undefined;
+  const moved = done || total;
+  const speed = took !== null && took >= 1 && moved > 0 ? `${formatBytes(moved / took)}/s` : undefined;
+  return [
+    ["activity_detail_kind", tr(`activity_kind_${entry.kind}`)],
+    ["activity_filter_result", tr(`activity_outcome_${entry.outcome}`)],
+    ["activity_detail_console", p.ps4],
+    ["activity_detail_from", p.from],
+    ["activity_detail_to", entry.detail],
+    ["activity_detail_progress", progress],
+    ["activity_detail_speed", speed],
+    ["activity_detail_started", p.when],
+    ["activity_detail_ended", p.ended],
+    ["activity_detail_duration", took !== null ? formatDuration(took) : undefined],
+    ["activity_detail_error", entry.outcome !== "done" ? p.error : undefined],
+  ];
+}
+
 export function Row({ entry }: { entry: ActivityEntry }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
@@ -168,17 +208,7 @@ export function Row({ entry }: { entry: ActivityEntry }) {
   const error = entry.errorKey ? tr(entry.errorKey) : entry.error;
   const [open, setOpen] = useState(false);
   const from = entry.fromAddr ? consoles.find((c) => c.addr === entry.fromAddr)?.name || entry.fromAddr : undefined;
-  const details: [string, string | undefined][] = [
-    ["activity_detail_kind", tr(`activity_kind_${entry.kind}`)],
-    ["activity_detail_console", ps4],
-    ["activity_detail_from", from],
-    ["activity_detail_to", entry.detail],
-    ["activity_detail_progress", size ? formatBytes(size) : undefined],
-    ["activity_detail_started", when],
-    ["activity_detail_ended", entry.endedAt !== null ? formatDate(entry.endedAt, "datetime", lang) : undefined],
-    ["activity_detail_duration", took !== null ? formatDuration(took) : undefined],
-    ["activity_detail_error", entry.outcome !== "done" ? error : undefined],
-  ];
+  const details = activityDetails(entry, { tr, ps4, from, when, took, error, ended: entry.endedAt !== null ? formatDate(entry.endedAt, "datetime", lang) : undefined });
   const iconButton = "grid h-8 w-8 shrink-0 place-items-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]";
   return (
     <li className="flex gap-3 py-3">

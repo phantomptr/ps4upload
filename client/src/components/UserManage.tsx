@@ -22,6 +22,7 @@ import { errorWords, useActivity } from "../state/activity";
 import { useExperimental } from "../state/experimental";
 import { useTr } from "../state/lang";
 import { formatDate } from "../lib/formatDate";
+import { forgetAccountId } from "../lib/accountIdMemory";
 
 const fieldClass =
   "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
@@ -205,6 +206,8 @@ function DeleteDialog({ addr, user, onClose, onDone }: DialogProps) {
     const act = start("user_delete", user.name || `slot ${user.slot}`, { addr });
     try {
       await deleteUser(addr, user.slot, user.userId);
+      // Deleted on purpose: no "no longer on the PS4" note for it.
+      forgetAccountId(addr, user.userId);
       finish(act, "done");
       onDone(tr("um_deleted", { name: user.name }));
     } catch (e) {
