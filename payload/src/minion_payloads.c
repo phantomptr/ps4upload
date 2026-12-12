@@ -466,7 +466,9 @@ static int send_file(int fd, int port) {
         return -1;
     }
     memset(&a, 0, sizeof a);
-    a.sin_len = sizeof a;
+#ifndef __linux__
+    a.sin_len = sizeof a; /* BSD only; a Linux host (the engine's tests) has no sin_len */
+#endif
     a.sin_family = AF_INET;
     a.sin_port = htons((uint16_t)port);
     a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); /* this PS4 only, never another address */

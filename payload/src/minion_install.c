@@ -21,8 +21,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#ifdef __linux__
+#include <sys/vfs.h> /* statfs on a Linux host (the engine's tests build this file) */
+#else
 #include <sys/mount.h>
 #include <sys/param.h>
+#endif
 #include <sys/stat.h>
 #include <time.h>
 

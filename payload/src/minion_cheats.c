@@ -287,7 +287,7 @@ static int save_into(const char *dir, const char *name, const char *data, size_t
     if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, name) >= sizeof path ||
         (size_t)snprintf(tmp, sizeof tmp, "%s/.%s.part", dir, name) >= sizeof tmp)
         return -1;
-    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) return -1;
     while (off < n) {
         ssize_t w = write(fd, data + off, n - off);

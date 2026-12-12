@@ -185,7 +185,7 @@ static int game_sfo(const char *tid, int extended, uint8_t *buf, size_t cap, siz
 /* Fills g for the title folder `tid`; buf is scratch of SFO_MAX bytes. */
 static void fill_game(mg_game_t *g, const char *tid, int extended, uint8_t *buf) {
     size_t n = 0;
-    char p[256], v[16];
+    char p[256], v[sizeof g->version];
     uint64_t sum = 0;
     int left = SIZE_ENTRIES;
     memset(g, 0, sizeof *g);
@@ -236,7 +236,7 @@ int mg_list(mg_game_t *out, int max) {
         if (!d) continue;
         any = 1;
         while ((e = readdir(d)) != NULL && n < max) {
-            char p[256];
+            char p[320]; /* a root and a whole d_name (up to 255) */
             if (!mg_title_id_ok(e->d_name) || have(out, n, e->d_name)) continue;
             snprintf(p, sizeof p, "%s/%s", ROOTS[r], e->d_name);
             if (!is_dir(p)) continue;

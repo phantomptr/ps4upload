@@ -17,6 +17,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -143,6 +144,14 @@ typedef struct {
     uint64_t total;
 } files_t;
 
+/* r->why, cut to fit when it is long (a message, never a path that is used). */
+static void set_why(ms_result_t *r, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    (void)vsnprintf(r->why, sizeof r->why, fmt, ap);
+    va_end(ap);
+}
+
 /* The save files (regular, valid names) directly in dir. */
 static void list_files(const char *dir, files_t *f) {
     DIR *d = opendir(dir);
@@ -156,7 +165,7 @@ static void list_files(const char *dir, files_t *f) {
         if (!ms_save_file_ok(e->d_name) || strlen(e->d_name) >= sizeof f->name[0]) continue;
         if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p) continue;
         if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-        snprintf(f->name[f->n], sizeof f->name[0], "%s", e->d_name);
+        memcpy(f->name[f->n], e->d_name, strlen(e->d_name) + 1); /* fits: checked above */
         f->size[f->n] = (uint64_t)st.st_size;
         f->total += (uint64_t)st.st_size;
         f->n++;
@@ -183,7 +192,7 @@ static int copy_file(const char *src, const char *dst, uint8_t *buf, ms_result_t
         return -1;
     }
     (void)unlink(dst);
-    out = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0666);
+    out = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
     if (out < 0) {
         snprintf(r->why, sizeof r->why, "%s can't be written (%s)", dst, strerror(errno));
         close(in);
@@ -301,7 +310,8 @@ static int users_with(const char *tid, char users[][9], int max, char (*only)[9]
         for (k = 0; k < n_only; k++)
             if (!strcmp(only[k], e->d_name)) in = 1;
         if (!in || !ms_save_dir(e->d_name, tid, dir, sizeof dir)) continue;
-        snprintf(users[n++], 9, "%s", e->d_name);
+        if ((size_t)snprintf(users[n], 9, "%s", e->d_name) >= 9) continue;
+        n++;
     }
     closedir(d);
     return n;
@@ -381,8 +391,12 @@ static int backup_locked(const char *tid, const char *suffix, char (*only)[9], i
     }
     {
         char jp[PATH_MAX];
-        snprintf(jp, sizeof jp, "%s/backup.json", sdir);
-        if ((js = fopen(jp, "w")) != NULL) {
+        int jfd = -1;
+        js = NULL;
+        if ((size_t)snprintf(jp, sizeof jp, "%s/backup.json", sdir) < sizeof jp &&
+            (jfd = open(jp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644)) >= 0 && (js = fdopen(jfd, "w")) == NULL)
+            close(jfd);
+        if (js != NULL) {
             fprintf(js, "{\"title_id\":\"%s\",\"users\":[", tid);
             for (i = 0; i < nu; i++) fprintf(js, "%s\"%s\"", i ? "," : "", users[i]);
             fprintf(js, "],\"files\":%d,\"bytes\":%llu}\n", r->files, (unsigned long long)r->bytes);
@@ -446,7 +460,7 @@ static int put_pair(const char *dir, const char *bdir, const char *image, const 
     if (image) {
         snprintf(di, sizeof di, "%s/%s", dir, image);
         if (rename(ti, di) != 0) {
-            snprintf(r->why, sizeof r->why, "%s: %s", di, strerror(errno));
+            set_why(r, "%s: %s", di, strerror(errno));
             (void)unlink(ti);
             (void)unlink(tk);
             return -1;
@@ -456,7 +470,7 @@ static int put_pair(const char *dir, const char *bdir, const char *image, const 
     if (key) {
         snprintf(dk, sizeof dk, "%s/%s", dir, key);
         if (rename(tk, dk) != 0) {
-            snprintf(r->why, sizeof r->why, "%s: %s", dk, strerror(errno));
+            set_why(r, "%s: %s", dk, strerror(errno));
             (void)unlink(tk);
             /* never a new image with the old key: the image the PS4 had goes back */
             if (image && old) {
@@ -504,7 +518,7 @@ int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
         while ((e = readdir(d)) != NULL && nu < MS_USERS_MAX) {
             char p[PATH_MAX], dir[PATH_MAX];
             if (!ms_user_ok(e->d_name)) continue;
-            snprintf(p, sizeof p, "%s/%s", bdir, e->d_name);
+            if ((size_t)snprintf(p, sizeof p, "%s/%s", bdir, e->d_name) >= sizeof p) continue;
             if (lstat(p, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
             list_files(p, f);
             if (f->n == 0) continue;
@@ -512,8 +526,9 @@ int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
                 r->skipped++;
                 continue;
             }
+            if ((size_t)snprintf(users[nu], 9, "%s", e->d_name) >= 9) continue;
             need += f->total;
-            snprintf(users[nu++], 9, "%s", e->d_name);
+            nu++;
         }
         closedir(d);
     }
@@ -540,7 +555,7 @@ int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
             goto out;
         }
         if (b != MS_OK && b != MS_NOTHING) {
-            snprintf(r->why, sizeof r->why, "the copy of the saves on the PS4 now failed, nothing was put back: %s", s.why);
+            set_why(r, "the copy of the saves on the PS4 now failed, nothing was put back: %s", s.why);
             goto out;
         }
         if (b == MS_OK) snprintf(safety, sizeof safety, MS_BACKUPS "/%s/%s", tid, s.stamp);
@@ -550,7 +565,7 @@ int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
         char from[PATH_MAX], dir[PATH_MAX];
         int wrote = 0;
         if (!ms_save_dir(users[i], tid, dir, sizeof dir)) continue;
-        snprintf(from, sizeof from, "%s/%s", bdir, users[i]);
+        if ((size_t)snprintf(from, sizeof from, "%s/%s", bdir, users[i]) >= sizeof from) continue;
         list_files(from, f);
         for (k = 0; k < f->n; k++) {
             const char *nm = f->name[k], *image = NULL, *key = NULL;
@@ -568,8 +583,8 @@ int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
             }
             if (image && safety[0]) {
                 struct stat os;
-                snprintf(old, sizeof old, "%s/%s/%s", safety, users[i], image);
-                has_old = lstat(old, &os) == 0 && S_ISREG(os.st_mode);
+                has_old = (size_t)snprintf(old, sizeof old, "%s/%s/%s", safety, users[i], image) < sizeof old &&
+                          lstat(old, &os) == 0 && S_ISREG(os.st_mode);
             }
             if (put_pair(dir, from, image, key, has_old ? old : NULL, buf, r) != 0) r->failed += key && image ? 2 : 1;
             else wrote = 1;

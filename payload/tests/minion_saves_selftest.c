@@ -117,7 +117,7 @@ int main(void) {
     put(ua, "sdimg_SAVE0", "image-1");
     put(ua, "SAVE0.bin", "key-1");
     put(ua, "notes.txt", "not a save");
-    snprintf(p, sizeof p, "%s/sdimg_LINK", ua);
+    CHECK((size_t)snprintf(p, sizeof p, "%s/sdimg_LINK", ua) < sizeof p);
     CHECK(symlink("/etc/hosts", p) == 0); /* a link is never a save file */
 
     /* the save folder rule */

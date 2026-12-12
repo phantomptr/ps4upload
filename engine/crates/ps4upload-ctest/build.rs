@@ -198,7 +198,16 @@ fn main() {
         blake3_portable(&mut b);
         b.compile(name);
     };
-    helper(&plain, &|_| {}, "cthelper");
+    // Minion's shares (minion_smb.c) and downloads (net_fetch.c) build as the payload's own host
+    // tests build them (Makefile minion-harness): no libsmb2, no TLS, no console sysctl.
+    helper(
+        &plain,
+        &|b: &mut cc::Build| {
+            b.define("MINION_SMB_HOST_TEST", None)
+                .define("NET_FETCH_HOST_TEST", None);
+        },
+        "cthelper",
+    );
     helper(
         &bsd_files,
         &|b: &mut cc::Build| {
