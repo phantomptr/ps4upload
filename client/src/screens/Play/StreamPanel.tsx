@@ -630,10 +630,13 @@ export function StreamPanel({
   const kbm = usePlayPointer(stage, playing);
   // The release key (Settings › Controls › Shortcuts): the keyboard and mouse back to this
   // computer, every key and button they hold on the PS4 let go, the keys back to the app.
+  /** Counts the releases: the picture never takes the keys back on its own after one. */
+  const releases = useRef(0);
   const kbmKeys = useKbmRelease({
     stage,
     playing,
     onReleased: () => {
+      releases.current++;
       rpInput.held.clear();
       stream?.sendPad();
       showChrome();
@@ -932,10 +935,12 @@ export function StreamPanel({
       });
     };
     take("at once");
+    const releasedBefore = releases.current;
     const later = window.setTimeout(() => {
-      // Not taken from a box of the app the player went to meanwhile.
+      // Not taken from a box of the app the player went to meanwhile, nor after the release key
+      // gave the keys back to the app meanwhile.
       const active = document.activeElement;
-      if (!active || active === document.body) stage.current?.focus();
+      if ((!active || active === document.body) && releases.current === releasedBefore) stage.current?.focus();
       take("after the window settled");
     }, FULL_SETTLE_MS);
     return () => window.clearTimeout(later);
