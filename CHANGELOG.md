@@ -7,6 +7,7 @@ What's new in PS4Upload, written for humans.
 ## Unreleased
 
 - **Phones**: What's new and other windows stay below the status bar, so their close button can be tapped. It sat under the status bar on Android.
+
 ## 0.0.17
 
 Tried on a PS4 Pro: Minion from the PS4 itself (opened by the PS4Upload Minion app), its pages, a
