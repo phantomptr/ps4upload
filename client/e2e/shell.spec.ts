@@ -143,6 +143,26 @@ test("after an update, What's new opens once with the releases since the last ve
   await expect(page.getByTestId("whats-new-dialog")).toHaveCount(0);
 });
 
+test("on a phone, What's new keeps its close button below the status bar and it can be tapped", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  // An Android status bar of 40 px, as the phone app sets it; the long changelog of several releases.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("ps4upload.whatsNewSeen.v1", JSON.stringify({ version: "0.0.1", since: 0, dismissed: true }));
+      sessionStorage.setItem("seeded", "1");
+    }
+  });
+  await mockEngine(page);
+  await page.goto("/#/home");
+  await page.addStyleTag({ content: ":root { --sys-inset-top: 40px !important; }" });
+  const close = page.getByRole("dialog").getByTestId("dialog-close");
+  await expect(close).toBeVisible();
+  const box = (await close.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(40);
+  await close.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("Help is one screen: the old About and What's new addresses open its tabs", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

@@ -63,7 +63,7 @@ export function Dialog({
   }, []);
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 pb-[calc(var(--safe-bottom)+0.75rem)] sm:items-center"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-3 pt-[calc(var(--safe-top)+0.75rem)] pb-[calc(var(--safe-bottom)+0.75rem)] sm:items-center"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -75,7 +75,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className={(wide ? "max-w-5xl " : "max-w-md ") + "anim-pop surface-panel surface-float flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden shadow-[var(--shadow-2)] outline-none"}
+        className={(wide ? "max-w-5xl " : "max-w-md ") + "anim-pop surface-panel surface-float flex max-h-[min(90dvh,calc(100dvh-var(--safe-top)-var(--safe-bottom)-1.5rem))] w-full flex-col overflow-hidden shadow-[var(--shadow-2)] outline-none"}
       >
         <header className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-3.5">
           <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-base font-semibold leading-snug tracking-[-0.01em]">
