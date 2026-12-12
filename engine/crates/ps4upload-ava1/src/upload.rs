@@ -814,6 +814,7 @@ mod tests {
                 bandwidth_cap: Some(4 << 20),
                 backoff: Some(Duration::from_millis(5)),
                 away_limit,
+                ..Tuning::default()
             },
         )
         .await;

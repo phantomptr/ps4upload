@@ -320,7 +320,7 @@ function Browser({
   const [archive, setArchive] = useState<ArchiveAsk | null>(null);
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
-  const { confirm, choose, dialog: confirmDialog } = useConfirm();
+  const { confirm, ask: askThree, dialog: confirmDialog } = useConfirm();
   const elsewhere = useUploadElsewhere();
   const listedRef = useRef<{ path: string; names: ReadonlyMap<string, FsEntry["kind"]>; whole: boolean }>({ path: "", names: new Map(), whole: false });
   // "This computer" beside the PS4 (the engine's computer), as on the sibling app; kept.
@@ -472,10 +472,10 @@ function Browser({
       // The list on screen may be its first page only, or still on its way: the whole folder is
       // read then.
       const here = listedRef.current.path === dest && listedRef.current.whole ? listedRef.current.names : undefined;
-      const said = await uploadTo({ addr, dest, sources: all, here, confirm, choose, elsewhere: elsewhere.pick, tr });
+      const said = await uploadTo({ addr, dest, sources: all, here, confirm, ask: askThree, elsewhere: elsewhere.pick, tr });
       if (said) setNotice(said);
     },
-    [addr, tr, confirm, choose, elsewhere.pick],
+    [addr, tr, confirm, askThree, elsewhere.pick],
   );
 
   // Files dropped on the window (desktop app): their paths become uploads into this folder.
