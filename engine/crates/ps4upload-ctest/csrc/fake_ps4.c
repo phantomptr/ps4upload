@@ -920,3 +920,37 @@ int periph_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     (void)len;
     return not_here(out, cap, out_len);
 }
+
+/* Minion's network shares: minion_smb.c is built in its host-test mode (build.rs), which keeps the
+ * saved shares but has no SMB client; here, as in payload/tests/minion_harness.c, no server is
+ * ever reached. */
+#include "minion_smb.h"
+static int no_server(char *err, size_t ecap) {
+    snprintf(err, ecap, "unreachable");
+    return -1;
+}
+int msmb_discover(const char *host, uint16_t port, const char *user, const char *password, const char *domain,
+                  char names[][96], int max, char *err, size_t ecap) {
+    (void)host, (void)port, (void)user, (void)password, (void)domain, (void)names, (void)max;
+    return no_server(err, ecap);
+}
+int msmb_list(const char *id, const char *rel, msmb_entry_t *out, int max, int *more, char *err, size_t ecap) {
+    (void)id, (void)rel, (void)out, (void)max;
+    if (more) *more = 0;
+    return no_server(err, ecap);
+}
+int msmb_stat(const char *id, const char *rel, msmb_entry_t *out, char *err, size_t ecap) {
+    (void)id, (void)rel, (void)out;
+    return no_server(err, ecap);
+}
+long msmb_read(const char *id, const char *rel, uint64_t off, void *buf, size_t len, char *err, size_t ecap) {
+    (void)id, (void)rel, (void)off, (void)buf, (void)len;
+    return no_server(err, ecap);
+}
+uint32_t msmb_serve_start(const char *id, const char *rel, char *url, size_t ucap, uint64_t *size, char *err,
+                          size_t ecap) {
+    (void)id, (void)rel, (void)url, (void)ucap, (void)size;
+    no_server(err, ecap);
+    return 0;
+}
+void msmb_serve_stop(uint32_t session) { (void)session; }

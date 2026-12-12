@@ -175,6 +175,8 @@ fn main() {
     plain.sort();
     bsd_files.sort();
     plain.push(p.join("gen/ava1_app_gen.c"));
+    plain.push(p.join("gen/minion_strings.c"));
+    plain.push(p.join("gen/minion_assets.c"));
 
     let helper = |files: &[PathBuf], extra: &dyn Fn(&mut cc::Build), name: &str| {
         let mut b = build();
