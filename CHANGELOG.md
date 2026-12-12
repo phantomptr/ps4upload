@@ -6,16 +6,6 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-## 0.0.18
-
-Not tested on a PS4 or in the Mac app yet: tested in a browser.
-
-- **A key to get your keyboard and mouse back from Play.** Press Ctrl+Option (Mac) or Ctrl+Alt
-  and let go: the keys stop playing the PS4, the pointer comes back, and the app's own shortcuts
-  work again. Click the picture to play again. A small "Ctrl+Alt to release" shows while you play,
-  and the first time a card says so. Change the key, hide the reminder, or turn off "Hold Esc to
-  release too" in Settings › Controls › Shortcuts. Not tested in the Mac app yet.
-- **Phones**: What's new and other windows stay below the status bar, so their close button can be tapped. It sat under the status bar on Android.
 - **Invite a device**: on a PS4's card in Connection, a QR code and a link add that PS4 to
   another phone or computer's PS4Upload. The link only says where the PS4 is; with "Ask before a
   new device can connect" on, you allow the new device from the same window.
@@ -79,6 +69,17 @@ Not tested on a PS4 or in the Mac app yet: tested in a browser.
   app or emulator keeps its saves in (and put them back), and follow each run in Backup progress,
   with Cancel, Retry and Continue. A save backup still goes back only to the same PS4 and user.
   Not tested on a PS4 yet.
+
+## 0.0.18
+
+Not tested on a PS4 or in the Mac app yet: tested in a browser.
+
+- **A key to get your keyboard and mouse back from Play.** Press Ctrl+Option (Mac) or Ctrl+Alt
+  and let go: the keys stop playing the PS4, the pointer comes back, and the app's own shortcuts
+  work again. Click the picture to play again. A small "Ctrl+Alt to release" shows while you play,
+  and the first time a card says so. Change the key, hide the reminder, or turn off "Hold Esc to
+  release too" in Settings › Controls › Shortcuts. Not tested in the Mac app yet.
+- **Phones**: What's new and other windows stay below the status bar, so their close button can be tapped. It sat under the status bar on Android.
 - **Accounts › Remote Play** is now a full card: whether this app is paired with the PS4, the
   PS4's name, and the signed-in user's account ID as base64 and as a number, each with a copy
   button. Pair right there with the number the PS4 shows at Settings › Remote Play Connection
