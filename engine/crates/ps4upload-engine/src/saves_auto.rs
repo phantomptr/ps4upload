@@ -18,6 +18,12 @@
 //! - Only automatic backups count towards `keep`: a backup made by hand, one that was given a name
 //!   and the safety copy made before a restore stay until someone removes them.
 //!
+//! - `layout`: `by_game` (the default, as above) or `by_user`: each user's saves of a game are a
+//!   backup of their own, in `<dir>/<user's name>_<user>/<title>[ - <game's name>]/
+//!   <date-time>-<user>-auto/`. Backups made before stay where they are, and still show.
+//! - What else each pass does (a copy on a PS4 drive, folders on the PS4, the record of the runs)
+//!   is in saves_extra.rs.
+//!
 //! Settings and what was last backed up are kept in `<data dir>/save-auto-backup.json`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -36,6 +42,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::saves::{self, TitleSaves};
+use crate::saves_extra::{self, step};
 use crate::{api_err, AppState};
 
 pub const FILE: &str = "save-auto-backup.json";
@@ -47,6 +54,8 @@ pub const INTERVAL_MINUTES: std::ops::RangeInclusive<u32> = 15..=10_080;
 pub const AUTO_SUFFIX: &str = "-auto";
 /// After a pass that failed, the next try comes this soon rather than a whole interval later.
 const RETRY_MS: u64 = 15 * 60 * 1000;
+/// The folder layout that keeps each user's backups apart.
+pub const LAYOUT_BY_USER: &str = "by_user";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
@@ -75,6 +84,23 @@ pub struct Settings {
     /// Each backup also goes to this folder on a saved server (saves_server.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub server: Option<crate::saves_server::ServerTarget>,
+    /// Each backup is also copied to this drive of the PS4 (`/data`, `/mnt/usbN`, `/mnt/extN`);
+    /// empty: off (saves_extra.rs).
+    #[serde(default)]
+    pub console_drive: String,
+    /// `by_game` or `by_user`.
+    #[serde(default = "by_game")]
+    pub layout: String,
+    /// By user: the game's name in its folder.
+    #[serde(default)]
+    pub game_names: bool,
+    /// Folders on the PS4 backed up with every pass (saves_extra.rs).
+    #[serde(default)]
+    pub folders: Vec<String>,
+}
+
+fn by_game() -> String {
+    "by_game".into()
 }
 
 fn default_keep() -> u32 {
@@ -99,6 +125,10 @@ impl Default for Settings {
             consoles: Vec::new(),
             notice: false,
             server: None,
+            console_drive: String::new(),
+            layout: by_game(),
+            game_names: false,
+            folders: Vec::new(),
         }
     }
 }
@@ -131,10 +161,17 @@ pub struct ConsoleState {
     pub last_pass_ms: u64,
     #[serde(default)]
     pub last: Option<Pass>,
-    /// Game → its last backup. (An older engine kept only `fingerprints`, which did not say where
-    /// the backup was: those are not read, so each game is looked at once more.)
+    /// Game (by user: `<user>/<game>`) → its last backup. (An older engine kept only
+    /// `fingerprints`, which did not say where the backup was: those are not read, so each game is
+    /// looked at once more.)
     #[serde(default)]
     pub titles: BTreeMap<String, TitleState>,
+    /// Which PS4 answered at this address at its last pass ([`ps4_id`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ps4_id: Option<String>,
+    /// Console folder → what it held at its last backup.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub folders: BTreeMap<String, String>,
 }
 
 /// One game's last backup.
@@ -167,6 +204,12 @@ struct Stored {
     /// By PS4 host.
     #[serde(default)]
     consoles: BTreeMap<String, ConsoleState>,
+    /// How the last copies to the PS4 drive went.
+    #[serde(default)]
+    console_copy: saves_extra::ConsoleCopy,
+    /// The last runs, oldest first.
+    #[serde(default)]
+    runs: Vec<saves_extra::Run>,
 }
 
 /// Whether a PS4's helper answers.
@@ -179,6 +222,8 @@ pub struct AutoBackup {
     saving: Mutex<()>,
     /// PS4s with a pass running now.
     running: Mutex<HashSet<String>>,
+    /// Their Cancel, by PS4.
+    cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Whether each PS4 answered at the last look (for "when it comes back").
     seen: Mutex<HashMap<String, bool>>,
     /// What ran on each PS4 at the last look (for "when a game closes").
@@ -221,16 +266,25 @@ fn host_key(addr: &str) -> String {
 
 impl AutoBackup {
     pub fn build(file: Option<PathBuf>, tick: Duration, probe: Probe) -> AutoBackup {
-        let stored = file
+        let mut stored = file
             .as_ref()
             .and_then(|f| crate::settings_store::read(f, &crate::settings_store::SAVES_AUTO).ok())
             .and_then(|b| serde_json::from_slice::<Stored>(&b).ok())
             .unwrap_or_default();
+        // A run the engine was closed in the middle of.
+        for r in stored.runs.iter_mut().filter(|r| r.state == "running") {
+            r.state = "interrupted".into();
+            r.reason_code = Some("interrupted".into());
+            if r.ended_at == 0 {
+                r.ended_at = r.updated_at;
+            }
+        }
         AutoBackup {
             file,
             stored: Mutex::new(stored),
             saving: Mutex::default(),
             running: Mutex::default(),
+            cancels: Mutex::default(),
             seen: Mutex::default(),
             open: Mutex::default(),
             look: LOOK,
@@ -363,6 +417,7 @@ impl AutoBackup {
                 interval_ms
             };
             let mut due = now.saturating_sub(last.last_pass_ms) >= wait;
+            let mut trigger = "interval";
             if s.when_seen || s.when_closed {
                 let up = (self.probe)(addr.clone()).await;
                 let was = self
@@ -371,15 +426,17 @@ impl AutoBackup {
                     .unwrap_or_else(|e| e.into_inner())
                     .insert(key.clone(), up);
                 // Back on the network: it was off (or not looked at since the engine started).
-                if s.when_seen && up && was != Some(true) {
+                if s.when_seen && up && was != Some(true) && !due {
                     due = true;
+                    trigger = "auto";
                 }
-                if s.when_closed {
-                    due |= up && self.game_closed(st, &addr, &key).await;
+                if s.when_closed && !due && up && self.game_closed(st, &addr, &key).await {
+                    due = true;
+                    trigger = "closed";
                 }
             }
             if due {
-                self.spawn_pass(st.clone(), addr);
+                self.spawn_pass_with(st.clone(), addr, trigger, None);
             }
         }
     }
@@ -423,6 +480,18 @@ impl AutoBackup {
 
     /// Runs a pass for one PS4 in the background. False when one runs there already.
     pub fn spawn_pass(self: &Arc<Self>, st: AppState, addr: String) -> bool {
+        self.spawn_pass_with(st, addr, "manual", None)
+    }
+
+    /// [`Self::spawn_pass`], saying why (`manual`, `interval`, `auto`, `closed`, `continue`,
+    /// `retry`) and, for a Retry, only for these units.
+    pub fn spawn_pass_with(
+        self: &Arc<Self>,
+        st: AppState,
+        addr: String,
+        trigger: &str,
+        only: Option<HashSet<String>>,
+    ) -> bool {
         let key = host_key(&addr);
         if !self
             .running
@@ -432,9 +501,15 @@ impl AutoBackup {
         {
             return false;
         }
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.cancels
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.clone(), cancel.clone());
         let me = self.clone();
+        let trigger = trigger.to_string();
         tokio::spawn(async move {
-            let pass = me.pass(&st, &addr).await;
+            let pass = me.pass(&st, &addr, &trigger, only.as_ref(), &cancel).await;
             if me.settings().notice {
                 if let (Some(text), Some(c)) = (notice(&pass), &st.client) {
                     crate::messages::show(c, &addr, &text).await;
@@ -447,6 +522,10 @@ impl AutoBackup {
                 c.last = Some(pass);
             }
             me.save();
+            me.cancels
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&key);
             me.running
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -455,14 +534,24 @@ impl AutoBackup {
         true
     }
 
-    /// One pass: what changed is backed up, old versions past `keep` go.
-    async fn pass(&self, st: &AppState, addr: &str) -> Pass {
+    /// One pass: what changed is backed up, old versions past `keep` go. `only`: just these
+    /// units (`<title id>`, `<user>/<title id>`, `folder:<path>`), for a Retry.
+    async fn pass(
+        &self,
+        st: &AppState,
+        addr: &str,
+        trigger: &str,
+        only: Option<&HashSet<String>>,
+        cancel: &AtomicBool,
+    ) -> Pass {
         let key = host_key(addr);
         let mut out = Pass::default();
+        let run_id = self.run_start(&key, trigger);
         let Some(c) = st.client.clone() else {
             out.at_ms = crate::logs::now_ms();
             out.error = Some("the engine has no data folder, so it cannot reach the helper".into());
             out.reason = Some("internal".into());
+            self.run_end(&run_id, "stopped", Some(("internal", out.error.clone())));
             return out;
         };
         let titles = match list_saves(&c, addr).await {
@@ -470,39 +559,145 @@ impl AutoBackup {
             Err(e) => {
                 let f = ps4upload_ava1::classify(&e);
                 out.at_ms = crate::logs::now_ms();
-                out.error = Some(f.message);
+                out.error = Some(f.message.clone());
                 out.reason = Some(f.reason.to_string());
+                self.run_update(&run_id, |r| {
+                    r.unreached.insert(key.clone(), f.message.clone());
+                });
+                self.run_end(&run_id, "stopped", Some(("console_gone", Some(f.message))));
                 return out;
             }
         };
         let game_open = game_open(&c, addr).await;
         // Which PS4 answers at this address now.
         let ps4 = c.session(addr).await.ok().map(|s| ps4_id(&s.peer_key()));
+        if let Some(id) = &ps4 {
+            self.lock().consoles.entry(key.clone()).or_default().ps4_id = Some(id.clone());
+        }
         let ps4 = ps4.as_deref();
         let being_written = titles_being_written(&st.transfers.list(), addr);
         let dir = self.dir(st.data_dir.as_deref());
-        let keep = self.settings().keep.clamp(1, 50);
-        let server = self.settings().server;
+        let settings = self.settings();
+        let keep = settings.keep.clamp(1, 50);
+        let server = settings.server.clone();
+        let drive = Some(settings.console_drive.clone()).filter(|d| saves_extra::drive_ok(d));
+        let by_user = settings.layout == LAYOUT_BY_USER;
+        let names = if by_user {
+            user_names(&c, addr).await
+        } else {
+            HashMap::new()
+        };
+        let games: HashMap<String, String> = if by_user && settings.game_names {
+            crate::games::installed(st, &c, addr)
+                .await
+                .map(|g| g.into_iter().map(|g| (g.title_id, g.name)).collect())
+                .unwrap_or_default()
+        } else {
+            HashMap::new()
+        };
         let known = self
             .lock()
             .consoles
             .get(&key)
             .map(|c| c.titles.clone())
             .unwrap_or_default();
-        let mut by_title: BTreeMap<String, (Vec<TitleSaves>, Vec<String>)> = BTreeMap::new();
+        // What is backed up as one: a game's saves (by game), or one user's saves of a game (by
+        // user).
+        let mut units: BTreeMap<String, Unit> = BTreeMap::new();
         for (t, files) in titles {
-            let e = by_title.entry(t.title_id.clone()).or_default();
-            e.1.extend(files.into_iter().map(|f| format!("{}/{f}", t.user)));
-            e.0.push(t);
+            let unit = if by_user {
+                format!("{}/{}", t.user, t.title_id)
+            } else {
+                t.title_id.clone()
+            };
+            let u = units.entry(unit.clone()).or_insert_with(|| Unit {
+                tid: t.title_id.clone(),
+                user: by_user.then(|| t.user.clone()),
+                title_dir: if by_user {
+                    dir.join(user_folder(&t.user, names.get(&t.user)))
+                        .join(title_folder(&t.title_id, games.get(&t.title_id)))
+                } else {
+                    dir.join(&t.title_id)
+                },
+                saves_of: Vec::new(),
+                files: Vec::new(),
+                size: 0,
+            });
+            u.files
+                .extend(files.into_iter().map(|f| format!("{}/{f}", t.user)));
+            u.size += t.size;
+            u.saves_of.push(t);
         }
         let mut titles = known;
-        for (tid, (saves_of, mut files)) in by_title {
-            files.sort();
-            let fp = fingerprint(&files);
-            let title_dir = dir.join(&tid);
-            let mut done = None;
-            if titles.get(&tid).is_some_and(|t| t.holds(&fp, &title_dir)) {
+        // The units that need a backup are the run's rows, with the folders.
+        let mut todo = Vec::new();
+        for (name, mut u) in units {
+            if only.is_some_and(|o| !o.contains(&name)) {
+                continue;
+            }
+            u.files.sort();
+            let fp = fingerprint(&u.files);
+            if titles
+                .get(&name)
+                .is_some_and(|t| t.holds(&fp, &u.title_dir))
+            {
                 out.unchanged += 1;
+                // The copies elsewhere still go where they are missing.
+                todo.push((name, u, fp, false));
+            } else {
+                todo.push((name, u, fp, true));
+            }
+        }
+        self.run_update(&run_id, |r| {
+            for (name, u, _, changed) in &todo {
+                if !changed {
+                    continue;
+                }
+                r.items.push(saves_extra::RunItem {
+                    id: format!("{key}|{name}"),
+                    host: key.clone(),
+                    kind: "ps4".into(),
+                    title_id: u.tid.clone(),
+                    user_id: u
+                        .user
+                        .as_deref()
+                        .and_then(|h| u32::from_str_radix(h, 16).ok())
+                        .unwrap_or(0),
+                    path: name.clone(),
+                    size: u.size,
+                    step: step::WAITING.into(),
+                    ..Default::default()
+                });
+            }
+            for f in &settings.folders {
+                let name = format!("folder:{f}");
+                if only.is_some_and(|o| !o.contains(&name)) {
+                    continue;
+                }
+                r.items.push(saves_extra::RunItem {
+                    id: format!("{key}|{name}"),
+                    host: key.clone(),
+                    kind: "folder".into(),
+                    path: f.clone(),
+                    step: step::WAITING.into(),
+                    ..Default::default()
+                });
+            }
+        });
+        let mut copy = saves_extra::ConsoleCopy::default();
+        let mut stopped = false;
+        for (name, u, fp, changed) in todo {
+            if cancel.load(Ordering::Relaxed) {
+                stopped = true;
+                break;
+            }
+            let tid = u.tid.clone();
+            let row = format!("{key}|{name}");
+            let title_dir = u.title_dir.clone();
+            let mut done = None;
+            let mut made: Option<PathBuf> = None;
+            if !changed {
+                // Unchanged: nothing to copy here.
             } else if being_written.contains(&tid) {
                 // A restore is half-way: one save's key is there and its image still on the way.
                 // A copy taken now would be of a save that never was, and would push out a
@@ -512,19 +707,32 @@ impl AutoBackup {
                     "saves",
                     "automatic backup of {addr}: {tid} waits, its saves are being restored"
                 );
+                self.item_step(
+                    &run_id,
+                    &row,
+                    step::SKIPPED,
+                    Some("its saves are being restored"),
+                );
             } else if game_open {
                 out.waiting
                     .push(json!({ "title_id": tid, "why": "game_open" }));
+                self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
             } else {
+                self.item_step(&run_id, &row, step::READING, None);
                 let before = autos(&title_dir, &key, ps4).into_iter().next();
                 let stamp = saves::chrono_like_stamp();
-                let folder = title_dir.join(format!("{stamp}{AUTO_SUFFIX}"));
-                let made = saves::backup_titles(&c, addr, &tid, &saves_of, &folder, &stamp).await;
-                let (files, bytes) = match made {
+                let folder = match &u.user {
+                    Some(user) => title_dir.join(format!("{stamp}-{user}{AUTO_SUFFIX}")),
+                    None => title_dir.join(format!("{stamp}{AUTO_SUFFIX}")),
+                };
+                let result =
+                    saves::backup_titles(&c, addr, &tid, &u.saves_of, &folder, &stamp).await;
+                let (files, bytes) = match result {
                     Ok(v) => v,
                     Err((_, reason, msg)) => {
                         out.waiting
                             .push(json!({ "title_id": tid, "why": reason, "error": msg }));
+                        self.item_step(&run_id, &row, step::FAILED, Some(&msg));
                         continue;
                     }
                 };
@@ -560,21 +768,55 @@ impl AutoBackup {
                             "bytes": bytes,
                         }));
                         prune(&title_dir, &key, ps4, keep);
+                        made = Some(folder.clone());
                         folder
                     }
                 };
-                let t = titles.entry(tid.clone()).or_default();
+                self.item_dest(&run_id, &row, "local", step::VERIFIED, None, Some(&kept));
+                self.item_step(&run_id, &row, step::VERIFIED, None);
+                let t = titles.entry(name.clone()).or_default();
                 t.fp = fp;
                 t.folder = kept.display().to_string();
             }
+            // The copy on the PS4 drive: each new version, then the newest `keep` kept there.
+            if let (Some(drive), Some(folder)) = (&drive, &made) {
+                self.item_dest(&run_id, &row, "drive", step::COPYING, None, None);
+                match saves_extra::copy_to_drive(&c, addr, drive, &dir, folder).await {
+                    Ok(_) => {
+                        copy.copied += 1;
+                        self.item_dest(&run_id, &row, "drive", step::VERIFIED, None, None);
+                        saves_extra::prune_drive(&c, addr, drive, &dir, &title_dir, keep).await;
+                    }
+                    Err(e) => {
+                        copy.failed += 1;
+                        copy.note.get_or_insert(e.clone());
+                        self.item_dest(&run_id, &row, "drive", step::FAILED, Some(&e), None);
+                    }
+                }
+            } else if drive.is_some() && changed {
+                copy.skipped += 1;
+            }
             // The copy on the server never fails the local backup: a version that did not get
             // there is sent again by the next pass.
-            let sent = match (&server, titles.get_mut(&tid)) {
+            let sent = match (&server, titles.get_mut(&name)) {
                 (Some(target), Some(t)) => {
                     send_missing(target, &key, ps4, &tid, &title_dir, t).await
                 }
                 _ => None,
             };
+            if changed {
+                match &sent {
+                    Some(s) if s["ok"] == json!(false) => {
+                        let e = s["error"].as_str().unwrap_or("not sent");
+                        self.item_dest(&run_id, &row, "share", step::FAILED, Some(e), None);
+                    }
+                    Some(_) => self.item_dest(&run_id, &row, "share", step::VERIFIED, None, None),
+                    None if server.is_some() => {
+                        self.item_dest(&run_id, &row, "share", step::SKIPPED, None, None)
+                    }
+                    None => {}
+                }
+            }
             match (done, sent) {
                 (Some(mut done), sent) => {
                     if let Some(sent) = sent {
@@ -588,8 +830,50 @@ impl AutoBackup {
                 _ => {}
             }
         }
+        // The console folders, zipped when something in them changed.
+        if !stopped {
+            let label = saves_extra::console_label(ps4, addr);
+            for f in &settings.folders {
+                let name = format!("folder:{f}");
+                if only.is_some_and(|o| !o.contains(&name)) {
+                    continue;
+                }
+                if cancel.load(Ordering::Relaxed) {
+                    stopped = true;
+                    break;
+                }
+                let row = format!("{key}|{name}");
+                if game_open {
+                    self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
+                    continue;
+                }
+                self.folder_backup(
+                    &c,
+                    addr,
+                    &key,
+                    &label,
+                    &dir,
+                    f,
+                    keep,
+                    drive.as_deref(),
+                    &run_id,
+                    &row,
+                    &mut copy,
+                )
+                .await;
+            }
+        }
+        if drive.is_some() {
+            copy.at = crate::logs::now_ms();
+            self.lock().console_copy = copy;
+        }
         self.lock().consoles.entry(key).or_default().titles = titles;
         out.at_ms = crate::logs::now_ms();
+        if stopped {
+            self.run_end(&run_id, "cancelled", Some(("cancelled", None)));
+        } else {
+            self.run_end(&run_id, "done", None);
+        }
         ps4upload_core::clog!(
             Info,
             "saves",
@@ -600,6 +884,304 @@ impl AutoBackup {
         );
         out
     }
+
+    /// One console folder: zipped into the backup folder when it changed, then copied to the PS4
+    /// drive.
+    #[allow(clippy::too_many_arguments)]
+    async fn folder_backup(
+        &self,
+        c: &Client,
+        addr: &str,
+        key: &str,
+        label: &str,
+        dir: &Path,
+        path: &str,
+        keep: u32,
+        drive: Option<&str>,
+        run_id: &str,
+        row: &str,
+        copy: &mut saves_extra::ConsoleCopy,
+    ) {
+        self.item_step(run_id, row, step::READING, None);
+        let files = match saves_extra::console_files(c, addr, path).await {
+            Ok(f) => f,
+            Err(e) => {
+                self.item_step(run_id, row, step::FAILED, Some(&e));
+                return;
+            }
+        };
+        let size: u64 = files.iter().map(|f| f.1).sum();
+        self.run_update(run_id, |r| {
+            if let Some(it) = r.item(row) {
+                it.size = size;
+            }
+        });
+        let at = dir
+            .join(saves_extra::FOLDERS)
+            .join(label)
+            .join(saves_extra::folder_key(path));
+        let fp = saves_extra::folder_fingerprint(&files);
+        let newest = saves_extra::folder_backups(&at)
+            .into_iter()
+            .find(|b| b.tag.is_none());
+        let same = self
+            .lock()
+            .consoles
+            .get(key)
+            .and_then(|c| c.folders.get(path).cloned())
+            .is_some_and(|f| f == fp)
+            && newest.is_some();
+        let zip = if same {
+            self.item_dest(run_id, row, "local", step::SKIPPED, None, None);
+            None
+        } else {
+            let stamp = saves_extra::zip_stamp(&saves::chrono_like_stamp());
+            let zip = at.join(format!("{stamp}.zip"));
+            match saves_extra::zip_folder(c, addr, path, &files, &zip).await {
+                Ok(_) => {
+                    saves_extra::prune_folder_backups(&at, keep);
+                    self.lock()
+                        .consoles
+                        .entry(key.to_string())
+                        .or_default()
+                        .folders
+                        .insert(path.to_string(), fp);
+                    self.item_dest(run_id, row, "local", step::VERIFIED, None, Some(&zip));
+                    Some(zip)
+                }
+                Err(e) => {
+                    self.item_dest(run_id, row, "local", step::FAILED, Some(&e), None);
+                    self.item_step(run_id, row, step::FAILED, Some(&e));
+                    return;
+                }
+            }
+        };
+        if let (Some(drive), Some(zip)) = (drive, &zip) {
+            let name = zip.file_name().unwrap_or_default().to_string_lossy();
+            let there = format!(
+                "{drive}/{}/{}/{label}/{}",
+                saves_extra::DRIVE_DIR,
+                saves_extra::FOLDERS,
+                saves_extra::folder_key(path)
+            );
+            self.item_dest(run_id, row, "drive", step::COPYING, None, None);
+            let put = async {
+                c.fs_mkdir(addr, &there)
+                    .await
+                    .map_err(|e| ps4upload_ava1::classify(&e).message)?;
+                saves_extra::put_file(c, addr, &format!("{there}/{name}"), zip).await
+            }
+            .await;
+            match put {
+                Ok(_) => {
+                    copy.copied += 1;
+                    self.item_dest(run_id, row, "drive", step::VERIFIED, None, None);
+                }
+                Err(e) => {
+                    copy.failed += 1;
+                    copy.note.get_or_insert(e.clone());
+                    self.item_dest(run_id, row, "drive", step::FAILED, Some(&e), None);
+                }
+            }
+        }
+        self.item_step(run_id, row, step::VERIFIED, None);
+    }
+
+    // ── The record of the runs ──
+
+    /// Starts a run's record; returns its id.
+    fn run_start(&self, host: &str, trigger: &str) -> String {
+        let now = crate::logs::now_ms();
+        let id = format!("{host}-{now}");
+        let mut s = self.lock();
+        s.runs.push(saves_extra::Run {
+            id: id.clone(),
+            host: host.to_string(),
+            which: "local".into(),
+            trigger: trigger.to_string(),
+            started_at: now,
+            updated_at: now,
+            state: "running".into(),
+            ..Default::default()
+        });
+        let extra = s.runs.len().saturating_sub(saves_extra::RUNS_KEPT);
+        s.runs.drain(..extra);
+        id
+    }
+
+    fn run_update(&self, id: &str, f: impl FnOnce(&mut saves_extra::Run)) {
+        let mut s = self.lock();
+        if let Some(r) = s.runs.iter_mut().find(|r| r.id == id) {
+            f(r);
+            r.updated_at = crate::logs::now_ms();
+        }
+    }
+
+    fn run_end(&self, id: &str, state: &str, why: Option<(&str, Option<String>)>) {
+        self.run_update(id, |r| {
+            r.state = state.to_string();
+            r.ended_at = crate::logs::now_ms();
+            if let Some((code, reason)) = why {
+                r.reason_code = Some(code.to_string());
+                r.reason = reason;
+            }
+        });
+    }
+
+    fn item_step(&self, run: &str, row: &str, to: &str, error: Option<&str>) {
+        self.run_update(run, |r| {
+            if let Some(it) = r.item(row) {
+                it.step = to.to_string();
+                it.error = error.map(String::from);
+                if to == step::READING {
+                    it.tries += 1;
+                }
+            }
+        });
+    }
+
+    fn item_dest(
+        &self,
+        run: &str,
+        row: &str,
+        place: &str,
+        to: &str,
+        error: Option<&str>,
+        file: Option<&Path>,
+    ) {
+        self.run_update(run, |r| {
+            if let Some(it) = r.item(row) {
+                let d = it.dests.entry(place.to_string()).or_default();
+                d.step = to.to_string();
+                d.error = error.map(String::from);
+                if let Some(f) = file {
+                    d.file = Some(f.display().to_string());
+                }
+                if to == step::COPYING {
+                    d.tries += 1;
+                }
+            }
+        });
+    }
+
+    /// The last run (any PS4's).
+    pub fn last_run(&self) -> Option<saves_extra::Run> {
+        self.lock().runs.last().cloned()
+    }
+
+    /// `{run, summary, history, now}`.
+    pub fn runs_json(&self) -> Value {
+        let runs = self.lock().runs.clone();
+        let last = runs.last();
+        json!({
+            "run": last,
+            "summary": last.map(saves_extra::Run::summary),
+            "history": runs.iter().rev().map(saves_extra::Run::summary).collect::<Vec<_>>(),
+            "now": crate::logs::now_ms(),
+        })
+    }
+
+    /// Asks every running pass to stop after the game it is on. Whether one was running.
+    pub fn cancel_all(&self) -> bool {
+        let cancels = self.cancels.lock().unwrap_or_else(|e| e.into_inner());
+        for c in cancels.values() {
+            c.store(true, Ordering::Relaxed);
+        }
+        !cancels.is_empty()
+    }
+
+    /// The name a PS4's folder backups are kept under: its id, as its last pass saw it, or its
+    /// address.
+    pub async fn label_of(&self, st: &AppState, addr: &str) -> String {
+        let known = self
+            .lock()
+            .consoles
+            .get(&host_key(addr))
+            .and_then(|c| c.ps4_id.clone());
+        let id = match known {
+            Some(id) => Some(id),
+            None => match &st.client {
+                Some(c) => c.session(addr).await.ok().map(|s| ps4_id(&s.peer_key())),
+                None => None,
+            },
+        };
+        saves_extra::console_label(id.as_deref(), addr)
+    }
+}
+
+/// What one backup copies as a whole.
+struct Unit {
+    tid: String,
+    /// By user: whose saves.
+    user: Option<String>,
+    title_dir: PathBuf,
+    saves_of: Vec<TitleSaves>,
+    files: Vec<String>,
+    size: u64,
+}
+
+/// The users' names on the PS4, by their folder (`10000001`).
+async fn user_names(c: &Client, addr: &str) -> HashMap<String, String> {
+    let Ok(body) = c
+        .call(
+            addr,
+            ps4upload_ava1::gen::METHOD_USER_LIST,
+            b"{}",
+            Duration::from_secs(15),
+        )
+        .await
+    else {
+        return HashMap::new();
+    };
+    let v: Value = serde_json::from_slice(&body).unwrap_or_default();
+    v["users"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|u| {
+            let id = u["user_id"].as_u64()?;
+            let name = u["name"].as_str()?.trim();
+            (!name.is_empty()).then(|| (format!("{id:08x}"), name.to_string()))
+        })
+        .collect()
+}
+
+/// Characters a folder name can't hold, made plain; at most 60 characters.
+fn plain_part(s: &str) -> String {
+    let out: String = s
+        .chars()
+        .filter(|c| !c.is_control())
+        .map(|c| if "/\\:*?\"<>|".contains(c) { '_' } else { c })
+        .take(60)
+        .collect();
+    out.trim().trim_end_matches('.').trim().to_string()
+}
+
+/// A user's folder, by user: `<name>_<user>` (`Alex_10000001`), or `User_<user>`.
+pub fn user_folder(user: &str, name: Option<&String>) -> String {
+    let name = name.map(|n| plain_part(n)).filter(|n| !n.is_empty());
+    format!("{}_{user}", name.as_deref().unwrap_or("User"))
+}
+
+/// A game's folder, by user: `CUSA12345`, or `CUSA12345 - <name>` with the game's name.
+pub fn title_folder(tid: &str, name: Option<&String>) -> String {
+    match name.map(|n| plain_part(n)).filter(|n| !n.is_empty()) {
+        Some(n) => format!("{tid} - {n}"),
+        None => tid.to_string(),
+    }
+}
+
+/// The title id a game's folder is for: `CUSA12345` or `CUSA12345 - Name`.
+pub fn title_of_folder(name: &str) -> Option<&str> {
+    let tid = name.get(..9)?;
+    (crate::games::title_id_ok(tid) && (name.len() == 9 || name[9..].starts_with(" - ")))
+        .then_some(tid)
+}
+
+/// Whether a folder in the backup folder is a user's, by user: `<name>_<8 hex>`.
+pub fn is_user_folder(name: &str) -> bool {
+    name.rsplit_once('_')
+        .is_some_and(|(n, u)| !n.is_empty() && saves::is_user_dir(u))
 }
 
 /// The games whose saves an upload that has not ended writes on this PS4 (a restore: each save's
@@ -851,31 +1433,48 @@ pub struct Version {
     pub bytes: u64,
 }
 
-/// The backups of one game (or every game) in `dir`, newest first.
+/// The backups of one game (or every game) in `dir`, newest first: in its game folders, and in
+/// its users' folders (by user).
 pub fn versions(dir: &Path, title: Option<&str>) -> Vec<Version> {
     let mut out = Vec::new();
-    let titles: Vec<PathBuf> = match title {
-        Some(t) => vec![dir.join(t)],
-        None => std::fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.is_dir()
-                    && p.file_name()
-                        .and_then(|n| n.to_str())
-                        .is_some_and(crate::games::title_id_ok)
-            })
-            .collect(),
-    };
-    for tdir in titles {
-        let tid = tdir
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
-        for e in std::fs::read_dir(&tdir).into_iter().flatten().flatten() {
+    let mut titles: Vec<(PathBuf, String)> = Vec::new();
+    let top: Vec<(PathBuf, String)> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .map(|e| (e.path(), e.file_name().to_string_lossy().into_owned()))
+        .collect();
+    match title {
+        Some(t) => titles.push((dir.join(t), t.to_string())),
+        None => titles.extend(
+            top.iter()
+                .filter(|(_, n)| crate::games::title_id_ok(n))
+                .map(|(p, n)| (p.clone(), n.clone())),
+        ),
+    }
+    for (udir, _) in top.iter().filter(|(_, n)| is_user_folder(n)) {
+        for e in std::fs::read_dir(udir).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if let Some(tid) = title_of_folder(&name) {
+                if title.is_none_or(|t| t == tid) && e.path().is_dir() {
+                    titles.push((e.path(), tid.to_string()));
+                }
+            }
+        }
+    }
+    for (tdir, tid) in titles {
+        versions_of(&tdir, &tid, &mut out);
+    }
+    out.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    out
+}
+
+/// The backups in one game's folder.
+fn versions_of(tdir: &Path, tid: &str, out: &mut Vec<Version>) {
+    let tid = tid.to_string();
+    {
+        for e in std::fs::read_dir(tdir).into_iter().flatten().flatten() {
             let folder = e.path();
             let manifest = folder.join("backup.json");
             let Ok(text) = std::fs::read(&manifest) else {
@@ -922,8 +1521,6 @@ pub fn versions(dir: &Path, title: Option<&str>) -> Vec<Version> {
             });
         }
     }
-    out.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
-    out
 }
 
 /// [`versions`] of several backup folders as one list, newest first.
@@ -946,8 +1543,14 @@ pub fn versions_in(dirs: &[PathBuf], title: Option<&str>) -> Vec<Version> {
 /// its backups: they are the only copy of its saves, and they once counted towards this one's
 /// `keep` and were removed for it.
 fn autos(title_dir: &Path, console_key: &str, ps4: Option<&str>) -> Vec<Version> {
-    let title = title_dir.file_name().and_then(|n| n.to_str());
-    versions(title_dir.parent().unwrap_or(title_dir), title)
+    let name = title_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    let mut found = Vec::new();
+    versions_of(title_dir, title_of_folder(name).unwrap_or(name), &mut found);
+    found.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    found
         .into_iter()
         .filter(|v| v.auto && host_key(&v.console) == console_key)
         .filter(|v| match (v.console_id.as_deref(), ps4) {
@@ -1033,6 +1636,7 @@ fn state_json(st: &AppState) -> Value {
         "settings": stored.settings,
         "dir": a.dir(st.data_dir.as_deref()).display().to_string(),
         "consoles": consoles,
+        "console_copy": (stored.console_copy.at > 0).then_some(stored.console_copy),
     })
 }
 
@@ -1062,6 +1666,13 @@ pub struct SettingsBody {
     /// `source`): to this computer only.
     #[serde(default, deserialize_with = "some_or_null")]
     server: Option<Option<crate::saves_server::ServerTarget>>,
+    /// Also copy each backup to this PS4 drive; "" turns it off.
+    console_drive: Option<String>,
+    /// `by_game` or `by_user`.
+    layout: Option<String>,
+    game_names: Option<bool>,
+    /// The whole list of console folders to back up with the saves.
+    folders: Option<Vec<String>>,
 }
 
 /// A field given as `null` is `Some(None)` (turn it off), one left out `None` (leave it).
@@ -1142,6 +1753,46 @@ pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody
             }
         }
         s.server = server;
+    }
+    if let Some(d) = b.console_drive {
+        let d = d.trim().trim_end_matches('/').to_string();
+        if !d.is_empty() && !saves_extra::drive_ok(&d) {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "console_drive is /data, /mnt/usb0 to /mnt/usb7, /mnt/ext0 or /mnt/ext1",
+            );
+        }
+        s.console_drive = d;
+    }
+    if let Some(l) = b.layout {
+        if l != "by_game" && l != LAYOUT_BY_USER {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "layout is by_game or by_user",
+            );
+        }
+        s.layout = l;
+    }
+    if let Some(g) = b.game_names {
+        s.game_names = g;
+    }
+    if let Some(list) = b.folders {
+        let mut folders: Vec<String> = Vec::new();
+        for f in list {
+            match saves_extra::folder_ok(&f) {
+                Ok(p) => {
+                    if !folders.iter().any(|x| x.eq_ignore_ascii_case(&p)) {
+                        folders.push(p);
+                    }
+                }
+                Err(e) => {
+                    return api_err(StatusCode::BAD_REQUEST, "bad_request", format!("{f}: {e}"))
+                }
+            }
+        }
+        s.folders = folders;
     }
     let clean = |a: &str| crate::need_addr(Some(a.to_string()));
     if let Some(list) = b.consoles {
@@ -1254,7 +1905,7 @@ async fn listed(st: &AppState, folder: Option<String>) -> Result<Version, Box<Re
         .parent()
         .and_then(Path::file_name)
         .and_then(|n| n.to_str())
-        .filter(|t| crate::games::title_id_ok(t))
+        .and_then(title_of_folder)
         .map(String::from);
     let dirs = backup_dirs(st);
     let found = match title {

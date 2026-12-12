@@ -339,8 +339,241 @@ async fn a_stopped_build_leaves_nothing_behind() {
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .filter(|n| n.ends_with(".pkg") || n.ends_with(".partial"))
             .collect();
-        assert!(left.is_empty(), "{left:?}");
+        // Stopped while it was read back: the whole package is kept, to be checked later.
+        match end["unchecked"]["path"].as_str() {
+            Some(kept) => assert_eq!(
+                left,
+                [std::path::Path::new(kept)
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()]
+            ),
+            None => assert!(left.is_empty(), "{left:?}"),
+        }
     } else {
         assert_eq!(end["state"], "done", "{end}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn languages_are_found_and_left_out() {
+    let dir = TempDir::new("fpkg-langs");
+    let (game, out) = (dir.0.join("game"), dir.0.join("out"));
+    game_folder(
+        &game,
+        "gd",
+        "01.00",
+        &[
+            ("eboot.bin", data(20_000)),
+            ("Localization/fr-FR/text.bin", data(3_000)),
+            ("Localization/de-DE/text.bin", data(5_000)),
+            ("sound/vo_fr/line1.wem", data(1_000)),
+            ("data/level1.bin", data(10_000)),
+        ],
+    );
+    let a = start(state(None)).await;
+    let src = game.to_string_lossy().into_owned();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/languages",
+        &body(json!({ "source": src })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let langs = v["languages"].as_array().unwrap();
+    assert_eq!(langs.len(), 2, "{v}");
+    assert_eq!(
+        (langs[0]["code"].as_str(), langs[0]["bytes"].as_u64()),
+        (Some("de"), Some(5_000))
+    );
+    assert_eq!(
+        (langs[1]["code"].as_str(), langs[1]["files"].as_u64()),
+        (Some("fr"), Some(2))
+    );
+
+    // Left out: the check says how much, the package holds the rest.
+    let ask = json!({ "source": src, "output_dir": out.to_string_lossy(), "leave_out_languages": ["fr"] });
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(ask.clone())).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["left_out_files"].as_u64(), v["left_out_bytes"].as_u64()),
+        (Some(2), Some(4_000)),
+        "{v}"
+    );
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(ask)).await;
+    assert_eq!(code, 202, "{v}");
+    let end = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(end["state"], "done", "{end}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/files",
+        &body(json!({ "source": end["output"] })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let paths: Vec<&str> = v["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["path"].as_str())
+        .collect();
+    assert!(paths.contains(&"Localization/de-DE/text.bin"), "{paths:?}");
+    assert!(!paths.iter().any(|p| p.contains("fr")), "{paths:?}");
+
+    // A code no language has is refused before anything is written.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/inspect",
+        &body(json!({ "source": src, "leave_out_languages": ["klingon"] })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+}
+
+/// A package written in full whose check never ran, as a build stopped during Verify leaves it.
+fn unchecked_package(
+    game: &std::path::Path,
+    out: &std::path::Path,
+    name: &str,
+) -> std::path::PathBuf {
+    use ps4upload_fpkg::ps4_pkg_write as ps4w;
+    std::fs::create_dir_all(out).unwrap();
+    let partial = out.join(format!("{name}.pkg.partial"));
+    let mut tree = ps4upload_fpkg::source::open(game).unwrap();
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&partial)
+        .unwrap();
+    let written = ps4w::write(
+        tree.as_mut(),
+        &mut file,
+        &ps4w::Options::default(),
+        &mut |_, _, _| {},
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .unwrap();
+    crate::fpkg::keep_unchecked(
+        &partial,
+        &crate::fpkg::Unchecked {
+            list: written.read_back_list(),
+            output: out.join(format!("{name}.pkg")),
+            title: Some("Package Test".into()),
+            version: Some("01.00".into()),
+        },
+    )
+    .unwrap();
+    partial
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unchecked_package_is_checked_and_named_or_deleted() {
+    let dir = TempDir::new("fpkg-unchecked");
+    let (game, out) = (dir.0.join("game"), dir.0.join("out"));
+    game_folder(&game, "gd", "01.00", &[("eboot.bin", data(300_000))]);
+    let name = format!("{CONTENT_ID}-A0100-V0100");
+    let partial = unchecked_package(&game, &out, &name);
+    let a = start(state(None)).await;
+    let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
+
+    let (code, v) = req(
+        a,
+        "GET",
+        &format!("/api/fpkg/unchecked?dir={}", urlencoding(&path(&out))),
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["packages"][0]["path"], path(&partial), "{v}");
+    assert_eq!(v["packages"][0]["title"], "Package Test");
+
+    // A build of the same name waits for it to be checked or deleted.
+    let ask = json!({ "source": path(&game), "output_dir": path(&out) });
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(ask.clone())).await;
+    assert_eq!((code, v["unchecked"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(ask)).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("unchecked")),
+        "{v}"
+    );
+
+    // Cut short: the check fails and the package stays as it was.
+    let good = std::fs::read(&partial).unwrap();
+    std::fs::write(&partial, &good[..good.len() / 2]).unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/unchecked/finish",
+        &body(json!({ "path": path(&partial) })),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    let end = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(end["state"], "failed", "{end}");
+    assert!(partial.exists() && !out.join(format!("{name}.pkg")).exists());
+
+    // Whole: it is checked and gets its name.
+    std::fs::write(&partial, &good).unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/unchecked/finish",
+        &body(json!({ "path": path(&partial) })),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    let end = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(end["state"], "done", "{end}");
+    assert!(out.join(format!("{name}.pkg")).is_file());
+    assert!(!partial.exists());
+    assert!(!crate::fpkg::check_path(&partial).exists());
+
+    // Another, deleted: only such a package can be.
+    let partial = unchecked_package(&game, &out, "second");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/unchecked/delete",
+        &body(json!({ "path": path(&out.join(format!("{name}.pkg"))) })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (404, Some("not_found")),
+        "{v}"
+    );
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/unchecked/delete",
+        &body(json!({ "path": path(&partial) })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(!partial.exists() && !crate::fpkg::check_path(&partial).exists());
+    assert!(
+        out.join(format!("{name}.pkg")).is_file(),
+        "the named package stays"
+    );
+}
+
+fn urlencoding(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'/' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }

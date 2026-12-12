@@ -12,11 +12,25 @@
 //! * `GET  /api/fpkg/builds` → `{builds:[status…]}`, newest first
 //! * `GET  /api/fpkg/builds/{id}` → the status
 //! * `POST /api/fpkg/builds/{id}/cancel` → the status; the build stops at its next block
+//! * `POST /api/fpkg/languages` `{source, update?, whole_game?}` → the languages the game's file
+//!   and folder names name, the largest first; a build's `leave_out_languages` leaves them out
+//! * `GET  /api/fpkg/unchecked?dir=` → packages written in full whose check never finished
+//! * `POST /api/fpkg/unchecked/finish` `{path}` → 202 and the check's status (a build's)
+//! * `POST /api/fpkg/unchecked/delete` `{path}` → `{ok}`: the unchecked package removed
 //!
 //! A build writes `<name>.pkg.partial` beside where the package goes, reads the finished package
 //! back file by file against what went in, and only then gives it its name, never over a file
 //! that is there (`pkg_rename::rename_no_overwrite`). A failed or stopped build removes its
-//! partial file. One build at a time: it uses every core (about half with `gentle`).
+//! partial file, except one stopped while it was read back (the build, or the engine, stopped
+//! during Verify): that package is whole, and what it should read back as is kept beside it as
+//! `<name>.pkg.partial.check`, so it can be checked and named later without building it again
+//! (`unchecked`). One build at a time: it uses every core (about half with `gentle`).
+//!
+//! A game folder (`make: "folder"`) can also be written straight to a saved server
+//! (`destination: {"kind":"server","source_id","dir"}`): each file goes there under a `.part`
+//! name, is renamed and its size read back, `eboot.bin` and `sce_sys/param.sfo` last, so a folder
+//! cut short is never a game. One file at a time passes through this computer's temporary folder
+//! on the way.
 //!
 //! The PS4 package format and writer are PS5Upload's, following fthdgn-gh/Alembic and
 //! maxton/LibOrbisPkg (see `ps4upload-fpkg`). Only packages made with the usual all-zero passcode
@@ -28,7 +42,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use axum::extract::{Path as UrlPath, State};
+use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -247,6 +261,11 @@ pub struct InspectBody {
     /// The package's file name without `.pkg`; `<CONTENT_ID>-A<APP_VER>-V<VERSION>` by default.
     #[serde(default)]
     name: Option<String>,
+    /// Leave these languages' files out (codes as `POST /api/fpkg/languages` lists them: `fr`,
+    /// `pt-BR`, …). Only file and folder names are matched; the game may then miss a file it
+    /// needs. An unknown code is refused (400).
+    #[serde(default)]
+    leave_out_languages: Vec<String>,
 }
 
 /// A request checked: the source tree opened (and merged), with what the app shows.
@@ -267,6 +286,8 @@ struct Checked {
     name: String,
     /// The folder's name, when the source's files are written out as one.
     folder_name: String,
+    /// What `leave_out_languages` left out: files and bytes.
+    left_out: Option<(usize, u64)>,
 }
 
 impl Checked {
@@ -315,6 +336,9 @@ impl Checked {
             "can_folder": self.can_folder(),
             "folder_output": self.folder_output(),
             "folder_exists": self.folder_output().exists(),
+            "unchecked": unchecked_list(&partial_of(&output)).is_some(),
+            "left_out_files": self.left_out.map(|l| l.0),
+            "left_out_bytes": self.left_out.map(|l| l.1),
             "free": free,
             "needed": needed,
             "room": free.is_none_or(|f| f >= needed),
@@ -434,10 +458,15 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
             None,
         ),
     };
-    let mut tree = tree;
+    let all_files = tree.files().len();
+    let all_bytes: u64 = tree.files().iter().map(|f| f.size).sum();
+    let (mut tree, _) = ps4upload_fpkg::languages::without(tree, &b.leave_out_languages)
+        .map_err(|e| bad("bad_request", e))?;
     let refusal = refusal.or_else(|| ps4w::refusal(tree.as_mut()).map(|why| ("not_a_game", why)));
     let files = tree.files().len();
-    let bytes = tree.files().iter().map(|f| f.size).sum();
+    let bytes: u64 = tree.files().iter().map(|f| f.size).sum();
+    let left_out = (!b.leave_out_languages.is_empty())
+        .then(|| (all_files - files, all_bytes.saturating_sub(bytes)));
     let estimate = ps4upload_fpkg::space::estimate(tree.files(), tree.empty_dirs().len());
     let output_dir = match b
         .output_dir
@@ -514,6 +543,7 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
         output_dir,
         name,
         folder_name,
+        left_out,
     })
 }
 
@@ -580,6 +610,10 @@ pub struct Build {
     update: Option<PathBuf>,
     output: PathBuf,
     partial: PathBuf,
+    /// The saved server a game folder is written to (`output` is then a path on it).
+    server: Option<String>,
+    /// A check of an unchecked package: nothing is removed when it fails.
+    check_only: bool,
     title: Option<String>,
     content_id: Option<String>,
     version: Option<String>,
@@ -638,6 +672,7 @@ impl Build {
             "source": self.source,
             "update": self.update,
             "output": self.output,
+            "server": self.server,
             "title": self.title,
             "content_id": self.content_id,
             "version": self.version,
@@ -647,6 +682,16 @@ impl Build {
         if let Some(f) = &*fin {
             if let Some(e) = &f.error {
                 v["error"] = e.clone().into();
+            }
+            // Stopped while it was read back: the whole package waits to be checked.
+            if f.state != "done"
+                && self.make == "pkg"
+                && self.server.is_none()
+                && check_path(&self.partial).is_file()
+            {
+                if let Ok(m) = std::fs::metadata(&self.partial) {
+                    v["unchecked"] = json!({ "path": self.partial, "bytes": m.len() });
+                }
             }
             if let Some(s) = f.size {
                 v["size"] = s.into();
@@ -751,6 +796,19 @@ pub struct BuildBody {
     /// `pkg` (the default), or `folder`: the files of a package written out as a game folder.
     #[serde(default)]
     make: Make,
+    /// Where a game folder goes: `{"kind":"local"}` (the default: `output_dir` on this computer)
+    /// or `{"kind":"server","source_id":…,"dir":…}`, a folder on a saved server. A package is
+    /// always made on this computer.
+    #[serde(default)]
+    destination: Option<Destination>,
+}
+
+/// Where a build's game folder goes.
+#[derive(Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum Destination {
+    Local,
+    Server { source_id: String, dir: String },
 }
 
 /// `name`, else `name (2)`…: the first folder name that is free in `dir`.
@@ -793,6 +851,31 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         v["id"] = running.id.clone().into();
         return (StatusCode::CONFLICT, Json(v)).into_response();
     }
+    let server = match b.destination.clone() {
+        Some(Destination::Server { source_id, dir }) => {
+            if b.make != Make::Folder {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "bad_request",
+                    "only a game folder can be written straight to a server: a package is made \
+                     on this computer",
+                );
+            }
+            let id = source_id.trim().to_string();
+            if id.is_empty() {
+                return api_err(StatusCode::BAD_REQUEST, "bad_request", "choose a server");
+            }
+            Some((id, crate::saves_server::clean_folder(&dir)))
+        }
+        _ => None,
+    };
+    if let Some((id, dir)) = &server {
+        // Asked of the user's local file picker only: the server is reached before anything
+        // starts, so a wrong password or a folder that can't be written says so now.
+        if let Err(r) = server_ready(id, dir).await {
+            return *r;
+        }
+    }
     let checked = match tokio::task::spawn_blocking(move || {
         check(&b.what).map(|c| (c, b.keep_both, b.gentle, b.make))
     })
@@ -810,6 +893,9 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     };
     let (mut c, keep_both, gentle, make_what) = checked;
     let folder = make_what == Make::Folder;
+    if let Some((id, dir)) = server {
+        return build_to_server(&st, c, id, dir, keep_both, gentle).await;
+    }
     if folder {
         if !c.can_folder() {
             return api_err(
@@ -867,6 +953,18 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     } else {
         c.output_dir.join(format!("{}.pkg.partial", c.name))
     };
+    // A package written in full whose check never finished is kept until the user checks or
+    // deletes it (`unchecked`).
+    if !folder && unchecked_list(&partial).is_some() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "unchecked",
+            format!(
+                "{} was written in full but never checked: check it or delete it first",
+                partial.display()
+            ),
+        );
+    }
     // Our own leftover from a build that never finished (the engine was closed): no build of
     // this engine writes it now (one at a time), so it goes.
     if !folder && partial.is_file() {
@@ -910,6 +1008,8 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         update: c.update.clone(),
         output: output.clone(),
         partial: partial.clone(),
+        server: None,
+        check_only: false,
         title: c
             .merge
             .as_ref()
@@ -1099,6 +1199,23 @@ fn make(
     tree.release();
     job.stage.store(Stage::Verify as u8, Ordering::Relaxed);
     job.done.store(0, Ordering::Relaxed);
+    // Kept until the package is named: a check stopped from here on can be finished later.
+    if let Err(e) = keep_unchecked(
+        &job.partial,
+        &Unchecked {
+            list: written.read_back_list(),
+            output: job.output.clone(),
+            title: job.title.clone(),
+            version: job.version.clone(),
+        },
+    ) {
+        ps4upload_core::clog!(
+            Warn,
+            "fpkg",
+            "{}: what it should read back as could not be kept beside it: {e}",
+            job.partial.display()
+        );
+    }
     ps4w::read_back(
         &job.partial,
         &written,
@@ -1108,16 +1225,7 @@ fn make(
         },
         &job.cancel,
     )?;
-    crate::pkg_rename::rename_no_overwrite(&job.partial, &job.output).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
-            ps4upload_fpkg::Error::Format(format!(
-                "{} appeared while the package was made: it is never replaced",
-                job.output.display()
-            ))
-        } else {
-            ps4upload_fpkg::Error::Io(e)
-        }
-    })?;
+    name_checked(job)?;
     ps4upload_core::clog!(
         Info,
         "fpkg",
@@ -1134,6 +1242,22 @@ fn make(
         size: written.size,
         files: written.files.len(),
     })
+}
+
+/// Gives a package that read back the same its name, never over a file that is there.
+fn name_checked(job: &Build) -> Result<(), ps4upload_fpkg::Error> {
+    crate::pkg_rename::rename_no_overwrite(&job.partial, &job.output).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            ps4upload_fpkg::Error::Format(format!(
+                "{} appeared while the package was made: it is never replaced",
+                job.output.display()
+            ))
+        } else {
+            ps4upload_fpkg::Error::Io(e)
+        }
+    })?;
+    let _ = std::fs::remove_file(check_path(&job.partial));
+    Ok(())
 }
 
 fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
@@ -1159,14 +1283,24 @@ fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
             }
         }
         Err(e) => {
-            // The partial folder was made empty by this build: all in it is its own.
-            let _ = if job.make == "folder" {
-                std::fs::remove_dir_all(&job.partial)
-            } else {
-                std::fs::remove_file(&job.partial)
-            };
             let cancelled =
                 matches!(e, ps4upload_fpkg::Error::Cancelled) || job.cancel.load(Ordering::Relaxed);
+            // A package written in full and stopped while it was read back is whole: it is kept
+            // to be checked later. A check asked for by the user removes nothing.
+            let keep = job.check_only
+                || (job.make == "pkg"
+                    && cancelled
+                    && Stage::of(job.stage.load(Ordering::Relaxed)) == Stage::Verify
+                    && unchecked_list(&job.partial).is_some());
+            if job.server.is_some() || keep {
+                // A server's files are its own run's to remove (`make_folder_on_server`).
+            } else if job.make == "folder" {
+                // The partial folder was made empty by this build: all in it is its own.
+                let _ = std::fs::remove_dir_all(&job.partial);
+            } else {
+                let _ = std::fs::remove_file(&job.partial);
+                let _ = std::fs::remove_file(check_path(&job.partial));
+            }
             ps4upload_core::clog!(
                 Warn,
                 "fpkg",
@@ -1185,6 +1319,607 @@ fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
         }
     };
     job.finish(f);
+}
+
+// ------------------------------------------------------------------------------ unchecked
+
+/// What is kept beside a package written in full until it is checked and named.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Unchecked {
+    pub(crate) list: ps4w::ReadBackList,
+    /// The name it gets once it reads back the same.
+    pub(crate) output: PathBuf,
+    #[serde(default)]
+    pub(crate) title: Option<String>,
+    #[serde(default)]
+    pub(crate) version: Option<String>,
+}
+
+/// `<name>.pkg.partial.check` beside `<name>.pkg.partial`.
+pub(crate) fn check_path(partial: &Path) -> PathBuf {
+    let mut name = partial.as_os_str().to_owned();
+    name.push(".check");
+    PathBuf::from(name)
+}
+
+/// Keeps `u` beside the package written in full at `partial`.
+pub(crate) fn keep_unchecked(partial: &Path, u: &Unchecked) -> std::io::Result<()> {
+    std::fs::write(check_path(partial), serde_json::to_vec(u)?)
+}
+
+/// `<name>.pkg.partial` for `<name>.pkg`.
+fn partial_of(output: &Path) -> PathBuf {
+    let mut name = output.as_os_str().to_owned();
+    name.push(".partial");
+    PathBuf::from(name)
+}
+
+/// Whether `path` is named as a build's unchecked package is: `<name>.pkg.partial`.
+fn is_partial_name(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.len() > 12 && n.to_ascii_lowercase().ends_with(".pkg.partial"))
+}
+
+/// The list kept beside `partial`, when it is an unchecked package: written in full (the list is
+/// kept only then), still there, and to be named in the same folder.
+fn unchecked_list(partial: &Path) -> Option<Unchecked> {
+    if !is_partial_name(partial) || !partial.is_file() {
+        return None;
+    }
+    let bytes = std::fs::read(check_path(partial)).ok()?;
+    let u: Unchecked = serde_json::from_slice(&bytes).ok()?;
+    (u.output.parent() == partial.parent() && is_pkg(&u.output)).then_some(u)
+}
+
+#[derive(Deserialize)]
+pub struct UncheckedQuery {
+    /// A folder on this computer: its full path.
+    dir: Option<String>,
+}
+
+/// `GET /api/fpkg/unchecked?dir=` → `{packages:[{path, bytes, output, title, version}]}`: the
+/// packages in `dir` a build wrote in full and never checked (it, or the engine, stopped while
+/// it read them back). Not the one a build is working on now.
+pub async fn unchecked(State(st): State<AppState>, Query(q): Query<UncheckedQuery>) -> Response {
+    let dir = PathBuf::from(q.dir.as_deref().map(str::trim).unwrap_or_default());
+    if !dir.is_absolute() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "dir is the full path of a folder on this computer",
+        );
+    }
+    let busy = st.fpkg.running().map(|b| b.partial.clone());
+    let found = tokio::task::spawn_blocking(move || {
+        let mut out = Vec::new();
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return out;
+        };
+        for e in entries.flatten() {
+            let path = e.path();
+            if Some(&path) == busy.as_ref() {
+                continue;
+            }
+            if let Some(u) = unchecked_list(&path) {
+                let bytes = e.metadata().map(|m| m.len()).unwrap_or(0);
+                out.push(json!({
+                    "path": path,
+                    "bytes": bytes,
+                    "output": u.output,
+                    "title": u.title,
+                    "version": u.version,
+                }));
+            }
+        }
+        out.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
+        out
+    })
+    .await
+    .unwrap_or_default();
+    Json(json!({ "packages": found })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct UncheckedBody {
+    /// The unchecked package: `<name>.pkg.partial`, its full path.
+    path: Option<String>,
+}
+
+/// The unchecked package a request names, with its list; refused in words otherwise.
+fn named_unchecked(path: Option<&str>) -> Result<(PathBuf, Unchecked), Refusal> {
+    let path = PathBuf::from(path.map(str::trim).unwrap_or_default());
+    if !path.is_absolute() {
+        return Err(bad(
+            "bad_request",
+            "path is the full path of a .pkg.partial on this computer",
+        ));
+    }
+    match unchecked_list(&path) {
+        Some(u) => Ok((path, u)),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            "not_found",
+            format!(
+                "{} is not a package that was written in full and waits to be checked",
+                path.display()
+            ),
+        )),
+    }
+}
+
+fn busy_response(running: &Build) -> Response {
+    let mut v = json!({
+        "error": "a package is being made already: wait for it or stop it",
+        "reason": "busy",
+    });
+    v["id"] = running.id.clone().into();
+    (StatusCode::CONFLICT, Json(v)).into_response()
+}
+
+/// `POST /api/fpkg/unchecked/finish {path}` → 202 and the check's status, followed as a build's
+/// (`/api/fpkg/builds/{id}`): the package is read back against what was written and, when it
+/// reads the same, named. Nothing is built again. When it fails the package is kept as it was:
+/// only the user's Delete removes it. 409 `busy` while a build runs; 409 `exists` when a file of
+/// its name is there.
+pub async fn finish_unchecked(
+    State(st): State<AppState>,
+    Json(b): Json<UncheckedBody>,
+) -> Response {
+    if let Some(running) = st.fpkg.running() {
+        return busy_response(&running);
+    }
+    let (partial, u) = match named_unchecked(b.path.as_deref()) {
+        Ok(x) => x,
+        Err(r) => return refuse(r),
+    };
+    if u.output.exists() {
+        return api_err(
+            StatusCode::CONFLICT,
+            "exists",
+            format!(
+                "{} is there already: it is never replaced. Delete or move it first",
+                u.output.display()
+            ),
+        );
+    }
+    let total: u64 = u.list.files.iter().map(|f| f.size).sum();
+    let id = format!(
+        "pkg-{}-{}",
+        now_ms(),
+        st.fpkg.seq.fetch_add(1, Ordering::Relaxed)
+    );
+    let job = Arc::new(Build {
+        id: id.clone(),
+        make: "pkg",
+        source: partial.clone(),
+        update: None,
+        output: u.output.clone(),
+        partial: partial.clone(),
+        server: None,
+        check_only: true,
+        title: u.title.clone(),
+        content_id: Some(u.list.content_id.clone()),
+        version: u.version.clone(),
+        started: Instant::now(),
+        started_ms: now_ms(),
+        bytes: total,
+        stage: AtomicU8::new(Stage::Verify as u8),
+        done: AtomicU64::new(0),
+        total: AtomicU64::new(total),
+        cancel: AtomicBool::new(false),
+        finished: Mutex::new(None),
+    });
+    {
+        let mut map = st.fpkg.by_id.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(running) = map.values().find(|b| b.running()) {
+            return busy_response(running);
+        }
+        Builds::prune(&mut map);
+        map.insert(id.clone(), job.clone());
+    }
+    ps4upload_core::clog!(
+        Info,
+        "fpkg",
+        "checking {}, written earlier",
+        partial.display()
+    );
+    let run = job.clone();
+    std::thread::spawn(move || {
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            ps4w::read_back_list(
+                &run.partial,
+                &u.list,
+                &mut |done, of| {
+                    run.done.store(done, Ordering::Relaxed);
+                    run.total.store(of, Ordering::Relaxed);
+                },
+                &run.cancel,
+            )?;
+            name_checked(&run)?;
+            let size = std::fs::metadata(&run.output).map(|m| m.len()).unwrap_or(0);
+            Ok(Made {
+                size,
+                files: u.list.files.len(),
+            })
+        }))
+        .unwrap_or_else(|_| {
+            Err(ps4upload_fpkg::Error::Format(
+                "the check stopped on an internal error".into(),
+            ))
+        });
+        finish(&job, outcome);
+    });
+    (
+        StatusCode::ACCEPTED,
+        Json(st.fpkg.find(&id).map_or(json!({"id": id}), |b| b.status())),
+    )
+        .into_response()
+}
+
+/// `POST /api/fpkg/unchecked/delete {path}` → `{ok:true}`: the unchecked package and what was
+/// kept beside it are removed. Only such a package: never another file.
+pub async fn delete_unchecked(
+    State(st): State<AppState>,
+    Json(b): Json<UncheckedBody>,
+) -> Response {
+    let (partial, _) = match named_unchecked(b.path.as_deref()) {
+        Ok(x) => x,
+        Err(r) => return refuse(r),
+    };
+    if st.fpkg.running().is_some_and(|r| r.partial == partial) {
+        return api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            "it is being checked: stop the check first",
+        );
+    }
+    if let Err(e) = std::fs::remove_file(&partial) {
+        return api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("{} can't be removed: {e}", partial.display()),
+        );
+    }
+    let _ = std::fs::remove_file(check_path(&partial));
+    ps4upload_core::clog!(
+        Info,
+        "fpkg",
+        "removed {} (never checked)",
+        partial.display()
+    );
+    Json(json!({ "ok": true })).into_response()
+}
+
+// ------------------------------------------------------------------------------ languages
+
+/// `POST /api/fpkg/languages {source, update?, whole_game?}` → `{languages:[{code, name, files,
+/// bytes, examples}], total_bytes}`: the languages the game's file and folder names name, the
+/// largest first. Only names are read. Refused as `inspect` refuses.
+pub async fn languages(Json(mut b): Json<InspectBody>) -> Response {
+    b.leave_out_languages.clear();
+    let found = tokio::task::spawn_blocking(move || {
+        check(&b).map(|c| {
+            json!({
+                "languages": ps4upload_fpkg::languages::find(c.tree.files()),
+                "total_bytes": c.bytes,
+            })
+        })
+    })
+    .await;
+    match found {
+        Ok(Ok(v)) => Json(v).into_response(),
+        Ok(Err(r)) => refuse(r),
+        Err(e) => api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("the check stopped: {e}"),
+        ),
+    }
+}
+
+// ------------------------------------------------------------------------------ to a server
+
+/// The files a game starts from: written last, once every other file is there.
+fn starts_from(path: &str) -> bool {
+    path.eq_ignore_ascii_case("eboot.bin") || path.eq_ignore_ascii_case("sce_sys/param.sfo")
+}
+
+/// `dir` and `name` as one server path.
+fn server_join(dir: &str, name: &str) -> String {
+    format!("{}/{name}", dir.trim_end_matches('/'))
+}
+
+/// The saved server reached and the folder on it made, before a build starts.
+async fn server_ready(id: &str, dir: &str) -> Result<(), Box<Response>> {
+    let r = crate::sources::pool::global().map_err(|e| {
+        Box::new(api_err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "internal",
+            e.to_string(),
+        ))
+    })?;
+    let dir = dir.to_string();
+    r.pool
+        .with_fs(&r.store, id, |fs| {
+            let dir = dir.clone();
+            async move { crate::sources::create_dir_all(&*fs, &dir).await }
+        })
+        .await
+        .map_err(|e| {
+            Box::new(match e {
+                crate::sources::RemoteError::UnknownConnection(_) => api_err(
+                    StatusCode::NOT_FOUND,
+                    "not_found",
+                    "that server is not saved any more: choose another",
+                ),
+                other => api_err(
+                    StatusCode::BAD_GATEWAY,
+                    "server",
+                    format!("the server can't be written to: {other}"),
+                ),
+            })
+        })
+}
+
+/// A game folder written straight to a saved server: checked as a local one is, then written in
+/// the background (`make_folder_on_server`).
+async fn build_to_server(
+    st: &AppState,
+    mut c: Checked,
+    id: String,
+    dir: String,
+    keep_both: bool,
+    gentle: bool,
+) -> Response {
+    if !c.can_folder() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "the source is a folder already",
+        );
+    }
+    // One file at a time passes through this computer: room for the largest.
+    let temp = std::env::temp_dir();
+    let largest = c.tree.files().iter().map(|f| f.size).max().unwrap_or(0);
+    if let Some(free) = ps4upload_fpkg::space::free_bytes(&temp) {
+        if free < largest.saturating_add(MARGIN) {
+            return api_err(
+                StatusCode::INSUFFICIENT_STORAGE,
+                "no_space",
+                format!(
+                    "each file passes through {} on its way to the server: it has {:.1} GiB \
+                     free and the largest file needs {:.1} GiB",
+                    temp.display(),
+                    free as f64 / (1u64 << 30) as f64,
+                    largest as f64 / (1u64 << 30) as f64
+                ),
+            );
+        }
+    }
+    let r = match crate::sources::pool::global() {
+        Ok(r) => r,
+        Err(e) => return api_err(StatusCode::SERVICE_UNAVAILABLE, "internal", e.to_string()),
+    };
+    // The first free name there, as a folder on this computer gets one with `keep_both`.
+    let base = c.folder_name.clone();
+    let taken = r
+        .pool
+        .with_fs(&r.store, &id, |fs| {
+            let (dir, base) = (dir.clone(), base.clone());
+            async move {
+                let mut name = base.clone();
+                let mut n = 2;
+                while fs.stat(&server_join(&dir, &name)).await.is_ok() {
+                    if !keep_both || n > 999 {
+                        return Ok(Err(name));
+                    }
+                    name = format!("{base} ({n})");
+                    n += 1;
+                }
+                Ok(Ok(name))
+            }
+        })
+        .await;
+    match taken {
+        Ok(Ok(name)) => c.folder_name = name,
+        Ok(Err(name)) => {
+            return api_err(
+                StatusCode::CONFLICT,
+                "exists",
+                format!(
+                    "{} is on the server already: it is never replaced. Choose another folder",
+                    server_join(&dir, &name)
+                ),
+            )
+        }
+        Err(e) => {
+            return api_err(
+                StatusCode::BAD_GATEWAY,
+                "server",
+                format!("the server can't be read: {e}"),
+            )
+        }
+    }
+    let output = server_join(&dir, &c.folder_name);
+    let job_id = format!(
+        "pkg-{}-{}",
+        now_ms(),
+        st.fpkg.seq.fetch_add(1, Ordering::Relaxed)
+    );
+    let job = Arc::new(Build {
+        id: job_id.clone(),
+        make: "folder",
+        source: c.source.clone(),
+        update: c.update.clone(),
+        output: PathBuf::from(&output),
+        partial: PathBuf::from(&output),
+        server: Some(id.clone()),
+        check_only: false,
+        title: c
+            .merge
+            .as_ref()
+            .and_then(|m| m.title.clone())
+            .or_else(|| c.facts.title.clone()),
+        content_id: c.facts.content_id.clone(),
+        version: c
+            .merge
+            .as_ref()
+            .map(|m| m.update_version.clone())
+            .or_else(|| c.facts.version.clone()),
+        started: Instant::now(),
+        started_ms: now_ms(),
+        bytes: c.bytes,
+        stage: AtomicU8::new(Stage::Write as u8),
+        done: AtomicU64::new(0),
+        total: AtomicU64::new(c.bytes.saturating_mul(2)),
+        cancel: AtomicBool::new(false),
+        finished: Mutex::new(None),
+    });
+    {
+        let mut map = st.fpkg.by_id.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(running) = map.values().find(|b| b.running()) {
+            return busy_response(running);
+        }
+        Builds::prune(&mut map);
+        map.insert(job_id.clone(), job.clone());
+    }
+    ps4upload_core::clog!(
+        Info,
+        "fpkg",
+        "writing {} on server {id} from {} ({} files, {} bytes)",
+        output,
+        c.source.display(),
+        c.files,
+        c.bytes
+    );
+    let handle = tokio::runtime::Handle::current();
+    let run = job.clone();
+    let tree = c.tree;
+    std::thread::spawn(move || {
+        ps4upload_fpkg::workshop::set_gentle(gentle);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let fs = handle
+                .block_on(r.pool.fs(&r.store, &id))
+                .map_err(|e| ps4upload_fpkg::Error::Format(e.to_string()))?;
+            make_folder_on_server(&run, tree, &handle, fs)
+        }))
+        .unwrap_or_else(|_| {
+            Err(ps4upload_fpkg::Error::Format(
+                "writing the folder stopped on an internal error".into(),
+            ))
+        });
+        finish(&job, outcome);
+    });
+    (
+        StatusCode::ACCEPTED,
+        Json(
+            st.fpkg
+                .find(&job_id)
+                .map_or(json!({"id": job_id}), |b| b.status()),
+        ),
+    )
+        .into_response()
+}
+
+/// Writes the source's files to the folder `job.output` on the server: each through a temporary
+/// file on this computer, under a `.part` name there, renamed and its size read back;
+/// `eboot.bin` and `sce_sys/param.sfo` last. On a failure or a stop the files it wrote there are
+/// removed (the folders stay).
+fn make_folder_on_server(
+    job: &Build,
+    mut tree: Box<dyn SourceTree>,
+    handle: &tokio::runtime::Handle,
+    fs: Arc<dyn crate::sources::RemoteFs>,
+) -> Result<Made, ps4upload_fpkg::Error> {
+    use std::io::Write;
+    const PIECE: u64 = 4 << 20;
+    let root = job.output.to_string_lossy().into_owned();
+    let say = |e: crate::sources::RemoteError| ps4upload_fpkg::Error::Format(e.to_string());
+    let temp = std::env::temp_dir().join(format!("ps4upload-{}.part", job.id));
+    let mut written: Vec<String> = Vec::new();
+    let mut files = tree.files().to_vec();
+    // The files a game starts from go last: a folder cut short is never a game.
+    files.sort_by_key(|f| starts_from(&f.path));
+    let mut run = || -> Result<Made, ps4upload_fpkg::Error> {
+        handle
+            .block_on(crate::sources::create_dir_all(&*fs, &root))
+            .map_err(say)?;
+        for d in tree.empty_dirs().to_vec() {
+            let d = d.trim_matches('/');
+            inside(Path::new("/"), d)?;
+            handle
+                .block_on(crate::sources::create_dir_all(&*fs, &format!("{root}/{d}")))
+                .map_err(say)?;
+        }
+        let mut made = std::collections::HashSet::new();
+        let mut done = 0u64;
+        for f in &files {
+            inside(Path::new("/"), &f.path)?;
+            if let Some((parent, _)) = f.path.rsplit_once('/') {
+                if made.insert(parent.to_string()) {
+                    handle
+                        .block_on(crate::sources::create_dir_all(
+                            &*fs,
+                            &format!("{root}/{parent}"),
+                        ))
+                        .map_err(say)?;
+                }
+            }
+            // The file, read out of the source into the temporary file.
+            let mut out = std::fs::File::create(&temp)?;
+            let mut at = 0u64;
+            while at < f.size {
+                if job.cancel.load(Ordering::Relaxed) {
+                    return Err(ps4upload_fpkg::Error::Cancelled);
+                }
+                let want = (f.size - at).min(PIECE) as usize;
+                let b = tree.read_range(&f.path, at, want)?;
+                if b.len() != want {
+                    return Err(ps4upload_fpkg::Error::Format(format!(
+                        "{} is cut short",
+                        f.path
+                    )));
+                }
+                out.write_all(&b)?;
+                at += want as u64;
+                done += want as u64;
+                job.done.store(done, Ordering::Relaxed);
+            }
+            out.flush()?;
+            drop(out);
+            if job.cancel.load(Ordering::Relaxed) {
+                return Err(ps4upload_fpkg::Error::Cancelled);
+            }
+            let to = format!("{root}/{}", f.path);
+            let part = format!("{to}.part");
+            written.push(part.clone());
+            let sent = handle.block_on(fs.put_file(&part, &temp)).map_err(say)?;
+            handle.block_on(fs.rename(&part, &to)).map_err(say)?;
+            written.push(to.clone());
+            let there = handle.block_on(fs.stat(&to)).map_err(say)?;
+            if there.size != f.size || sent != f.size {
+                return Err(ps4upload_fpkg::Error::Format(format!(
+                    "{to} is {} bytes on the server where {} were written",
+                    there.size, f.size
+                )));
+            }
+            done += f.size;
+            job.done.store(done, Ordering::Relaxed);
+        }
+        Ok(Made {
+            size: files.iter().map(|f| f.size).sum(),
+            files: files.len(),
+        })
+    };
+    let outcome = run();
+    let _ = std::fs::remove_file(&temp);
+    if outcome.is_err() {
+        for p in written.iter().rev() {
+            let _ = handle.block_on(fs.remove_file(p));
+        }
+    }
+    outcome
 }
 
 /// Files listed for a package at most.
@@ -1377,6 +2112,138 @@ mod tests {
         std::fs::write(dir.join("g.pkg"), b"x").unwrap();
         std::fs::write(dir.join("g (2).pkg.partial"), b"x").unwrap();
         assert_eq!(free_name(&dir, "g"), "g (3)");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A build as `build` starts one, writing to `output`.
+    fn job(output: &str, server: Option<&str>) -> Build {
+        Build {
+            id: "pkg-test".into(),
+            make: "folder",
+            source: PathBuf::from("/games/g.pkg"),
+            update: None,
+            output: PathBuf::from(output),
+            partial: PathBuf::from(output),
+            server: server.map(String::from),
+            check_only: false,
+            title: None,
+            content_id: None,
+            version: None,
+            started: Instant::now(),
+            started_ms: 0,
+            bytes: 0,
+            stage: AtomicU8::new(0),
+            done: AtomicU64::new(0),
+            total: AtomicU64::new(0),
+            cancel: AtomicBool::new(false),
+            finished: Mutex::new(None),
+        }
+    }
+
+    #[test]
+    fn a_game_folder_goes_to_a_server_with_what_it_starts_from_last() {
+        use crate::sources::RemoteFs;
+        let root =
+            std::env::temp_dir().join(format!("ps4upload-fpkg-server-{}", std::process::id()));
+        for (p, n) in [
+            ("eboot.bin", 3000usize),
+            ("sce_sys/param.sfo", 40),
+            ("data/a.bin", 5000),
+            ("data/deep/b.bin", 7),
+        ] {
+            let f = root.join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, vec![9u8; n]).unwrap();
+        }
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let mem = Arc::new(crate::sources::MemFs::new(&[]));
+        let tree = ps4upload_fpkg::source::open(&root).unwrap();
+        let made = make_folder_on_server(
+            &job("/games/CUSA00001-app", Some("nas")),
+            tree,
+            rt.handle(),
+            mem.clone(),
+        )
+        .unwrap();
+        assert_eq!((made.files, made.size), (4, 8047));
+        for (p, n) in [
+            ("eboot.bin", 3000),
+            ("sce_sys/param.sfo", 40),
+            ("data/a.bin", 5000),
+            ("data/deep/b.bin", 7),
+        ] {
+            let got = rt
+                .block_on(mem.stat(&format!("/games/CUSA00001-app/{p}")))
+                .unwrap();
+            assert_eq!(got.size, n, "{p}");
+        }
+        // No `.part` left on the server.
+        let listed = rt.block_on(mem.walk("/games/CUSA00001-app", 100)).unwrap();
+        assert_eq!(listed.len(), 4, "{listed:?}");
+        assert!(starts_from("eboot.bin") && starts_from("sce_sys/param.sfo"));
+        assert!(!starts_from("data/eboot.bin"));
+        assert_eq!(server_join("/games/", "x"), "/games/x");
+        assert_eq!(server_join("", "x"), "/x");
+
+        // Stopped: what it wrote there is removed again.
+        let stopped = job("/games/CUSA00001-app (2)", Some("nas"));
+        stopped.cancel();
+        let tree = ps4upload_fpkg::source::open(&root).unwrap();
+        assert!(matches!(
+            make_folder_on_server(&stopped, tree, rt.handle(), mem.clone()),
+            Err(ps4upload_fpkg::Error::Cancelled)
+        ));
+        let left = rt
+            .block_on(mem.walk("/games/CUSA00001-app (2)", 100))
+            .unwrap_or_default();
+        assert!(left.is_empty(), "{left:?}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn only_a_builds_own_unchecked_package_is_named_as_one() {
+        assert!(is_partial_name(Path::new("/o/Game.pkg.partial")));
+        assert!(is_partial_name(Path::new("/o/G.PKG.PARTIAL")));
+        assert!(!is_partial_name(Path::new("/o/.pkg.partial")));
+        assert!(!is_partial_name(Path::new("/o/Game.pkg")));
+        assert!(!is_partial_name(Path::new("/o/notes.txt.partial")));
+        assert_eq!(
+            check_path(Path::new("/o/g (2).pkg.partial")),
+            Path::new("/o/g (2).pkg.partial.check")
+        );
+        assert_eq!(
+            partial_of(Path::new("/o/g.pkg")),
+            Path::new("/o/g.pkg.partial")
+        );
+        // A file named like one but with nothing kept beside it is not offered.
+        let dir =
+            std::env::temp_dir().join(format!("ps4upload-fpkg-unchecked-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("g.pkg.partial");
+        std::fs::write(&p, b"x").unwrap();
+        assert!(unchecked_list(&p).is_none());
+        // One kept for a name in another folder is not either.
+        let u = Unchecked {
+            list: ps4w::ReadBackList {
+                content_id: "X".into(),
+                files: Vec::new(),
+                empty_dirs: Vec::new(),
+            },
+            output: PathBuf::from("/elsewhere/g.pkg"),
+            title: None,
+            version: None,
+        };
+        keep_unchecked(&p, &u).unwrap();
+        assert!(unchecked_list(&p).is_none());
+        keep_unchecked(
+            &p,
+            &Unchecked {
+                output: dir.join("g.pkg"),
+                ..u
+            },
+        )
+        .unwrap();
+        assert!(unchecked_list(&p).is_some());
         std::fs::remove_dir_all(&dir).ok();
     }
 
