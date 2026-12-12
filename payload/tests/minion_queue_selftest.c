@@ -34,7 +34,9 @@ static uint8_t *g_pkg;
 static char g_log[16][600];
 static int g_nlog;
 enum { ST_DONE_AFTER_3 = 0, ST_NEVER, ST_ERROR, ST_REFUSED };
-static int g_status_mode, g_status_calls, g_start_already, g_serve_stopped, g_cancelled, g_installed;
+static int g_status_mode, g_status_calls, g_start_already, g_cancelled, g_installed;
+/* Set by the queue's worker thread, read here. */
+static volatile int g_serve_stopped;
 
 static void logit(const char *s) {
     pthread_mutex_lock(&g_mu);
@@ -184,6 +186,16 @@ static int wait_state(uint32_t id, int state) {
     return 0;
 }
 
+/* The worker marks an item done and only then stops its share's serve: wait for that too. */
+static int wait_serve_stopped(int session) {
+    int i;
+    for (i = 0; i < 2000; i++) {
+        if (g_serve_stopped == session) return 1;
+        usleep(2000);
+    }
+    return 0;
+}
+
 static void test_format(const char *file) {
     mq_item_t a[3], b[MQ_MAX];
     mb_t m;
@@ -293,7 +305,7 @@ static void test_runs(void) {
     CHECK(found_log("\"op\":\"start_url\",\"url\":\"http://127.0.0.1:9134/5/x.pkg\",\"content_id\":\"" CID
                     "\",\"type\":\"PS4GD\",\"size\":\"98304\",\"patch\":\"0\""));
     CHECK(found_log("\"op\":\"status\",\"task\":\"7\""));
-    CHECK(g_serve_stopped == 5);
+    CHECK(wait_serve_stopped(5));
     CHECK(mq_get(id, &it) && !strcmp(it.label, "Fake Game") && !strcmp(it.title_id, "CUSA12345") &&
           !strcmp(it.version, "01.00") && it.done == it.size && it.size == 300);
 
