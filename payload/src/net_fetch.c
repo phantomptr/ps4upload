@@ -951,7 +951,7 @@ static int file_start(sink_t *s, uint64_t total) {
     file_sink_t *f = (file_sink_t *)s;
     (void)total;
     if (f->fd >= 0) return 0;
-    f->fd = open(f->part, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    f->fd = open(f->part, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     return f->fd < 0 ? E_WRITE : 0;
 }
 
