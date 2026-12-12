@@ -137,6 +137,7 @@ pub(crate) mod rp_users;
 pub mod rp_ws;
 pub mod saves;
 pub mod saves_auto;
+pub mod saves_extra;
 pub mod saves_server;
 pub mod saves_usb;
 pub mod scan_jobs;
@@ -855,6 +856,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/fpkg/builds", get(fpkg::list))
         .route("/api/fpkg/builds/{id}", get(fpkg::status))
         .route("/api/fpkg/builds/{id}/cancel", post(fpkg::cancel))
+        .route("/api/fpkg/languages", post(fpkg::languages))
+        .route("/api/fpkg/unchecked", get(fpkg::unchecked))
+        .route("/api/fpkg/unchecked/finish", post(fpkg::finish_unchecked))
+        .route("/api/fpkg/unchecked/delete", post(fpkg::delete_unchecked))
         .route("/api/ps4/payloads/send", post(payloads::send))
         .route("/api/ps4/search", post(search::start))
         .route("/api/ps4/search/{id}", get(search::status))
@@ -968,6 +973,24 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/saves/auto/run", post(saves_auto::run_now))
         .route("/api/ps4/saves/auto/server-test", post(saves_server::test))
+        .route("/api/ps4/saves/auto/runs", get(saves_extra::runs_view))
+        .route(
+            "/api/ps4/saves/auto/runs/cancel",
+            post(saves_extra::runs_cancel),
+        )
+        .route(
+            "/api/ps4/saves/auto/runs/continue",
+            post(saves_extra::runs_again),
+        )
+        .route("/api/ps4/saves/folders", get(saves_extra::folder_list))
+        .route(
+            "/api/ps4/saves/folders/check",
+            get(saves_extra::folder_check),
+        )
+        .route(
+            "/api/ps4/saves/folders/restore",
+            post(saves_extra::folder_restore),
+        )
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
         .route("/api/ps4/saves/backups/name", post(saves_auto::name_backup))
         .route(

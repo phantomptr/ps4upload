@@ -12,6 +12,22 @@ What's new in PS4Upload, written for humans.
   and the first time a card says so. Change the key, hide the reminder, or turn off "Hold Esc to
   release too" in Settings › Controls › Shortcuts. Not tested in the Mac app yet.
 - **Phones**: What's new and other windows stay below the status bar, so their close button can be tapped. It sat under the status bar on Android.
+- **Workshop: leave out languages.** Under ③ Options, "Leave out languages (advanced)" lists the
+  voice and text files of each language a game has, by their names, and leaves the ones you tick
+  out of the package or game folder to make it smaller. Risky: a game may need a file left out.
+  Not tested on a PS4 yet.
+- **Workshop: a game folder straight to a server.** Making a game folder, choose Save to › A server
+  and a folder on one of your saved servers: the files go there one at a time, `eboot.bin` and
+  `param.sfo` last.
+- **Workshop: finish a package whose check stopped.** A package written in full whose last step
+  (reading it back) was stopped, or cut off by closing the app, is now kept and offered with Check
+  and finish, so nothing has to be made again. Or delete it.
+- **Automatic save backups do more.** Choose which PS4s are backed up (a new one asks first and
+  says how big its first backup is), keep a copy of each backup on the PS4's own internal storage,
+  USB drive or extended storage, arrange the backup folder by user, back up the folders a homebrew
+  app or emulator keeps its saves in (and put them back), and follow each run in Backup progress,
+  with Cancel, Retry and Continue. A save backup still goes back only to the same PS4 and user.
+  Not tested on a PS4 yet.
 
 ## 0.0.17
 

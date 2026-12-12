@@ -1501,7 +1501,7 @@ fn pfsc_header(payload: u64) -> Vec<u8> {
 // ── the game's files, read once ──────────────────────────────────────────────────────────────
 
 /// One file the package holds and what it should read back as.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Expected {
     /// Its path as [`crate::ps4_pkg::Ps4Package`] lists it.
     pub path: String,
@@ -1634,6 +1634,26 @@ pub struct Written {
     pub empty_dirs: Vec<String>,
     pub made_licence: bool,
     pub made_keystone: bool,
+}
+
+impl Written {
+    /// What [`read_back_list`] compares the package with, to be kept beside an unchecked one.
+    pub fn read_back_list(&self) -> ReadBackList {
+        ReadBackList {
+            content_id: self.content_id.clone(),
+            files: self.files.clone(),
+            empty_dirs: self.empty_dirs.clone(),
+        }
+    }
+}
+
+/// What a written package should read back as: kept beside a package written in full whose
+/// read-back was stopped, so it can be checked later without the game it was made of.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ReadBackList {
+    pub content_id: String,
+    pub files: Vec<Expected>,
+    pub empty_dirs: Vec<String>,
 }
 
 /// Why this tree can't become a PS4 package, in words; `None` when it can.
@@ -2775,6 +2795,16 @@ fn write_outer(
 pub fn read_back(
     path: &std::path::Path,
     written: &Written,
+    progress: &mut dyn FnMut(u64, u64),
+    cancel: &AtomicBool,
+) -> Result<()> {
+    read_back_list(path, &written.read_back_list(), progress, cancel)
+}
+
+/// [`read_back`] against a list kept on its own ([`Written::read_back_list`]).
+pub fn read_back_list(
+    path: &std::path::Path,
+    written: &ReadBackList,
     progress: &mut dyn FnMut(u64, u64),
     cancel: &AtomicBool,
 ) -> Result<()> {
