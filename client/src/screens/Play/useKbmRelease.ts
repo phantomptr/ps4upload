@@ -141,11 +141,22 @@ export function useKbmRelease({
   );
 
   // The browser ended the lock itself in a window: Esc does that and no page can stop it there.
+  // Not when the locked picture left the page: going into or out of full screen puts the picture
+  // in a new element (a double click from the free pointer locks on its first click), and the
+  // browser ends a lock whose element is gone. No Esc was pressed then, and a card saying so
+  // would also hold back the next "trying to get out" card (HINT_COOLDOWN_MS).
   useEffect(() => {
-    let was = captureState().kind;
+    let was = captureState();
     return subscribeCapture(() => {
-      const now = captureState().kind;
-      if (was === "lock" && now === "none" && !releasing.current && !document.fullscreenElement && playing)
+      const now = captureState();
+      if (
+        was.kind === "lock" &&
+        now.kind === "none" &&
+        !!was.el?.isConnected &&
+        !releasing.current &&
+        !document.fullscreenElement &&
+        playing
+      )
         showHint("esc_window");
       was = now;
     });
