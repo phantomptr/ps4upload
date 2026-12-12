@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { accountIdToNumeric, accountIdToHex, accountIdToPairingB64 } from "./remoteplay";
+import { accountIdToNumeric, accountIdToHex, accountIdToPairingB64, accountIdViews } from "./remoteplay";
 
 // Ground truth. The console stores the id as 8 bytes, low byte first; the
 // base64 is over those bytes and the decimal is the same uint64 written
@@ -71,5 +71,20 @@ describe("accountIdToHex", () => {
     expect(accountIdToHex("d2hZSjssHX4=")).toBe("0x7e1d2c3b4a596877");
     expect(accountIdToHex("AAAAAAAAAAA=")).toBe("");
     expect(accountIdToHex("")).toBe("");
+  });
+});
+
+describe("accountIdViews", () => {
+  it("gives the same id as base64, number and hex, whichever spelling comes in", () => {
+    for (const raw of [REPORTED.b64, REPORTED.hex, REPORTED.dec]) {
+      expect(accountIdViews(raw)).toEqual({ b64: REPORTED.b64, number: REPORTED.dec, hex: REPORTED.hex });
+    }
+    expect(accountIdViews(CONSOLES.b64)).toEqual({ b64: CONSOLES.b64, number: CONSOLES.dec, hex: CONSOLES.hex });
+  });
+
+  it("is null for no account: empty, zero or not an id", () => {
+    expect(accountIdViews("")).toBeNull();
+    expect(accountIdViews("AAAAAAAAAAA=")).toBeNull();
+    expect(accountIdViews("not an id")).toBeNull();
   });
 });
