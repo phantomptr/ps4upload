@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 0.0.18
+
 Not tested on a PS4 or in the Mac app yet: tested in a browser.
 
 - **A key to get your keyboard and mouse back from Play.** Press Ctrl+Option (Mac) or Ctrl+Alt
