@@ -114,6 +114,27 @@ int main(void) {
     CHECK(!path_tree_op_refused("/data/games"));
     CHECK(!path_tree_op_refused("/data/ps4upload/debug"));
 
+    /* captures in the PS4's own storage: deletable by name inside the three folders only */
+    CHECK(path_capture_delete_ok("/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212.jpg"));
+    CHECK(path_capture_delete_ok("/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212.dat"));
+    CHECK(path_capture_delete_ok("/user/av_contents/thumbnails/photo/CUSA00001/CUSA00001/1/20261212.jpg.jpg"));
+    CHECK(path_capture_delete_ok("/user/av_contents/video/CUSA00001/clip.mp4"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/photo"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/photo/"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/thumbnails"));
+    CHECK(!path_capture_delete_ok("/user/av_contents"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/other/a.jpg"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/photo/../../system/a.jpg"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/photo/./a.jpg"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/photo//a.jpg"));
+    CHECK(!path_capture_delete_ok("/user/av_contents/photos/a.jpg"));
+    CHECK(!path_capture_delete_ok("/system_data/priv/mms/av_content_bg.db"));
+    CHECK(!path_capture_delete_ok("/user/home/10c8cf6e/savedata/APOL00004/a.jpg"));
+    CHECK(!path_capture_delete_ok("user/av_contents/photo/a.jpg"));
+    CHECK(!path_capture_delete_ok(NULL));
+    /* nothing else became writable with it */
+    CHECK(!path_may_write("/user/av_contents/photo/a.jpg"));
+
     { /* Links: a write is judged where it really leads (a temporary folder stands for /data). */
         char tmpl[] = "/tmp/ps4upload-pp-XXXXXX", root[PATH_MAX], p[PATH_MAX + 64], cmd[PATH_MAX + 32];
         if (!mkdtemp(tmpl) || !realpath(tmpl, root)) {
@@ -158,6 +179,25 @@ int main(void) {
         CHECK(path_tree_op_refused(p));
         snprintf(p, sizeof p, "%s/keys", root);
         CHECK(!path_whole_delete_ok(p));
+
+        /* a capture delete through a link out of the capture folders: refused */
+        snprintf(p, sizeof p, "%s/cap", root);
+        CHECK(mkdir(p, 0700) == 0);
+        snprintf(p, sizeof p, "%s/cap/g", root);
+        CHECK(mkdir(p, 0700) == 0);
+        snprintf(p, sizeof p, "%s/cap/g/a.jpg", root);
+        CHECK(path_capture_delete_ok(p));
+        snprintf(p, sizeof p, "%s/cap/out", root);
+        CHECK(symlink("/etc", p) == 0);
+        snprintf(p, sizeof p, "%s/cap/out/hosts", root);
+        CHECK(!path_capture_delete_ok(p));
+        snprintf(p, sizeof p, "%s/cap/up", root);
+        CHECK(symlink("../sub", p) == 0); /* into the writable root, but out of the capture folder */
+        snprintf(p, sizeof p, "%s/cap/up/x.jpg", root);
+        CHECK(!path_capture_delete_ok(p));
+        snprintf(p, sizeof p, "%s/cap/gone", root);
+        CHECK(symlink("/nowhere-ps4upload-test/x", p) == 0);
+        CHECK(!path_capture_delete_ok(p));
 
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
         if (system(cmd) != 0) fprintf(stderr, "cleanup failed: %s\n", root);

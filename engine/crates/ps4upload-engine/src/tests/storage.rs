@@ -32,7 +32,7 @@ async fn captures_are_listed_read_and_kept_for_thumbnails() {
             Some("photo"),
             Some("Game One"),
             Some("internal"),
-            Some(false),
+            Some(true),
             Some(70_000)
         )
     );
@@ -88,6 +88,83 @@ async fn captures_are_listed_read_and_kept_for_thumbnails() {
     }
     let (code, _) = req(a, "GET", "/api/ps4/captures", b"").await;
     assert_eq!(code, 400);
+}
+
+/// A screenshot in the PS4's own storage goes with its `.dat` and its small picture (a missing one
+/// is fine); a USB copy is the one file; a path that is not a capture is refused, and nothing is
+/// asked of the PS4 for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn captures_are_deleted_with_what_the_ps4_keeps_beside_them() {
+    let node = TestNode::start().await;
+    let shot = "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212.jpg";
+    let dat = "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212.dat";
+    let small = "/user/av_contents/thumbnails/photo/CUSA00001/CUSA00001/1/20261212.jpg.jpg";
+    // A second shot with no small picture and no `.dat`.
+    let bare = "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261213.jpg";
+    let usb = "/mnt/usb0/PS4/SHARE/Screenshots/Game/b.png";
+    let other = "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261214.jpg";
+    let db = "/system_data/priv/mms/av_content_bg.db";
+    for p in [shot, dat, small, bare, usb, other, db] {
+        node.put(p, data(10));
+    }
+    let a = start(state(Some(node.client.clone()))).await;
+
+    let (code, v) = req(a, "GET", "/api/ps4/captures?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["deletable"] == true),
+        "{v}"
+    );
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/captures/delete",
+        &body(json!({"addr": "127.0.0.1", "paths": [
+            shot,
+            bare,
+            usb,
+            dat,
+            small,
+            db,
+            "/user/av_contents/photo/../../../system_data/priv/mms/av_content_bg.db",
+            "/data/ps4upload/ava/identity",
+        ]})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        v["results"],
+        json!([
+            {"path": shot, "ok": true},
+            {"path": bare, "ok": true},
+            {"path": usb, "ok": true},
+            {"path": dat, "ok": false, "error": "not_allowed"},
+            {"path": small, "ok": false, "error": "not_allowed"},
+            {"path": db, "ok": false, "error": "not_allowed"},
+            {"path": "/user/av_contents/photo/../../../system_data/priv/mms/av_content_bg.db", "ok": false, "error": "not_allowed"},
+            {"path": "/data/ps4upload/ava/identity", "ok": false, "error": "not_allowed"},
+        ])
+    );
+    let gone = |p: &str| !node.local_path(p).exists();
+    for p in [shot, dat, small, bare, usb] {
+        assert!(gone(p), "{p}");
+    }
+    // What was not asked for, or refused, is still there.
+    assert!(!gone(other) && !gone(db));
+
+    for bad in [
+        json!({"addr": "127.0.0.1", "paths": []}),
+        json!({"addr": "127.0.0.1"}),
+        json!({"paths": [shot]}),
+    ] {
+        let (code, _) = req(a, "POST", "/api/ps4/captures/delete", &body(bad)).await;
+        assert_eq!(code, 400);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

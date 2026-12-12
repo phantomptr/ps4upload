@@ -1,5 +1,5 @@
-//! Screenshots and video clips on the PS4: `GET /api/ps4/captures`, `GET /api/ps4/captures/file`
-//! and `GET /api/ps4/captures/thumb`.
+//! Screenshots and video clips on the PS4: `GET /api/ps4/captures`, `GET /api/ps4/captures/file`,
+//! `GET /api/ps4/captures/thumb` and `POST /api/ps4/captures/delete`.
 //!
 //! Where the PS4 keeps them (community knowledge, NOT yet confirmed on a PS4 by this project):
 //!
@@ -11,11 +11,13 @@
 //! * "Copy to USB Storage Device": `/mnt/usbN/PS4/SHARE/Screenshots/<game>/` and
 //!   `/mnt/usbN/PS4/SHARE/Video Clips/<game>/`.
 //!
-//! Everything is read-only on the PS4 (`fs.list`, and `fs.read` with `FSR_UNSAFE`: the gallery is
-//! outside the folders the helper writes to). Only copies on a USB drive can be deleted (the
-//! helper writes only there and in /data): each item says so in `deletable`, and the app deletes
-//! with `POST /api/ps4/fs/delete`. A capture in the PS4's own storage is removed from the PS4's
-//! Capture Gallery.
+//! Listing and reading use `fs.list`, and `fs.read` with `FSR_UNSAFE` (the gallery is outside the
+//! folders the helper writes to). `POST /api/ps4/captures/delete` deletes captures: a copy on a USB
+//! drive is one file; one in the PS4's own storage goes with what the PS4 keeps beside it, found on
+//! a PS4 Pro 9.00 ([`delete_paths`]): a screenshot `<folder>/<stamp>.jpg` has `<folder>/<stamp>.dat`
+//! beside it and a small picture `/user/av_contents/thumbnails/photo/<same path>.jpg`. No database
+//! is changed (the PS4 9.00 keeps none of its captures). Not tried on a PS4 yet: whether the PS4's
+//! Capture Gallery notices at once, or only after a restart.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -28,12 +30,16 @@ use ps4upload_ava1::{gen, Client};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::path_policy::{is_clean, may_delete, under};
+use crate::path_policy::{capture_delete_ok, is_clean, may_delete, under};
 use crate::walk::{join, list_all};
 use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
 
 pub const PHOTO_ROOT: &str = "/user/av_contents/photo";
 pub const VIDEO_ROOT: &str = "/user/av_contents/video";
+/// The PS4's own small pictures of its screenshots: the same path below this, `.jpg` added.
+pub const PHOTO_THUMB_ROOT: &str = "/user/av_contents/thumbnails/photo";
+/// At most this many captures in one delete.
+const MAX_DELETE: usize = 500;
 /// The folders a "Copy to USB Storage Device" makes, under a USB drive.
 const USB_PHOTO: &str = "PS4/SHARE/Screenshots";
 const USB_VIDEO: &str = "PS4/SHARE/Video Clips";
@@ -97,7 +103,7 @@ pub struct Capture {
     pub mtime: u64,
     /// "internal" or "usb".
     pub location: &'static str,
-    /// The helper can delete it (a copy on a USB drive).
+    /// The helper can delete it: a copy on a USB drive, or one in the PS4's own capture folders.
     pub deletable: bool,
 }
 
@@ -205,7 +211,7 @@ async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::A
                     }
                     items.push(Capture {
                         game: game_of(&root, &path),
-                        deletable: may_delete(&path),
+                        deletable: may_delete(&path) || capture_delete_ok(&path),
                         name: e.name,
                         kind,
                         size: e.size,
@@ -449,6 +455,88 @@ pub async fn thumb(State(st): State<AppState>, Query(q): Query<FileQuery>) -> Re
     }
 }
 
+/// What goes when the capture at `path` is deleted, the capture first: None for a path that is
+/// not a capture. A screenshot in the PS4's own storage also takes the `.dat` beside it (same
+/// name before the extension) and its small picture (`<path>.jpg` below
+/// [`PHOTO_THUMB_ROOT`]; a PNG's may be `<path>.png`, so both). A clip in the PS4's storage and a
+/// copy on a USB drive are the one file: nothing more is known about them.
+pub fn delete_paths(path: &str) -> Option<Vec<String>> {
+    if !is_capture_path(path) {
+        return None;
+    }
+    let mut out = vec![path.to_string()];
+    if let Some(rel) = path.strip_prefix(PHOTO_ROOT).filter(|r| r.starts_with('/')) {
+        let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
+        let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+        out.push(format!("{dir}/{stem}.dat"));
+        out.push(format!("{PHOTO_THUMB_ROOT}{rel}.jpg"));
+        let ext = ext_of(name).unwrap_or_default();
+        if ext != "jpg" {
+            out.push(format!("{PHOTO_THUMB_ROOT}{rel}.{ext}"));
+        }
+        // Every one a file in the capture folders.
+        out.retain(|p| capture_delete_ok(p));
+    }
+    Some(out)
+}
+
+#[derive(Deserialize)]
+pub struct DeleteBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    paths: Option<Vec<String>>,
+}
+
+/// `POST /api/ps4/captures/delete {addr, paths}` → `{"results":[{path, ok, error?,
+/// extra_failed?}]}`, one per path in order: each a capture the list gave, deleted on the PS4 with
+/// what goes with it ([`delete_paths`]), one after another. A path that is not a capture is
+/// refused (`error: "not_allowed"`) and nothing is asked of the PS4 for it. A missing extra file
+/// is no failure; one that could not be deleted is named in `extra_failed`, and the capture
+/// itself still counts as deleted.
+pub async fn delete(State(st): State<AppState>, Json(b): Json<DeleteBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let paths = b.paths.unwrap_or_default();
+    if paths.is_empty() || paths.len() > MAX_DELETE {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            format!("paths is a list of 1 to {MAX_DELETE} screenshots or clips to delete"),
+        );
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let mut results = Vec::new();
+    for path in paths {
+        let Some(files) = delete_paths(&path) else {
+            results.push(json!({ "path": path, "ok": false, "error": "not_allowed" }));
+            continue;
+        };
+        if let Err(why) = crate::remove_helper::delete(&c, &addr, &files[0]).await {
+            ps4upload_core::clog!(Warn, "captures", "delete {path}: {why}");
+            results.push(json!({ "path": path, "ok": false, "error": why }));
+            continue;
+        }
+        let mut extra_failed = Vec::new();
+        for extra in &files[1..] {
+            // The helper answers a missing file as deleted.
+            if let Err(why) = crate::remove_helper::delete(&c, &addr, extra).await {
+                ps4upload_core::clog!(Warn, "captures", "delete {extra}: {why}");
+                extra_failed.push(json!({ "path": extra, "error": why }));
+            }
+        }
+        ps4upload_core::clog!(Info, "captures", "{addr}: deleted {path}");
+        let mut r = json!({ "path": path, "ok": true });
+        if !extra_failed.is_empty() {
+            r["extra_failed"] = json!(extra_failed);
+        }
+        results.push(r);
+    }
+    Json(json!({ "results": results })).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -479,6 +567,45 @@ mod tests {
             "user/av_contents/photo/a.jpg",
         ] {
             assert!(!is_capture_path(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn a_ps4_screenshot_goes_with_its_dat_and_its_small_picture() {
+        let shot = "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212123456.jpg";
+        assert_eq!(
+            delete_paths(shot).unwrap(),
+            [
+                shot,
+                "/user/av_contents/photo/CUSA00001/CUSA00001/1/20261212123456.dat",
+                "/user/av_contents/thumbnails/photo/CUSA00001/CUSA00001/1/20261212123456.jpg.jpg",
+            ]
+        );
+        assert_eq!(
+            delete_paths("/user/av_contents/photo/G/a.png").unwrap(),
+            [
+                "/user/av_contents/photo/G/a.png",
+                "/user/av_contents/photo/G/a.dat",
+                "/user/av_contents/thumbnails/photo/G/a.png.jpg",
+                "/user/av_contents/thumbnails/photo/G/a.png.png",
+            ]
+        );
+        // A clip and a USB copy: the one file.
+        for one in [
+            "/user/av_contents/video/G/clip.mp4",
+            "/mnt/usb0/PS4/SHARE/Screenshots/G/a.jpg",
+            "/mnt/usb1/PS4/SHARE/Video Clips/G/c.mp4",
+        ] {
+            assert_eq!(delete_paths(one).unwrap(), [one]);
+        }
+        for no in [
+            "/user/av_contents/photo/G/a.dat",
+            "/user/av_contents/thumbnails/photo/G/a.jpg.jpg",
+            "/user/av_contents/photo/../../../data/a.jpg",
+            "/data/a.jpg",
+            "/system_data/priv/mms/av_content_bg.db",
+        ] {
+            assert_eq!(delete_paths(no), None, "{no}");
         }
     }
 

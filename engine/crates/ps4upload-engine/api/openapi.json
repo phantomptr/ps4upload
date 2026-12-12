@@ -7137,6 +7137,30 @@
         },
         "type": "object"
       },
+      "engine.captures.DeleteBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "engine.cheat_repos.DownloadBody": {
         "properties": {
           "addr": {
@@ -19997,6 +20021,65 @@
               "console"
             ],
             "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/captures/delete": {
+      "post": {
+        "description": "`POST /api/ps4/captures/delete {addr, paths}` → `{\"results\":[{path, ok, error?,\nextra_failed?}]}`, one per path in order: each a capture the list gave, deleted on the PS4 with\nwhat goes with it ([`delete_paths`]), one after another. A path that is not a capture is\nrefused (`error: \"not_allowed\"`) and nothing is asked of the PS4 for it. A missing extra file\nis no failure; one that could not be deleted is named in `extra_failed`, and the capture\nitself still counts as deleted.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.captures.DeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "results": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete screenshots and video clips on the PS4 or its USB drive, each with what the PS4 keeps beside it",
+        "tags": [
+          "captures"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
             "name": "addr",
             "required": true
           },

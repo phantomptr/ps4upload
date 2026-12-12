@@ -997,15 +997,20 @@ the data folder.
 | `GET /api/ps4/captures?addr=` | `{"items":[{"path","name","kind":"photo"\|"video","game","size","mtime","location":"internal"\|"usb","deletable":bool}],"truncated":bool}`, newest first (at most 10,000) |
 | `GET /api/ps4/captures/file?addr=&path=[&download=1]` | the capture's bytes (`image/jpeg`, `image/png`, `video/mp4`); `download=1` sends it as an attachment |
 | `GET /api/ps4/captures/thumb?addr=&path=` | a screenshot to show small: a JPEG at most 640 pixels wide or high (the picture itself when it is that small already), kept on this computer while it is unchanged on the PS4 |
+| `POST /api/ps4/captures/delete` `{"addr","paths":[...]}` | `{"results":[{"path","ok":bool,"error"?,"extra_failed"?:[{"path","error"}]}]}`, one per path in order (1 to 500): each a capture the list gave, deleted with what goes with it; `error: "not_allowed"` for a path that is not a capture (nothing is asked of the PS4 for it) |
 
 The engine looks in `/user/av_contents/photo` and `/user/av_contents/video` (the Capture
 Gallery, a folder per game) and in `PS4/SHARE/Screenshots` and `PS4/SHARE/Video Clips` on each USB
-drive (where "Copy to USB Storage Device" puts them), four folders deep, and reads them
-read-only. `file` and `thumb` take only a picture or clip inside those folders (400
-`bad_request` otherwise). `deletable` is true for copies on a USB drive: delete them with
-`POST /api/ps4/fs/delete`. The helper does not write to the PS4's own storage, so captures there
-are deleted in the PS4's Capture Gallery. These folders are what is known about the PS4: not tried
-on a PS4 yet.
+drive (where "Copy to USB Storage Device" puts them), four folders deep. `file` and `thumb` take
+only a picture or clip inside those folders (400 `bad_request` otherwise). `deletable` is true for
+every capture listed. `delete` takes a USB copy as the one file; a screenshot in the PS4's own
+storage (`<folder>/<stamp>.jpg`) also takes `<folder>/<stamp>.dat` beside it and the PS4's small
+picture `/user/av_contents/thumbnails/photo/<same path>.jpg` (a missing one is no failure; one that
+could not be deleted is in `extra_failed`). A clip in the PS4's own storage is the one file. No
+database is changed. The helper deletes only files (never a folder) inside
+`/user/av_contents/photo`, `/user/av_contents/video` and `/user/av_contents/thumbnails`; nothing
+else there is writable. Not tried on a PS4 yet: if a deleted shot still shows in the PS4's Capture
+Gallery, restart the PS4.
 
 ## Disk usage
 

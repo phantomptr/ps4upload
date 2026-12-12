@@ -33,6 +33,14 @@ static const char *const WRITE_ROOTS[] = {
     "/mnt/ext0", "/mnt/ext1",
 };
 
+/* Where the PS4 keeps screenshots and clips, and its own small pictures of them: the only folders
+ * outside the writable roots a delete may name (a file in them, never a folder). */
+static const char *const CAPTURE_ROOTS[] = {
+    "/user/av_contents/photo",
+    "/user/av_contents/video",
+    "/user/av_contents/thumbnails",
+};
+
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 #ifdef PATH_POLICY_HOST_TEST
@@ -246,4 +254,25 @@ int path_may_read(const char *p, int unsafe_read) {
     for (i = 0; i < COUNT(WRITE_ROOTS); i++)
         if (under(p, WRITE_ROOTS[i], 0)) return 1;
     return 0;
+}
+
+static int in_capture_root(const char *p) {
+    size_t i;
+#ifdef PATH_POLICY_HOST_TEST
+    if (g_test_root) {
+        char cap[PATH_MAX + 8];
+        snprintf(cap, sizeof cap, "%s/cap", g_test_root);
+        if (under(p, cap, 1)) return 1;
+    }
+#endif
+    for (i = 0; i < COUNT(CAPTURE_ROOTS); i++)
+        if (under(p, CAPTURE_ROOTS[i], 1)) return 1;
+    return 0;
+}
+
+int path_capture_delete_ok(const char *p) {
+    char real[PATH_MAX];
+    if (!path_is_clean(p) || path_in_protected(p) || !in_capture_root(p)) return 0;
+    /* where it really leads must be a capture folder too: a link cannot take the delete out */
+    return canonical_of(p, real, sizeof real) == 0 && in_capture_root(real) && !path_in_protected(real);
 }

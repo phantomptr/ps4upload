@@ -19,9 +19,9 @@ const TITLE = "Screenshots & Clips";
 const CAPTURES: Answer = {
   body: {
     items: [
-      { path: "/user/av_contents/photo/Game One/one.jpg", name: "one.jpg", kind: "photo", game: "Game One", size: 2048, mtime: 1767225600, location: "internal", deletable: false },
+      { path: "/user/av_contents/photo/Game One/one.jpg", name: "one.jpg", kind: "photo", game: "Game One", size: 2048, mtime: 1767225600, location: "internal", deletable: true },
       { path: "/mnt/usb0/PS4/SHARE/Screenshots/Game Two/two.jpg", name: "two.jpg", kind: "photo", game: "Game Two", size: 4096, mtime: 1767312000, location: "usb", deletable: true },
-      { path: "/user/av_contents/video/Game One/clip.mp4", name: "clip.mp4", kind: "video", game: "Game One", size: 1048576, mtime: 1767225600, location: "internal", deletable: false },
+      { path: "/user/av_contents/video/Game One/clip.mp4", name: "clip.mp4", kind: "video", game: "Game One", size: 1048576, mtime: 1767225600, location: "internal", deletable: true },
     ],
     truncated: false,
   },
@@ -68,56 +68,61 @@ test("the game filter narrows the list to one game", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("a capture in the PS4's own storage can't be deleted here", async ({ page }) => {
+test("captures on the PS4 itself and on a USB drive are deleted after asking", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
-  await mockEngine(page, (path) => (path === "/api/ps4/captures" ? CAPTURES : undefined));
-  await openScreen(page, "/captures", TITLE);
-  await expect(page.getByText("use the PS4's Capture Gallery", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Select one.jpg" }).click();
-  await expect(page.getByRole("button", { name: "Select one.jpg" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Download (1)" })).toBeEnabled();
-  // No greyed "Delete (0)": the reason, where the button would be.
-  await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
-  await expect(page.getByTestId("captures-delete-why")).toHaveText(
-    "Screenshots and clips on the PS4 itself are deleted in the PS4's Capture Gallery; copies on a USB drive can be deleted here.",
-  );
-  expect(errors).toEqual([]);
-});
-
-test("a mixed selection counts only the USB copies for Delete", async ({ page }) => {
-  const { errors } = watchErrors(page);
-  await seedConsole(page);
-  await mockEngine(page, (path) => (path === "/api/ps4/captures" ? CAPTURES : undefined));
-  await openScreen(page, "/captures", TITLE);
-  await page.getByRole("button", { name: "Select one.jpg" }).click();
-  await page.getByRole("button", { name: "Select two.jpg" }).click();
-  await expect(page.getByRole("button", { name: "Download (2)" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Delete (1)" })).toBeEnabled();
-  await expect(page.getByTestId("captures-delete-why")).toContainText("1 of the selected");
-  expect(errors).toEqual([]);
-});
-
-test("a capture on a USB drive is deleted after asking", async ({ page }) => {
-  const { errors } = watchErrors(page);
-  await seedConsole(page);
-  let deleted: Record<string, unknown> | null = null;
+  const deleted: unknown[] = [];
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/captures") return CAPTURES;
-    if (path === "/api/ps4/fs/delete") {
-      deleted = bodyOf(req);
-      return { body: { job: "del1" } };
+    if (path === "/api/ps4/captures/delete") {
+      const b = bodyOf(req);
+      deleted.push(b);
+      const paths = (b.paths as string[]) ?? [];
+      return { body: { results: paths.map((p) => ({ path: p, ok: true })) } };
     }
     return undefined;
   });
   await openScreen(page, "/captures", TITLE);
+  // The old note about the PS4's own gallery is gone.
+  await expect(page.getByText("use the PS4's Capture Gallery", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Select one.jpg" }).click();
   await page.getByRole("button", { name: "Select two.jpg" }).click();
-  await page.getByRole("button", { name: "Delete (1)" }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete 1 captures?" });
-  await expect(dialog.getByText("from the USB drive", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download (2)" })).toBeEnabled();
+  await page.getByRole("button", { name: "Delete (2)" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete 2 captures?" });
+  await expect(dialog.getByText("can't be brought back", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Not tried on a PS4 yet: if a deleted shot still shows in the PS4's Capture Gallery, restart the PS4.")).toBeVisible();
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(page.getByText("Deleted 1", { exact: true })).toBeVisible();
-  expect(deleted).toMatchObject({ addr: "192.0.2.10", path: "/mnt/usb0/PS4/SHARE/Screenshots/Game Two/two.jpg" });
+  await expect(page.getByText("Deleted 2", { exact: true })).toBeVisible();
+  expect(deleted).toEqual([
+    { addr: "192.0.2.10", paths: ["/mnt/usb0/PS4/SHARE/Screenshots/Game Two/two.jpg"] },
+    { addr: "192.0.2.10", paths: ["/user/av_contents/photo/Game One/one.jpg"] },
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test("a capture the PS4 refuses to delete is named and stays selected", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/captures") return CAPTURES;
+    if (path === "/api/ps4/captures/delete") {
+      const paths = (bodyOf(req).paths as string[]) ?? [];
+      return {
+        body: {
+          results: paths.map((p) => (p.endsWith("one.jpg") ? { path: p, ok: false, error: "fs_delete_path_not_allowed" } : { path: p, ok: true })),
+        },
+      };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/captures", TITLE);
+  await page.getByRole("button", { name: "Select one.jpg" }).click();
+  await page.getByRole("button", { name: "Select two.jpg" }).click();
+  await page.getByRole("button", { name: "Delete (2)" }).click();
+  await page.getByRole("dialog", { name: "Delete 2 captures?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Couldn't delete one.jpg.", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Select one.jpg" })).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
 

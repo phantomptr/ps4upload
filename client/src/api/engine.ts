@@ -2082,7 +2082,7 @@ export interface Capture {
   size: number;
   mtime: number;
   location: "internal" | "usb";
-  /** A copy on a USB drive: the app can delete it. One in the PS4's own storage is not. */
+  /** The app can delete it: a copy on a USB drive, or one in the PS4's own capture folders. */
   deletable: boolean;
 }
 
@@ -2116,6 +2116,38 @@ export async function listCaptures(addr: string, opts?: RequestOptions): Promise
     items: list.map(parseCapture).filter((c): c is Capture => c !== null),
     truncated: json.truncated === true,
   };
+}
+
+/** One capture's delete, as the engine answers it. */
+export interface CaptureDeleteResult {
+  path: string;
+  ok: boolean;
+  /** Why it was not deleted (`not_allowed`, or the PS4's reason). */
+  error?: string;
+  /** Files the PS4 keeps beside it (its small picture, its `.dat`) that stayed. */
+  extraFailed: { path: string; error: string }[];
+}
+
+/** Deletes captures the list gave, each with what the PS4 keeps beside it; one result per path,
+ *  in order. Each delete waits for the PS4, so a long list takes a while. */
+export async function deleteCaptures(addr: string, paths: string[], opts?: RequestOptions): Promise<CaptureDeleteResult[]> {
+  const json = obj(
+    await request("/api/ps4/captures/delete", { method: "POST", json: { addr, paths }, timeoutMs: 60000 + paths.length * 30000, ...opts }),
+  );
+  const list = Array.isArray(json.results) ? json.results : [];
+  return list.map((v): CaptureDeleteResult => {
+    const o = obj(v);
+    const extra = Array.isArray(o.extra_failed) ? o.extra_failed : [];
+    return {
+      path: str(o, "path") ?? "",
+      ok: o.ok === true,
+      error: str(o, "error"),
+      extraFailed: extra.map((e) => {
+        const x = obj(e);
+        return { path: str(x, "path") ?? "", error: str(x, "error") ?? "" };
+      }),
+    };
+  });
 }
 
 /** A capture's bytes: shown in place, or as a download (`download`). */

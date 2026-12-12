@@ -883,6 +883,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/captures", get(captures::list))
         .route("/api/ps4/captures/file", get(captures::file))
         .route("/api/ps4/captures/thumb", get(captures::thumb))
+        .route("/api/ps4/captures/delete", post(captures::delete))
         .route("/api/ps4/cleanup/scan", post(cleanup::scan))
         .route("/api/ps4/cleanup/scan/{id}", get(cleanup::scan_status))
         .route(
