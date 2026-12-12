@@ -209,30 +209,42 @@ export function useKbmRelease({
   const hintUp = !!hint;
   useEffect(() => {
     if (!hintUp || !locked) return;
+    /** The card is still up (this effect not cleaned up yet). */
+    let up = true;
+    /** Inside the press that closed the card, until its click. */
     let swallowing = false;
     const stop = (e: Event) => {
       e.preventDefault();
       e.stopImmediatePropagation();
     };
-    const down = (e: Event) => {
+    const onDown = (e: Event) => {
+      // Once the card is gone, only the rest of the press that closed it: its pointerdown
+      // closes the card, and the card is gone (this effect cleaned up) before its mousedown
+      // comes. That mousedown is swallowed too: left through, it reached the game and the
+      // "trying to get out" signs (a click where the bar is), which showed the card again.
+      if (!up && !swallowing) return;
       swallowing = true;
       stop(e);
-      setHint(null);
+      if (up) setHint(null);
     };
-    const up = (e: Event) => {
+    const onUp = (e: Event) => {
       if (!swallowing) return;
       stop(e);
       if (e.type === "click") swallowing = false;
     };
-    const downs = ["pointerdown", "mousedown"];
-    const ups = ["pointerup", "mouseup", "click"];
-    for (const t of downs) window.addEventListener(t, down, true);
-    for (const t of ups) window.addEventListener(t, up, true);
+    const events: Array<[string, (e: Event) => void]> = [
+      ["pointerdown", onDown],
+      ["mousedown", onDown],
+      ["pointerup", onUp],
+      ["mouseup", onUp],
+      ["click", onUp],
+    ];
+    for (const [t, fn] of events) window.addEventListener(t, fn, true);
     return () => {
-      for (const t of downs) window.removeEventListener(t, down, true);
-      // The press's own release may come after the card is gone: still swallowed, once.
+      up = false;
+      // The press that closed the card may still be going on: its events are still swallowed.
       window.setTimeout(() => {
-        for (const t of ups) window.removeEventListener(t, up, true);
+        for (const [t, fn] of events) window.removeEventListener(t, fn, true);
       }, 1000);
     };
   }, [hintUp, locked]);
