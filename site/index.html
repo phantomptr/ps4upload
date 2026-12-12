@@ -508,22 +508,22 @@
           </figure>
         </div>
       </div>
-      <!-- Minion: the page in the PS4's own browser. No pictures of it: cards only. -->
+      <!-- Minion: the helper's pages in the PS4's own browser. No pictures of it: cards only. -->
       <div class="wrap minion" id="minion">
         <div class="together-head">
           <h3 data-i18n="feat.minion.title">PS4Upload Minion</h3>
-          <p class="section-lead" data-i18n="feat.minion.text">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands. Off unless you turn it on. Only the PS4 below may open the page.</p>
+          <p class="section-lead" data-i18n="feat.minion.text">Pages made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power. The PS4Upload helper serves them on the PS4 itself, so no computer needs to be on.</p>
         </div>
         <div class="grid together-more">
           <div class="card">
             <span class="ico" aria-hidden="true">📦</span>
             <h3 data-i18n="minion.install.title">Install with the controller</h3>
-            <p data-i18n="minion.install.text">Packages on your network servers, in your game folders or at a link, with the same checks as the app. Installs queue up and run one after another, page closed or not.</p>
+            <p data-i18n="minion.install.text">Packages on the PS4, a USB drive, your network shares or at a link, with the same checks as the app. Installs queue up and run one after another, page closed or not.</p>
           </div>
           <div class="card">
             <span class="ico" aria-hidden="true">🎮</span>
             <h3 data-i18n="minion.collection.title">Collection</h3>
-            <p data-i18n="minion.collection.text">Every game you have and what the PS4 has of it, with <b>Install next</b> to queue what is missing: the game first, then its update and add-ons.</p>
+            <p data-i18n="minion.collection.text">Your game folders on the PS4, USB drives and network shares, what the PS4 has of each game, and <b>Install next</b> to queue what is missing: the game first, then its update and add-ons.</p>
           </div>
           <div class="card">
             <span class="ico" aria-hidden="true">🧰</span>
@@ -723,7 +723,7 @@
             <li data-i18n="feat.users.text">The PS4's local users. Activating a user offline gives it an account ID, which the PS4 needs for Remote Play without PSN.</li>
             <li data-i18n="all.console.backup">Copy your PS4's saves, users, settings and home screen lists to this computer before a reset or a new hard drive.</li>
             <li data-i18n="all.console.15">Read and clear the PS4's notifications</li>
-            <li data-i18n="feat.minion.text">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands. Off unless you turn it on. Only the PS4 below may open the page.</li>
+            <li data-i18n="feat.minion.text">Pages made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power. The PS4Upload helper serves them on the PS4 itself, so no computer needs to be on.</li>
             <li data-i18n="cs.find.t5">On a PS4 running nexHEN, the helper can start at every boot, so you no longer send it</li>
             <li data-i18n="howto.help.s1">Open <b>Bug Report</b> in the sidebar: it builds a report with the app's logs.</li>
           </ul>
@@ -838,11 +838,13 @@
             <summary data-i18n="howto.minion.title">Use it from the PS4's own browser</summary>
             <div>
               <ol>
-                <li data-i18n="howto.minion.s1">In the app, select your PS4 on <b>Connection</b> and turn on <b>Settings › Minion</b>.</li>
-                <li data-i18n="howto.minion.s2">Settings then shows an address: type it in the PS4's Internet Browser.</li>
+                <li data-i18n="howto.minion.s1">Start the helper on the PS4: Minion is on while it runs. You can turn it off in <b>Settings › This PS4 › Minion</b>.</li>
+                <li data-i18n="howto.minion.s2">Its address on the PS4 is <code>http://127.0.0.1:9133/</code>.</li>
                 <li data-i18n="howto.minion.s4">On the PS4, open <b>Library › Internet Browser</b>, move the pointer onto the address bar at the top and press <b>✕</b>, then type the address and press <b>R2</b>.</li>
                 <li data-i18n="howto.minion.s5">Add a bookmark with <b>OPTIONS › Add Bookmark</b>, so next time Minion is one press away.</li>
                 <li data-i18n="howto.minion.s6">Or install the <b>PS4Upload Minion</b> app from the same Settings page: it opens Minion from the PS4's home screen.</li>
+                <li data-i18n="howto.minion.s7">To open it from a phone or computer at home, turn on <b>Open Minion from other devices on your network</b> on the same page, then open the PS4's address with port 9133.</li>
+                <li data-i18n="howto.minion.s8"><b>Minion from this computer</b> (off by default) adds what only the computer has, such as packages made on the computer and the computer's own folders.</li>
                 <li data-i18n="howto.minion.s3">Move with the left stick or the arrow buttons, and press ✕.</li>
               </ol>
               <p class="muted" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
@@ -909,7 +911,7 @@
           <li data-i18n="docker.password">It only answers this computer until you list others in PS4UPLOAD_ALLOW_IP. There is no password, so never expose the engine to the internet.</li>
           <li data-i18n="docker.host">Run this on Linux with <code>--network host</code>.</li>
           <li data-i18n="docker.files">Use container paths for server files, such as <code>/pkgs/game.pkg</code>.</li>
-          <li data-i18n="docker.minion">A page made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power, with no computer in your hands.</li>
+          <li data-i18n="docker.minion">Minion runs on the PS4 itself. Turn on <b>Minion from this computer</b> to reach the server's own folders from it too.</li>
         </ul>
         <p class="muted note" data-i18n="note.untested_ps4">Not tested with a PS4 yet.</p>
       </div>

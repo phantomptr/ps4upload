@@ -331,7 +331,7 @@ function ps4Groups(ps4: SavedConsole): Group[] {
       tab: "ps4",
       titleKey: "settings_group_general",
       entries: [
-        { id: "minion", titleKey: "minion_title", words: ["minion", "phone", "browser"], full: true, node: <MinionSettings addr={ps4.addr} /> },
+        { id: "minion", titleKey: "minion_title", words: ["minion", "phone", "browser", "internet browser", "network", "lan", "9133"], full: true, node: <MinionSettings addr={ps4.addr} /> },
         { id: "play-app", titleKey: "pa_title", words: ["play", "app", "install", "tv"], full: true, node: <PlayAppSection addr={ps4.addr} /> },
       ],
     },

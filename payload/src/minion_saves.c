@@ -1,0 +1,981 @@
+/* Minion on the PS4: Saves (minion_saves.h), after the engine's Minion saves, saves_backup,
+ * restore_ask and restore (engine/crates/ps4upload-engine/src/minion/pages.rs) and the engine's
+ * saves.rs (the save pairs, the layout of a backup, a put-back only into a save folder the PS4
+ * already has, a copy of what is there first, refused while a game runs).
+ *
+ * The helper's path rules keep its file methods out of saves; this screen does not widen them.
+ * It writes only to two places, each checked here: MS_HOME/<8 hex>/savedata/<title id>/ (an
+ * existing folder that really is there, no link; only save file names inside it) and its own
+ * MS_BACKUPS/<title id>/<stamp>/<user>/. It reads only from those.
+ *
+ * The copies run within the page's request (saves are small; the request's deadline is pushed
+ * back as each piece is copied). One backup or put-back at a time. */
+#include "minion_saves.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef __linux__
+#include <sys/vfs.h> /* statfs on a Linux host (the host test) */
+#else
+#include <sys/mount.h>
+#include <sys/param.h>
+#endif
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "minion_games.h"
+
+#ifndef MS_HOST_TEST
+#include "accounts.h"
+#include "apps.h"
+#include "minion_page.h"
+#include "minion_server.h"
+#include "proc_list.h"
+#endif
+
+#define MS_FILES_MAX 256      /* save files in one title folder */
+#define MS_USERS_MAX 16
+#define MS_MARGIN (16ull << 20) /* kept free on a drive beyond what a copy needs */
+#define MS_CHUNK (256u * 1024u)
+#define MS_TMP_IMAGE ".minion-put-image"
+#define MS_TMP_KEY ".minion-put-key"
+#define MS_TMP_OLD ".minion-put-old"
+
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+
+#ifdef MS_HOST_TEST
+int ms_test_running;
+static void keep_alive(void) {}
+#else
+static void keep_alive(void) { minion_extend_deadline(30000); }
+#endif
+
+/* ---- pure parts ---- */
+
+int ms_user_ok(const char *u) {
+    int i;
+    if (!u) return 0;
+    for (i = 0; i < 8; i++)
+        if (!((u[i] >= '0' && u[i] <= '9') || (u[i] >= 'a' && u[i] <= 'f'))) return 0;
+    return u[8] == 0;
+}
+
+static int stamp15(const char *s) {
+    int i;
+    for (i = 0; i < 15; i++) {
+        if (i == 8) {
+            if (s[i] != '-') return 0;
+        } else if (s[i] < '0' || s[i] > '9') {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int ms_stamp_ok(const char *s) {
+    if (!s || strlen(s) < 15 || !stamp15(s)) return 0;
+    return s[15] == 0 || strcmp(s + 15, MS_BEFORE) == 0;
+}
+
+void ms_stamp_words(const char *s, char *out, size_t cap) {
+    if (!cap) return;
+    if (!ms_stamp_ok(s)) {
+        snprintf(out, cap, "%s", s ? s : "");
+        return;
+    }
+    snprintf(out, cap, "%.4s-%.2s-%.2s %.2s:%.2s:%.2s", s, s + 4, s + 6, s + 9, s + 11, s + 13);
+}
+
+/* A save's own name (what follows sdimg_ or comes before .bin). */
+static int save_name_ok(const char *n, size_t len) {
+    size_t i;
+    if (len == 0 || len > 200) return 0;
+    if (n[len - 1] == '.' || n[len - 1] == ' ') return 0;
+    for (i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)n[i];
+        if (c < 0x20 || c == 0x7f || c == '/' || c == '\\') return 0;
+    }
+    return !(len == 1 && n[0] == '.') && !(len == 2 && n[0] == '.' && n[1] == '.');
+}
+
+int ms_save_file_ok(const char *f) {
+    size_t n;
+    if (!f || strncmp(f, ".minion-", 8) == 0) return 0;
+    n = strlen(f);
+    if (strncmp(f, "sdimg_", 6) == 0) return save_name_ok(f + 6, n - 6);
+    if (n > 4 && strcmp(f + n - 4, ".bin") == 0) return save_name_ok(f, n - 4);
+    return 0;
+}
+
+int ms_save_dir(const char *user, const char *tid, char *out, size_t cap) {
+    char home[PATH_MAX], real[PATH_MAX], want[PATH_MAX];
+    struct stat st;
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    if (!ms_user_ok(user) || !mg_title_id_ok(tid)) return 0;
+    if ((size_t)snprintf(out, cap, MS_HOME "/%s/savedata/%s", user, tid) >= cap) {
+        out[0] = 0;
+        return 0;
+    }
+    /* really that folder: no link on the way (the home folder itself may be spelled otherwise) */
+    if (lstat(out, &st) != 0 || !S_ISDIR(st.st_mode) || !realpath(MS_HOME, home) || !realpath(out, real) ||
+        (size_t)snprintf(want, sizeof want, "%s/%s/savedata/%s", home, user, tid) >= sizeof want ||
+        strcmp(real, want) != 0) {
+        out[0] = 0;
+        return 0;
+    }
+    return 1;
+}
+
+/* ---- files ---- */
+
+typedef struct {
+    char name[MS_FILES_MAX][208];
+    uint64_t size[MS_FILES_MAX];
+    int n;
+    uint64_t total;
+} files_t;
+
+/* r->why, cut to fit when it is long (a message, never a path that is used). */
+static void set_why(ms_result_t *r, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    (void)vsnprintf(r->why, sizeof r->why, fmt, ap);
+    va_end(ap);
+}
+
+/* The save files (regular, valid names) directly in dir. */
+static void list_files(const char *dir, files_t *f) {
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    f->n = 0;
+    f->total = 0;
+    if (!d) return;
+    while ((e = readdir(d)) != NULL && f->n < MS_FILES_MAX) {
+        char p[PATH_MAX];
+        struct stat st;
+        if (!ms_save_file_ok(e->d_name) || strlen(e->d_name) >= sizeof f->name[0]) continue;
+        if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p) continue;
+        if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        memcpy(f->name[f->n], e->d_name, strlen(e->d_name) + 1); /* fits: checked above */
+        f->size[f->n] = (uint64_t)st.st_size;
+        f->total += (uint64_t)st.st_size;
+        f->n++;
+    }
+    closedir(d);
+}
+
+static int find_file(const files_t *f, const char *name) {
+    int i;
+    for (i = 0; i < f->n; i++)
+        if (!strcmp(f->name[i], name)) return i;
+    return -1;
+}
+
+/* Copies the regular file src (never through a link) to a new file dst (one left there is
+ * replaced), synced. 0, or -1 with r->why. */
+static int copy_file(const char *src, const char *dst, uint8_t *buf, ms_result_t *r) {
+    int in, out, rc = 0;
+    struct stat st;
+    in = open(src, O_RDONLY | O_NOFOLLOW);
+    if (in < 0 || fstat(in, &st) != 0 || !S_ISREG(st.st_mode)) {
+        snprintf(r->why, sizeof r->why, "%s can't be read (%s)", src, strerror(in < 0 ? errno : EINVAL));
+        if (in >= 0) close(in);
+        return -1;
+    }
+    (void)unlink(dst);
+    out = open(dst, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
+    if (out < 0) {
+        snprintf(r->why, sizeof r->why, "%s can't be written (%s)", dst, strerror(errno));
+        close(in);
+        return -1;
+    }
+    for (;;) {
+        ssize_t got = read(in, buf, MS_CHUNK), at = 0;
+        if (got == 0) break;
+        if (got < 0) {
+            if (errno == EINTR) continue;
+            snprintf(r->why, sizeof r->why, "%s: %s", src, strerror(errno));
+            rc = -1;
+            break;
+        }
+        while (at < got) {
+            ssize_t w = write(out, buf + at, (size_t)(got - at));
+            if (w < 0 && errno == EINTR) continue;
+            if (w <= 0) {
+                snprintf(r->why, sizeof r->why, "%s: %s", dst, w < 0 ? strerror(errno) : "nothing written");
+                rc = -1;
+                break;
+            }
+            at += w;
+        }
+        if (rc) break;
+        r->bytes += (uint64_t)got;
+        keep_alive();
+    }
+    if (rc == 0 && fsync(out) != 0) {
+        snprintf(r->why, sizeof r->why, "%s: %s", dst, strerror(errno));
+        rc = -1;
+    }
+    close(in);
+    if (close(out) != 0 && rc == 0) {
+        snprintf(r->why, sizeof r->why, "%s: %s", dst, strerror(errno));
+        rc = -1;
+    }
+    if (rc) (void)unlink(dst);
+    return rc;
+}
+
+/* Removes one of our own backup folders (files and user folders, two levels, no links). */
+static void remove_backup(const char *dir) {
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    if (d) {
+        while ((e = readdir(d)) != NULL) {
+            char p[PATH_MAX];
+            struct stat st;
+            if (e->d_name[0] == '.' && (e->d_name[1] == 0 || (e->d_name[1] == '.' && e->d_name[2] == 0))) continue;
+            if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p || lstat(p, &st) != 0) continue;
+            if (S_ISDIR(st.st_mode) && ms_user_ok(e->d_name)) {
+                DIR *u = opendir(p);
+                struct dirent *f;
+                if (u) {
+                    while ((f = readdir(u)) != NULL) {
+                        char q[PATH_MAX];
+                        if (f->d_name[0] == '.' && (f->d_name[1] == 0 || (f->d_name[1] == '.' && f->d_name[2] == 0)))
+                            continue;
+                        if ((size_t)snprintf(q, sizeof q, "%s/%s", p, f->d_name) < sizeof q) (void)unlink(q);
+                    }
+                    closedir(u);
+                }
+                (void)rmdir(p);
+            } else if (!S_ISDIR(st.st_mode)) {
+                (void)unlink(p);
+            }
+        }
+        closedir(d);
+    }
+    (void)rmdir(dir);
+}
+
+static int mkdir_one(const char *p) { return mkdir(p, 0777) == 0 || errno == EEXIST ? 0 : -1; }
+
+/* MS_BACKUPS and the folders above it. */
+static int make_backups_root(void) {
+    char p[PATH_MAX];
+    size_t i, n = strlen(MS_BACKUPS);
+    if (n >= sizeof p) return -1;
+    memcpy(p, MS_BACKUPS, n + 1);
+    for (i = 1; i < n; i++) {
+        if (p[i] != '/') continue;
+        p[i] = 0;
+        (void)mkdir_one(p);
+        p[i] = '/';
+    }
+    return mkdir_one(p);
+}
+
+static uint64_t free_on(const char *path) {
+    struct statfs st;
+    if (statfs(path, &st) != 0) return 0;
+    return (uint64_t)st.f_bavail * (uint64_t)st.f_bsize;
+}
+
+static void make_stamp(char *out, size_t cap, const char *suffix) {
+    time_t now = time(NULL);
+    struct tm tm;
+    char t[20];
+    if (!localtime_r(&now, &tm) || strftime(t, sizeof t, "%Y%m%d-%H%M%S", &tm) != 15) snprintf(t, sizeof t, "19700101-000000");
+    snprintf(out, cap, "%s%s", t, suffix);
+}
+
+/* The users that have a save folder for tid on the PS4 (only those in `only` when n_only > 0). */
+static int users_with(const char *tid, char users[][9], int max, char (*only)[9], int n_only) {
+    DIR *d = opendir(MS_HOME);
+    struct dirent *e;
+    int n = 0;
+    if (!d) return 0;
+    while ((e = readdir(d)) != NULL && n < max) {
+        char dir[PATH_MAX];
+        int k, in = n_only <= 0;
+        if (!ms_user_ok(e->d_name)) continue;
+        for (k = 0; k < n_only; k++)
+            if (!strcmp(only[k], e->d_name)) in = 1;
+        if (!in || !ms_save_dir(e->d_name, tid, dir, sizeof dir)) continue;
+        if ((size_t)snprintf(users[n], 9, "%s", e->d_name) >= 9) continue;
+        n++;
+    }
+    closedir(d);
+    return n;
+}
+
+/* The backup itself (g_lock held). */
+static int backup_locked(const char *tid, const char *suffix, char (*only)[9], int n_only, ms_result_t *r) {
+    char users[MS_USERS_MAX][9], tdir[PATH_MAX], sdir[PATH_MAX];
+    int nu, i, j, k, tries;
+    files_t *f = NULL;
+    uint8_t *buf = NULL;
+    FILE *js;
+    int rc = MS_ERR;
+    nu = users_with(tid, users, MS_USERS_MAX, only, n_only);
+    if (!(f = malloc(sizeof *f)) || !(buf = malloc(MS_CHUNK))) {
+        snprintf(r->why, sizeof r->why, "out of memory");
+        goto out;
+    }
+    /* what there is, and the room for it */
+    r->need = 0;
+    for (i = 0; i < nu; i++) {
+        char dir[PATH_MAX];
+        if (!ms_save_dir(users[i], tid, dir, sizeof dir)) continue;
+        list_files(dir, f);
+        r->need += f->total;
+        if (f->n == 0) users[i][0] = 0;
+    }
+    for (i = j = 0; i < nu; i++)
+        if (users[i][0]) memmove(users[j++], users[i], 9);
+    nu = j;
+    if (nu == 0) {
+        rc = MS_NOTHING;
+        goto out;
+    }
+    if (make_backups_root() != 0 ||
+        (size_t)snprintf(tdir, sizeof tdir, MS_BACKUPS "/%s", tid) >= sizeof tdir || mkdir_one(tdir) != 0) {
+        snprintf(r->why, sizeof r->why, "the backup folder can't be made (%s)", strerror(errno));
+        goto out;
+    }
+    r->free_bytes = free_on(MS_BACKUPS);
+    if (r->free_bytes < r->need + MS_MARGIN) {
+        rc = MS_NO_SPACE;
+        goto out;
+    }
+    /* a folder of its own: never one made the same second */
+    for (tries = 0;; tries++) {
+        make_stamp(r->stamp, sizeof r->stamp, suffix);
+        if ((size_t)snprintf(sdir, sizeof sdir, "%s/%s", tdir, r->stamp) >= sizeof sdir) goto out;
+        if (mkdir(sdir, 0777) == 0) break;
+        if (errno != EEXIST || tries >= 2) {
+            snprintf(r->why, sizeof r->why, "the backup folder can't be made (%s)", strerror(errno));
+            goto out;
+        }
+        sleep(1);
+    }
+    for (i = 0; i < nu; i++) {
+        char from[PATH_MAX], to[PATH_MAX];
+        if (!ms_save_dir(users[i], tid, from, sizeof from)) continue;
+        list_files(from, f);
+        if ((size_t)snprintf(to, sizeof to, "%s/%s", sdir, users[i]) >= sizeof to || mkdir(to, 0777) != 0) {
+            snprintf(r->why, sizeof r->why, "the backup folder can't be made (%s)", strerror(errno));
+            remove_backup(sdir);
+            goto out;
+        }
+        for (k = 0; k < f->n; k++) {
+            char a[PATH_MAX], b[PATH_MAX];
+            if ((size_t)snprintf(a, sizeof a, "%s/%s", from, f->name[k]) >= sizeof a ||
+                (size_t)snprintf(b, sizeof b, "%s/%s", to, f->name[k]) >= sizeof b || copy_file(a, b, buf, r) != 0) {
+                /* a backup that is not whole is not kept */
+                remove_backup(sdir);
+                r->files = 0;
+                goto out;
+            }
+            r->files++;
+        }
+        r->users++;
+    }
+    {
+        char jp[PATH_MAX];
+        int jfd = -1;
+        js = NULL;
+        if ((size_t)snprintf(jp, sizeof jp, "%s/backup.json", sdir) < sizeof jp &&
+            (jfd = open(jp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644)) >= 0 && (js = fdopen(jfd, "w")) == NULL)
+            close(jfd);
+        if (js != NULL) {
+            fprintf(js, "{\"title_id\":\"%s\",\"users\":[", tid);
+            for (i = 0; i < nu; i++) fprintf(js, "%s\"%s\"", i ? "," : "", users[i]);
+            fprintf(js, "],\"files\":%d,\"bytes\":%llu}\n", r->files, (unsigned long long)r->bytes);
+            fclose(js);
+        }
+    }
+    rc = MS_OK;
+out:
+    free(f);
+    free(buf);
+    return rc;
+}
+
+int ms_backup(const char *tid, ms_result_t *r) {
+    int rc;
+    memset(r, 0, sizeof *r);
+    if (!mg_title_id_ok(tid)) {
+        snprintf(r->why, sizeof r->why, "not a title ID");
+        return MS_ERR;
+    }
+    if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
+    rc = backup_locked(tid, "", NULL, 0, r);
+    pthread_mutex_unlock(&g_lock);
+    return rc;
+}
+
+/* Whether a game runs (the engine's rule: anything but a clear "no" from the PS4 is a yes), or
+ * this title's process. */
+static int game_running(const char *tid) {
+#ifdef MS_HOST_TEST
+    (void)tid;
+    return ms_test_running;
+#else
+    uint8_t out[256];
+    size_t n = 0;
+    static const char body[] = "{\"op\":\"running\"}";
+    if (apps_lifecycle(body, sizeof body - 1, out, sizeof out - 1, &n) != 0 || n >= sizeof out) return 1;
+    out[n] = 0;
+    if (!strstr((const char *)out, "\"running\":false")) return 1;
+    return proc_title_running(tid) == 1;
+#endif
+}
+
+/* Puts one save back in dir: image then key, each through a temporary name; a key that can't be
+ * put in place after its image was brings the image the PS4 had back (from `old`, the copy made
+ * first). 0, or -1 with r->why. */
+static int put_pair(const char *dir, const char *bdir, const char *image, const char *key, const char *old,
+                    uint8_t *buf, ms_result_t *r) {
+    char ti[PATH_MAX], tk[PATH_MAX], di[PATH_MAX], dk[PATH_MAX], s[PATH_MAX];
+    snprintf(ti, sizeof ti, "%s/" MS_TMP_IMAGE, dir);
+    snprintf(tk, sizeof tk, "%s/" MS_TMP_KEY, dir);
+    if (image) {
+        if ((size_t)snprintf(s, sizeof s, "%s/%s", bdir, image) >= sizeof s || copy_file(s, ti, buf, r) != 0) return -1;
+    }
+    if (key) {
+        if ((size_t)snprintf(s, sizeof s, "%s/%s", bdir, key) >= sizeof s || copy_file(s, tk, buf, r) != 0) {
+            (void)unlink(ti);
+            return -1;
+        }
+    }
+    if (image) {
+        snprintf(di, sizeof di, "%s/%s", dir, image);
+        if (rename(ti, di) != 0) {
+            set_why(r, "%s: %s", di, strerror(errno));
+            (void)unlink(ti);
+            (void)unlink(tk);
+            return -1;
+        }
+        r->files++;
+    }
+    if (key) {
+        snprintf(dk, sizeof dk, "%s/%s", dir, key);
+        if (rename(tk, dk) != 0) {
+            set_why(r, "%s: %s", dk, strerror(errno));
+            (void)unlink(tk);
+            /* never a new image with the old key: the image the PS4 had goes back */
+            if (image && old) {
+                char to[PATH_MAX];
+                ms_result_t scratch;
+                memset(&scratch, 0, sizeof scratch);
+                snprintf(to, sizeof to, "%s/" MS_TMP_OLD, dir);
+                if (copy_file(old, to, buf, &scratch) == 0 && rename(to, di) != 0) (void)unlink(to);
+            }
+            return -1;
+        }
+        r->files++;
+    }
+    return 0;
+}
+
+int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
+    char bdir[PATH_MAX], users[MS_USERS_MAX][9], safety[PATH_MAX];
+    struct stat st;
+    DIR *d;
+    struct dirent *e;
+    int nu = 0, i, k, rc = MS_ERR;
+    uint64_t need = 0;
+    files_t *f = NULL;
+    uint8_t *buf = NULL;
+    memset(r, 0, sizeof *r);
+    safety[0] = 0;
+    if (!mg_title_id_ok(tid) || !ms_stamp_ok(stamp) ||
+        (size_t)snprintf(bdir, sizeof bdir, MS_BACKUPS "/%s/%s", tid, stamp) >= sizeof bdir || lstat(bdir, &st) != 0 ||
+        !S_ISDIR(st.st_mode)) {
+        snprintf(r->why, sizeof r->why, "no such backup");
+        return MS_ERR;
+    }
+    if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
+    if (game_running(tid)) {
+        rc = MS_RUNNING;
+        goto out;
+    }
+    if (!(f = malloc(sizeof *f)) || !(buf = malloc(MS_CHUNK))) {
+        snprintf(r->why, sizeof r->why, "out of memory");
+        goto out;
+    }
+    /* the users of the backup that have this game's save folder on the PS4 */
+    if ((d = opendir(bdir)) != NULL) {
+        while ((e = readdir(d)) != NULL && nu < MS_USERS_MAX) {
+            char p[PATH_MAX], dir[PATH_MAX];
+            if (!ms_user_ok(e->d_name)) continue;
+            if ((size_t)snprintf(p, sizeof p, "%s/%s", bdir, e->d_name) >= sizeof p) continue;
+            if (lstat(p, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+            list_files(p, f);
+            if (f->n == 0) continue;
+            if (!ms_save_dir(e->d_name, tid, dir, sizeof dir)) {
+                r->skipped++;
+                continue;
+            }
+            if ((size_t)snprintf(users[nu], 9, "%s", e->d_name) >= 9) continue;
+            need += f->total;
+            nu++;
+        }
+        closedir(d);
+    }
+    if (nu == 0) {
+        rc = MS_NOTHING;
+        goto out;
+    }
+    r->need = need;
+    r->free_bytes = free_on(MS_HOME);
+    if (r->free_bytes < need + MS_MARGIN) {
+        rc = MS_NO_SPACE;
+        goto out;
+    }
+    /* What the PS4 has now, first: a put-back can be undone. */
+    {
+        ms_result_t s;
+        int b;
+        memset(&s, 0, sizeof s);
+        b = backup_locked(tid, MS_BEFORE, users, nu, &s);
+        if (b == MS_NO_SPACE) {
+            r->need = s.need;
+            r->free_bytes = s.free_bytes;
+            rc = MS_NO_SPACE;
+            goto out;
+        }
+        if (b != MS_OK && b != MS_NOTHING) {
+            set_why(r, "the copy of the saves on the PS4 now failed, nothing was put back: %s", s.why);
+            goto out;
+        }
+        if (b == MS_OK) snprintf(safety, sizeof safety, MS_BACKUPS "/%s/%s", tid, s.stamp);
+        else safety[0] = 0;
+    }
+    for (i = 0; i < nu; i++) {
+        char from[PATH_MAX], dir[PATH_MAX];
+        int wrote = 0;
+        if (!ms_save_dir(users[i], tid, dir, sizeof dir)) continue;
+        if ((size_t)snprintf(from, sizeof from, "%s/%s", bdir, users[i]) >= sizeof from) continue;
+        list_files(from, f);
+        for (k = 0; k < f->n; k++) {
+            const char *nm = f->name[k], *image = NULL, *key = NULL;
+            char other[220], old[PATH_MAX];
+            int has_old = 0;
+            if (strncmp(nm, "sdimg_", 6) == 0) {
+                image = nm;
+                snprintf(other, sizeof other, "%s.bin", nm + 6);
+                if (find_file(f, other) >= 0) key = other;
+            } else {
+                /* a key: on its own only when its image is not in the backup */
+                snprintf(other, sizeof other, "sdimg_%.*s", (int)(strlen(nm) - 4), nm);
+                if (find_file(f, other) >= 0) continue;
+                key = nm;
+            }
+            if (image && safety[0]) {
+                struct stat os;
+                has_old = (size_t)snprintf(old, sizeof old, "%s/%s/%s", safety, users[i], image) < sizeof old &&
+                          lstat(old, &os) == 0 && S_ISREG(os.st_mode);
+            }
+            if (put_pair(dir, from, image, key, has_old ? old : NULL, buf, r) != 0) r->failed += key && image ? 2 : 1;
+            else wrote = 1;
+        }
+        if (wrote) r->users++;
+    }
+    if (safety[0]) {
+        const char *sl = strrchr(safety, '/');
+        snprintf(r->stamp, sizeof r->stamp, "%s", sl ? sl + 1 : "");
+    }
+    rc = r->files > 0 || r->failed == 0 ? MS_OK : MS_ERR;
+out:
+    pthread_mutex_unlock(&g_lock);
+    free(f);
+    free(buf);
+    return rc;
+}
+
+/* ---- pages ---- */
+#ifndef MS_HOST_TEST
+
+#define TITLES_MAX 300
+
+typedef struct {
+    char tid[10];
+    uint64_t size;
+    uint32_t users; /* bit i: g_users[i] */
+} title_t;
+
+typedef struct {
+    char id[9];
+    char name[24];
+} user_t;
+
+/* The users with a home folder, named from the PS4's accounts when it says. */
+static int read_users(user_t *u, int max) {
+    DIR *d = opendir(MS_HOME);
+    struct dirent *e;
+    char *js = malloc(8192);
+    size_t jn = 0;
+    int n = 0;
+    if (js && acc_users_rpc((uint8_t *)js, 8191, &jn) == 0 && jn < 8192) js[jn] = 0;
+    else if (js) js[0] = 0;
+    if (d) {
+        while ((e = readdir(d)) != NULL && n < max) {
+            const char *p;
+            if (!ms_user_ok(e->d_name)) continue;
+            snprintf(u[n].id, sizeof u[n].id, "%s", e->d_name);
+            u[n].name[0] = 0;
+            /* ..."user_id":<n>,"name":"<name>"... */
+            for (p = js ? js : ""; (p = strstr(p, "\"user_id\":")) != NULL;) {
+                long long id = strtoll(p + 10, NULL, 10);
+                char hex[12];
+                p += 10;
+                snprintf(hex, sizeof hex, "%08x", (unsigned)(uint32_t)id);
+                if (strcmp(hex, u[n].id) != 0) continue;
+                if ((p = strstr(p, "\"name\":\"")) != NULL) {
+                    const char *q = p + 8;
+                    size_t l = 0;
+                    while (q[l] && q[l] != '"' && l + 1 < sizeof u[n].name) l++;
+                    memcpy(u[n].name, q, l);
+                    u[n].name[l] = 0;
+                }
+                break;
+            }
+            n++;
+        }
+        closedir(d);
+    }
+    free(js);
+    return n;
+}
+
+/* Every title with a save folder that holds saves, and its size, over all users. */
+static int read_titles(title_t *t, int max, const user_t *u, int nu, files_t *f) {
+    int n = 0, i;
+    for (i = 0; i < nu; i++) {
+        char sd[PATH_MAX];
+        DIR *d;
+        struct dirent *e;
+        snprintf(sd, sizeof sd, MS_HOME "/%s/savedata", u[i].id);
+        if (!(d = opendir(sd))) continue;
+        while ((e = readdir(d)) != NULL) {
+            char dir[PATH_MAX];
+            int k;
+            if (!mg_title_id_ok(e->d_name) || !ms_save_dir(u[i].id, e->d_name, dir, sizeof dir)) continue;
+            list_files(dir, f);
+            if (f->n == 0) continue;
+            for (k = 0; k < n && strcmp(t[k].tid, e->d_name); k++) {}
+            if (k == n) {
+                if (n >= max) continue;
+                memset(&t[n], 0, sizeof t[n]);
+                memcpy(t[n].tid, e->d_name, 10);
+                n++;
+            }
+            t[k].size += f->total;
+            t[k].users |= 1u << i;
+        }
+        closedir(d);
+    }
+    return n;
+}
+
+/* Backups of tid, newest first: how many (at most max). */
+static int backups_of(const char *tid, char out[][32], int max) {
+    char p[PATH_MAX];
+    DIR *d;
+    struct dirent *e;
+    int n = 0, i, j;
+    snprintf(p, sizeof p, MS_BACKUPS "/%s", tid);
+    if (!(d = opendir(p))) return 0;
+    while ((e = readdir(d)) != NULL) {
+        if (!ms_stamp_ok(e->d_name)) continue;
+        /* keep the newest `max`: insertion by name, descending */
+        for (i = 0; i < n && strcmp(out[i], e->d_name) > 0; i++) {}
+        if (i >= max) continue;
+        if (n < max) n++;
+        for (j = n - 1; j > i; j--) memcpy(out[j], out[j - 1], 32);
+        snprintf(out[i], 32, "%s", e->d_name);
+    }
+    closedir(d);
+    return n;
+}
+
+static const char *name_in(const mg_game_t *g, int ng, const char *tid) {
+    int i;
+    for (i = 0; i < ng; i++)
+        if (!strcmp(g[i].title_id, tid)) return g[i].name;
+    return tid;
+}
+
+static void game_name(const char *tid, char *out, size_t cap) {
+    mg_game_t g;
+    snprintf(out, cap, "%s", mg_find(tid, &g) ? g.name : tid);
+}
+
+static void say_error(mpg_t *pg, const char *why) { mp_fail(pg, NAV_SAVES, why, "/saves"); }
+
+static void say_space(mpg_t *pg, const ms_result_t *r) {
+    char need[32], fr[32];
+    mb_t t;
+    const char *vars[] = { "need", need, "free", fr, NULL };
+    mh_size_text(r->need + MS_MARGIN, need);
+    mh_size_text(r->free_bytes, fr);
+    mb_init(&t);
+    mp_tf(&t, pg, "minion_saves_no_space", "Not enough free space on the PS4: this needs {need}, {free} is free.", vars);
+    mp_result(pg, NAV_SAVES, "bad", mb_str(&t), "/saves");
+    mb_free(&t);
+}
+
+static void say_busy(mpg_t *pg) {
+    mb_t t;
+    mb_init(&t);
+    mp_t(&t, pg, "minion_saves_busy", "Another backup or put-back is running. Try again when it is done.");
+    mp_result(pg, NAV_SAVES, "warn", mb_str(&t), "/saves");
+    mb_free(&t);
+}
+
+static void saves(mpg_t *pg) {
+    user_t users[MS_USERS_MAX];
+    title_t *t = calloc(TITLES_MAX, sizeof *t);
+    mg_game_t *games = calloc(TITLES_MAX, sizeof *games);
+    files_t *f = malloc(sizeof *f);
+    int nu, nt, ng, i, j;
+    mb_t b;
+    if (!t || !games || !f) {
+        free(t);
+        free(games);
+        free(f);
+        mp_fail(pg, NAV_SAVES, "out of memory", "/");
+        return;
+    }
+    minion_extend_deadline(30000);
+    nu = read_users(users, MS_USERS_MAX);
+    nt = read_titles(t, TITLES_MAX, users, nu, f);
+    ng = mg_list(games, TITLES_MAX);
+    if (ng < 0) ng = 0;
+    mb_init(&b);
+    mb_put(&b, "<p class=\"muted\">");
+    mp_t(&b, pg, "minion_saves_intro_ps4",
+         "Back up a game's saves to this PS4's own storage, and put a backup back. A backup goes back to the same PS4 "
+         "and user.");
+    mb_put(&b, "</p>");
+    if (nt == 0) {
+        mb_put(&b, "<p class=\"muted\">");
+        mp_t(&b, pg, "minion_saves_none", "No saves found on the PS4.");
+        mb_put(&b, "</p>");
+    }
+    for (i = 0; i < nt; i++) {
+        char size[32], list[5][32];
+        int nb, shown = 0;
+        mh_size_text(t[i].size, size);
+        mb_put(&b, "<div class=\"card\"><div class=\"row\"><img class=\"icon\" alt=\"\" src=\"/icon/game?title_id=");
+        mb_enc(&b, t[i].tid);
+        mb_put(&b, "\"><div class=\"grow\"><div class=\"name\">");
+        mb_esc(&b, name_in(games, ng, t[i].tid));
+        mb_put(&b, "</div><div class=\"muted\">");
+        mb_esc(&b, t[i].tid);
+        mb_put(&b, " \xc2\xb7 ");
+        mb_esc(&b, size);
+        for (j = 0; j < nu; j++) {
+            if (!(t[i].users & (1u << j))) continue;
+            mb_put(&b, shown++ ? ", " : " \xc2\xb7 ");
+            mb_esc(&b, users[j].name[0] ? users[j].name : users[j].id);
+        }
+        mb_put(&b, "</div></div>");
+        {
+            const char *fl[] = { "title_id", t[i].tid, NULL };
+            mp_post_button(&b, pg, "/saves/backup", fl, mp_tr(pg, "minion_saves_backup", "Back up now"), "");
+        }
+        mb_put(&b, "</div><p><b>");
+        mp_t(&b, pg, "minion_saves_backups", "Backups");
+        mb_put(&b, "</b></p>");
+        nb = backups_of(t[i].tid, list, 5);
+        if (nb == 0) {
+            mb_put(&b, "<p class=\"muted\">");
+            mp_t(&b, pg, "minion_saves_no_backups", "No backup yet.");
+            mb_put(&b, "</p>");
+        }
+        for (j = 0; j < nb; j++) {
+            char when[40];
+            mb_t href;
+            ms_stamp_words(list[j], when, sizeof when);
+            mb_put(&b, "<div class=\"row\"><div class=\"grow\">");
+            mb_esc(&b, when);
+            if (strlen(list[j]) > 15) {
+                mb_put(&b, " <span class=\"muted\">");
+                mp_t(&b, pg, "minion_saves_before_restore", "(kept before a backup was put back)");
+                mb_put(&b, "</span>");
+            }
+            mb_put(&b, "</div>");
+            mb_init(&href);
+            mb_put(&href, "/saves/restore?title_id=");
+            mb_enc(&href, t[i].tid);
+            mb_put(&href, "&backup=");
+            mb_enc(&href, list[j]);
+            mp_link_button(&b, mb_str(&href), mp_tr(pg, "minion_saves_restore", "Put back"), "alt");
+            mb_free(&href);
+            mb_put(&b, "</div>");
+        }
+        mb_put(&b, "</div>");
+    }
+    free(t);
+    free(games);
+    free(f);
+    mp_page(pg, NAV_SAVES, mp_tr(pg, "minion_nav_saves", "Saves"), &b, NULL);
+    mb_free(&b);
+}
+
+static void saves_backup(mpg_t *pg) {
+    char tid[16];
+    ms_result_t r;
+    int rc;
+    if (!mp_check(pg)) return;
+    if (mp_form(pg, "title_id", tid, sizeof tid) != 1 || !mg_title_id_ok(tid)) {
+        say_error(pg, "not a title ID");
+        return;
+    }
+    minion_extend_deadline(30000);
+    rc = ms_backup(tid, &r);
+    if (rc == MS_OK) {
+        char files[16], size[32];
+        mb_t t;
+        const char *vars[] = { "files", files, "size", size, NULL };
+        snprintf(files, sizeof files, "%d", r.files);
+        mh_size_text(r.bytes, size);
+        mb_init(&t);
+        mp_tf(&t, pg, "minion_saves_backed_up", "Backed up {files} files ({size}).", vars);
+        mp_result(pg, NAV_SAVES, "ok", mb_str(&t), "/saves");
+        mb_free(&t);
+    } else if (rc == MS_NOTHING) {
+        mb_t t;
+        mb_init(&t);
+        mp_t(&t, pg, "minion_saves_none", "No saves found on the PS4.");
+        mp_result(pg, NAV_SAVES, "warn", mb_str(&t), "/saves");
+        mb_free(&t);
+    } else if (rc == MS_NO_SPACE) {
+        say_space(pg, &r);
+    } else if (rc == MS_BUSY) {
+        say_busy(pg);
+    } else {
+        say_error(pg, r.why[0] ? r.why : "the backup failed");
+    }
+}
+
+static int restore_fields(mpg_t *pg, int form, char *tid, char *st) {
+    char p[PATH_MAX];
+    struct stat s;
+    int (*get)(const mpg_t *, const char *, char *, size_t) = form ? mp_form : mp_query;
+    if (get(pg, "title_id", tid, 16) != 1 || get(pg, "backup", st, 32) != 1 || !mg_title_id_ok(tid) || !ms_stamp_ok(st))
+        return 0;
+    snprintf(p, sizeof p, MS_BACKUPS "/%s/%s", tid, st);
+    return lstat(p, &s) == 0 && S_ISDIR(s.st_mode);
+}
+
+static void restore_ask(mpg_t *pg) {
+    char tid[16], st[32], name[128], when[40];
+    mb_t b, t;
+    if (!restore_fields(pg, 0, tid, st)) {
+        say_error(pg, "no such backup");
+        return;
+    }
+    game_name(tid, name, sizeof name);
+    ms_stamp_words(st, when, sizeof when);
+    mb_init(&b);
+    mb_init(&t);
+    {
+        const char *vars[] = { "name", name, "when", when, NULL };
+        mp_tf(&t, pg, "minion_restore_confirm_ps4",
+              "Put the saves of {name} from the backup of {when} back? The game's saves on the PS4 now are replaced. A "
+              "copy of them is kept on the PS4 first, with the backups.",
+              vars);
+    }
+    mp_note(&b, "warn", mb_str(&t));
+    {
+        const char *f[] = { "title_id", tid, "backup", st, NULL };
+        mp_post_button(&b, pg, "/saves/restore", f, mp_tr(pg, "minion_yes", "Yes, do it"), "bad");
+    }
+    mp_link_button(&b, "/saves", mp_tr(pg, "minion_no", "No, go back"), "alt");
+    mp_page(pg, NAV_SAVES, name, &b, NULL);
+    mb_free(&t);
+    mb_free(&b);
+}
+
+static void restore(mpg_t *pg) {
+    char tid[16], st[32];
+    ms_result_t r;
+    int rc;
+    mb_t t;
+    if (!mp_check(pg)) return;
+    if (!restore_fields(pg, 1, tid, st)) {
+        say_error(pg, "no such backup");
+        return;
+    }
+    minion_extend_deadline(30000);
+    rc = ms_restore(tid, st, &r);
+    mb_init(&t);
+    if (rc == MS_RUNNING) {
+        mp_t(&t, pg, "minion_restore_close_game", "Close the game first: saves can't be put back while it runs.");
+        mp_result(pg, NAV_SAVES, "warn", mb_str(&t), "/saves");
+    } else if (rc == MS_NOTHING) {
+        mp_t(&t, pg, "minion_restore_nothing",
+             "This backup has no saves for a user who has this game's saves on the PS4. Play the game and save once "
+             "first.");
+        mp_result(pg, NAV_SAVES, "warn", mb_str(&t), "/saves");
+    } else if (rc == MS_NO_SPACE) {
+        say_space(pg, &r);
+    } else if (rc == MS_BUSY) {
+        say_busy(pg);
+    } else if (rc == MS_OK) {
+        mb_t b;
+        char files[16], n[16];
+        mb_init(&b);
+        snprintf(files, sizeof files, "%d", r.files);
+        {
+            const char *vars[] = { "files", files, NULL };
+            mp_tf(&t, pg, "minion_restore_done", "The saves are back: {files} files put back.", vars);
+            mp_note(&b, "ok", mb_str(&t));
+        }
+        if (r.failed) {
+            const char *vars[] = { "n", n, "error", r.why, NULL };
+            snprintf(n, sizeof n, "%d", r.failed);
+            t.len = 0;
+            if (t.p) t.p[0] = 0;
+            mp_tf(&t, pg, "minion_restore_some_failed", "{n} files couldn't be put back: {error}", vars);
+            mp_note(&b, "bad", mb_str(&t));
+        }
+        if (r.skipped) {
+            const char *vars[] = { "n", n, NULL };
+            snprintf(n, sizeof n, "%d", r.skipped);
+            t.len = 0;
+            if (t.p) t.p[0] = 0;
+            mp_tf(&t, pg, "minion_restore_skipped",
+                  "{n} users in this backup were left out: they have no saves for this game on this PS4.", vars);
+            mp_note(&b, "warn", mb_str(&t));
+        }
+        mp_link_button(&b, "/saves", mp_tr(pg, "minion_back", "Back"), "");
+        mp_page(pg, NAV_SAVES, mp_tr(pg, "minion_nav_saves", "Saves"), &b, NULL);
+        mb_free(&b);
+    } else {
+        say_error(pg, r.why[0] ? r.why : "the saves could not be put back");
+    }
+    mb_free(&t);
+}
+
+const mroute_t minion_routes_saves[] = {
+    { MR_GET, "/saves", saves },
+    { MR_POST, "/saves/backup", saves_backup },
+    { MR_GET, "/saves/restore", restore_ask },
+    { MR_POST, "/saves/restore", restore },
+    { 0, "", NULL },
+};
+
+#endif

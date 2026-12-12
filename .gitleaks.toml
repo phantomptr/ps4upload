@@ -24,3 +24,7 @@ paths = ['''^tailnet/tests/(vectors_go\.h|fixtures/)''']
 [[allowlists]]
 description = "Vendored lwIP: a parameter's name in a header reads as a key"
 paths = ['''^third_party/lwip/src/include/lwip/apps/snmpv3\.h$''']
+
+[[allowlists]]
+description = "Vendored libsmb2: NIST SP 800-38A's sample AES key in a comment of its AES code"
+paths = ['''^payload/third_party/libsmb2/lib/aes_reference\.c$''']

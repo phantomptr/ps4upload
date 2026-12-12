@@ -61,6 +61,17 @@ pub(crate) fn reaches_minion_settings(path: &str) -> bool {
     reaches(path, crate::minion::ROUTE)
 }
 
+/// A change of Minion on a PS4 itself (`minion_ps4.rs`: on, off, other devices let in), however
+/// the path is written: the owner's to decide. Reading it is fine.
+pub(crate) fn changes_ps4_minion(method: &str, path: &str) -> bool {
+    !method.eq_ignore_ascii_case("GET")
+        && !method.eq_ignore_ascii_case("HEAD")
+        && reaches(
+            path.split('?').next().unwrap_or(path),
+            crate::minion_ps4::ROUTE,
+        )
+}
+
 /// A document the PS4 keeps for its devices that holds keys or passwords: every saved PS4
 /// (`consoles`, `state`), a device's settings backup, the Mesh Drives with their password hashes.
 fn is_key_document(name: &str) -> bool {
@@ -381,6 +392,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/log-level"),
     ("POST", "/api/ps4/log-level"),
     ("GET", "/api/ps4/logs"),
+    ("GET", "/api/ps4/minion"),
+    ("PUT", "/api/ps4/minion"),
     ("GET", "/api/ps4/net/interfaces"),
     ("GET", "/api/ps4/net/ports"),
     ("GET", "/api/ps4/nexhen"),
@@ -889,6 +902,23 @@ mod tests {
         }
         for fine in ["/api/settings", "/api/settings/minions", "/minion"] {
             assert!(!reaches_minion_settings(fine), "{fine}");
+        }
+    }
+
+    #[test]
+    fn a_change_of_minion_on_the_ps4_is_recognised_however_it_is_written() {
+        for written in [
+            "/api/ps4/minion",
+            "/API/PS4/Minion/",
+            "/api/ps4/%6Dinion?addr=x",
+            "/api/x/../ps4//minion",
+        ] {
+            assert!(changes_ps4_minion("PUT", written), "{written}");
+            assert!(changes_ps4_minion("post", written), "{written}");
+            assert!(!changes_ps4_minion("GET", written), "{written}");
+        }
+        for fine in ["/api/ps4/minions", "/api/settings/minion", "/minion"] {
+            assert!(!changes_ps4_minion("PUT", fine), "{fine}");
         }
     }
 

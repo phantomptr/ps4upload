@@ -3,6 +3,101 @@
 
 use super::*;
 
+/// Minion on the PS4 itself: on by default and for the PS4's own browser only; the owner turns it
+/// off or lets other devices in; an older helper says it does not have it; an agent may look but
+/// never change it.
+#[tokio::test(flavor = "multi_thread")]
+async fn minion_on_the_ps4_is_switched_by_the_owner_only() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+
+    // A helper from before Minion was on the PS4.
+    let (code, v) = req(a, "GET", "/api/ps4/minion?addr=127.0.0.1", b"").await;
+    assert_eq!((code, &v), (200, &json!({ "supported": false })));
+
+    node.with_minion();
+    let (code, v) = req(a, "GET", "/api/ps4/minion?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (&v["supported"], &v["enabled"], &v["lan"], &v["running"]),
+        (&json!(true), &json!(true), &json!(false), &json!(true)),
+        "{v}"
+    );
+    assert_eq!(v["port"], 9133);
+    assert_eq!(v["urls"]["ps4"], "http://127.0.0.1:9133/");
+    assert_eq!(v["urls"]["lan"], serde_json::Value::Null);
+
+    // Other devices let in: the address they open is the PS4's.
+    let (code, v) = req(
+        a,
+        "PUT",
+        "/api/ps4/minion",
+        br#"{"addr":"127.0.0.1","lan":true,"lang":"DE"}"#,
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["urls"]["lan"], "http://127.0.0.1:9133/", "{v}");
+    assert_eq!(node.minion(), Some((true, true, "de".into())));
+
+    // Off: the pages stop; the other switches stay.
+    let (code, v) = req(
+        a,
+        "PUT",
+        "/api/ps4/minion",
+        br#"{"addr":"127.0.0.1","enabled":false}"#,
+    )
+    .await;
+    assert_eq!(
+        (code, &v["enabled"], &v["running"]),
+        (200, &json!(false), &json!(false)),
+        "{v}"
+    );
+    assert_eq!(node.minion(), Some((false, true, "de".into())));
+
+    // Not one of the app's languages, and no PS4: refused before the helper.
+    let (code, _) = req(
+        a,
+        "PUT",
+        "/api/ps4/minion",
+        br#"{"addr":"127.0.0.1","lang":"xx"}"#,
+    )
+    .await;
+    assert_eq!(code, 400);
+    let (code, _) = req(a, "GET", "/api/ps4/minion", b"").await;
+    assert_eq!(code, 400);
+
+    // An agent may look, never change it.
+    let call = |id: u32, args: serde_json::Value| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+               "params": {"name": "api_request", "arguments": args}})
+        .to_string()
+    };
+    let body = call(
+        1,
+        json!({"method": "PUT", "path": "/api/ps4/minion",
+               "body": {"addr": "127.0.0.1", "enabled": true}}),
+    );
+    let (_, v) = req(a, "POST", "/mcp", body.as_bytes()).await;
+    assert_eq!(v["result"]["isError"], true, "{v}");
+    assert_eq!(node.minion(), Some((false, true, "de".into())));
+    let body = call(
+        2,
+        json!({"method": "GET", "path": "/api/ps4/minion", "query": {"addr": "127.0.0.1"}}),
+    );
+    let (_, v) = req(a, "POST", "/mcp", body.as_bytes()).await;
+    assert_ne!(v["result"]["isError"], true, "{v}");
+
+    // The owner's changes are in the audit log.
+    let (_, v) = req(a, "GET", "/api/audit?limit=50", b"").await;
+    let puts = v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["path"] == "/api/ps4/minion" && e["method"] == "PUT")
+        .count();
+    assert!(puts >= 2, "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn processes_are_listed_and_only_unprotected_ones_stopped() {
     let node = TestNode::start().await;

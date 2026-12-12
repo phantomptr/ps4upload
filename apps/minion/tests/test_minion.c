@@ -1,5 +1,5 @@
-/* PS4Upload Minion - the portable part on the computer: the address file, the languages, the
- * messages. make -C apps/minion unit
+/* PS4Upload Minion - the portable part on the computer: which address to open, the address file,
+ * the languages, the messages. make -C apps/minion unit
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,14 +50,35 @@ int main(void) {
     CHECK(url_of(big, out, sizeof out) == MINION_URL_OK);
     CHECK(url_of("http://a/b", out, 5) == MINION_URL_BAD);
 
-    /* 21 languages, each with its three messages; English for anything else. */
+    /* Which address: the helper's pages on this PS4 first, whatever the file says. */
+    {
+        const char *file = "http://192.168.1.10:19310/minion\n";
+        long fn = (long)strlen(file);
+        CHECK(minion_pick(1, file, fn, out, sizeof out) == MINION_OPEN_HELPER);
+        CHECK(strcmp(out, "http://127.0.0.1:9133/") == 0);
+        CHECK(minion_pick(1, NULL, -1, out, sizeof out) == MINION_OPEN_HELPER);
+        CHECK(strcmp(out, MINION_HELPER_URL) == 0);
+        /* No helper: the computer's address. */
+        CHECK(minion_pick(0, file, fn, out, sizeof out) == MINION_OPEN_COMPUTER);
+        CHECK(strcmp(out, "http://192.168.1.10:19310/minion") == 0);
+        /* Neither: no file, an empty one, or one that cannot be used. */
+        CHECK(minion_pick(0, NULL, -1, out, sizeof out) == MINION_OPEN_NONE && out[0] == 0);
+        CHECK(minion_pick(0, "\n", 1, out, sizeof out) == MINION_OPEN_NONE && out[0] == 0);
+        CHECK(minion_pick(0, "javascript:alert(1)", 19, out, sizeof out) == MINION_OPEN_NONE && out[0] == 0);
+        /* A buffer too small for the helper's address opens nothing rather than a cut one. */
+        CHECK(minion_pick(1, NULL, -1, out, 5) == MINION_OPEN_NONE && out[0] == 0);
+    }
+
+    /* 21 languages, each with its two messages; English for anything else. */
     all = minion_words_all(&count);
     CHECK(count == 21);
     for (i = 0; i < count; i++) {
-        CHECK(all[i].off && strstr(all[i].off, "Minion"));
-        CHECK(all[i].bad && strstr(all[i].bad, "Minion"));
+        CHECK(all[i].not_running && strstr(all[i].not_running, "PS4Upload"));
+        /* The setting it names: Settings › This PS4 › Minion. */
+        CHECK(strstr(all[i].not_running, "\xe2\x80\xba") != NULL);
+        CHECK(strstr(all[i].not_running, "{url}") == NULL);
         CHECK(all[i].no_browser && strstr(all[i].no_browser, "{url}"));
-        CHECK(strlen(all[i].off) < 1000 && strlen(all[i].no_browser) < 1000);
+        CHECK(strlen(all[i].not_running) < 1000 && strlen(all[i].no_browser) < 1000);
         for (j = 0; j < i; j++) CHECK(strcmp(all[i].code, all[j].code) != 0);
     }
     CHECK(strcmp(minion_words_for(1)->code, "en") == 0);

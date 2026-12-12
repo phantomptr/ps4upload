@@ -77,6 +77,8 @@ struct NodeState {
     cheat_refusal: Option<String>,
     /// The `mesh.device` and `mesh.settings` bodies it took.
     mesh_calls: Vec<serde_json::Value>,
+    /// Minion on the PS4 (`minion.tile`): (enabled, lan, lang); None, a helper from before it.
+    minion: Option<(bool, bool, String)>,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -803,6 +805,35 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 json!({ "ok": false, "err": "not_found" })
             })
         }
+        // Minion on the PS4 (`TestNode::with_minion`), as payload/src/minion_conf.c answers.
+        gen::METHOD_MINION_TILE if state.lock().unwrap().minion.is_some() => {
+            let mut st = state.lock().unwrap();
+            let (mut enabled, mut lan, mut lang) = st.minion.clone().unwrap_or_default();
+            if let Some(v) = b.get("enabled") {
+                let Some(v) = v.as_bool() else {
+                    return Some(text(json!({ "ok": false, "err": "bad_request" })));
+                };
+                enabled = v;
+            }
+            if let Some(v) = b.get("lan") {
+                let Some(v) = v.as_bool() else {
+                    return Some(text(json!({ "ok": false, "err": "bad_request" })));
+                };
+                lan = v;
+            }
+            if let Some(v) = b.get("lang") {
+                match v.as_str() {
+                    Some(l) if l.is_empty() || l.len() <= 7 => lang = l.to_string(),
+                    _ => return Some(text(json!({ "ok": false, "err": "bad_request" }))),
+                }
+            }
+            st.minion = Some((enabled, lan, lang.clone()));
+            text(
+                json!({ "ok": true, "supported": true, "enabled": enabled, "lan": lan,
+                         "lang": lang, "port": 9133, "running": enabled,
+                         "addrs": ["192.168.1.50"] }),
+            )
+        }
         gen::METHOD_USB_EJECT => match b["mount_point"].as_str() {
             Some("/mnt/usb0") => text(json!({ "ok": true })),
             Some("/mnt/usb1") => text(json!({ "ok": false, "err": "busy" })),
@@ -1365,6 +1396,17 @@ impl TestNode {
         let mut st = self.state.lock().unwrap();
         st.devices = true;
         st.installing = installing.map(String::from);
+    }
+
+    /// From now on it serves Minion on the PS4 (a helper from before does not): on, only for the
+    /// PS4's own browser, as a new helper starts.
+    pub fn with_minion(&self) {
+        self.state.lock().unwrap().minion = Some((true, false, String::new()));
+    }
+
+    /// Minion's switches on the stand-in: (enabled, lan, lang).
+    pub fn minion(&self) -> Option<(bool, bool, String)> {
+        self.state.lock().unwrap().minion.clone()
     }
 
     /// The changes to the list (and presence) it was asked for.

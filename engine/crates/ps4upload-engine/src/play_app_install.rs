@@ -2,7 +2,8 @@
 //! PS4Upload's own package install. Two apps, the same way ([`ConsoleApp`]):
 //! * PS4Upload Play (title `FAKE99264`), routes under `/api/play/app/`;
 //! * PS4Upload Minion (title `FAKE99266`), routes under `/api/minion/app/`: a tiny app that opens
-//!   the PS4's Internet Browser on Minion's address (apps/minion, minion/app_file.rs).
+//!   the PS4's Internet Browser on Minion: the helper's own pages on the PS4, else this
+//!   computer's (apps/minion, minion/app_file.rs).
 //!
 //! Each ships as a PS4 package with each release (`PS4Upload-Play-<version>-ps4.pkg`,
 //! `PS4Upload-Minion-<version>-ps4.pkg`, the same version as this engine). Installing it is a

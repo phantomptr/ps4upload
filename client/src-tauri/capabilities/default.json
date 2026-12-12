@@ -53,6 +53,9 @@
           "url": "https://login.tailscale.com/*"
         },
         {
+          "url": "http://*:9133/*"
+        },
+        {
           "url": "https://ps4upload.phantomptr.com"
         },
         {

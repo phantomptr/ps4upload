@@ -1,0 +1,210 @@
+/* Host test for minion_saves.c: the name and path rules, and a backup and put-back on folders laid
+ * out as a PS4's under MS_HOME / MS_BACKUPS (folders of the build). */
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "minion_saves.h"
+
+static int fails;
+#define CHECK(c)                                                                                                       \
+    do {                                                                                                               \
+        if (!(c)) {                                                                                                    \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c);                                               \
+            fails++;                                                                                                   \
+        }                                                                                                              \
+    } while (0)
+
+#define TID "CUSA01234"
+#define UA "1a2b3c4d"
+#define UB "0000beef"
+#define UC "cccccccc"
+
+static void mkdirs(const char *path) {
+    char p[1024];
+    size_t i;
+    snprintf(p, sizeof p, "%s", path);
+    for (i = 1; p[i]; i++) {
+        if (p[i] != '/') continue;
+        p[i] = 0;
+        (void)mkdir(p, 0777);
+        p[i] = '/';
+    }
+    (void)mkdir(p, 0777);
+}
+
+static void put(const char *dir, const char *name, const char *text) {
+    char p[1024];
+    FILE *f;
+    snprintf(p, sizeof p, "%s/%s", dir, name);
+    if (!(f = fopen(p, "wb"))) {
+        perror(p);
+        exit(2);
+    }
+    fputs(text, f);
+    fclose(f);
+}
+
+static int has(const char *dir, const char *name, const char *text) {
+    char p[1024], got[256];
+    FILE *f;
+    size_t n;
+    snprintf(p, sizeof p, "%s/%s", dir, name);
+    if (!(f = fopen(p, "rb"))) return 0;
+    n = fread(got, 1, sizeof got - 1, f);
+    fclose(f);
+    got[n] = 0;
+    return !text || !strcmp(got, text);
+}
+
+/* The names in dir starting with prefix: how many. */
+static int count_prefix(const char *dir, const char *prefix) {
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    int n = 0;
+    if (!d) return 0;
+    while ((e = readdir(d)) != NULL)
+        if (!strncmp(e->d_name, prefix, strlen(prefix))) n++;
+    closedir(d);
+    return n;
+}
+
+static void test_rules(void) {
+    char w[40];
+    CHECK(ms_user_ok("1a2b3c4d"));
+    CHECK(!ms_user_ok("1A2B3C4D"));
+    CHECK(!ms_user_ok("1a2b3c4"));
+    CHECK(!ms_user_ok("1a2b3c4d5"));
+    CHECK(!ms_user_ok("../../.."));
+    CHECK(!ms_user_ok(NULL));
+    CHECK(ms_stamp_ok("20261208-140359"));
+    CHECK(ms_stamp_ok("20261208-140359" MS_BEFORE));
+    CHECK(!ms_stamp_ok("20261208-140359-x"));
+    CHECK(!ms_stamp_ok("2026120-8140359"));
+    CHECK(!ms_stamp_ok("20261208-14035"));
+    CHECK(!ms_stamp_ok("../20261208-140359"));
+    ms_stamp_words("20261208-140359", w, sizeof w);
+    CHECK(!strcmp(w, "2026-12-08 14:03:59"));
+    ms_stamp_words("20261208-140359" MS_BEFORE, w, sizeof w);
+    CHECK(!strcmp(w, "2026-12-08 14:03:59"));
+    CHECK(ms_save_file_ok("sdimg_SAVEDATA00"));
+    CHECK(ms_save_file_ok("SAVEDATA00.bin"));
+    CHECK(ms_save_file_ok("sdimg_my save"));
+    CHECK(!ms_save_file_ok("sdimg_"));
+    CHECK(!ms_save_file_ok(".bin"));
+    CHECK(!ms_save_file_ok("sdimg_a/b"));
+    CHECK(!ms_save_file_ok("sdimg_a."));
+    CHECK(!ms_save_file_ok("sdimg_.."));
+    CHECK(!ms_save_file_ok("param.sfo"));
+    CHECK(!ms_save_file_ok(".minion-put-image"));
+    CHECK(!ms_save_file_ok("sdimg_a\nb"));
+}
+
+int main(void) {
+    char p[1024], ua[1024], ub[1024], dir[1024];
+    ms_result_t r;
+    int rc;
+    test_rules();
+    snprintf(p, sizeof p, "rm -rf '%s' '%s'", MS_HOME, MS_BACKUPS);
+    if (system(p) != 0) return 2;
+    snprintf(ua, sizeof ua, MS_HOME "/" UA "/savedata/" TID);
+    snprintf(ub, sizeof ub, MS_HOME "/" UB "/savedata/" TID);
+    mkdirs(ua);
+    mkdirs(ub);
+    put(ua, "sdimg_SAVE0", "image-1");
+    put(ua, "SAVE0.bin", "key-1");
+    put(ua, "notes.txt", "not a save");
+    CHECK((size_t)snprintf(p, sizeof p, "%s/sdimg_LINK", ua) < sizeof p);
+    CHECK(symlink("/etc/hosts", p) == 0); /* a link is never a save file */
+
+    /* the save folder rule */
+    CHECK(ms_save_dir(UA, TID, dir, sizeof dir) == 1 && !strcmp(dir, ua));
+    CHECK(ms_save_dir(UA, "CUSA99999", dir, sizeof dir) == 0 && dir[0] == 0);
+    CHECK(ms_save_dir("..", TID, dir, sizeof dir) == 0);
+    CHECK(ms_save_dir(UA, "../x", dir, sizeof dir) == 0);
+    {
+        /* a save folder that is a link to elsewhere: refused */
+        char ld[1024];
+        snprintf(ld, sizeof ld, MS_HOME "/dddddddd/savedata");
+        mkdirs(ld);
+        snprintf(ld, sizeof ld, MS_HOME "/dddddddd/savedata/" TID);
+        CHECK(symlink(ua, ld) == 0);
+        CHECK(ms_save_dir("dddddddd", TID, dir, sizeof dir) == 0);
+        snprintf(p, sizeof p, "rm -rf '" MS_HOME "/dddddddd'");
+        if (system(p) != 0) fails++;
+    }
+
+    /* nothing to back up for a title without saves; a bad title id */
+    CHECK(ms_backup("CUSA99999", &r) == MS_NOTHING);
+    CHECK(ms_backup("../etc", &r) == MS_ERR);
+
+    /* a backup: only the save pair, only users that have one */
+    rc = ms_backup(TID, &r);
+    CHECK(rc == MS_OK);
+    CHECK(r.files == 2 && r.users == 1 && r.bytes == 12 && ms_stamp_ok(r.stamp) && strlen(r.stamp) == 15);
+    snprintf(dir, sizeof dir, MS_BACKUPS "/" TID "/%s/" UA, r.stamp);
+    CHECK(has(dir, "sdimg_SAVE0", "image-1") && has(dir, "SAVE0.bin", "key-1"));
+    CHECK(!has(dir, "notes.txt", NULL) && !has(dir, "sdimg_LINK", NULL));
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s", r.stamp);
+    CHECK(has(p, "backup.json", NULL));
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s/" UB, r.stamp);
+    {
+        struct stat st;
+        CHECK(stat(p, &st) != 0); /* user b has no saves: no folder */
+    }
+    {
+        char stamp[32];
+        snprintf(stamp, sizeof stamp, "%s", r.stamp);
+
+        /* the game changes its save; a user in the backup has no save folder on this PS4 */
+        put(ua, "sdimg_SAVE0", "image-2");
+        put(ua, "SAVE0.bin", "key-2");
+        snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s/" UC, stamp);
+        mkdirs(p);
+        put(p, "sdimg_X", "x");
+
+        /* refused while a game runs: nothing written */
+        ms_test_running = 1;
+        CHECK(ms_restore(TID, stamp, &r) == MS_RUNNING);
+        CHECK(has(ua, "sdimg_SAVE0", "image-2"));
+        ms_test_running = 0;
+
+        CHECK(ms_restore(TID, "20000101-000000", &r) == MS_ERR);
+        CHECK(ms_restore(TID, "../../x", &r) == MS_ERR);
+        CHECK(ms_restore("CUSA99999", stamp, &r) == MS_ERR);
+
+        sleep(1); /* the copy kept first gets a stamp of its own */
+        rc = ms_restore(TID, stamp, &r);
+        CHECK(rc == MS_OK);
+        CHECK(r.files == 2 && r.failed == 0 && r.users == 1 && r.skipped == 1);
+        CHECK(has(ua, "sdimg_SAVE0", "image-1") && has(ua, "SAVE0.bin", "key-1"));
+        CHECK(has(ua, "notes.txt", "not a save")); /* other files stay */
+        CHECK(count_prefix(ua, ".minion-") == 0);  /* no temporary file left */
+        /* what the PS4 had is kept first */
+        CHECK(strlen(r.stamp) > 15 && ms_stamp_ok(r.stamp));
+        snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s/" UA, r.stamp);
+        CHECK(has(p, "sdimg_SAVE0", "image-2") && has(p, "SAVE0.bin", "key-2"));
+        /* the user without a save folder on the PS4 got none */
+        {
+            struct stat st;
+            CHECK(stat(MS_HOME "/" UC, &st) != 0);
+        }
+
+        /* a backup whose users have no save folder here: nothing to put back */
+        snprintf(p, sizeof p, MS_BACKUPS "/" TID "/20200101-000000/" UC);
+        mkdirs(p);
+        put(p, "sdimg_X", "x");
+        CHECK(ms_restore(TID, "20200101-000000", &r) == MS_NOTHING);
+    }
+    snprintf(p, sizeof p, "rm -rf '%s' '%s'", MS_HOME, MS_BACKUPS);
+    if (system(p) != 0) fails++;
+    if (fails) {
+        fprintf(stderr, "minion_saves_selftest: %d failed\n", fails);
+        return 1;
+    }
+    printf("minion_saves_selftest: ok\n");
+    return 0;
+}

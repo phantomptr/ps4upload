@@ -119,6 +119,13 @@ impl McpState {
                  decide, in the app under Settings."
             ));
         }
+        // Nor Minion on a PS4 itself: turning it on or off, or letting other devices open it.
+        if catalog_routes::changes_ps4_minion(method.as_str(), path) {
+            return Err(format!(
+                "{label} is refused: Minion on the PS4, and whether other devices may open it, \
+                 is the owner's to decide, in the app under Settings › This PS4 › Minion."
+            ));
+        }
         // Nor what a PS4 keeps that holds keys: saved PS4s, settings backups, drive passwords.
         if catalog_routes::reaches_a_key_document(path, query, body) {
             return Err(format!(

@@ -1,0 +1,84 @@
+/* Minion on the PS4: the helper's own install queue. Packages are installed one at a time through
+ * the PS4's background installer (install.h: a file on the PS4 or a USB drive by its path; a
+ * package on a network share or at an http link by its address, the share's through the helper's
+ * own loopback server, minion_smb.h). The queue is kept in MINION_DATA_DIR/queue.json, so it
+ * survives a helper restart (an install that was running is shown as stopped).
+ *
+ * A source ("src") is one of:
+ *   /data/..., /mnt/usb<N>/..., /mnt/ext<N>/...   a .pkg on the PS4 or a drive
+ *   smb://<share id>/<path>                       a .pkg on a saved network share
+ *   http://... (https:// when the installer takes it)  a .pkg at a link */
+#ifndef PS4UPLOAD_MINION_QUEUE_H
+#define PS4UPLOAD_MINION_QUEUE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define MQ_MAX 64
+
+enum {
+    MQ_WAITING = 0,
+    MQ_STARTING,   /* reading the package, handing it to the installer */
+    MQ_INSTALLING, /* the installer has it: done/size move */
+    MQ_DONE,
+    MQ_FAILED,
+    MQ_STOPPED, /* stopped by the user, or the helper restarted */
+};
+
+typedef struct {
+    uint32_t id;
+    int state;
+    char src[1024];
+    char label[256];     /* the package's title, else its file name */
+    char title_id[10];
+    char content_id[40];
+    char version[12];
+    uint64_t size, done; /* bytes; done moves while installing */
+    int task;            /* the installer's task, -1 when none */
+    int replace;         /* uninstall what is there first (asked first) */
+    char err[200];       /* why it failed (the installer's or the helper's words) */
+    int64_t added_ms, finished_ms; /* wall clock */
+} mq_item_t;
+
+/* Adds a package: its id (>0), or 0 with err set (a source Minion does not take, a full queue). */
+uint32_t mq_add(const char *src, const char *label, int replace, char *err, size_t ecap);
+/* A copy of the queue, oldest first: how many (at most max). *paused set when not NULL. */
+int mq_snapshot(mq_item_t *out, int max, int *paused);
+/* One item by id: 1 found. */
+int mq_get(uint32_t id, mq_item_t *out);
+/* "up", "down", "remove" (not while it installs), "retry" (a failed or stopped one waits again),
+ * "reinstall" (the same, removing what is installed first): 0, or -1 when it cannot. */
+int mq_act(uint32_t id, const char *act);
+/* Stops what installs now (the installer's cancel): 0 (also off the PS4's download list), 1
+ * (stopped, still listed there), or -1 with err. */
+int mq_stop(uint32_t id, char *err, size_t ecap);
+/* Pause (1) or go on (0): a paused queue starts nothing new. */
+void mq_pause(int on);
+/* Removes the finished, failed and stopped items: how many. */
+int mq_clear(void);
+/* A short signature of what is listed (ids and states): a page reloads when it changes. */
+void mq_sig(char out[24]);
+
+/* One item as a row, as the Queue page and Home show it: its name, its state in words (element
+ * id "s-<id>") and a bar while it installs ("p-<id>"), the ids /queue.json's items use; with
+ * `buttons`, the row's actions (move, remove, retry, stop). */
+#include "minion_page.h"
+void mq_row_html(mb_t *b, const mpg_t *pg, const mq_item_t *it, int buttons);
+/* The item's state in words, raw (not escaped): "Waiting", "Installing 42%", "Failed: <why>". */
+void mq_state_text(const mpg_t *pg, const mq_item_t *it, char *out, size_t cap);
+
+/* Starts the queue's thread (the helper's start) and stops it (the helper's stop, bounded). */
+int mq_start(void);
+void mq_shutdown(void);
+
+#ifdef MINION_QUEUE_HOST_TEST
+/* The test's own queue file, poll interval, and the queue read again from its file. */
+void mq_test_file(const char *path);
+void mq_test_tick(unsigned ms);
+void mq_test_reset(void);
+/* queue.json's text: its length, or -1; and back (0, or -1). */
+int mq_format(const mq_item_t *items, int n, int paused, uint32_t next_id, mb_t *out);
+int mq_parse(const char *text, size_t len, mq_item_t *items, int max, int *n, int *paused, uint32_t *next_id);
+#endif
+
+#endif

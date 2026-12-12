@@ -3196,6 +3196,42 @@
         },
         "type": "object"
       },
+      "MinionBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "enabled": {
+            "description": "The pages on or off.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "lan": {
+            "description": "Other devices on the network may open the pages too.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "lang": {
+            "description": "The pages' language, one of the app's (\"\" for the PS4 browser's own).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "MinionChange": {
         "additionalProperties": false,
         "properties": {
@@ -24087,6 +24123,149 @@
               "console"
             ],
             "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/minion": {
+      "get": {
+        "description": "`GET /api/ps4/minion?addr=` → `{supported:true, enabled, lan, lang, port, running, addrs,\nurls:{ps4, lan}}`: Minion on the PS4 itself. `urls.ps4` is what the PS4's own browser opens\n(`http://127.0.0.1:9133/`); `urls.lan` the address other devices open, from the address the\nengine reaches the PS4 at (null while they may not). `running`: the pages answer now. An older\nhelper without Minion: `{supported:false}` (send the helper again).",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Minion on the PS4 itself: on or off, who may open it, and the addresses to open",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/ps4/minion {addr, enabled?, lan?, lang?}`: the owner's switches for Minion on that\nPS4; what is left out stays. The same answer as GET, after the change. A choice the PS4 could\nnot keep: 500 `save_failed`, nothing changed. Agents cannot call it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "supported": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Turn Minion on the PS4 on or off, or let other devices open it (the owner's; agents cannot)",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
             "name": "addr",
             "required": false
           },

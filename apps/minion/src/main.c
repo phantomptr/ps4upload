@@ -1,20 +1,32 @@
 /* PS4Upload Minion - the PS4 app (title FAKE99266): opens the PS4's own Internet Browser on
- * Minion's address, then closes back to the home screen. The address comes from a file PS4Upload
- * keeps on this PS4 while Minion is on (minion.h: /data/ps4upload-minion/url.txt). No file:
- * Minion is off, and the PS4's notification says how to turn it on. The app has no network code
- * of its own and changes nothing on the PS4 but its own log.
+ * Minion, then closes back to the home screen. Which address (minion_pick in minion.c):
+ *   1. The PS4Upload helper's own Minion pages on this PS4, http://127.0.0.1:9133/, when a TCP
+ *      connect to 127.0.0.1:9133 succeeds within 1.5 s (on by default while the helper runs;
+ *      the app turns it off per PS4 in Settings › This PS4 › Minion).
+ *   2. Otherwise the computer's Minion, from the address file the PS4Upload app keeps on this PS4
+ *      while "Minion from this computer" is on (minion.h: /data/ps4upload-minion/url.txt).
+ *   3. Otherwise the PS4's notification says, in the PS4's language, to start the helper and
+ *      check that Minion is on.
+ * The connect is the app's only network use: it sends nothing and closes at once. The app
+ * changes nothing on the PS4 but its own log.
  *
- * The system calls are declared here (the OpenOrbis toolchain's stubs link them):
+ * The system calls are declared here (the OpenOrbis toolchain's stubs link them; socket,
+ * setsockopt, connect, poll and getsockopt are libkernel's):
  *   sceSystemServiceLaunchWebBrowser(uri, param) - libSceSystemService; param NULL, as the PS4
  *       Payload SDK's browser sample calls it.
  *   sceKernelSendNotificationRequest - libkernel; the request layout the PS4Upload helper uses
  *       (payload/src/notify.c).
  * SPDX-License-Identifier: GPL-3.0-or-later */
+#include <arpa/inet.h>
+#include <errno.h>
 #include <fcntl.h>
+#include <netinet/in.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -86,11 +98,58 @@ static long read_file(const char *path, char *buf, size_t cap) {
     return got;
 }
 
+/* The PS4's sockets take non-blocking mode as this socket option (SO_NBIO), as PS4Upload Play
+ * sets it (apps/play/src/net/net.cpp); fcntl's O_NONBLOCK is not what its network stack reads. */
+#define MINION_SO_NBIO 0x1200
+
+/* 1 when something takes a TCP connection on 127.0.0.1:9133 within MINION_HELPER_WAIT_MS.
+ * Nothing is sent; the connection closes at once. */
+static int helper_answers(void) {
+    struct sockaddr_in a;
+    struct pollfd p;
+    socklen_t len;
+    int fd, rc, on = 1, err = 0;
+
+    fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+        say("helper: socket failed (%d)", errno);
+        return 0;
+    }
+    if (setsockopt(fd, SOL_SOCKET, MINION_SO_NBIO, &on, sizeof on) != 0) say("helper: no non-blocking mode (%d)", errno);
+    memset(&a, 0, sizeof a);
+    a.sin_len = (uint8_t)sizeof a;
+    a.sin_family = AF_INET;
+    a.sin_port = htons(MINION_HELPER_PORT);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    rc = connect(fd, (struct sockaddr *)&a, sizeof a);
+    if (rc != 0) {
+        if (errno != EINPROGRESS && errno != EWOULDBLOCK && errno != EALREADY && errno != EINTR) {
+            say("helper: connect failed (%d)", errno);
+            close(fd);
+            return 0;
+        }
+        memset(&p, 0, sizeof p);
+        p.fd = fd;
+        p.events = POLLOUT;
+        rc = poll(&p, 1, MINION_HELPER_WAIT_MS);
+        len = sizeof err;
+        if (rc <= 0 || (p.revents & (POLLERR | POLLHUP | POLLNVAL)) || !(p.revents & POLLOUT) ||
+            getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0 || err != 0) {
+            say("helper: no answer (poll %d, events %#x, error %d)", rc, (unsigned)p.revents, err);
+            close(fd);
+            return 0;
+        }
+    }
+    close(fd);
+    say("helper: answered on port %d", MINION_HELPER_PORT);
+    return 1;
+}
+
 int main(void) {
     char raw[MINION_URL_MAX + 64], url[MINION_URL_MAX + 1], msg[1024];
     const minion_words *w;
-    int lang = -1, r, rc;
-    long n;
+    int lang = -1, pick, rc, helper;
+    long n = -1;
 
     mkdir(MINION_DIR, 0777);
     g_log = open(MINION_DIR "/log.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
@@ -100,11 +159,16 @@ int main(void) {
     w = minion_words_for(lang);
     say("language: %d (%s)", lang, w->code);
 
-    n = read_file(MINION_URL_FILE, raw, sizeof raw);
-    r = minion_read_url(raw, n, url, sizeof url);
-    say("address file: %ld bytes, %s", n, r == MINION_URL_OK ? url : r == MINION_URL_NONE ? "none" : "not usable");
-    if (r != MINION_URL_OK) {
-        notify(r == MINION_URL_NONE ? w->off : w->bad);
+    helper = helper_answers();
+    /* The computer's address file only matters when the helper's pages do not answer. */
+    if (!helper) {
+        n = read_file(MINION_URL_FILE, raw, sizeof raw);
+        say("address file: %ld bytes", n);
+    }
+    pick = minion_pick(helper, raw, n, url, sizeof url);
+    say("open: %s", pick == MINION_OPEN_NONE ? "nothing" : url);
+    if (pick == MINION_OPEN_NONE) {
+        notify(w->not_running);
         leave();
     }
     rc = sceSystemServiceLaunchWebBrowser(url, NULL);

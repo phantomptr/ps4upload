@@ -100,6 +100,7 @@ mod mesh_drive_io;
 mod mesh_drive_plan;
 pub mod messages;
 pub mod minion;
+pub mod minion_ps4;
 pub mod missing_games;
 pub mod net;
 pub mod net_doctor;
@@ -615,6 +616,8 @@ pub fn router(state: AppState) -> Router {
             post(console_tools::install_cancel),
         )
         .route("/api/ps4/usb/eject", post(console_tools::usb_eject))
+        // Minion on the PS4 itself (the helper's pages, port 9133): on, off, and who may open it.
+        .route("/api/ps4/minion", get(minion_ps4::get).put(minion_ps4::put))
         .route("/api/ps4/registry/read", post(registry::read_route))
         .route("/api/ps4/syslog", get(console_logs::syslog))
         .route("/api/ps4/klog", get(console_logs::klog))

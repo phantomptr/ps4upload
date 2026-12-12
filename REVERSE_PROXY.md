@@ -128,8 +128,9 @@ location /ps4/ {
 }
 ```
 
-Open `/ps4/`. The API is then `/ps4/api/...`, Minion is `/ps4/minion`, and the container's health
-check asks `/ps4/api/version`.
+Open `/ps4/`. The API is then `/ps4/api/...`, the server's Minion ("Minion from this computer")
+is `/ps4/minion`, and the container's health check asks `/ps4/api/version`. Minion on the PS4
+itself (port 9133 on the PS4) never goes through the proxy.
 
 ## Package downloads
 

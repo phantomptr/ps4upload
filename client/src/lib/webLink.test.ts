@@ -36,6 +36,8 @@ describe("the pages the app may open", () => {
       // Tailscale: the sign-in link the engine hands over, and the page that lists devices.
       "https://login.tailscale.com/a/0123456789abcd",
       "https://login.tailscale.com/admin/machines",
+      // Minion on a PS4 that lets other devices in (Settings › This PS4 › Minion, Open here).
+      "http://192.168.1.50:9133/",
     ]) {
       expect(opens(url), url).toBe(true);
     }
