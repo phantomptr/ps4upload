@@ -508,7 +508,7 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<DeleteBody>) -> Re
     let Some(c) = st.client.clone() else {
         return no_client();
     };
-    let mut results = Vec::with_capacity(paths.len());
+    let mut results = Vec::new();
     for path in paths {
         let Some(files) = delete_paths(&path) else {
             results.push(json!({ "path": path, "ok": false, "error": "not_allowed" }));
