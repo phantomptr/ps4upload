@@ -11,6 +11,7 @@ What's new in PS4Upload, written for humans.
   work again. Click the picture to play again. A small "Ctrl+Alt to release" shows while you play,
   and the first time a card says so. Change the key, hide the reminder, or turn off "Hold Esc to
   release too" in Settings › Controls › Shortcuts. Not tested in the Mac app yet.
+- **Phones**: What's new and other windows stay below the status bar, so their close button can be tapped. It sat under the status bar on Android.
 
 ## 0.0.17
 
