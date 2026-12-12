@@ -58,14 +58,20 @@ export function linePoints(
 
 export type CheckTone = "good" | "warn" | "bad" | "idle";
 
+/** What a check's Fix button does from here: set the PS4's clock to this computer's, or list
+ *  the leftover files and delete them once asked. */
+export type HealthFixAction = "sync_clock" | "clean_junk";
+
 /** One line of the health list: its words (i18n key and params), and a fix with where to do it. */
 export interface HealthCheck {
-  id: "helper" | "helper_version" | "space" | "goldhen" | "loader_port" | "clock";
+  id: "helper" | "helper_version" | "space" | "goldhen" | "loader_port" | "clock" | "junk";
   tone: CheckTone;
   key: string;
   params?: Record<string, string | number>;
   fixKey?: string;
   fixTo?: string;
+  /** A one-click fix. */
+  action?: HealthFixAction;
 }
 
 export interface HealthInput {
@@ -86,6 +92,8 @@ export interface HealthInput {
   defaultPort: number;
   /** Seconds the PS4's clock is ahead of this computer's: null not known; left out: no line. */
   clockOffsetS?: number | null;
+  /** The leftover files: how many and their size; null not known; left out: no line. */
+  junk?: { count: number; size: string } | null;
 }
 
 /** A clock this far off is worth fixing (the engine's `off`). */
@@ -164,8 +172,23 @@ export function healthChecks(i: HealthInput): HealthCheck[] {
         key: i.clockOffsetS > 0 ? "health_clock_ahead" : "health_clock_behind",
         params: { minutes },
         fixKey: "health_fix_clock",
+        action: "sync_clock",
       });
     } else out.push({ id: "clock", tone: "good", key: "health_clock_ok" });
+  }
+
+  if (i.junk !== undefined) {
+    if (i.junk === null) out.push({ id: "junk", tone: "idle", key: "health_junk_unknown" });
+    else if (i.junk.count > 0)
+      out.push({
+        id: "junk",
+        tone: "warn",
+        key: "health_junk_found",
+        params: { count: i.junk.count, size: i.junk.size },
+        fixKey: "health_fix_junk",
+        action: "clean_junk",
+      });
+    else out.push({ id: "junk", tone: "good", key: "health_junk_ok" });
   }
   return out;
 }

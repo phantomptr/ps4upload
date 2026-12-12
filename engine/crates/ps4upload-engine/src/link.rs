@@ -219,9 +219,287 @@ pub fn file_name(url: &str) -> String {
     String::from_utf8_lossy(&out).to_string()
 }
 
+// ---------------------------------------------------------------- A link into a PS4 folder
+
+/// The most one ranged read asks the link's server for.
+const SEND_READ: u64 = 8 << 20;
+/// Tries of one ranged read before the upload ends (the upload itself resumes from what the PS4
+/// holds on a retry).
+const SEND_TRIES: u32 = 4;
+
+/// The upload's reason when the link's server stopped answering.
+pub const LINK_SERVER: &str = "link_unreachable";
+
+/// The name a link's file is saved under on the PS4, or why there is none.
+pub fn save_name(url: &str) -> Result<String, &'static str> {
+    let name = file_name(url);
+    let name = name.trim();
+    let path = url.trim().split(['?', '#']).next().unwrap_or(url);
+    let host_only = path.ends_with('/')
+        || path
+            .split("://")
+            .nth(1)
+            .is_none_or(|rest| !rest.trim_end_matches('/').contains('/'));
+    if host_only
+        || name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains(['/', '\\', '\0'])
+        || name.len() > 255
+    {
+        return Err("the link does not end in a file name");
+    }
+    Ok(name.to_string())
+}
+
+/// One file at a link, as an upload's source.
+struct LinkSource {
+    url: String,
+    name: String,
+    size: u64,
+    cancel: Arc<std::sync::atomic::AtomicBool>,
+    fault: std::sync::Mutex<Option<String>>,
+}
+
+impl LinkSource {
+    fn meta(&self) -> ava1::source::SourceMeta {
+        ava1::source::SourceMeta {
+            size: self.size,
+            mtime: 0,
+            mode: 0o644,
+            is_dir: false,
+        }
+    }
+
+    fn note(&self, m: String) -> std::io::Error {
+        self.fault
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(|| m.clone());
+        std::io::Error::other(m)
+    }
+}
+
+/// The trait object the sender holds.
+struct Shared(Arc<LinkSource>);
+
+impl ava1::source::Source for Shared {
+    fn open(&self, rel: &str) -> std::io::Result<Box<dyn ava1::source::ReadAt>> {
+        if rel != self.0.name {
+            return Err(std::io::Error::from(std::io::ErrorKind::NotFound));
+        }
+        Ok(Box::new(LinkReader {
+            src: self.0.clone(),
+            held: (0, Vec::new()),
+        }))
+    }
+
+    fn list(&self, _rel: &str) -> std::io::Result<Vec<(String, ava1::source::SourceMeta)>> {
+        Ok(vec![(self.0.name.clone(), self.0.meta())])
+    }
+
+    fn stat(&self, rel: &str) -> std::io::Result<ava1::source::SourceMeta> {
+        if rel == self.0.name {
+            Ok(self.0.meta())
+        } else {
+            Ok(ava1::source::SourceMeta {
+                is_dir: true,
+                mode: 0o755,
+                ..Default::default()
+            })
+        }
+    }
+}
+
+struct LinkReader {
+    src: Arc<LinkSource>,
+    /// What the last read brought: where it starts, and the bytes.
+    held: (u64, Vec<u8>),
+}
+
+impl ava1::source::ReadAt for LinkReader {
+    fn read_at(&mut self, off: u64, buf: &mut [u8]) -> std::io::Result<usize> {
+        let size = self.src.size;
+        if buf.is_empty() || off >= size {
+            return Ok(0);
+        }
+        let (start, bytes) = &self.held;
+        if off < *start || off >= *start + bytes.len() as u64 {
+            let want = SEND_READ.max(buf.len() as u64).min(size - off);
+            let mut tries = 0;
+            let got = loop {
+                if self.src.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                    return Err(std::io::Error::other("stopped"));
+                }
+                match read_range(&self.src.url, off, want) {
+                    Ok(b) if !b.is_empty() => break b,
+                    Ok(_) => {
+                        let m = format!("the link's file ended at {off} of {size} bytes");
+                        return Err(self.src.note(m));
+                    }
+                    Err(e) if tries + 1 >= SEND_TRIES => return Err(self.src.note(e.to_string())),
+                    Err(_) => {
+                        tries += 1;
+                        std::thread::sleep(Duration::from_secs(2 * u64::from(tries)));
+                    }
+                }
+            };
+            self.held = (off, got);
+        }
+        let (start, bytes) = &self.held;
+        let from = &bytes[(off - start) as usize..];
+        let n = from.len().min(buf.len());
+        buf[..n].copy_from_slice(&from[..n]);
+        Ok(n)
+    }
+}
+
+/// Downloads `url` on this computer and sends it into the PS4 folder `dest_dir` as upload job
+/// `job_id`, read from the link piece by piece as it goes out (nothing is kept on this computer).
+/// The link must say its size and answer byte ranges. Reuse `job_id` to resume.
+#[allow(clippy::too_many_arguments)]
+pub async fn send(
+    client: &ps4upload_ava1::Client,
+    console: &str,
+    job_id: [u8; 16],
+    url: &str,
+    dest_dir: &str,
+    progress: Arc<ava1::send::Progress>,
+    cancel: Arc<std::sync::atomic::AtomicBool>,
+    tuning: &ps4upload_ava1::upload::Tuning,
+) -> Result<ps4upload_ava1::upload::Uploaded, ps4upload_ava1::upload::UploadError> {
+    use ps4upload_ava1::upload::UploadError;
+    let fail = |reason: &'static str, message: String| UploadError {
+        reason,
+        message,
+        source: None,
+    };
+    let name = save_name(url).map_err(|m| fail(LINK_SERVER, m.to_string()))?;
+    let u = url.to_string();
+    let probe = tokio::task::spawn_blocking(move || probe(&u))
+        .await
+        .map_err(|e| fail(LINK_SERVER, e.to_string()))?
+        .map_err(|e| fail(LINK_SERVER, e.to_string()))?;
+    if !probe.ranges {
+        return Err(fail(
+            LINK_SERVER,
+            "the link's server cannot send the file in pieces".to_string(),
+        ));
+    }
+    let src = Arc::new(LinkSource {
+        url: url.to_string(),
+        name: name.clone(),
+        size: probe.size,
+        cancel: cancel.clone(),
+        fault: std::sync::Mutex::default(),
+    });
+    let source: Arc<dyn ava1::source::Source> = Arc::new(Shared(src.clone()));
+    ps4upload_ava1::upload::upload_from(
+        client,
+        console,
+        job_id,
+        source,
+        (&name, false),
+        dest_dir,
+        progress,
+        cancel.clone(),
+        tuning,
+    )
+    .await
+    .map_err(|e| {
+        let fault = src.fault.lock().unwrap_or_else(|e| e.into_inner());
+        match &*fault {
+            _ if cancel.load(std::sync::atomic::Ordering::Relaxed) => {
+                fail("cancelled", "cancelled".to_string())
+            }
+            Some(m) if e.reason == "source" => fail(LINK_SERVER, format!("reading the link: {m}")),
+            _ => e,
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_is_saved_under_its_file_name() {
+        assert_eq!(
+            save_name("https://h/dir/My%20Game.pkg?x=1").as_deref(),
+            Ok("My Game.pkg")
+        );
+        assert_eq!(save_name("http://h:8080/a.zip").as_deref(), Ok("a.zip"));
+        for no in [
+            "https://h/",
+            "https://h",
+            "https://h/dir/",
+            "https://h/%2e%2e",
+            "https://h/a%2Fb",
+        ] {
+            assert!(save_name(no).is_err(), "{no}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_link_goes_into_a_ps4_folder() {
+        use axum::http::{header, HeaderMap, StatusCode};
+        use axum::response::IntoResponse;
+        let body: Vec<u8> = (0..(3usize << 20) + 17)
+            .map(|i| (i * 13 % 251) as u8)
+            .collect();
+        let served = Arc::new(body.clone());
+        let app = axum::Router::new().route(
+            "/files/{name}",
+            axum::routing::get(move |headers: HeaderMap| {
+                let b = served.clone();
+                async move {
+                    let size = b.len() as u64;
+                    match crate::pkg_host::parse_range(
+                        headers.get(header::RANGE).and_then(|v| v.to_str().ok()),
+                        size,
+                    ) {
+                        Ok(Some((s, e))) => (
+                            StatusCode::PARTIAL_CONTENT,
+                            [
+                                (header::CONTENT_RANGE, format!("bytes {s}-{e}/{size}")),
+                                (header::ACCEPT_RANGES, "bytes".to_string()),
+                            ],
+                            b[s as usize..=e as usize].to_vec(),
+                        )
+                            .into_response(),
+                        _ => (
+                            StatusCode::OK,
+                            [(header::ACCEPT_RANGES, "bytes".to_string())],
+                            b.to_vec(),
+                        )
+                            .into_response(),
+                    }
+                }
+            }),
+        );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let _ = axum::serve(l, app).await;
+        });
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let url = format!("http://127.0.0.1:{port}/files/Some%20Game.pkg");
+        let up = send(
+            &node.client,
+            &node.console(),
+            [7u8; 16],
+            &url,
+            "/data",
+            Arc::default(),
+            Arc::default(),
+            &ps4upload_ava1::upload::Tuning::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(up.bytes, body.len() as u64);
+        let got = std::fs::read(node.local_path("/data/Some Game.pkg")).unwrap();
+        assert_eq!(got, body);
+    }
 
     #[test]
     fn a_link_to_the_device_itself_is_told_apart() {

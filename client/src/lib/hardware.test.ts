@@ -108,6 +108,22 @@ describe("healthChecks", () => {
     expect(clock(30)?.tone).toBe("good");
     expect(clock(600)).toMatchObject({ tone: "warn", key: "health_clock_ahead", params: { minutes: 10 } });
     expect(clock(-3600)).toMatchObject({ tone: "warn", key: "health_clock_behind", params: { minutes: 60 } });
+    // Off: a one-click fix from here.
+    expect(clock(600)?.action).toBe("sync_clock");
+    expect(clock(30)?.action).toBeUndefined();
+  });
+
+  it("says what leftover files there are, with a fix that lists them first, only when asked", () => {
+    expect(healthChecks(base).some((c) => c.id === "junk")).toBe(false);
+    const junk = (j: { count: number; size: string } | null) => healthChecks({ ...base, junk: j }).find((c) => c.id === "junk");
+    expect(junk(null)?.tone).toBe("idle");
+    expect(junk({ count: 0, size: "0 B" })).toMatchObject({ tone: "good", key: "health_junk_ok" });
+    expect(junk({ count: 2, size: "1.5 GB" })).toMatchObject({
+      tone: "warn",
+      key: "health_junk_found",
+      params: { count: 2, size: "1.5 GB" },
+      action: "clean_junk",
+    });
   });
 });
 

@@ -50,6 +50,19 @@ Not tested on a PS4 or in the Mac app yet: tested in a browser.
 - **Settings › Files & saves**: download the PS4's system files (off by default, reading only),
   and keep folder sizes fresh in the background (off by default). **Data & reset** shows the game
   pictures kept on this computer and can clear them.
+- **Download from a link into a PS4 folder**: Files › more (⋯) › Download from a link. This
+  computer downloads the file and sends it to the folder that is open as it arrives; it shows in
+  Tasks and goes on where it stopped like any upload. Not tested on a PS4 yet.
+- **Rename from title** in Files: a package on the PS4 gets a name made from its title, title ID,
+  version and kind, with the same patterns as Games' Rename, or your own. Not tested on a PS4 yet.
+- **Health fixes things in one click**: Fix sets the PS4's clock to this computer's, and a new
+  "Leftover files" line lists unfinished uploads and old speed-test files, then deletes them only
+  after you have seen the list and said yes. Not tested on a PS4 yet.
+- **Space no file uses**, in Clean up: checks whether a USB or extended storage drive counts more
+  space as used than its files take, which is what a deleted file something still holds looks
+  like. Not tested on a PS4 yet.
+- **See the install links this computer is serving**: "Serving n" in Games lists them with how
+  much each sent, a Copy link, and Stop.
 - **Accounts › Remote Play** is now a full card: whether this app is paired with the PS4, the
   PS4's name, and the signed-in user's account ID as base64 and as a number, each with a copy
   button. Pair right there with the number the PS4 shows at Settings › Remote Play Connection

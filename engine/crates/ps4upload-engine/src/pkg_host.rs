@@ -114,6 +114,27 @@ struct Entry {
     last: Instant,
     /// Requests the PS4 made for it.
     fetches: u64,
+    /// Bytes sent for it (a part asked for twice counts twice).
+    sent: u64,
+    /// The link the PS4 was given, and what it is (its content ID); "" until [`PkgHost::describe`].
+    url: String,
+    name: String,
+}
+
+/// One package being served, as `GET /api/ps4/install/links` lists it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Served {
+    /// Its token: what `stop` takes.
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    pub size: u64,
+    pub sent: u64,
+    pub requests: u64,
+    /// Seconds since the PS4 last asked for it (or since it was made).
+    pub idle_s: u64,
+    /// Where it is read from: a path on this computer, or a `remote://` or http(s) source.
+    pub src: String,
 }
 
 /// A registration as the file keeps it.
@@ -126,6 +147,10 @@ struct Saved {
     mtime_ms: u64,
     /// When the PS4 last asked for it.
     last_ms: u64,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    name: String,
 }
 
 pub const FILE: &str = "pkg-host.json";
@@ -176,6 +201,9 @@ impl PkgHost {
                 size: k.size,
                 last,
                 fetches: 0,
+                sent: 0,
+                url: k.url,
+                name: k.name,
             };
             let entries = host.entries.get_mut().unwrap_or_else(|e| e.into_inner());
             entries.insert(k.token.clone(), entry);
@@ -221,6 +249,8 @@ impl PkgHost {
                         size: e.size,
                         mtime_ms: *mtimes.get(token)?,
                         last_ms: now.saturating_sub(e.last.elapsed().as_millis() as u64),
+                        url: e.url.clone(),
+                        name: e.name.clone(),
                     })
                 })
                 .collect()
@@ -232,10 +262,11 @@ impl PkgHost {
         *saved_at = Some(Instant::now());
     }
 
-    /// Bytes of it went out just now.
-    fn touch(&self, token: &str) {
+    /// `bytes` of it went out just now.
+    fn touch(&self, token: &str, bytes: u64) {
         if let Some(e) = self.entries.lock().unwrap().get_mut(token) {
             e.last = Instant::now();
+            e.sent = e.sent.saturating_add(bytes);
         }
         let due = self
             .saved_at
@@ -287,11 +318,76 @@ impl PkgHost {
                 size,
                 last: Instant::now(),
                 fetches: 0,
+                sent: 0,
+                url: String::new(),
+                name: String::new(),
             },
         );
         drop(e);
         self.save();
         token
+    }
+
+    /// The link `token` was handed out as, and what it is: for the list of what is served.
+    pub fn describe(&self, token: &str, url: &str, name: &str) {
+        if let Some(e) = self.entries.lock().unwrap().get_mut(token) {
+            e.url = url.to_string();
+            e.name = name.to_string();
+        }
+        self.save();
+    }
+
+    /// What is served now, the most recently asked for first.
+    pub fn list(&self) -> Vec<Served> {
+        let e = self.entries.lock().unwrap();
+        let mut out: Vec<(Duration, Served)> = e
+            .iter()
+            .filter(|(_, v)| v.last.elapsed() < IDLE_LIMIT)
+            .map(|(token, v)| {
+                let idle = v.last.elapsed();
+                let src = match &v.src {
+                    Src::Local(p) => p.display().to_string(),
+                    Src::Remote(_, name) => name.clone(),
+                };
+                let name = if v.name.is_empty() {
+                    src.rsplit(['/', '\\'])
+                        .next()
+                        .unwrap_or_default()
+                        .to_string()
+                } else {
+                    v.name.clone()
+                };
+                (
+                    idle,
+                    Served {
+                        id: token.clone(),
+                        name,
+                        url: v.url.clone(),
+                        size: v.size,
+                        sent: v.sent,
+                        requests: v.fetches,
+                        idle_s: idle.as_secs(),
+                        src,
+                    },
+                )
+            })
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.id.cmp(&b.1.id)));
+        out.into_iter().map(|(_, s)| s).collect()
+    }
+
+    /// Stops serving `ids`: a request for one is a 404 from now on. How many there were.
+    pub fn stop(&self, ids: &[String]) -> usize {
+        let n = {
+            let mut e = self.entries.lock().unwrap();
+            ids.iter()
+                .filter(|id| e.remove(id.as_str()).is_some())
+                .count()
+        };
+        if n > 0 {
+            self.save();
+        }
+        n
     }
 
     /// `path` was registered or read by the PS4 within `within`: an install may be using it.
@@ -449,7 +545,7 @@ async fn serve(
                     }
                 }
             })
-            .inspect(move |_| host.touch(&token));
+            .inspect(move |r| host.touch(&token, r.as_ref().map_or(0, |b| b.len() as u64)));
             return resp
                 .body(Body::from_stream(stream))
                 .unwrap()
@@ -482,10 +578,38 @@ async fn serve(
             Err(e) => Some((Err(e), (f, 0))),
         }
     })
-    .inspect(move |_| host.touch(&token));
+    .inspect(move |r| host.touch(&token, r.as_ref().map_or(0, |b| b.len() as u64)));
     resp.body(Body::from_stream(stream))
         .unwrap()
         .into_response()
+}
+
+/// `GET /api/ps4/install/links` → `{links:[{id, name, url, size, sent, requests, idle_s, src}]}`:
+/// the packages this computer is serving to a PS4's installer (Stream & install), the most
+/// recently asked for first. `sent` counts every byte sent (a part asked for again counts again).
+pub async fn links(State(st): State<AppState>) -> Response {
+    Json(json!({ "links": st.pkg_host.list() })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct StopBody {
+    #[serde(default)]
+    ids: Vec<String>,
+}
+
+/// `POST /api/ps4/install/links/stop {ids}` → `{stopped}`: those links answer 404 from now on (an
+/// install still downloading one stops getting it).
+pub async fn links_stop(State(st): State<AppState>, Json(b): Json<StopBody>) -> Response {
+    if b.ids.is_empty() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "ids: the links to stop",
+        );
+    }
+    let stopped = st.pkg_host.stop(&b.ids);
+    ps4upload_core::clog!(Info, "install", "stopped serving {stopped} package link(s)");
+    Json(json!({ "stopped": stopped })).into_response()
 }
 
 /// This computer's address on the network that reaches `console` (no packet is sent), or the one
@@ -692,6 +816,7 @@ async fn stream_steps(
         "http://{ip}:{port}/pkg-host/{token}/{}.pkg",
         info.content_id
     );
+    st.pkg_host.describe(&token, &url, &info.content_id);
     ps4upload_core::clog!(
         Info,
         "install",
@@ -1041,6 +1166,28 @@ mod tests {
         .await;
         assert!(String::from_utf8_lossy(&part).starts_with("HTTP/1.1 206"));
         assert!(part.ends_with(&big[at as usize..at as usize + 20]));
+
+        // The list says what is served and how much went out; a stopped link is a 404.
+        host.describe(
+            &token,
+            "http://192.0.2.5:19311/pkg-host/t/a.pkg",
+            "UP0000-CUSA00001_00-X",
+        );
+        let listed = host.list();
+        assert_eq!(listed.len(), 2);
+        let x = listed.iter().find(|l| l.id == token).unwrap();
+        assert_eq!(x.name, "UP0000-CUSA00001_00-X");
+        assert_eq!(x.url, "http://192.0.2.5:19311/pkg-host/t/a.pkg");
+        assert_eq!(x.size, data.len() as u64);
+        assert_eq!(x.requests, 2);
+        assert_eq!(x.sent, data.len() as u64 + 10);
+        let r = listed.iter().find(|l| l.id == remote).unwrap();
+        assert_eq!(r.name, "x.pkg");
+        assert_eq!(r.src, "remote://nas-1/g/x.pkg");
+        assert_eq!(host.stop(&[token.clone(), "nope".into()]), 1);
+        assert_eq!(host.list().len(), 1);
+        let gone = get(format!("/pkg-host/{token}/a.pkg"), None).await;
+        assert!(gone.starts_with(b"HTTP/1.1 404"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
