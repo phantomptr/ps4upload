@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 0.0.17
+
 Tried on a PS4 Pro: Minion from the PS4 itself (opened by the PS4Upload Minion app), its pages, a
 package install from the PS4, a payload download, and backing up and putting back saves. Installs
 from network shares and links are not tested on a PS4 yet. Send the helper again after updating.
