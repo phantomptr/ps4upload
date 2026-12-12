@@ -1,10 +1,14 @@
-// The stream's two keyboard & mouse shortcuts (Settings › Controls › Shortcuts):
-//   release  gives the keyboard and mouse back to this computer. By default a chord: Ctrl+Option
-//            (Mac) / Ctrl+Alt pressed and let go with no other key in between, as VMware does.
-//            Ctrl+Alt+<key> still reaches the PS4: the modifiers go to it as they happen, and when
-//            the chord completes everything is let go.
-//   cycle    switches the input mode (Controller → Keyboard & mouse → Mixed). Ctrl+Alt+M.
-// Kept per device. A shortcut is modifiers plus one key, or (release only) two or more modifiers.
+// The stream's keyboard & mouse shortcut (Settings › Controls › Shortcuts):
+//   release  gives the keyboard and mouse back to this computer: the keys stop playing the PS4
+//            (the keyboard controls let go of every button they hold), the mouse is no longer
+//            captured (mouse aim, the hidden pointer), and the app has the keys again. By default
+//            a chord: Ctrl+Option (Mac) / Ctrl+Alt pressed and let go with no other key in
+//            between. Ctrl+Alt+<key> still reaches the PS4: the modifiers go to it as they
+//            happen, and when the chord completes everything is let go.
+// There is no "switch input mode" shortcut: a PS4 stream has one input mode (the keyboard and
+// mouse drive the controller). A PS4 has no native keyboard & mouse mode to switch to yet
+// (rp_kbm_unavailable), so there is nothing to cycle through.
+// Kept per device (state/kbm.ts). A shortcut is modifiers plus one key, or two or more modifiers.
 
 /** Modifiers and a key (KeyboardEvent.code); `code: null` = modifiers alone (a chord). */
 export interface Shortcut {
@@ -15,16 +19,14 @@ export interface Shortcut {
   code: string | null;
 }
 
-export type ShortcutKind = "release" | "cycle";
+export type ShortcutKind = "release";
 
 export interface Shortcuts {
   release: Shortcut;
-  cycle: Shortcut;
 }
 
 export const DEFAULT_SHORTCUTS: Readonly<Shortcuts> = Object.freeze({
-  release: { ctrl: true, alt: true, shift: false, meta: false, code: null },
-  cycle: { ctrl: true, alt: true, shift: false, meta: false, code: "KeyM" },
+  release: Object.freeze({ ctrl: true, alt: true, shift: false, meta: false, code: null }),
 });
 
 type Mod = "ctrl" | "alt" | "shift" | "meta";
@@ -179,9 +181,9 @@ export class ChordDetector {
 }
 
 /** What a key event does under the shortcuts: `consume` = the key-up of a shortcut's key. */
-export type ShortcutAction = "release" | "cycle" | "consume" | null;
+export type ShortcutAction = "release" | "consume" | null;
 
-/** Watches the key events going to the stream for the two shortcuts. */
+/** Watches the key events going to the stream for the release shortcut. */
 export class ShortcutListener {
   private chord: ChordDetector;
   /** Keys whose key-down was a shortcut: their key-up is the shortcut's too. */
@@ -198,13 +200,10 @@ export class ShortcutListener {
       this.chord.key(e.code, false);
       return "consume";
     }
-    if (down && !modOf(e.code)) {
-      for (const kind of ["release", "cycle"] as const) {
-        if (!matchesKey(s[kind], e)) continue;
-        this.chord.key(e.code, true); // taints a chord in progress
-        this.swallowed.add(e.code);
-        return e.repeat ? "consume" : kind;
-      }
+    if (down && !modOf(e.code) && matchesKey(s.release, e)) {
+      this.chord.key(e.code, true); // taints a chord in progress
+      this.swallowed.add(e.code);
+      return e.repeat ? "consume" : "release";
     }
     return this.chord.key(e.code, down) ? "release" : null;
   }
@@ -263,8 +262,6 @@ export class ShortcutRecorder {
 export type ShortcutProblem =
   /** A chord needs two modifiers at least (one alone would fire on every Ctrl tap). */
   | "one_modifier"
-  /** Switching modes needs a key, not modifiers alone. */
-  | "needs_key"
   /** Esc alone (hold Esc is its own setting). */
   | "esc"
   /** A letter, digit or other typing key alone. */
@@ -272,9 +269,7 @@ export type ShortcutProblem =
   /** The app's own shortcut (Ctrl/⌘+K, reload, ?, the system's ⌘Q …). */
   | "app"
   /** A key of the keyboard controls. */
-  | "keymap"
-  /** The other shortcut. */
-  | "same";
+  | "keymap";
 
 /** Keys that may be a shortcut alone: they type nothing and games rarely use them. */
 const LONE_OK = /^(F([1-9]|1[0-9]|2[0-4])|Pause|ScrollLock)$/;
@@ -311,16 +306,13 @@ export const APP_SHORTCUTS: readonly Shortcut[] = [
 ];
 
 export interface ShortcutContext {
-  /** The other shortcut. */
-  other: Shortcut;
   /** The keyboard controls (KeyboardEvent.code → pad action). */
   keymap: Readonly<Record<string, unknown>>;
 }
 
-export function shortcutProblem(kind: ShortcutKind, s: Shortcut, ctx: ShortcutContext): ShortcutProblem | null {
+export function shortcutProblem(s: Shortcut, ctx: ShortcutContext): ShortcutProblem | null {
   const mods = modCount(s);
   if (s.code === null) {
-    if (kind === "cycle") return "needs_key";
     if (mods < 2) return "one_modifier";
   } else if (mods === 0) {
     if (s.code === "Escape") return "esc";
@@ -331,17 +323,14 @@ export function shortcutProblem(kind: ShortcutKind, s: Shortcut, ctx: ShortcutCo
   if (s.code === "Escape" && mods > 0) return "app";
   if (s.code !== null && APP_SHORTCUTS.some((a) => sameShortcut(a, s))) return "app";
   if (s.code !== null && mods === 0 && ctx.keymap[s.code] !== undefined) return "keymap";
-  if (sameShortcut(s, ctx.other)) return "same";
   return null;
 }
 
 /** The text for each problem: the i18n key and its English. */
 export const SHORTCUT_PROBLEM_TEXT: Readonly<Record<ShortcutProblem, { key: string; en: string }>> = {
   one_modifier: { key: "rp_sc_one_modifier", en: "Use two modifier keys, or add a key." },
-  needs_key: { key: "rp_sc_needs_key", en: "Add a key to the modifiers." },
   esc: { key: "rp_sc_esc", en: "Esc alone can't be used. Turn on Hold Esc to release instead." },
   lone_key: { key: "rp_sc_lone_key", en: "A key alone would type in games. Add Ctrl, Alt or another modifier." },
   app: { key: "rp_sc_app", en: "The app or the system already uses this." },
   keymap: { key: "rp_sc_keymap", en: "This key is in the keyboard controls." },
-  same: { key: "rp_sc_same", en: "The other shortcut already uses this." },
 };

@@ -1,6 +1,6 @@
 // The way out of the stream's capture, whatever happens to the picture's keyboard focus.
 //
-// The picture reads the release keys itself (useNativeKbm.ts: Ctrl+Alt; StreamPanel.tsx: Esc
+// The picture reads the release keys itself (useKbmRelease.ts: Ctrl+Alt; StreamPanel.tsx: Esc
 // held), but only for keys that reach it. A Windows report had the mouse held by the picture
 // while no key reached it at all (WASD did nothing, Ctrl+Alt and Esc did nothing): the mouse
 // came back only when the PS4 was turned off and the stream ended. So while the mouse is
@@ -14,7 +14,7 @@
 //     page stops beating, and minimizes the window if this page does not let go after that;
 //   - logs every start and end with the reason, so a report shows what happened.
 // Ending the capture always goes through releaseCapture, which ends the "engaged" state; the
-// stream lets go of every key and button it holds on the PS4 when that happens (useNativeKbm).
+// stream lets go of every key and button it holds on the PS4 when that happens (useKbmRelease).
 
 import { ChordDetector, DEFAULT_SHORTCUTS, matchesKey, type Shortcut } from "./kbmShortcuts";
 import { captureEndReason, captureState, releaseCapture, subscribeCapture } from "./pointerCapture";

@@ -6,6 +6,12 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A key to get your keyboard and mouse back from Play.** Press Ctrl+Option (Mac) or Ctrl+Alt
+  and let go: the keys stop playing the PS4, the pointer comes back, and the app's own shortcuts
+  work again. Click the picture to play again. A small "Ctrl+Alt to release" shows while you play,
+  and the first time a card says so. Change the key, hide the reminder, or turn off "Hold Esc to
+  release too" in Settings › Controls › Shortcuts. Not tested in the Mac app yet.
+
 ## 0.0.17
 
 Tried on a PS4 Pro: Minion from the PS4 itself (opened by the PS4Upload Minion app), its pages, a
