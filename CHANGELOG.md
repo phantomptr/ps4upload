@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.19
 
 - **Firmware 13.52 to 14.04**: the helper no longer stops with "Unsupported firmware" there. It
   now starts on the firmwares its toolkit knows, up to 14.04. Not tried on those firmwares yet.
