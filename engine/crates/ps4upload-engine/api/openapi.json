@@ -6107,6 +6107,10 @@
             "description": "Install though another device is installing on this PS4.",
             "type": "boolean"
           },
+          "over": {
+            "description": "Install over a game the PS4 refuses as already installed (a backport).",
+            "type": "boolean"
+          },
           "src": {
             "description": "The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).",
             "type": [
@@ -7082,6 +7086,10 @@
           },
           "force": {
             "description": "Install though another device is installing on this PS4.",
+            "type": "boolean"
+          },
+          "over": {
+            "description": "Install over a game the PS4 refuses as already installed (a backport).",
             "type": "boolean"
           },
           "path": {
@@ -19521,15 +19529,7 @@
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {},
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success."
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
           },
           "202": {
             "description": "Success."
@@ -19540,45 +19540,11 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not found"
+            "description": "Refused by the engine's address, Origin or Host guards."
           },
           "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Error"
-                    },
-                    {
-                      "properties": {
-                        "code": {},
-                        "error": {
-                          "type": "string"
-                        },
-                        "reason": {
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Conflict"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not implemented"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error",
-            "description": "The console or remote end failed"
           },
           "503": {
             "$ref": "#/components/responses/Error",
@@ -19604,7 +19570,7 @@
             "name": "addr",
             "required": false
           },
-          "response_schema": "literal"
+          "response_schema": "none"
         }
       }
     },
@@ -19877,7 +19843,7 @@
     },
     "/api/ps4/backup/{id}": {
       "get": {
-        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, folder, error, skipped}`.",
+        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, games_done, games, folder, error, skipped}`.",
         "parameters": [
           {
             "in": "path",
@@ -19922,7 +19888,7 @@
     },
     "/api/ps4/backup/{id}/cancel": {
       "post": {
-        "description": "`POST /api/ps4/backup/{id}/cancel` → the status; the backup stops after the file it copies.",
+        "description": "`POST /api/ps4/backup/{id}/cancel` → the status; the backup stops right away.",
         "parameters": [
           {
             "in": "path",
@@ -24005,7 +23971,7 @@
     },
     "/api/ps4/install": {
       "post": {
-        "description": "`POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,\npatch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed). A PS4 whose own\ninstaller cannot be used installs it through nexHEN's when that runs: the same answer, with\n`via: \"nexhen\"`.",
+        "description": "`POST /api/ps4/install {addr, path, over?}` → `{ok:true, task, content_id, title_id, type, size,\npatch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed). A PS4 whose own\ninstaller cannot be used installs it through nexHEN's when that runs: the same answer, with\n`via: \"nexhen\"`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24025,6 +23991,9 @@
                     {
                       "properties": {
                         "op": {
+                          "type": "string"
+                        },
+                        "over": {
                           "type": "string"
                         },
                         "path": {
@@ -24484,7 +24453,7 @@
     },
     "/api/ps4/install/preflight": {
       "post": {
-        "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
+        "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there, or in the same list). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24877,7 +24846,7 @@
     },
     "/api/ps4/install/stream": {
       "post": {
-        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Progress: `GET /api/ps4/install/status`.",
+        "description": "`POST /api/ps4/install/stream {addr, src, over?}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Progress: `GET /api/ps4/install/status`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -34833,7 +34802,7 @@
     },
     "/api/queue/{id}/resume": {
       "post": {
-        "description": "`POST /api/queue/{id}/resume {reinstall?}` → the item. A paused, failed, cancelled or\ninterrupted item waits for its turn again: this is the only way an item runs a second time.\nAn upload goes on from what the PS4 holds; an install starts again. With `reinstall: true`,\nan install that ended `already_installed` uninstalls the game first (its saves stay).",
+        "description": "`POST /api/queue/{id}/resume {reinstall?, over?}` → the item. A paused, failed, cancelled or\ninterrupted item waits for its turn again: this is the only way an item runs a second time.\nAn upload goes on from what the PS4 holds; an install starts again. With `reinstall: true`,\nan install that ended `already_installed` uninstalls the game first (its saves stay); with\n`over: true` it is installed over that game instead.",
         "parameters": [
           {
             "in": "path",
