@@ -33,4 +33,9 @@ int ctest_unmount(const char *dir, int flags);
 #define getmntinfo ctest_getmntinfo
 #define unmount ctest_unmount
 
+/* An eject saves everything to disk first: here that would be this computer's own disks, which
+ * after a long build can take longer than a call may. */
+#include <unistd.h>
+#define sync() ((void)0)
+
 #endif
