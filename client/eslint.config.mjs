@@ -34,7 +34,7 @@ const browserGlobals = {
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "dist-join/**", "dist-pad/**", "dist-rooms/**", "node_modules/**", "src-tauri/**", "coverage/**", "vite.config.ts", "vite.*.config.ts", "vite.page*.ts", "postcss/**", "public/**", "eslint-rules/**"],
+    ignores: ["dist/**", "dist-join/**", "dist-pad/**", "dist-rooms/**", "dist-play/**", "node_modules/**", "src-tauri/**", "coverage/**", "vite.config.ts", "vite.*.config.ts", "vite.page*.ts", "postcss/**", "public/**", "eslint-rules/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

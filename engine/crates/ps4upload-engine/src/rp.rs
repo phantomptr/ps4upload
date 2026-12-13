@@ -638,6 +638,27 @@ fn end_word(s: &Session, error: &str) -> Value {
     }
 }
 
+/// Why the session `s` ended, as a word ([`end_word`]; `ended`: stopped with no fault).
+// (Tests drive a pretend console: join_self_start.rs.)
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn ended_code(s: &Session) -> String {
+    s.shared
+        .error()
+        .and_then(|e| end_word(s, &e).as_str().map(str::to_string))
+        .unwrap_or_else(|| "ended".into())
+}
+
+/// The addresses of the PS4s paired here.
+pub(crate) fn paired_addrs(data_dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = all_stored(data_dir)
+        .into_iter()
+        .map(|(_, s)| s.addr)
+        .collect();
+    v.sort();
+    v.dedup_by_key(|a| key(a));
+    v
+}
+
 /// What a PS4 is known by here: its address alone, lower-cased. Remote Play has its own ports, so
 /// `10.0.0.5` and `10.0.0.5:9130` (the helper's port, as some callers write a console) are one
 /// PS4: as two they were two sessions for the PS4's one slot, and a pairing made under one was

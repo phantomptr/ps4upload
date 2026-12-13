@@ -241,6 +241,30 @@ Away from home the app then reaches the PS4 by itself, and says so in the status
 files and games work this way. Sending payloads, installing from your device and waking the PS4
 work only at home. It is off until you turn it on, and not tested on a PS4 yet.
 
+## How do I play my PS4 in my car, on a laptop or away from home?
+
+1. At home, set up Play once (**Play › Set up**), then open **Play › Another device** and press
+   **Get a code**. It works once, for 10 minutes.
+2. On the other device, open **ps4upload.phantomptr.com/me** (in a car, **/car**) and type the code.
+   If that device has the PS4Upload app, use **Play on this device** under Play › Another device.
+3. Choose **Remember** there, and next time you only press Play.
+
+PS4Upload at home wakes the PS4, starts the stream and ends it about a minute after you left.
+Nobody has to be at home, but the computer (or server) with PS4Upload must be on and online, and
+the PS4 on or in rest mode. Whoever has the code plays as you, so use it only on your own devices;
+**Forget** takes a device off at any time. If the PS4 asks for your login passcode, you type it on
+the other device; it goes to the PS4 and isn't kept. One device plays at a time. Needs **Invites
+work: Anywhere** (Settings › App › Play Room). Not tested on a PS4 or in a car yet.
+
+## How do I get full screen in a Tesla?
+
+Park the car and press **Full screen** on ps4upload.phantomptr.com/car. Most cars keep their
+address bar, so the page then offers the way through YouTube: tap **Full screen**, then **Go to
+Site** on YouTube's page, and you come back without the bar. That view may have a memory of its
+own and need your code once more. The car's browser decides all this, so it can change with an
+update; if it doesn't work, open **Having trouble?** there and send us a photo of the line it shows.
+Not tested in a car yet.
+
 ## What does the offline sign-in change, and how do I undo it?
 
 **Accounts › Sign in to PlayStation Network (offline)** makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. On the desktop app you can also pick a file yourself.

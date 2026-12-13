@@ -50,6 +50,38 @@ fn read(dir: &Path) -> std::io::Result<Doc> {
     }
 }
 
+/// The PS4s paired for Remote Play here, `(address, name)`: those on the saved list first, in its
+/// order (the name is empty when it has none). For "Play from another device" (join_self.rs).
+pub(crate) fn rp_paired_list() -> Vec<(String, String)> {
+    #[cfg(test)]
+    if let Some(l) = TEST_PAIRED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+    {
+        return l;
+    }
+    let Some(dir) = crate::room_rp::state().and_then(|st| st.data_dir) else {
+        return Vec::new();
+    };
+    let same = |a: &str, b: &str| {
+        crate::room_rp::host_key(a).eq_ignore_ascii_case(&crate::room_rp::host_key(b))
+    };
+    let mut left = crate::rp::paired_addrs(&dir);
+    let mut out = Vec::new();
+    for c in read(&dir).unwrap_or_default().consoles {
+        if let Some(i) = left.iter().position(|p| same(p, &c.addr)) {
+            out.push((left.remove(i), c.name.unwrap_or_default()));
+        }
+    }
+    out.extend(left.into_iter().map(|a| (a, String::new())));
+    out
+}
+
+/// Tests: what [`rp_paired_list`] answers.
+#[cfg(test)]
+pub(crate) static TEST_PAIRED: Mutex<Option<Vec<(String, String)>>> = Mutex::new(None);
+
 /// Saves `consoles` made from `base_rev`: the new revision, or `None` when someone else saved
 /// since.
 fn save(dir: &Path, base_rev: u64, consoles: Vec<SavedConsole>) -> std::io::Result<Option<u64>> {

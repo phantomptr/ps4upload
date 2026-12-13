@@ -85,6 +85,12 @@ stays locked. Open PS4Upload again and resume it from Activity & Logs or Upload 
 the microphone (Remote Play's Mic, voice in a Play room) asks for permission the first time you
 turn it on.
 
+## Play on your other device
+
+**Play › Another device** gives you a code for your car, laptop, TV or phone. Open
+[ps4upload.phantomptr.com/play](https://ps4upload.phantomptr.com/play/) there (no app needed): it
+wakes your PS4 at home, starts Play and ends it when you leave. Not tested on a PS4 or in a car yet.
+
 ## Building
 
 ```bash

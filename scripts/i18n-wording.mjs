@@ -62,8 +62,8 @@ const TERMS = {
 };
 // The PS4's own menu names there (menu paths) keep the console's words.
 const TERMS_OFF = {
-  th: new Set(["rp_pair_steps", "rp_err_not_answering", "rps_rp_enabled_how", "rps_paired_how", "faq_remote_play_a"]),
-  hu: new Set(["rp_pair_steps", "rp_err_not_answering", "rps_rp_enabled_how", "rps_paired_how", "faq_remote_play_a"]),
+  th: new Set(["rp_pair_steps", "rp_err_not_answering", "rps_rp_enabled_how", "rps_paired_how", "faq_remote_play_a", "me_fail_rp_off"]),
+  hu: new Set(["rp_pair_steps", "rp_err_not_answering", "rps_rp_enabled_how", "rps_paired_how", "faq_remote_play_a", "me_fail_rp_off"]),
 };
 
 /** What is wrong with one language's strings: [{key, problem}]. `en` and `strings` are Maps. */

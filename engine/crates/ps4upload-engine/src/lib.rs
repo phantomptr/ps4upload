@@ -702,6 +702,13 @@ pub fn router(state: AppState) -> Router {
         // "Play from another device": a code and remembered devices (join_self.rs).
         .route("/api/join/self", get(join::self_play::get_view))
         .route("/api/join/self/code", post(join::self_play::make_code))
+        // A code's lookup id, through to the hub's /self/find.
+        .route("/api/join/self/find", get(join::self_play::find))
+        .route("/api/join/self/rename", post(join::self_play::rename))
+        .route(
+            "/api/join/self/settings",
+            post(join::self_play::set_settings),
+        )
         .route("/api/join/self/end", post(join::self_play::end))
         .route("/api/join/self/forget", post(join::self_play::forget))
         .route("/api/join/decide", post(join::decide))

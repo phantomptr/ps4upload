@@ -92,6 +92,11 @@ impl Status {
         matches!(self, Status::Queued | Status::Paused)
     }
 
+    /// It runs or waits for its turn.
+    pub(crate) fn active(self) -> bool {
+        !self.finished()
+    }
+
     fn finished(self) -> bool {
         !self.waiting() && self != Status::Running
     }

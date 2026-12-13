@@ -8,6 +8,7 @@ import { Toaster } from "../components/Toaster";
 import { CommandPalette } from "../components/CommandPalette";
 import { ShortcutsOverlay } from "../components/ShortcutsOverlay";
 import { LiveAnnouncer } from "../components/LiveAnnouncer";
+import { SelfPlayWatch } from "../screens/Play/SelfPlayLine";
 import { SkipNav } from "../components/SkipNav";
 import { PhoneRunningPill, useRunning } from "../components/RunningJobs";
 import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, navIsCurrent, type NavItem } from "./navItems";
@@ -415,6 +416,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <UpdateFinishing />
       <PhoneNav />
       <DeviceDialogs />
+      <SelfPlayWatch />
     </div>
   );
 }

@@ -6,14 +6,24 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **Play from another device**: under Play, "Get a code" gives you a short address
-  (ps4upload.phantomptr.com/me) and a code to type on your other device, such as a laptop or your
-  car's browser, to play your PS4 as yourself. No Play Room needed. The code works once, for 10
-  minutes. Choose Remember to come straight in next time, and forget a device from home at any time.
-  Your controller at home keeps working. Not tested on a PS4 or in a car yet.
-- **A page for your car**: bookmark ps4upload.phantomptr.com/car in your car's browser. It has two big
-  buttons, Play my PS4 and Join a room (with a friend's room code), a Full screen button and a tip for
-  pairing a controller. Not tested in a car yet.
+- **Play your PS4 from anywhere, with nobody at home**: get a code at home under Play › Another
+  device and type it on your other device: a car, a laptop, a TV or a phone. PS4Upload at home wakes
+  the PS4, starts the stream and shows each step on that device. Choose Remember, and next time you
+  only press Play. When you leave, Play ends by itself in a minute or two. At home you see one line
+  with who is playing, End and Watch here, and the computer stays awake while you play. You can turn
+  off "Let my devices start Play and wake the PS4". Not tested on a PS4 or in a car yet.
+- **Play has three tabs**: Play here, Another device and Rooms. Under Another device you get the code,
+  rename or forget your devices and choose the picture for them, or play a PS4 at another place on
+  this device with a code from there.
+- **New page, ps4upload.phantomptr.com/play**: play your own PS4, join a friend's room or find an open
+  one, from any browser. Any code box takes a room code, a code from home or a link.
+- **A page for your car**: bookmark ps4upload.phantomptr.com/car in your car's browser. It has big
+  buttons for your PS4 and for joining a room. In a Tesla, Full screen checks whether the address bar
+  went away, and if not shows the way through YouTube step by step. Not tested in a car yet.
+- **On-screen controller in Arabic and Persian**: the buttons are no longer mirrored.
+- **Delete copies on a server**: a game's page can now delete package files kept on a saved server,
+  from the copy's "…" menu. A server has no Trash, so it asks first and the file is gone for good. If
+  the server doesn't allow it, or the copy is in use, it says so.
 - **Play Rooms from Docker Desktop**: when PS4Upload runs in Docker Desktop on a Mac or Windows PC, it
   can't open a port on your router, so friends on mobile data may not get in. The connection check and
   the invite now say so.

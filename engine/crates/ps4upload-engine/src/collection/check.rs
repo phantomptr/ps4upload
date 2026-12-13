@@ -105,6 +105,12 @@ fn jobs() -> &'static Mutex<HashMap<String, Arc<Job>>> {
     J.get_or_init(Mutex::default)
 }
 
+/// A check of `path` runs or waits.
+pub(super) fn running_on(path: &str) -> bool {
+    let all = jobs().lock().unwrap_or_else(|e| e.into_inner());
+    all.get(path).is_some_and(|j| j.status().active())
+}
+
 /// One check reads at a time; the others wait here, `queued`.
 fn turn() -> &'static Mutex<()> {
     static T: OnceLock<Mutex<()>> = OnceLock::new();

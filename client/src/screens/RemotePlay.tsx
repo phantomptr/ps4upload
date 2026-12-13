@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { DoorOpen, LayoutGrid, ListChecks, LogIn, MonitorPlay, Radio, Users } from "lucide-react";
+import { DoorOpen, LayoutGrid, ListChecks, LogIn, MonitorPlay, MonitorSmartphone, Radio, Users } from "lucide-react";
 import { Button } from "../components/Button";
 import { PageHeader } from "../components/Card";
 import { ErrorCard } from "../components/ErrorCard";
@@ -9,7 +9,8 @@ import { RoomsOpenLine } from "../components/RoomsOpenLine";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { remotePlayErrorText } from "../lib/errorText";
 import type { LaunchTarget } from "../lib/useGameLaunch";
-import type { SavedConsole } from "../state/consoles";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useJoinStore } from "../state/joinSession";
 import { useTr } from "../state/lang";
 import "../state/playSetup";
@@ -17,19 +18,21 @@ import { useRemotePlayStore } from "../state/remotePlay";
 import { useRpPairing } from "../state/rpPairing";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
+import { AnotherDevice } from "./Play/AnotherDevice";
 import { playLaunchOf, useStreamLaunch } from "./Play/game/streamLaunch";
 import { GoLivePanel } from "./Play/GoLivePanel";
 import { COMPACT_QUERY, useMedia } from "./Play/immersive";
 import { JoinAFriend } from "./Play/JoinAFriend";
-import { PlayFromDevice } from "./Play/PlayFromDevice";
 import { PlayRoomHere } from "./Play/PlayRoom/PlayRoomHere";
 import { RoomsTab } from "./Play/PlayRoom/RoomsTab";
 import { usePlaySetup } from "./Play/setup/usePlaySetup";
+import { SelfPlayLine } from "./Play/SelfPlayLine";
 import { StreamPanel } from "./Play/StreamPanel";
 
 /**
  * Play: a PS4's screen streamed into the app, played with a controller or the keyboard (the
- * stream itself is Play/StreamPanel.tsx), or Play Room. Getting a console ready is Play › Set up
+ * stream itself is Play/StreamPanel.tsx), the person's PS4 on another device of theirs
+ * (Play/AnotherDevice.tsx), or Rooms. Getting a console ready is Play › Set up
  * (Play/setup).
  */
 export default function RemotePlay() {
@@ -41,18 +44,23 @@ export default function RemotePlay() {
   const goLive = useGoLivePanel();
   const streaming = useRemotePlayStore((s) => !!s.stream && s.phase !== null && s.phase !== "ended");
   const joined = useJoinStore((s) => !!s.session);
+  const selfJoined = useJoinStore((s) => !!s.self);
+  // A code typed on the tab for the other kind of code opens the right one, filled in.
+  const [selfCode, setSelfCode] = useState<string | null>(null);
+  const [roomCode, setRoomCode] = useState<string | null>(null);
   useLaunchLink(ps4?.addr ?? null, () => setMode("mine"));
   // Rooms and Join with a code/link need no PS4 of yours; the stream stays mounted (hidden) while
   // they show, so switching never ends a session.
-  const roomMode = mode === "rooms" || mode === "friend";
+  const roomMode = mode === "rooms" || mode === "friend" || mode === "device";
   // On a phone the picture and its controller need the height: while playing, the header is just
   // the title. Only while the stream on screen is the one running.
-  const lean = compact && ((streaming && mode === "mine") || (joined && mode === "friend"));
+  const lean = compact && ((streaming && mode === "mine") || (joined && mode === (selfJoined ? "device" : "friend")));
   return (
     <div className="app-page flex flex-col gap-4">
       <PageHeader
         title={tr("nav_remote_play")}
-        description={lean || tv ? undefined : tr("rp_play_description2", undefined, "Stream a PS4 into this app and play it with a controller, the keyboard or touch. It wakes a console in rest mode on its own, and keeps playing while you use other screens.")}
+        // (It is about the stream here: the other tabs say what they are themselves.)
+        description={lean || tv || mode !== "mine" ? undefined : tr("rp_play_description2", undefined, "Stream a PS4 into this app and play it with a controller, the keyboard or touch. It wakes a console in rest mode on its own, and keeps playing while you use other screens.")}
         right={
           ps4 && <SetupButton key={ps4.addr} addr={ps4.addr} />
         }
@@ -60,9 +68,11 @@ export default function RemotePlay() {
       {!tv && !lean && (
         <>
           <PlayModes mode={mode} onChange={setMode} />
-          {mode !== "rooms" && <RoomsOpenLine testId="play-rooms-open" />}
+          {mode !== "rooms" && mode !== "device" && <RoomsOpenLine testId="play-rooms-open" />}
         </>
       )}
+      {/* Their own device plays from elsewhere: one line, here where they would press Start. */}
+      {mode !== "device" && <SelfPlayLine watch={!!ps4} />}
       {ps4 ? (
         <>
           <div className="flex flex-col gap-4" hidden={roomMode} data-testid="play-stream-area">
@@ -76,15 +86,32 @@ export default function RemotePlay() {
               // Go live sends what Play shows; TV mode keeps the screen to the stream.
               onGoLive={tv ? undefined : goLive.toggle}
             />
-            {/* Play from another device: its own card under Play, apart from the Play Room. */}
-            {mode === "mine" && !tv && !lean && <PlayFromDevice addr={ps4.addr} playing={streaming} />}
           </div>
           {mode === "together" && <PlayRoomHere key={ps4.addr} addr={ps4.addr} />}
         </>
       ) : (
         !roomMode && <NeedConsole />
       )}
-      {roomMode && (mode === "rooms" ? <RoomsTab onCode={() => setMode("friend")} onCreate={() => setMode("together")} /> : <JoinAFriend />)}
+      {mode === "rooms" && <RoomsTab onCode={() => setMode("friend")} onCreate={() => setMode("together")} />}
+      {mode === "friend" && (
+        <JoinAFriend
+          pending={roomCode}
+          onPendingDone={() => setRoomCode(null)}
+          onSelfCode={(text) => {
+            setSelfCode(text);
+            setMode("device");
+          }}
+        />
+      )}
+      {mode === "device" && (
+        <AnotherDevice
+          code={selfCode}
+          onRoomCode={(text) => {
+            setRoomCode(text);
+            setMode("friend");
+          }}
+        />
+      )}
       {!tv && !roomMode && <GoLiveSection panel={goLive} />}
     </div>
   );
@@ -156,57 +183,100 @@ function useLaunchLink(addr: string | null, onLaunch: () => void): void {
   }, [asked, addr, paired, error, navigate]);
 }
 
-/** Play my PS4 (Remote Play), or Play Room: your room, Rooms (find one to join), or a code/link. */
-export type PlayMode = "mine" | "together" | "rooms" | "friend";
+/** Play here (the PS4 on this screen), Another device (the person's PS4 on another screen of theirs,
+ *  or another place's on this one), or Rooms: your room, Find a room, or a code/link. */
+export type PlayMode = "mine" | "device" | "together" | "rooms" | "friend";
 
-const PLAY_MODES: readonly PlayMode[] = ["mine", "together", "rooms", "friend"];
+const PLAY_MODES: readonly PlayMode[] = ["mine", "device", "together", "rooms", "friend"];
 
 /** The mode in the address (`/play?mode=rooms`; /rooms leads there), "mine" without one. */
 export function readPlayMode(v: string | null): PlayMode {
   return (PLAY_MODES as readonly string[]).includes(v ?? "") ? (v as PlayMode) : "mine";
 }
 
+/** The tab left last: Play opens on it (a link, a running stream or a game joined says more). */
+const TAB_KEY = "ps4upload.play.tab";
+
+/** Where `/play` with no mode opens. */
+function firstMode(params: URLSearchParams): PlayMode {
+  if (params.get("join")?.trim()) return "friend";
+  const launch = useStreamLaunch.getState();
+  if (params.has("launch") || params.has("panel") || launch.pending || launch.streamOnly) return "mine";
+  const join = useJoinStore.getState();
+  if (join.self) return "device";
+  if (join.session) return "friend";
+  // No PS4 in the app: joining a friend's room or watching needs none.
+  if (useConsolesStore.getState().consoles.length === 0) return "rooms";
+  const rp = useRemotePlayStore.getState();
+  if (rp.stream && rp.phase !== null && rp.phase !== "ended") return "mine";
+  // (Rooms has its own place in the menu, and a form for a code is nowhere to come back to.)
+  const last = safeGetItem(TAB_KEY);
+  return last === "device" || last === "together" ? last : "mine";
+}
+
 function usePlayMode(): [PlayMode, (m: PlayMode) => void] {
   const [params, setParams] = useSearchParams();
-  const mode = readPlayMode(params.get("mode"));
+  const tv = useTvMode();
+  const asked = params.get("mode");
+  const first = asked === null && !tv ? firstMode(params) : "mine";
+  const mode = asked === null ? first : readPlayMode(asked);
+  // The address says the tab on show (the menu and the banners read it).
+  useEffect(() => {
+    if (first === "mine") return;
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.set("mode", first);
+        return q;
+      },
+      { replace: true },
+    );
+  }, [first, setParams]);
   const set = useCallback(
-    (m: PlayMode) =>
+    (m: PlayMode) => {
+      safeSetItem(TAB_KEY, m);
       setParams(
         (p) => {
           const q = new URLSearchParams(p);
-          if (m === "mine") q.delete("mode");
-          else q.set("mode", m);
+          q.set("mode", m);
           return q;
         },
         { replace: true },
-      ),
+      );
+    },
     [setParams],
   );
   return [mode, set];
 }
 
-/** The two rows of choices: Play my PS4 or Play Room, then which part of Play Room. */
+/** The rows of choices: Play here, Another device or Rooms, then which part of Rooms. */
 function PlayModes({ mode, onChange }: { mode: PlayMode; onChange: (m: PlayMode) => void }) {
   const tr = useTr();
+  const hasConsole = useConsolesStore((s) => s.consoles.length > 0);
+  const inRoom = useJoinStore((s) => !!s.session && !s.self);
+  const tab = mode === "mine" || mode === "device" ? mode : "room";
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="play-modes">
       <SegmentedControl
+        fit
+        className="max-md:basis-full"
         ariaLabel={tr("play_mode_label", undefined, "What to play")}
-        value={mode === "mine" ? "mine" : "room"}
-        onChange={(v) => onChange(v === "mine" ? "mine" : "together")}
+        value={tab}
+        onChange={(v) => onChange(v === "mine" || v === "device" ? v : inRoom ? "friend" : hasConsole ? "together" : "rooms")}
         segments={[
-          { value: "mine", label: tr("play_mode_mine", undefined, "Play my PS4"), icon: MonitorPlay },
-          { value: "room", label: tr("room_title", undefined, "Play Room"), icon: Users },
+          { value: "mine", label: tr("play_mode_mine", undefined, "Play here"), icon: MonitorPlay },
+          { value: "device", label: tr("ad_tab", undefined, "Another device"), icon: MonitorSmartphone },
+          { value: "room", label: tr("rooms_title", undefined, "Rooms"), icon: Users },
         ]}
       />
-      {mode !== "mine" && (
+      {tab === "room" && (
         <SegmentedControl
-          ariaLabel={tr("room_title", undefined, "Play Room")}
+          ariaLabel={tr("rooms_title", undefined, "Rooms")}
           value={mode}
           onChange={(v) => onChange(readPlayMode(v))}
           segments={[
             { value: "together", label: tr("room_your_room", undefined, "Your room"), icon: DoorOpen },
-            { value: "rooms", label: tr("rooms_title", undefined, "Rooms"), icon: LayoutGrid },
+            { value: "rooms", label: tr("noconsole_find_room", undefined, "Find a room"), icon: LayoutGrid },
             { value: "friend", label: tr("rooms_code_link", undefined, "Join with a code/link"), icon: LogIn },
           ]}
         />

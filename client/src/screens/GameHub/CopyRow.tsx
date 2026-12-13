@@ -106,11 +106,12 @@ export function CopyRow({
     ...(here && canShowInFolder()
       ? [{ icon: <FolderOpen size={12} aria-hidden />, label: tr("show_in_folder"), onSelect: () => void showInFolder(c.path).catch(() => undefined) }]
       : []),
-    ...(here && !c.folder
+    ...(!c.folder
       ? [
           {
             icon: <Trash2 size={12} aria-hidden />,
-            label: tr(trash ? "collection.trash_go" : "collection.delete_action"),
+            // A server has no trash: a copy there is deleted for good, after a question.
+            label: tr(trash && here ? "collection.trash_go" : "collection.delete_action"),
             destructive: true,
             separator: true,
             onSelect: onRemove,

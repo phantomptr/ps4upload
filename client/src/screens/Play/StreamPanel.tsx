@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { friendsConfirmed } from "../../lib/friendsGuard";
-import { askBeforeStop } from "../../lib/rpStopConfirm";
+import { selfLine } from "./SelfPlayLine";
+import { useSelfHost } from "./selfPlayState";
+import { askBeforeStop, okToStopDevice } from "../../lib/rpStopConfirm";
 import { useNavigate } from "react-router";
 import {
   BarChart3,
@@ -572,6 +574,9 @@ export function StreamPanel({
   }, []);
   /** Stopping Play ends Play Together: ask first while friends are in. */
   const okToStop = useCallback(async () => {
+    // Their own other device plays on it: named, and asked first.
+    const device = await okToStopDevice(tr, confirm, target?.host);
+    if (device !== null) return device;
     const n = friendsIn(joinHost).length;
     if (!n) return true;
     const ok = await confirm({
@@ -583,7 +588,7 @@ export function StreamPanel({
     // The engine's guard asks too (409 / confirm_friends): this yes answers it.
     if (ok) friendsConfirmed();
     return ok;
-  }, [joinHost, confirm, tr]);
+  }, [joinHost, confirm, tr, target?.host]);
   const otherStream = streaming && !running ? target : null;
   const consoles = useConsolesStore((s) => s.consoles);
   const selectConsole = useConsolesStore((s) => s.select);
@@ -762,10 +767,12 @@ export function StreamPanel({
   /** Stop the stream this page doesn't show. Friends in its Play Room are asked about first (the
    *  engine keeps the session on a stop without that yes), and the card stays until the engine
    *  says the session has gone. */
+  const selfRuns = useSelfHost((s) => selfLine(s.view) !== null);
   const stopElsewhere = async () => {
     const host = elsewhere;
     if (!host) return;
-    const ok = await askBeforeStop(host, () =>
+    const device = await okToStopDevice(tr, confirm, host);
+    const ok = device ?? await askBeforeStop(host, () =>
       confirm({
         title: tr("rp_stop_friends_title"),
         body: tr("rp_stop_friends_body"),
@@ -1899,7 +1906,8 @@ export function StreamPanel({
         </Callout>
         </div>
       )}
-      {!streaming && elsewhere && (
+      {/* (Started by the person's own other device: the line at the top says it.) */}
+      {!streaming && elsewhere && !selfRuns && (
         <Callout
           tone="info"
           title={tr(

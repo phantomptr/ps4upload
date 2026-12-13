@@ -80,6 +80,17 @@ pub fn attach(st: AppState) {
     }
 }
 
+/// The engine's state (None: no router built yet).
+pub(crate) fn state() -> Option<AppState> {
+    APP.lock().ok()?.as_ref().map(|(s, _)| s.clone())
+}
+
+/// The picture the person last started Remote Play with on `console` since this engine started:
+/// height and frame rate.
+pub(crate) fn last_picture(console: &str) -> Option<(u32, u32)> {
+    rp()?.last_start(console).map(|a| (a.height, a.fps))
+}
+
 pub(crate) fn rp() -> Option<Arc<RpState>> {
     APP.lock().ok()?.as_ref().map(|(s, _)| s.rp.clone())
 }

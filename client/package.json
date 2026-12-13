@@ -14,6 +14,7 @@
     "build:join": "vite build -c vite.join.config.ts",
     "build:pad": "vite build -c vite.pad.config.ts",
     "build:rooms": "vite build -c vite.rooms.config.ts",
+    "build:play": "vite build -c vite.play.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "tauri": "tauri",
@@ -24,6 +25,8 @@
     "dist": "tauri build"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
@@ -31,8 +34,8 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.86.0",
-    "opus-decoder": "0.7.12",
     "mediabunny": "1.66.5",
+    "opus-decoder": "0.7.12",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

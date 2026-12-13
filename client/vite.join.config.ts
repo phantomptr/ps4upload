@@ -74,13 +74,22 @@ import { pageCss } from "./vite.pageCss";
 // on the phone page for PS4Upload Play (join/Ps5Page); about 4 KiB with their English.
 // 734 (730.9 measured, 13.1.13): "How do you want to play?" (join/JoinChooser) in place of the
 // "Open in the app?" question, and the console code step with the hand-off sealed to the
-// console (join/Ps5Page ConsoleStep, ps5Handoff findConsole, sealHandoff); about 5 KiB.
-// 776: the car's pages (join/CarPages.tsx: /car and /me, "Play from another device" with its code,
-// the hub lookup and the blob's WebCrypto, join/selfCode.ts and selfFind.ts) and Full screen in a
-// Tesla (join/tesla.ts); about 31 KiB with their English and styles.
-const RAW_BUDGET = 776 * 1024;
-/** One language's file: the largest (Bengali) is 44.8 KiB with the car's pages. */
-const LANG_BUDGET = 48 * 1024;
+// console (join/ConsolePage ConsoleStep, consoleHandoff findConsole, sealHandoff); about 5 KiB.
+// 740 (738.1 measured): a friend's own DualSense or DualShock 4 touchpad (lib/padTouchpad.ts) and
+// keys that swipe it (lib/padSwipe.ts); about 5.5 KiB with their English.
+// 742 (740.2 measured): Full screen in a Tesla through a YouTube link, the fragment kept on the
+// device for the trip (join/tesla.ts), and its controller tip; about 2 KiB with their English.
+// 776 : the car's pages (join/PlayPages.tsx: /car and /me, "Play from
+// another device" with its code, the hub lookup and the blob's WebCrypto, join/selfCode.ts and
+// selfFind.ts, the remembered device's proof), about 29 KiB with their English and styles.
+// 824 : /me as a page of its own (your PS4s, this device's name, Forget), the
+// steps while Play is started at home (waking, the passcode, why it failed), the shared header, and
+// Full screen in a Tesla that measures what it did (join/TeslaFull.tsx, videoFull.ts); about 42 KiB
+// with their English. /play, where people start, carries no player (vite.play.config.ts).
+const RAW_BUDGET = 824 * 1024;
+/** One language's file: the largest (Bengali) is 50.2 KiB with /me and the steps into a game
+ *  (0.0.21), 44.3 before. */
+const LANG_BUDGET = 53 * 1024;
 const OUT = fileURLToPath(new URL("../engine/crates/ps4upload-engine/src/join_page.html", import.meta.url));
 /** The same page on the website (https://ps4upload.phantomptr.com/join/, .github/workflows/
  *  pages.yml), where internet invites open (#room=…&k=…&fp=…&hub=…, join/rtcTransport.ts). */

@@ -2129,6 +2129,14 @@ pub async fn rooms_find_proxy(
     hub_proxy(q.k.as_deref().and_then(find_path), Ask::Find).await
 }
 
+/// The hub's `/self/find` for a code's lookup id (join_self.rs `find`).
+pub(crate) async fn self_find(l: Option<&str>) -> Response {
+    let path = l
+        .filter(|l| ps4upload_hub::self_codes::valid_lookup(l))
+        .map(|l| format!("/self/find?l={l}"));
+    hub_proxy(path, Ask::Find).await
+}
+
 /// Tests: the lookup by code through this engine's proxy (status and body).
 #[cfg(test)]
 pub(crate) async fn rooms_find_proxy_for_test(k: &str) -> (u16, String) {
