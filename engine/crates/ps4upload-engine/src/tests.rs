@@ -109,12 +109,14 @@ async fn req(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, s
     )
 }
 
+/// A port nothing answers on: held by a socket that never listens, so a connection is refused and
+/// no other test is given the same port meanwhile.
 fn closed_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    let s = tokio::net::TcpSocket::new_v4().unwrap();
+    s.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = s.local_addr().unwrap().port();
+    std::mem::forget(s);
+    port
 }
 
 #[tokio::test(flavor = "multi_thread")]
