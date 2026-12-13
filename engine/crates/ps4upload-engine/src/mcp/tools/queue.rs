@@ -93,7 +93,8 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           start. After `interrupted` on an install, check the PS4 first: it may \
                           have gone on by itself. `reinstall: true` on an install that ended \
                           already_installed uninstalls that game first (its saves stay): confirm \
-                          with the user before that.",
+                          with the user before that. `over: true` there installs a backport over \
+                          that game instead, uninstalling nothing; the PS4 can still refuse.",
             kind: Kind::Write { idempotent: false },
             schema: object(
                 json!({
@@ -101,6 +102,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                     "reinstall": flag(
                         "Uninstall the game the PS4 already has, then install again.",
                     ),
+                    "over": flag("Install over the game the PS4 already has (a backport)."),
                 }),
                 &["id"],
             ),

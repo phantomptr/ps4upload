@@ -739,9 +739,9 @@ export function GamesGrid({ addr }: { addr?: string }) {
           key={pending.join("\n")}
           addr={addr}
           paths={pending}
-          onAdd={(paths) => {
+          onAdd={(paths, over) => {
             if (!paths.length) return;
-            add(addr, "computer", paths);
+            add(addr, "computer", paths, over);
             logAction(`games: ${paths.length} package(s) to the install list`);
             said(paths.length);
           }}

@@ -383,8 +383,8 @@ restart; nothing of that is on disk. Not tested on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `POST /api/ps4/backup` `{"addr","dest"?}` | 202 and the status with its `id`: copies to this computer (default `<data folder>/console-backups/<addr>/<YYYYMMDD-HHMMSS>/`) every user's saves (`saves/<title>/<stamp>/<user>/`, the layout Saves › Restore reads), `users.json` (the local users and their account keys), `registry.json` (the users' blocks and the system and accessibility settings, secrets only as a hash), `system/` (`/system_data/priv/mms/app.db`, `addcont.db`, `av_content_bg.db`, `/system_data/priv/home/`, `/user/settings/`, as they are, for reference) and `RESTORE.md`, a checklist of steps to do by hand. Only reads on the PS4. Another backup of this PS4 running: 409 `busy` |
-| `GET /api/ps4/backup/{id}` | `{"id","addr","state":"running"\|"done"\|"failed"\|"cancelled","step","files","bytes","folder","error","skipped":[paths]}` |
-| `POST /api/ps4/backup/{id}/cancel` | the status; it stops after the file it is copying |
+| `GET /api/ps4/backup/{id}` | `{"id","addr","state":"running"\|"done"\|"failed"\|"cancelled","step","files","bytes","games_done","games","folder","error","skipped":[paths]}` |
+| `POST /api/ps4/backup/{id}/cancel` | the status; it stops right away |
 | `GET /api/ps4/games/missing?addr=` | `{"missing":[{"title_id","location":"internal"\|"extended"}],"folders","listed"}`: game folders in `/user/app` (and `/mnt/ext0\|1/user/app`) whose title the home screen's `app.db` does not list, after Rebuild Database for example. Read only: putting a game back means writing rows into app.db with firmware-specific columns (as some PS4 tools do), which the app leaves alone |
 
 Nothing in a backup is written back to the PS4 by the app: RESTORE.md lists the steps (users in
@@ -866,10 +866,10 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 |---|---|
 | `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
-| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too) |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg","over"?:bool}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length`. An install through nexHEN also has `"via":"nexhen"`, and `message` when it failed (`error` `nexhen_failed`, `nexhen_paused` or `nexhen_stuck`) |
 
-| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
+| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>","over"?:bool}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
 | `GET /api/ps4/install/links` | `{"links":[{"id","name","url","size","sent","requests","idle_s","src"}]}`: the packages this computer is serving to a PS4's installer (Stream & install), the most recently asked for first. `sent` counts every byte sent (a part asked for again counts again); `name` is the content ID |
 | `POST /api/ps4/install/links/stop` `{"ids":[...]}` | `{"stopped"}`: those links answer 404 from now on; an install still downloading one stops getting it |
 | `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
@@ -1379,7 +1379,7 @@ that waits, else the first one added that waits.
 | `POST /api/queue` `{"addr","kind":"upload"\|"archive"\|"install","request","label"?,"position"?,"paused"?}` | 201 with the item (`paused`: it waits for a resume); a request that does not fit: 400 `bad_request` |
 | `GET /api/queue/{id}` | the item |
 | `POST /api/queue/{id}/pause` | the item; a running install or a finished item: 409 `busy` |
-| `POST /api/queue/{id}/resume` `{"reinstall"?:bool}` | the item; a done item: 409 `busy` |
+| `POST /api/queue/{id}/resume` `{"reinstall"?:bool,"over"?:bool}` | the item; a done item: 409 `busy` |
 | `POST /api/queue/{id}/remove` `{"cancel"?:bool}` | `{"removed":true,"id"}`; a running upload with `cancel`: 202 `{"removing":true,"item"}`; a running install: 409 `busy` |
 | `POST /api/queue/{id}/move` `{"position"}` | the item at its new place among the waiting ones |
 
@@ -1400,7 +1400,9 @@ PS4's helper does not answer (`waiting_for`); it never sends the helper or wakes
 running when the engine stopped comes back `interrupted`: resume an upload and it goes on from
 what the PS4 holds; for an install, look at the PS4 first. Nothing is retried by itself. An install
 of a package the PS4 already has ends `failed` with `code` `already_installed` and its `title_id`;
-`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again;
+`resume` with `{"over":true}` installs it over that game instead, uninstalling nothing (for a backport that
+is a whole game; the PS4 can still refuse. `"over":true` in an install's `request` asks for it from
+the start. Not tried on a PS4 yet); with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again;
 when the package cannot be installed now (it is gone, or the PS4 cannot reach this computer),
 nothing is uninstalled and the item fails with that reason.
 Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's

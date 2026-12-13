@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, CircleHelp, FilePlus, Files, FolderInput, Info, Link2, Loader2, OctagonX, Pause, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleHelp, FilePlus, Files, FolderInput, Info, Layers, Link2, Loader2, OctagonX, Pause, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { EngineError, cancelInstall, listGames, moveQueueItem, pauseQueueItem, resumeQueueItem } from "../api/engine";
 import { BatchReview } from "../components/BatchReview";
 import { BrowseEngine } from "../components/BrowseEngine";
@@ -38,6 +38,7 @@ import { GAMES_LINK } from "../lib/gamesTab";
 import { faqLink, installFixes, type InstallFix } from "../lib/installFix";
 import { installStages } from "../lib/installStages";
 import {
+  canInstallOver,
   canRemove,
   installSummary,
   isPackageLink,
@@ -115,6 +116,7 @@ function SendView({ addr }: { addr: string }) {
   const add = useInstallQueue((s) => s.add);
   const remove = useInstallQueue((s) => s.remove);
   const reinstall = useInstallQueue((s) => s.reinstall);
+  const installOver = useInstallQueue((s) => s.installOver);
   const refresh = useInstallQueue((s) => s.refresh);
   const listError = useInstallQueue((s) => s.error);
   const [dragOver, setDragOver] = useState(false);
@@ -366,6 +368,7 @@ function SendView({ addr }: { addr: string }) {
                 item={item}
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
+                onOver={() => installOver(item.id)}
                 onResume={() => void resumeQueueItem(item.id).then(refresh, refresh)}
                 onPause={() => void pauseQueueItem(item.id).then(refresh, refresh)}
                 onMove={(to) => void moveQueueItem(item.id, to).then(refresh, refresh)}
@@ -424,7 +427,7 @@ function SendView({ addr }: { addr: string }) {
           key={pending.join("\n")}
           addr={addr}
           paths={pending}
-          onAdd={(paths) => add(addr, "computer", paths)}
+          onAdd={(paths, over) => add(addr, "computer", paths, over)}
           onClose={() => setPending(null)}
         />
       )}
@@ -541,6 +544,7 @@ function InstallRow({
   item,
   onRemove,
   onReinstall,
+  onOver,
   onResume,
   onPause,
   onMove,
@@ -550,6 +554,7 @@ function InstallRow({
   item: InstallItem;
   onRemove: () => void;
   onReinstall: () => void;
+  onOver: () => void;
   /** Back in line, for an item paused on the engine's queue. */
   onResume: () => void;
   /** Waits until it is resumed, and lets the next one go. */
@@ -663,6 +668,12 @@ function InstallRow({
               {tr("transfer_resume")}
             </Button>
           )}
+          {item.state === "already" && canInstallOver(item) && (
+            <Button variant="ghost" className="max-sm:order-last max-sm:basis-full max-sm:justify-start" onClick={onOver}>
+              <Layers className="h-4 w-4 shrink-0" aria-hidden />
+              {tr("install_over")}
+            </Button>
+          )}
           {item.state === "already" && item.titleId && (
             // On a phone its long label gets a line of its own under the name, not three squeezed ones.
             <Button variant="ghost" className="max-sm:order-last max-sm:basis-full max-sm:justify-start" onClick={onReinstall}>
@@ -718,7 +729,8 @@ function InstallRow({
 
       {item.state === "already" && (
         <p className="text-sm text-[var(--color-muted)]">
-          {tr(item.titleId ? "install_already_hint" : "install_already_hint_games")}
+          {tr(item.over ? "install_over_refused" : item.titleId ? "install_already_hint" : "install_already_hint_games")}
+          {canInstallOver(item) && ` ${tr("install_over_hint")}`}
         </p>
       )}
       {item.problem && (

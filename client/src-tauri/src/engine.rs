@@ -30,9 +30,13 @@ const ENGINE_FILE: &str = "ps4upload-engine.exe";
 #[cfg(not(windows))]
 const ENGINE_FILE: &str = "ps4upload-engine";
 
-/// Tried in order when 19310 is taken. PS4Upload's own block (engine lib.rs, DEFAULT_PORT), and
-/// what the page may connect to (tauri.conf.json, `connect-src`).
-const SPARE_PORTS: std::ops::RangeInclusive<u16> = 19314..=19319;
+/// Tried in order when 19310 is taken. PS4Upload's own block (engine lib.rs, DEFAULT_PORT), then
+/// some far from it: Windows sets ports aside a hundred at a time (Hyper-V, WSL, Docker), and one
+/// such range takes the whole block. Also what the page may connect to (tauri.conf.json,
+/// `connect-src`).
+const SPARE_PORTS: &[u16] = &[
+    19314, 19315, 19316, 19317, 19318, 19319, 14310, 24310, 29310,
+];
 /// An engine that ended by itself is started again this many times in [`RESTART_WINDOW`]: one
 /// that cannot stay up is left for the page's Restart button.
 const MAX_RESTARTS: usize = 3;
@@ -106,25 +110,38 @@ pub fn choose_port() {
 /// works beside a program that listens on every interface (the engine asks the same way, net.rs).
 fn port_free(port: u16) -> bool {
     let here = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port));
-    std::net::TcpStream::connect_timeout(&here, std::time::Duration::from_millis(300)).is_err()
-        && std::net::TcpListener::bind(here).is_ok()
+    if std::net::TcpStream::connect_timeout(&here, std::time::Duration::from_millis(300)).is_ok() {
+        return false;
+    }
+    // Closed again before the next question, or it would be in its own way.
+    let here_free = std::net::TcpListener::bind(here).is_ok();
+    here_free && every_interface_free(port)
+}
+
+/// Whether `port` can be had on every interface, as the engine takes it: a program on one of this
+/// computer's other addresses can be in the way there alone. Only bound, never listened on: that
+/// is what makes a firewall ask about the app itself.
+fn every_interface_free(port: u16) -> bool {
+    let Ok(s) = tokio::net::TcpSocket::new_v4() else {
+        return true;
+    };
+    // As a listener does there: a port whose last connections are still closing is free.
+    #[cfg(unix)]
+    let _ = s.set_reuseaddr(true);
+    s.bind((std::net::Ipv4Addr::UNSPECIFIED, port).into())
+        .is_ok()
 }
 
 /// The usual port when it is free or an engine this app can use has it; else the first spare
 /// one that is free or has such an engine; else the usual one, where the start then says what
 /// is wrong.
-async fn pick_port<F, O, R>(
-    usual: u16,
-    spare: std::ops::RangeInclusive<u16>,
-    free: F,
-    ours: O,
-) -> u16
+async fn pick_port<F, O, R>(usual: u16, spare: &[u16], free: F, ours: O) -> u16
 where
     F: Fn(u16) -> bool,
     O: Fn(u16) -> R,
     R: std::future::Future<Output = bool>,
 {
-    for p in std::iter::once(usual).chain(spare) {
+    for p in std::iter::once(usual).chain(spare.iter().copied()) {
         if free(p) || ours(p).await {
             return p;
         }
@@ -386,8 +403,19 @@ mod tests {
         assert_eq!(pick(&[19310, 19314], &[]).await, 19310);
         assert_eq!(pick(&[19314, 19315], &[]).await, 19314);
         assert_eq!(pick(&[19316], &[]).await, 19316);
+        // Windows has set the whole block aside.
+        assert_eq!(pick(&[24310, 29310], &[]).await, 24310);
         // Nothing free: the usual one, and the start says why it fails.
         assert_eq!(pick(&[], &[]).await, 19310);
+    }
+
+    #[tokio::test]
+    async fn a_port_in_use_is_not_free() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        assert!(!port_free(port));
+        drop(l);
+        assert!(port_free(port));
     }
 
     #[tokio::test]
@@ -409,7 +437,7 @@ mod tests {
                     .split(';')
                     .find(|d| d.trim().starts_with(directive))
                     .unwrap();
-                for p in std::iter::once(ENGINE_PORT).chain(SPARE_PORTS) {
+                for p in std::iter::once(ENGINE_PORT).chain(SPARE_PORTS.iter().copied()) {
                     for scheme in schemes {
                         let source = format!("{scheme}://127.0.0.1:{p}");
                         assert!(

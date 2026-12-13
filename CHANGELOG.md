@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Upload & Install**: several packages added together now install in the right order: games first,
+  then updates, then add-ons. An update whose game is in the same list no longer gets a warning.
+- **Backports that are a whole game**: when the PS4 says the game is already installed, "Install over
+  it" tries to put the package over that game without uninstalling it. When you add several packages,
+  a box does the same for the whole list. Not tried on a PS4 yet, and the PS4 may still refuse.
+- **Back up before a reset**: choose the folder the backup goes to. Cancel now stops it right away,
+  also in the middle of a file, and the bar shows how far the backup is and starts from the beginning.
+- **Windows: "The app's engine is not answering"**: when Windows keeps the app's usual ports for
+  itself, the app now uses another one instead of not starting.
+- **Installs from a Windows computer**: the app lets Windows send more at once, which can make
+  installs over the network faster. The log now says which network adapter an install went through.
+  Not tested on a PS4 yet.
 - **Screenshots & Clips**: screenshots and clips on the PS4 itself can now be deleted too, not only
   copies on a USB drive. You are asked first; deleted captures can't be brought back. Not tried on a
   PS4 yet: if a deleted shot still shows in the PS4's Capture Gallery, restart the PS4.

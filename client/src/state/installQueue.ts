@@ -36,12 +36,15 @@ interface InstallQueueStore {
   gamesChanged: number;
   /** Why the last change to the list failed (adding, removing); null once one works. */
   error: PlainError | null;
-  /** Adds the packages at the end of the engine's queue for that PS4. */
-  add: (addr: string, source: InstallSource, paths: string[]) => void;
+  /** Adds the packages at the end of the engine's queue for that PS4, in the order given. Those in
+   *  `over` install over a game the PS4 already has. */
+  add: (addr: string, source: InstallSource, paths: string[], over?: readonly string[]) => void;
   remove: (id: string) => void;
   clearFinished: () => void;
   /** Uninstall the title, then install the package again (after the person confirmed). */
   reinstall: (id: string) => void;
+  /** Install the package over the game the PS4 has, uninstalling nothing. */
+  installOver: (id: string) => void;
   /** Read the queue now. */
   refresh: () => Promise<void>;
 }
@@ -68,11 +71,14 @@ export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
   queueConsoles: [],
   gamesChanged: 0,
   error: null,
-  add: (addr, source, paths) => {
+  add: (addr, source, paths, over = []) => {
     if (paths.length === 0) return;
     logAction(`install: ${paths.length} package(s) added (${source})`);
     void change(async () => {
-      for (const p of paths) await addToQueue(addr, "install", source === "computer" ? { src: p } : { path: p });
+      for (const p of paths) {
+        const req: Record<string, string> = source === "computer" ? { src: p } : { path: p };
+        await addToQueue(addr, "install", over.includes(p) ? { ...req, over: true } : req);
+      }
     }, "add");
   },
   remove: (id) => {
@@ -86,7 +92,11 @@ export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
   },
   reinstall: (id) => {
     logAction(`install: uninstall and install again (${id})`);
-    void change(() => resumeQueueItem(id, true), "reinstall");
+    void change(() => resumeQueueItem(id, "reinstall"), "reinstall");
+  },
+  installOver: (id) => {
+    logAction(`install: install over the game (${id})`);
+    void change(() => resumeQueueItem(id, "over"), "install over");
   },
   refresh: () => poll(),
 }));

@@ -285,3 +285,12 @@ test("the ask says first that it closed by itself, why, and that it reopens by i
   const two = askComment(["version", "evidence"]).split("\n")[1];
   assert.match(two, /no bug report zip, logs or screenshots and no PS4Upload version/);
 });
+
+test("the two lines an engine that cannot start leaves are logs", () => {
+  const logs = [
+    "The engine did not start: the engine exited before answering (exit code: 1):",
+    "[ps4upload-engine] cannot listen on 0.0.0.0:19310: access permissions. (os error 10013)",
+  ].join("\n");
+  assert.equal(assess({ body: FORM({ zip: logs }), labels: ["bug"] }).enough, true);
+  assert.equal(assess({ body: FORM({ zip: "the ps4upload-engine does not start" }), labels: ["bug"] }).enough, false);
+});

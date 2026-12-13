@@ -4,6 +4,8 @@
  *   {"op":"probe"}                    -> {ok, available, why}
  *   {"op":"start","path":"/data/x.pkg"} -> {ok:true, task, content_id, title_id, type, size, patch}
  *                                       | {ok:false, err:"refused", code, already_installed}
+ *     ("over":"1", here and for start_url: a game the PS4 refuses as already installed is asked
+ *      for again as an install over it, see install_over)
  *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
  *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
  *     (err game_running while that title runs: its files are never taken from under it)
@@ -199,6 +201,35 @@ static void drop_unstarted(int task, int rc) {
     start_tracef("SONY bgft unregister unstarted task %d end rc=0x%x", task, (unsigned)rc);
 }
 
+static int already_installed(int rc) {
+    return (unsigned)rc == 0x80990088u || (unsigned)rc == 0x80990015u;
+}
+
+static int wants_over(const char *body, size_t len) {
+    char over[4];
+    return apps_json_str(body, len, "over", over, sizeof over) == 0 && over[0] == '1';
+}
+
+/* The PS4 refused `p` as already installed (`refused`) and the person asked to install it over the
+ * game that is there (a backport that is a whole game): registered again through the call that
+ * takes packages over an installed game (updates go that way), with "force update". Nothing is
+ * uninstalled. The call missing: the first refusal stands. B.mu is held. */
+static int install_over(bgft_download_param_ex_t *p, int refused, int *task) {
+    int rc;
+    if (!B.register_patch) return refused;
+    p->param.option |= BGFT_OPT_FORCE_UPDATE;
+    *task = -1;
+    start_tracef("SONY bgft register over %s begin", p->param.id);
+    rc = B.register_patch(p, task);
+    start_tracef("SONY bgft register over end rc=0x%x task=%d", (unsigned)rc, *task);
+    if (rc != 0) return rc;
+    start_tracef("SONY bgft start task %d begin", *task);
+    rc = B.start(*task);
+    start_tracef("SONY bgft start task %d end rc=0x%x", *task, (unsigned)rc);
+    drop_unstarted(*task, rc);
+    return rc;
+}
+
 static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char path[1024], url[1040];
     pkg_info_t info;
@@ -243,12 +274,13 @@ static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, s
         start_tracef("SONY bgft start task %d end rc=0x%x", task, (unsigned)rc);
         drop_unstarted(task, rc);
     }
+    if (already_installed(rc) && wants_over(body, len)) rc = install_over(&p, rc, &task);
     pthread_mutex_unlock(&B.mu);
     fprintf(stderr, "[install] %s (%s): rc=0x%x task=%d\n", info.content_id, info.bgft_type, (unsigned)rc, task);
     if (rc != 0)
         return reply(out, cap, out_len,
                      "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
-                     (unsigned)rc, ((unsigned)rc == 0x80990088u || (unsigned)rc == 0x80990015u) ? "true" : "false",
+                     (unsigned)rc, already_installed(rc) ? "true" : "false",
                      info.content_id);
     return reply(out, cap, out_len,
                  "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\",\"title_id\":\"%s\",\"type\":\"%s\",\"size\":%llu,\"patch\":%s}",
@@ -300,12 +332,13 @@ static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, siz
         start_tracef("SONY bgft start task %d end rc=0x%x", task, (unsigned)rc);
         drop_unstarted(task, rc);
     }
+    if (already_installed(rc) && wants_over(body, len)) rc = install_over(&p, rc, &task);
     pthread_mutex_unlock(&B.mu);
     fprintf(stderr, "[install] stream %s (%s): rc=0x%x task=%d\n", cid, type, (unsigned)rc, task);
     if (rc != 0)
         return reply(out, cap, out_len,
                      "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
-                     (unsigned)rc, ((unsigned)rc == 0x80990088u || (unsigned)rc == 0x80990015u) ? "true" : "false", cid);
+                     (unsigned)rc, already_installed(rc) ? "true" : "false", cid);
     return reply(out, cap, out_len, "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\"}", task, cid);
 }
 
