@@ -180,11 +180,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     );
     let (st2, id2) = (st.clone(), id.clone());
     tokio::spawn(async move {
-        // A cancel ends it at once, in the middle of a file too: all it does on the PS4 is read.
-        let r = tokio::select! {
-            r = run(&st2, &c, &addr, &folder, &id2, &cancel) => r,
-            () = cancelled(&cancel) => Err("cancelled".to_string()),
-        };
+        let r = run_or_cancel(&st2, &c, &addr, &folder, &id2, &cancel).await;
         update(&id2, |j| {
             match r {
                 Ok(()) => j.state = "done",
@@ -203,6 +199,21 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
     let (j, _) = &m[&id];
     (StatusCode::ACCEPTED, Json(view(&id, j))).into_response()
+}
+
+/// [`run`], ended at once by a cancel, in the middle of a file too: all it does on the PS4 is read.
+async fn run_or_cancel(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+    folder: &Path,
+    id: &str,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    tokio::select! {
+        r = run(st, c, addr, folder, id, cancel) => r,
+        () = cancelled(cancel) => Err("cancelled".to_string()),
+    }
 }
 
 /// Returns once `flag` is set.
