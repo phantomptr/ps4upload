@@ -2517,6 +2517,7 @@ const en: Translations = {
   np_wrong_ps5: "This is the PS5 build. Use the PS4 build.",
   np_wrong_outdated: "This is an old PS4 build ({version}). Use the newest one.",
   np_not_known: "This is not the build this app was checked against (1.4). Make sure you trust it.",
+  np_firmware_too_new: "This PS4 is on firmware {firmware}. The 1.4 sign-in file only starts on firmware up to {newest}: on this PS4 it stops at once and signs nobody in. Sending it again, restarting or using another user does not change that. It needs a newer version of the sign-in file from its author.",
   np_caveats: "Its 1.4 build was made with a PS4 toolkit that knows firmware up to 13.50 (its release notes say so), so on 13.52 and newer it stops at once until its author makes a new build. It also changes a system process's memory until the next restart. It also writes the same settings into the first user's slot: the backup covers that too.",
   np_use_file: "Use a file instead…",
   np_web_pick: "Here no file can be picked. Use the desktop app for this step: download the PS4 file on the release page, then press Use a file instead…",

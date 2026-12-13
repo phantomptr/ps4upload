@@ -2510,6 +2510,7 @@ const vi: Translations = {
   np_wrong_ps5: "Đây là bản cho PS5. Hãy dùng bản cho PS4.",
   np_wrong_outdated: "Đây là bản PS4 cũ ({version}). Hãy dùng bản mới nhất.",
   np_not_known: "Đây không phải bản mà ứng dụng này đã kiểm tra (1.4). Hãy chắc chắn bạn tin tưởng nó.",
+  np_firmware_too_new: "PS4 này đang dùng firmware {firmware}. Tệp đăng nhập 1.4 chỉ chạy được đến firmware {newest}: trên PS4 này nó dừng ngay và không đăng nhập cho ai. Gửi lại, khởi động lại hay dùng người dùng khác cũng không thay đổi điều đó. Cần có phiên bản tệp mới hơn từ tác giả của nó.",
   np_caveats: "Bản 1.4 của nó được làm bằng một bộ công cụ PS4 chỉ biết firmware đến 13.50 (ghi chú phát hành của nó nói vậy), nên trên 13.52 trở lên nó dừng ngay cho đến khi tác giả làm bản mới. Nó cũng thay đổi bộ nhớ của một tiến trình hệ thống cho đến lần khởi động lại tiếp theo. Nó còn ghi cùng các cài đặt đó vào vị trí của người dùng đầu tiên: bản sao lưu cũng bao gồm phần này.",
   np_use_file: "Dùng một tệp khác…",
   np_web_pick: "Ở đây không thể chọn tệp. Hãy dùng ứng dụng máy tính cho bước này: tải tệp PS4 ở trang phát hành, rồi nhấn Dùng một tệp khác…",

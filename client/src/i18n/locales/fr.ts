@@ -2510,6 +2510,7 @@ const fr: Translations = {
   np_wrong_ps5: "C’est la version PS5. Utilisez la version PS4.",
   np_wrong_outdated: "C’est une ancienne version PS4 ({version}). Utilisez la plus récente.",
   np_not_known: "Ce n’est pas la version avec laquelle cette application a été vérifiée (1.4). Assurez-vous de lui faire confiance.",
+  np_firmware_too_new: "Cette PS4 est au firmware {firmware}. Le fichier de connexion 1.4 ne démarre que jusqu'au firmware {newest} : sur cette PS4, il s'arrête aussitôt et ne connecte personne. Le renvoyer, redémarrer ou changer d'utilisateur n'y change rien. Il faut une version plus récente du fichier, de la part de son auteur.",
   np_caveats: "Sa version 1.4 a été compilée avec un kit d’outils PS4 qui connaît les firmwares jusqu’au 13.50 (ses notes de version le disent) ; sur 13.52 et plus récent, elle s’arrête donc aussitôt jusqu’à ce que son auteur en fasse une nouvelle version. Elle modifie aussi la mémoire d’un processus système jusqu’au prochain redémarrage. Elle écrit aussi les mêmes réglages dans l’emplacement du premier utilisateur : la copie le couvre aussi.",
   np_use_file: "Utiliser un fichier à la place…",
   np_web_pick: "Ici, aucun fichier ne peut être choisi. Utilisez l'application de bureau pour cette étape : téléchargez le fichier PS4 sur la page de la version, puis appuyez sur Utiliser un fichier à la place…",

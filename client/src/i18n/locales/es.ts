@@ -2510,6 +2510,7 @@ const es: Translations = {
   np_wrong_ps5: "Esta es la versión para PS5. Usa la de PS4.",
   np_wrong_outdated: "Esta es una versión antigua para PS4 ({version}). Usa la más reciente.",
   np_not_known: "Esta no es la versión con la que se probó esta app (1.4). Asegúrate de que confías en ella.",
+  np_firmware_too_new: "Esta PS4 tiene el firmware {firmware}. El archivo de inicio de sesión 1.4 solo arranca hasta el firmware {newest}: en esta PS4 se detiene enseguida y no inicia la sesión de nadie. Enviarlo otra vez, reiniciar o usar otro usuario no lo cambia. Hace falta una versión más nueva del archivo, de su autor.",
   np_caveats: "Su versión 1.4 se compiló con un kit de herramientas de PS4 que conoce firmware hasta 13.50 (lo dicen sus notas de versión), así que en 13.52 y posteriores se cierra al instante hasta que su autor publique una nueva compilación. Además cambia la memoria de un proceso del sistema hasta el próximo reinicio. También escribe los mismos ajustes en el hueco del primer usuario: la copia lo incluye.",
   np_use_file: "Usar un archivo en su lugar…",
   np_web_pick: "Aquí no se puede elegir ningún archivo. Usa la app de escritorio para este paso: descarga el archivo para PS4 en la página de la versión y luego pulsa Usar un archivo en su lugar…",

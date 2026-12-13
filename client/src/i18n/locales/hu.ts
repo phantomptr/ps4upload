@@ -2510,6 +2510,7 @@ const hu: Translations = {
   np_wrong_ps5: "Ez a PS5-ös változat. A PS4-es változatot használd.",
   np_wrong_outdated: "Ez egy régi PS4-es változat ({version}). A legújabbat használd.",
   np_not_known: "Ez nem az a változat, amellyel ezt az alkalmazást ellenőrizték (1.4). Győződj meg róla, hogy megbízol benne.",
+  np_firmware_too_new: "Ezen a PS4-en {firmware} firmware van. Az 1.4-es bejelentkezési fájl csak a {newest} firmware-ig indul el: ezen a PS4-en azonnal leáll, és senkit sem jelentkeztet be. Az újraküldés, az újraindítás vagy másik felhasználó ezen nem változtat. A fájl szerzőjétől újabb verzióra van szükség.",
   np_caveats: "Az 1.4-es változatát olyan PS4-es eszközkészlettel készítették, amely a 13.50-es firmware-ig ismeri a firmware-eket (ezt a kiadási megjegyzései is írják), ezért a 13.52-es és újabb firmware-en azonnal leáll, amíg a szerzője nem készít új változatot. Egy rendszerfolyamat memóriáját is módosítja a következő újraindításig. Ugyanezeket a beállításokat az első felhasználó helyére is beírja: a mentés ezt is lefedi.",
   np_use_file: "Inkább fájlt használok…",
   np_web_pick: "Itt nem lehet fájlt választani. Ehhez a lépéshez használd az asztali alkalmazást: töltsd le a PS4-es fájlt a kiadás oldaláról, majd nyomd meg az Inkább fájlt használok… gombot.",

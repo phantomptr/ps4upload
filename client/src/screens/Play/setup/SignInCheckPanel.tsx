@@ -3,14 +3,14 @@ import { Check, Circle, X } from "lucide-react";
 import { Button, Callout } from "../../../components";
 import { SendHelperHere } from "../../../components/SendHelperHere";
 import { SIGN_IN_CHECK_ROWS, type SignInCause, type SignInCheck, type SignInCheckRow } from "../../../lib/signInCheck";
-import type { SignInMark } from "../../../lib/signInMark";
+import { SIGN_IN_14_FIRMWARE, type SignInMark } from "../../../lib/signInMark";
 import { useTr } from "../../../state/lang";
 import type { SetupKey } from "./playSetup";
 
 type Tr = ReturnType<typeof useTr>;
 
 /** A cause in the user's words. `now`: the user signed in on the PS4 now. */
-function causeText(tr: Tr, cause: SignInCause, mark: SignInMark, now: string): string {
+function causeText(tr: Tr, cause: SignInCause, mark: SignInMark, now: string, firmware: string): string {
   const user = mark.name;
   switch (cause) {
     case "helper_away":
@@ -43,6 +43,8 @@ function causeText(tr: Tr, cause: SignInCause, mark: SignInMark, now: string): s
         { user },
         `${user} has no account ID any more (a restart can drop it). Open step 3 to put it back, then run the sign-in again and restart.`,
       );
+    case "firmware":
+      return tr("np_firmware_too_new", { firmware, newest: SIGN_IN_14_FIRMWARE });
     case "file_version":
       return tr(
         "play_setup_cause_file",
@@ -83,6 +85,7 @@ export function SignInCheckPanel({
   check,
   mark,
   now,
+  firmware = "",
   onOpen,
 }: {
   addr: string;
@@ -90,6 +93,8 @@ export function SignInCheckPanel({
   mark: SignInMark;
   /** The user signed in on the PS4 now ("" when unknown). */
   now: string;
+  /** The PS4's firmware, when known. */
+  firmware?: string;
   onOpen: (step: SetupKey) => void;
 }) {
   const tr = useTr();
@@ -118,7 +123,7 @@ export function SignInCheckPanel({
         {first && (
           <div data-testid="play-setup-signin-cause" data-cause={first}>
             <p className="font-medium">{tr("play_setup_check_likely", undefined, "Most likely:")}</p>
-            <p>{causeText(tr, first, mark, now)}</p>
+            <p>{causeText(tr, first, mark, now, firmware)}</p>
           </div>
         )}
         {rest.length > 0 && (
@@ -127,7 +132,7 @@ export function SignInCheckPanel({
             <ul className="list-disc space-y-0.5 ps-5">
               {rest.map((c) => (
                 <li key={c} data-cause={c}>
-                  {causeText(tr, c, mark, now)}
+                  {causeText(tr, c, mark, now, firmware)}
                 </li>
               ))}
             </ul>

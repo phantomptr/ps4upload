@@ -2510,6 +2510,7 @@ const de: Translations = {
   np_wrong_ps5: "Das ist die PS5-Version. Nimm die PS4-Version.",
   np_wrong_outdated: "Das ist eine alte PS4-Version ({version}). Nimm die neueste.",
   np_not_known: "Das ist nicht die Version, mit der diese App geprüft wurde (1.4). Nutze sie nur, wenn du ihr vertraust.",
+  np_firmware_too_new: "Diese PS4 hat Firmware {firmware}. Die Anmeldedatei 1.4 startet nur bis Firmware {newest}: Auf dieser PS4 bricht sie sofort ab und meldet niemanden an. Erneutes Senden, ein Neustart oder ein anderer Benutzer ändern daran nichts. Dafür braucht es eine neuere Version der Anmeldedatei von ihrem Autor.",
   np_caveats: "Ihre Version 1.4 wurde mit einem PS4-Toolkit gebaut, das Firmware bis 13.50 kennt (das steht in ihren Release-Notes), daher beendet sie sich auf 13.52 und neuer sofort, bis ihr Autor eine neue Version baut. Außerdem ändert sie den Speicher eines Systemprozesses bis zum nächsten Neustart. Sie schreibt dieselben Einstellungen auch in den Platz des ersten Benutzers: Die Sicherung deckt das mit ab.",
   np_use_file: "Stattdessen eine Datei nutzen…",
   np_web_pick: "Hier kann keine Datei gewählt werden. Nutze für diesen Schritt die Desktop-App: Lade die PS4-Datei auf der Release-Seite herunter und drücke dann „Stattdessen eine Datei nutzen…“",

@@ -15,6 +15,12 @@ What's new in PS4Upload, written for humans.
   also in the middle of a file, and the bar shows how far the backup is and starts from the beginning.
 - **Windows: "The app's engine is not answering"**: when Windows keeps the app's usual ports for
   itself, the app now uses another one instead of not starting.
+- **Offline sign-in on firmware 13.52 and newer**: the app now says clearly, before you send it and in
+  Play's set-up, that the 1.4 sign-in file does not start there, and that restarting or sending it
+  again won't help. Before, it blamed the file or asked you to try again.
+- **Offline sign-in, the file**: a 1.4 file you picked yourself is recognized, and used again next
+  time, so you only pick it once.
+- **Undo sign-in** no longer fails over a setting the sign-in never changed. Not tried on a PS4 yet.
 - **Installs from a Windows computer**: the app lets Windows send more at once, which can make
   installs over the network faster. The log now says which network adapter an install went through.
   Not tested on a PS4 yet.

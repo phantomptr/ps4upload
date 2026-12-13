@@ -2510,6 +2510,7 @@ const pl: Translations = {
   np_wrong_ps5: "To wersja na PS5. Użyj wersji na PS4.",
   np_wrong_outdated: "To stara wersja na PS4 ({version}). Użyj najnowszej.",
   np_not_known: "To nie jest wersja, z którą sprawdzono tę aplikację (1.4). Upewnij się, że jej ufasz.",
+  np_firmware_too_new: "Ta PS4 ma oprogramowanie {firmware}. Plik logowania 1.4 uruchamia się tylko do wersji {newest}: na tej PS4 od razu się zatrzymuje i nikogo nie loguje. Ponowne wysłanie, restart ani inny użytkownik tego nie zmienią. Potrzebna jest nowsza wersja pliku od jego autora.",
   np_caveats: "Jej wersja 1.4 została zbudowana zestawem narzędzi PS4, który zna firmware do 13.50 (tak podają jej informacje o wydaniu), więc na 13.52 i nowszym od razu się zatrzymuje, dopóki autor nie przygotuje nowej wersji. Zmienia też pamięć procesu systemowego do następnego restartu. Zapisuje te same ustawienia także w miejscu pierwszego użytkownika: kopia zapasowa to obejmuje.",
   np_use_file: "Użyj zamiast tego pliku…",
   np_web_pick: "Tutaj nie można wybrać pliku. Do tego kroku użyj aplikacji na komputer: pobierz plik dla PS4 ze strony wydania, a potem naciśnij Użyj zamiast tego pliku…",

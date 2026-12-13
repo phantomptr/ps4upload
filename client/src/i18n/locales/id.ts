@@ -2510,6 +2510,7 @@ const id: Translations = {
   np_wrong_ps5: "Ini versi PS5. Pakai versi PS4.",
   np_wrong_outdated: "Ini versi PS4 lama ({version}). Pakai yang terbaru.",
   np_not_known: "Ini bukan versi yang diperiksa oleh aplikasi ini (1.4). Pastikan Anda memercayainya.",
+  np_firmware_too_new: "PS4 ini memakai firmware {firmware}. File masuk 1.4 hanya berjalan sampai firmware {newest}: di PS4 ini file itu langsung berhenti dan tidak memasukkan siapa pun. Mengirim ulang, memulai ulang, atau memakai pengguna lain tidak mengubahnya. Diperlukan versi file yang lebih baru dari pembuatnya.",
   np_caveats: "Build 1.4-nya dibuat dengan toolkit PS4 yang mengenal firmware sampai 13.50 (catatan rilisnya menyebutkan begitu), jadi di 13.52 dan yang lebih baru ini langsung berhenti sampai pembuatnya membuat build baru. Ini juga mengubah memori proses sistem sampai mulai ulang berikutnya. Ini juga menulis pengaturan yang sama ke slot pengguna pertama: cadangan mencakup itu juga.",
   np_use_file: "Pakai berkas lain…",
   np_web_pick: "Di sini tidak bisa memilih berkas. Pakai aplikasi desktop untuk langkah ini: unduh berkas PS4 di halaman rilis, lalu tekan Pakai berkas lain…",

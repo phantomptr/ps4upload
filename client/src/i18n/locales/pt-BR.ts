@@ -2510,6 +2510,7 @@ const ptBR: Translations = {
   np_wrong_ps5: "Esta é a versão para PS5. Use a versão para PS4.",
   np_wrong_outdated: "Esta é uma versão antiga para PS4 ({version}). Use a mais recente.",
   np_not_known: "Esta não é a versão com a qual este app foi verificado (1.4). Confirme que você confia nela.",
+  np_firmware_too_new: "Este PS4 está no firmware {firmware}. O arquivo de login 1.4 só inicia até o firmware {newest}: neste PS4 ele para na hora e não conecta ninguém. Enviar de novo, reiniciar ou usar outro usuário não muda isso. É preciso uma versão mais nova do arquivo, feita pelo autor.",
   np_caveats: "A versão 1.4 dela foi feita com um kit de ferramentas de PS4 que conhece firmwares até 13.50 (as notas da versão dizem isso), então no 13.52 e mais novos ela para na hora até o autor fazer uma nova versão. Ela também muda a memória de um processo do sistema até a próxima reinicialização. Também grava as mesmas configurações no espaço do primeiro usuário: o backup cobre isso também.",
   np_use_file: "Usar um arquivo em vez disso…",
   np_web_pick: "Aqui não dá para escolher um arquivo. Use o app para computador nesta etapa: baixe o arquivo do PS4 na página da versão e depois aperte Usar um arquivo em vez disso…",

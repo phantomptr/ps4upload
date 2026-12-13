@@ -2510,6 +2510,7 @@ const tr: Translations = {
   np_wrong_ps5: "Bu PS5 sürümü. PS4 sürümünü kullan.",
   np_wrong_outdated: "Bu eski bir PS4 sürümü ({version}). En yenisini kullan.",
   np_not_known: "Bu, uygulamanın denendiği sürüm (1.4) değil. Ona güvendiğinden emin ol.",
+  np_firmware_too_new: "Bu PS4'ün sistem yazılımı {firmware}. 1.4 oturum açma dosyası yalnızca {newest} sürümüne kadar başlar: bu PS4'te hemen durur ve kimsenin oturumunu açmaz. Yeniden göndermek, yeniden başlatmak veya başka kullanıcı kullanmak bunu değiştirmez. Dosyanın yazarından daha yeni bir sürüm gerekir.",
   np_caveats: "1.4 sürümü, 13.50'ye kadar olan yazılımları tanıyan bir PS4 araç takımıyla yapıldı (sürüm notları da bunu söylüyor), bu yüzden 13.52 ve sonrasında, yazarı yeni bir sürüm yapana kadar hemen durur. Ayrıca bir sistem işleminin belleğini bir sonraki yeniden başlatmaya kadar değiştirir. Aynı ayarları ilk kullanıcının yuvasına da yazar: yedek bunu da kapsar.",
   np_use_file: "Bunun yerine dosya kullan…",
   np_web_pick: "Burada dosya seçilemez. Bu adım için masaüstü uygulamasını kullan: PS4 dosyasını sürüm sayfasından indir, sonra şuna bas: Bunun yerine dosya kullan…",

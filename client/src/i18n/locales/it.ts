@@ -2510,6 +2510,7 @@ const it: Translations = {
   np_wrong_ps5: "Questa è la versione per PS5. Usa quella per PS4.",
   np_wrong_outdated: "Questa è una vecchia versione per PS4 ({version}). Usa la più recente.",
   np_not_known: "Questa non è la versione con cui è stata controllata l'app (1.4). Assicurati di fidarti.",
+  np_firmware_too_new: "Questa PS4 ha il firmware {firmware}. Il file di accesso 1.4 si avvia solo fino al firmware {newest}: su questa PS4 si ferma subito e non fa accedere nessuno. Inviarlo di nuovo, riavviare o usare un altro utente non cambia nulla. Serve una versione più recente del file dal suo autore.",
   np_caveats: "La sua build 1.4 è stata creata con un toolkit PS4 che conosce i firmware fino al 13.50 (lo dicono le sue note di rilascio), quindi su 13.52 e successivi si ferma subito finché il suo autore non fa una nuova build. Inoltre modifica la memoria di un processo di sistema fino al prossimo riavvio. Scrive anche le stesse impostazioni nello slot del primo utente: il backup copre anche questo.",
   np_use_file: "Usa invece un file…",
   np_web_pick: "Qui non si può scegliere nessun file. Per questo passaggio usa l'app desktop: scarica il file PS4 dalla pagina della release, poi premi Usa invece un file…",
