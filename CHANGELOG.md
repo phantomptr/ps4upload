@@ -35,6 +35,11 @@ What's new in PS4Upload, written for humans.
 - **Installs from a Windows computer**: the app lets Windows send more at once, which can make
   installs over the network faster. The log now says which network adapter an install went through.
   Not tested on a PS4 yet.
+
+---
+
+## 0.0.20
+
 - **Screenshots & Clips**: screenshots and clips on the PS4 itself can now be deleted too, not only
   copies on a USB drive. You are asked first; deleted captures can't be brought back. Not tried on a
   PS4 yet: if a deleted shot still shows in the PS4's Capture Gallery, restart the PS4.
