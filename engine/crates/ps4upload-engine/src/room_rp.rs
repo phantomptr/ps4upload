@@ -173,6 +173,10 @@ fn live() -> Option<Arc<Session>> {
 
 /// The console being played, if any.
 pub(crate) fn live_host() -> Option<String> {
+    #[cfg(test)]
+    if let Some(f) = test_fan() {
+        return Some(f.host.clone());
+    }
     live().map(|s| s.addr.clone())
 }
 
@@ -372,7 +376,7 @@ const RESTART_WAIT: Duration = Duration::from_secs(50);
 /// Nobody on the host's side uses the session's controller: no page of the host's shows the
 /// session, no phone holds anything on it, and no guest has it.
 pub(crate) fn stream_seat_free(host: &str) -> bool {
-    seat_state(host).is_some_and(|s| s.no_page && !s.phones && s.guest == 0)
+    seat_state(host).is_some_and(|s| s.no_page && !s.phones && s.guest == 0 && !s.owner)
 }
 
 /// "It's me" (Play Rooms): free for the host playing from another device of theirs.
@@ -382,18 +386,18 @@ pub(crate) fn stream_seat_free_for_owner(host: &str) -> bool {
 
 /// "It's me" keeps the controller: no page of the host's is attached and no phone plays.
 pub(crate) fn stream_seat_kept_for_owner(host: &str) -> bool {
-    seat_state(host).is_some_and(|s| s.no_page && !s.phones)
+    seat_state(host).is_some_and(|s| s.no_page && !s.phones && !s.owner)
 }
 
 /// A guest on the session's controller may keep it: it was passed to them, or no page of the
 /// host's is attached; and no linked phone plays (else the host's side needs it back).
 pub(crate) fn stream_seat_kept(host: &str) -> bool {
-    seat_state(host).is_some_and(|s| (s.passed || s.no_page) && !s.phones)
+    seat_state(host).is_some_and(|s| (s.passed || s.no_page) && !s.phones && !s.owner)
 }
 
 /// The host's side may pass the controller now: a session runs for `host` and no guest has it.
 pub(crate) fn seat_passable(host: &str) -> bool {
-    seat_state(host).is_some_and(|s| s.guest == 0)
+    seat_state(host).is_some_and(|s| s.guest == 0 && !s.owner)
 }
 
 /// A guest has the session's controller, or no longer.
@@ -424,12 +428,30 @@ pub(crate) fn push_guest_pad(host: &str, guest: u64, state: Option<ControllerSta
     }
 }
 
+/// "Play as me": guest `guest` is the host on another device of theirs (None: nobody is). Their
+/// input is one more source on the session's controller, beside the page's ([`push_owner_pad`]).
+pub(crate) fn owner_seat(host: &str, guest: Option<u64>) {
+    if let Some(s) = seat_session(host) {
+        s.set_owner(guest);
+    }
+}
+
+/// The host's other device's state on the session's controller (None: let go). Dropped unless
+/// `guest` is the one [`owner_seat`] named.
+pub(crate) fn push_owner_pad(host: &str, guest: u64, state: Option<ControllerState>) {
+    if let Some(s) = seat_session(host) {
+        s.owner_pad(guest, state);
+    }
+}
+
 /// What the seat rules look at.
 struct SeatState {
     no_page: bool,
     phones: bool,
     guest: u64,
     passed: bool,
+    /// The host plays from another device of theirs.
+    owner: bool,
 }
 
 fn phones_playing() -> bool {
@@ -445,6 +467,7 @@ fn seat_state(host: &str) -> Option<SeatState> {
             phones: phones_playing(),
             guest: s.guest_seat(),
             passed: s.seat_passed(),
+            owner: s.owner() != 0,
         });
     }
     let s = session_on(host)?;
@@ -453,6 +476,7 @@ fn seat_state(host: &str) -> Option<SeatState> {
         phones: phones_playing(),
         guest: s.guest_seat(),
         passed: s.seat_passed(),
+        owner: s.owner() != 0,
     })
 }
 
@@ -1112,6 +1136,32 @@ pub(crate) mod test_live {
             self.fan.test_rp.as_ref().map_or(0, |s| s.guest_seat())
         }
 
+        /// What every source together holds on the controller now.
+        pub(crate) fn merged_all(&self) -> ControllerState {
+            self.fan
+                .test_rp
+                .as_ref()
+                .map(|s| s.pads().sent)
+                .unwrap_or_default()
+        }
+
+        /// The host's other device the session knows (0: none).
+        pub(crate) fn owner(&self) -> u64 {
+            self.fan.test_rp.as_ref().map_or(0, |s| s.owner())
+        }
+
+        pub(crate) fn fan_session(&self) -> Arc<Session_> {
+            self.fan.test_rp.clone().expect("a stand-in session")
+        }
+
+        /// The session was told to stop.
+        pub(crate) fn stopping(&self) -> bool {
+            self.fan
+                .test_rp
+                .as_ref()
+                .is_some_and(|s| s.shared.stop_requested())
+        }
+
         /// A picture (`kind` 1, an access unit) as the stream hands it to guests.
         pub(crate) fn picture(&self, au: &[u8], key: bool) {
             self.fan.deliver(1, au, key, Instant::now());
@@ -1144,6 +1194,49 @@ pub(crate) mod test_live {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Play from another device": the host's page and their other device both drive the one
+    /// controller; a friend never gets or keeps it meanwhile; an ended device's late input never
+    /// lands and nothing stays pressed.
+    #[tokio::test]
+    async fn the_host_and_their_other_device_share_the_controller() {
+        let _turn = LIVE_TEST_LOCK.lock().await;
+        let host = "10.77.9.3";
+        let live = test_live::Session::start(host);
+        let rp = live.fan_session();
+        let pressed = |b: u32| ControllerState {
+            buttons: b,
+            ..Default::default()
+        };
+        live.set_page(true);
+        rp.page_pad(pressed(1));
+        owner_seat(host, Some(9));
+        push_owner_pad(host, 9, Some(pressed(2)));
+        assert_eq!(live.merged_all().buttons, 3, "both reach the PS4");
+        push_owner_pad(host, 8, Some(pressed(4)));
+        assert_eq!(
+            live.merged_all().buttons,
+            3,
+            "only the one the session knows"
+        );
+        // A friend can't have the controller while they play.
+        live.set_page(false);
+        assert!(!stream_seat_free(host) && !stream_seat_kept(host) && !seat_passable(host));
+        // Ended: let go at once, late input dropped, the host's own buttons stay.
+        owner_seat(host, None);
+        assert_eq!(live.merged_all().buttons, 1);
+        push_owner_pad(host, 9, Some(pressed(2)));
+        assert_eq!(live.merged_all().buttons, 1);
+        assert!(stream_seat_free(host));
+        // A friend on the controller gives it back when the host's other device presses something.
+        guest_seat(host, Some(7));
+        owner_seat(host, Some(9));
+        push_owner_pad(host, 9, Some(pressed(0)));
+        assert_eq!(live.seat(), 7, "nothing pressed yet");
+        push_owner_pad(host, 9, Some(pressed(2)));
+        assert_eq!(live.seat(), 0);
+        assert_eq!(live.merged_all().buttons, 2);
+    }
 
     /// PS4 Remote Play has one controller: a guest gets it only while no page of the host's shows
     /// the session or when the host passes it, one guest at a time, and only the guest who has it

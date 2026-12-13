@@ -21,6 +21,7 @@ import { playLaunchOf, useStreamLaunch } from "./Play/game/streamLaunch";
 import { GoLivePanel } from "./Play/GoLivePanel";
 import { COMPACT_QUERY, useMedia } from "./Play/immersive";
 import { JoinAFriend } from "./Play/JoinAFriend";
+import { PlayFromDevice } from "./Play/PlayFromDevice";
 import { PlayRoomHere } from "./Play/PlayRoom/PlayRoomHere";
 import { RoomsTab } from "./Play/PlayRoom/RoomsTab";
 import { usePlaySetup } from "./Play/setup/usePlaySetup";
@@ -75,6 +76,8 @@ export default function RemotePlay() {
               // Go live sends what Play shows; TV mode keeps the screen to the stream.
               onGoLive={tv ? undefined : goLive.toggle}
             />
+            {/* Play from another device: its own card under Play, apart from the Play Room. */}
+            {mode === "mine" && !tv && !lean && <PlayFromDevice addr={ps4.addr} playing={streaming} />}
           </div>
           {mode === "together" && <PlayRoomHere key={ps4.addr} addr={ps4.addr} />}
         </>

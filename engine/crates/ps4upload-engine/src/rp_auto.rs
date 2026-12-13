@@ -63,6 +63,8 @@ pub const MAX_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
 pub struct PadMix {
     pub page: ControllerState,
     pub phones: Option<ControllerState>,
+    /// The host on another device of theirs (join_self.rs).
+    pub owner: Option<ControllerState>,
     pub auto: Option<ControllerState>,
     pub sent: ControllerState,
     pub peak_l2: u8,
@@ -114,10 +116,19 @@ impl PadMix {
         self.resend()
     }
 
+    /// The host's other device (None: let go).
+    pub fn set_owner(&mut self, state: Option<ControllerState>) -> ControllerState {
+        self.owner = state;
+        self.resend()
+    }
+
     fn resend(&mut self) -> ControllerState {
         let mut sent = self.page;
         if let Some(p) = &self.phones {
             sent = merge(&sent, p);
+        }
+        if let Some(o) = &self.owner {
+            sent = merge(&sent, o);
         }
         if let Some(a) = &self.auto {
             sent = merge(&sent, a);

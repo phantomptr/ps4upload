@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Play from another device**: under Play, "Get a code" gives you a short address
+  (ps4upload.phantomptr.com/me) and a code to type on your other device, such as a laptop or your
+  car's browser, to play your PS4 as yourself. No Play Room needed. The code works once, for 10
+  minutes. Choose Remember to come straight in next time, and forget a device from home at any time.
+  Your controller at home keeps working. Not tested on a PS4 or in a car yet.
+- **A page for your car**: bookmark ps4upload.phantomptr.com/car in your car's browser. It has two big
+  buttons, Play my PS4 and Join a room (with a friend's room code), a Full screen button and a tip for
+  pairing a controller. Not tested in a car yet.
+- **Play Rooms from Docker Desktop**: when PS4Upload runs in Docker Desktop on a Mac or Windows PC, it
+  can't open a port on your router, so friends on mobile data may not get in. The connection check and
+  the invite now say so.
 - **Upload & Install**: several packages added together now install in the right order: games first,
   then updates, then add-ons. An update whose game is in the same list no longer gets a warning.
 - **Backports that are a whole game**: when the PS4 says the game is already installed, "Install over

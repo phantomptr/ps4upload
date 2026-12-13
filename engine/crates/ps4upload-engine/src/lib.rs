@@ -696,6 +696,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/join/open", post(join::open))
         .route("/api/join/close", post(join::close))
         .route("/api/join/invite", post(join::invite))
+        // "Play as me": the host's private link for their own device (join.rs).
+        .route("/api/join/owner", post(join::owner_link))
+        .route("/api/join/owner/end", post(join::owner_end))
+        // "Play from another device": a code and remembered devices (join_self.rs).
+        .route("/api/join/self", get(join::self_play::get_view))
+        .route("/api/join/self/code", post(join::self_play::make_code))
+        .route("/api/join/self/end", post(join::self_play::end))
+        .route("/api/join/self/forget", post(join::self_play::forget))
         .route("/api/join/decide", post(join::decide))
         .route("/api/join/kick", post(join::kick))
         .route("/api/join/room", post(join::room))
@@ -1404,6 +1412,8 @@ pub async fn serve_with(
     }
     // Play Together's saved settings (join.rs).
     join::load_invites();
+    // "Play from another device": an expired code leaves the hub; remembered devices can knock.
+    join::self_play::spawn_keeper();
     // A port an earlier run left open on the router (it was killed with a room open).
     tokio::spawn(join_net::nat::sweep_left());
     // What an earlier run left of its shares (share/mod.rs).

@@ -1,0 +1,13 @@
+{
+  "blob": "AAECAwQFBgcICQoL5u6KVovBffwKPqBMZwMXXKU-L0hUIHfPN_KiXH77JUPPx1BWEAEoYmtwUflRS5YdzpeL9QObXCjJviwUO7m5myucQGtAOJQ3n1zMDuugqvctYVm0mjbllF7OSJk5L_XXWpJ8Hpr1Yli5nvCTzqhTk-BihEP9YTOQZknFLWaIB428ygUBpZVzm20ChQ-L8QkHFd9nll-yCXmwl0XHwxfAOvywJsnDAcyOyiJVupabF3gUiY4G5KmdwPWkTmiv0_w32NvIRulGYenTFE0jG8TL2DBPYZlB9wokZ_x4qczBWbSo8wob2aalODVVbYrq0ykYvwmOsaX_DWrJaPxiZ6PXPStUtY7rbdWPPMZ_UNIxvjh05eMeHi4VM1Iv9B0-hJmXsGne-iE0J83tz6iA158RTZfA5qGoYT0Y8BFLCGHYYG4KV45WO3odz_7ozLqvqASX",
+  "code": "K7QXM2PA9F",
+  "device_proof": "lIUt1iXa10LmbQApIYdrYRt_NjoSI_4GIjvlw7uUVM4",
+  "device_secret": "c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LXNlY3I",
+  "fp": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99",
+  "host_proof": "qG2cStagpKYtqnP8BGdvkhMheolZwbKe0vz0NQXRP0I",
+  "iterations": 300000,
+  "lid": "Tax81SYLt8h1I4QZ",
+  "nonce_hex": "000102030405060708090a0b",
+  "plaintext_json": "{\"v\":1,\"r\":\"AbCdEfGhIjKlMnOpQrStUh\",\"f\":\"AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99\",\"k\":\"0123456789abcdefABCDEF\",\"n\":\"Desk\",\"h\":\"ps4hub.phantomptr.com\"}",
+  "typed": "k7qxm-2pa9f"
+}

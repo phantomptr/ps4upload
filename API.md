@@ -586,6 +586,12 @@ limit itself); every other route here is the host's: this computer, or `PS4UPLOA
 | `POST /api/join/open` `{addr}` | Opens Play Together for the PS4 being played (409 `not_playing` without a running Remote Play session). |
 | `POST /api/join/close` `{addr}` | Closes it: every guest is told, asks are answered. |
 | `POST /api/join/invite` `{addr}` | A new invite link and code; the old ones stop working. |
+| `POST /api/join/owner` `{addr}` | `{"owner_link":{"url","works","lan_url","made_s","opened","guest"}}`: a private link for the host's own device in an open Play Room. The first device that opens it plays as the host, with no ask; a new one ends the old one. No room open: 409 `closed` |
+| `POST /api/join/owner/end` `{addr}` | `{"ok":true}`: that link stops working and the device on it is let go; the stream and the room stay |
+| `GET /api/join/self` | **Play from another device**: `{"page","page_url","ready","why","code":{"code","display","expires_in_s","console"}\|null,"active":{"name","device","since_s","connected","console"}\|null,"devices":[{"id","name","added_unix","last_used_unix","console"}],"host"}`. No Play Room is opened or listed. Not tried on a PS4 yet |
+| `POST /api/join/self/code` `{addr}` | the same, with a new code: good once, for 10 minutes, typed on the website's `/me` page. Whoever types it controls the PS4 as the host |
+| `POST /api/join/self/end` `{addr?}` | the same: the code ends and the device on it is let go |
+| `POST /api/join/self/forget` `{id}` | the same: a remembered device needs a code again |
 | `POST /api/join/decide` `{addr, id, allow: true\|false\|"watch"}` | Answers an ask: let them play, let them watch, or not. |
 | `POST /api/join/kick` `{addr, id\|player, block?}` | Removes a guest or viewer (their token stops working). `block`: `"room"` (not back in this room) or `"always"` (not on this computer either); a block also removes every other controller of that guest's console. |
 | `POST /api/join/seat` `{addr, id\|player, to: "pass"\|"watch"\|"seat"}` | `pass`: the host passes the PS4's controller to this guest and watches; `watch`: back to watching (the host takes the controller back); `seat`: a viewer takes the controller when nobody has it. 409 `not_free` while another guest has it. |

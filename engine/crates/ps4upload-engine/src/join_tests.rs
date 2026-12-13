@@ -2625,6 +2625,16 @@ mod rooms {
     include!("join_room_tests.rs");
 }
 
+// "Play as me": the host's private link for their own device.
+mod owner {
+    include!("join_owner_tests.rs");
+}
+
+// "Play from another device": a code or a remembered device, no room (join_self.rs).
+mod self_play_tests {
+    include!("join_self_tests.rs");
+}
+
 // Viewers in Play Rooms: people who watch with no seat.
 mod viewers {
     include!("join_viewers_tests.rs");

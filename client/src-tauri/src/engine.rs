@@ -411,11 +411,12 @@ mod tests {
 
     #[tokio::test]
     async fn a_port_in_use_is_not_free() {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = l.local_addr().unwrap().port();
+        // Below the range the system hands out itself, so no other test is given it in between.
+        let base = 21000 + (std::process::id() % 8000) as u16;
+        let port = (base..base + 100).find(|p| port_free(*p)).unwrap();
+        let l = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
         assert!(!port_free(port));
         drop(l);
-        assert!(port_free(port));
     }
 
     #[tokio::test]

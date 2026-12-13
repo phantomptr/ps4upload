@@ -75,9 +75,12 @@ import { pageCss } from "./vite.pageCss";
 // 734 (730.9 measured, 13.1.13): "How do you want to play?" (join/JoinChooser) in place of the
 // "Open in the app?" question, and the console code step with the hand-off sealed to the
 // console (join/Ps5Page ConsoleStep, ps5Handoff findConsole, sealHandoff); about 5 KiB.
-const RAW_BUDGET = 734 * 1024;
-/** One language's file: the largest (Hindi) is 29 KiB. */
-const LANG_BUDGET = 40 * 1024;
+// 776: the car's pages (join/CarPages.tsx: /car and /me, "Play from another device" with its code,
+// the hub lookup and the blob's WebCrypto, join/selfCode.ts and selfFind.ts) and Full screen in a
+// Tesla (join/tesla.ts); about 31 KiB with their English and styles.
+const RAW_BUDGET = 776 * 1024;
+/** One language's file: the largest (Bengali) is 44.8 KiB with the car's pages. */
+const LANG_BUDGET = 48 * 1024;
 const OUT = fileURLToPath(new URL("../engine/crates/ps4upload-engine/src/join_page.html", import.meta.url));
 /** The same page on the website (https://ps4upload.phantomptr.com/join/, .github/workflows/
  *  pages.yml), where internet invites open (#room=…&k=…&fp=…&hub=…, join/rtcTransport.ts). */

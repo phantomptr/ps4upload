@@ -8,8 +8,8 @@ async fn history_until(
     ok: impl Fn(&serde_json::Value) -> bool,
 ) -> serde_json::Value {
     let mut last = serde_json::Value::Null;
-    // Up to 40 s: a busy CI machine follows an install far slower than a desk does.
-    for _ in 0..1600 {
+    // Up to 150 s: on a busy CI machine one lost call waits out its whole timeout before the next.
+    for _ in 0..6000 {
         let (code, v) = req(a, "GET", "/api/ps4/install/history?addr=localhost", b"").await;
         assert_eq!(code, 200, "{v}");
         if let Some(r) = v["runs"].as_array().unwrap().iter().find(|r| r["id"] == id) {

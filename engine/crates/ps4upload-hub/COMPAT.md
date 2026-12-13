@@ -38,3 +38,20 @@ cargo test -p ps4upload-hub --release --test load -- --ignored --nocapture   # t
 
 The tests pin the fingerprints above (`src/rooms.rs`, `a_code_fingerprint_is_fixed...`,
 `a_console_code_fingerprint_is_fixed`) so a change to a domain shows up as a failing test.
+
+## 0.0.21: self-play codes (`scode` in a plain `hosted`'s `caps`, `GET /self/find`)
+
+Added on 2026-12-13. Not deployed: nothing here was run against the Fly app, a PS4 or a car.
+
+- A plain room's `hosted.caps` is `["ccode","scode"]`; its host may send `scode` (set or clear a
+  lookup id and sealed blob) and gets `{"t":"scode","ok":…}`.
+- `GET /self/find?l=<lid>` answers `{"b":[…],"tries_left":N}`, 404 `no_code` or 429 `rate_limited`.
+
+| Who | With | What happens | Checked by |
+|-----|------|--------------|------------|
+| Engine or Play before 0.0.21 | new hub | one more word in `caps`; they never send `scode` | `tests/hub.rs`, `tests/clients.rs` (the new `hosted`) |
+| New engine | hub before 0.0.21 | no `scode` in `caps`: the engine sends none, and the host's card shows no code and says codes aren't available right now (`why: "hub_old"`); remembered devices still join the engine's lasting room | `join_net/hub.rs` `send_scode` (sent only with the cap) |
+| New `/me` page | hub before 0.0.21 | `/self/find` is a 404 without JSON or CORS headers: a browser on the website can't read it, so the page says it couldn't reach the service; a page served with the hub (the built-in one) says codes aren't available | the 0.0.20 hub's answer to `curl -i`, and `client/e2e/self-play-car.spec.ts` with `PS4UPLOAD_E2E_OLD_HUB` (its hub is proxied, so it sees the 404) |
+| Anyone | new hub | every `/self/find` takes a try, found or not; these buckets are their own | `tests/rooms.rs` `self_code_lookups_are_few_per_client` |
+
+**Order.** Deploy the hub first: codes work only once the hub says `scode`.

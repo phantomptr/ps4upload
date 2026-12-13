@@ -109,14 +109,17 @@ async fn req(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, s
     )
 }
 
-/// A port nothing answers on: held by a socket that never listens, so a connection is refused and
-/// no other test is given the same port meanwhile.
+/// A port nothing answers on. Below the range the system hands out for port 0 (32768 on Linux,
+/// 49152 on macOS and Windows), so no other test is given it meanwhile.
 fn closed_port() -> u16 {
-    let s = tokio::net::TcpSocket::new_v4().unwrap();
-    s.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let port = s.local_addr().unwrap().port();
-    std::mem::forget(s);
-    port
+    static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+    let base = 21000 + (std::process::id() % 8000) as u16;
+    loop {
+        let port = base + NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 1000;
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return port;
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
