@@ -34,6 +34,14 @@ int ava1_platform_random(uint8_t *buf, size_t n);
 #define LANG_COOKIE "minion_lang"
 /* Where PS4Upload keeps the engine's Minion address on this PS4 (apps/minion/src/minion.h). */
 #define ENGINE_URL_FILE "/data/ps4upload-minion/url.txt"
+/* The PS4Upload Minion app shows the pages in a window of its own: it opens "/?app=1", which sets
+ * this cookie for as long as the window is open (the PS4's Internet Browser keeps other cookies).
+ * Such a window has no bar and no way out, so the pages give it one: "Close Minion" creates
+ * APP_CLOSE_FILE and the app ends (apps/minion/src/minion.h: MINION_CLOSE_FILE). */
+#define APP_COOKIE "minion_app"
+#ifndef APP_CLOSE_FILE
+#define APP_CLOSE_FILE "/data/ps4upload-minion/close"
+#endif
 
 static uint8_t g_secret[32];
 static pthread_once_t g_secret_once = PTHREAD_ONCE_INIT;
@@ -216,6 +224,7 @@ void mp_send(mpg_t *pg, int status, const char *ctype, const void *body, size_t 
     mb_put(&h, "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\n" CSP);
     if (pg->new_sid)
         mb_printf(&h, "Set-Cookie: " SID_COOKIE "=%s; Path=/; HttpOnly; SameSite=Strict\r\n", pg->sid);
+    if (pg->app) mb_put(&h, "Set-Cookie: " APP_COOKIE "=1; Path=/; HttpOnly; SameSite=Strict\r\n");
     if (extra) mb_put(&h, extra);
     mb_put(&h, "\r\n");
     if (!h.bad) {
@@ -295,6 +304,7 @@ void mp_page(mpg_t *pg, mnav_t nav, const char *title, mb_t *body, const char *p
     mb_put(&b, "</title><link rel=\"icon\" type=\"image/svg+xml\" href=\"/minion.svg\"><style>");
     mb_putn(&b, minion_css, minion_css_len);
     mb_put(&b, "</style></head><body");
+    if (pg->app) mb_put(&b, nav == NAV_HOME ? " data-app=\"home\"" : " data-app=\"1\"");
     if (poll_sig) {
         mb_put(&b, " data-poll=\"/queue.json\" data-sig=\"");
         mb_esc(&b, poll_sig);
@@ -311,16 +321,19 @@ void mp_page(mpg_t *pg, mnav_t nav, const char *title, mb_t *body, const char *p
         mp_t(&b, pg, NAV_KEY[i], NAV_EN[i]);
         mb_put(&b, "</a>");
     }
+    if (pg->app) mp_post_button(&b, pg, "/close", NULL, mp_tr(pg, "minion_close_app", "Close Minion"), "alt");
     mb_put(&b, "</div></div><div class=\"main\" id=\"main\"><h1>");
     mb_esc(&b, title);
     mb_put(&b, "</h1>");
     mb_putn(&b, mb_str(body), body->bad ? 0 : body->len);
     mb_put(&b, "</div><div class=\"foot\">");
     mp_t(&b, pg, "minion_controls", "Move the pointer onto a choice with the left stick, then press \xe2\x9c\x95.");
-    mb_put(&b, "<br>");
-    mp_t(&b, pg, "minion_helper_footer_tip",
-         "Tip: press OPTIONS \xe2\x80\xba Add Bookmark to come back in one press, or open the PS4Upload Minion app on the "
-         "home screen.");
+    if (!pg->app) {
+        mb_put(&b, "<br>");
+        mp_t(&b, pg, "minion_helper_footer_tip",
+             "Tip: press OPTIONS \xe2\x80\xba Add Bookmark to come back in one press, or open the PS4Upload Minion app "
+             "on the home screen.");
+    }
     mb_put(&b, "<br>");
     {
         const char *vars[] = { "version", PS4UPLOAD_VERSION, NULL };
@@ -404,6 +417,15 @@ int mp_check(mpg_t *pg) {
 }
 
 /* ---- the engine's Minion, for what only the computer has ---- */
+
+void mp_computer_button(mb_t *b, const mpg_t *pg, const char *engine, const char *label) {
+    mb_t u;
+    mb_init(&u);
+    mb_put(&u, engine);
+    if (pg->app) mb_put(&u, strchr(engine, '?') ? "&app=1" : "?app=1");
+    mp_link_button(b, mb_str(&u), label, "alt");
+    mb_free(&u);
+}
 
 int minion_engine_url(char *out, size_t cap) {
     char raw[520];
@@ -558,7 +580,7 @@ static void home(mpg_t *pg) {
              "Packages made on your computer and the game folders on it are in the Minion pages of the PS4Upload app "
              "on that computer, while it runs.");
         mb_put(&b, "</p>");
-        mp_link_button(&b, engine, mp_tr(pg, "minion_home_computer_open", "Open the computer's pages"), "alt");
+        mp_computer_button(&b, pg, engine, mp_tr(pg, "minion_home_computer_open", "Open the computer's pages"));
         mb_put(&b, "</div>");
     }
 
@@ -649,6 +671,25 @@ static void language_set(mpg_t *pg) {
     mp_send(pg, 303, "text/plain; charset=utf-8", "", 0, extra);
 }
 
+/* ---- the PS4Upload Minion app's window ---- */
+
+/* The app asks before it opens its window: pages that answer here have a way out of one without a
+ * bar (an older helper's 404 gets the system's own layout, which has "Close"). */
+static void window_ok(mpg_t *pg) {
+    static const char t[] = "ok";
+    mp_send(pg, 200, "text/plain; charset=utf-8", t, sizeof t - 1, NULL);
+}
+
+static void close_app(mpg_t *pg) {
+    int fd;
+    if (!mp_check(pg)) return;
+    if (pg->app) {
+        fd = open(APP_CLOSE_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        if (fd >= 0) close(fd);
+    }
+    mp_redirect(pg, "/");
+}
+
 /* ---- files ---- */
 
 static void script(mpg_t *pg) {
@@ -665,6 +706,8 @@ static const mroute_t ROUTES_CORE[] = {
     { MR_GET, "/minion.svg", page_icon },
     { MR_GET, "/language", language },
     { MR_POST, "/language", language_set },
+    { MR_GET, "/window", window_ok },
+    { MR_POST, "/close", close_app },
     { 0, "", NULL },
 };
 
@@ -701,6 +744,8 @@ void minion_route(const mh_req_t *req, const char *body, size_t body_len, int fd
         pg.new_sid = 1;
     }
     token_of(pg.sid, pg.token);
+    pg.app = (mh_cookie(req->cookie, APP_COOKIE, c, sizeof c) && !strcmp(c, "1")) ||
+             (!strcmp(req->path, "/") && mp_query(&pg, "app", c, sizeof c) == 1 && !strcmp(c, "1"));
     for (t = 0; t < sizeof TABLES / sizeof TABLES[0]; t++) {
         for (i = 0; TABLES[t][i].path[0]; i++) {
             const mroute_t *r = &TABLES[t][i];

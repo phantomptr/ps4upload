@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **PS4Upload Minion opens in its own window**: the app no longer uses the PS4 Internet Browser, so the
+  browser still opens on your jailbreak page after a restart. Minion fills the screen. **Close Minion**
+  at the top closes it, and ○ goes back (on Home it closes Minion). Update the Minion app and send the
+  new helper. Tested on a PS4 Pro with firmware 9.00 (#141).
+
+---
+
+## 0.0.21
+
 - **Play your PS4 from anywhere, with nobody at home**: get a code at home under Play › Another
   device and type it on your other device: a car, a laptop, a TV or a phone. PS4Upload at home wakes
   the PS4, starts the stream and shows each step on that device. Choose Remember, and next time you

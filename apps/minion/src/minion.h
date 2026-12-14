@@ -7,9 +7,12 @@
 #include <stddef.h>
 
 /* Minion on this PS4: the PS4Upload helper's own pages (payload/src/minion_server.c), on by
- * default, opened by the PS4's own browser at this address. */
+ * default, at this address (the PS4Upload Minion app, or the PS4's own browser). */
 #define MINION_HELPER_PORT 9133
 #define MINION_HELPER_URL "http://127.0.0.1:9133/"
+/* The same, as the app opens it in its own window: the pages then show "Close Minion"
+ * (payload/src/minion_pages.c). */
+#define MINION_HELPER_APP_URL MINION_HELPER_URL "?app=1"
 /* How long the app waits for the helper to answer before trying the computer's Minion. */
 #define MINION_HELPER_WAIT_MS 1500
 
@@ -17,6 +20,8 @@
  * address here through the helper (engine/crates/ps4upload-engine/src/minion/app_file.rs). */
 #define MINION_DIR "/data/ps4upload-minion"
 #define MINION_URL_FILE MINION_DIR "/url.txt"
+/* The helper's pages create this file when "Close Minion" is pressed; the app deletes it and ends. */
+#define MINION_CLOSE_FILE MINION_DIR "/close"
 /* The longest address taken. */
 #define MINION_URL_MAX 500
 
