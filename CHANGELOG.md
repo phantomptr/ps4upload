@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.22
 
 - **PS4Upload Minion opens in its own window**: the app no longer uses the PS4 Internet Browser, so the
   browser still opens on your jailbreak page after a restart. Minion fills the screen. **Close Minion**
