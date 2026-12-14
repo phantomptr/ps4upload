@@ -6293,6 +6293,8 @@ const ptBR: Translations = {
   "collection.remove_in_use": "{name} está em uso: está sendo enviado, instalado, compartilhado, convertido ou verificado, ou aguarda na fila. Deixe terminar ou pare e tente de novo.",
   "collection.remove_read_only_server": "{server} não deixa o PS4Upload alterar arquivos nesta pasta. Permita que o usuário conectado exclua arquivos lá ou exclua a cópia no próprio servidor.",
   "collection.remove_offline": "{server} parou de responder. Veja se está ligado e acessível e tente de novo.",
+  "collection.delete_folder_note": "A pasta inteira do jogo é excluída, com tudo o que há nela.",
+  "collection.remove_holds_others": "{name} também contém outra cópia ou pasta da sua Coleção, por isso não foi alterado. Tire-a de lá primeiro e tente de novo.",
 };
 
 export default ptBR;

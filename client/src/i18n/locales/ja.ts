@@ -6293,6 +6293,8 @@ const ja: Translations = {
   "collection.remove_in_use": "{name} は使用中です（送信、インストール、共有、変換、確認のいずれか、またはキューで待機中）。終わるまで待つか停止してから、もう一度お試しください。",
   "collection.remove_read_only_server": "{server} は、このフォルダー内のファイルの変更を PS4Upload に許可していません。サインインしたユーザーにそこでの削除を許可するか、サーバー上で直接コピーを削除してください。",
   "collection.remove_offline": "{server} が応答しなくなりました。電源が入っていて接続できることを確認してから、もう一度お試しください。",
+  "collection.delete_folder_note": "ゲームフォルダー全体が、中身ごと削除されます。",
+  "collection.remove_holds_others": "{name} にはコレクションの別のコピーまたはフォルダーも入っているため、何もしませんでした。先にそれを移動してから、もう一度お試しください。",
 };
 
 export default ja;

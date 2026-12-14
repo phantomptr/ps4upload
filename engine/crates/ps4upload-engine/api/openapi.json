@@ -9212,7 +9212,7 @@
     },
     "/api/collection/copies/remove": {
       "post": {
-        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files in the watched folders. One on a saved server goes only with `for_good` (a\nserver has no trash); a failure there has a `code`: `in_use`, `read_only`, `offline`, `gone`,\n`needs_for_good` or `other`.",
+        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files and game folders (the whole folder) in the watched folders; a folder that holds\nanother copy stays (`holds_others`). One on a saved server goes only with `for_good` (a\nserver has no trash); a failure there has a `code`: `in_use`, `read_only`, `offline`, `gone`,\n`needs_for_good` or `other`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9230,9 +9230,7 @@
                 "schema": {
                   "properties": {
                     "failed": {},
-                    "freed": {
-                      "type": "integer"
-                    },
+                    "freed": {},
                     "mode": {
                       "type": "string"
                     },
@@ -9433,9 +9431,7 @@
                     {
                       "properties": {
                         "failed": {},
-                        "freed": {
-                          "type": "integer"
-                        },
+                        "freed": {},
                         "mode": {
                           "type": "string"
                         },

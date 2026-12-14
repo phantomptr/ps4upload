@@ -658,14 +658,15 @@ impl Transfers {
             .collect()
     }
 
-    /// Whether any transfer runs.
-    /// A transfer that is not over reads `src`.
+    /// A transfer that is not over reads `src`, or something in it.
     pub fn reads(&self, src: &str) -> bool {
-        self.items()
-            .iter()
-            .any(|i| i.view.src == src && !i.view.state.ended())
+        self.items().iter().any(|i| {
+            !i.view.state.ended()
+                && (i.view.src == src || std::path::Path::new(&i.view.src).starts_with(src))
+        })
     }
 
+    /// Whether any transfer runs.
     pub fn any_running(&self) -> bool {
         self.items().iter().any(|i| i.view.state == State::Running)
     }

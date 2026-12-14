@@ -6293,6 +6293,8 @@ const de: Translations = {
   "collection.remove_in_use": "{name} wird gerade benutzt: Die Kopie wird gesendet, installiert, geteilt, konvertiert oder geprüft, oder sie wartet in der Warteschlange. Lass das fertig werden oder stoppe es, und versuche es dann erneut.",
   "collection.remove_read_only_server": "{server} lässt PS4Upload in diesem Ordner keine Dateien ändern. Erlaube dem angemeldeten Benutzer dort das Löschen, oder lösche die Kopie direkt auf dem Server.",
   "collection.remove_offline": "{server} antwortet nicht mehr. Prüfe, ob der Server eingeschaltet und erreichbar ist, und versuche es dann erneut.",
+  "collection.delete_folder_note": "Der ganze Spielordner wird mit allem darin gelöscht.",
+  "collection.remove_holds_others": "{name} enthält noch eine andere Kopie oder einen Ordner deiner Sammlung und wurde deshalb nicht angerührt. Verschiebe das zuerst, und versuche es dann erneut.",
 };
 
 export default de;

@@ -6293,6 +6293,8 @@ const id: Translations = {
   "collection.remove_in_use": "{name} sedang dipakai: sedang dikirim, dipasang, dibagikan, dikonversi, atau diperiksa, atau menunggu di antrean. Biarkan selesai atau hentikan, lalu coba lagi.",
   "collection.remove_read_only_server": "{server} tidak mengizinkan PS4Upload mengubah file di folder ini. Izinkan pengguna yang Anda pakai untuk masuk menghapus file di sana, atau hapus salinannya langsung di server.",
   "collection.remove_offline": "{server} berhenti menjawab. Pastikan server menyala dan bisa dijangkau, lalu coba lagi.",
+  "collection.delete_folder_note": "Seluruh folder game dihapus, beserta semua isinya.",
+  "collection.remove_holds_others": "{name} juga berisi salinan atau folder lain dari Koleksi Anda, jadi tidak disentuh. Pindahkan itu dulu, lalu coba lagi.",
 };
 
 export default id;

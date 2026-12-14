@@ -6293,6 +6293,8 @@ const pl: Translations = {
   "collection.remove_in_use": "{name} jest w użyciu: trwa wysyłanie, instalowanie, udostępnianie, konwertowanie lub sprawdzanie albo czeka w kolejce. Poczekaj na koniec lub zatrzymaj to i spróbuj ponownie.",
   "collection.remove_read_only_server": "{server} nie pozwala PS4Upload zmieniać plików w tym folderze. Zezwól zalogowanemu użytkownikowi na usuwanie plików w tym miejscu albo usuń kopię bezpośrednio na serwerze.",
   "collection.remove_offline": "{server} przestał odpowiadać. Sprawdź, czy jest włączony i dostępny, i spróbuj ponownie.",
+  "collection.delete_folder_note": "Usuwany jest cały folder gry ze wszystkim, co w nim jest.",
+  "collection.remove_holds_others": "{name} zawiera też inną kopię lub folder z Twojej Kolekcji, więc nic nie zmieniono. Najpierw przenieś to gdzie indziej i spróbuj ponownie.",
 };
 
 export default pl;

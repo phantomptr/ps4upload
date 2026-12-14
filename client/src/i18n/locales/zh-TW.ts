@@ -6293,6 +6293,8 @@ const zhTW: Translations = {
   "collection.remove_in_use": "{name} 正在使用中：正在傳送、安裝、分享、轉換或檢查，或正在佇列中等候。請等它完成或將它停止，然後再試一次。",
   "collection.remove_read_only_server": "{server} 不允許 PS4Upload 變更此資料夾中的檔案。請允許你登入所用的使用者在那裡刪除檔案，或直接在伺服器上刪除該副本。",
   "collection.remove_offline": "{server} 停止回應。請確認它已開機並可連線，然後再試一次。",
+  "collection.delete_folder_note": "整個遊戲資料夾及其中的所有內容都會被刪除。",
+  "collection.remove_holds_others": "{name} 中還有收藏裡的其他副本或資料夾，因此未作更動。請先把它移出，然後再試一次。",
 };
 
 export default zhTW;

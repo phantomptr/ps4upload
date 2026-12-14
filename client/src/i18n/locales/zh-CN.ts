@@ -6293,6 +6293,8 @@ const zhCN: Translations = {
   "collection.remove_in_use": "{name} 正在使用中：正在发送、安装、共享、转换或检查，或正在队列中等待。请等它完成或将其停止，然后重试。",
   "collection.remove_read_only_server": "{server} 不允许 PS4Upload 更改此文件夹中的文件。请允许你登录所用的用户在那里删除文件，或直接在服务器上删除该副本。",
   "collection.remove_offline": "{server} 停止响应。请确认它已开机并可以访问，然后重试。",
+  "collection.delete_folder_note": "整个游戏文件夹及其中的所有内容都会被删除。",
+  "collection.remove_holds_others": "{name} 中还有收藏里的其他副本或文件夹，因此未作改动。请先把它移出，然后重试。",
 };
 
 export default zhCN;

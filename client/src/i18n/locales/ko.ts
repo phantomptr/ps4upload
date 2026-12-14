@@ -6293,6 +6293,8 @@ const ko: Translations = {
   "collection.remove_in_use": "{name}을(를) 사용 중입니다. 전송, 설치, 공유, 변환, 검사 중이거나 대기열에 있습니다. 끝날 때까지 기다리거나 중지한 뒤 다시 시도하세요.",
   "collection.remove_read_only_server": "{server}에서 PS4Upload가 이 폴더의 파일을 바꾸도록 허용하지 않습니다. 로그인한 사용자에게 그곳의 삭제 권한을 주거나, 서버에서 직접 사본을 삭제하세요.",
   "collection.remove_offline": "{server}이(가) 응답하지 않습니다. 켜져 있고 연결되는지 확인한 뒤 다시 시도하세요.",
+  "collection.delete_folder_note": "게임 폴더 전체가 안의 내용과 함께 삭제됩니다.",
+  "collection.remove_holds_others": "{name} 안에 컬렉션의 다른 사본이나 폴더도 있어 그대로 두었습니다. 먼저 그것을 옮긴 뒤 다시 시도하세요.",
 };
 
 export default ko;

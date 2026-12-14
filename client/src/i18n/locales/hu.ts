@@ -6293,6 +6293,8 @@ const hu: Translations = {
   "collection.remove_in_use": "A(z) {name} használatban van: éppen küldés, telepítés, megosztás, átalakítás vagy ellenőrzés alatt áll, vagy a sorban vár. Várd meg a végét, vagy állítsd le, majd próbáld újra.",
   "collection.remove_read_only_server": "{server} nem engedi, hogy a PS4Upload módosítsa a mappa fájljait. Engedélyezd ott a törlést a bejelentkezett felhasználónak, vagy töröld a másolatot magán a szerveren.",
   "collection.remove_offline": "{server} nem válaszol. Ellenőrizd, hogy be van-e kapcsolva és elérhető-e, majd próbáld újra.",
+  "collection.delete_folder_note": "A teljes játékmappa törlődik, mindennel együtt, ami benne van.",
+  "collection.remove_holds_others": "A(z) {name} a Gyűjteményed egy másik példányát vagy mappáját is tartalmazza, ezért érintetlen maradt. Előbb azt helyezd át, majd próbáld újra.",
 };
 
 export default hu;

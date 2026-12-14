@@ -6300,6 +6300,8 @@ const en: Translations = {
   "collection.remove_in_use": "{name} is in use: it is being sent, installed, shared, converted or checked, or it waits in the queue. Let that finish, or stop it, then try again.",
   "collection.remove_read_only_server": "{server} doesn't let PS4Upload change files in this folder. Let the user you signed in with delete files there, or delete the copy on the server itself.",
   "collection.remove_offline": "{server} stopped answering. Check that it is on and reachable, then try again.",
+  "collection.delete_folder_note": "The whole game folder goes, with everything in it.",
+  "collection.remove_holds_others": "{name} also holds another copy or folder of your Collection, so it was left alone. Move that out first, then try again.",
 };
 
 export default en;

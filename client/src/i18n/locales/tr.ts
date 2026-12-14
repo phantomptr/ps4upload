@@ -6293,6 +6293,8 @@ const tr: Translations = {
   "collection.remove_in_use": "{name} kullanımda: gönderiliyor, kuruluyor, paylaşılıyor, dönüştürülüyor, denetleniyor ya da kuyrukta bekliyor. Bitmesini bekleyin veya durdurun, sonra yeniden deneyin.",
   "collection.remove_read_only_server": "{server}, PS4Upload'ın bu klasördeki dosyaları değiştirmesine izin vermiyor. Oturum açtığınız kullanıcıya orada dosya silme izni verin veya kopyayı doğrudan sunucuda silin.",
   "collection.remove_offline": "{server} yanıt vermiyor. Açık ve erişilebilir olduğunu denetleyip yeniden deneyin.",
+  "collection.delete_folder_note": "Oyun klasörünün tamamı, içindeki her şeyle birlikte silinir.",
+  "collection.remove_holds_others": "{name} Koleksiyonunuzdan başka bir kopya veya klasör de içeriyor, bu yüzden dokunulmadı. Önce onu başka yere taşıyın, sonra yeniden deneyin.",
 };
 
 export default tr;

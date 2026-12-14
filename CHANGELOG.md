@@ -10,6 +10,9 @@ What's new in PS4Upload, written for humans.
   browser still opens on your jailbreak page after a restart. Minion fills the screen. **Close Minion**
   at the top closes it, and ○ goes back (on Home it closes Minion). Update the Minion app and send the
   new helper. Tested on a PS4 Pro with firmware 9.00 (#141).
+- **Delete a game folder**: a game's page can now delete a whole game folder kept on this computer,
+  from the copy's "…" menu. It goes to the Trash where there is one, after a question. A folder that
+  holds another copy, or that is in use, is left alone.
 
 ---
 

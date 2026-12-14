@@ -6293,6 +6293,8 @@ const vi: Translations = {
   "collection.remove_in_use": "{name} đang được dùng: đang được gửi, cài đặt, chia sẻ, chuyển đổi hoặc kiểm tra, hoặc đang chờ trong hàng đợi. Hãy để xong hoặc dừng lại rồi thử lại.",
   "collection.remove_read_only_server": "{server} không cho PS4Upload thay đổi tệp trong thư mục này. Hãy cho phép người dùng bạn đã đăng nhập xóa tệp ở đó, hoặc xóa bản sao ngay trên máy chủ.",
   "collection.remove_offline": "{server} không còn phản hồi. Hãy kiểm tra máy chủ đang bật và truy cập được, rồi thử lại.",
+  "collection.delete_folder_note": "Toàn bộ thư mục game bị xóa, cùng mọi thứ bên trong.",
+  "collection.remove_holds_others": "{name} còn chứa một bản sao hoặc thư mục khác trong Bộ sưu tập của bạn nên được giữ nguyên. Hãy chuyển phần đó ra trước rồi thử lại.",
 };
 
 export default vi;

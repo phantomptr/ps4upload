@@ -712,6 +712,42 @@ fn removable_file(listed: &str, folders: &[String]) -> Result<PathBuf, String> {
     Ok(real)
 }
 
+/// The game folder `listed` resolved, when the whole of it may be removed: a real folder (not a
+/// link) with its param.sfo, inside one of the watched folders and not one itself, with no other
+/// copy of the collection (`copies`) in it. `Err`: the code the app words, and why not.
+fn removable_folder(
+    listed: &str,
+    folders: &[String],
+    copies: &[PathBuf],
+) -> Result<PathBuf, (&'static str, String)> {
+    let other = |why: &str| ("other", why.to_string());
+    let p = Path::new(listed);
+    let meta = std::fs::symlink_metadata(p).map_err(|e| other(&e.to_string()))?;
+    if meta.file_type().is_symlink() {
+        return Err(other("it is a link, not the game's folder"));
+    }
+    if !meta.is_dir() || !p.join("sce_sys/param.sfo").is_file() {
+        return Err(other("it is not a game's folder any more (scan again)"));
+    }
+    let real = std::fs::canonicalize(p).map_err(|e| other(&e.to_string()))?;
+    let roots: Vec<PathBuf> = folders
+        .iter()
+        .filter(|f| !crate::sources::path::is_remote(f))
+        .filter_map(|f| std::fs::canonicalize(f).ok())
+        .collect();
+    if !roots.iter().any(|r| real != *r && real.starts_with(r)) {
+        return Err(other("it is not inside a watched folder"));
+    }
+    let holds = |o: &Path| o != p && std::fs::canonicalize(o).is_ok_and(|o| o.starts_with(&real));
+    if roots.iter().any(|r| r.starts_with(&real)) || copies.iter().any(|c| holds(c)) {
+        return Err((
+            "holds_others",
+            "another copy or watched folder is inside it".into(),
+        ));
+    }
+    Ok(real)
+}
+
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn move_to_trash(p: &Path) -> Result<(), String> {
     trash::delete(p).map_err(|e| e.to_string())
@@ -742,7 +778,7 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
         Err(r) => return *r,
     };
     let sets = group::extra_sets(&b.titles);
-    remove_copies(req, b.settings.folders, move |path| {
+    remove_copies(req, b.settings.folders, Gone::default(), move |path| {
         removal_refused(path, &sets)
     })
     .await
@@ -750,7 +786,8 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
 
 /// `POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies
 /// to this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only
-/// package files in the watched folders. One on a saved server goes only with `for_good` (a
+/// package files and game folders (the whole folder) in the watched folders; a folder that holds
+/// another copy stays (`holds_others`). One on a saved server goes only with `for_good` (a
 /// server has no trash); a failure there has a `code`: `in_use`, `read_only`, `offline`, `gone`,
 /// `needs_for_good` or `other`.
 pub async fn post_remove_copies(
@@ -786,16 +823,90 @@ pub async fn post_remove_copies(
         Ok(v) => v,
         Err(r) => return *r,
     };
-    let listed: HashSet<String> = gathered
-        .found
+    let (mut files, mut games) = (HashSet::new(), HashMap::new());
+    let mut copies = Vec::new();
+    for f in gathered.found.iter().filter(|f| f.origin == Origin::Folder) {
+        copies.push(PathBuf::from(&f.pkg.path));
+        if f.pkg.folder {
+            games.insert(f.pkg.path.clone(), f.pkg.size);
+        } else {
+            files.insert(f.pkg.path.clone());
+        }
+    }
+    let (whole, mut req) = (req.paths.clone(), req);
+    let (whole, rest): (Vec<String>, Vec<String>) =
+        whole.into_iter().partition(|p| games.contains_key(p));
+    req.paths = rest;
+    let busy: HashSet<String> = req
+        .paths
         .iter()
-        .filter(|f| f.origin == Origin::Folder && !f.pkg.folder)
-        .map(|f| f.pkg.path.clone())
+        .chain(&whole)
+        .filter(|p| server_copy::in_use(&st, p))
+        .cloned()
         .collect();
-    remove_copies(req, settings.folders, move |path| {
-        (!listed.contains(path)).then(|| "not a copy in the collection (scan again)".into())
+    let for_good = req.for_good;
+    let folders = settings.folders.clone();
+    let used = busy.clone();
+    let gone = tokio::task::spawn_blocking(move || {
+        remove_game_folders(&whole, for_good, &folders, &copies, &games, &used)
     })
     .await
+    .unwrap_or_default();
+    remove_copies(req, settings.folders, gone, move |path| {
+        if busy.contains(path) {
+            return Some("a job uses it, or waits to".into());
+        }
+        (!files.contains(path)).then(|| "not a copy in the collection (scan again)".into())
+    })
+    .await
+}
+
+/// What was removed, what stayed (`{path, code?, why}`) and the bytes freed.
+type Gone = (Vec<String>, Vec<Value>, u64);
+
+/// Removes whole game folders of this computer ([`removable_folder`]), to the trash or for good.
+fn remove_game_folders(
+    paths: &[String],
+    for_good: bool,
+    folders: &[String],
+    copies: &[PathBuf],
+    sizes: &HashMap<String, u64>,
+    busy: &HashSet<String>,
+) -> Gone {
+    let (mut removed, mut failed, mut freed) = Gone::default();
+    let mut seen = HashSet::new();
+    for path in paths.iter().filter(|p| seen.insert(p.as_str())) {
+        let done = if busy.contains(path) {
+            Err(("in_use", "a job uses it, or waits to".to_string()))
+        } else {
+            removable_folder(path, folders, copies).and_then(|real| {
+                if for_good {
+                    // (Never follows a link in it: the link itself goes.)
+                    std::fs::remove_dir_all(&real).map_err(|e| ("other", e.to_string()))
+                } else {
+                    move_to_trash(&real).map_err(|e| ("other", e))
+                }
+            })
+        };
+        match done {
+            Ok(()) => {
+                ps4upload_core::clog!(
+                    Info,
+                    "collection",
+                    "{} the game folder {path}",
+                    if for_good {
+                        "deleted"
+                    } else {
+                        "moved to the trash"
+                    }
+                );
+                freed += sizes.get(path).copied().unwrap_or(0);
+                removed.push(path.clone());
+            }
+            Err((code, why)) => failed.push(json!({ "path": path, "code": code, "why": why })),
+        }
+    }
+    (removed, failed, freed)
 }
 
 /// Deletes copies on saved servers, one by one ([`server_copy::remove`]).
@@ -834,14 +945,12 @@ async fn remove_server_copies(st: &AppState, paths: Vec<String>, for_good: bool)
 async fn remove_copies(
     req: RemoveReq,
     folders: Vec<String>,
+    (mut removed, mut failed, mut freed): Gone,
     refused: impl Fn(&str) -> Option<String> + Send + 'static,
 ) -> Response {
     let for_good = req.for_good;
     let paths = req.paths;
     let done = tokio::task::spawn_blocking(move || {
-        let mut removed = Vec::new();
-        let mut failed = Vec::new();
-        let mut freed = 0u64;
         let mut seen = HashSet::new();
         for path in paths {
             if !seen.insert(path.clone()) {
