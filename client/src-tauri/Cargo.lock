@@ -309,9 +309,9 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "ava1"
-version = "1.0.17"
+version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f3cd4773ba4ff9d7c58dfd1188de6c4191902e9d257a3e7a7157b60ce4bdc23"
+checksum = "d128734eeb0a5464af247c4c98485a785040e0027ba6d8fabb7c5f2ccabf2925"
 dependencies = [
  "blake2",
  "blake3",
@@ -1094,7 +1094,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.3",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1497,9 +1497,9 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "ecdsa"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der",
  "digest 0.11.3",
@@ -4186,7 +4186,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "ava1",
  "bzip2",
@@ -4205,7 +4205,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -4215,7 +4215,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-desktop"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -4249,7 +4249,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4312,7 +4312,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "aes",
  "flate2",
@@ -4327,7 +4327,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-hub"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -4341,7 +4341,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4360,7 +4360,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-tailnet"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "cc",
 ]
@@ -5085,9 +5085,9 @@ dependencies = [
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -5117,18 +5117,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6204,7 +6204,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
