@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.23
 
 - **Uploads after a short disconnect**: when the connection to the PS4 dropped and came back quickly, an
   upload could stand still for 10 minutes and then fail. It now carries on. Send the new helper to the
