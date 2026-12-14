@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Uploads after a short disconnect**: when the connection to the PS4 dropped and came back quickly, an
+  upload could stand still for 10 minutes and then fail. It now carries on. Send the new helper to the
+  PS4 for this.
+- **Copies on the PS4 and downloads of big files** can be faster. Not measured on a PS4 yet.
+
+---
+
+## 0.0.22
+
 - **PS4Upload Minion opens in its own window**: the app no longer uses the PS4 Internet Browser, so the
   browser still opens on your jailbreak page after a restart. Minion fills the screen. **Close Minion**
   at the top closes it, and ○ goes back (on Home it closes Minion). Update the Minion app and send the
