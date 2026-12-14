@@ -1,7 +1,7 @@
 //! A PS4 package of a PS4 homebrew app folder, its param.sfo, and its check (see
 //! `ps4upload_fpkg::ps4_app_pkg`).
 //!
-//!   ps4-app-pkg sfo --out <param.sfo> --content-id ID --title TEXT --version NN.NN
+//!   ps4-app-pkg sfo --out <param.sfo> --content-id ID --title TEXT --version NN.NN [--cross-enters]
 //!   ps4-app-pkg build --in <folder> --out <file.pkg> [--time UNIX-SECONDS]
 //!   ps4-app-pkg check <file.pkg> [--content-id ID]
 //!
@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use ps4upload_fpkg::ps4_app_pkg::{self, Ps4App, Ps4AppInfo};
 
-const USAGE: &str = "usage: ps4-app-pkg sfo --out <param.sfo> --content-id ID --title TEXT --version NN.NN\n       \
+const USAGE: &str = "usage: ps4-app-pkg sfo --out <param.sfo> --content-id ID --title TEXT --version NN.NN [--cross-enters]\n       \
      ps4-app-pkg build --in <folder> --out <file.pkg> [--time UNIX-SECONDS]\n       \
      ps4-app-pkg check <file.pkg> [--content-id ID]";
 
@@ -42,6 +42,7 @@ fn main() {
     let mut content_id: Option<String> = None;
     let mut title: Option<String> = None;
     let mut version: Option<String> = None;
+    let mut attribute = 0;
     let mut time: Option<i64> = None;
     let mut positional: Option<PathBuf> = None;
     while let Some(a) = args.next() {
@@ -52,6 +53,7 @@ fn main() {
             "--content-id" => content_id = Some(value()),
             "--title" => title = Some(value()),
             "--version" => version = Some(value()),
+            "--cross-enters" => attribute |= ps4_app_pkg::ATTRIBUTE_CROSS_ENTERS,
             "--time" => time = Some(value().parse().unwrap_or_else(|_| usage())),
             s if !s.starts_with('-') && positional.is_none() => positional = Some(s.into()),
             _ => usage(),
@@ -68,6 +70,7 @@ fn main() {
                 content_id: &content_id,
                 title: &title,
                 version: &version,
+                attribute,
             };
             ps4_app_pkg::param_sfo(&app).and_then(|bytes| {
                 std::fs::write(&out, bytes)?;

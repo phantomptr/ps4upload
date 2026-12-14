@@ -52,7 +52,8 @@ if [[ $stage == pkg ]]; then
     rm -f "$pkg"
     cd "$root/../../engine"
     tool() { cargo run -q --locked -p ps4upload-fpkg --bin ps4-app-pkg -- "$@"; }
-    tool sfo --out "$pk/sce_sys/param.sfo" --content-id "$content_id" --title "$title" --version "$app_ver"
+    # ✕ chooses in Minion's window, as the pages say.
+    tool sfo --out "$pk/sce_sys/param.sfo" --content-id "$content_id" --title "$title" --version "$app_ver" --cross-enters
     tool build --in "$pk" --out "$pkg"
     exit 0
 fi
@@ -70,7 +71,7 @@ for s in "$root"/src/*.c; do
     objs+=("$o")
 done
 # The system modules it links (each one's libX.so import stub in the toolchain's lib/).
-ps4_libs=(kernel SceSystemService SceUserService)
+ps4_libs=(kernel SceSystemService SceUserService SceSysmodule SceCommonDialog SceWebBrowserDialog)
 "$ld" -m elf_x86_64 -pie --script "$tc/link.x" --eh-frame-hdr --gc-sections -o "$out/minion.elf" \
     "$tc/lib/crt1.o" "${objs[@]}" -L"$tc/lib" -lc "${ps4_libs[@]/#/-l}"
 ls -l "$out/minion.elf"

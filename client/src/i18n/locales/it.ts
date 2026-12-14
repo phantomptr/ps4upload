@@ -947,7 +947,6 @@ const it: Translations = {
   settings_no_match: "Nessuna impostazione corrisponde alla ricerca.",
   settings_ps4_none_title: "Ancora nessuna PS4",
   settings_ps4_none_body: "Aggiungi la tua PS4 nella schermata Connessione, poi qui trovi le sue impostazioni.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Queste impostazioni valgono solo per questa PS4. Ogni tua console ha le sue, e la seguono sugli altri tuoi dispositivi.",
   settings_group_general: "Generale",
   settings_group_network: "Stanza di gioco e Tailscale",
@@ -2112,6 +2111,7 @@ const it: Translations = {
   minion_nav_saves: "Salvataggi",
   minion_nav_power: "Alimentazione",
   minion_nav_language: "Lingua",
+  minion_close_app: "Chiudi Minion",
   minion_controls: "Porta il puntatore su una voce con la levetta sinistra, poi premi ✕.",
   minion_footer: "PS4Upload Minion {version}. Non ancora provato su una PS4.",
   minion_footer_tip: "Suggerimento: premi OPTIONS › Aggiungi segnalibro per tornare qui con un tasto, oppure installa l'app PS4Upload Minion dalle Impostazioni dell'app PS4Upload.",
@@ -4114,7 +4114,7 @@ const it: Translations = {
   mai_none_here: "Non è su questa PS4. Questa versione di PS4Upload non include PS4Upload Minion.",
   mai_remove_title: "Rimuovere PS4Upload Minion da questa PS4?",
   mai_done_remove: "PS4Upload Minion è stato rimosso da questa PS4.",
-  mai_done_open: "PS4Upload Minion si sta avviando sulla PS4: apre Minion nel browser Internet.",
+  mai_done_open: "PS4Upload Minion si sta avviando sulla PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "Rispondi agli amici e gestisci la tua Stanza di gioco dalla tua PS4. Apri PS4Upload Play sulla PS4, scegli Abbina, poi digita il codice che mostra.",
   pa_confirm_q: "La TV di {name} mostra {code}?",
@@ -6292,6 +6292,8 @@ const it: Translations = {
   "collection.remove_in_use": "{name} è in uso: è in corso un invio, un'installazione, una condivisione, una conversione o un controllo, oppure è in coda. Lascia finire o interrompi, poi riprova.",
   "collection.remove_read_only_server": "{server} non permette a PS4Upload di modificare i file in questa cartella. Consenti all'utente con cui hai effettuato l'accesso di eliminarli, oppure elimina la copia direttamente sul server.",
   "collection.remove_offline": "{server} non risponde più. Controlla che sia acceso e raggiungibile, poi riprova.",
+  "collection.delete_folder_note": "Viene eliminata tutta la cartella del gioco, con tutto il contenuto.",
+  "collection.remove_holds_others": "{name} contiene anche un'altra copia o cartella della tua Raccolta, quindi non è stato toccato. Spostala prima, poi riprova.",
 };
 
 export default it;

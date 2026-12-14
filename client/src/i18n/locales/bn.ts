@@ -947,7 +947,6 @@ const bn: Translations = {
   settings_no_match: "আপনার খোঁজের সঙ্গে কোনো সেটিং মেলেনি।",
   settings_ps4_none_title: "এখনো কোনো PS4 নেই",
   settings_ps4_none_body: "সংযোগ স্ক্রিনে আপনার PS4 যোগ করুন, তারপর এর নিজস্ব সেটিংস এখানে পাবেন।",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "এই সেটিংস শুধু এই PS4-এর। আপনার প্রতিটি কনসোলের নিজস্ব সেটিংস থাকে, আর সেগুলো আপনার অন্য ডিভাইসেও সঙ্গে যায়।",
   settings_group_general: "সাধারণ",
   settings_group_network: "প্লে রুম ও Tailscale",
@@ -2112,6 +2111,7 @@ const bn: Translations = {
   minion_nav_saves: "সেভ",
   minion_nav_power: "পাওয়ার",
   minion_nav_language: "ভাষা",
+  minion_close_app: "Minion বন্ধ করুন",
   minion_controls: "বাঁ স্টিক দিয়ে পয়েন্টারটি একটি বিকল্পের উপর নিন, তারপর ✕ চাপুন।",
   minion_footer: "PS4Upload Minion {version}। এখনও PS4-এ চালিয়ে দেখা হয়নি।",
   minion_footer_tip: "টিপ: এক চাপে ফিরে আসতে OPTIONS › Add Bookmark চাপুন, অথবা PS4Upload অ্যাপের সেটিংস থেকে PS4Upload Minion অ্যাপ ইনস্টল করুন।",
@@ -4114,7 +4114,7 @@ const bn: Translations = {
   mai_none_here: "এই PS4-এ নেই। PS4Upload-এর এই বিল্ডে PS4Upload Minion নেই।",
   mai_remove_title: "এই PS4 থেকে PS4Upload Minion সরাবেন?",
   mai_done_remove: "এই PS4 থেকে PS4Upload Minion সরানো হয়েছে।",
-  mai_done_open: "PS4-এ PS4Upload Minion চালু হচ্ছে: এটি ইন্টারনেট ব্রাউজারে Minion খোলে।",
+  mai_done_open: "PS4-এ PS4Upload Minion চালু হচ্ছে।",
   pa_title: "PS4Upload Play",
   pa_intro: "আপনার PS4 থেকেই বন্ধুদের সাড়া দিন আর আপনার প্লে রুম চালান। PS4-এ PS4Upload Play খুলুন, \"পেয়ার করুন\" বেছে নিন, তারপর যে কোড দেখায় সেটি লিখুন।",
   pa_confirm_q: "{name}-এর টিভিতে কি {code} দেখাচ্ছে?",
@@ -6292,6 +6292,8 @@ const bn: Translations = {
   "collection.remove_in_use": "{name} ব্যবহার হচ্ছে: এটি পাঠানো, ইনস্টল, শেয়ার, রূপান্তর বা যাচাই করা হচ্ছে, অথবা সারিতে অপেক্ষা করছে। শেষ হতে দিন বা থামান, তারপর আবার চেষ্টা করুন।",
   "collection.remove_read_only_server": "{server} PS4Upload-কে এই ফোল্ডারের ফাইল বদলাতে দেয় না। যে ব্যবহারকারী দিয়ে সাইন ইন করেছেন তাকে সেখানে ফাইল মুছতে দিন, অথবা সরাসরি সার্ভারে কপিটি মুছুন।",
   "collection.remove_offline": "{server} সাড়া দেওয়া বন্ধ করেছে। এটি চালু ও নাগালের মধ্যে আছে কি না দেখুন, তারপর আবার চেষ্টা করুন।",
+  "collection.delete_folder_note": "পুরো গেম ফোল্ডারটি ভেতরের সবকিছুসহ মুছে যাবে।",
+  "collection.remove_holds_others": "{name}-এ আপনার সংগ্রহের আরেকটি কপি বা ফোল্ডারও আছে, তাই এটিতে হাত দেওয়া হয়নি। আগে সেটি সরান, তারপর আবার চেষ্টা করুন।",
 };
 
 export default bn;

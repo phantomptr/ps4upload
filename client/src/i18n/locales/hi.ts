@@ -947,7 +947,6 @@ const hi: Translations = {
   settings_no_match: "आपकी खोज से कोई सेटिंग नहीं मिली।",
   settings_ps4_none_title: "अभी कोई PS4 नहीं",
   settings_ps4_none_body: "कनेक्शन स्क्रीन पर अपना PS4 जोड़ें, फिर उसकी अपनी सेटिंग्स यहाँ मिलेंगी।",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "ये सेटिंग्स सिर्फ़ इसी PS4 की हैं। आपके हर कंसोल की अपनी सेटिंग्स होती हैं, और वे आपके दूसरे डिवाइसों पर भी साथ जाती हैं।",
   settings_group_general: "सामान्य",
   settings_group_network: "प्ले रूम और Tailscale",
@@ -2112,6 +2111,7 @@ const hi: Translations = {
   minion_nav_saves: "सेव",
   minion_nav_power: "पावर",
   minion_nav_language: "भाषा",
+  minion_close_app: "Minion बंद करें",
   minion_controls: "बाएँ स्टिक से पॉइंटर को किसी विकल्प पर ले जाएँ, फिर ✕ दबाएँ।",
   minion_footer: "PS4Upload Minion {version}। अभी PS4 पर आज़माया नहीं गया।",
   minion_footer_tip: "सुझाव: अगली बार एक बटन में लौटने के लिए OPTIONS › Add Bookmark दबाएँ, या PS4Upload ऐप की सेटिंग्स से PS4Upload Minion ऐप इंस्टॉल करें।",
@@ -4114,7 +4114,7 @@ const hi: Translations = {
   mai_none_here: "इस PS4 पर नहीं है। PS4Upload के इस बिल्ड में PS4Upload Minion शामिल नहीं है।",
   mai_remove_title: "इस PS4 से PS4Upload Minion हटाएँ?",
   mai_done_remove: "PS4Upload Minion इस PS4 से हटा दिया गया।",
-  mai_done_open: "PS4Upload Minion PS4 पर शुरू हो रहा है: यह Internet Browser में Minion खोलता है।",
+  mai_done_open: "PS4Upload Minion PS4 पर शुरू हो रहा है।",
   pa_title: "PS4Upload Play",
   pa_intro: "अपने PS4 से दोस्तों को जवाब दें और अपना प्ले रूम चलाएँ। PS4 पर PS4Upload Play खोलें, पेयर करें चुनें, फिर वहाँ दिख रहा कोड टाइप करें।",
   pa_confirm_q: "क्या {name} के टीवी पर {code} दिख रहा है?",
@@ -6292,6 +6292,8 @@ const hi: Translations = {
   "collection.remove_in_use": "{name} इस्तेमाल में है: इसे भेजा, इंस्टॉल, साझा, बदला या जाँचा जा रहा है, या यह कतार में है। इसे पूरा होने दें या रोकें, फिर दोबारा कोशिश करें।",
   "collection.remove_read_only_server": "{server} PS4Upload को इस फ़ोल्डर की फ़ाइलें बदलने नहीं देता। जिस उपयोगकर्ता से आपने साइन इन किया है उसे वहाँ फ़ाइलें हटाने की अनुमति दें, या कॉपी को सीधे सर्वर पर हटाएँ।",
   "collection.remove_offline": "{server} ने जवाब देना बंद कर दिया। देखें कि वह चालू है और उस तक पहुँचा जा सकता है, फिर दोबारा कोशिश करें।",
+  "collection.delete_folder_note": "पूरा गेम फ़ोल्डर हटेगा, उसके अंदर की हर चीज़ के साथ।",
+  "collection.remove_holds_others": "{name} में आपके संग्रह की कोई और कॉपी या फ़ोल्डर भी है, इसलिए इसे नहीं छुआ गया। पहले उसे बाहर ले जाएँ, फिर दोबारा कोशिश करें।",
 };
 
 export default hi;

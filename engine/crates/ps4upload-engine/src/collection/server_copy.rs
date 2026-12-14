@@ -66,13 +66,21 @@ fn watched(file: &path::RemotePath, folders: &[String]) -> bool {
 }
 
 /// A job reads `listed` now, or waits to: the PS4 installs from it, it is being sent or checked,
-/// or it is in the queue.
-fn in_use(st: &AppState, listed: &str) -> bool {
+/// a package is being made from it, or it is in the queue.
+pub(super) fn in_use(st: &AppState, listed: &str) -> bool {
     let quoted = serde_json::Value::from(listed).to_string();
     st.pkg_host
         .served_within(Path::new(listed), crate::pkg_rename::IN_USE_FOR)
         || super::check::running_on(listed)
         || st.transfers.reads(listed)
+        || st.fpkg.list().iter().any(|b| {
+            let v = b.status();
+            v["state"] == "running"
+                && ["source", "update"]
+                    .iter()
+                    .filter_map(|k| v[*k].as_str())
+                    .any(|s| Path::new(s).starts_with(listed))
+        })
         || st
             .queue
             .items()

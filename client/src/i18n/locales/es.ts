@@ -947,7 +947,6 @@ const es: Translations = {
   settings_no_match: "Ningún ajuste coincide con tu búsqueda.",
   settings_ps4_none_title: "Aún no hay PS4",
   settings_ps4_none_body: "Añade tu PS4 en la pantalla Conexión y aquí verás sus propios ajustes.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Estos ajustes son solo de esta PS4. Cada una de tus consolas tiene los suyos, y la siguen a tus otros dispositivos.",
   settings_group_general: "General",
   settings_group_network: "Sala de juego y Tailscale",
@@ -2112,6 +2111,7 @@ const es: Translations = {
   minion_nav_saves: "Partidas",
   minion_nav_power: "Energía",
   minion_nav_language: "Idioma",
+  minion_close_app: "Cerrar Minion",
   minion_controls: "Lleva el puntero a una opción con el joystick izquierdo y luego pulsa ✕.",
   minion_footer: "PS4Upload Minion {version}. Aún no se ha probado en una PS4.",
   minion_footer_tip: "Consejo: pulsa OPTIONS › Añadir marcador para volver con una pulsación, o instala la app PS4Upload Minion desde Ajustes en la app PS4Upload.",
@@ -4114,7 +4114,7 @@ const es: Translations = {
   mai_none_here: "No está en esta PS4. Esta versión de PS4Upload no incluye PS4Upload Minion.",
   mai_remove_title: "¿Quitar PS4Upload Minion de esta PS4?",
   mai_done_remove: "PS4Upload Minion se quitó de esta PS4.",
-  mai_done_open: "PS4Upload Minion se está abriendo en la PS4: abre Minion en el navegador de internet.",
+  mai_done_open: "PS4Upload Minion se está abriendo en la PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "Responde a tus amigos y gestiona tu Sala de juego desde tu PS4. Abre PS4Upload Play en la PS4, elige Vincular y escribe el código que muestra.",
   pa_confirm_q: "¿La TV de {name} muestra {code}?",
@@ -6292,6 +6292,8 @@ const es: Translations = {
   "collection.remove_in_use": "{name} está en uso: se está enviando, instalando, compartiendo, convirtiendo o comprobando, o espera en la cola. Deja que termine o detenlo, y vuelve a intentarlo.",
   "collection.remove_read_only_server": "{server} no deja que PS4Upload cambie archivos en esta carpeta. Permite que el usuario con el que iniciaste sesión borre archivos ahí, o elimina la copia en el propio servidor.",
   "collection.remove_offline": "{server} dejó de responder. Comprueba que esté encendido y accesible, y vuelve a intentarlo.",
+  "collection.delete_folder_note": "Se elimina toda la carpeta del juego, con todo lo que contiene.",
+  "collection.remove_holds_others": "{name} también contiene otra copia o carpeta de tu Colección, así que no se tocó. Muévela primero y vuelve a intentarlo.",
 };
 
 export default es;

@@ -1,8 +1,8 @@
 //! PS4Upload's own PS4 apps, from PS4Upload: install, update, remove and open them through
 //! PS4Upload's own package install. Two apps, the same way ([`ConsoleApp`]):
 //! * PS4Upload Play (title `FAKE99264`), routes under `/api/play/app/`;
-//! * PS4Upload Minion (title `FAKE99266`), routes under `/api/minion/app/`: a tiny app that opens
-//!   the PS4's Internet Browser on Minion: the helper's own pages on the PS4, else this
+//! * PS4Upload Minion (title `FAKE99266`), routes under `/api/minion/app/`: a tiny app that shows
+//!   Minion in a window of its own: the helper's own pages on the PS4, else this
 //!   computer's (apps/minion, minion/app_file.rs).
 //!
 //! Each ships as a PS4 package with each release (`PS4Upload-Play-<version>-ps4.pkg`,
@@ -70,7 +70,7 @@ pub(crate) const PLAY: ConsoleApp = ConsoleApp {
     installed_route: "/api/play/app/installed",
 };
 
-/// PS4Upload Minion, the app that opens Minion in the PS4's browser (apps/minion/tools/build.sh).
+/// PS4Upload Minion, the app that shows Minion in its own window (apps/minion/tools/build.sh).
 pub(crate) const MINION: ConsoleApp = ConsoleApp {
     name: "PS4Upload Minion",
     title_id: "FAKE99266",
@@ -351,8 +351,8 @@ pub struct OpenBody {
     confirm_friends: bool,
 }
 
-/// `POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens
-/// the Internet Browser on Minion's address).
+/// `POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then shows
+/// Minion in a window of its own).
 pub async fn open<const APP: u8>(
     State(st): State<AppState>,
     headers: HeaderMap,

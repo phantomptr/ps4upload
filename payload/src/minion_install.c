@@ -244,7 +244,7 @@ static void install(mpg_t *pg) {
              "Game folders on your computer and packages made there are in the Minion pages of the PS4Upload app on "
              "that computer, while it runs.");
         mb_put(&b, "</p>");
-        mp_link_button(&b, engine, mp_tr(pg, "minion_home_computer_open", "Open the computer's pages"), "alt");
+        mp_computer_button(&b, pg, engine, mp_tr(pg, "minion_home_computer_open", "Open the computer's pages"));
     } else {
         mp_t(&b, pg, "minion_install_computer_none",
              "Game folders on a computer and packages made there need the PS4Upload app running on that computer.");

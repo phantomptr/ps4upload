@@ -7,7 +7,12 @@ use super::*;
 const CONTENT_ID: &str = "UP9999-TEST00042_00-PS4UPLOADTESTGAM";
 
 /// A game (`gd`) or update (`gp`) folder: param.sfo, an icon and a few files.
-fn game_folder(dir: &std::path::Path, category: &str, app_ver: &str, files: &[(&str, Vec<u8>)]) {
+pub(super) fn game_folder(
+    dir: &std::path::Path,
+    category: &str,
+    app_ver: &str,
+    files: &[(&str, Vec<u8>)],
+) {
     let sfo = param_sfo(&[
         ("APP_TYPE", SfoField::Number(1)),
         ("APP_VER", SfoField::Text(app_ver, 8)),

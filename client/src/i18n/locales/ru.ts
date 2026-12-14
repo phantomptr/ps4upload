@@ -947,7 +947,6 @@ const ru: Translations = {
   settings_no_match: "Ни одна настройка не подходит под ваш запрос.",
   settings_ps4_none_title: "PS4 пока нет",
   settings_ps4_none_body: "Добавьте PS4 на экране «Подключение», и здесь появятся её собственные настройки.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Эти настройки относятся только к этой PS4. У каждой консоли свои настройки, и они переходят вместе с ней на другие ваши устройства.",
   settings_group_general: "Общие",
   settings_group_network: "Игровая комната и Tailscale",
@@ -2112,6 +2111,7 @@ const ru: Translations = {
   minion_nav_saves: "Сохранения",
   minion_nav_power: "Питание",
   minion_nav_language: "Язык",
+  minion_close_app: "Закрыть Minion",
   minion_controls: "Наведите указатель на пункт левым стиком, затем нажмите ✕.",
   minion_footer: "PS4Upload Minion {version}. На PS4 ещё не проверялось.",
   minion_footer_tip: "Совет: нажмите OPTIONS › «Добавить закладку», чтобы возвращаться одним нажатием, или установите приложение PS4Upload Minion в настройках приложения PS4Upload.",
@@ -4114,7 +4114,7 @@ const ru: Translations = {
   mai_none_here: "Не установлено на этой PS4. В эту сборку PS4Upload не входит PS4Upload Minion.",
   mai_remove_title: "Удалить PS4Upload Minion с этой PS4?",
   mai_done_remove: "PS4Upload Minion удалён с этой PS4.",
-  mai_done_open: "PS4Upload Minion запускается на PS4: он открывает Minion в интернет-браузере.",
+  mai_done_open: "PS4Upload Minion запускается на PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "Отвечайте друзьям и управляйте игровой комнатой прямо с PS4. Откройте PS4Upload Play на PS4, выберите «Сопрячь» и введите показанный код.",
   pa_confirm_q: "На телевизоре {name} показан код {code}?",
@@ -6292,6 +6292,8 @@ const ru: Translations = {
   "collection.remove_in_use": "{name} используется: идёт отправка, установка, раздача, конвертация или проверка либо копия ждёт в очереди. Дождитесь конца или остановите это и попробуйте снова.",
   "collection.remove_read_only_server": "{server} не разрешает PS4Upload менять файлы в этой папке. Разрешите пользователю, под которым вы вошли, удалять там файлы или удалите копию на самом сервере.",
   "collection.remove_offline": "{server} перестал отвечать. Проверьте, что он включён и доступен, и попробуйте снова.",
+  "collection.delete_folder_note": "Папка игры удаляется целиком, со всем содержимым.",
+  "collection.remove_holds_others": "В {name} есть ещё одна копия или папка вашей Коллекции, поэтому ничего не тронуто. Сначала перенесите её и попробуйте снова.",
 };
 
 export default ru;

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ArrowRight, Cable, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { removeHelperFromPs4 } from "../../api/engine";
-import { Button, Callout, Select, Toggle, useConfirm } from "../../components";
+import { Button, Callout, Toggle, useConfirm } from "../../components";
 import { NexhenLine } from "../../components/NexhenLine";
 import { KeepPs4AwakeSettings } from "../../components/settings/KeepPs4AwakeSettings";
 import { Ps4Tailscale } from "../../components/tailscale/Ps4Tailscale";
@@ -34,20 +34,17 @@ export function NoPs4() {
 
 const label = (c: SavedConsole) => (c.name && !c.name.includes(c.addr) ? `${c.name} (${c.addr})` : c.addr);
 
-/** Which PS4 the tab is about. */
-export function Ps4Picker({ addr, onPick }: { addr: string; onPick: (addr: string) => void }) {
+/** Which PS4 the tab is about: the one picked at the top. No picker of its own: two could name
+ *  different consoles. */
+export function Ps4Name({ console: c }: { console: SavedConsole }) {
   const tr = useTr();
-  const consoles = useConsolesStore((s) => s.consoles);
   return (
-    <Select
-      label={tr("settings_ps4_picker")}
-      value={addr}
-      onChange={(e) => onPick(e.target.value)}
-      options={consoles.map((c) => ({ value: c.addr, label: label(c) }))}
-      hint={tr("settings_ps4_picker_hint")}
-      data-testid="settings-ps4-picker"
-      className="md:max-w-md"
-    />
+    <>
+      <h2 className="break-words text-base font-semibold" data-testid="settings-ps4-name">
+        {label(c)}
+      </h2>
+      <p className="text-sm text-[var(--color-muted)]">{tr("settings_ps4_picker_hint")}</p>
+    </>
   );
 }
 

@@ -947,7 +947,6 @@ const fa: Translations = {
   settings_no_match: "هیچ تنظیمی با جست‌وجوی شما جور نیست.",
   settings_ps4_none_title: "هنوز PS4ای نیست",
   settings_ps4_none_body: "PS4 خود را در صفحهٔ اتصال اضافه کنید؛ سپس تنظیمات مخصوصش اینجاست.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "این تنظیمات فقط مال همین PS4 است. هر کنسول شما تنظیمات خودش را دارد و همراهش به دستگاه‌های دیگرتان می‌رود.",
   settings_group_general: "عمومی",
   settings_group_network: "اتاق بازی و Tailscale",
@@ -2112,6 +2111,7 @@ const fa: Translations = {
   minion_nav_saves: "ذخیره‌ها",
   minion_nav_power: "روشن/خاموش",
   minion_nav_language: "زبان",
+  minion_close_app: "بستن Minion",
   minion_controls: "با استیک چپ نشانگر را روی یک گزینه ببرید، سپس ✕ را بزنید.",
   minion_footer: "PS4Upload Minion {version}. هنوز روی PS4 امتحان نشده است.",
   minion_footer_tip: "نکته: برای برگشتن با یک دکمه، OPTIONS › افزودن نشانک را بزنید، یا برنامهٔ PS4Upload Minion را از تنظیمات برنامهٔ PS4Upload نصب کنید.",
@@ -4114,7 +4114,7 @@ const fa: Translations = {
   mai_none_here: "روی این PS4 نیست. این نسخهٔ PS4Upload شامل PS4Upload Minion نیست.",
   mai_remove_title: "PS4Upload Minion از این PS4 حذف شود؟",
   mai_done_remove: "PS4Upload Minion از این PS4 حذف شد.",
-  mai_done_open: "PS4Upload Minion روی PS4 در حال اجراست: Minion را در مرورگر اینترنت باز می‌کند.",
+  mai_done_open: "PS4Upload Minion روی PS4 در حال اجراست.",
   pa_title: "PS4Upload Play",
   pa_intro: "از روی PS4 به دوستانتان پاسخ دهید و اتاق بازی‌تان را اداره کنید. PS4Upload Play را روی PS4 باز کنید، «جفت‌سازی» را انتخاب کنید و سپس کدی را که نشان می‌دهد وارد کنید.",
   pa_confirm_q: "آیا تلویزیون {name} کد {code} را نشان می‌دهد؟",
@@ -6292,6 +6292,8 @@ const fa: Translations = {
   "collection.remove_in_use": "{name} در حال استفاده است: در حال ارسال، نصب، اشتراک‌گذاری، تبدیل یا بررسی است، یا در صف منتظر است. بگذارید تمام شود یا متوقفش کنید، سپس دوباره امتحان کنید.",
   "collection.remove_read_only_server": "{server} به PS4Upload اجازه نمی‌دهد فایل‌های این پوشه را تغییر دهد. به کاربری که با آن وارد شده‌اید اجازهٔ حذف فایل در آنجا بدهید، یا نسخه را روی خود سرور حذف کنید.",
   "collection.remove_offline": "{server} دیگر پاسخ نمی‌دهد. مطمئن شوید روشن و در دسترس است، سپس دوباره امتحان کنید.",
+  "collection.delete_folder_note": "کل پوشهٔ بازی با هرچه در آن است حذف می‌شود.",
+  "collection.remove_holds_others": "{name} نسخه یا پوشهٔ دیگری از مجموعهٔ شما را هم در خود دارد، پس دست‌نخورده ماند. اول آن را جابه‌جا کنید، سپس دوباره امتحان کنید.",
 };
 
 export default fa;

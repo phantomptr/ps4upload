@@ -133,7 +133,7 @@ export interface Extras {
 export interface RemoveResult {
   mode: "trash" | "delete";
   removed: string[];
-  /** `code` (a copy on a server): `in_use`, `read_only`, `offline`, `gone`, `other`; else "". */
+  /** `code` (a copy on a server, a game folder): `in_use`, `read_only`, `offline`, `gone`, `holds_others`, `other`; else "". */
   failed: { path: string; code: string; why: string }[];
   freed: number;
 }

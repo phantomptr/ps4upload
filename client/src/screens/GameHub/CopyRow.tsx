@@ -106,7 +106,8 @@ export function CopyRow({
     ...(here && canShowInFolder()
       ? [{ icon: <FolderOpen size={12} aria-hidden />, label: tr("show_in_folder"), onSelect: () => void showInFolder(c.path).catch(() => undefined) }]
       : []),
-    ...(!c.folder
+    // A game folder goes whole; only those on this computer are listed.
+    ...(!c.folder || here
       ? [
           {
             icon: <Trash2 size={12} aria-hidden />,

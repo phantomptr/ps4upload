@@ -24,6 +24,8 @@ pub struct Ps4App<'a> {
     pub title: &'a str,
     /// `APP_VER` and `VERSION`, `NN.NN`.
     pub version: &'a str,
+    /// `ATTRIBUTE` bits (`ATTRIBUTE_CROSS_ENTERS`), or 0.
+    pub attribute: u32,
 }
 
 /// What a package says about the app in it.
@@ -84,7 +86,7 @@ pub fn param_sfo(app: &Ps4App) -> Result<Vec<u8>> {
     ps4_pkg_write::param_sfo(&[
         ("APP_TYPE", SfoField::Number(1)),
         ("APP_VER", SfoField::Text(app.version, 8)),
-        ("ATTRIBUTE", SfoField::Number(0)),
+        ("ATTRIBUTE", SfoField::Number(app.attribute)),
         ("CATEGORY", SfoField::Text("gd", 4)),
         ("CONTENT_ID", SfoField::Text(app.content_id, 48)),
         ("DOWNLOAD_DATA_SIZE", SfoField::Number(0)),
@@ -94,6 +96,10 @@ pub fn param_sfo(app: &Ps4App) -> Result<Vec<u8>> {
         ("VERSION", SfoField::Text(app.version, 8)),
     ])
 }
+
+/// `ATTRIBUTE`: the system's own windows over the app take ✕ as "enter" and ○ as "back". Without
+/// it they take them the other way round (seen on a PS4 Pro, 9.00).
+pub const ATTRIBUTE_CROSS_ENTERS: u32 = 2;
 
 /// The first bytes of a fake-signed PS4 SELF (`create-fself` output).
 pub const SELF_PS4: [u8; 4] = [0x4F, 0x15, 0x3D, 0x1D];
@@ -218,6 +224,7 @@ mod tests {
         content_id: "IV0000-FAKE99264_00-PS4UPLOADPLAY000",
         title: "PS4Upload Play",
         version: "00.01",
+        attribute: 0,
     };
 
     /// The same fields as `PkgTool.Core sfo_new` + `sfo_setentry` wrote for an OpenOrbis v0.5.4
@@ -228,10 +235,18 @@ mod tests {
             content_id: "IV0000-FAKE99262_00-PS5UPLOADPLAYPS4",
             title: "PS5Upload Play (PS4 test)",
             version: "00.01",
+            attribute: 0,
         };
         let want = include_bytes!("../tests/fixtures/ps4/play-ps4-param.sfo");
         assert_eq!(param_sfo(&reference).unwrap(), want.to_vec());
         assert!(param_sfo(&PLAY).is_ok());
+        let cross = Ps4App {
+            attribute: ATTRIBUTE_CROSS_ENTERS,
+            ..reference
+        };
+        let got = param_sfo(&cross).unwrap();
+        let changed: Vec<_> = got.iter().zip(want).filter(|(a, b)| a != b).collect();
+        assert_eq!(changed, [(&2, &0)]);
     }
 
     #[test]

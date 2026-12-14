@@ -6,6 +6,26 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **PS4Upload Minion opens in its own window**: the app no longer uses the PS4 Internet Browser, so the
+  browser still opens on your jailbreak page after a restart. Minion fills the screen. **Close Minion**
+  at the top closes it, and ○ goes back (on Home it closes Minion). Update the Minion app and send the
+  new helper. Tested on a PS4 Pro with firmware 9.00 (#141).
+- **Delete a game folder**: a game's page can now delete a whole game folder kept on this computer,
+  from the copy's "…" menu. It goes to the Trash where there is one, after a question. A folder that
+  holds another copy, or that is in use, is left alone.
+- **PS button on a Mac**: macOS sometimes stops passing a controller's PS button on to apps until the
+  controller is reconnected, so it did nothing in Play. The app now reads it from the controller itself.
+  Not tested on a PS4 yet.
+- **One place to choose the PS4**: Play › Another device and Settings › This PS4 now use the PS4 picked
+  at the top, and stay open when you pick another one. They had their own list, which could name a
+  different PS4.
+- **Play Rooms on a phone**: the chat and mic buttons no longer cover R1 and ○ on the on-screen
+  controller. Sideways they sit under the touchpad, upright above the controller.
+
+---
+
+## 0.0.21
+
 - **Play your PS4 from anywhere, with nobody at home**: get a code at home under Play › Another
   device and type it on your other device: a car, a laptop, a TV or a phone. PS4Upload at home wakes
   the PS4, starts the stream and shows each step on that device. Choose Remember, and next time you

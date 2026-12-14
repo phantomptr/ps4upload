@@ -364,7 +364,14 @@ payloads, saves and power.
 4. Add a bookmark (**OPTIONS › Add Bookmark**), so next time Minion is one press away.
 
 Or install the **PS4Upload Minion** app from the same Settings page: it opens Minion from the
-PS4's home screen. See the README for more. Not tested on a PS4 yet.
+PS4's home screen, in a window of its own. See the README for more.
+
+## The PS4's browser opens Minion instead of my jailbreak page
+
+The PS4's Internet Browser opens on the last page it showed. Open Minion with the **PS4Upload
+Minion** app instead (0.0.22 or newer): it has its own window, so the browser keeps its page. Close
+it with **Close Minion** at the top, or with ○ on Home. If the browser is on Minion now, open your
+jailbreak page in it once more; it stays there from then on.
 
 ## The PS4Upload Minion app says Minion isn't running
 

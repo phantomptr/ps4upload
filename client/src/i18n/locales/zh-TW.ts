@@ -947,7 +947,6 @@ const zhTW: Translations = {
   settings_no_match: "沒有符合搜尋的設定。",
   settings_ps4_none_title: "還沒有 PS4",
   settings_ps4_none_body: "在連線畫面加入你的 PS4，它自己的設定就會顯示在這裡。",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "這些設定只屬於這台 PS4。每台主機都有自己的設定，並會同步到你的其他裝置。",
   settings_group_general: "一般",
   settings_group_network: "暢玩房間和 Tailscale",
@@ -2112,6 +2111,7 @@ const zhTW: Translations = {
   minion_nav_saves: "存檔",
   minion_nav_power: "電源",
   minion_nav_language: "語言",
+  minion_close_app: "關閉 Minion",
   minion_controls: "用左類比搖桿把指標移到選項上，然後按 ✕。",
   minion_footer: "PS4Upload Minion {version}。尚未在 PS4 上測試。",
   minion_footer_tip: "提示：按 OPTIONS › 加入書籤，下次一鍵返回；也可以在 PS4Upload 應用程式的設定中安裝 PS4Upload Minion 應用程式。",
@@ -4114,7 +4114,7 @@ const zhTW: Translations = {
   mai_none_here: "這台 PS4 上沒有。此版本的 PS4Upload 不包含 PS4Upload Minion。",
   mai_remove_title: "要從這台 PS4 移除 PS4Upload Minion 嗎？",
   mai_done_remove: "已從這台 PS4 移除 PS4Upload Minion。",
-  mai_done_open: "PS4Upload Minion 正在 PS4 上啟動：它會在網際網路瀏覽器中開啟 Minion。",
+  mai_done_open: "PS4Upload Minion 正在 PS4 上啟動。",
   pa_title: "PS4Upload Play",
   pa_intro: "在 PS4 上回應好友並管理你的暢玩房間。在 PS4 上開啟 PS4Upload Play，選擇「配對」，然後輸入它顯示的代碼。",
   pa_confirm_q: "{name} 的電視上顯示的是 {code} 嗎？",
@@ -6292,6 +6292,8 @@ const zhTW: Translations = {
   "collection.remove_in_use": "{name} 正在使用中：正在傳送、安裝、分享、轉換或檢查，或正在佇列中等候。請等它完成或將它停止，然後再試一次。",
   "collection.remove_read_only_server": "{server} 不允許 PS4Upload 變更此資料夾中的檔案。請允許你登入所用的使用者在那裡刪除檔案，或直接在伺服器上刪除該副本。",
   "collection.remove_offline": "{server} 停止回應。請確認它已開機並可連線，然後再試一次。",
+  "collection.delete_folder_note": "整個遊戲資料夾及其中的所有內容都會被刪除。",
+  "collection.remove_holds_others": "{name} 中還有收藏裡的其他副本或資料夾，因此未作更動。請先把它移出，然後再試一次。",
 };
 
 export default zhTW;

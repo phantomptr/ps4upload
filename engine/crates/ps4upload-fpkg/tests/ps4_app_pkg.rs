@@ -43,6 +43,7 @@ fn app_files(eboot_magic: [u8; 4]) -> Vec<(&'static str, Vec<u8>)> {
         content_id: CONTENT_ID,
         title: "PS4Upload Play (PS4 test)",
         version: "00.01",
+        attribute: 0,
     })
     .unwrap();
     vec![

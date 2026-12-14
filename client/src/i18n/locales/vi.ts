@@ -947,7 +947,6 @@ const vi: Translations = {
   settings_no_match: "Không có cài đặt nào khớp với tìm kiếm của bạn.",
   settings_ps4_none_title: "Chưa có PS4",
   settings_ps4_none_body: "Thêm PS4 của bạn ở màn hình Kết nối, rồi cài đặt riêng của nó sẽ ở đây.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Các cài đặt này chỉ thuộc về PS4 này. Mỗi máy có cài đặt riêng, và chúng đi theo máy sang các thiết bị khác của bạn.",
   settings_group_general: "Chung",
   settings_group_network: "Phòng chơi và Tailscale",
@@ -2112,6 +2111,7 @@ const vi: Translations = {
   minion_nav_saves: "Dữ liệu lưu",
   minion_nav_power: "Nguồn",
   minion_nav_language: "Ngôn ngữ",
+  minion_close_app: "Đóng Minion",
   minion_controls: "Dùng cần trái đưa con trỏ tới một lựa chọn, rồi nhấn ✕.",
   minion_footer: "PS4Upload Minion {version}. Chưa thử trên PS4.",
   minion_footer_tip: "Mẹo: nhấn OPTIONS › Thêm dấu trang để quay lại chỉ với một lần nhấn, hoặc cài ứng dụng PS4Upload Minion từ Cài đặt trong ứng dụng PS4Upload.",
@@ -4114,7 +4114,7 @@ const vi: Translations = {
   mai_none_here: "Không có trên PS4 này. Bản PS4Upload này không kèm PS4Upload Minion.",
   mai_remove_title: "Gỡ PS4Upload Minion khỏi PS4 này?",
   mai_done_remove: "Đã gỡ PS4Upload Minion khỏi PS4 này.",
-  mai_done_open: "PS4Upload Minion đang mở trên PS4: nó mở Minion trong Trình duyệt Internet.",
+  mai_done_open: "PS4Upload Minion đang mở trên PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "Trả lời bạn bè và điều khiển Phòng chơi ngay từ PS4 của bạn. Mở PS4Upload Play trên PS4, chọn Ghép đôi, rồi nhập mã hiện ra.",
   pa_confirm_q: "TV của {name} có hiện {code} không?",
@@ -6292,6 +6292,8 @@ const vi: Translations = {
   "collection.remove_in_use": "{name} đang được dùng: đang được gửi, cài đặt, chia sẻ, chuyển đổi hoặc kiểm tra, hoặc đang chờ trong hàng đợi. Hãy để xong hoặc dừng lại rồi thử lại.",
   "collection.remove_read_only_server": "{server} không cho PS4Upload thay đổi tệp trong thư mục này. Hãy cho phép người dùng bạn đã đăng nhập xóa tệp ở đó, hoặc xóa bản sao ngay trên máy chủ.",
   "collection.remove_offline": "{server} không còn phản hồi. Hãy kiểm tra máy chủ đang bật và truy cập được, rồi thử lại.",
+  "collection.delete_folder_note": "Toàn bộ thư mục game bị xóa, cùng mọi thứ bên trong.",
+  "collection.remove_holds_others": "{name} còn chứa một bản sao hoặc thư mục khác trong Bộ sưu tập của bạn nên được giữ nguyên. Hãy chuyển phần đó ra trước rồi thử lại.",
 };
 
 export default vi;

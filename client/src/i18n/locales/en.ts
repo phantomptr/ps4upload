@@ -882,7 +882,6 @@ const en: Translations = {
   settings_no_match: "No setting matches your search.",
   settings_ps4_none_title: "No PS4 yet",
   settings_ps4_none_body: "Add your PS4 on the Connection screen, then its own settings are here.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "These settings belong to this PS4 only. Each of your consoles keeps its own, and they follow it to your other devices.",
   settings_group_general: "General",
   settings_group_network: "Play Room and Tailscale",
@@ -2048,6 +2047,7 @@ const en: Translations = {
   minion_nav_saves: "Saves",
   minion_nav_power: "Power",
   minion_nav_language: "Language",
+  minion_close_app: "Close Minion",
   minion_controls: "Move the pointer onto a choice with the left stick, then press ✕.",
   minion_footer: "PS4Upload Minion {version}. Not tried on a PS4 yet.",
   minion_footer_tip: "Tip: press OPTIONS › Add Bookmark to come back in one press, or install the PS4Upload Minion app from Settings in the PS4Upload app.",
@@ -4121,7 +4121,7 @@ const en: Translations = {
   mai_none_here: "Not on this PS4. This build of PS4Upload doesn't include PS4Upload Minion.",
   mai_remove_title: "Remove PS4Upload Minion from this PS4?",
   mai_done_remove: "PS4Upload Minion was removed from this PS4.",
-  mai_done_open: "PS4Upload Minion is starting on the PS4: it opens Minion in the Internet Browser.",
+  mai_done_open: "PS4Upload Minion is starting on the PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "Answer friends and run your Play Room from your PS4. Open PS4Upload Play on the PS4, choose Pair, then type the code it shows.",
   pa_confirm_q: "Does the TV of {name} show {code}?",
@@ -6299,6 +6299,8 @@ const en: Translations = {
   "collection.remove_in_use": "{name} is in use: it is being sent, installed, shared, converted or checked, or it waits in the queue. Let that finish, or stop it, then try again.",
   "collection.remove_read_only_server": "{server} doesn't let PS4Upload change files in this folder. Let the user you signed in with delete files there, or delete the copy on the server itself.",
   "collection.remove_offline": "{server} stopped answering. Check that it is on and reachable, then try again.",
+  "collection.delete_folder_note": "The whole game folder goes, with everything in it.",
+  "collection.remove_holds_others": "{name} also holds another copy or folder of your Collection, so it was left alone. Move that out first, then try again.",
 };
 
 export default en;

@@ -5,6 +5,8 @@
 import { safeGetItem, safeSetItem } from "./safeStorage";
 
 const KEY = "ps4upload.console_routes.v1";
+/** Play's last tab (screens/Play). */
+export const PLAY_TAB_KEY = "ps4upload.play.tab";
 const MAX = 32;
 
 type Routes = Record<string, { route: string; at: number }>;
@@ -39,12 +41,21 @@ export function recallRoute(addr: string): string | null {
 
 /** Whether a switch of console keeps the screen on show instead of going back to where the new
  *  console was left: Connection's consoles list shows the PS4 picked, so picking another one
- *  there is how its card is opened. The first-run steps and TV mode's home stay too. */
+ *  there is how its card is opened. The same for Settings › This PS4 and Play › Another device,
+ *  which have no console picker of their own. The first-run steps and TV mode's home stay too. */
 export function staysOnConsoleSwitch(route: string): boolean {
   const q = route.indexOf("?");
   const path = q < 0 ? route : route.slice(0, q);
   if (path === "/first-run" || path === "/tv") return true;
+  const params = new URLSearchParams(q < 0 ? "" : route.slice(q + 1));
+  const tab = params.get("tab");
+  if (path === "/settings") return tab === "ps4";
+  // (With more in the address, a game to start say, it is about the console it was opened for.)
+  if (path === "/play") {
+    params.delete("mode");
+    const mode = new URLSearchParams(q < 0 ? "" : route.slice(q + 1)).get("mode") ?? safeGetItem(PLAY_TAB_KEY);
+    return params.toString() === "" && mode === "device";
+  }
   if (path !== "/connection") return false;
-  const tab = new URLSearchParams(q < 0 ? "" : route.slice(q + 1)).get("tab");
   return tab !== "devices" && tab !== "health";
 }

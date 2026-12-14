@@ -455,3 +455,52 @@ async fn a_copy_on_a_server_is_deleted_there() {
     let (_, v) = req(a, "POST", route, ask(&[&copy], true).as_bytes()).await;
     assert_eq!(v["failed"][0]["code"], "gone", "{v}");
 }
+
+/// A game folder in a watched folder goes whole, but never a watched folder, one that holds
+/// another copy, or a folder that is not a copy; a link in it is not followed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_folder_is_deleted_whole() {
+    let work = TempDir::new("collection-folder");
+    let root = work.0.join("games");
+    let game = |name: &str| {
+        let dir = root.join(name);
+        super::fpkg::game_folder(&dir, "gd", "01.00", &[("eboot.bin", b"x".to_vec())]);
+        dir
+    };
+    let plain = game("Plain");
+    let holder = game("Holder");
+    fixture::write(&holder.join("more"), "re2.pkg", &fixture::Pkg::default());
+    let outside = work.0.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("keep.txt"), b"x").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, plain.join("link")).unwrap();
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st).await;
+    let body = json!({ "folders": [root.display().to_string()], "online_covers": false });
+    req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        body.to_string().as_bytes(),
+    )
+    .await;
+    let ask = json!({
+        "paths": [plain.display().to_string(), holder.display().to_string(),
+                  root.display().to_string(), outside.display().to_string()],
+        "for_good": true,
+    });
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/copies/remove",
+        ask.to_string().as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["removed"], json!([plain.display().to_string()]), "{v}");
+    assert_eq!(v["failed"].as_array().unwrap().len(), 3, "{v}");
+    assert_eq!(v["failed"][0]["code"], "holds_others", "{v}");
+    assert!(!plain.exists() && holder.exists() && outside.join("keep.txt").exists());
+}

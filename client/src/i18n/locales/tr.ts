@@ -947,7 +947,6 @@ const tr: Translations = {
   settings_no_match: "Aramanıza uyan ayar yok.",
   settings_ps4_none_title: "Henüz PS4 yok",
   settings_ps4_none_body: "PS4'ünizi Bağlantı ekranından ekleyin; kendi ayarları burada görünür.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Bu ayarlar yalnızca bu PS4'e aittir. Her konsolunuzun kendi ayarları vardır ve bunlar diğer cihazlarınıza da onunla birlikte gelir.",
   settings_group_general: "Genel",
   settings_group_network: "Oyun Odası ve Tailscale",
@@ -2112,6 +2111,7 @@ const tr: Translations = {
   minion_nav_saves: "Kayıtlar",
   minion_nav_power: "Güç",
   minion_nav_language: "Dil",
+  minion_close_app: "Minion'u kapat",
   minion_controls: "Sol çubukla imleci bir seçeneğin üzerine getir, sonra ✕'e bas.",
   minion_footer: "PS4Upload Minion {version}. Henüz bir PS4'te denenmedi.",
   minion_footer_tip: "İpucu: tek tuşla geri gelmek için OPTIONS › Yer İmi Ekle'ye bas ya da PS4Upload uygulamasının Ayarlar bölümünden PS4Upload Minion uygulamasını yükle.",
@@ -4114,7 +4114,7 @@ const tr: Translations = {
   mai_none_here: "Bu PS4'te yok. PS4Upload'ın bu sürümünde PS4Upload Minion bulunmuyor.",
   mai_remove_title: "PS4Upload Minion bu PS4'ten kaldırılsın mı?",
   mai_done_remove: "PS4Upload Minion bu PS4'ten kaldırıldı.",
-  mai_done_open: "PS4Upload Minion PS4'te başlıyor: Minion'u İnternet Tarayıcısında açar.",
+  mai_done_open: "PS4Upload Minion PS4'te başlıyor.",
   pa_title: "PS4Upload Play",
   pa_intro: "Arkadaşlarına yanıt ver ve Oyun Odanı PS4'ünden yönet. PS4'te PS4Upload Play'i aç, Eşleştir'i seç, sonra gösterdiği kodu yaz.",
   pa_confirm_q: "{name} TV'sinde {code} görünüyor mu?",
@@ -6292,6 +6292,8 @@ const tr: Translations = {
   "collection.remove_in_use": "{name} kullanımda: gönderiliyor, kuruluyor, paylaşılıyor, dönüştürülüyor, denetleniyor ya da kuyrukta bekliyor. Bitmesini bekleyin veya durdurun, sonra yeniden deneyin.",
   "collection.remove_read_only_server": "{server}, PS4Upload'ın bu klasördeki dosyaları değiştirmesine izin vermiyor. Oturum açtığınız kullanıcıya orada dosya silme izni verin veya kopyayı doğrudan sunucuda silin.",
   "collection.remove_offline": "{server} yanıt vermiyor. Açık ve erişilebilir olduğunu denetleyip yeniden deneyin.",
+  "collection.delete_folder_note": "Oyun klasörünün tamamı, içindeki her şeyle birlikte silinir.",
+  "collection.remove_holds_others": "{name} Koleksiyonunuzdan başka bir kopya veya klasör de içeriyor, bu yüzden dokunulmadı. Önce onu başka yere taşıyın, sonra yeniden deneyin.",
 };
 
 export default tr;

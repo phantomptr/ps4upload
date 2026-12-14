@@ -7,6 +7,9 @@
  * - The arrow buttons move the focus to the nearest control in that direction, except in the
  *   PS4's own browser: its ✕ presses what the pointer is over, never the focus (seen on a PS4
  *   Pro, 9.00), so there the left stick alone chooses, and nothing is focused for it at the start.
+ * - In the PS4Upload Minion app's own window ○ arrives as Esc and goes nowhere by itself (seen on
+ *   a PS4 Pro, 9.00): it goes back a page, and closes Minion on its first page. The helper's pages
+ *   say they are in that window (data-app); the computer's are opened from them with "app=1".
  * - A page with data-poll asks that address every few seconds and updates its progress bars;
  *   when what is listed changes (data-sig), the page reloads.
  */
@@ -82,7 +85,27 @@
     }
   }, false);
 
+  var app = doc.body.getAttribute("data-app");
+  try {
+    if (!app && /[?&]app=1(&|$)/.test(window.location.search)) window.sessionStorage.setItem("minionapp", "1");
+    if (!app) app = window.sessionStorage.getItem("minionapp");
+  } catch (err) { /* no storage: ○ does nothing there, the links still work */ }
+
+  function back() {
+    var forms = doc.forms;
+    if (app === "home") {
+      for (var i = 0; i < forms.length; i++) {
+        if (forms[i].getAttribute("action") === "/close") {
+          forms[i].submit();
+          return;
+        }
+      }
+    }
+    window.history.back();
+  }
+
   doc.addEventListener("keydown", function (e) {
+    if (ps4 && app && e.keyCode === 27) back();
     if (ps4) return;
     var k = e.keyCode;
     var dir = k === 37 ? "left" : k === 38 ? "up" : k === 39 ? "right" : k === 40 ? "down" : null;

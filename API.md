@@ -783,7 +783,7 @@ already there is never replaced (`exists`).
 | `GET /api/collection/games/{id}/cover[?addr=<PS4>]` | The game's picture (PNG or JPEG); none: 404 `not_found` |
 | `GET /api/collection/extras` | `{"sets":[{"title_id","name","kind","reason":"same"\|"older","keep","keep_version","extra":[{"path","version","size"}],"bytes"}],"same_bytes","older_bytes","trash"}` |
 | `POST /api/collection/extras/remove` `{"paths":[…],"for_good"?}` | `{"mode":"trash"\|"delete","removed":[path],"failed":[{"path","why"}],"freed"}`; no trash here and not `for_good`: 409 `no_trash` |
-| `POST /api/collection/copies/remove` `{"paths":[…],"for_good"?}` | As `extras/remove`, for any package in the watched folders (the last copy of a game too). One on a saved server goes only with `for_good` (a server has no trash), in a request of its own; its `failed` entries have a `code`: `in_use`, `read_only`, `offline`, `gone`, `needs_for_good` or `other`; a path the last scan did not find there: in `failed` |
+| `POST /api/collection/copies/remove` `{"paths":[…],"for_good"?}` | As `extras/remove`, for any package or game folder in the watched folders (the last copy of a game too; a game folder goes whole, unless it holds another copy: `code` `holds_others`). One on a saved server goes only with `for_good` (a server has no trash), in a request of its own; its `failed` entries have a `code`: `in_use`, `read_only`, `offline`, `gone`, `needs_for_good` or `other`; a path the last scan did not find there: in `failed` |
 | `GET /api/collection/check` | `{"checks":[{"path","state":"queued"\|"running"\|"ok"\|"problems"\|"failed"\|"cancelled","method":"package"\|"bytes","bytes_done","bytes_total","problems":[{"kind","error"}],"damage"?:{"kind":"data"\|"truncated"\|"structure"\|"metadata","blocks_bad","blocks_total","bytes_have","bytes_need"},"error"?,"started_ms","finished_ms"}]}`: the checks this engine ran or runs |
 | `POST /api/collection/check` `{"paths":[…]}` | Checks these packages one after another, in the background; answers as `GET`. A path that is no package in the collection: 404 `not_found` |
 | `POST /api/collection/check/cancel` `{"path"?}` | Stops one check, or all; answers as `GET` |
@@ -1504,7 +1504,9 @@ The PS4Upload helper serves Minion's pages on the PS4, on port **9133**: no comp
   carrying the session's token; answers forbid framing (`X-Frame-Options: DENY`, a
   Content-Security-Policy with `frame-ancestors 'none'`). Only Minion's pages and files are
   served there: never the helper's keys or its methods.
-- **The PS4Upload Minion app** (below) opens `http://127.0.0.1:9133/` in the Internet Browser.
+- **The PS4Upload Minion app** (below) opens `http://127.0.0.1:9133/?app=1` in a window of its own.
+  There the pages show **Close Minion**, ○ goes back a page (on Home it closes Minion), and
+  `POST /close` ends the app. `GET /window` answers 200 from a helper whose pages can do that.
 - The helper's pages link to the engine's own pages (below) through
   `/data/ps4upload-minion/url.txt` when those are on, for what only the computer has.
 
@@ -1535,7 +1537,7 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
 | `GET /api/minion/app/installed?addr=` | PS4Upload Minion on that PS4, as `GET /api/play/app/installed` answers for Play: `{"title_id": "FAKE99266", "bundled", "installed", "action"}` (the release's `PS4Upload-Minion-<version>-ps4.pkg`, or `PS4UPLOAD_MINION_PKG`) |
 | `POST /api/minion/app/install` `{addr, replace?}` | Installs or updates it, as `POST /api/play/app/install` does for Play (an installed one is uninstalled first). 409 `not_newer` when that version or a newer one is installed (unless `replace`) |
 | `POST /api/minion/app/remove` `{addr, delete_data?}` | The PS4's uninstall of it; `delete_data` also deletes `/data/ps4upload-minion` |
-| `POST /api/minion/app/open` `{addr}` | Starts it on the PS4 (the same launch as Games: 403 `experimental_off` until Settings › Experimental allows it); it opens the Internet Browser on Minion's address |
+| `POST /api/minion/app/open` `{addr}` | Starts it on the PS4 (the same launch as Games: 403 `experimental_off` until Settings › Experimental allows it); it shows Minion in a window of its own |
 
 - **Off by default:** every page answers 404. With Minion on, who may open the pages: this
   computer, `PS4UPLOAD_ALLOW_IP`, its PS4 (`console`) and any `allow` entries (behind a proxy in
@@ -1554,8 +1556,10 @@ above in-process; they are HTML, not part of the API, and not in the OpenAPI doc
   folder; and payloads downloaded from a payload source. Source passwords are never shown.
 - **Language.** The PS4's pick (Language page, a cookie), else the app's (`lang`), else the
   browser's, else English.
-- **The PS4Upload Minion app** (title `FAKE99266`, apps/minion) is a small PS4 app that opens the
-  PS4's Internet Browser on Minion and closes. It opens Minion on the PS4 itself,
+- **The PS4Upload Minion app** (title `FAKE99266`, apps/minion) is a small PS4 app that shows
+  Minion in a window of its own, so the PS4's Internet Browser keeps the page it had (often a
+  jailbreak page). Only when the system refuses the window does it open the Internet Browser. It
+  opens Minion on the PS4 itself,
   `http://127.0.0.1:9133/`, when something answers there; otherwise the engine's pages, from
   `/data/ps4upload-minion/url.txt`, which the engine writes through the helper when its Minion is
   turned on or its PS4 or address changes, removes when it is turned off or moves to another

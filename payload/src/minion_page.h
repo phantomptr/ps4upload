@@ -27,6 +27,7 @@ typedef struct {
     char sid[33];     /* the session (cookie minion_sid): 32 hex */
     int new_sid;      /* no session yet: one is set with this answer, and no POST is taken */
     char token[33];   /* the token this session's forms carry */
+    int app;          /* shown in the PS4Upload Minion app's own window (cookie minionapp) */
     int answered;     /* a response was written */
 } mpg_t;
 
@@ -122,5 +123,7 @@ void minion_route(const mh_req_t *req, const char *body, size_t body_len, int fd
 /* The engine's Minion address PS4Upload keeps on this PS4 while it is on for it
  * (/data/ps4upload-minion/url.txt): 1 and `out` set, else 0. For what only the computer has. */
 int minion_engine_url(char *out, size_t cap);
+/* The button to it. In the app's window the address says so ("app=1"), for ○ there (minion.js). */
+void mp_computer_button(mb_t *b, const mpg_t *pg, const char *engine, const char *label);
 
 #endif

@@ -9212,7 +9212,7 @@
     },
     "/api/collection/copies/remove": {
       "post": {
-        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files in the watched folders. One on a saved server goes only with `for_good` (a\nserver has no trash); a failure there has a `code`: `in_use`, `read_only`, `offline`, `gone`,\n`needs_for_good` or `other`.",
+        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files and game folders (the whole folder) in the watched folders; a folder that holds\nanother copy stays (`holds_others`). One on a saved server goes only with `for_good` (a\nserver has no trash); a failure there has a `code`: `in_use`, `read_only`, `offline`, `gone`,\n`needs_for_good` or `other`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9230,9 +9230,7 @@
                 "schema": {
                   "properties": {
                     "failed": {},
-                    "freed": {
-                      "type": "integer"
-                    },
+                    "freed": {},
                     "mode": {
                       "type": "string"
                     },
@@ -9433,9 +9431,7 @@
                     {
                       "properties": {
                         "failed": {},
-                        "freed": {
-                          "type": "integer"
-                        },
+                        "freed": {},
                         "mode": {
                           "type": "string"
                         },
@@ -17370,7 +17366,7 @@
     },
     "/api/minion/app/open": {
       "post": {
-        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then shows\nMinion in a window of its own).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -17425,7 +17421,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Start PS4Upload Minion on a PS4: it opens Minion in the Internet Browser",
+        "summary": "Start PS4Upload Minion on a PS4: it shows Minion in a window of its own",
         "tags": [
           "minion"
         ],
@@ -19075,7 +19071,7 @@
     },
     "/api/play/app/open": {
       "post": {
-        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then shows\nMinion in a window of its own).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",

@@ -947,7 +947,6 @@ const th: Translations = {
   settings_no_match: "ไม่มีการตั้งค่าที่ตรงกับคำค้นหา",
   settings_ps4_none_title: "ยังไม่มี PS4",
   settings_ps4_none_body: "เพิ่ม PS4 ของคุณที่หน้าการเชื่อมต่อ แล้วการตั้งค่าของเครื่องจะอยู่ที่นี่",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "การตั้งค่าเหล่านี้เป็นของ PS4 เครื่องนี้เท่านั้น คอนโซลแต่ละเครื่องมีของตัวเอง และติดตามไปยังอุปกรณ์อื่นของคุณด้วย",
   settings_group_general: "ทั่วไป",
   settings_group_network: "ห้องเล่นเกมและ Tailscale",
@@ -2112,6 +2111,7 @@ const th: Translations = {
   minion_nav_saves: "เซฟ",
   minion_nav_power: "พลังงาน",
   minion_nav_language: "ภาษา",
+  minion_close_app: "ปิด Minion",
   minion_controls: "เลื่อนตัวชี้ไปที่ตัวเลือกด้วยอนาล็อกซ้าย แล้วกด ✕",
   minion_footer: "PS4Upload Minion {version} ยังไม่ได้ลองบน PS4 จริง",
   minion_footer_tip: "เคล็ดลับ: กด OPTIONS › เพิ่มบุ๊กมาร์ก เพื่อกลับมาด้วยปุ่มเดียว หรือติดตั้งแอป PS4Upload Minion จากการตั้งค่าในแอป PS4Upload",
@@ -4114,7 +4114,7 @@ const th: Translations = {
   mai_none_here: "ไม่มีบน PS4 เครื่องนี้ PS4Upload รุ่นนี้ไม่มี PS4Upload Minion มาด้วย",
   mai_remove_title: "ลบ PS4Upload Minion ออกจาก PS4 เครื่องนี้ไหม",
   mai_done_remove: "ลบ PS4Upload Minion ออกจาก PS4 เครื่องนี้แล้ว",
-  mai_done_open: "PS4Upload Minion กำลังเริ่มบน PS4: จะเปิด Minion ในอินเทอร์เน็ตเบราว์เซอร์",
+  mai_done_open: "PS4Upload Minion กำลังเริ่มบน PS4",
   pa_title: "PS4Upload Play",
   pa_intro: "ตอบรับเพื่อนและดูแลห้องเล่นเกมได้จาก PS4 ของคุณ เปิด PS4Upload Play บน PS4 เลือก \"จับคู่\" แล้วพิมพ์รหัสที่แสดง",
   pa_confirm_q: "ทีวีของ {name} แสดง {code} ใช่ไหม?",
@@ -6292,6 +6292,8 @@ const th: Translations = {
   "collection.remove_in_use": "{name} กำลังถูกใช้งาน: กำลังส่ง ติดตั้ง แชร์ แปลง หรือตรวจสอบ หรือรออยู่ในคิว รอให้เสร็จหรือหยุดก่อน แล้วลองอีกครั้ง",
   "collection.remove_read_only_server": "{server} ไม่ยอมให้ PS4Upload เปลี่ยนไฟล์ในโฟลเดอร์นี้ ให้สิทธิ์ลบไฟล์ที่นั่นแก่ผู้ใช้ที่คุณลงชื่อเข้าใช้ หรือลบสำเนาบนเซิร์ฟเวอร์โดยตรง",
   "collection.remove_offline": "{server} หยุดตอบสนอง ตรวจสอบว่าเปิดอยู่และเข้าถึงได้ แล้วลองอีกครั้ง",
+  "collection.delete_folder_note": "โฟลเดอร์เกมทั้งหมดจะถูกลบ พร้อมทุกอย่างที่อยู่ข้างใน",
+  "collection.remove_holds_others": "{name} มีสำเนาหรือโฟลเดอร์อื่นในคอลเลกชันของคุณอยู่ด้วย จึงไม่ได้แตะต้อง ย้ายสิ่งนั้นออกก่อน แล้วลองอีกครั้ง",
 };
 
 export default th;

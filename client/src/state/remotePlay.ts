@@ -32,7 +32,7 @@ import { holdAwake } from "../lib/holdAwake";
 import { setGameMode } from "../lib/gameMode";
 import { setPadForwardReason } from "../lib/androidPadBridge";
 import "../lib/padTouchpadNative";
-import { padMotion, padTouchState, setPadTouchpad } from "../lib/padTouchpad";
+import { padMotion, padPsHeld, padTouchState, setPadTouchpad } from "../lib/padTouchpad";
 import { nativePadStats, padOutputCapable, PadLight, PadRumble } from "../lib/padOutput";
 import { currentMotion } from "../lib/rpMotion";
 import { applyControls } from "../lib/gameControls";
@@ -390,7 +390,9 @@ function readPad(): PadState {
   // buttons, and the click is the touchpad button whatever the browser reports.
   const pt = live ? padTouchState() : null;
   // Controller buttons sent as Settings › Controller buttons says (the keyboard has its own map).
-  const asRead = pt?.click ? { ...read, buttons: read.buttons | PadButton.TOUCHPAD } : read;
+  // The PS button too, where the app reads it itself (the Mac's web view can lose it).
+  const own = (pt?.click ? PadButton.TOUCHPAD : 0) | (live && padPsHeld() ? PadButton.PS : 0);
+  const asRead = own ? { ...read, buttons: read.buttons | own } : read;
   const mapped = remapPad(asRead, s.prefs.buttonMap);
   // Create + Options together as PS, when turned on (a controller whose own home button never
   // gets here: lib/psButton.ts).

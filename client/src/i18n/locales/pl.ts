@@ -947,7 +947,6 @@ const pl: Translations = {
   settings_no_match: "Żadne ustawienie nie pasuje do wyszukiwania.",
   settings_ps4_none_title: "Brak PS4",
   settings_ps4_none_body: "Dodaj swoją PS4 na ekranie Połączenie, a jej własne ustawienia pojawią się tutaj.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Te ustawienia dotyczą tylko tej PS4. Każda konsola ma własne i przechodzą one razem z nią na inne twoje urządzenia.",
   settings_group_general: "Ogólne",
   settings_group_network: "Pokój gry i Tailscale",
@@ -2112,6 +2111,7 @@ const pl: Translations = {
   minion_nav_saves: "Zapisy",
   minion_nav_power: "Zasilanie",
   minion_nav_language: "Język",
+  minion_close_app: "Zamknij Minion",
   minion_controls: "Najedź wskaźnikiem na wybór lewą gałką, a potem naciśnij ✕.",
   minion_footer: "PS4Upload Minion {version}. Jeszcze nie testowane na PS4.",
   minion_footer_tip: "Wskazówka: naciśnij OPTIONS › Dodaj zakładkę, aby wracać jednym naciśnięciem, albo zainstaluj aplikację PS4Upload Minion w Ustawieniach aplikacji PS4Upload.",
@@ -4114,7 +4114,7 @@ const pl: Translations = {
   mai_none_here: "Nie ma go na tej PS4. Ta wersja PS4Upload nie zawiera PS4Upload Minion.",
   mai_remove_title: "Usunąć PS4Upload Minion z tej PS4?",
   mai_done_remove: "PS4Upload Minion został usunięty z tej PS4.",
-  mai_done_open: "PS4Upload Minion uruchamia się na PS4: otwiera Minion w przeglądarce internetowej.",
+  mai_done_open: "PS4Upload Minion uruchamia się na PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "Odpowiadaj znajomym i prowadź swój Pokój gry z PS4. Otwórz PS4Upload Play na PS4, wybierz Sparuj, a potem wpisz wyświetlony kod.",
   pa_confirm_q: "Czy telewizor {name} pokazuje {code}?",
@@ -6292,6 +6292,8 @@ const pl: Translations = {
   "collection.remove_in_use": "{name} jest w użyciu: trwa wysyłanie, instalowanie, udostępnianie, konwertowanie lub sprawdzanie albo czeka w kolejce. Poczekaj na koniec lub zatrzymaj to i spróbuj ponownie.",
   "collection.remove_read_only_server": "{server} nie pozwala PS4Upload zmieniać plików w tym folderze. Zezwól zalogowanemu użytkownikowi na usuwanie plików w tym miejscu albo usuń kopię bezpośrednio na serwerze.",
   "collection.remove_offline": "{server} przestał odpowiadać. Sprawdź, czy jest włączony i dostępny, i spróbuj ponownie.",
+  "collection.delete_folder_note": "Usuwany jest cały folder gry ze wszystkim, co w nim jest.",
+  "collection.remove_holds_others": "{name} zawiera też inną kopię lub folder z Twojej Kolekcji, więc nic nie zmieniono. Najpierw przenieś to gdzie indziej i spróbuj ponownie.",
 };
 
 export default pl;

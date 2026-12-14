@@ -9,6 +9,7 @@ import { RoomsOpenLine } from "../components/RoomsOpenLine";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { remotePlayErrorText } from "../lib/errorText";
 import type { LaunchTarget } from "../lib/useGameLaunch";
+import { PLAY_TAB_KEY } from "../lib/consoleRoutes";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useJoinStore } from "../state/joinSession";
@@ -194,10 +195,8 @@ export function readPlayMode(v: string | null): PlayMode {
   return (PLAY_MODES as readonly string[]).includes(v ?? "") ? (v as PlayMode) : "mine";
 }
 
-/** The tab left last: Play opens on it (a link, a running stream or a game joined says more). */
-const TAB_KEY = "ps4upload.play.tab";
-
-/** Where `/play` with no mode opens. */
+/** Where `/play` with no mode opens: the tab left last (a link, a running stream or a game joined
+ *  says more). */
 function firstMode(params: URLSearchParams): PlayMode {
   if (params.get("join")?.trim()) return "friend";
   const launch = useStreamLaunch.getState();
@@ -210,7 +209,7 @@ function firstMode(params: URLSearchParams): PlayMode {
   const rp = useRemotePlayStore.getState();
   if (rp.stream && rp.phase !== null && rp.phase !== "ended") return "mine";
   // (Rooms has its own place in the menu, and a form for a code is nowhere to come back to.)
-  const last = safeGetItem(TAB_KEY);
+  const last = safeGetItem(PLAY_TAB_KEY);
   return last === "device" || last === "together" ? last : "mine";
 }
 
@@ -234,7 +233,7 @@ function usePlayMode(): [PlayMode, (m: PlayMode) => void] {
   }, [first, setParams]);
   const set = useCallback(
     (m: PlayMode) => {
-      safeSetItem(TAB_KEY, m);
+      safeSetItem(PLAY_TAB_KEY, m);
       setParams(
         (p) => {
           const q = new URLSearchParams(p);

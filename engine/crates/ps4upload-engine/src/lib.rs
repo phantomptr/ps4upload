@@ -777,7 +777,7 @@ pub fn router(state: AppState) -> Router {
             "/api/play/app/open",
             post(play_app_install::open::<{ play_app_install::PLAY_APP }>),
         )
-        // PS4Upload Minion, the PS4 app that opens Minion in the Internet Browser: installed the
+        // PS4Upload Minion, the PS4 app that shows Minion in its own window: installed the
         // same way as Play, by the same handlers (play_app_install.rs).
         .route(
             "/api/minion/app/installed",

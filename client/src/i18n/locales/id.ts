@@ -947,7 +947,6 @@ const id: Translations = {
   settings_no_match: "Tidak ada pengaturan yang cocok dengan pencarian Anda.",
   settings_ps4_none_title: "Belum ada PS4",
   settings_ps4_none_body: "Tambahkan PS4 Anda di layar Koneksi, lalu pengaturannya sendiri ada di sini.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Pengaturan ini hanya milik PS4 ini. Setiap konsol Anda punya pengaturannya sendiri, dan pengaturan itu ikut ke perangkat Anda yang lain.",
   settings_group_general: "Umum",
   settings_group_network: "Ruang Main dan Tailscale",
@@ -2112,6 +2111,7 @@ const id: Translations = {
   minion_nav_saves: "Simpanan",
   minion_nav_power: "Daya",
   minion_nav_language: "Bahasa",
+  minion_close_app: "Tutup Minion",
   minion_controls: "Arahkan penunjuk ke pilihan dengan stik kiri, lalu tekan ✕.",
   minion_footer: "PS4Upload Minion {version}. Belum dicoba di PS4.",
   minion_footer_tip: "Tips: tekan OPTIONS › Tambah Bookmark agar bisa kembali dengan satu tekan, atau pasang aplikasi PS4Upload Minion dari Pengaturan di aplikasi PS4Upload.",
@@ -4114,7 +4114,7 @@ const id: Translations = {
   mai_none_here: "Tidak ada di PS4 ini. Versi PS4Upload ini tidak menyertakan PS4Upload Minion.",
   mai_remove_title: "Hapus PS4Upload Minion dari PS4 ini?",
   mai_done_remove: "PS4Upload Minion sudah dihapus dari PS4 ini.",
-  mai_done_open: "PS4Upload Minion sedang dibuka di PS4: aplikasi ini membuka Minion di Internet Browser.",
+  mai_done_open: "PS4Upload Minion sedang dibuka di PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "Jawab teman dan jalankan Ruang Main dari PS4 Anda. Buka PS4Upload Play di PS4, pilih Pasangkan, lalu ketik kode yang ditampilkannya.",
   pa_confirm_q: "Apakah TV {name} menampilkan {code}?",
@@ -6292,6 +6292,8 @@ const id: Translations = {
   "collection.remove_in_use": "{name} sedang dipakai: sedang dikirim, dipasang, dibagikan, dikonversi, atau diperiksa, atau menunggu di antrean. Biarkan selesai atau hentikan, lalu coba lagi.",
   "collection.remove_read_only_server": "{server} tidak mengizinkan PS4Upload mengubah file di folder ini. Izinkan pengguna yang Anda pakai untuk masuk menghapus file di sana, atau hapus salinannya langsung di server.",
   "collection.remove_offline": "{server} berhenti menjawab. Pastikan server menyala dan bisa dijangkau, lalu coba lagi.",
+  "collection.delete_folder_note": "Seluruh folder game dihapus, beserta semua isinya.",
+  "collection.remove_holds_others": "{name} juga berisi salinan atau folder lain dari Koleksi Anda, jadi tidak disentuh. Pindahkan itu dulu, lalu coba lagi.",
 };
 
 export default id;

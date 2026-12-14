@@ -303,7 +303,7 @@ function Hub({
       title: tr(toTrash ? "collection.trash_one_title" : "collection.delete_one_title", { name: c.file }),
       body: on
         ? tr("collection.delete_server_body", { size: formatBytes(c.size), server })
-        : tr(toTrash ? "collection.trash_body" : "collection.delete_body", { size: formatBytes(c.size) }),
+        : `${c.folder ? `${tr("collection.delete_folder_note")} ` : ""}${tr(toTrash ? "collection.trash_body" : "collection.delete_body", { size: formatBytes(c.size) })}`,
       danger: true,
       confirmLabel: tr(toTrash ? "collection.trash_go" : "collection.delete_go"),
     });
@@ -312,12 +312,14 @@ function Hub({
       const r = await removeCopies([c.path], !toTrash);
       logAction(`game: copy ${toTrash ? "moved to the trash" : "deleted"}`);
       const failed = r.failed[0];
-      if (failed && on) {
+      if (failed && (on || failed.code)) {
         pushNotice(
           "critical",
           failed.code === "in_use"
             ? tr("collection.remove_in_use", { name: c.file })
-            : failed.code === "read_only"
+            : failed.code === "holds_others"
+              ? tr("collection.remove_holds_others", { name: c.file })
+              : failed.code === "read_only"
               ? tr("collection.remove_read_only_server", { server })
               : failed.code === "offline"
                 ? tr("collection.remove_offline", { server })

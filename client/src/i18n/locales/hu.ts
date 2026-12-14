@@ -947,7 +947,6 @@ const hu: Translations = {
   settings_no_match: "Egy beállítás sem felel meg a keresésnek.",
   settings_ps4_none_title: "Még nincs PS4",
   settings_ps4_none_body: "Add hozzá a PS4-et a Kapcsolat képernyőn, és a saját beállításai itt jelennek meg.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Ezek a beállítások csak erre a PS4-re vonatkoznak. Minden konzolnak sajátja van, és követik a konzolt a többi eszközödre is.",
   settings_group_general: "Általános",
   settings_group_network: "Játékszoba és Tailscale",
@@ -2112,6 +2111,7 @@ const hu: Translations = {
   minion_nav_saves: "Mentések",
   minion_nav_power: "Tápellátás",
   minion_nav_language: "Nyelv",
+  minion_close_app: "Minion bezárása",
   minion_controls: "Vidd a mutatót egy lehetőségre a bal karral, majd nyomd meg a ✕ gombot.",
   minion_footer: "PS4Upload Minion {version}. PS4-en még nincs kipróbálva.",
   minion_footer_tip: "Tipp: nyomd meg az OPTIONS › Könyvjelző hozzáadása lehetőséget, hogy egy gombnyomással visszajöhess, vagy telepítsd a PS4Upload Minion appot a PS4Upload app Beállításaiból.",
@@ -4114,7 +4114,7 @@ const hu: Translations = {
   mai_none_here: "Nincs ezen a PS4-en. A PS4Upload ezen változata nem tartalmazza a PS4Upload Miniont.",
   mai_remove_title: "Eltávolítod a PS4Upload Miniont erről a PS4-ről?",
   mai_done_remove: "A PS4Upload Minion lekerült erről a PS4-ről.",
-  mai_done_open: "A PS4Upload Minion elindul a PS4-en: megnyitja a Miniont az Internet Browserben.",
+  mai_done_open: "A PS4Upload Minion elindul a PS4-en.",
   pa_title: "PS4Upload Play",
   pa_intro: "Válaszolj a barátaidnak, és irányítsd a Játékszobádat a PS4-edről. Nyisd meg a PS4Upload Playt a PS4-en, válaszd a Párosítás lehetőséget, majd írd be a megjelenő kódot.",
   pa_confirm_q: "A(z) {name} tévéje ezt mutatja: {code}?",
@@ -6292,6 +6292,8 @@ const hu: Translations = {
   "collection.remove_in_use": "A(z) {name} használatban van: éppen küldés, telepítés, megosztás, átalakítás vagy ellenőrzés alatt áll, vagy a sorban vár. Várd meg a végét, vagy állítsd le, majd próbáld újra.",
   "collection.remove_read_only_server": "{server} nem engedi, hogy a PS4Upload módosítsa a mappa fájljait. Engedélyezd ott a törlést a bejelentkezett felhasználónak, vagy töröld a másolatot magán a szerveren.",
   "collection.remove_offline": "{server} nem válaszol. Ellenőrizd, hogy be van-e kapcsolva és elérhető-e, majd próbáld újra.",
+  "collection.delete_folder_note": "A teljes játékmappa törlődik, mindennel együtt, ami benne van.",
+  "collection.remove_holds_others": "A(z) {name} a Gyűjteményed egy másik példányát vagy mappáját is tartalmazza, ezért érintetlen maradt. Előbb azt helyezd át, majd próbáld újra.",
 };
 
 export default hu;

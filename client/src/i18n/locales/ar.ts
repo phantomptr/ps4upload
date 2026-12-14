@@ -947,7 +947,6 @@ const ar: Translations = {
   settings_no_match: "لا يوجد إعداد يطابق بحثك.",
   settings_ps4_none_title: "لا يوجد جهاز PS4 بعد",
   settings_ps4_none_body: "أضف جهاز PS4 من شاشة الاتصال، وستجد إعداداته الخاصة هنا.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "هذه الإعدادات لجهاز PS4 هذا فقط. لكل جهاز من أجهزتك إعداداته الخاصة، وتنتقل معه إلى أجهزتك الأخرى.",
   settings_group_general: "عام",
   settings_group_network: "غرفة اللعب وTailscale",
@@ -2112,6 +2111,7 @@ const ar: Translations = {
   minion_nav_saves: "الحفظ",
   minion_nav_power: "الطاقة",
   minion_nav_language: "اللغة",
+  minion_close_app: "إغلاق Minion",
   minion_controls: "حرّك المؤشر إلى أحد الخيارات باستخدام العصا اليسرى، ثم اضغط ✕.",
   minion_footer: "PS4Upload Minion {version}. لم تتم تجربته على PS4 بعد.",
   minion_footer_tip: "نصيحة: اضغط OPTIONS › إضافة إشارة مرجعية لتعود بضغطة واحدة، أو ثبّت تطبيق PS4Upload Minion من الإعدادات في تطبيق PS4Upload.",
@@ -4114,7 +4114,7 @@ const ar: Translations = {
   mai_none_here: "غير موجود على جهاز PS4 هذا. هذا الإصدار من PS4Upload لا يتضمن PS4Upload Minion.",
   mai_remove_title: "هل تريد إزالة PS4Upload Minion من جهاز PS4 هذا؟",
   mai_done_remove: "أُزيل PS4Upload Minion من جهاز PS4 هذا.",
-  mai_done_open: "يبدأ PS4Upload Minion على جهاز PS4: يفتح Minion في متصفح الإنترنت.",
+  mai_done_open: "يبدأ PS4Upload Minion على جهاز PS4.",
   pa_title: "PS4Upload Play",
   pa_intro: "أجب أصدقاءك وأدِر غرفة اللعب من PS4. افتح PS4Upload Play على PS4، واختر «اقتران»، ثم اكتب الرمز الذي يعرضه.",
   pa_confirm_q: "هل يعرض تلفاز {name} الرمز {code}؟",
@@ -6292,6 +6292,8 @@ const ar: Translations = {
   "collection.remove_in_use": "{name} قيد الاستخدام: يجري إرساله أو تثبيته أو مشاركته أو تحويله أو فحصه، أو ينتظر في قائمة الانتظار. دعه ينتهي أو أوقفه، ثم حاول مرة أخرى.",
   "collection.remove_read_only_server": "لا يسمح {server} لـ PS4Upload بتغيير الملفات في هذا المجلد. اسمح للمستخدم الذي سجّلت الدخول به بحذف الملفات هناك، أو احذف النسخة على الخادم نفسه.",
   "collection.remove_offline": "توقف {server} عن الاستجابة. تأكد من أنه يعمل ويمكن الوصول إليه، ثم حاول مرة أخرى.",
+  "collection.delete_folder_note": "يُحذف مجلد اللعبة بالكامل مع كل ما فيه.",
+  "collection.remove_holds_others": "يحتوي {name} أيضًا على نسخة أو مجلد آخر من مجموعتك، لذا تُرك كما هو. انقله إلى مكان آخر أولًا، ثم حاول مرة أخرى.",
 };
 
 export default ar;

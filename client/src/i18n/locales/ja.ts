@@ -947,7 +947,6 @@ const ja: Translations = {
   settings_no_match: "検索に一致する設定はありません。",
   settings_ps4_none_title: "PS4 がまだありません",
   settings_ps4_none_body: "接続画面で PS4 を追加すると、その PS4 の設定がここに表示されます。",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "これらの設定はこの PS4 専用です。本体ごとに別々の設定があり、ほかのデバイスにも引き継がれます。",
   settings_group_general: "一般",
   settings_group_network: "プレイルームと Tailscale",
@@ -2112,6 +2111,7 @@ const ja: Translations = {
   minion_nav_saves: "セーブデータ",
   minion_nav_power: "電源",
   minion_nav_language: "言語",
+  minion_close_app: "Minion を閉じる",
   minion_controls: "左スティックでポインターを項目に合わせて、✕ を押してください。",
   minion_footer: "PS4Upload Minion {version}。まだ PS4 では試していません。",
   minion_footer_tip: "ヒント：OPTIONS › ブックマークに追加 で次からワンボタンで戻れます。PS4Upload アプリの設定から PS4Upload Minion アプリをインストールすることもできます。",
@@ -4114,7 +4114,7 @@ const ja: Translations = {
   mai_none_here: "この PS4 にはありません。このビルドの PS4Upload には PS4Upload Minion が含まれていません。",
   mai_remove_title: "この PS4 から PS4Upload Minion を削除しますか？",
   mai_done_remove: "この PS4 から PS4Upload Minion を削除しました。",
-  mai_done_open: "PS4 で PS4Upload Minion を起動しています。インターネットブラウザーで Minion を開きます。",
+  mai_done_open: "PS4 で PS4Upload Minion を起動しています。",
   pa_title: "PS4Upload Play",
   pa_intro: "PS4 からフレンドに応答したり、プレイルームを運営したりできます。PS4 で PS4Upload Play を開いて「ペアリング」を選び、表示されたコードを入力してください。",
   pa_confirm_q: "{name} のテレビに {code} と表示されていますか？",
@@ -6292,6 +6292,8 @@ const ja: Translations = {
   "collection.remove_in_use": "{name} は使用中です（送信、インストール、共有、変換、確認のいずれか、またはキューで待機中）。終わるまで待つか停止してから、もう一度お試しください。",
   "collection.remove_read_only_server": "{server} は、このフォルダー内のファイルの変更を PS4Upload に許可していません。サインインしたユーザーにそこでの削除を許可するか、サーバー上で直接コピーを削除してください。",
   "collection.remove_offline": "{server} が応答しなくなりました。電源が入っていて接続できることを確認してから、もう一度お試しください。",
+  "collection.delete_folder_note": "ゲームフォルダー全体が、中身ごと削除されます。",
+  "collection.remove_holds_others": "{name} にはコレクションの別のコピーまたはフォルダーも入っているため、何もしませんでした。先にそれを移動してから、もう一度お試しください。",
 };
 
 export default ja;
