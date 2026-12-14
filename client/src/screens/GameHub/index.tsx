@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { canUninstallAddOn, uninstallAddOn } from "../../api/addonUninstall";
 import { getCollectionSettings, getCollectionTitle, removeCopies, type CollectionAddOn, type CollectionCopy, type CollectionTitle } from "../../api/collection";
-import { listGames } from "../../api/engine";
+import { listGames, listSources, parseSourcePath } from "../../api/engine";
 import { Badge, Button, Card, ErrorCard, OverflowMenu, PageHeader, Spinner, Tabs, tabId, useConfirm } from "../../components";
 import { CollectionCover, ExtrasDialog } from "../../components/CollectionParts";
 import { CoverFrame, CoverTag } from "../../components/GameIconFrame";
@@ -295,18 +295,36 @@ function Hub({
   );
 
   const remove = async (c: CollectionCopy) => {
+    // A server has no Trash: a copy there is deleted for good.
+    const on = c.origin === "source" ? parseSourcePath(c.path) : null;
+    const server = on ? ((await listSources().catch(() => [])).find((x) => x.id === on.id)?.name ?? on.id) : "";
+    const toTrash = trash && !on;
     const yes = await confirm({
-      title: tr(trash ? "collection.trash_one_title" : "collection.delete_one_title", { name: c.file }),
-      body: tr(trash ? "collection.trash_body" : "collection.delete_body", { size: formatBytes(c.size) }),
+      title: tr(toTrash ? "collection.trash_one_title" : "collection.delete_one_title", { name: c.file }),
+      body: on
+        ? tr("collection.delete_server_body", { size: formatBytes(c.size), server })
+        : tr(toTrash ? "collection.trash_body" : "collection.delete_body", { size: formatBytes(c.size) }),
       danger: true,
-      confirmLabel: tr(trash ? "collection.trash_go" : "collection.delete_go"),
+      confirmLabel: tr(toTrash ? "collection.trash_go" : "collection.delete_go"),
     });
     if (!yes) return;
     try {
-      const r = await removeCopies([c.path], !trash);
-      logAction(`game: copy ${trash ? "moved to the trash" : "deleted"}`);
-      if (r.failed.length > 0) pushNotice("critical", `${tr("collection.trash_failed", { n: r.failed.length })}: ${r.failed[0].why}`);
-      else pushNotice("success", tr(trash ? "collection.trash_done" : "collection.delete_done", { n: r.removed.length }));
+      const r = await removeCopies([c.path], !toTrash);
+      logAction(`game: copy ${toTrash ? "moved to the trash" : "deleted"}`);
+      const failed = r.failed[0];
+      if (failed && on) {
+        pushNotice(
+          "critical",
+          failed.code === "in_use"
+            ? tr("collection.remove_in_use", { name: c.file })
+            : failed.code === "read_only"
+              ? tr("collection.remove_read_only_server", { server })
+              : failed.code === "offline"
+                ? tr("collection.remove_offline", { server })
+                : `${tr("collection.delete_failed", { n: 1 })}: ${failed.why}`,
+        );
+      } else if (failed) pushNotice("critical", `${tr(toTrash ? "collection.trash_failed" : "collection.delete_failed", { n: r.failed.length })}: ${failed.why}`);
+      else pushNotice("success", tr(toTrash ? "collection.trash_done" : "collection.delete_done", { n: r.removed.length }));
       await reload();
     } catch (e) {
       pushNotice("critical", errorText(tr, e));

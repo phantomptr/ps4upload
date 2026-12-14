@@ -75,6 +75,20 @@ describe("after the restart", () => {
     expect(check({ np: { signedIn: false } }).causes).toEqual(["not_kept"]);
     expect(check({ np: { signedIn: false }, mark: { ...mark, from: "file" } }).causes).toEqual(["file_version", "not_kept"]);
   });
+
+  it("says the build does not start on a firmware newer than it knows, whatever else is wrong", () => {
+    const on = (firmware: string, o: Partial<SignInMark> = {}) =>
+      check({ np: { signedIn: false }, mark: { ...mark, from: "file", ...o }, firmware }).causes;
+    expect(on("13.52")).toEqual(["firmware"]);
+    expect(on("13.52", { build14: true })).toEqual(["firmware"]);
+    expect(on("14.00")).toEqual(["firmware"]);
+    expect(on("13.50")).toEqual(["file_version", "not_kept"]);
+    expect(on("9.00")).toEqual(["file_version", "not_kept"]);
+    // Another build may know it.
+    expect(on("13.52", { build14: false })).toEqual(["file_version", "not_kept"]);
+    expect(check({ phase: { kind: "restart", mark }, np: { signedIn: false }, firmware: "13.52" }).causes).toEqual(["firmware"]);
+    expect(check({ firmware: "13.52" }).causes).toEqual([]);
+  });
 });
 
 describe("the account IDs this app set", () => {

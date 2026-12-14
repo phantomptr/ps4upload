@@ -124,6 +124,8 @@ pub(crate) fn lobby_console() -> Option<String> {
 
 fn lobby_key(m: &std::collections::HashMap<String, Party>) -> Option<String> {
     m.iter()
+        // A private room ("Play from another device") is never listed.
+        .filter(|(_, p)| !p.is_private())
         .min_by(|a, b| {
             a.1.room
                 .opened_at
@@ -941,7 +943,14 @@ impl Sel {
     }
 
     /// The guest it names, still in. A player number never names a viewer (theirs is 0).
+    /// Never the host on their own device ("Play as me"): no seat move, pass or user is theirs to
+    /// be given; only [`Sel::pick_any`] (remove) and the host's End reach them.
     pub(crate) fn pick<'a>(&self, p: &'a Party) -> Option<&'a Guest> {
+        self.pick_any(p).filter(|g| !g.meta.owner)
+    }
+
+    /// [`Sel::pick`], the "Play as me" guest included (by id only: they have no player number).
+    pub(crate) fn pick_any<'a>(&self, p: &'a Party) -> Option<&'a Guest> {
         p.guests.iter().find(|g| {
             g.active()
                 && match *self {
@@ -981,7 +990,7 @@ pub(crate) fn kick_sel(addr: &str, who: Sel, block: Option<bool>) -> bool {
     let now = Instant::now();
     let mut pass = None;
     let fx = with_party(&host_key(addr), |p| {
-        let g = who.pick(p)?;
+        let g = who.pick_any(p)?;
         let id = g.id;
         // Removed (or blocked): their friend pass no longer asks to play again.
         pass = g.meta.friend.clone();
@@ -1872,7 +1881,9 @@ fn preview_key(room: Option<&str>) -> Option<String> {
                 return None;
             }
         }
-        (m.len() == 1).then(|| m.keys().next().cloned()).flatten()
+        // (Never the host's own private session, "Play from another device".)
+        let mut open = m.iter().filter(|(_, p)| !p.is_private()).map(|(k, _)| k);
+        open.next().filter(|_| open.next().is_none()).cloned()
     })
 }
 
@@ -2116,6 +2127,14 @@ pub async fn rooms_find_proxy(
         return r;
     }
     hub_proxy(q.k.as_deref().and_then(find_path), Ask::Find).await
+}
+
+/// The hub's `/self/find` for a code's lookup id (join_self.rs `find`).
+pub(crate) async fn self_find(l: Option<&str>) -> Response {
+    let path = l
+        .filter(|l| ps4upload_hub::self_codes::valid_lookup(l))
+        .map(|l| format!("/self/find?l={l}"));
+    hub_proxy(path, Ask::Find).await
 }
 
 /// Tests: the lookup by code through this engine's proxy (status and body).

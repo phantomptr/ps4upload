@@ -74,6 +74,8 @@ pub fn busy(st: &AppState) -> bool {
         || crate::console_backup::any_running()
         || crate::sources::fetch::any_running()
         || st.fpkg.any_running()
+        // Someone plays through this computer from another device: nobody is at this one.
+        || crate::join::self_play::playing().is_some()
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]

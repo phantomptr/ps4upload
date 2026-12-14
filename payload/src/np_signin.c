@@ -394,6 +394,8 @@ static int restore_row(const np_env_t *env, const char *line, unsigned slot) {
         int v = 0;
         int32_t back = 0;
         if (sscanf(line + 2 + used, "%d", &v) != 1) return -1;
+        /* As it was already: nothing to put back, and the PS4 refuses to write some of them. */
+        if (env->reg->get_int((uint32_t)key, &back) == 0 && back == v) return 1;
         if (env->reg->set_int((uint32_t)key, v) != 0) return -1;
         if (env->reg->get_int((uint32_t)key, &back) != 0 || back != v) return -1;
     } else {
@@ -401,10 +403,22 @@ static int restore_row(const np_env_t *env, const char *line, unsigned slot) {
         memset(s, 0, sizeof s);
         memset(back, 0, sizeof back);
         if (hex_in(line + 2 + used, (uint8_t *)s, nk->width) != (long)nk->width) return -1;
+        if (env->reg->get_str((uint32_t)key, back, nk->width) == 0 && strncmp(s, back, nk->width) == 0) return 1;
+        memset(back, 0, sizeof back);
         if (env->reg->set_str((uint32_t)key, s, nk->width) != 0) return -1;
         if (env->reg->get_str((uint32_t)key, back, nk->width) != 0 || strncmp(s, back, nk->width) != 0) return -1;
     }
     return 1;
+}
+
+/* Whether the file at `path` is exactly these bytes. */
+static int same_file(const char *path, const uint8_t *data, size_t n) {
+    uint8_t *now = malloc(NP_FILE_MAX);
+    int same;
+    if (!now) return 0;
+    same = read_whole(path, now, NP_FILE_MAX) == (long)n && memcmp(now, data, n) == 0;
+    free(now);
+    return same;
 }
 
 static int restore_file(const np_env_t *env, const char *line, uint32_t uid, uint8_t *bin, int *seen) {
@@ -417,8 +431,9 @@ static int restore_file(const np_env_t *env, const char *line, uint32_t uid, uin
     if (!present) /* it was not there before: the sign-in made it */
         return (unlink(fp) == 0 || errno == ENOENT) ? 1 : -1;
     n = hex_in(line + 2 + used, bin, NP_FILE_MAX);
-    if (n < 0 || write_whole(fp, bin, (size_t)n, 0644) != 0) return -1;
-    return 1;
+    if (n < 0) return -1;
+    if (same_file(fp, bin, (size_t)n)) return 1; /* the sign-in never wrote it */
+    return write_whole(fp, bin, (size_t)n, 0644) == 0 ? 1 : -1;
 }
 
 /* The online id slot `slot` has now ("" when it cannot be read). */
@@ -492,12 +507,17 @@ int np_restore_json(const np_env_t *env, const char *body, size_t len, char *out
              * who is there now. */
             r = (row_slot == 1 ? !ours : row_slot != slot) ? 0 : restore_row(env, line, row_slot);
             if (r > 0) written++;
-            else if (r < 0) failed++;
-            else skipped++;
+            else if (r < 0) {
+                failed++;
+                fprintf(stderr, "[np] restore: setting %.12s was not put back\n", line + 2); /* its number only */
+            } else skipped++;
         } else if (header && file_uid == uid && line[0] == 'f' && line[1] == ' ') {
             r = restore_file(env, line, uid, bin, &seen);
             if (r > 0) written++;
-            else failed++;
+            else {
+                failed++;
+                fprintf(stderr, "[np] restore: file %c was not put back (errno %d)\n", line[2], errno);
+            }
         }
     }
     fclose(f);

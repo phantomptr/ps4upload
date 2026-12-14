@@ -28,6 +28,14 @@ pub fn jobs(st: &AppState) -> Vec<Job> {
         .collect();
     // The queue's uploads are transfers, above; its installs are nowhere else.
     out.extend(st.queue.items().iter().filter_map(job_of_item));
+    if let Some(name) = crate::join::self_play::playing() {
+        out.push(Job {
+            id: "self-play".into(),
+            kind: "job",
+            label: name,
+            ..Job::default()
+        });
+    }
     for b in st.fpkg.list() {
         let v = b.status();
         if v["state"] == "running" {

@@ -14,6 +14,8 @@ import {
   useTurns,
 } from "../lib/pageFill";
 import { registerBackDismiss } from "../lib/focusTrap";
+import { isTesla, noteTried, teslaFullscreen, teslaTripWanted } from "./tesla";
+import { TeslaSteps, useTeslaFull } from "./TeslaFull";
 import { tvNavActive } from "../lib/tvNav";
 import { gamepadsOf } from "../lib/nativePad";
 import { isWeak8BitDo, padPlatform, type PadKind } from "../lib/padMappings";
@@ -148,7 +150,16 @@ function seatTakenText(tr: Tr, host: string): string {
 
 /** The message for a guest who is not (or no longer) in the game. `internet`: an internet invite
  *  (WebRTC), where "the same network" is not the advice. */
-export function endText(tr: Tr, stage: JoinStage, host: string, internet = false, watch = false, room = false): string {
+export function endText(tr: Tr, stage: JoinStage, host: string, internet = false, watch = false, room = false, owner = false): string {
+  // "Play as me": the host's own link, so the advice is the host's own to follow.
+  if (owner && stage.kind === "refused" && stage.why === "key")
+    return tr("join_owner_key", undefined, "This link no longer works, or another device already uses it. Make a new one in PS4Upload.");
+  if (stage.kind === "ended" && stage.why === "taken")
+    return tr("me_taken", undefined, "Play moved to your other device.");
+  if (stage.kind === "ended" && stage.why === "ended" && owner && internet && !room)
+    return tr("me_ended", undefined, "Playing here was ended in PS4Upload at home.");
+  if (stage.kind === "ended" && stage.why === "ended")
+    return tr("join_owner_ended", undefined, "Play as me was ended in PS4Upload. Make a new link there to play again.");
   if (stage.kind === "refused") {
     // Asked to watch: "full" is about the viewers' places.
     if (watch && stage.why === "full") return tr("join_watch_full", undefined, "No more viewers fit in this room right now.");
@@ -350,7 +361,8 @@ function AgainWith({
           type="password"
           value={pw}
           maxLength={64}
-          autoComplete="current-password"
+          autoComplete="one-time-code"
+          name="room-word"
           onChange={(e) => setPw(e.target.value)}
           aria-label={tr("room_password", undefined, "Password")}
           placeholder={tr("room_password", undefined, "Password")}
@@ -502,6 +514,42 @@ const TONE_COLOR = {
   none: "rgba(255,255,255,.5)",
 } as const;
 
+/** In a Tesla (join/tesla.ts): Full screen before the game starts (its trip reloads the page, so
+ *  it is best taken here), and with `tip`, how to get a controller seen. */
+export function TeslaBar({ onFull, tip }: { onFull: () => void; tip: boolean }) {
+  const tr = useTr();
+  // Its address bar stays over a page's own full screen: out through YouTube and back, once.
+  const trip = teslaTripWanted();
+  const go = () => {
+    if (!trip) return onFull();
+    noteTried("youtube");
+    teslaFullscreen();
+  };
+  return (
+    <div className="flex max-w-sm flex-col items-center gap-2 text-center" data-testid="join-tesla">
+      {trip && <TeslaSteps className="text-start text-sm text-white/75" />}
+      <button
+        type="button"
+        onClick={go}
+        className="flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm hover:bg-white/25"
+        data-testid="join-tesla-full"
+      >
+        <Expand size={15} />
+        {tr("pad_fill", undefined, "Full screen")}
+      </button>
+      {tip && (
+        <p className="text-xs text-white/60" data-testid="join-tesla-pad-tip">
+          {tr(
+            "join_tesla_pad_tip",
+            undefined,
+            "Pair a controller in the car's Bluetooth settings (or plug it in by USB), then press a button so the page sees it.",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** "Waiting for {host} to let you in", calmly. */
 function Waiting({ text, body, onCancel }: { text: string; body?: string; onCancel: () => void }) {
   const tr = useTr();
@@ -547,6 +595,7 @@ export function JoinView({
   lanUrl = null,
   hubDown = false,
   roomExtras = null,
+  ownPs4 = null,
 }: {
   session: JoinSession;
   inApp?: boolean;
@@ -563,6 +612,8 @@ export function JoinView({
   onAgainWith?: (o: { name?: string; password?: string }) => void;
   /** Play Rooms: the room strip, chat and voice drawn over the game (RoomOverlay), or null. */
   roomExtras?: React.ReactNode;
+  /** The person plays their own PS4 from another device: its name, instead of who they play as. */
+  ownPs4?: string | null;
   /** Full screen on or off; the page asks the browser, the app its window. */
   onFullscreen?: (on: boolean) => Promise<void> | void;
 }) {
@@ -603,6 +654,9 @@ export function JoinView({
     return () => window.clearTimeout(t);
   }, [noteKey]);
   const reconnecting = stage.kind === "reconnecting";
+  // "Play as me": this device plays as the host (the stream's own controller): nothing to pick on
+  // the TV, no guide, PS as on their own controller.
+  const owner = !!session.opts.owner || (stage.kind === "joined" && !!stage.owner);
   const now = useNow(reconnecting);
   const live = stage.kind === "joined" || reconnecting;
   // Waiting for the host to choose their profile: no controller yet, nothing to pick on the TV.
@@ -722,6 +776,9 @@ export function JoinView({
     return () => void askFullscreen(false);
   }, [full, askFullscreen]);
 
+  // Full screen in a Tesla: tried, measured, and only then the way through YouTube.
+  const tesla = useTeslaFull({ picture: () => session.element, ask: askFullscreen, onFull: setFull });
+
   // A phone in the app turned sideways (or already sideways when the game starts): full screen,
   // as the host's player. Only on a turn: leaving full screen sideways stays left.
   const fullNow = useRef(full);
@@ -745,7 +802,9 @@ export function JoinView({
   // the browser has one (Android Chrome lets the page ask inside the turn itself); upright again
   // leaves it. An iPhone browser has no full screen to ask for: the bars fold away where Safari
   // lets them (useCollapseBars).
-  useTurns(!inApp && live && touch, (sideways) => {
+  // (Not a car's: its screen is always sideways, and its Full screen is another way out, so the
+  // button must offer it rather than say it is on already.)
+  useTurns(!inApp && live && touch && !isTesla(), (sideways) => {
     const step = turnStep(sideways, fullNow.current);
     if (!step) return;
     const next = step === "enter";
@@ -820,7 +879,7 @@ export function JoinView({
   // nothing focused, the arrows and Enter play. Back (the remote's, the app's system Back, the
   // browser's) works through backStep; Esc as before, and between the game and its buttons.
   const tv = tvNavActive();
-  const guideOpen = live && !viewer && showsGuide({ player: livePlayer, guided, movedOff, reconnecting }) && !status?.playsAs;
+  const guideOpen = live && !viewer && !owner && showsGuide({ player: livePlayer, guided, movedOff, reconnecting }) && !status?.playsAs;
   const setFullscreen = async (next: boolean) => {
     setFull(next);
     await askFullscreen(next);
@@ -952,6 +1011,7 @@ export function JoinView({
           body={stage.kind === "asking" ? tr("room_waiting_body", { host }, `${host} sees your name on their screen and taps Let in.`) : undefined}
           onCancel={leave}
         />
+        {!inApp && isTesla() && <TeslaBar onFull={() => void onFullscreen?.(true)} tip={!session.opts.role} />}
       </div>
     );
   }
@@ -972,7 +1032,15 @@ export function JoinView({
       >
         <Users size={28} className="text-white/60" />
         <p className="max-w-sm text-base" data-testid="join-ended-text">
-          {endText(tr, stage, host, session.opts.internet ?? !!session.opts.transport, !!session.opts.role, !session.opts.invite && !!session.opts.internet)}
+          {endText(
+            tr,
+            stage,
+            host,
+            session.opts.internet ?? !!session.opts.transport,
+            !!session.opts.role,
+            !session.opts.invite && !!session.opts.internet && !session.opts.selfPlay,
+            !!session.opts.owner,
+          )}
         </p>
         {/* The invite service can't be reached: on the host's Wi-Fi, their own page still works. */}
         {lanUrl && stage.why === "no_hub" && <OpenOnWifi href={lanUrl} />}
@@ -986,7 +1054,7 @@ export function JoinView({
               className="rounded-full bg-white px-4 py-2 text-sm font-medium text-black"
               data-testid="join-again"
             >
-              {stage.kind === "refused" && stage.why === "not_playing"
+              {session.opts.selfPlay || (stage.kind === "refused" && stage.why === "not_playing")
                 ? tr("join_retry", undefined, "Try again")
                 : session.opts.role
                   ? tr("rooms_watch_ask", undefined, "Ask to watch")
@@ -1013,8 +1081,8 @@ export function JoinView({
   const tone = toneOfTier(snap.tier ?? tierOfMs(delay));
   const coarse = coarsePointer();
   const showTouch = live && !viewer && !reconnecting && !pad.ready && coarse && (!inApp || full);
-  const showGuide = !viewer && showsGuide({ player, guided, movedOff, reconnecting });
-  const onSeat = !viewer && player === STREAM_SEAT;
+  const showGuide = !viewer && !owner && showsGuide({ player, guided, movedOff, reconnecting });
+  const onSeat = !viewer && (player === STREAM_SEAT || owner);
   // Seated in the profile the host chose: nothing to pick on the TV.
   const playsAs = status?.playsAs ?? null;
   // Picking a user on the TV: never the host's own (it ends their game).
@@ -1052,14 +1120,23 @@ export function JoinView({
         >
           <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `rgb(${light[0]},${light[1]},${light[2]})` }} />
           <span className="min-w-0 truncate">
-            {inApp && (
+            {inApp && !ownPs4 && (
               <span className="text-white/80">
                 {tr("join_playing_at", { host }, `Playing at ${host}'s`)}
                 {" · "}
               </span>
             )}
-            {tr("join_you_are", { n: player }, `You are Player ${player}`)}
+            {owner ? (
+              <span data-testid="join-owner">{ownPs4 ?? tr("join_owner_playing_as", { host }, `Playing as ${host}`)}</span>
+            ) : (
+              tr("join_you_are", { n: player }, `You are Player ${player}`)
+            )}
           </span>
+        </span>
+      )}
+      {owner && !pad.ready && !reconnecting && (
+        <span className="rounded-full bg-black/60 px-2.5 py-1 text-white/80" data-testid="join-owner-tip">
+          {tr("join_owner_tip", undefined, "Connect a controller and press a button. It works as your own, PS button included.")}
         </span>
       )}
       {delay != null && (
@@ -1079,7 +1156,8 @@ export function JoinView({
           {Math.round(delay)} ms
         </span>
       )}
-      {onSeat && (
+      {/* (The host on their own device reads "Playing as …" already.) */}
+      {onSeat && !owner && (
         <span className="rounded-full bg-black/60 px-2.5 py-1 text-white/85" data-testid="join-seat-stream">
           {tr("join_seat_stream", { host }, `You're playing as ${host}'s PS4 user. No need to pick one.`)}
         </span>
@@ -1171,6 +1249,8 @@ export function JoinView({
         <button
           type="button"
           onClick={() => {
+            // A Tesla's address bar stays over a page's own full screen (join/TeslaFull.tsx).
+            if (!inApp && !full && teslaTripWanted()) return void tesla.go();
             // No Fullscreen API (every iPhone browser): the page's full layout, and once the tip.
             if (!inApp && !hasFullscreenApi() && !full) homeTip.showIfNeeded();
             void toggleFull();
@@ -1398,11 +1478,13 @@ export function JoinView({
           </p>
         )}
 
+        {!inApp && tesla.card}
         {checking && !viewer && <PadCheck onClose={closeCheck} />}
 
         {showTouch && <TouchControls stream={session} layout="overlay" onMenu={() => (chrome.shown ? chrome.hide() : poke())} />}
 
-        {!showTouch && !reconnecting && !viewer && (
+        {/* (Not under "Remember this computer?", which lies at the same place.) */}
+        {!showTouch && !reconnecting && !viewer && !(ownPs4 && roomExtras) && (
           <div
             className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-2xl bg-black/70 px-3 py-1.5 text-xs transition-opacity duration-300 ${fade}`}
             data-testid="join-pad"
@@ -1449,7 +1531,7 @@ export function JoinView({
           </div>
         )}
 
-        {status?.blockSystem && status.state === "playing" && !showTouch && (
+        {status?.blockSystem && !owner && status.state === "playing" && !showTouch && (
           <p
             className={`absolute bottom-3 right-3 z-20 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/70 transition-opacity duration-300 ${fade}`}
             data-testid="join-blocked"
@@ -1565,7 +1647,9 @@ export function JoinView({
             {stage.hostStopped ? (
               <>
                 <p className="max-w-sm text-base font-medium" data-testid="join-host-away">
-                  {tr("join_host_stream_stopped", undefined, "The host's stream stopped. Waiting for the host…")}
+                  {owner
+                    ? tr("join_owner_waiting", { host }, `Waiting for ${host} to start Play`)
+                    : tr("join_host_stream_stopped", undefined, "The host's stream stopped. Waiting for the host…")}
                 </p>
                 <p className="text-sm text-white/70" data-testid="join-host-away-left">
                   {tr("join_reconnecting_left", { time: clock(leftS) }, `Your place is kept for ${clock(leftS)}.`)}

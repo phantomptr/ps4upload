@@ -22,6 +22,20 @@ export interface SignInMark {
   bootSec: number | null;
   /** Where the copy sent came from: the project's release (`project`) or a file picked (`file`). */
   from?: "project" | "file";
+  /** It was the 1.4 build, which stops at once on a newer firmware than it knows. */
+  build14?: boolean;
+}
+
+/** The newest firmware the 1.4 sign-in build starts on (its release notes). */
+export const SIGN_IN_14_FIRMWARE = "13.50";
+
+/** Whether `firmware` ("13.52") is newer than the 1.4 sign-in build knows; false when unread. */
+export function tooNewForSignIn14(firmware: string | null | undefined): boolean {
+  const number = (v: string) => {
+    const m = /^(\d{1,2})\.(\d{2})/.exec(v.trim());
+    return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
+  };
+  return number(firmware ?? "") > number(SIGN_IN_14_FIRMWARE);
 }
 
 type Kept = Record<string, SignInMark>;
@@ -40,6 +54,7 @@ function load(): Kept {
         name: typeof e.name === "string" ? e.name : "",
         bootSec: typeof e.bootSec === "number" && e.bootSec > 0 ? e.bootSec : null,
         ...(e.from === "project" || e.from === "file" ? { from: e.from } : {}),
+        ...(typeof e.build14 === "boolean" ? { build14: e.build14 } : {}),
       };
     }
     return out;

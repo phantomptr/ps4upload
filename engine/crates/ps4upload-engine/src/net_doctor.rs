@@ -81,7 +81,7 @@ impl Link {
     }
 }
 
-fn in_container() -> bool {
+pub(crate) fn in_container() -> bool {
     Path::new("/.dockerenv").exists() || Path::new("/run/.containerenv").exists()
 }
 

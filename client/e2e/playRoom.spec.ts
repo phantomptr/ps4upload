@@ -201,7 +201,7 @@ test("/rooms opens Play on its Rooms tab: public rooms, the Private tab, friends
   await page.getByRole("radio", { name: "Join with a code/link" }).click();
   await expect(page.getByTestId("join-a-friend")).toBeVisible();
   await page.getByTestId("join-app-name").fill("Kim");
-  await page.getByTestId("join-link").fill("hello there");
+  await page.getByTestId("join-link").fill("that is not a link at all");
   await page.getByTestId("join-app-go").click();
   await expect(page.getByText("That isn't a Play Room invite link.")).toBeVisible();
   expect(errors).toEqual([]);

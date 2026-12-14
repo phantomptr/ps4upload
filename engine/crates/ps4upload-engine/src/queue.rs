@@ -92,6 +92,11 @@ impl Status {
         matches!(self, Status::Queued | Status::Paused)
     }
 
+    /// It runs or waits for its turn.
+    pub(crate) fn active(self) -> bool {
+        !self.finished()
+    }
+
     fn finished(self) -> bool {
         !self.waiting() && self != Status::Running
     }
@@ -1081,7 +1086,10 @@ impl Queue {
         } else {
             ("/api/ps4/install", "path")
         };
-        let body = json!({ "addr": item.addr, field: item.request.get(field) });
+        let mut body = json!({ "addr": item.addr, field: item.request.get(field) });
+        if item.request.get("over") == Some(&json!(true)) {
+            body["over"] = json!(true);
+        }
         let (status, reply) = loop {
             let r = self.call(Method::POST, route, Some(&body)).await;
             // Another device installs there now: wait for it, unless someone stops this one.
@@ -1447,6 +1455,14 @@ fn own_job(fields: &serde_json::Map<String, Value>) -> Result<String, String> {
     }
 }
 
+/// An install's request with `over: true` kept when it was asked for.
+fn with_over(mut request: Value, fields: &serde_json::Map<String, Value>) -> Value {
+    if fields.get("over") == Some(&json!(true)) {
+        request["over"] = json!(true);
+    }
+    request
+}
+
 /// Checks an item's request before it goes on the line, so a mistake is refused now and not
 /// when its turn comes. The request as kept, and the label it gets by default.
 fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> {
@@ -1493,14 +1509,14 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
                     );
                 }
                 let label = last_part(&src);
-                Ok((json!({ "src": src }), label))
+                Ok((with_over(json!({ "src": src }), &fields), label))
             }
             (None, Some(path)) => {
                 if !path.starts_with('/') || !path.to_ascii_lowercase().ends_with(".pkg") {
                     return Err("path must be a .pkg on the PS4, like /data/pkg/game.pkg".into());
                 }
                 let label = last_part(&path);
-                Ok((json!({ "path": path }), label))
+                Ok((with_over(json!({ "path": path }), &fields), label))
             }
             _ => Err(
                 "an install needs src (a .pkg on this computer) or path (a .pkg on the PS4), \
@@ -1701,12 +1717,16 @@ pub struct ResumeBody {
     /// For an install that ended `already_installed`: uninstall that title first.
     #[serde(default)]
     reinstall: bool,
+    /// For the same: install over the game that is there (a backport), uninstalling nothing.
+    #[serde(default)]
+    over: bool,
 }
 
-/// `POST /api/queue/{id}/resume {reinstall?}` → the item. A paused, failed, cancelled or
+/// `POST /api/queue/{id}/resume {reinstall?, over?}` → the item. A paused, failed, cancelled or
 /// interrupted item waits for its turn again: this is the only way an item runs a second time.
 /// An upload goes on from what the PS4 holds; an install starts again. With `reinstall: true`,
-/// an install that ended `already_installed` uninstalls the game first (its saves stay).
+/// an install that ended `already_installed` uninstalls the game first (its saves stay); with
+/// `over: true` it is installed over that game instead.
 pub async fn resume(
     State(st): State<AppState>,
     UrlPath(id): UrlPath<String>,
@@ -1745,6 +1765,15 @@ pub async fn resume(
                 );
             };
             i.uninstall_first = Some(title);
+        } else if body.over {
+            if i.kind != Kind::Install || i.code.as_deref() != Some("already_installed") {
+                return fail(
+                    StatusCode::CONFLICT,
+                    "busy",
+                    "over is for an install the PS4 refused as already installed",
+                );
+            }
+            i.request["over"] = json!(true);
         }
         match i.status {
             Status::Paused | Status::Failed | Status::Cancelled | Status::Interrupted => {
@@ -2033,6 +2062,9 @@ mod tests {
             json!({"src": src, "dest": "/d", "job_id": "x"})
         )
         .is_err());
+        let (r, _) =
+            check_request(Kind::Install, json!({"src": "/pc/b.pkg", "over": true})).unwrap();
+        assert_eq!(r, json!({"src": "/pc/b.pkg", "over": true}));
         let (r, label) = check_request(Kind::Install, json!({"src": "/pc/A Game.PKG"})).unwrap();
         assert_eq!(
             (r, label.as_str()),

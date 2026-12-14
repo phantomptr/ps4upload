@@ -15,6 +15,7 @@
 pub mod check;
 pub mod group;
 pub mod online;
+mod server_copy;
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -749,7 +750,9 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
 
 /// `POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies
 /// to this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only
-/// package files in the watched folders on this computer.
+/// package files in the watched folders. One on a saved server goes only with `for_good` (a
+/// server has no trash); a failure there has a `code`: `in_use`, `read_only`, `offline`, `gone`,
+/// `needs_for_good` or `other`.
 pub async fn post_remove_copies(
     State(st): State<AppState>,
     Json(req): Json<RemoveReq>,
@@ -762,6 +765,21 @@ pub async fn post_remove_copies(
             StatusCode::CONFLICT,
             "no_trash",
             "this computer has no trash the engine can use; delete for good instead",
+        );
+    }
+    let (on_servers, here): (Vec<String>, Vec<String>) = req
+        .paths
+        .iter()
+        .cloned()
+        .partition(|p| crate::sources::path::is_remote(p));
+    if !on_servers.is_empty() && here.is_empty() {
+        return Json(remove_server_copies(&st, on_servers, req.for_good).await).into_response();
+    }
+    if !on_servers.is_empty() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "copies on a server and on this computer are removed in separate requests",
         );
     }
     let (settings, gathered) = match walk(&st).await {
@@ -778,6 +796,38 @@ pub async fn post_remove_copies(
         (!listed.contains(path)).then(|| "not a copy in the collection (scan again)".into())
     })
     .await
+}
+
+/// Deletes copies on saved servers, one by one ([`server_copy::remove`]).
+async fn remove_server_copies(st: &AppState, paths: Vec<String>, for_good: bool) -> Value {
+    let folders = load_settings(st.data_dir.as_deref()).folders;
+    let (mut removed, mut failed, mut freed) = (Vec::new(), Vec::new(), 0u64);
+    let mut seen = HashSet::new();
+    for path in paths {
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        let r = if for_good {
+            server_copy::remove(st, &path, &folders).await
+        } else {
+            Err(server_copy::Stayed {
+                code: "needs_for_good",
+                why: "a server has no trash".into(),
+            })
+        };
+        match r {
+            Ok(size) => {
+                ps4upload_core::clog!(Info, "collection", "deleted {path} on its server");
+                freed += size;
+                removed.push(path);
+            }
+            Err(e) => {
+                ps4upload_core::clog!(Warn, "collection", "{path} stays: {}", e.why);
+                failed.push(json!({ "path": path, "code": e.code, "why": e.why }));
+            }
+        }
+    }
+    json!({ "mode": "delete", "removed": removed, "failed": failed, "freed": freed })
 }
 
 /// Removes the copies `refused` has nothing against; each must also be a [`removable_file`].

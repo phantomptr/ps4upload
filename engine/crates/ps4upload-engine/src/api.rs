@@ -1141,6 +1141,9 @@ pub struct InstallBody {
     /// Install though another device is installing on this PS4.
     #[serde(default)]
     force: bool,
+    /// Install over a game the PS4 refuses as already installed (a backport).
+    #[serde(default)]
+    over: bool,
 }
 
 /// `GET /api/ps4/install/probe?addr=` → `{ok:true, available, why}`: whether the PS4's
@@ -1155,7 +1158,7 @@ pub async fn install_probe(State(st): State<AppState>, Query(q): Query<PathQuery
     .await
 }
 
-/// `POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,
+/// `POST /api/ps4/install {addr, path, over?}` → `{ok:true, task, content_id, title_id, type, size,
 /// patch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed). A PS4 whose own
 /// installer cannot be used installs it through nexHEN's when that runs: the same answer, with
 /// `via: "nexhen"`.
@@ -1184,7 +1187,7 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
         &st,
         b.addr,
         gen::METHOD_PKG_INSTALL,
-        json!({ "op": "start", "path": path }),
+        json!({ "op": "start", "path": path, "over": if b.over { "1" } else { "0" } }),
     )
     .await
     {

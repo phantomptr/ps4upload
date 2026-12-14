@@ -241,6 +241,20 @@ int main(void) {
     CHECK(call(np_state_json, "{\"slot\":2}") == 0);
     CHECK(strstr(out, "\"signed_in\":true,\"online_id\":\"FakeUser\",\"dob\":\"1983-04-12\",\"sub_account\":2,\"offline_adult\":0"));
 
+    /* A key the PS4 never lets anyone write, which still holds what it held: not a failure
+     * (#138: a sign-in that never ran could not be undone). */
+    fail_set_key = 125830144 + 0x10000;
+    reg[find(125830144u + 0x10000u)].i = 7;
+    {
+        int before = reg[find(125874185u + 0x10000u)].i;
+        CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true") && strstr(out, "\"failed\":0"));
+        CHECK(before != 0 && reg[find(125874185u + 0x10000u)].i == 0);
+        snprintf(buf, sizeof buf, "%s.restored", p);
+        CHECK(rename(buf, p) == 0);
+        fail_set_key = 0;
+        pretend_signin(uid2);
+    }
+
     /* A write that fails: the restore says so and keeps the backup. */
     writes = 0;
     fail_set_key = 125874185 + 0x10000;
@@ -284,10 +298,10 @@ int main(void) {
     s_text(125874188u, "SlotOneFake", 17);
     CHECK(call(np_backup_json, "{\"slot\":2}") == 0);
     pretend_signin(uid2);
+    reg[find(125874193u)].s[0] = 'X'; /* changed since the backup: it must be written */
     fail_set_key = 125874193; /* a slot 1 row fails */
     CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":false"));
     fail_set_key = 0;
-    reg[find(125874193u)].s[0] = 'X';
     CHECK(call(np_restore_json, "{\"slot\":2}") == 0 && strstr(out, "\"ok\":true"));
     CHECK(strcmp(reg[find(125874188u)].s, "SlotOneFake") == 0 && reg[find(125874193u)].s[0] != 'X');
 

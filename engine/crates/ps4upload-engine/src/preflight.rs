@@ -79,6 +79,13 @@ pub fn evaluate(
     ps4: &Ps4Side,
 ) -> Vec<PreflightItem> {
     let mut need_so_far: u64 = 0;
+    // Games that come in the same list: they install before their updates and add-ons.
+    let coming: std::collections::HashSet<String> = pkgs
+        .iter()
+        .filter_map(|(_, r)| r.as_ref().ok())
+        .filter(|p| p.kind == "game" && !p.content_type.is_empty())
+        .map(|p| p.title_id.clone())
+        .collect();
     let mut out = Vec::new();
     for (path, read) in pkgs {
         let file = path
@@ -170,7 +177,11 @@ pub fn evaluate(
                 if matches!(p.kind.as_str(), "update" | "addon") {
                     item.checks.push(check(
                         "base_game",
-                        if on_ps4 == "needs_game" { "warn" } else { "ok" },
+                        if on_ps4 == "needs_game" && !coming.contains(&p.title_id) {
+                            "warn"
+                        } else {
+                            "ok"
+                        },
                         facts,
                     ));
                 }
@@ -203,7 +214,7 @@ pub struct PreflightBody {
 /// `package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones
 /// before it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`
 /// (the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or
-/// add-on, `base_game` (its game is there). `state` is `ok`, `warn` or `unknown` (the PS4 could
+/// add-on, `base_game` (its game is there, or in the same list). `state` is `ok`, `warn` or `unknown` (the PS4 could
 /// not be read). Nothing changes on the PS4 or the computer.
 pub async fn preflight(State(st): State<AppState>, Json(b): Json<PreflightBody>) -> Response {
     let Some(addr) = crate::need_addr(b.addr) else {
@@ -337,7 +348,13 @@ mod tests {
             "absent",
             "a game needs no game"
         );
-        assert_eq!(state(&items[1], "base_game"), "warn");
+        assert_eq!(
+            state(&items[1], "base_game"),
+            "ok",
+            "its game is in the same list"
+        );
+        let alone = evaluate(list(&[&upd]), &ps4);
+        assert_eq!(state(&alone[0], "base_game"), "warn");
         assert_eq!(
             state(&items[1], "firmware"),
             "ok",
@@ -349,7 +366,9 @@ mod tests {
             "11.00 is newer than 9.00"
         );
         assert_eq!(items[2].checks[2].facts["required"], "11.00");
-        assert_eq!(state(&items[3], "base_game"), "warn");
+        assert_eq!(state(&items[3], "base_game"), "ok");
+        let alone = evaluate(list(&[&dlc]), &ps4);
+        assert_eq!(state(&alone[0], "base_game"), "warn");
         assert_eq!(
             state(&items[3], "firmware"),
             "ok",

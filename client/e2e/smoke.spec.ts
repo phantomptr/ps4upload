@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { busyHub } from "./fixtures/rooms";
 
 /** The sidebar's screens, by their link (and title, when it differs). */
 const SIDEBAR: (string | [string, string])[] = [
@@ -57,6 +58,8 @@ async function clickThrough(page: Page): Promise<void> {
 test("every screen renders with no PS4 added yet", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
+  // With no PS4, Play opens on Rooms, which asks the rooms hub.
+  await busyHub(page);
   await openScreen(page, "/connection", "Connection");
   await clickThrough(page);
   expect(errors).toEqual([]);

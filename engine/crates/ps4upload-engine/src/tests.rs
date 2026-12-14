@@ -109,12 +109,17 @@ async fn req(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, s
     )
 }
 
+/// A port nothing answers on. Below the range the system hands out for port 0 (32768 on Linux,
+/// 49152 on macOS and Windows), so no other test is given it meanwhile.
 fn closed_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+    let base = 21000 + (std::process::id() % 8000) as u16;
+    loop {
+        let port = base + NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 1000;
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return port;
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2892,7 +2897,7 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
         let gone = gone.clone();
         async move {
             let src = b["src"].as_str().unwrap_or("").to_string();
-            if src.ends_with("old.pkg") && gone.load(Ordering::SeqCst) == 0 {
+            if src.ends_with("old.pkg") && gone.load(Ordering::SeqCst) == 0 && b["over"] != true {
                 return (
                     StatusCode::CONFLICT,
                     Json(json!({
@@ -3001,6 +3006,28 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let (code, _) = req(a, "POST", &format!("/api/queue/{new_id}/remove"), b"").await;
     assert_eq!(code, 200);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A backport that is a whole game: installed over the game that is there, nothing uninstalled.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_installs_over_a_game_on_request() {
+    let st = state(None);
+    let uninstalls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    st.queue
+        .attach(fake_install_api(uninstalls.clone()), st.transfers.clone());
+    let a = start(st).await;
+    let add =
+        body(json!({"addr": "192.0.2.11", "kind": "install", "request": {"src": "/pc/old.pkg"}}));
+    let (_, v) = req(a, "POST", "/api/queue", &add).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let v = queue_wait(a, &id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "already_installed", "{v}");
+    let resume = format!("/api/queue/{id}/resume");
+    let (code, v) = req(a, "POST", &resume, &body(json!({"over": true}))).await;
+    assert_eq!(code, 200, "{v}");
+    let v = queue_wait(a, &id, |v| v["status"] == "done").await;
+    assert_eq!(v["request"]["over"], true, "{v}");
+    assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
 
 /// An install cancelled on the PS4 ends in the queue as cancelled, though the PS4 goes on showing

@@ -1624,6 +1624,21 @@
         },
         "type": "object"
       },
+      "EndBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "EngineBody": {
         "properties": {
           "addr": {
@@ -2146,20 +2161,6 @@
           },
           "user": {
             "description": "One user's pairing only (rp_users.rs); left out, all of them.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
-      "ForgetBody": {
-        "properties": {
-          "all": {
-            "type": "boolean"
-          },
-          "id": {
             "type": [
               "string",
               "null"
@@ -3907,6 +3908,21 @@
         ],
         "type": "object"
       },
+      "OwnerBody": {
+        "properties": {
+          "addr": {
+            "type": "string",
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        },
+        "required": [
+          "addr"
+        ],
+        "type": "object"
+      },
       "Package": {
         "properties": {
           "app_ver": {
@@ -4223,34 +4239,6 @@
           "state",
           "started_at_ms"
         ],
-        "type": "object"
-      },
-      "PictureBody": {
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "on": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "session": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          }
-        },
         "type": "object"
       },
       "PlayerBody": {
@@ -5342,40 +5330,6 @@
         },
         "type": "object"
       },
-      "SeatBody": {
-        "properties": {
-          "addr": {
-            "type": "string",
-            "x-aliases": [
-              "console",
-              "host"
-            ]
-          },
-          "id": {
-            "description": "A guest's id: how a viewer (no player number) is named.",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "player": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "to": {
-            "description": "2-4: another pad; 1: give Player 1 (the stream's controller); \"back\": take Player 1 back;\n\"watch\": to watching; \"seat\": a viewer to the lowest free player."
-          }
-        },
-        "required": [
-          "addr",
-          "to"
-        ],
-        "type": "object"
-      },
       "SeatProfile": {
         "description": "The PS5 user a player plays as when they have one: given by the host (`POST\n/api/join/assign`, optional since Quick Play in 13.1.12), picked by the player on the TV, or a\nQuick Play guest an earlier player left free. The helper seats the player's pad in it as it is\nmade (`vpad.open` with `bind_user`), so the console does not ask \"Who's using this\ncontroller?\" again. It belongs to the player, not to a player number: it follows them when\nthey move, comes back with them within the return window, and is free again once they leave\nor move to watching.",
         "properties": {
@@ -5407,6 +5361,40 @@
       "Secret": {
         "description": "A passcode as the app sent it: never printed, not even in a debug dump.",
         "type": "string"
+      },
+      "SelfSettingsBody": {
+        "properties": {
+          "addr": {
+            "description": "The console the card is for.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/engine.join.self_play.PictureBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The picture for other devices: 1080 or 720 lines at 60 or 30 pictures a second."
+          },
+          "start": {
+            "description": "The host's devices may start Play and wake the PS4.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "Session": {
         "description": "Written by hand in the engine: the source has no field list for this.",
@@ -6105,6 +6093,10 @@
           },
           "force": {
             "description": "Install though another device is installing on this PS4.",
+            "type": "boolean"
+          },
+          "over": {
+            "description": "Install over a game the PS4 refuses as already installed (a backport).",
             "type": "boolean"
           },
           "src": {
@@ -7084,6 +7076,10 @@
             "description": "Install though another device is installing on this PS4.",
             "type": "boolean"
           },
+          "over": {
+            "description": "Install over a game the PS4 refuses as already installed (a backport).",
+            "type": "boolean"
+          },
           "path": {
             "description": "A .pkg already on the PS4 (/data, USB).",
             "type": [
@@ -7697,6 +7693,64 @@
         ],
         "type": "object"
       },
+      "engine.join.self_play.AddrBody": {
+        "properties": {
+          "addr": {
+            "type": "string",
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        },
+        "required": [
+          "addr"
+        ],
+        "type": "object"
+      },
+      "engine.join.self_play.ForgetBody": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "engine.join.self_play.PictureBody": {
+        "properties": {
+          "fps": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "height": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "height",
+          "fps"
+        ],
+        "type": "object"
+      },
+      "engine.join.self_play.RenameBody": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "engine.join_friends.SendBody": {
         "properties": {
           "addr": {
@@ -7716,6 +7770,20 @@
         "required": [
           "id"
         ],
+        "type": "object"
+      },
+      "engine.join_history.ForgetBody": {
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "engine.mesh_api.SettingsReq": {
@@ -8124,6 +8192,34 @@
           "digits": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "session": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.rp.PictureBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "on": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -9116,7 +9212,7 @@
     },
     "/api/collection/copies/remove": {
       "post": {
-        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files in the watched folders on this computer.",
+        "description": "`POST /api/collection/copies/remove` `{paths, for_good?}` → as `extras/remove`: moves copies\nto this computer's trash (or deletes them, with `for_good`), the last copy of a game too. Only\npackage files in the watched folders. One on a saved server goes only with `for_good` (a\nserver has no trash); a failure there has a `code`: `in_use`, `read_only`, `offline`, `gone`,\n`needs_for_good` or `other`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -12840,7 +12936,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ForgetBody"
+                "$ref": "#/components/schemas/engine.join_history.ForgetBody"
               }
             }
           },
@@ -13262,7 +13358,7 @@
     },
     "/api/join/netcheck": {
       "get": {
-        "description": "`GET /api/join/netcheck?run=1`: Play Rooms' connection check, for friends on other networks\n(this computer only). Answers the last report: `{\"ran\": true, \"age_s\": n, \"tier\": \"open\" |\n\"moderate\" | \"strict\" | \"unknown\", \"open_by\", \"tell\", \"stun\", \"router\", \"ipv6\", \"firewall\",\n\"port\", \"room_open\"}`, or `{\"ran\": false}` before the first check. With `run=1` it checks first.\nRead-only: nothing is changed on the router or the computer, and no address is in the answer.",
+        "description": "`GET /api/join/netcheck?run=1`: Play Rooms' connection check, for friends on other networks\n(this computer only). Answers the last report: `{\"ran\": true, \"age_s\": n, \"tier\": \"open\" |\n\"moderate\" | \"strict\" | \"unknown\", \"open_by\", \"tell\", \"stun\", \"router\", \"ipv6\", \"firewall\",\n\"port\", \"room_open\", \"docker_desktop\"}`, or `{\"ran\": false}` before the first check\n(`docker_desktop`: the engine runs in Docker Desktop's VM and can't open a port on the router).\nWith `run=1` it checks first.\nRead-only: nothing is changed on the router or the computer, and no address is in the answer.",
         "parameters": [
           {
             "description": "`1`: run the check now (a few seconds) and answer its report.",
@@ -13364,6 +13460,130 @@
             "required": true
           },
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/join/owner": {
+      "post": {
+        "description": "`POST /api/join/owner {addr}`: \"Play as me\", a private link for the host's own device (the\nhost's API only, never a guest's). Whoever opens it plays as the host: the stream's own\ncontroller (Player 1, the signed-in user), merged with the host's own controller here, with\nno ask. One at a time: a new one ends the old one and whoever is on it. The first device that\nopens it has it. Answers `{\"owner_link\": {url, works, lan_url, made_s, opened, guest}}` (as\n`owner_link` in `GET /api/join`); 409 `closed` (no room open on `addr`), 500 `no_random`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "owner_link": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A private link for the host's own device in an open Play Room",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/join/owner/end": {
+      "post": {
+        "description": "`POST /api/join/owner/end {addr}`: ends the host's \"Play as me\" link. It stops working, and\nthe device on it is told `{\"bye\": \"ended\"}` and let go (what it held is released). The host's\nstream, the room and every other guest stay. `{\"ok\": true}` (also when there was none); 409\n`closed` (no room open on `addr`).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "End the host's private link and let the device on it go",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
         }
       }
     },
@@ -14399,12 +14619,95 @@
     },
     "/api/join/seat": {
       "post": {
-        "description": "`POST /api/join/seat`: Move to Player N, Give Player 1, Take Player 1 back.",
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Move a guest: pass the PS4's one controller to them, or back to watching",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/join/self": {
+      "get": {
+        "description": "`GET /api/join/self`: \"Play from another device\" as the host's card shows it: the\naddress to open (`page`, `page_url`), whether codes work now (`ready`, `why`: `internet_off`,\n`no_hub`, `hub_old`, `offline`, `hub_refused`), the code (`code`: `{code, display,\nexpires_in_s, console}` or null), the device playing now (`active`), the remembered devices\n(`devices`: `{id, name, added_unix, last_used_unix, console}`) and the host's name. Also\nwhether the host's devices may start Play (`start`), whether one could on `addr`\n(`can_start`: false, the PS4 isn't paired for Remote Play here), a device whose start is\nunder way (`starting`) and the last session one started (`started`).",
+        "parameters": [
+          {
+            "description": "The console the card is for: `can_start` is about it.",
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Play from another device: the code, the remembered devices and who plays now",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/join/self/code": {
+      "post": {
+        "description": "`POST /api/join/self/code {addr}`: a new code for `addr` (the old one stops working), good\nfor 10 minutes and once. Answers the view; 409 `internet_off` (Settings › Play Together ›\nInvites work is Home network only) or `no_hub` (no usable hub or certificate), 500\n`no_random`. 409 `not_paired` when no device could play with it: the PS4 isn't paired for Remote\nPlay here and nothing streams from it.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeatBody"
+                "$ref": "#/components/schemas/engine.join.self_play.AddrBody"
               }
             }
           },
@@ -14414,58 +14717,29 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    },
-                    "player": {
-                      "minimum": 0,
-                      "type": "integer"
-                    }
-                  },
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
-            "description": "Success."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
           },
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
           "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Error"
-                    },
-                    {
-                      "properties": {
-                        "error": {
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "default": {
             "$ref": "#/components/responses/Error",
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Move a guest: pass the PS4's one controller to them, or back to watching",
+        "summary": "Play from another device: a new one-time code for the host's own device",
         "tags": [
           "play-together"
         ],
@@ -14480,7 +14754,253 @@
             "name": "addr",
             "required": true
           },
-          "response_schema": "literal"
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/join/self/end": {
+      "post": {
+        "description": "`POST /api/join/self/end {addr?}`: the code stops working and the device playing now (on\n`addr`, or any) is let go, told `{\"bye\": \"ended\"}`. Nothing else changes: the host's stream,\na Play Room and its guests stay. Answers the view.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Play from another device: end the code and let the device on it go",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/join/self/find": {
+      "get": {
+        "description": "`GET /api/join/self/find?l=<lookup id>`: the hub's `/self/find` (the sealed blobs under a\ncode's lookup id), its answers passed on as they are, for \"Play from here\" in an app whose page\nthe hub does not take. Only the lookup id comes here, never the code. 400 `bad` for anything\nthat is not one. Never cached.",
+        "parameters": [
+          {
+            "description": "A code's lookup id (16 base64url characters, from its first 3 characters only).",
+            "in": "query",
+            "name": "l",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Play from another device: a code's sealed entry on the hub, by its lookup id",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
+    "/api/join/self/forget": {
+      "post": {
+        "description": "`POST /api/join/self/forget {id}`: forgets a remembered device (it needs a code again), and\nlets it go if it plays now. Answers the view; 404 `no_device`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.join.self_play.ForgetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Play from another device: forget a remembered device",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/join/self/rename": {
+      "post": {
+        "description": "`POST /api/join/self/rename {id, name}`: the name a remembered device is listed under. Answers\nthe view; 404 `no_device`, 400 `bad` (no name).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.join.self_play.RenameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Play from another device: rename a remembered device",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/join/self/settings": {
+      "post": {
+        "description": "`POST /api/join/self/settings {start?, picture?: {height, fps}, addr?}`: whether the host's\ndevices may start Play and wake the PS4 (on unless turned off; off, a device let in waits for\nthe host to start Play), and the picture a session they start has (1080 or 720 at 60 or\n30; until one is chosen, the last one used here). What is left out stays. Answers the view; 400\n`bad` for another picture.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelfSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Play from another device: whether devices may start Play, and the picture they get",
+        "tags": [
+          "play-together"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -19521,15 +20041,7 @@
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {},
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success."
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
           },
           "202": {
             "description": "Success."
@@ -19540,45 +20052,11 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not found"
+            "description": "Refused by the engine's address, Origin or Host guards."
           },
           "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Error"
-                    },
-                    {
-                      "properties": {
-                        "code": {},
-                        "error": {
-                          "type": "string"
-                        },
-                        "reason": {
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Conflict"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not implemented"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error",
-            "description": "The console or remote end failed"
           },
           "503": {
             "$ref": "#/components/responses/Error",
@@ -19604,7 +20082,7 @@
             "name": "addr",
             "required": false
           },
-          "response_schema": "literal"
+          "response_schema": "none"
         }
       }
     },
@@ -19877,7 +20355,7 @@
     },
     "/api/ps4/backup/{id}": {
       "get": {
-        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, folder, error, skipped}`.",
+        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, games_done, games, folder, error, skipped}`.",
         "parameters": [
           {
             "in": "path",
@@ -19922,7 +20400,7 @@
     },
     "/api/ps4/backup/{id}/cancel": {
       "post": {
-        "description": "`POST /api/ps4/backup/{id}/cancel` → the status; the backup stops after the file it copies.",
+        "description": "`POST /api/ps4/backup/{id}/cancel` → the status; the backup stops right away.",
         "parameters": [
           {
             "in": "path",
@@ -22727,7 +23205,12 @@
                       "type": "array"
                     },
                     "more": {},
-                    "path": {},
+                    "path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "total_scanned": {}
                   },
                   "type": "object"
@@ -24005,7 +24488,7 @@
     },
     "/api/ps4/install": {
       "post": {
-        "description": "`POST /api/ps4/install {addr, path}` → `{ok:true, task, content_id, title_id, type, size,\npatch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed). A PS4 whose own\ninstaller cannot be used installs it through nexHEN's when that runs: the same answer, with\n`via: \"nexhen\"`.",
+        "description": "`POST /api/ps4/install {addr, path, over?}` → `{ok:true, task, content_id, title_id, type, size,\npatch}`; the PS4 says no: 409 `refused` (code 0x80990088: already installed). A PS4 whose own\ninstaller cannot be used installs it through nexHEN's when that runs: the same answer, with\n`via: \"nexhen\"`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24025,6 +24508,9 @@
                     {
                       "properties": {
                         "op": {
+                          "type": "string"
+                        },
+                        "over": {
                           "type": "string"
                         },
                         "path": {
@@ -24484,7 +24970,7 @@
     },
     "/api/ps4/install/preflight": {
       "post": {
-        "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
+        "description": "`POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,\nneed, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands\nin the way of installing these packages on the PS4, in the order given. Each `check` is\n`package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones\nbefore it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`\n(the same version or a newer one is there: `on_ps4`, `installed_version`) and, for an update or\nadd-on, `base_game` (its game is there, or in the same list). `state` is `ok`, `warn` or `unknown` (the PS4 could\nnot be read). Nothing changes on the PS4 or the computer.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24877,7 +25363,7 @@
     },
     "/api/ps4/install/stream": {
       "post": {
-        "description": "`POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Progress: `GET /api/ps4/install/status`.",
+        "description": "`POST /api/ps4/install/stream {addr, src, over?}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Progress: `GET /api/ps4/install/status`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25499,7 +25985,12 @@
                 "schema": {
                   "properties": {
                     "file": {},
-                    "path": {},
+                    "path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "size": {},
                     "text": {},
                     "truncated": {}
@@ -29720,7 +30211,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PictureBody"
+                "$ref": "#/components/schemas/engine.rp.PictureBody"
               }
             }
           },
@@ -34833,7 +35324,7 @@
     },
     "/api/queue/{id}/resume": {
       "post": {
-        "description": "`POST /api/queue/{id}/resume {reinstall?}` → the item. A paused, failed, cancelled or\ninterrupted item waits for its turn again: this is the only way an item runs a second time.\nAn upload goes on from what the PS4 holds; an install starts again. With `reinstall: true`,\nan install that ended `already_installed` uninstalls the game first (its saves stay).",
+        "description": "`POST /api/queue/{id}/resume {reinstall?, over?}` → the item. A paused, failed, cancelled or\ninterrupted item waits for its turn again: this is the only way an item runs a second time.\nAn upload goes on from what the PS4 holds; an install starts again. With `reinstall: true`,\nan install that ended `already_installed` uninstalls the game first (its saves stay); with\n`over: true` it is installed over that game instead.",
         "parameters": [
           {
             "in": "path",

@@ -28,3 +28,6 @@ paths = ['''^third_party/lwip/src/include/lwip/apps/snmpv3\.h$''']
 [[allowlists]]
 description = "Vendored libsmb2: NIST SP 800-38A's sample AES key in a comment of its AES code"
 paths = ['''^payload/third_party/libsmb2/lib/aes_reference\.c$''']
+[[allowlists]]
+description = "Play from another device: the tests' made-up device secret (base64 of 'secret-secret-…') and stream key"
+regexes = ['''c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LXNlY3I''', '''00112233445566778899aabbccddeeff''']

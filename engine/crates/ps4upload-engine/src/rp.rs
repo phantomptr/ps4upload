@@ -89,6 +89,9 @@ pub struct Session {
     guest_seat: AtomicU64,
     /// The guest the host passed the controller to while still watching (0: none).
     passed_to: AtomicU64,
+    /// The host playing from another device of theirs (join_self.rs; their guest id, 0: none).
+    /// Their input has its own place in the mix: the host's own controller keeps working.
+    owner: AtomicU64,
     /// With no page attached, the session ends this long after the last call (None: never).
     keep_alive: Option<Duration>,
     last_touch: Mutex<Instant>,
@@ -119,6 +122,7 @@ impl Session {
             pads: Mutex::new(PadMix::default()),
             guest_seat: AtomicU64::new(0),
             passed_to: AtomicU64::new(0),
+            owner: AtomicU64::new(0),
             keep_alive,
             last_touch: Mutex::new(Instant::now()),
             by_page: AtomicBool::new(false),
@@ -266,6 +270,52 @@ impl Session {
             return false;
         }
         self.mix(false, state)
+    }
+
+    /// The host's other device on the controller ("Play from another device"; 0: none).
+    pub fn owner(&self) -> u64 {
+        self.owner.load(Ordering::Relaxed)
+    }
+
+    /// Guest `guest` is the host on another device of theirs (None: nobody is). What the one
+    /// before held is let go.
+    pub fn set_owner(&self, guest: Option<u64>) {
+        let id = guest.unwrap_or(0);
+        let had = self.owner.swap(id, Ordering::Relaxed);
+        // (An ended one's state that raced the end is let go at the next word that nobody is.)
+        if had != id || (id == 0 && self.pads().owner.is_some()) {
+            self.mix_owner(None);
+        }
+        if had != id {
+            ps4upload_core::clog!(
+                Info,
+                LOG,
+                "{}: the host {} from another device of theirs",
+                self.addr,
+                if id != 0 { "plays" } else { "no longer plays" }
+            );
+        }
+    }
+
+    /// The host's other device's state (None: let go), only from the one [`Self::set_owner`]
+    /// named. Pressing something takes the controller back from a friend who has it.
+    pub fn owner_pad(&self, guest: u64, state: Option<ControllerState>) -> bool {
+        if guest == 0 || self.owner() != guest {
+            return false;
+        }
+        if self.guest_seat() != 0 && state.is_some_and(|s| s != ControllerState::default()) {
+            self.set_guest_seat(None);
+            crate::join::seat_needed(&self.addr, "the host plays from another device");
+        }
+        self.mix_owner(state)
+    }
+
+    fn mix_owner(&self, state: Option<ControllerState>) -> bool {
+        let sent = match self.pads.lock() {
+            Ok(mut m) => m.set_owner(state),
+            Err(_) => return false,
+        };
+        self.input(sent)
     }
 
     /// The automation controller (rp_auto.rs); None lets go of it.
@@ -586,6 +636,27 @@ fn end_word(s: &Session, error: &str) -> Value {
         Some(c) if c != "other" => json!(c),
         _ => json!(end_code(error)),
     }
+}
+
+/// Why the session `s` ended, as a word ([`end_word`]; `ended`: stopped with no fault).
+// (Tests drive a pretend console: join_self_start.rs.)
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn ended_code(s: &Session) -> String {
+    s.shared
+        .error()
+        .and_then(|e| end_word(s, &e).as_str().map(str::to_string))
+        .unwrap_or_else(|| "ended".into())
+}
+
+/// The addresses of the PS4s paired here.
+pub(crate) fn paired_addrs(data_dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = all_stored(data_dir)
+        .into_iter()
+        .map(|(_, s)| s.addr)
+        .collect();
+    v.sort();
+    v.dedup_by_key(|a| key(a));
+    v
 }
 
 /// What a PS4 is known by here: its address alone, lower-cased. Remote Play has its own ports, so

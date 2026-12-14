@@ -42,11 +42,13 @@ export type JoinStage =
   | { kind: "connecting" }
   /** Waiting for the host to allow this guest. */
   | { kind: "asking" }
-  | { kind: "joined"; player: number; hevc: boolean }
+  /** `owner`: "Play as me", the host's own private link: this device plays as the host (their
+   *  name, when the engine said it). */
+  | { kind: "joined"; player: number; hevc: boolean; owner?: { host: string | null } }
   /** The socket dropped; trying again until `deadline` (ms, the client's clock). `hostStopped`:
    *  the host stopped playing, and the guest waits for them to start again. */
   | { kind: "reconnecting"; player: number; attempt: number; deadline: number; hostStopped?: boolean }
-  | { kind: "refused"; why: RefuseWhy; triesLeft?: number | null; suggest?: string | null; allowed?: number }
+  | { kind: "refused"; why: RefuseWhy; triesLeft?: number | null; suggest?: string | null; allowed?: number; waitS?: number }
   /** `gave_up`: the place was lost (60 s without the host); `lost`: never got in; `left`: Leave;
    *  a NetWhy: an internet invite's connection could not be made (join/rtcTransport). */
   | { kind: "ended"; why: ByeWhy | "gave_up" | "lost" | "left" | NetWhy };
@@ -82,6 +84,12 @@ export interface JoinClientOptions {
   readStats?: () => Record<string, unknown> | null;
   /** More for the hello (Play Rooms: `device`, `proto`, `caps`, a LAN `knock`). */
   helloExtra?: Record<string, unknown>;
+  /** Still more, read as each socket opens ("Play from another device": the proof for the
+   *  certificate this connection's answer carried). */
+  helloMore?: () => Record<string, unknown>;
+  /** "Play from another device" (engine join_self.rs): `{"self": …}`, `{"self_start": …}` and
+   *  `{"self_remembered": …}` as they came. */
+  onSelf?: (m: Record<string, unknown>) => void;
   /** Ask to watch, not to play (`"role": "viewer"` in the hello). Only for a host whose engine
    *  lists `"viewers"`: an older one would let this guest in as a player (then this leaves). */
   role?: "viewer";
@@ -126,6 +134,8 @@ function defaultStorage(): JoinStorage | null {
 /** Where the token for an invite is kept. */
 export const tokenKey = (invite: string | null) => `ps4upload.join.token.${invite ?? "app"}`;
 
+/** "Play from another device": how long the device waits for Play at home (a code's own life). */
+export const SELF_WAIT_MS = 10 * 60_000;
 /** Keepalive: the pad is sent at least this often (the helper goes neutral after 400 ms). */
 export const KEEPALIVE_MS = 100;
 /** No message for this long while joined (status and pong come every second): the link is dead. */
@@ -282,7 +292,7 @@ export class JoinClient {
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.lastHeard = this.now();
-      const hello: Record<string, unknown> = { ...(this.o.helloExtra ?? {}), name: this.o.name };
+      const hello: Record<string, unknown> = { ...(this.o.helloExtra ?? {}), ...(this.o.helloMore?.() ?? {}), name: this.o.name };
       if (this.o.invite) hello.invite = this.o.invite;
       if (this.o.code) hello.code = this.o.code;
       if (this.token) hello.resume = this.token;
@@ -326,6 +336,19 @@ export class JoinClient {
   }
 
   private onText(text: string): void {
+    if (this.o.onSelf && text.startsWith('{"self')) {
+      try {
+        const v = JSON.parse(text) as unknown;
+        if (v && typeof v === "object" && ("self" in v || "self_remembered" in v || "self_start" in v)) {
+          // Play is being started at home, or the person is asked something: no giving up yet.
+          if ("self_start" in v) this.deadline = this.now() + SELF_WAIT_MS;
+          this.o.onSelf(v as Record<string, unknown>);
+          return;
+        }
+      } catch {
+        // Not one: read as any other message.
+      }
+    }
     for (const m of readServerMessages(text)) this.onMessage(m);
   }
 
@@ -344,7 +367,7 @@ export class JoinClient {
         // learns it here).
         if (!this.hostAway) {
           this.hostAway = true;
-          this.deadline = this.now() + HOST_RESTART_WINDOW_MS;
+          this.deadline = this.now() + (this.o.helloMore && !this.token ? SELF_WAIT_MS : HOST_RESTART_WINDOW_MS);
         }
         this.attempt = 0;
         this.setStage(this.reconnectingStage());
@@ -374,7 +397,7 @@ export class JoinClient {
           this.o.onCodec?.(m.hevc, media, !!media && m.audio && !!media.audio);
         }
         if (m.friend) this.o.onFriendPass?.(m.friend);
-        this.setStage({ kind: "joined", player: m.player, hevc: m.hevc });
+        this.setStage({ kind: "joined", player: m.player, hevc: m.hevc, ...(m.owner ? { owner: m.owner } : {}) });
         this.sendPad(true);
         return;
       case "refused":
@@ -382,12 +405,13 @@ export class JoinClient {
         this.forgetToken();
         // Waiting for the host, the place went with Play Together: they did not play again.
         // (Not when the host came back and needed their stream's controller: that says so.)
-        if (this.hostAway && m.why !== "seat_taken") this.finish({ kind: "ended", why: "host_stopped" });
+        if (this.hostAway && m.why !== "seat_taken" && !this.o.helloMore) this.finish({ kind: "ended", why: "host_stopped" });
         else
           this.finish({
             kind: "refused",
             why: m.why,
             ...(m.triesLeft != null ? { triesLeft: m.triesLeft } : {}),
+            ...(m.waitS != null ? { waitS: m.waitS } : {}),
             ...(m.allowed != null ? { allowed: m.allowed } : {}),
             ...(m.suggest ? { suggest: m.suggest } : {}),
           });
@@ -492,7 +516,9 @@ export class JoinClient {
   private dropped(): void {
     if (this.stopped) return;
     const s = this.stage;
-    if (s.kind === "joined" || (s.kind === "reconnecting" && this.token)) {
+    // (The host's own other device, waiting for Play to start at home, has no place yet: its code or
+    // its proof brings it back.)
+    if (s.kind === "joined" || (s.kind === "reconnecting" && (this.token || this.o.helloMore))) {
       if (s.kind === "joined") this.deadline = this.now() + RESUME_WINDOW_MS;
       this.scheduleRetry();
       return;
@@ -625,6 +651,15 @@ export class JoinClient {
    *  The player spaces these out; the engine does too. */
   /** A text message to the host's engine while joined (chat, mic state, ready); false when it
    *  couldn't go. */
+  /** The host's own other device before it is in (Play is being started): `self_again`,
+   *  `self_passcode`. */
+  sendWaiting(m: Record<string, unknown>): boolean {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== this.WS.OPEN || this.stage.kind !== "reconnecting") return false;
+    ws.send(JSON.stringify(m));
+    return true;
+  }
+
   sendJson(m: Record<string, unknown>): boolean {
     const ws = this.ws;
     if (!ws || ws.readyState !== this.WS.OPEN || this.stage.kind !== "joined") return false;

@@ -8,7 +8,7 @@
 
 import type { NpState } from "../api/npSignin";
 import type { RpSignedIn } from "../api/remotePlay";
-import type { SignInMark, SignInPhase } from "./signInMark";
+import { tooNewForSignIn14, type SignInMark, type SignInPhase } from "./signInMark";
 
 export type SignInCheckRow = "helper" | "restarted" | "user" | "account" | "signed_in";
 
@@ -26,6 +26,8 @@ export type SignInCause =
   | "not_activated"
   /** The copy sent was a file picked by hand: its version can't be told. */
   | "file_version"
+  /** The sign-in build does not start on this PS4's firmware: nothing was signed in. */
+  | "firmware"
   /** None of the above: the PS4 dropped it. */
   | "not_kept";
 
@@ -38,6 +40,8 @@ export interface SignInCheckInput {
   read: RpSignedIn | null;
   /** The signed-in user's sign-in state now, or null when unread. */
   np: Pick<NpState, "signedIn"> | null;
+  /** The PS4's firmware ("13.52"), when known. */
+  firmware?: string | null;
 }
 
 export interface SignInCheck {
@@ -50,7 +54,7 @@ export interface SignInCheck {
 
 export const SIGN_IN_CHECK_ROWS: readonly SignInCheckRow[] = ["helper", "restarted", "user", "account", "signed_in"];
 
-export function signInCheck({ mark, connected, phase, read: r, np }: SignInCheckInput): SignInCheck {
+export function signInCheck({ mark, connected, phase, read: r, np, firmware }: SignInCheckInput): SignInCheck {
   const read = connected ? r : null;
   const restarted = !connected || phase.kind === "none" ? null : phase.kind !== "restart";
   const user = !read ? null : read.signedIn && (read.userId ?? 0) >>> 0 === mark.uid >>> 0;
@@ -60,7 +64,11 @@ export function signInCheck({ mark, connected, phase, read: r, np }: SignInCheck
   const rows = { helper: connected, restarted, user, account, signed_in: signedIn };
 
   const causes: SignInCause[] = [];
+  // (A mark from before the app kept which build it was: 1.4 was the only one then.)
+  const neverRan = mark.build14 !== false && tooNewForSignIn14(firmware) && np?.signedIn !== true;
   if (!connected) causes.push("helper_away");
+  // No restart, user or other file changes that: nothing else is worth trying.
+  else if (neverRan) causes.push("firmware");
   else if (restarted === false) causes.push("not_restarted");
   else if (restarted === true) {
     if (read && !read.signedIn) causes.push("no_user");

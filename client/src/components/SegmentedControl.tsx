@@ -16,6 +16,9 @@ export interface SegmentedControlProps {
   onChange: (value: string) => void;
   ariaLabel?: string;
   className?: string;
+  /** On a phone, all of them in one row of equal columns, the icon above the words: a screen's
+   *  own tabs, which must never wrap or be cut (three at 360 px in every language). */
+  fit?: boolean;
 }
 
 /**
@@ -23,7 +26,7 @@ export interface SegmentedControlProps {
  * move the choice, only the chosen one is in the Tab order. Up and Down are left alone, so on a
  * TV they leave the row. Sections of a screen are Tabs instead.
  */
-export function SegmentedControl({ segments, value, onChange, ariaLabel, className }: SegmentedControlProps) {
+export function SegmentedControl({ segments, value, onChange, ariaLabel, className, fit = false }: SegmentedControlProps) {
   const groupId = useId();
   const current = Math.max(
     0,
@@ -43,7 +46,8 @@ export function SegmentedControl({ segments, value, onChange, ariaLabel, classNa
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
       className={clsx(
-        "inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-control)] bg-[var(--color-surface-3)] p-1",
+        fit ? "grid w-full auto-cols-fr grid-flow-col gap-1 md:inline-flex md:w-auto md:items-center" : "inline-flex flex-wrap items-center gap-1",
+        "rounded-[var(--radius-control)] bg-[var(--color-surface-3)] p-1",
         className,
       )}
     >
@@ -64,12 +68,13 @@ export function SegmentedControl({ segments, value, onChange, ariaLabel, classNa
             }}
             className={clsx(
               "inline-flex min-h-8 items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] px-3 text-xs font-medium transition-colors",
+              fit && "max-md:h-auto max-md:min-h-12 max-md:min-w-0 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-1 max-md:py-1.5 max-md:text-center max-md:leading-tight",
               checked
                 ? "bg-[var(--color-surface-raised)] text-[var(--color-text)] shadow-[var(--shadow-1)]"
                 : "text-[var(--color-muted)] hover:text-[var(--color-text)]",
             )}
           >
-            {Icon && <Icon size={12} aria-hidden="true" />}
+            {Icon && <Icon size={12} aria-hidden="true" className={fit ? "max-md:h-4 max-md:w-4" : undefined} />}
             {seg.label}
           </button>
         );

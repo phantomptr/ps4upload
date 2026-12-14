@@ -36,6 +36,16 @@ const FILES: &[(&str, &str, &[u8])] = &[
         MANIFEST,
         include_bytes!("app_icon/page.webmanifest"),
     ),
+    (
+        "play.webmanifest",
+        MANIFEST,
+        include_bytes!("app_icon/play.webmanifest"),
+    ),
+    (
+        "car.webmanifest",
+        MANIFEST,
+        include_bytes!("app_icon/car.webmanifest"),
+    ),
 ];
 
 /// `GET /app-icon/{name}`: one of the files above, else 404.
@@ -90,15 +100,17 @@ mod tests {
             assert_eq!(t.as_deref(), Some(PNG), "{name}");
             assert!(b.starts_with(b"\x89PNG"), "{name}");
         }
-        let (s, t, b) = fetch("/app-icon/page.webmanifest").await;
-        assert_eq!(s, StatusCode::OK);
-        assert_eq!(t.as_deref(), Some(MANIFEST));
-        let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
-        assert!(v["name"].as_str().unwrap().contains("PS4Upload"), "{v}");
-        // Every icon it names is one served here.
-        for icon in v["icons"].as_array().unwrap() {
-            let src = icon["src"].as_str().unwrap();
-            assert!(FILES.iter().any(|(n, _, _)| *n == src), "{src}");
+        for name in ["page.webmanifest", "play.webmanifest", "car.webmanifest"] {
+            let (s, t, b) = fetch(&format!("/app-icon/{name}")).await;
+            assert_eq!(s, StatusCode::OK);
+            assert_eq!(t.as_deref(), Some(MANIFEST));
+            let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+            assert!(v["name"].as_str().unwrap().contains("PS4Upload"), "{v}");
+            // Every icon it names is one served here.
+            for icon in v["icons"].as_array().unwrap() {
+                let src = icon["src"].as_str().unwrap();
+                assert!(FILES.iter().any(|(n, _, _)| *n == src), "{src}");
+            }
         }
         let (s, _, _) = fetch("/app-icon/nope.png").await;
         assert_eq!(s, StatusCode::NOT_FOUND);

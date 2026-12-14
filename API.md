@@ -383,8 +383,8 @@ restart; nothing of that is on disk. Not tested on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `POST /api/ps4/backup` `{"addr","dest"?}` | 202 and the status with its `id`: copies to this computer (default `<data folder>/console-backups/<addr>/<YYYYMMDD-HHMMSS>/`) every user's saves (`saves/<title>/<stamp>/<user>/`, the layout Saves › Restore reads), `users.json` (the local users and their account keys), `registry.json` (the users' blocks and the system and accessibility settings, secrets only as a hash), `system/` (`/system_data/priv/mms/app.db`, `addcont.db`, `av_content_bg.db`, `/system_data/priv/home/`, `/user/settings/`, as they are, for reference) and `RESTORE.md`, a checklist of steps to do by hand. Only reads on the PS4. Another backup of this PS4 running: 409 `busy` |
-| `GET /api/ps4/backup/{id}` | `{"id","addr","state":"running"\|"done"\|"failed"\|"cancelled","step","files","bytes","folder","error","skipped":[paths]}` |
-| `POST /api/ps4/backup/{id}/cancel` | the status; it stops after the file it is copying |
+| `GET /api/ps4/backup/{id}` | `{"id","addr","state":"running"\|"done"\|"failed"\|"cancelled","step","files","bytes","games_done","games","folder","error","skipped":[paths]}` |
+| `POST /api/ps4/backup/{id}/cancel` | the status; it stops right away |
 | `GET /api/ps4/games/missing?addr=` | `{"missing":[{"title_id","location":"internal"\|"extended"}],"folders","listed"}`: game folders in `/user/app` (and `/mnt/ext0\|1/user/app`) whose title the home screen's `app.db` does not list, after Rebuild Database for example. Read only: putting a game back means writing rows into app.db with firmware-specific columns (as some PS4 tools do), which the app leaves alone |
 
 Nothing in a backup is written back to the PS4 by the app: RESTORE.md lists the steps (users in
@@ -586,6 +586,15 @@ limit itself); every other route here is the host's: this computer, or `PS4UPLOA
 | `POST /api/join/open` `{addr}` | Opens Play Together for the PS4 being played (409 `not_playing` without a running Remote Play session). |
 | `POST /api/join/close` `{addr}` | Closes it: every guest is told, asks are answered. |
 | `POST /api/join/invite` `{addr}` | A new invite link and code; the old ones stop working. |
+| `POST /api/join/owner` `{addr}` | `{"owner_link":{"url","works","lan_url","made_s","opened","guest"}}`: a private link for the host's own device in an open Play Room. The first device that opens it plays as the host, with no ask; a new one ends the old one. No room open: 409 `closed` |
+| `POST /api/join/owner/end` `{addr}` | `{"ok":true}`: that link stops working and the device on it is let go; the stream and the room stay |
+| `GET /api/join/self` `?addr=` | **Play from another device** (Play › Another device): `{"page","page_url","car_page","ready","why","code":{"code","display","expires_in_s","console","console_name"}\|null,"active":{"name","device","since_s","connected","console"}\|null,"devices":[{"id","name","added_unix","last_used_unix","console","console_name"}],"host","start","can_start","starting":{"device","console","stage"}\|null,"started","ending","picture":{"height","fps","own"}}`. The device is let in as the host; when nothing streams, the engine wakes the PS4 and starts Remote Play for it, and ends it about a minute after it left (at most 3 starts in 5 minutes). `start`: whether it may; `can_start`: false, `addr` isn't paired here. No Play Room is opened or listed. Not tried on a PS4 yet |
+| `POST /api/join/self/code` `{addr}` | the same, with a new code: good once, for 10 minutes, typed on the website's `/me` page or in another PS4Upload. Whoever types it controls the PS4 as the host. 409 `not_paired` when the PS4 isn't paired for Remote Play here and nothing streams |
+| `GET /api/join/self/find` `?l=` | The hub's entry for a code's lookup id (never the code), for an app that plays from here |
+| `POST /api/join/self/settings` `{start?, picture?: {height, fps}, addr?}` | the same: whether devices may start Play and wake the PS4 (on unless turned off), and the picture they get (1080 or 720 at 60 or 30) |
+| `POST /api/join/self/rename` `{id, name}` | the same: a remembered device's name |
+| `POST /api/join/self/end` `{addr?}` | the same: the code ends and the device on it is let go |
+| `POST /api/join/self/forget` `{id}` | the same: a remembered device needs a code again |
 | `POST /api/join/decide` `{addr, id, allow: true\|false\|"watch"}` | Answers an ask: let them play, let them watch, or not. |
 | `POST /api/join/kick` `{addr, id\|player, block?}` | Removes a guest or viewer (their token stops working). `block`: `"room"` (not back in this room) or `"always"` (not on this computer either); a block also removes every other controller of that guest's console. |
 | `POST /api/join/seat` `{addr, id\|player, to: "pass"\|"watch"\|"seat"}` | `pass`: the host passes the PS4's controller to this guest and watches; `watch`: back to watching (the host takes the controller back); `seat`: a viewer takes the controller when nobody has it. 409 `not_free` while another guest has it. |
@@ -774,7 +783,7 @@ already there is never replaced (`exists`).
 | `GET /api/collection/games/{id}/cover[?addr=<PS4>]` | The game's picture (PNG or JPEG); none: 404 `not_found` |
 | `GET /api/collection/extras` | `{"sets":[{"title_id","name","kind","reason":"same"\|"older","keep","keep_version","extra":[{"path","version","size"}],"bytes"}],"same_bytes","older_bytes","trash"}` |
 | `POST /api/collection/extras/remove` `{"paths":[…],"for_good"?}` | `{"mode":"trash"\|"delete","removed":[path],"failed":[{"path","why"}],"freed"}`; no trash here and not `for_good`: 409 `no_trash` |
-| `POST /api/collection/copies/remove` `{"paths":[…],"for_good"?}` | As `extras/remove`, for any package in the watched folders on this computer (the last copy of a game too); a path the last scan did not find there: in `failed` |
+| `POST /api/collection/copies/remove` `{"paths":[…],"for_good"?}` | As `extras/remove`, for any package in the watched folders (the last copy of a game too). One on a saved server goes only with `for_good` (a server has no trash), in a request of its own; its `failed` entries have a `code`: `in_use`, `read_only`, `offline`, `gone`, `needs_for_good` or `other`; a path the last scan did not find there: in `failed` |
 | `GET /api/collection/check` | `{"checks":[{"path","state":"queued"\|"running"\|"ok"\|"problems"\|"failed"\|"cancelled","method":"package"\|"bytes","bytes_done","bytes_total","problems":[{"kind","error"}],"damage"?:{"kind":"data"\|"truncated"\|"structure"\|"metadata","blocks_bad","blocks_total","bytes_have","bytes_need"},"error"?,"started_ms","finished_ms"}]}`: the checks this engine ran or runs |
 | `POST /api/collection/check` `{"paths":[…]}` | Checks these packages one after another, in the background; answers as `GET`. A path that is no package in the collection: 404 `not_found` |
 | `POST /api/collection/check/cancel` `{"path"?}` | Stops one check, or all; answers as `GET` |
@@ -866,10 +875,10 @@ hours, and none survive an engine restart. Not tried on a PS4 yet.
 |---|---|
 | `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
-| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg"}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too) |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg","over"?:bool}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too) |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length`. An install through nexHEN also has `"via":"nexhen"`, and `message` when it failed (`error` `nexhen_failed`, `nexhen_paused` or `nexhen_stuck`) |
 
-| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>"}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
+| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>","over"?:bool}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
 | `GET /api/ps4/install/links` | `{"links":[{"id","name","url","size","sent","requests","idle_s","src"}]}`: the packages this computer is serving to a PS4's installer (Stream & install), the most recently asked for first. `sent` counts every byte sent (a part asked for again counts again); `name` is the content ID |
 | `POST /api/ps4/install/links/stop` `{"ids":[...]}` | `{"stopped"}`: those links answer 404 from now on; an install still downloading one stops getting it |
 | `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
@@ -1379,7 +1388,7 @@ that waits, else the first one added that waits.
 | `POST /api/queue` `{"addr","kind":"upload"\|"archive"\|"install","request","label"?,"position"?,"paused"?}` | 201 with the item (`paused`: it waits for a resume); a request that does not fit: 400 `bad_request` |
 | `GET /api/queue/{id}` | the item |
 | `POST /api/queue/{id}/pause` | the item; a running install or a finished item: 409 `busy` |
-| `POST /api/queue/{id}/resume` `{"reinstall"?:bool}` | the item; a done item: 409 `busy` |
+| `POST /api/queue/{id}/resume` `{"reinstall"?:bool,"over"?:bool}` | the item; a done item: 409 `busy` |
 | `POST /api/queue/{id}/remove` `{"cancel"?:bool}` | `{"removed":true,"id"}`; a running upload with `cancel`: 202 `{"removing":true,"item"}`; a running install: 409 `busy` |
 | `POST /api/queue/{id}/move` `{"position"}` | the item at its new place among the waiting ones |
 
@@ -1400,7 +1409,9 @@ PS4's helper does not answer (`waiting_for`); it never sends the helper or wakes
 running when the engine stopped comes back `interrupted`: resume an upload and it goes on from
 what the PS4 holds; for an install, look at the PS4 first. Nothing is retried by itself. An install
 of a package the PS4 already has ends `failed` with `code` `already_installed` and its `title_id`;
-`resume` with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again;
+`resume` with `{"over":true}` installs it over that game instead, uninstalling nothing (for a backport that
+is a whole game; the PS4 can still refuse. `"over":true` in an install's `request` asks for it from
+the start. Not tried on a PS4 yet); with `{"reinstall":true}` uninstalls that game first (its saves stay) and installs again;
 when the package cannot be installed now (it is gone, or the PS4 cannot reach this computer),
 nothing is uninstalled and the item fails with that reason.
 Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's

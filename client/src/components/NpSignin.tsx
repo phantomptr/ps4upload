@@ -12,8 +12,10 @@ import { isDesktopApp, pickPayload } from "../lib/desktop";
 import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { usePayloadsStore } from "../lib/payloads";
-import { bootSecOf, clearSignInMark, keepSignInMark } from "../lib/signInMark";
+import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { SIGN_IN_14_FIRMWARE, bootSecOf, clearSignInMark, keepSignInMark, tooNewForSignIn14 } from "../lib/signInMark";
 import { errorWords, useActivity } from "../state/activity";
+import { useConsoleRuntime } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import { formatNumber } from "../lib/formatDate";
 
@@ -162,6 +164,9 @@ const SHA_LABEL = "SHA-256";
 /** Where its file is, for a web browser when the site turns the app away. */
 const RELEASES_URL = "https://git.etawen.dev/earthonion/np-fake-signin/releases";
 
+/** The sign-in file last picked on this device: used again while the site turns the app away. */
+const LAST_FILE_KEY = "ps4upload.np_signin_file.v1";
+
 type Picked = { path: string; tag: string; info: NpFileInfo };
 
 function SigninDialog({
@@ -181,6 +186,7 @@ function SigninDialog({
 }) {
   const tr = useTr();
   const port = usePayloadsStore((s) => s.ports[addr] ?? null);
+  const firmware = useConsoleRuntime(addr).status?.firmware;
   const [picked, setPicked] = useState<Picked | null>(null);
   const [phase, setPhase] = useState<"fetching" | "ready" | "sending" | "sent">("fetching");
   const [error, setError] = useState("");
@@ -194,8 +200,14 @@ function SigninDialog({
       const f = await npFetch();
       setPicked({ path: f.path, tag: f.tag, info: f.info });
     } catch (e) {
-      setError(errorText(tr, e));
-      setBrowserOnly(e instanceof EngineError && e.reason === "browser_only");
+      const turnedAway = e instanceof EngineError && e.reason === "browser_only";
+      const last = turnedAway ? safeGetItem(LAST_FILE_KEY) : null;
+      const info = last ? await npCheck(last, { quiet: true }).catch(() => null) : null;
+      if (last && info?.knownGood) setPicked({ path: last, tag: "", info });
+      else {
+        setError(errorText(tr, e));
+        setBrowserOnly(turnedAway);
+      }
     }
     setPhase("ready");
   }, [tr]);
@@ -209,7 +221,9 @@ function SigninDialog({
     if (!path) return;
     setError("");
     try {
-      setPicked({ path, tag: "", info: await npCheck(path) });
+      const info = await npCheck(path);
+      setPicked({ path, tag: "", info });
+      if (info.knownGood) safeSetItem(LAST_FILE_KEY, path);
     } catch (e) {
       setError(errorText(tr, e));
     }
@@ -227,7 +241,7 @@ function SigninDialog({
       const up = await getHwInfo(addr, { quiet: true }).catch(() => null);
       const bootSec = bootSecOf(up?.uptimeS);
       await npSignin(addr, slot, picked.path, port);
-      keepSignInMark(addr, { uid, slot, name, bootSec, from: picked.tag ? "project" : "file" });
+      keepSignInMark(addr, { uid, slot, name, bootSec, from: picked.tag || picked.info.knownGood ? "project" : "file", build14: picked.info.knownGood });
       finish(act, "done");
       setPhase("sent");
     } catch (e) {
@@ -238,6 +252,8 @@ function SigninDialog({
   };
 
   const wrong = picked?.info.wrong ?? null;
+  // Sent all the same when asked to (another payload may have changed what the PS4 says it is).
+  const tooNew = !!picked?.info.knownGood && tooNewForSignIn14(firmware);
   return (
     <Dialog title={tr("np_dialog_title", { name: name || tr("users_slot", { slot }) })} onClose={phase === "sending" ? () => {} : phase === "sent" ? onSent : onClose}>
       <div className="flex flex-col gap-3 text-sm">
@@ -278,6 +294,11 @@ function SigninDialog({
                 {wrong.why === "ps5_build" ? tr("np_wrong_ps5") : tr("np_wrong_outdated", { version: wrong.version ?? "" })}
               </p>
             )}
+            {tooNew && (
+              <p role="alert" className="text-[var(--color-bad)]">
+                {tr("np_firmware_too_new", { firmware: firmware ?? "", newest: SIGN_IN_14_FIRMWARE })}
+              </p>
+            )}
             {picked && !wrong && !picked.info.knownGood && <p className="text-[var(--color-warn)]">{tr("np_not_known")}</p>}
             <p className="text-xs text-[var(--color-muted)]">{tr("np_caveats")}</p>
             {error && (
@@ -302,7 +323,7 @@ function SigninDialog({
                 {tr("cancel")}
               </Button>
               <Button variant="danger" disabled={phase !== "ready" || !picked || !!wrong} onClick={() => void go()}>
-                {phase === "sending" ? tr("np_sending") : tr("np_signin")}
+                {phase === "sending" ? tr("np_sending") : tr(tooNew ? "mesh_busy_confirm" : "np_signin")}
               </Button>
             </div>
           </>

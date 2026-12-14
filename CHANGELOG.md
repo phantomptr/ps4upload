@@ -6,6 +6,50 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Play your PS4 from anywhere, with nobody at home**: get a code at home under Play › Another
+  device and type it on your other device: a car, a laptop, a TV or a phone. PS4Upload at home wakes
+  the PS4, starts the stream and shows each step on that device. Choose Remember, and next time you
+  only press Play. When you leave, Play ends by itself in a minute or two. At home you see one line
+  with who is playing, End and Watch here, and the computer stays awake while you play. You can turn
+  off "Let my devices start Play and wake the PS4". Not tested on a PS4 or in a car yet.
+- **Play has three tabs**: Play here, Another device and Rooms. Under Another device you get the code,
+  rename or forget your devices and choose the picture for them, or play a PS4 at another place on
+  this device with a code from there.
+- **New page, ps4upload.phantomptr.com/play**: play your own PS4, join a friend's room or find an open
+  one, from any browser. Any code box takes a room code, a code from home or a link.
+- **A page for your car**: bookmark ps4upload.phantomptr.com/car in your car's browser. It has big
+  buttons for your PS4 and for joining a room. In a Tesla, Full screen checks whether the address bar
+  went away, and if not shows the way through YouTube step by step. Not tested in a car yet.
+- **On-screen controller in Arabic and Persian**: the buttons are no longer mirrored.
+- **Delete copies on a server**: a game's page can now delete package files kept on a saved server,
+  from the copy's "…" menu. A server has no Trash, so it asks first and the file is gone for good. If
+  the server doesn't allow it, or the copy is in use, it says so.
+- **Play Rooms from Docker Desktop**: when PS4Upload runs in Docker Desktop on a Mac or Windows PC, it
+  can't open a port on your router, so friends on mobile data may not get in. The connection check and
+  the invite now say so.
+- **Upload & Install**: several packages added together now install in the right order: games first,
+  then updates, then add-ons. An update whose game is in the same list no longer gets a warning.
+- **Backports that are a whole game**: when the PS4 says the game is already installed, "Install over
+  it" tries to put the package over that game without uninstalling it. When you add several packages,
+  a box does the same for the whole list. Not tried on a PS4 yet, and the PS4 may still refuse.
+- **Back up before a reset**: choose the folder the backup goes to. Cancel now stops it right away,
+  also in the middle of a file, and the bar shows how far the backup is and starts from the beginning.
+- **Windows: "The app's engine is not answering"**: when Windows keeps the app's usual ports for
+  itself, the app now uses another one instead of not starting.
+- **Offline sign-in on firmware 13.52 and newer**: the app now says clearly, before you send it and in
+  Play's set-up, that the 1.4 sign-in file does not start there, and that restarting or sending it
+  again won't help. Before, it blamed the file or asked you to try again.
+- **Offline sign-in, the file**: a 1.4 file you picked yourself is recognized, and used again next
+  time, so you only pick it once.
+- **Undo sign-in** no longer fails over a setting the sign-in never changed. Not tried on a PS4 yet.
+- **Installs from a Windows computer**: the app lets Windows send more at once, which can make
+  installs over the network faster. The log now says which network adapter an install went through.
+  Not tested on a PS4 yet.
+
+---
+
+## 0.0.20
+
 - **Screenshots & Clips**: screenshots and clips on the PS4 itself can now be deleted too, not only
   copies on a USB drive. You are asked first; deleted captures can't be brought back. Not tried on a
   PS4 yet: if a deleted shot still shows in the PS4's Capture Gallery, restart the PS4.

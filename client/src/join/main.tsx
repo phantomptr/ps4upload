@@ -25,12 +25,20 @@ import { parseRoomFragment, roomFragment, type RoomFragment } from "./roomFragme
 import { friendKeys } from "../lib/room/played";
 import { langReady } from "./joinLang";
 import { useTr } from "../state/lang";
+import { restoreTeslaFragment, teslaReturned } from "./tesla";
+import { backToCar, CarApp, growJoinForCar, MeApp } from "./PlayPages";
 
 // A TV's remote (#926): the arrows move from button to button, OK presses one.
 installArrowNav();
+// Back from Full screen in a Tesla (join/tesla.ts): the link's fragment, kept on this device for
+// the trip, goes back in the address before anything reads it.
+restoreTeslaFragment();
 
 const hash = new URLSearchParams(location.hash.slice(1));
 const host = hash.get("n")?.trim() || null;
+// "Play as me" (`&me=1`): the host's own private link, made for their own device. Joined at once
+// (no name to type, nothing to ask), and never offered to a console like a friend's invite.
+const me = hash.get("me") === "1";
 // "Play on my PS4 / PS5" (consoleHandoff.ts): the QR code on PS4Upload Play's screen (`#ps5=…`,
 // the app's name for it on a PS4 too), or an invite page on the home network handing its link over
 // (`#play=<link>`).
@@ -47,7 +55,7 @@ const net = handoff ? null : parseInternetFragment(location.hash);
 // A Play Room from the website's Rooms page (or a friend's room): the same join, knocking first.
 const roomFrag = handoff || net ? null : parseRoomFragment(location.hash);
 // An invite opened on this phone: offered to the console scanned on it (for 30 minutes).
-if (net || hash.get("i")) saveInvite(location.href);
+if ((net || hash.get("i")) && !me) saveInvite(location.href);
 // The hub's socket first, before React draws anything: in the room by the time the friend has
 // read the page and typed their name, so Join goes straight to the offer.
 if (net) prejoinHub(net);
@@ -56,10 +64,20 @@ const root = createRoot(document.getElementById("root")!);
 // small file fetched from the top of the page while the rest downloaded). The connection starts
 // at once all the same.
 const show = (el: ReactElement) => void langReady.then(() => root.render(el));
+// The website's own-PS4 and car pages (PlayPages.tsx): /me and /car open this page as `?go=me` /
+// `?go=car` (site/me/, site/car/). A Tesla's full-screen view that came back with nothing kept (its
+// own storage) starts on the car's home: there is no link to go on with.
+const goParam = new URLSearchParams(location.search).get("go");
+const lostTrip = !!teslaReturned() && !teslaReturned()!.kept && !location.hash;
+const pageGo = goParam === "car" || goParam === "me" ? goParam : lostTrip ? "car" : null;
+if (pageGo) {
+  document.querySelector('link[rel="manifest"]')?.setAttribute("href", `../app-icon/${pageGo === "car" ? "car" : "play"}.webmanifest`);
+  if (pageGo === "car") growJoinForCar();
+}
 if (handoff) {
   show(<ConsolePage target={target ?? freshTarget()} />);
 } else if (roomFrag) {
-  show(<JoinFlow url={hubSocketUrl(roomFrag.hub)} invite={null} host={roomFrag.host} room={roomFrag} />);
+  show(<JoinFlow url={hubSocketUrl(roomFrag.hub)} invite={null} host={roomFrag.host} room={roomFrag} {...(pageGo === "car" ? { onCancel: backToCar } : {})} />);
 } else if (net) {
   const transport = rtcTransport(net, { video: true, log: (m) => console.info(`[join] ${m}`) });
   const lan = lanPage(location.hash, "join");
@@ -71,8 +89,14 @@ if (handoff) {
       transport={transport}
       lanUrl={lan ? lanTarget(lan, { key: net.key }) : null}
       hostKeys={friendKeys({ fp: net.fp })}
+      me={me}
     />,
   );
+} else if (pageGo && !hash.get("i")) {
+  // Codes and rooms are looked up on the website's hub, or on the one a self-hosted page's
+  // hub.json names; the engine's own page on the home network has none.
+  const hubOf = location.origin === SITE ? Promise.resolve<string | null>(DEFAULT_HUB) : readHubConfig(location.host);
+  void hubOf.then((hub) => (goParam !== pageGo && !hub ? lanFlow() : show(pageGo === "me" ? <MeApp hub={hub} /> : <CarApp hub={hub} />)));
 } else if (location.origin === SITE && !hash.get("i")) {
   showCodeBox(DEFAULT_HUB);
 } else if (!hash.get("i")) {
@@ -151,6 +175,7 @@ function lanFlow() {
       transport={transport}
       internet={false}
       hostKeys={friendKeys({ ws: url, fp: fpOf(hash.get("fp")) })}
+      me={me}
     />,
   );
 }

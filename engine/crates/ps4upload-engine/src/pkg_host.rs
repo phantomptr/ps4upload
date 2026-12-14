@@ -24,6 +24,7 @@ use axum::extract::{Path as UrlPath, State};
 use axum::http::{header, HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use axum::serve::ListenerExt;
 use axum::{Json, Router};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -431,6 +432,7 @@ impl PkgHost {
         let app = Router::new()
             .route("/pkg-host/{token}/{name}", get(serve).head(serve))
             .with_state(self.clone());
+        let l = l.tap_io(|tcp| ps4upload_core::net_tune::for_sending(&*tcp));
         tokio::spawn(async move {
             let _ = axum::serve(l, app).await;
         });
@@ -612,6 +614,17 @@ pub async fn links_stop(State(st): State<AppState>, Json(b): Json<StopBody>) -> 
     Json(json!({ "stopped": stopped })).into_response()
 }
 
+/// ` (<network adapter>)` of this computer's address `ip`: a download slower than the network says
+/// here which adapter it went through.
+fn adapter_of(ip: &str) -> String {
+    if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|i| i.ip().to_string() == ip)
+        .map(|i| format!(" ({})", i.name))
+        .unwrap_or_default()
+}
+
 /// This computer's address on the network that reaches `console` (no packet is sent), or the one
 /// `PS4UPLOAD_PKG_HOST_IP` names (an engine in a container, whose own address means nothing to
 /// the PS4).
@@ -637,9 +650,12 @@ pub struct StreamBody {
     /// Install though another device is installing on this PS4.
     #[serde(default)]
     force: bool,
+    /// Install over a game the PS4 refuses as already installed (a backport).
+    #[serde(default)]
+    over: bool,
 }
 
-/// `POST /api/ps4/install/stream {addr, src}` → `{ok:true, task, content_id, title_id, type,
+/// `POST /api/ps4/install/stream {addr, src, over?}` → `{ok:true, task, content_id, title_id, type,
 /// size, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.
 /// `src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from
 /// there as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the
@@ -680,7 +696,7 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             Ok((info, probe, ty, file)) if crate::link::is_https(&src) => {
                 if probe.ranges {
                     let from = Src::Remote(file, src.trim().to_string());
-                    stream_steps(&st, addr, &run, (from, info, probe.size, ty)).await
+                    stream_steps(&st, addr, &run, (from, info, probe.size, ty), b.over).await
                 } else {
                     api_err(
                         StatusCode::BAD_REQUEST,
@@ -690,12 +706,12 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
                     )
                 }
             }
-            Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg).await,
+            Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg, b.over).await,
             Err(r) => *r,
         }
     } else {
         match open_source(&src).await {
-            Ok(pkg) => stream_steps(&st, addr, &run, pkg).await,
+            Ok(pkg) => stream_steps(&st, addr, &run, pkg, b.over).await,
             Err(r) => *r,
         }
     };
@@ -769,6 +785,7 @@ async fn stream_steps(
     addr: String,
     run: &crate::install_runs::RunHandle,
     (source, info, size, ty): SourcePkg,
+    over: bool,
 ) -> Response {
     run.update(|r| {
         r.content_id = Some(info.content_id.clone());
@@ -820,8 +837,9 @@ async fn stream_steps(
     ps4upload_core::clog!(
         Info,
         "install",
-        "stream {} ({ty}, {size} bytes) to {addr}",
-        info.content_id
+        "stream {} ({ty}, {size} bytes) to {addr} from {ip}{}",
+        info.content_id,
+        adapter_of(ip)
     );
     run.update(|r| r.url = Some(url.clone()));
     run.phase("install");
@@ -832,6 +850,7 @@ async fn stream_steps(
         "type": ty,
         "size": size.to_string(),
         "patch": if info.patch { "1" } else { "0" },
+        "over": if over { "1" } else { "0" },
     });
     let r = crate::api::text_call_pub(
         st,
@@ -931,6 +950,7 @@ async fn install_link(
     url: &str,
     run: &crate::install_runs::RunHandle,
     (info, probe, ty, _): LinkPkg,
+    over: bool,
 ) -> Response {
     run.update(|r| {
         r.content_id = Some(info.content_id.clone());
@@ -956,6 +976,7 @@ async fn install_link(
         "type": ty,
         "size": probe.size.to_string(),
         "patch": if info.patch { "1" } else { "0" },
+        "over": if over { "1" } else { "0" },
     });
     let r = crate::api::text_call_pub(
         st,

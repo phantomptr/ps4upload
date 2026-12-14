@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 
 import { Button, Spinner } from "../components";
 import { useConfirm } from "../components/ConfirmDialog";
-import { friendsPlaying } from "../lib/rpStopConfirm";
+import { friendsPlaying, okToStopDevice } from "../lib/rpStopConfirm";
 import { friendsConfirmed } from "../lib/friendsGuard";
 import { isLive } from "../lib/goLive";
 import { rememberRoute } from "../lib/consoleRoutes";
@@ -29,6 +29,11 @@ function StreamBanner() {
   const { confirm, dialog } = useConfirm();
   /** Stopping Play ends Play Together: ask first while friends are in (as Play's own Stop does). */
   const askStop = async () => {
+    const device = await okToStopDevice(tr, confirm, target?.host);
+    if (device !== null) {
+      if (device) stop();
+      return;
+    }
     const n = await friendsPlaying(target?.host);
     if (
       n > 0 &&

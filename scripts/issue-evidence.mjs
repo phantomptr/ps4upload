@@ -81,8 +81,12 @@ function hasPicture(s) {
 
 const LOG_WORDS = /\b(error|warn|warning|failed|panic|panicked|refused|timed out|timeout|errno|0x[0-9a-f]{6,8})\b/i;
 
+/** A line the app's own programs wrote: one is enough (an engine that cannot start says two). */
+const OWN_LINE = /^\s{0,20}\[(ps4upload-engine|ps4upload|engine|ava1)\] \S/m;
+
 /** Pasted log lines: a fenced block with a few lines in it, or several lines that look like a log. */
 function hasLogs(s) {
+  if (OWN_LINE.test(s)) return true;
   // Odd pieces sit between two fences; the last piece of an even count has no closing fence.
   const parts = s.split("```");
   for (let i = 1; i + 1 < parts.length; i += 2) {

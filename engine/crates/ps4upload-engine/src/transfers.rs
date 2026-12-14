@@ -659,6 +659,13 @@ impl Transfers {
     }
 
     /// Whether any transfer runs.
+    /// A transfer that is not over reads `src`.
+    pub fn reads(&self, src: &str) -> bool {
+        self.items()
+            .iter()
+            .any(|i| i.view.src == src && !i.view.state.ended())
+    }
+
     pub fn any_running(&self) -> bool {
         self.items().iter().any(|i| i.view.state == State::Running)
     }

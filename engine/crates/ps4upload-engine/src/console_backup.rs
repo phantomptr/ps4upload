@@ -39,6 +39,9 @@ struct Job {
     step: &'static str,
     files: u64,
     bytes: u64,
+    /// Games whose saves were gone through, of how many (0 until they are listed).
+    games_done: usize,
+    games: usize,
     folder: String,
     error: Option<String>,
     skipped: Vec<String>,
@@ -91,6 +94,8 @@ fn view(id: &str, j: &Job) -> Value {
         "step": j.step,
         "files": j.files,
         "bytes": j.bytes,
+        "games_done": j.games_done,
+        "games": j.games,
         "folder": j.folder,
         "error": j.error,
         "skipped": j.skipped,
@@ -175,7 +180,7 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     );
     let (st2, id2) = (st.clone(), id.clone());
     tokio::spawn(async move {
-        let r = run(&st2, &c, &addr, &folder, &id2, &cancel).await;
+        let r = run_or_cancel(&st2, &c, &addr, &folder, &id2, &cancel).await;
         update(&id2, |j| {
             match r {
                 Ok(()) => j.state = "done",
@@ -196,8 +201,30 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     (StatusCode::ACCEPTED, Json(view(&id, j))).into_response()
 }
 
+/// [`run`], ended at once by a cancel, in the middle of a file too: all it does on the PS4 is read.
+async fn run_or_cancel(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+    folder: &Path,
+    id: &str,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    tokio::select! {
+        r = run(st, c, addr, folder, id, cancel) => r,
+        () = cancelled(cancel) => Err("cancelled".to_string()),
+    }
+}
+
+/// Returns once `flag` is set.
+async fn cancelled(flag: &AtomicBool) {
+    while !flag.load(Ordering::Relaxed) {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+}
+
 /// `GET /api/ps4/backup/{id}` → `{id, addr, state: "running"|"done"|"failed"|"cancelled", step,
-/// files, bytes, folder, error, skipped}`.
+/// files, bytes, games_done, games, folder, error, skipped}`.
 pub async fn status(UrlPath(id): UrlPath<String>) -> Response {
     let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
     match m.get(&id) {
@@ -206,7 +233,7 @@ pub async fn status(UrlPath(id): UrlPath<String>) -> Response {
     }
 }
 
-/// `POST /api/ps4/backup/{id}/cancel` → the status; the backup stops after the file it copies.
+/// `POST /api/ps4/backup/{id}/cancel` → the status; the backup stops right away.
 pub async fn cancel(UrlPath(id): UrlPath<String>) -> Response {
     let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
     match m.get(&id) {
@@ -368,9 +395,11 @@ async fn run(
     for t in titles {
         by_title.entry(t.title_id.clone()).or_default().push(t);
     }
+    update(id, |j| j.games = by_title.len());
     let mut held = Vec::new();
-    for (tid, ts) in &by_title {
+    for (n, (tid, ts)) in by_title.iter().enumerate() {
         stop()?;
+        update(id, |j| j.games_done = n);
         let dir = folder.join("saves").join(tid).join(&stamp);
         match crate::saves::backup_titles(c, addr, tid, ts, &dir, &stamp).await {
             Ok((f, b)) => {
@@ -488,6 +517,20 @@ mod tests {
             base.join("system_data").join("priv").join("app.db")
         );
         assert!(local_of(base, "/user/../../x").is_err());
+    }
+
+    #[tokio::test]
+    async fn a_cancel_does_not_wait_for_what_is_being_copied() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let f = flag.clone();
+        let job = tokio::spawn(async move {
+            tokio::select! {
+                () = std::future::pending::<()>() => "copied",
+                () = cancelled(&f) => "cancelled",
+            }
+        });
+        flag.store(true, Ordering::Relaxed);
+        assert_eq!(job.await.unwrap(), "cancelled");
     }
 
     #[test]

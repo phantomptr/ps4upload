@@ -7,10 +7,20 @@ async fn history_until(
     id: &str,
     ok: impl Fn(&serde_json::Value) -> bool,
 ) -> serde_json::Value {
+    history_of("localhost", a, id, ok).await
+}
+
+async fn history_of(
+    addr: &str,
+    a: SocketAddr,
+    id: &str,
+    ok: impl Fn(&serde_json::Value) -> bool,
+) -> serde_json::Value {
+    let route = format!("/api/ps4/install/history?addr={addr}");
     let mut last = serde_json::Value::Null;
-    // Up to 40 s: a busy CI machine follows an install far slower than a desk does.
-    for _ in 0..1600 {
-        let (code, v) = req(a, "GET", "/api/ps4/install/history?addr=localhost", b"").await;
+    // Up to 150 s: on a busy CI machine one lost call waits out its whole timeout before the next.
+    for _ in 0..6000 {
+        let (code, v) = req(a, "GET", &route, b"").await;
         assert_eq!(code, 200, "{v}");
         if let Some(r) = v["runs"].as_array().unwrap().iter().find(|r| r["id"] == id) {
             if ok(r) {
@@ -25,6 +35,9 @@ async fn history_until(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_install_on_the_ps4_goes_through_its_steps_and_is_kept() {
+    // An address of its own: it clears the history there, and another test's ended install must
+    // not go with it before that test has seen it.
+    const CLEARED: &str = "127.0.0.1";
     let node = TestNode::start().await;
     // The stand-in's installer says CUSA00001 (a game): its folder is there afterwards.
     node.put("/user/app/CUSA00001/eboot.bin", b"x".to_vec());
@@ -36,14 +49,14 @@ async fn an_install_on_the_ps4_goes_through_its_steps_and_is_kept() {
         a,
         "POST",
         "/api/ps4/install",
-        &body(json!({"addr": "localhost", "path": "/data/pkg/game.pkg"})),
+        &body(json!({"addr": CLEARED, "path": "/data/pkg/game.pkg"})),
     )
     .await;
     assert_eq!(code, 200, "{v}");
     // The answer is as before, with the run's id beside it.
     assert_eq!(v["title_id"], "CUSA00001");
     let id = v["install_id"].as_str().unwrap().to_string();
-    let r = history_until(a, &id, |r| r["state"] != "running").await;
+    let r = history_of(CLEARED, a, &id, |r| r["state"] != "running").await;
     assert_eq!(r["state"], "done", "{r}");
     assert_eq!(r["source"], "console");
     assert_eq!(r["verified"], "/user/app/CUSA00001");
@@ -63,14 +76,14 @@ async fn an_install_on_the_ps4_goes_through_its_steps_and_is_kept() {
         ]
     );
     // Kept on this computer, per PS4.
-    let kept = crate::install_runs::read_history(&dir.0, "localhost", 10);
+    let kept = crate::install_runs::read_history(&dir.0, CLEARED, 10);
     assert_eq!(kept[0].id, id);
     // Cleared: nothing is left of it, and clearing again is no error.
     for _ in 0..2 {
-        let b = body(json!({"addr": "localhost"}));
+        let b = body(json!({"addr": CLEARED}));
         let (code, v) = req(a, "POST", "/api/ps4/install/history/clear", &b).await;
         assert_eq!(code, 200, "{v}");
-        let (_, v) = req(a, "GET", "/api/ps4/install/history?addr=localhost", b"").await;
+        let (_, v) = req(a, "GET", "/api/ps4/install/history?addr=127.0.0.1", b"").await;
         assert!(!v["runs"].as_array().unwrap().iter().any(|r| r["id"] == id));
     }
 }

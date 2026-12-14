@@ -111,6 +111,7 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { errorWords, setStopper, track, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
+import { consoleInstallOrder } from "../lib/consoleInstallOrder";
 import { useLangStore, useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -937,14 +938,14 @@ function Browser({
         ]
       : []),
     ...(onlyOne ? [{ label: tr("rename"), icon: Pencil, onClick: () => setAsk({ kind: "rename", entry: onlyOne }) }] : []),
-    // Every picked package goes on the install list, in the order shown.
+    // Every picked package goes on the install list: games first, then updates, then add-ons.
     ...(pickedPkgs.length > 0
       ? [
           {
             label: tr("files_install_picked", { count: pickedPkgs.length }),
             icon: PackagePlus,
             onClick: () => {
-              addInstall(addr, "console", pickedPkgs.map((e) => join(path, e.name)));
+              void consoleInstallOrder(addr, pickedPkgs.map((e) => join(path, e.name))).then((paths) => addInstall(addr, "console", paths));
               setNotice({ tone: "good", text: tr("install_added_count", { count: pickedPkgs.length }), toInstall: true });
             },
           },

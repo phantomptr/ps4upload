@@ -3616,7 +3616,7 @@ export async function listQueue(addr?: string, opts?: RequestOptions): Promise<Q
 export async function addToQueue(
   addr: string,
   kind: QueueKind,
-  req: Record<string, string>,
+  req: Record<string, string | boolean>,
   extra: { label?: string; position?: number } = {},
   opts?: RequestOptions,
 ): Promise<QueueItem> {
@@ -3631,11 +3631,16 @@ export async function pauseQueueItem(id: string, opts?: RequestOptions): Promise
   await request(`/api/queue/${q(id)}/pause`, { method: "POST", ...opts });
 }
 
-/** Back in line; `reinstall` uninstalls the game the PS4 already has first. */
-export async function resumeQueueItem(id: string, reinstall = false, opts?: RequestOptions): Promise<void> {
+/** Back in line; for an install of a game the PS4 already has, `reinstall` uninstalls it first and
+ *  `over` installs over it. */
+export async function resumeQueueItem(
+  id: string,
+  how: "again" | "reinstall" | "over" = "again",
+  opts?: RequestOptions,
+): Promise<void> {
   await request(`/api/queue/${q(id)}/resume`, {
     method: "POST",
-    json: reinstall ? { reinstall: true } : {},
+    json: how === "again" ? {} : { [how]: true },
     ...opts,
   });
 }
@@ -5151,6 +5156,9 @@ export interface ConsoleBackupStatus {
   step: string;
   files: number;
   bytes: number;
+  /** Games whose saves were gone through, of how many (0 until they are listed). */
+  gamesDone: number;
+  games: number;
   folder: string;
   error?: string;
   skipped: string[];
@@ -5165,15 +5173,20 @@ function parseConsoleBackup(v: unknown): ConsoleBackupStatus {
     step: str(o, "step") ?? "users",
     files: num(o.files),
     bytes: num(o.bytes),
+    gamesDone: num(o.games_done),
+    games: num(o.games),
     folder: str(o, "folder") ?? "",
     error: str(o, "error"),
     skipped: Array.isArray(o.skipped) ? o.skipped.filter((x): x is string => typeof x === "string") : [],
   };
 }
 
-/** Starts a backup of the PS4 to this computer (read only on the PS4). */
-export async function startConsoleBackup(addr: string, opts?: RequestOptions): Promise<ConsoleBackupStatus> {
-  return parseConsoleBackup(await request("/api/ps4/backup", { method: "POST", json: { addr }, ...opts }));
+/** Starts a backup of the PS4 to this computer (read only on the PS4), into `dest` or else the
+ *  app's own data folder. */
+export async function startConsoleBackup(addr: string, dest?: string, opts?: RequestOptions): Promise<ConsoleBackupStatus> {
+  return parseConsoleBackup(
+    await request("/api/ps4/backup", { method: "POST", json: dest ? { addr, dest } : { addr }, ...opts }),
+  );
 }
 
 export async function consoleBackupStatus(id: string, opts?: RequestOptions): Promise<ConsoleBackupStatus> {

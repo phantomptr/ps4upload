@@ -26,6 +26,7 @@ import { useRoomsSource } from "./PlayRoom/RoomsTab";
 import { KnockForm } from "../../components/RoomsBrowserCore";
 import { findRoom, roomCodeOf, type FindAnswer } from "../../lib/room/roomCode";
 import type { RoomsSource } from "../../lib/room/hubRooms";
+import { readAnyCode } from "../../join/anyCode";
 import { DEFAULT_HUB, canWatchOnConsole, handoffLink } from "../../join/consoleHandoff";
 import { ConsoleStep } from "../../join/ConsolePage";
 
@@ -178,7 +179,16 @@ export async function okToStartPlay(tr: Tr, confirm: Confirm): Promise<boolean> 
  * app, /play?join=…) and play their PS4 as Player 2, 3 or 4, in the same picture box as Play.
  * The app decodes with WebCodecs (a secure page), the lowest-delay path.
  */
-export function JoinAFriend({ pending: given, onPendingDone }: { pending?: string | null; onPendingDone?: () => void } = {}) {
+export function JoinAFriend({
+  pending: given,
+  onPendingDone,
+  onSelfCode,
+}: {
+  pending?: string | null;
+  onPendingDone?: () => void;
+  /** What was typed is a code from Another device at home, not a room's. */
+  onSelfCode?: (text: string) => void;
+} = {}) {
   // /play?join=<a friend's Play Room link>: a link opened in the app.
   const [params, setParams] = useSearchParams();
   const pending = given ?? (params.get("join")?.trim() || null);
@@ -237,9 +247,12 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
       if (raw.trim()) {
         const link = parseJoinLink(raw);
         if (link) return go(link, who);
+        if (onSelfCode && readAnyCode(raw).kind === "self") return onSelfCode(raw);
         if (!roomCodeOf(raw)) return setBad("link");
         code = raw;
       }
+      if (onSelfCode && readAnyCode(code).kind === "self") return onSelfCode(code);
+      if (parseJoinLink(code)) return go(parseJoinLink(code)!, who);
       setCodeInLink(!!raw.trim());
       if (busy.current || !rememberName(who)) return;
       setLooking(true);
@@ -250,7 +263,7 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
       if (r.pw) return setCodeRoom({ link: r.link, code: roomCodeOf(code) ?? code });
       return go(r.link, who);
     },
-    [go, nearby, source, hub, notice],
+    [go, nearby, source, hub, notice, onSelfCode],
   );
 
   // A link opened in the app: the invite step (the name, filled in when one was used before,
@@ -270,7 +283,13 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
       );
     const link = parseJoinLink(pending);
     setInvite(link);
-    setBad(link ? null : "link");
+    // (A room code typed where another kind goes comes here as it is: the form has it.)
+    const code = !link && roomCodeOf(pending) ? pending : null;
+    if (code) {
+      setText("");
+      setCodeText(code);
+    }
+    setBad(link || code ? null : "link");
     // Once per link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending]);
@@ -498,7 +517,7 @@ export function JoinAFriend({ pending: given, onPendingDone }: { pending?: strin
             setBad(null);
           }}
           placeholder={EXAMPLE_CODE}
-          maxLength={9}
+          maxLength={14}
           autoCapitalize="characters"
           autoComplete="off"
           className="font-mono"

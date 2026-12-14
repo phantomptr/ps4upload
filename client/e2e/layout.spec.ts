@@ -131,7 +131,7 @@ test("Home says Checking while the PS4 has not answered yet, not that it needs s
   });
   await openScreen(page, "/home", "Home");
   const card = page.getByTestId("home-console");
-  await expect(card.getByText("Checking…")).toBeVisible();
+  await expect(card.getByText("Checking…").first()).toBeVisible();
   await expect(card.getByText("Connect a PS4 to get started")).toHaveCount(0);
   release();
   await expect(card.getByText("Your PS4 is ready")).toBeVisible();

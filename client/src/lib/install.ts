@@ -60,6 +60,8 @@ export interface InstallItem {
   preparing: boolean;
   /** Uninstall the title first (the person asked to install it again). */
   reinstall: boolean;
+  /** Asked to install over the game the PS4 has. */
+  over: boolean;
   problem?: InstallProblem;
 }
 
@@ -226,6 +228,7 @@ export function fromQueueItem(item: QueueItem): InstallItem {
     restSec: count(progress.rest_sec),
     preparing: progress.preparing === true,
     reinstall: !!item.uninstallFirst,
+    over: item.request.over === true,
     problem: state === "already" ? undefined : queueProblem(item),
   };
 }
@@ -238,6 +241,12 @@ export function canRemove(item: InstallItem): boolean {
     item.state === "already" ||
     item.state === "failed"
   );
+}
+
+/** A package the PS4 refused as already installed can be tried over the game there: a whole game,
+ *  as far as is known, that was not tried that way yet. */
+export function canInstallOver(item: InstallItem): boolean {
+  return item.state === "already" && !item.over && !item.patch && (item.type === null || item.type === "PS4GD");
 }
 
 export function isBusy(item: InstallItem): boolean {

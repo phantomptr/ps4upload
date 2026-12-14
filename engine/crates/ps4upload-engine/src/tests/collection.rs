@@ -406,3 +406,52 @@ async fn an_nfs_source_is_watched_and_its_packages_renamed_only_when_allowed() {
         "{v}"
     );
 }
+
+/// A copy on a saved server: deleted there only for good, only when nothing uses it, and never a
+/// file outside the watched folders.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_on_a_server_is_deleted_there() {
+    let pkg = fixture::bytes(&fixture::Pkg::default());
+    crate::sources::pool::testing::install_global(&[
+        ("/coll-del/games/re2.pkg", pkg.as_slice()),
+        ("/coll-del/other/re2.pkg", pkg.as_slice()),
+    ]);
+    let work = TempDir::new("collection-del");
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st).await;
+    let form = json!({ "source": {"name": "NAS", "protocol": "nfs", "host": "192.0.2.31",
+                                  "share": "/srv", "user": "1000:1000"} });
+    let (code, v) = req(a, "POST", "/api/sources", form.to_string().as_bytes()).await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["id"].as_str().unwrap().to_string();
+    let folder = format!("remote://{id}/coll-del/games");
+    let body = json!({ "folders": [folder], "online_covers": false });
+    req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        body.to_string().as_bytes(),
+    )
+    .await;
+    let copy = format!("{folder}/re2.pkg");
+    let outside = format!("remote://{id}/coll-del/other/re2.pkg");
+    let ask = |paths: &[&String], for_good: bool| {
+        json!({ "paths": paths, "for_good": for_good }).to_string()
+    };
+    let route = "/api/collection/copies/remove";
+    // No trash on a server: said, nothing done. (A computer without one is refused before that.)
+    let (code, v) = req(a, "POST", route, ask(&[&copy], false).as_bytes()).await;
+    if code == 200 {
+        assert_eq!(v["failed"][0]["code"], "needs_for_good", "{v}");
+    }
+    let (_, v) = req(a, "POST", route, ask(&[&outside], true).as_bytes()).await;
+    assert_eq!(v["removed"], json!([]), "{v}");
+    let (code, v) = req(a, "POST", route, ask(&[&copy], true).as_bytes()).await;
+    assert_eq!((code, &v["removed"]), (200, &json!([copy])), "{v}");
+    assert_eq!(v["freed"], pkg.len(), "{v}");
+    let (_, v) = req(a, "GET", "/api/collection/library", b"").await;
+    assert_eq!(v["titles"], json!([]), "{v}");
+    let (_, v) = req(a, "POST", route, ask(&[&copy], true).as_bytes()).await;
+    assert_eq!(v["failed"][0]["code"], "gone", "{v}");
+}

@@ -133,7 +133,8 @@ export interface Extras {
 export interface RemoveResult {
   mode: "trash" | "delete";
   removed: string[];
-  failed: { path: string; why: string }[];
+  /** `code` (a copy on a server): `in_use`, `read_only`, `offline`, `gone`, `other`; else "". */
+  failed: { path: string; code: string; why: string }[];
   freed: number;
 }
 
@@ -380,7 +381,7 @@ async function remove(route: string, paths: string[], forGood: boolean, opts?: R
   return {
     mode: o.mode === "delete" ? "delete" : "trash",
     removed: strings(o.removed),
-    failed: arr(o.failed).map((f) => ({ path: s(obj(f).path), why: s(obj(f).why) })),
+    failed: arr(o.failed).map((f) => ({ path: s(obj(f).path), code: s(obj(f).code), why: s(obj(f).why) })),
     freed: n(o.freed),
   };
 }

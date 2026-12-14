@@ -129,7 +129,8 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
 
   // A console the app can't reach through the helper (not jailbroken, or the helper not sent):
   // Remote Play itself needs no helper, only the PIN pairing.
-  const showStock = useConsoleRuntime(addr).light === "idle" && s.states.pair !== "ok";
+  const runtime = useConsoleRuntime(addr);
+  const showStock = runtime.light === "idle" && s.states.pair !== "ok";
   const read = s.read;
   // The account ID this app set for the signed-in user, when the console no longer has it.
   const keptId = read?.userId ? keptAccountId(addr, read.userId) : null;
@@ -138,8 +139,9 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
   // The offline sign-in this app ran here, checked after the restart: what the app can read, and
   // the most likely reason when the PS4 does not show it.
   const mark = s.signInMark;
+  const firmware = runtime.status?.firmware;
   const check =
-    mark && s.signIn.kind !== "gone" ? signInCheck({ mark, connected: s.connected, phase: s.signIn, read, np: s.np }) : null;
+    mark && s.signIn.kind !== "gone" ? signInCheck({ mark, connected: s.connected, phase: s.signIn, read, np: s.np, firmware }) : null;
 
   const pinForm = (
     <PinPairForm
@@ -491,7 +493,7 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
           </Callout>
         )}
         {mark && check && (
-          <SignInCheckPanel addr={addr} check={check} mark={mark} now={read?.name ?? ""} onOpen={(k) => setOpened(k)} />
+          <SignInCheckPanel addr={addr} check={check} mark={mark} now={read?.name ?? ""} firmware={firmware} onOpen={(k) => setOpened(k)} />
         )}
         {addUser && (
           <AddUserGuide
