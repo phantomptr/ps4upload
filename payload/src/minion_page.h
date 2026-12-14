@@ -27,7 +27,7 @@ typedef struct {
     char sid[33];     /* the session (cookie minion_sid): 32 hex */
     int new_sid;      /* no session yet: one is set with this answer, and no POST is taken */
     char token[33];   /* the token this session's forms carry */
-    int app;          /* shown in the PS4Upload Minion app's own window (cookie minion_app) */
+    int app;          /* shown in the PS4Upload Minion app's own window (cookie minionapp) */
     int answered;     /* a response was written */
 } mpg_t;
 

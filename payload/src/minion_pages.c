@@ -38,7 +38,7 @@ int ava1_platform_random(uint8_t *buf, size_t n);
  * this cookie for as long as the window is open (the PS4's Internet Browser keeps other cookies).
  * Such a window has no bar and no way out, so the pages give it one: "Close Minion" creates
  * APP_CLOSE_FILE and the app ends (apps/minion/src/minion.h: MINION_CLOSE_FILE). */
-#define APP_COOKIE "minion_app"
+#define APP_COOKIE "minionapp"
 #ifndef APP_CLOSE_FILE
 #define APP_CLOSE_FILE "/data/ps4upload-minion/close"
 #endif

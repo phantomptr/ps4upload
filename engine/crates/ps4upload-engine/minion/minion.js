@@ -87,8 +87,8 @@
 
   var app = doc.body.getAttribute("data-app");
   try {
-    if (!app && /[?&]app=1(&|$)/.test(window.location.search)) window.sessionStorage.setItem("minion_app", "1");
-    if (!app) app = window.sessionStorage.getItem("minion_app");
+    if (!app && /[?&]app=1(&|$)/.test(window.location.search)) window.sessionStorage.setItem("minionapp", "1");
+    if (!app) app = window.sessionStorage.getItem("minionapp");
   } catch (err) { /* no storage: ○ does nothing there, the links still work */ }
 
   function back() {
