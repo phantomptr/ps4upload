@@ -947,7 +947,6 @@ const ar: Translations = {
   settings_no_match: "لا يوجد إعداد يطابق بحثك.",
   settings_ps4_none_title: "لا يوجد جهاز PS4 بعد",
   settings_ps4_none_body: "أضف جهاز PS4 من شاشة الاتصال، وستجد إعداداته الخاصة هنا.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "هذه الإعدادات لجهاز PS4 هذا فقط. لكل جهاز من أجهزتك إعداداته الخاصة، وتنتقل معه إلى أجهزتك الأخرى.",
   settings_group_general: "عام",
   settings_group_network: "غرفة اللعب وTailscale",

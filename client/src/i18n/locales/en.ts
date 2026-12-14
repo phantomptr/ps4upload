@@ -882,7 +882,6 @@ const en: Translations = {
   settings_no_match: "No setting matches your search.",
   settings_ps4_none_title: "No PS4 yet",
   settings_ps4_none_body: "Add your PS4 on the Connection screen, then its own settings are here.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "These settings belong to this PS4 only. Each of your consoles keeps its own, and they follow it to your other devices.",
   settings_group_general: "General",
   settings_group_network: "Play Room and Tailscale",

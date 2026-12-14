@@ -947,7 +947,6 @@ const ptBR: Translations = {
   settings_no_match: "Nenhuma configuração corresponde à sua busca.",
   settings_ps4_none_title: "Nenhum PS4 ainda",
   settings_ps4_none_body: "Adicione seu PS4 na tela Conexão e as configurações dele aparecem aqui.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Estas configurações são só deste PS4. Cada console seu tem as próprias, e elas o acompanham nos seus outros dispositivos.",
   settings_group_general: "Geral",
   settings_group_network: "Sala de jogo e Tailscale",

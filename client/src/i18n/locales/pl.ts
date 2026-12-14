@@ -947,7 +947,6 @@ const pl: Translations = {
   settings_no_match: "Żadne ustawienie nie pasuje do wyszukiwania.",
   settings_ps4_none_title: "Brak PS4",
   settings_ps4_none_body: "Dodaj swoją PS4 na ekranie Połączenie, a jej własne ustawienia pojawią się tutaj.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Te ustawienia dotyczą tylko tej PS4. Każda konsola ma własne i przechodzą one razem z nią na inne twoje urządzenia.",
   settings_group_general: "Ogólne",
   settings_group_network: "Pokój gry i Tailscale",

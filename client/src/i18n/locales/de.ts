@@ -947,7 +947,6 @@ const de: Translations = {
   settings_no_match: "Keine Einstellung passt zu deiner Suche.",
   settings_ps4_none_title: "Noch keine PS4",
   settings_ps4_none_body: "Füge deine PS4 auf dem Bildschirm „Verbindung“ hinzu, dann findest du hier ihre eigenen Einstellungen.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Diese Einstellungen gelten nur für diese PS4. Jede deiner Konsolen hat ihre eigenen, und sie folgen ihr auf deine anderen Geräte.",
   settings_group_general: "Allgemein",
   settings_group_network: "Spieleraum und Tailscale",

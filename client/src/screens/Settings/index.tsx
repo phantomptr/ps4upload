@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router";
 import { AppWindow, Gamepad2, Search, TriangleAlert } from "lucide-react";
 import { EmptyState, Input, PageHeader, Tabs, tabId } from "../../components";
@@ -34,7 +34,7 @@ import { useSelectedAddr } from "../../state/selectedConsole";
 import { trayPossible } from "../../state/tray";
 import { PlayAppInstall } from "../Play/PlayAppInstall";
 import { LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
-import { Connecting, NoPs4, OnOtherScreens, Ps4Picker, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
+import { Connecting, NoPs4, OnOtherScreens, Ps4Name, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
 import { SecureConnection } from "./SecureConnection";
 import { ArtworkCache, FolderSizesSetting, SystemFiles, UploadBehavior } from "./UploadSections";
 import { GroupHeading, Section } from "./SettingsLayout";
@@ -66,8 +66,8 @@ interface Group {
 
 /**
  * Settings, in two tabs: App (this device, and choices that are the same for every console) and
- * This PS4 (one console's own, with a picker that starts on the selected console), each a page of
- * groups. Addresses: settingsTabs.ts. The search shows the sections it finds in both tabs.
+ * This PS4 (the settings of the console picked at the top), each a page of groups. A link for
+ * another console (`?console=`) picks it first. Addresses: settingsTabs.ts. The search shows the sections it finds in both tabs.
  */
 export default function Settings() {
   const tr = useTr();
@@ -75,7 +75,16 @@ export default function Settings() {
   const location = useLocation();
   const { tab, anchor } = settingsPlace(params, location.hash);
   const consoles = useConsolesStore((s) => s.consoles);
-  const ps4 = settingsConsole(params.get("console"), consoles, useSelectedAddr());
+    // The link picks its console at the top, then the address drops it: left there, picking another
+  // one would bring this one back.
+  const requested = params.get("console");
+  const selected = useSelectedAddr();
+  useEffect(() => {
+    if (tab !== "ps4" || !requested) return;
+    if (requested !== selected && consoles.some((c) => c.addr === requested)) useConsolesStore.getState().select(requested);
+    setParams({ tab: "ps4" }, { replace: true });
+  }, [tab, requested, selected, consoles, setParams]);
+  const ps4 = settingsConsole(requested, consoles, selected);
   const root = useRef<HTMLDivElement>(null);
   useScrollToSection(root, anchor, location.key);
 
@@ -117,8 +126,7 @@ export default function Settings() {
           value={tab}
           onChange={(id) => {
             setSearch({ text: "", at: "" });
-            const picked = params.get("console");
-            setParams(id === "ps4" ? { tab: "ps4", ...(picked ? { console: picked } : {}) } : {}, { replace: true });
+            setParams(id === "ps4" ? { tab: "ps4" } : {}, { replace: true });
           }}
           ariaLabel={tr("nav_settings")}
           idPrefix="settings"
@@ -146,11 +154,7 @@ export default function Settings() {
       >
         {!searching && tab === "ps4" && (
           <div className="min-w-0 md:col-span-2">
-            {ps4 ? (
-              <Ps4Picker addr={ps4.addr} onPick={(addr) => setParams({ tab: "ps4", console: addr }, { replace: true })} />
-            ) : (
-              <NoPs4 />
-            )}
+            {ps4 ? <Ps4Name console={ps4} /> : <NoPs4 />}
           </div>
         )}
         {searching && shown.length === 0 && (

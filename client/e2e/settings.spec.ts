@@ -51,7 +51,7 @@ test("an address opens its section, the older ones too, and a search with no mat
   }
   await ps4.click();
   await expect(page).toHaveURL(/tab=ps4/);
-  await expect(page.getByTestId("settings-ps4-picker")).toHaveValue("192.0.2.10");
+  await expect(page.getByTestId("settings-ps4-name")).toContainText("192.0.2.10");
   await page.getByPlaceholder("Search settings").fill("zzzz no such setting");
   await expect(page.getByText("No setting matches your search.")).toBeVisible();
   // Choosing a tab ends the search.
@@ -63,7 +63,7 @@ test("an address opens its section, the older ones too, and a search with no mat
   expect(errors).toEqual([]);
 });
 
-test("This PS4 is about the PS4 picked there, and says so with none", async ({ page }) => {
+test("This PS4 is about the PS4 picked at the top, and says so with none", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
   await page.goto("/#/settings?tab=ps4");
@@ -75,12 +75,12 @@ test("This PS4 is about the PS4 picked there, and says so with none", async ({ p
     ),
   );
   await page.reload();
-  const picker = page.getByTestId("settings-ps4-picker");
-  await expect(picker).toHaveValue("192.0.2.10");
-  await picker.selectOption("192.0.2.11");
-  await expect(page).toHaveURL(/console=192\.0\.2\.11/);
-  await expect(picker).toHaveValue("192.0.2.11");
-  // The other screens are about the selected PS4, so it is selected first.
+  const name = page.getByTestId("settings-ps4-name");
+  await expect(name).toHaveText("Den (192.0.2.10)");
+  // A link for another PS4 picks it for the whole app, and leaves the address.
+  await page.goto("/#/settings?tab=ps4&console=192.0.2.11");
+  await expect(name).toHaveText("Attic (192.0.2.11)");
+  await expect(page).not.toHaveURL(/console=/);
   await page.getByRole("button", { name: "Fan threshold" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ps4upload.consoles.v1") ?? "{}").selected)).toBe("192.0.2.11");
   await expect(page).toHaveURL(/\/console/);

@@ -947,7 +947,6 @@ const fr: Translations = {
   settings_no_match: "Aucun réglage ne correspond à votre recherche.",
   settings_ps4_none_title: "Pas encore de PS4",
   settings_ps4_none_body: "Ajoutez votre PS4 sur l'écran Connexion, ses réglages propres seront alors ici.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Ces réglages concernent seulement cette PS4. Chacune de vos consoles a les siens, et ils la suivent sur vos autres appareils.",
   settings_group_general: "Général",
   settings_group_network: "Salle de jeu et Tailscale",

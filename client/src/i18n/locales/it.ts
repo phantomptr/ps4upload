@@ -947,7 +947,6 @@ const it: Translations = {
   settings_no_match: "Nessuna impostazione corrisponde alla ricerca.",
   settings_ps4_none_title: "Ancora nessuna PS4",
   settings_ps4_none_body: "Aggiungi la tua PS4 nella schermata Connessione, poi qui trovi le sue impostazioni.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Queste impostazioni valgono solo per questa PS4. Ogni tua console ha le sue, e la seguono sugli altri tuoi dispositivi.",
   settings_group_general: "Generale",
   settings_group_network: "Stanza di gioco e Tailscale",

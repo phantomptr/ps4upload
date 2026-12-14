@@ -947,7 +947,6 @@ const ru: Translations = {
   settings_no_match: "Ни одна настройка не подходит под ваш запрос.",
   settings_ps4_none_title: "PS4 пока нет",
   settings_ps4_none_body: "Добавьте PS4 на экране «Подключение», и здесь появятся её собственные настройки.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Эти настройки относятся только к этой PS4. У каждой консоли свои настройки, и они переходят вместе с ней на другие ваши устройства.",
   settings_group_general: "Общие",
   settings_group_network: "Игровая комната и Tailscale",

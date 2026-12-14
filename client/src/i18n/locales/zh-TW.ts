@@ -947,7 +947,6 @@ const zhTW: Translations = {
   settings_no_match: "沒有符合搜尋的設定。",
   settings_ps4_none_title: "還沒有 PS4",
   settings_ps4_none_body: "在連線畫面加入你的 PS4，它自己的設定就會顯示在這裡。",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "這些設定只屬於這台 PS4。每台主機都有自己的設定，並會同步到你的其他裝置。",
   settings_group_general: "一般",
   settings_group_network: "暢玩房間和 Tailscale",

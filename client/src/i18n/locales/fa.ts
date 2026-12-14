@@ -947,7 +947,6 @@ const fa: Translations = {
   settings_no_match: "هیچ تنظیمی با جست‌وجوی شما جور نیست.",
   settings_ps4_none_title: "هنوز PS4ای نیست",
   settings_ps4_none_body: "PS4 خود را در صفحهٔ اتصال اضافه کنید؛ سپس تنظیمات مخصوصش اینجاست.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "این تنظیمات فقط مال همین PS4 است. هر کنسول شما تنظیمات خودش را دارد و همراهش به دستگاه‌های دیگرتان می‌رود.",
   settings_group_general: "عمومی",
   settings_group_network: "اتاق بازی و Tailscale",

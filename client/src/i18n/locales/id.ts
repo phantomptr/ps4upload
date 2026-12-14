@@ -947,7 +947,6 @@ const id: Translations = {
   settings_no_match: "Tidak ada pengaturan yang cocok dengan pencarian Anda.",
   settings_ps4_none_title: "Belum ada PS4",
   settings_ps4_none_body: "Tambahkan PS4 Anda di layar Koneksi, lalu pengaturannya sendiri ada di sini.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Pengaturan ini hanya milik PS4 ini. Setiap konsol Anda punya pengaturannya sendiri, dan pengaturan itu ikut ke perangkat Anda yang lain.",
   settings_group_general: "Umum",
   settings_group_network: "Ruang Main dan Tailscale",

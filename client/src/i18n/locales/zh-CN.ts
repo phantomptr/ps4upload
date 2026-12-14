@@ -947,7 +947,6 @@ const zhCN: Translations = {
   settings_no_match: "没有符合搜索的设置。",
   settings_ps4_none_title: "还没有 PS4",
   settings_ps4_none_body: "在连接页面添加你的 PS4，它自己的设置就会显示在这里。",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "这些设置只属于这台 PS4。每台主机都有自己的设置，并会同步到你的其他设备。",
   settings_group_general: "常规",
   settings_group_network: "畅玩房间和 Tailscale",

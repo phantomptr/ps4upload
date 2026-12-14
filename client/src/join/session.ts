@@ -27,7 +27,7 @@ import { rpInput } from "../state/rpInput";
 import { setScreenWakeReason } from "../lib/androidScreenWake";
 import { setPadForwardReason } from "../lib/androidPadBridge";
 import { SwipePlayer } from "../lib/padSwipe";
-import { installPadTouchReceiver, padTouchState, setPadTouchpad } from "../lib/padTouchpad";
+import { installPadTouchReceiver, padPsHeld, padTouchState, setPadTouchpad } from "../lib/padTouchpad";
 import type { NetPath } from "./netPath";
 import type { JoinTransport } from "./rtcTransport";
 import { TrackPlayer } from "./trackPlayer";
@@ -212,12 +212,12 @@ export function devicePad(): PadState {
   const pads = padFromGamepads(gamepadsOf(typeof navigator === "undefined" ? undefined : navigator), profileFor, deadzonesFor);
   const touch = rpInput.touchPad;
   const merged = mergePads(mergePads(pads, padFromKeys(guestHeld, guestKeymap())), touch);
-  // The page's own PS button (the bar's, the guide's).
+  // The page's own PS button (the bar's, the guide's), or the controller's as the app reads it.
   // The controller's own touchpad, which the Gamepad API never gives (lib/padTouchpad.ts), then a
   // key set to swipe.
   const pt = padTouchState();
   const swipe = guestSwipes.read(swipesFromKeys(guestHeld, guestKeymap()), performance.now());
-  const buttons = merged.buttons | (rpInput.ps ? PadButton.PS : 0) | (pt.click ? PadButton.TOUCHPAD : 0);
+  const buttons = merged.buttons | (rpInput.ps || padPsHeld() ? PadButton.PS : 0) | (pt.click ? PadButton.TOUCHPAD : 0);
   return { ...merged, buttons, touch: pt.touch ?? touch.touch ?? swipe, motion: rpInput.motion ?? null };
 }
 

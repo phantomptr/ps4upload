@@ -947,7 +947,6 @@ const hu: Translations = {
   settings_no_match: "Egy beállítás sem felel meg a keresésnek.",
   settings_ps4_none_title: "Még nincs PS4",
   settings_ps4_none_body: "Add hozzá a PS4-et a Kapcsolat képernyőn, és a saját beállításai itt jelennek meg.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Ezek a beállítások csak erre a PS4-re vonatkoznak. Minden konzolnak sajátja van, és követik a konzolt a többi eszközödre is.",
   settings_group_general: "Általános",
   settings_group_network: "Játékszoba és Tailscale",

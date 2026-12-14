@@ -17366,7 +17366,7 @@
     },
     "/api/minion/app/open": {
       "post": {
-        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then shows\nMinion in a window of its own).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -17421,7 +17421,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Start PS4Upload Minion on a PS4: it opens Minion in the Internet Browser",
+        "summary": "Start PS4Upload Minion on a PS4: it shows Minion in a window of its own",
         "tags": [
           "minion"
         ],
@@ -19071,7 +19071,7 @@
     },
     "/api/play/app/open": {
       "post": {
-        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then opens\nthe Internet Browser on Minion's address).",
+        "description": "`POST /api/<app>/app/open {addr}`: starts the app on the PS4 (PS4Upload Minion then shows\nMinion in a window of its own).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",

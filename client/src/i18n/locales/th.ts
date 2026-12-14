@@ -947,7 +947,6 @@ const th: Translations = {
   settings_no_match: "ไม่มีการตั้งค่าที่ตรงกับคำค้นหา",
   settings_ps4_none_title: "ยังไม่มี PS4",
   settings_ps4_none_body: "เพิ่ม PS4 ของคุณที่หน้าการเชื่อมต่อ แล้วการตั้งค่าของเครื่องจะอยู่ที่นี่",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "การตั้งค่าเหล่านี้เป็นของ PS4 เครื่องนี้เท่านั้น คอนโซลแต่ละเครื่องมีของตัวเอง และติดตามไปยังอุปกรณ์อื่นของคุณด้วย",
   settings_group_general: "ทั่วไป",
   settings_group_network: "ห้องเล่นเกมและ Tailscale",

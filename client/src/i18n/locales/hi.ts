@@ -947,7 +947,6 @@ const hi: Translations = {
   settings_no_match: "आपकी खोज से कोई सेटिंग नहीं मिली।",
   settings_ps4_none_title: "अभी कोई PS4 नहीं",
   settings_ps4_none_body: "कनेक्शन स्क्रीन पर अपना PS4 जोड़ें, फिर उसकी अपनी सेटिंग्स यहाँ मिलेंगी।",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "ये सेटिंग्स सिर्फ़ इसी PS4 की हैं। आपके हर कंसोल की अपनी सेटिंग्स होती हैं, और वे आपके दूसरे डिवाइसों पर भी साथ जाती हैं।",
   settings_group_general: "सामान्य",
   settings_group_network: "प्ले रूम और Tailscale",

@@ -13,6 +13,14 @@ What's new in PS4Upload, written for humans.
 - **Delete a game folder**: a game's page can now delete a whole game folder kept on this computer,
   from the copy's "…" menu. It goes to the Trash where there is one, after a question. A folder that
   holds another copy, or that is in use, is left alone.
+- **PS button on a Mac**: macOS sometimes stops passing a controller's PS button on to apps until the
+  controller is reconnected, so it did nothing in Play. The app now reads it from the controller itself.
+  Not tested on a PS4 yet.
+- **One place to choose the PS4**: Play › Another device and Settings › This PS4 now use the PS4 picked
+  at the top, and stay open when you pick another one. They had their own list, which could name a
+  different PS4.
+- **Play Rooms on a phone**: the chat and mic buttons no longer cover R1 and ○ on the on-screen
+  controller. Sideways they sit under the touchpad, upright above the controller.
 
 ---
 

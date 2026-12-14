@@ -947,7 +947,6 @@ const ja: Translations = {
   settings_no_match: "検索に一致する設定はありません。",
   settings_ps4_none_title: "PS4 がまだありません",
   settings_ps4_none_body: "接続画面で PS4 を追加すると、その PS4 の設定がここに表示されます。",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "これらの設定はこの PS4 専用です。本体ごとに別々の設定があり、ほかのデバイスにも引き継がれます。",
   settings_group_general: "一般",
   settings_group_network: "プレイルームと Tailscale",

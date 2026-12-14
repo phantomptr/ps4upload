@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { recallRoute, rememberRoute, staysOnConsoleSwitch } from "./consoleRoutes";
+import { PLAY_TAB_KEY, recallRoute, rememberRoute, staysOnConsoleSwitch } from "./consoleRoutes";
 
 describe("where each PS4 was left", () => {
   // The node test environment has no localStorage: a minimal in-memory one.
@@ -39,5 +39,19 @@ describe("where each PS4 was left", () => {
     expect(staysOnConsoleSwitch("/connection?tab=health")).toBe(false);
     expect(staysOnConsoleSwitch("/first-run")).toBe(true);
     expect(staysOnConsoleSwitch("/games")).toBe(false);
+  });
+
+  it("stays on Settings › This PS4 and Play › Another device, which follow the picked console", () => {
+    expect(staysOnConsoleSwitch("/settings?tab=ps4")).toBe(true);
+    expect(staysOnConsoleSwitch("/settings")).toBe(false);
+    expect(staysOnConsoleSwitch("/play")).toBe(false);
+    window.localStorage.setItem(PLAY_TAB_KEY, "device");
+    expect(staysOnConsoleSwitch("/play")).toBe(true);
+    expect(staysOnConsoleSwitch("/play?launch=PPSA00001")).toBe(false);
+    expect(staysOnConsoleSwitch("/play?mode=mine")).toBe(false);
+    expect(staysOnConsoleSwitch("/play/setup")).toBe(false);
+    window.localStorage.setItem(PLAY_TAB_KEY, "mine");
+    expect(staysOnConsoleSwitch("/play?mode=device")).toBe(true);
+    expect(staysOnConsoleSwitch("/play")).toBe(false);
   });
 });

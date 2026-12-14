@@ -947,7 +947,6 @@ const ko: Translations = {
   settings_no_match: "검색과 일치하는 설정이 없습니다.",
   settings_ps4_none_title: "아직 PS4가 없습니다",
   settings_ps4_none_body: "연결 화면에서 PS4를 추가하면 그 PS4의 설정이 여기에 표시됩니다.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "이 설정은 이 PS4에만 적용됩니다. 콘솔마다 자기 설정이 있고, 다른 기기에서도 그대로 따라갑니다.",
   settings_group_general: "일반",
   settings_group_network: "플레이 룸과 Tailscale",

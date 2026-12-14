@@ -947,7 +947,6 @@ const tr: Translations = {
   settings_no_match: "Aramanıza uyan ayar yok.",
   settings_ps4_none_title: "Henüz PS4 yok",
   settings_ps4_none_body: "PS4'ünizi Bağlantı ekranından ekleyin; kendi ayarları burada görünür.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Bu ayarlar yalnızca bu PS4'e aittir. Her konsolunuzun kendi ayarları vardır ve bunlar diğer cihazlarınıza da onunla birlikte gelir.",
   settings_group_general: "Genel",
   settings_group_network: "Oyun Odası ve Tailscale",

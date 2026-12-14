@@ -947,7 +947,6 @@ const vi: Translations = {
   settings_no_match: "Không có cài đặt nào khớp với tìm kiếm của bạn.",
   settings_ps4_none_title: "Chưa có PS4",
   settings_ps4_none_body: "Thêm PS4 của bạn ở màn hình Kết nối, rồi cài đặt riêng của nó sẽ ở đây.",
-  settings_ps4_picker: "PS4",
   settings_ps4_picker_hint: "Các cài đặt này chỉ thuộc về PS4 này. Mỗi máy có cài đặt riêng, và chúng đi theo máy sang các thiết bị khác của bạn.",
   settings_group_general: "Chung",
   settings_group_network: "Phòng chơi và Tailscale",
