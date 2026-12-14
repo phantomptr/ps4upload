@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.21
 
 - **Play your PS4 from anywhere, with nobody at home**: get a code at home under Play › Another
   device and type it on your other device: a car, a laptop, a TV or a phone. PS4Upload at home wakes
