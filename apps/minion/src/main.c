@@ -263,7 +263,8 @@ static int show(const char *url, int full) {
             say("the window did not close");
             break;
         }
-        if (!closing && unlink(MINION_CLOSE_FILE) == 0) {
+        /* (A file this app may not delete counts too: the helper clears it at the next start.) */
+        if (!closing && full && (unlink(MINION_CLOSE_FILE) == 0 || access(MINION_CLOSE_FILE, F_OK) == 0)) {
             say("close: %#x", sceWebBrowserDialogClose());
             closing = 1;
         }

@@ -75,7 +75,8 @@ test("This PS4 is about the PS4 picked at the top, and says so with none", async
     ),
   );
   await page.reload();
-  const name = page.getByTestId("settings-ps4-name");
+  // (The app keeps a hidden screen for each PS4 it showed.)
+  const name = page.getByTestId("settings-ps4-name").filter({ visible: true });
   await expect(name).toHaveText("Den (192.0.2.10)");
   // A link for another PS4 picks it for the whole app, and leaves the address.
   await page.goto("/#/settings?tab=ps4&console=192.0.2.11");

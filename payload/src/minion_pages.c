@@ -677,6 +677,7 @@ static void language_set(mpg_t *pg) {
  * bar (an older helper's 404 gets the system's own layout, which has "Close"). */
 static void window_ok(mpg_t *pg) {
     static const char t[] = "ok";
+    (void)unlink(APP_CLOSE_FILE); /* one left from before would close the new window */
     mp_send(pg, 200, "text/plain; charset=utf-8", t, sizeof t - 1, NULL);
 }
 
@@ -684,7 +685,7 @@ static void close_app(mpg_t *pg) {
     int fd;
     if (!mp_check(pg)) return;
     if (pg->app) {
-        fd = open(APP_CLOSE_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        fd = open(APP_CLOSE_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0600);
         if (fd >= 0) close(fd);
     }
     mp_redirect(pg, "/");
