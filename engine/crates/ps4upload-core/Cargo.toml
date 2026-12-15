@@ -11,4 +11,4 @@ serde.workspace = true
 # Same version as ps5upload-core.
 socket2 = "0.6"
 # This computer's interfaces, for the DDP subnet broadcasts (ddp.rs). Same as ps5upload-core.
-if-addrs = "0.15"
+if-addrs = "0.16"

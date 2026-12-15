@@ -110,7 +110,7 @@ crab_nat = { version = "0.8.1", default-features = false }
 # through axum's WebSocket support; "connect" adds the client.
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake"] }
 # This computer's addresses for LAN guests and ICE candidates.
-if-addrs = "0.15"
+if-addrs = "0.16"
 # Guests' names compared the way people read them (join_names.rs).
 unicode-normalization = "0.1.25"
 # Optional HTTPS for the web UI (https_serve.rs): a self-signed certificate made by rcgen on ring
