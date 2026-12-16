@@ -144,7 +144,7 @@ static void test_places_names_delete(void) {
     CHECK(ms_root(1, root, sizeof root) == 1 && strstr(root, MS_USB_DIR) != NULL);
     CHECK(ms_set_where(1) == 0 && ms_where() == 1);
     CHECK(ms_backup(TID, "Chapter 2", &r) == MS_OK && r.at == 1);
-    snprintf(p, sizeof p, "%s/" TID "/%s/" UA, root, r.stamp);
+    CHECK((size_t)snprintf(p, sizeof p, "%s/" TID "/%s/" UA, root, r.stamp) < sizeof p);
     CHECK(has(p, "sdimg_SAVE0", "image-1"));
 
     n = ms_list(TID, e, 8);

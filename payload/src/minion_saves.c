@@ -776,7 +776,8 @@ int ms_list(const char *tid, ms_entry_t *out, int max) {
                 continue;
             memset(&it, 0, sizeof it);
             it.at = at;
-            snprintf(it.stamp, sizeof it.stamp, "%s", e->d_name);
+            if (strlen(e->d_name) >= sizeof it.stamp) continue; /* (ms_stamp_ok: never) */
+            memcpy(it.stamp, e->d_name, strlen(e->d_name) + 1);
             read_meta(b, it.label, sizeof it.label, &it.seq);
             /* keep the newest `max`, newest first */
             for (i = 0; i < n && entry_newer(&out[i], &it); i++) {}

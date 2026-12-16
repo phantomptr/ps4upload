@@ -637,7 +637,7 @@ pub(crate) fn set_password(pw: Option<&str>) -> Result<(), room_seal::PwErr> {
 
 pub(crate) fn has_password() -> bool {
     // (Secrets that can't be read now: closed, not open.)
-    with_secrets(|s| s.has_password()).unwrap_or(true)
+    with_secrets(|s| s.has_password()) != Some(false)
 }
 
 /// A device tag's stored form: SHA-256 hex of the tag source.

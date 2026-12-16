@@ -537,5 +537,4 @@ mod tests {
         assert!(!f.exists() && dir.join("x.json.bad").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
-
 }
