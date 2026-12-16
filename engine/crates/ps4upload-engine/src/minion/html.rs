@@ -135,14 +135,37 @@ pub struct Frame<'a> {
 /// The controller's button symbols drawn as small pictures: the PS4's browser has no font with
 /// ✕, ○, △ or □, and showed an empty box (#156). For text already escaped, outside attributes.
 const PAD_GLYPHS: [(&str, &str); 4] = [
-    ("✕", r#"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="✕"><path d="M5 5L15 15M15 5L5 15" stroke="#8fc4ff" stroke-width="3" stroke-linecap="round"/></svg>"#),
-    ("○", r#"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="○"><circle cx="10" cy="10" r="6" fill="none" stroke="#ff7b7b" stroke-width="3"/></svg>"#),
-    ("△", r#"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="△"><path d="M10 4L16.5 15H3.5Z" fill="none" stroke="#5fd3a0" stroke-width="2.5" stroke-linejoin="round"/></svg>"#),
-    ("□", r#"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="□"><rect x="4.5" y="4.5" width="11" height="11" fill="none" stroke="#f3a0d6" stroke-width="2.5"/></svg>"#),
+    (
+        "✕",
+        r##"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="✕"><path d="M5 5L15 15M15 5L5 15" stroke="#8fc4ff" stroke-width="3" stroke-linecap="round"/></svg>"##,
+    ),
+    (
+        "○",
+        r##"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="○"><circle cx="10" cy="10" r="6" fill="none" stroke="#ff7b7b" stroke-width="3"/></svg>"##,
+    ),
+    (
+        "△",
+        r##"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="△"><path d="M10 4L16.5 15H3.5Z" fill="none" stroke="#5fd3a0" stroke-width="2.5" stroke-linejoin="round"/></svg>"##,
+    ),
+    (
+        "□",
+        r##"<svg class="pb" viewBox="0 0 20 20" role="img" aria-label="□"><rect x="4.5" y="4.5" width="11" height="11" fill="none" stroke="#f3a0d6" stroke-width="2.5"/></svg>"##,
+    ),
 ];
 
+#[cfg(test)]
+#[test]
+fn pad_glyphs_become_pictures() {
+    let out = pad_glyphs("press ✕ or ○, △ □");
+    assert_eq!(out.matches("<svg class=\"pb\"").count(), 4);
+    assert!(!out.contains("press ✕"));
+    assert_eq!(pad_glyphs("no symbols"), "no symbols");
+}
+
 pub fn pad_glyphs(escaped: &str) -> String {
-    PAD_GLYPHS.iter().fold(escaped.to_string(), |s, (k, v)| s.replace(k, v))
+    PAD_GLYPHS
+        .iter()
+        .fold(escaped.to_string(), |s, (k, v)| s.replace(k, v))
 }
 
 impl Frame<'_> {
