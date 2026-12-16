@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Minion: putting saves back works again.** Since 0.0.22 Minion keeps its own window open, and the PS4
+  took that window for a running game, so it said "Close the game first" (#157).
+- **Minion: the ✕ in "press ✕" shows.** The PS4's browser has no font with the controller's symbols and
+  showed an empty box; they are now drawn (#156).
+- **Minion's Saves (#157):** give a backup a name, delete a backup, and choose whether new backups go to
+  the PS4 or a USB drive. The page says where they are kept. Backups are listed in the order they were
+  made, even when the PS4's clock went back.
+
+---
+
+## 0.0.23
+
 - **Uploads after a short disconnect**: when the connection to the PS4 dropped and came back quickly, an
   upload could stand still for 10 minutes and then fail. It now carries on. Send the new helper to the
   PS4 for this.
