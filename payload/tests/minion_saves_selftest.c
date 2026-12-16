@@ -152,17 +152,18 @@ static void test_places_names_delete(void) {
     CHECK(n == 2 && !strcmp(e[0].label, "Chapter 2") && e[0].at == 1 && e[0].seq == 2);
     CHECK(n == 2 && !strcmp(e[1].label, "Chapter 1") && e[1].at == 0 && e[1].seq == 1);
 
-    /* a put-back from the USB drive keeps what the PS4 had on that drive */
+    /* a put-back from the USB drive keeps what the PS4 had, on the PS4 */
     put(ua, "sdimg_SAVE0", "image-2");
     sleep(1);
     CHECK(ms_restore(TID, 1, e[0].stamp, &r) == MS_OK && has(ua, "sdimg_SAVE0", "image-1"));
     n = ms_list(TID, e, 8);
-    CHECK(n == 3 && e[0].at == 1 && strlen(e[0].stamp) > 15 && e[0].seq == 3);
+    CHECK(n == 3 && e[0].at == 0 && strlen(e[0].stamp) > 15 && e[0].seq == 3);
 
     /* delete: only a backup that is there */
-    CHECK(ms_delete(TID, 1, "../x", &r) == MS_ERR);
+    CHECK(ms_delete(TID, 0, "../x", &r) == MS_ERR);
     CHECK(ms_delete(TID, 2, e[0].stamp, &r) == MS_ERR);
-    CHECK(ms_delete(TID, 1, e[0].stamp, &r) == MS_OK);
+    CHECK(ms_delete(TID, 1, e[0].stamp, &r) == MS_ERR); /* not on that drive */
+    CHECK(ms_delete(TID, 0, e[0].stamp, &r) == MS_OK);
     CHECK(ms_list(TID, e, 8) == 2);
 
     /* the drive is gone: back to this PS4, its backups are not listed */

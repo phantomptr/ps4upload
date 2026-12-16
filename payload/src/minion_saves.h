@@ -87,8 +87,8 @@ int ms_list(const char *tid, ms_entry_t *out, int max);
  * ms_where() says: MS_OK, MS_NOTHING (no saves),
  * MS_NO_SPACE, MS_BUSY (another backup or put-back runs), MS_ERR (nothing is kept then). */
 int ms_backup(const char *tid, const char *label, ms_result_t *r);
-/* Puts backup `stamp` of `tid` (at place `at`) back; what the PS4 had is kept first, in the same
- * place: MS_OK, MS_RUNNING (a game runs), MS_NOTHING, MS_NO_SPACE,
+/* Puts backup `stamp` of `tid` (at place `at`) back; what the PS4 had is kept first, on
+ * the PS4: MS_OK, MS_RUNNING (a game runs), MS_NOTHING, MS_NO_SPACE,
  * MS_BUSY, MS_ERR. */
 int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r);
 /* Deletes backup `stamp` of `tid` at place `at`: MS_OK, MS_BUSY, MS_ERR (no such backup). */

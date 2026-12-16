@@ -676,7 +676,8 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         ms_result_t s;
         int b;
         memset(&s, 0, sizeof s);
-        b = backup_locked(tid, at, NULL, MS_BEFORE, users, nu, &s);
+        /* (on the PS4 itself, as the question before it says: a USB drive can be pulled out) */
+        b = backup_locked(tid, 0, NULL, MS_BEFORE, users, nu, &s);
         if (b == MS_NO_SPACE) {
             r->need = s.need;
             r->free_bytes = s.free_bytes;
@@ -687,7 +688,7 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
             set_why(r, "the copy of the saves on the PS4 now failed, nothing was put back: %s", s.why);
             goto out;
         }
-        if (b == MS_OK) snprintf(safety, sizeof safety, "%s/%s/%s", root, tid, s.stamp);
+        if (b == MS_OK) snprintf(safety, sizeof safety, MS_BACKUPS "/%s/%s", tid, s.stamp);
         else safety[0] = 0;
     }
     for (i = 0; i < nu; i++) {
