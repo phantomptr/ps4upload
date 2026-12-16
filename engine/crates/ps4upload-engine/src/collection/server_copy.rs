@@ -68,7 +68,10 @@ fn watched(file: &path::RemotePath, folders: &[String]) -> bool {
 /// A job reads `listed` now, or waits to: the PS4 installs from it, it is being sent or checked,
 /// a package is being made from it, or it is in the queue.
 pub(super) fn in_use(st: &AppState, listed: &str) -> bool {
+    // The path itself, or one inside it (a whole game folder), in a queue item's request.
     let quoted = serde_json::Value::from(listed).to_string();
+    let open = quoted.trim_end_matches('"');
+    let names = [quoted.clone(), format!("{open}/"), format!("{open}\\\\")];
     st.pkg_host
         .served_within(Path::new(listed), crate::pkg_rename::IN_USE_FOR)
         || super::check::running_on(listed)
@@ -81,11 +84,10 @@ pub(super) fn in_use(st: &AppState, listed: &str) -> bool {
                     .filter_map(|k| v[*k].as_str())
                     .any(|s| Path::new(s).starts_with(listed))
         })
-        || st
-            .queue
-            .items()
-            .iter()
-            .any(|i| i.status.active() && i.request.to_string().contains(&quoted))
+        || st.queue.items().iter().any(|i| {
+            let r = i.request.to_string();
+            i.status.active() && names.iter().any(|n| r.contains(n))
+        })
 }
 
 /// Deletes the copy `listed` and says how big it was.

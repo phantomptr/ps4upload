@@ -643,9 +643,8 @@ struct Saved {
 /// Each field read on its own: one that doesn't parse (a hand-edited `max_players: 300`) is
 /// left at its default, and every other kept setting still loads.
 fn read_invites(path: &std::path::Path) -> Saved {
-    let Some(serde_json::Value::Object(o)) = std::fs::read(path)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+    let Some(serde_json::Value::Object(o)) =
+        crate::settings_store::read_kept_or_aside::<serde_json::Value>(path)
     else {
         return Saved::default();
     };

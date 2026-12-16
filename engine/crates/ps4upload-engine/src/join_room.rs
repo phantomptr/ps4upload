@@ -540,11 +540,20 @@ pub(crate) fn write_private(path: &std::path::Path, body: &[u8]) -> std::io::Res
 
 impl Secrets {
     fn load(path: Option<PathBuf>) -> Option<Secrets> {
-        let file: SecretFile = path
-            .as_ref()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
+        let file: SecretFile = match path.as_deref().map(crate::settings_store::read_kept) {
+            Some(Ok(f)) => f.unwrap_or_default(),
+            // There, but it can't be read now: no new secrets over it (the password would be
+            // gone), and it is asked again next time.
+            Some(Err(e)) => {
+                crate::log_at!(
+                    Warn,
+                    "together",
+                    "room: the room's secrets could not be read: {e}"
+                );
+                return None;
+            }
+            None => SecretFile::default(),
+        };
         let key = RoomKey::from_b64(&file.room_key_p256).or_else(RoomKey::generate)?;
         let lobby_secret = if file.lobby_secret.len() == 43 {
             file.lobby_secret
@@ -627,7 +636,8 @@ pub(crate) fn set_password(pw: Option<&str>) -> Result<(), room_seal::PwErr> {
 }
 
 pub(crate) fn has_password() -> bool {
-    with_secrets(|s| s.has_password()).unwrap_or(false)
+    // (Secrets that can't be read now: closed, not open.)
+    with_secrets(|s| s.has_password()).unwrap_or(true)
 }
 
 /// A device tag's stored form: SHA-256 hex of the tag source.
@@ -720,8 +730,7 @@ fn with_blocked<R>(f: impl FnOnce(&mut Vec<Block>) -> R) -> R {
     let mut g = BLOCKED.lock().unwrap_or_else(|e| e.into_inner());
     let v = g.get_or_insert_with(|| {
         data_path(BLOCKED_FILE)
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice::<BlockedFile>(&b).ok())
+            .and_then(|p| crate::settings_store::read_kept_or_aside::<BlockedFile>(&p))
             .map(|f| f.blocked)
             .unwrap_or_default()
     });

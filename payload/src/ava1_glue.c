@@ -303,7 +303,8 @@ static int mesh_rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uin
 
 /* An apps.c handler's -1 (the reply did not fit) as an AVA1 error. */
 static int text_rc(int rc, uint8_t *out, size_t cap, size_t *out_len) {
-    return rc == 0 ? AVA1_STATUS_OK : mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+    if (rc != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "internal");
+    return AVA1_STATUS_OK;
 }
 
 static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {

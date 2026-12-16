@@ -177,6 +177,40 @@ pub fn set_aside(path: &Path, why: &str) {
     }
 }
 
+/// A module's own JSON file: `None` when there is none, or when it is damaged (then set aside,
+/// [`set_aside`]). Any other reading error, after a few tries (another program can hold it for a
+/// moment), is an error: it is not "nothing saved", and saving over it would lose what it holds.
+pub fn read_kept<T: serde::de::DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
+    let mut tries = 0;
+    let bytes = loop {
+        match std::fs::read(path) {
+            Ok(b) => break b,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(_) if tries < 4 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            Err(e) => return Err(e),
+        }
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(v) => Ok(Some(v)),
+        Err(e) => {
+            set_aside(path, &e.to_string());
+            Ok(None)
+        }
+    }
+}
+
+/// [`read_kept`] for a file the module then writes whole: one that cannot be read is set aside
+/// too, so the next save does not replace it.
+pub fn read_kept_or_aside<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+    read_kept(path).unwrap_or_else(|e| {
+        set_aside(path, &e.to_string());
+        None
+    })
+}
+
 /// The file's object as JSON bytes, at this build's version and without the version key. A file
 /// that is not JSON (cut short, say) is set aside ([`set_aside`]) and reads as missing; JSON that
 /// is not an object comes back as it is (its reader decides what to do with it). Errors are
@@ -480,4 +514,28 @@ mod tests {
             assert_eq!(spec.migrations[0].what, V1.what);
         }
     }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_never_written_over() {
+        let dir = std::env::temp_dir().join(format!("ps4u-kept-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("x.json");
+        assert_eq!(read_kept::<Value>(&f).unwrap(), None);
+        std::fs::write(&f, b"[1]").unwrap();
+        assert_eq!(read_kept::<Vec<u8>>(&f).unwrap(), Some(vec![1]));
+        // Damaged: set aside, and reads as nothing.
+        std::fs::write(&f, b"[1").unwrap();
+        assert_eq!(read_kept::<Vec<u8>>(&f).unwrap(), None);
+        assert!(!f.exists());
+        assert_eq!(std::fs::read(dir.join("x.json.bad")).unwrap(), b"[1");
+        // There, but not readable (a folder stands in for it): an error, not "nothing"; the
+        // other form keeps it aside.
+        std::fs::remove_file(dir.join("x.json.bad")).unwrap();
+        std::fs::create_dir(&f).unwrap();
+        assert!(read_kept::<Vec<u8>>(&f).is_err() && f.exists());
+        assert_eq!(read_kept_or_aside::<Vec<u8>>(&f), None);
+        assert!(!f.exists() && dir.join("x.json.bad").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
 }

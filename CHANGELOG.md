@@ -13,6 +13,12 @@ What's new in PS4Upload, written for humans.
 - **Minion's Saves (#157):** give a backup a name, delete a backup, and choose whether new backups go to
   the PS4 or a USB drive. The page says where they are kept. Backups are listed in the order they were
   made, even when the PS4's clock went back.
+- **Delete a game folder**: a folder stays when something inside it is waiting in the queue.
+- **Play Rooms**: if PS4Upload can't read the room's saved password for a moment, the room asks for one
+  instead of opening without. Saved friends, blocked people, paired apps and your own devices are no
+  longer lost when their file can't be read once.
+- **Folder backups with your saves**: a folder nested too deep to back up whole now says so, instead of
+  leaving files out.
 
 ---
 
