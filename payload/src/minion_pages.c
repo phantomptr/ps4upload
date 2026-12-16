@@ -132,6 +132,37 @@ int mp_form(const mpg_t *pg, const char *key, char *out, size_t cap) {
     return mh_field(pg->body ? pg->body : "", pg->body_len, key, out, cap);
 }
 
+/* The controller's button symbols drawn as small pictures: the PS4's browser has no font with
+ * them and showed an empty box (#156). */
+static const struct {
+    const char *glyph, *svg;
+} PAD_GLYPHS[] = {
+    { "\xe2\x9c\x95""", "<svg class=\"pb\" viewBox=\"0 0 20 20\" role=\"img\" aria-label=\"\xe2\x9c\x95""\"><path d=\"M5 5L15 15M15 5L5 15\" stroke=\"#8fc4ff\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>" },
+    { "\xe2\x97\x8b""", "<svg class=\"pb\" viewBox=\"0 0 20 20\" role=\"img\" aria-label=\"\xe2\x97\x8b""\"><circle cx=\"10\" cy=\"10\" r=\"6\" fill=\"none\" stroke=\"#ff7b7b\" stroke-width=\"3\"/></svg>" },
+    { "\xe2\x96\xb3""", "<svg class=\"pb\" viewBox=\"0 0 20 20\" role=\"img\" aria-label=\"\xe2\x96\xb3""\"><path d=\"M10 4L16.5 15H3.5Z\" fill=\"none\" stroke=\"#5fd3a0\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></svg>" },
+    { "\xe2\x96\xa1""", "<svg class=\"pb\" viewBox=\"0 0 20 20\" role=\"img\" aria-label=\"\xe2\x96\xa1""\"><rect x=\"4.5\" y=\"4.5\" width=\"11\" height=\"11\" fill=\"none\" stroke=\"#f3a0d6\" stroke-width=\"2.5\"/></svg>" },
+};
+
+void mp_t_glyphs(mb_t *b, const mpg_t *pg, const char *key, const char *fallback) {
+    mb_t t;
+    const char *p;
+    size_t i;
+    mb_init(&t);
+    mb_esc(&t, mp_tr(pg, key, fallback));
+    for (p = mb_str(&t); *p;) {
+        for (i = 0; i < sizeof PAD_GLYPHS / sizeof PAD_GLYPHS[0]; i++) {
+            size_t n = strlen(PAD_GLYPHS[i].glyph);
+            if (strncmp(p, PAD_GLYPHS[i].glyph, n) == 0) {
+                mb_put(b, PAD_GLYPHS[i].svg);
+                p += n;
+                break;
+            }
+        }
+        if (i == sizeof PAD_GLYPHS / sizeof PAD_GLYPHS[0]) mb_putn(b, p++, 1);
+    }
+    mb_free(&t);
+}
+
 /* ---- pieces ---- */
 
 void mp_token_field(mb_t *b, const mpg_t *pg) {
@@ -327,7 +358,7 @@ void mp_page(mpg_t *pg, mnav_t nav, const char *title, mb_t *body, const char *p
     mb_put(&b, "</h1>");
     mb_putn(&b, mb_str(body), body->bad ? 0 : body->len);
     mb_put(&b, "</div><div class=\"foot\">");
-    mp_t(&b, pg, "minion_controls", "Move the pointer onto a choice with the left stick, then press \xe2\x9c\x95.");
+    mp_t_glyphs(&b, pg, "minion_controls", "Move the pointer onto a choice with the left stick, then press \xe2\x9c\x95.");
     if (!pg->app) {
         mb_put(&b, "<br>");
         mp_t(&b, pg, "minion_helper_footer_tip",
@@ -337,7 +368,7 @@ void mp_page(mpg_t *pg, mnav_t nav, const char *title, mb_t *body, const char *p
     mb_put(&b, "<br>");
     {
         const char *vars[] = { "version", PS4UPLOAD_VERSION, NULL };
-        mp_tf(&b, pg, "minion_footer", "PS4Upload Minion {version}. Not tried on a PS4 yet.", vars);
+        mp_tf(&b, pg, "minion_footer", "PS4Upload Minion {version}.", vars);
     }
     mb_put(&b, "</div><script src=\"/minion.js\"></script></body></html>");
     if (b.bad) {
