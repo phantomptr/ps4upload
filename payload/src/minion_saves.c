@@ -38,6 +38,7 @@
 #include "accounts.h"
 #include "apps.h"
 #include "minion_page.h"
+#include "minion_pkg.h"
 #include "minion_server.h"
 #include "proc_list.h"
 #endif
@@ -276,12 +277,10 @@ static int usb_present(int n) {
     snprintf(p, sizeof p, MS_USB_FMT, n);
     if (stat(p, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
 #ifndef MS_HOST_TEST
-    {
-        struct statfs fs;
-        if (statfs(p, &fs) != 0 || strcmp(fs.f_mntonname, p) != 0) return 0;
-    }
-#endif
+    return mi_mounted(p);
+#else
     return 1;
+#endif
 }
 
 int ms_root(int at, char *out, size_t cap) {
