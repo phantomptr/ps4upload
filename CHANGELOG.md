@@ -15,7 +15,8 @@ What's new in PS4Upload, written for humans.
   made, even when the PS4's clock went back.
 - **Save Data: copy a save to another version of the same game.** A disc and the digital edition (or two
   regions) keep separate saves. Your save of the other version is backed up first. Start that version
-  once and save, so there is a save to copy into. Not tested on a PS4 yet.
+  once and save, so there is a save to copy into. The copy was tested on a PS4 Pro; a game loading it was
+  not yet.
 - **Save Data: see your backups with the PS4 off,** and sort the list by last changed, name or size.
 - **Play: the message about missing sound can be closed.**
 - **Play Rooms: clearer help when ✕ is held back.** The message now says how to get out: press left a few

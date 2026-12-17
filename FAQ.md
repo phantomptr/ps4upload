@@ -338,8 +338,9 @@ saves back.
 
 A disc and the digital edition of a game (or two regions) keep separate saves. **Copy to another
 version of the game** puts your save of one into your save of the other. Start the other version once
-as the same user and save, in every slot the save uses. Your save there is backed up first. Not tested
-on a PS4 yet: if the save doesn't load, put the old one back from **Versions**.
+as the same user and save, in every slot the save uses. Your save there is backed up first. We
+tested the copy on a PS4 Pro, but not a game loading it yet: if the save doesn't load, put the old one
+back from **Versions**.
 
 ## What does activating a user offline do?
 
@@ -390,7 +391,7 @@ again. Not tested on a PS4 yet.
 
 Yes. Turn on **Open Minion from other devices on your network** in **Settings › This PS4 ›
 Minion**, then open `http://<PS4 address>:9133/` on a phone or computer at home. Anyone on that
-network can then use it, so leave it off on a network you share. Not tested on a PS4 yet.
+network can then use it, so leave it off on a network you share.
 
 ## Can Minion install packages from my computer?
 
