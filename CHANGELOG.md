@@ -6,6 +6,19 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Minion: find saves faster.** The Saves page has a search box for a game's name or title ID, and sorts
+  by name, title ID or size (#164).
+- **Minion: saves of a game that isn't installed have its name.** They showed only the title ID; now they
+  show the name and picture the PS4's Saved Data screen uses (#164). Not tested with a removed game on a
+  PS4 yet.
+- **Minion: back up several saves at once.** "Back up all shown" backs up every game the search shows, or
+  tick the ones you want on "Choose saves to back up" (#164).
+- Under the hood: library updates (#163).
+
+---
+
+## 0.0.24
+
 - **Minion: putting saves back works again.** Since 0.0.22 Minion keeps its own window open, and the PS4
   took that window for a running game, so it said "Close the game first" (#157).
 - **Minion: the ✕ in "press ✕" shows.** The PS4's browser has no font with the controller's symbols and
