@@ -196,7 +196,10 @@ async fn target(st: &AppState, path: &str) -> Result<Target, Refused> {
             format!("{path} is not in the collection now (it moved or changed): scan again"),
         ));
     };
+    // From here on the path the scan found, not the request's (the same text): only a copy the
+    // collection lists reaches the file system.
     let pkg = found.pkg.clone();
+    let path = pkg.path.as_str();
     let name = name_of(path);
     let folder = pkg.folder;
     let mut server = None;
