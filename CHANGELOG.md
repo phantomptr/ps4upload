@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.25
 
 - **Minion: find saves faster.** The Saves page has a search box for a game's name or title ID, and sorts
   by name, title ID or size (#164).
