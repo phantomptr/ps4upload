@@ -30,6 +30,7 @@
 #ifndef MG_HOST_TEST
 #include "apps.h"
 #include "install.h"
+#include "minion_saves.h"
 #include "minion_server.h"
 #endif
 
@@ -437,7 +438,9 @@ static void uninstall(mpg_t *pg) {
 
 static void icon_game(mpg_t *pg) {
     char tid[16], path[256];
-    if (mp_query(pg, "title_id", tid, sizeof tid) != 1 || !mg_icon_path(tid, path, sizeof path)) {
+    /* a game that is not installed: its saves' own picture (#164) */
+    if (mp_query(pg, "title_id", tid, sizeof tid) != 1 ||
+        (!mg_icon_path(tid, path, sizeof path) && !ms_save_icon(tid, path, sizeof path))) {
         mp_not_found(pg);
         return;
     }

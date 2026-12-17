@@ -132,6 +132,10 @@ int mp_form(const mpg_t *pg, const char *key, char *out, size_t cap) {
     return mh_field(pg->body ? pg->body : "", pg->body_len, key, out, cap);
 }
 
+int mp_form_nth(const mpg_t *pg, const char *key, int nth, char *out, size_t cap) {
+    return mh_field_nth(pg->body ? pg->body : "", pg->body_len, key, nth, out, cap);
+}
+
 /* The controller's button symbols drawn as small pictures: the PS4's browser has no font with
  * them and showed an empty box (#156). */
 static const struct {

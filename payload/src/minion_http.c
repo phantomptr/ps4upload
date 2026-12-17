@@ -145,6 +145,10 @@ int mh_unescape(const char *in, char *out, size_t cap) {
 }
 
 int mh_field(const char *text, size_t n, const char *key, char *out, size_t cap) {
+    return mh_field_nth(text, n, key, 0, out, cap);
+}
+
+int mh_field_nth(const char *text, size_t n, const char *key, int nth, char *out, size_t cap) {
     size_t i = 0, klen = strlen(key);
     if (!cap) return -1;
     out[0] = 0;
@@ -157,7 +161,7 @@ int mh_field(const char *text, size_t n, const char *key, char *out, size_t cap)
         {
             char name[64];
             if (eq - s < sizeof name && decode(text + s, eq - s, 1, name, sizeof name) == 0 && strlen(name) == klen &&
-                memcmp(name, key, klen) == 0) {
+                memcmp(name, key, klen) == 0 && nth-- == 0) {
                 if (eq >= e) return 1; /* "key" with no '=': an empty value */
                 return decode(text + eq + 1, e - eq - 1, 1, out, cap) == 0 ? 1 : -1;
             }

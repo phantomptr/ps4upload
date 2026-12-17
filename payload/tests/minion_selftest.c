@@ -68,6 +68,15 @@ static void field_tests(void) {
     CHECK(mh_field(q, strlen(q), "k", v, sizeof v) == 1 && v[0] == 0);
     CHECK(mh_field(q, strlen(q), "missing", v, sizeof v) == 0);
     CHECK(mh_field(q, strlen(q), "bad", v, sizeof v) == -1);
+    {
+        static const char m[] = "title_id=CUSA00001&x=1&title_id=CUSA00002&title_id=%ZZ&title_id=CUSA00003";
+        CHECK(mh_field_nth(m, strlen(m), "title_id", 0, v, sizeof v) == 1 && !strcmp(v, "CUSA00001"));
+        CHECK(mh_field_nth(m, strlen(m), "title_id", 1, v, sizeof v) == 1 && !strcmp(v, "CUSA00002"));
+        CHECK(mh_field_nth(m, strlen(m), "title_id", 2, v, sizeof v) == -1);
+        CHECK(mh_field_nth(m, strlen(m), "title_id", 3, v, sizeof v) == 1 && !strcmp(v, "CUSA00003"));
+        CHECK(mh_field_nth(m, strlen(m), "title_id", 4, v, sizeof v) == 0);
+        CHECK(mh_field(m, strlen(m), "title_id", v, sizeof v) == 1 && !strcmp(v, "CUSA00001"));
+    }
     CHECK(mh_field(q, strlen(q), "nul", v, sizeof v) == -1);
     CHECK(mh_field(q, strlen(q), "dup", v, sizeof v) == 1 && !strcmp(v, "1"));
     CHECK(mh_field("x=%4", 4, "x", v, sizeof v) == -1);

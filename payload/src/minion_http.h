@@ -40,6 +40,8 @@ int mh_parse(const char *buf, size_t len, mh_req_t *r);
  * ('+' a space, %XX a byte; a NUL byte refused): 1 found (into out, always ended), 0 not there,
  * -1 too long or not valid. The first one counts. */
 int mh_field(const char *text, size_t n, const char *key, char *out, size_t cap);
+/* The same, for the field's nth time (0 the first): a form sends a ticked box's name once per box. */
+int mh_field_nth(const char *text, size_t n, const char *key, int nth, char *out, size_t cap);
 /* Cookie `name` from a Cookie header: 1 found (into out), else 0. */
 int mh_cookie(const char *cookies, const char *name, char *out, size_t cap);
 
