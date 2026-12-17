@@ -141,32 +141,35 @@ pub(crate) fn percent_decode(s: &str) -> String {
 
 #[cfg(target_os = "android")]
 mod android {
-    use crate::android_jni::vm;
+    use crate::android_jni::with_env;
     use jni::objects::{JString, JValue};
+    use jni::{jni_sig, jni_str, Env};
 
     /// Android's public Downloads folder, for this user: a work profile or a second user has
     /// another number there. None if Android cannot say.
     pub fn downloads_dir() -> Option<String> {
-        let mut env = vm().ok()?.attach_current_thread().ok()?;
-        let found = (|| -> jni::errors::Result<String> {
-            let kind = env.new_string("Download")?;
-            let dir = env
-                .call_static_method(
-                    "android/os/Environment",
-                    "getExternalStoragePublicDirectory",
-                    "(Ljava/lang/String;)Ljava/io/File;",
-                    &[JValue::Object(&kind)],
-                )?
-                .l()?;
-            let path = env
-                .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
-                .l()?;
-            Ok(env.get_string(&JString::from(path))?.into())
-        })();
-        if found.is_err() && env.exception_check().unwrap_or(false) {
-            let _ = env.exception_clear();
-        }
-        found.ok()
+        with_env(|env| downloads(env).map_err(|e| e.to_string())).ok()
+    }
+
+    fn downloads(env: &mut Env) -> jni::errors::Result<String> {
+        let kind = env.new_string("Download")?;
+        let dir = env
+            .call_static_method(
+                jni_str!("android/os/Environment"),
+                jni_str!("getExternalStoragePublicDirectory"),
+                jni_sig!("(Ljava/lang/String;)Ljava/io/File;"),
+                &[JValue::Object(&kind)],
+            )?
+            .l()?;
+        let path = env
+            .call_method(
+                &dir,
+                jni_str!("getAbsolutePath"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        env.cast_local::<JString>(path)?.try_to_string(env)
     }
 }
 

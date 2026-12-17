@@ -7,50 +7,36 @@
 //! Every call is best-effort: a failure is logged and the transfer carries on without the
 //! service, as it did before it existed.
 
-use jni::objects::{GlobalRef, JClass, JObject, JValue};
-use jni::JNIEnv;
+use jni::objects::{JClass, JObject, JValue};
+use jni::refs::Global;
+use jni::{jni_sig, jni_str, Env};
 use std::sync::OnceLock;
 
-use crate::android_jni::{app_class, app_context, vm};
+use crate::android_jni::{app_class, app_context, with_env};
 
 const SERVICE_CLASS: &str = "com.phantomptr.ps4upload.TransferService";
 
 /// The service class, looked up once through the app's class loader.
-static CLASS: OnceLock<GlobalRef> = OnceLock::new();
+static CLASS: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 
 fn with_service(
     what: &str,
-    f: impl for<'a> FnOnce(&mut JNIEnv<'a>, &JClass<'a>, &JObject<'a>) -> jni::errors::Result<()>,
+    f: impl FnOnce(&mut Env, &JClass, &JObject) -> jni::errors::Result<()>,
 ) {
-    let result = (|| -> Result<(), String> {
-        let mut env = vm()?
-            .attach_current_thread()
-            .map_err(|e| format!("attach: {e}"))?;
-        let out = (|| {
-            let context = app_context(&mut env)?;
-            let global = match CLASS.get() {
-                Some(g) => g,
-                None => {
-                    let class = app_class(&mut env, &context, SERVICE_CLASS)?;
-                    let g = env
-                        .new_global_ref(class)
-                        .map_err(|e| format!("global ref: {e}"))?;
-                    CLASS.get_or_init(|| g)
-                }
-            };
-            let local = env
-                .new_local_ref(global.as_obj())
-                .map_err(|e| format!("local ref: {e}"))?;
-            let class = JClass::from(local);
-            f(&mut env, &class, &context).map_err(|e| e.to_string())
-        })();
-        // Never hand the thread back with a pending exception.
-        if env.exception_check().unwrap_or(false) {
-            let _ = env.exception_describe();
-            let _ = env.exception_clear();
-        }
-        out
-    })();
+    let result = with_env(|env| {
+        let context = app_context(env)?;
+        let class = match CLASS.get() {
+            Some(g) => g,
+            None => {
+                let class = app_class(env, &context, SERVICE_CLASS)?;
+                let g = env
+                    .new_global_ref(class)
+                    .map_err(|e| format!("global ref: {e}"))?;
+                CLASS.get_or_init(|| g)
+            }
+        };
+        f(env, class, &context).map_err(|e| e.to_string())
+    });
     if let Err(e) = result {
         eprintln!("[bg] TransferService.{what}: {e}");
     }
@@ -66,8 +52,8 @@ pub fn start(title: &str, text: &str, percent: i32, channel: &str) {
         );
         env.call_static_method(
             class,
-            "start",
-            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)V",
+            jni_str!("start"),
+            jni_sig!("(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;)V"),
             &[
                 JValue::Object(ctx),
                 JValue::Object(&t),
@@ -86,8 +72,8 @@ pub fn update(title: &str, text: &str, percent: i32) {
         let (t, x) = (env.new_string(title)?, env.new_string(text)?);
         env.call_static_method(
             class,
-            "update",
-            "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;I)V",
+            jni_str!("update"),
+            jni_sig!("(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;I)V"),
             &[
                 JValue::Object(ctx),
                 JValue::Object(&t),
@@ -104,8 +90,8 @@ pub fn stop() {
     with_service("stop", |env, class, ctx| {
         env.call_static_method(
             class,
-            "stop",
-            "(Landroid/content/Context;)V",
+            jni_str!("stop"),
+            jni_sig!("(Landroid/content/Context;)V"),
             &[JValue::Object(ctx)],
         )?;
         Ok(())

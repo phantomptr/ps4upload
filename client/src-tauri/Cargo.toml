@@ -76,7 +76,7 @@ ps4upload-core = { path = "../../engine/crates/ps4upload-core" }
 # Android: starting and stopping the service that keeps an upload running in the background
 # (android_jni.rs, android_bg.rs). Already in the tree through tauri.
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21"
+jni = "0.22"
 
 # Linux: controllers, read from the kernel for a web view that sees none (pad_native.rs).
 [target.'cfg(target_os = "linux")'.dependencies]

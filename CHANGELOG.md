@@ -28,6 +28,8 @@ What's new in PS4Upload, written for humans.
   longer lost when their file can't be read once.
 - **Folder backups with your saves**: a folder nested too deep to back up whole now says so, instead of
   leaving files out.
+- Under the hood: library updates, including the one the Android app uses to talk to the phone. Its
+  features were checked again on a Pixel 9 Pro XL.
 
 ---
 
