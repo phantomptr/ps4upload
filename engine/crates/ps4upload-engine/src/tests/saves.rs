@@ -197,3 +197,53 @@ pub(super) async fn a_console_backup_goes_on_past_saves_it_cannot_read() {
     assert_eq!(kept["saves_titles"], json!(["CUSA00001"]));
     assert!(folder.join("saves/CUSA00001").is_dir());
 }
+
+/// A save put into the same user's save of another version: the save there is kept first, only
+/// that user's is touched, and nothing happens without a save to put it into.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_save_goes_into_another_version_of_the_game() {
+    let node = TestNode::start().await;
+    let at = |user: &str, tid: &str, f: &str| format!("/user/home/{user}/savedata/{tid}/{f}");
+    let (me, other) = ("10c8cf6e", "10c8cf6f");
+    let (disc, digital) = ("CUSA00881", "CUSA00882");
+    node.put(&at(me, disc, "sdimg_SAVE0"), data(3000));
+    node.put(&at(me, disc, "SAVE0.bin"), data(96));
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
+    let ask =
+        || body(json!({"addr": "127.0.0.1", "user": me, "title_id": disc, "to_title": digital}));
+    let (code, v) = req(a, "POST", "/api/ps4/saves/convert", &ask()).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("no_target_save")),
+        "{v}"
+    );
+
+    for user in [me, other] {
+        node.put(&at(user, digital, "sdimg_SAVE0"), b"old image".to_vec());
+        node.put(&at(user, digital, "SAVE0.bin"), b"old key".to_vec());
+    }
+    let (code, v) = req(a, "POST", "/api/ps4/saves/convert", &ask()).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["users"], json!([me]), "{v}");
+    for id in v["transfers"].as_array().unwrap() {
+        wait_for(a, id.as_str().unwrap(), |t| t["state"] == "done").await;
+    }
+    assert_eq!(
+        node.file(&at(me, digital, "sdimg_SAVE0")).unwrap(),
+        data(3000)
+    );
+    assert_eq!(node.file(&at(me, digital, "SAVE0.bin")).unwrap(), data(96));
+    // The other user's save, and the one it came from, are as they were.
+    assert_eq!(
+        node.file(&at(other, digital, "sdimg_SAVE0")).unwrap(),
+        b"old image"
+    );
+    assert_eq!(node.file(&at(me, disc, "sdimg_SAVE0")).unwrap(), data(3000));
+    let kept = std::path::PathBuf::from(v["safety_backup"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read(kept.join(me).join("sdimg_SAVE0")).unwrap(),
+        b"old image"
+    );
+}

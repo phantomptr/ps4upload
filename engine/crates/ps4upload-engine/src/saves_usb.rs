@@ -22,6 +22,10 @@
 //!   (follow them in `/api/transfers`); a user without an account id is skipped.
 //! - `POST /api/ps4/saves/copy-to {addr, to, title_id}` → the restore's answer on `to`: backed up
 //!   from `addr`, each user matched to the user on `to` with the same account id, restored there.
+//! - `POST /api/ps4/saves/convert {addr, user, title_id, to_title}` → the restore's answer: one
+//!   user's save of a game put into their save of another version of it (another region, or the
+//!   digital edition of a disc). 409 `no_target_save` when the other version has no save of theirs,
+//!   or lacks one of the slots.
 //!
 //! None of this was tried on a PS4 yet.
 
@@ -686,9 +690,177 @@ pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Res
     restore_copy(st, to, tid, folder).await
 }
 
+#[derive(Deserialize)]
+pub struct ConvertBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// The user's folder (eight hex digits), as the list gives it.
+    user: Option<String>,
+    title_id: Option<String>,
+    to_title: Option<String>,
+}
+
+/// The saves of `from` that go into `to`: the whole ones, without the PS4's own backup copies.
+/// Err: the slots `to` does not have yet.
+fn convertible(from: &TitleSaves, to: &TitleSaves) -> Result<Vec<Save>, Vec<String>> {
+    let own = |s: &&Save| s.complete && !s.name.starts_with("sce_bu_");
+    let (whole, missing): (Vec<Save>, Vec<Save>) = from
+        .saves
+        .iter()
+        .filter(own)
+        .cloned()
+        .partition(|s| to.saves.iter().any(|t| t.complete && t.name == s.name));
+    if missing.is_empty() {
+        Ok(whole)
+    } else {
+        Err(missing.into_iter().map(|s| s.name).collect())
+    }
+}
+
+/// `POST /api/ps4/saves/convert`
+pub async fn convert(State(st): State<AppState>, Json(b): Json<ConvertBody>) -> Response {
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let (user, from, to) = (
+        b.user.unwrap_or_default(),
+        b.title_id.unwrap_or_default(),
+        b.to_title.unwrap_or_default(),
+    );
+    if !is_user_dir(&user) {
+        return bad("user is a user folder from the list of saves");
+    }
+    if !crate::games::title_id_ok(&from) || !crate::games::title_id_ok(&to) {
+        return bad("title_id and to_title are like CUSA12345");
+    }
+    if from == to {
+        return bad("to_title is another version of the game");
+    }
+    let Some(c) = st.client.clone() else {
+        return no_client();
+    };
+    let mut titles = Vec::new();
+    for tid in [&from, &to] {
+        match collect(&c, &addr, Some(tid)).await {
+            Ok(t) => titles.push(t.into_iter().find(|t| t.user == user)),
+            Err(e) => return ava1_err(&e),
+        }
+    }
+    let (target, source) = (titles.pop().flatten(), titles.pop().flatten());
+    let Some(mut source) = source else {
+        return api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            format!("this user has no save of {from}"),
+        );
+    };
+    let Some(target) = target else {
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_target_save",
+            format!("this user has no save of {to} yet: start it once and save"),
+        );
+    };
+    source.saves = match convertible(&source, &target) {
+        Ok(s) if s.is_empty() => {
+            return api_err(
+                StatusCode::NOT_FOUND,
+                "not_found",
+                format!("this user has no whole save of {from}"),
+            )
+        }
+        Ok(s) => s,
+        Err(slots) => {
+            return api_err(
+                StatusCode::CONFLICT,
+                "no_target_save",
+                format!(
+                    "{to} has no save slot {} yet: save in it first",
+                    slots.join(", ")
+                ),
+            )
+        }
+    };
+    let stamp = chrono_like_stamp();
+    let folder = saves_base(&st)
+        .join(&to)
+        .join(format!("{stamp}-from-{from}"));
+    if let Err((code, reason, msg)) =
+        backup_titles(&c, &addr, &from, &[source], &folder, &stamp).await
+    {
+        return api_err(code, reason, msg);
+    }
+    // It restores into the other version, and says where it came from.
+    let manifest = json!({
+        "title_id": to,
+        "console": addr,
+        "copied_from_title": from,
+        "created": stamp,
+        "note": "A save copied from another version of the game.",
+    });
+    let written = serde_json::to_vec_pretty(&manifest)
+        .map_err(std::io::Error::from)
+        .and_then(|m| crate::settings_store::write_atomic(&folder.join("backup.json"), &m));
+    if let Err(e) = written {
+        let _ = std::fs::remove_dir_all(&folder);
+        return api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("{}: {e}", folder.display()),
+        );
+    }
+    ps4upload_core::clog!(
+        Info,
+        "saves",
+        "copy {user}'s save of {from} into {to} on {addr}"
+    );
+    restore_copy(st, addr, to, folder).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_save_goes_only_into_slots_the_other_version_has() {
+        let title = |tid: &str, saves: &[(&str, bool)]| TitleSaves {
+            user: "10000001".into(),
+            title_id: tid.into(),
+            size: 0,
+            mtime: None,
+            saves: saves
+                .iter()
+                .map(|(n, whole)| Save {
+                    name: n.to_string(),
+                    size: 1,
+                    complete: *whole,
+                    mtime: None,
+                })
+                .collect(),
+        };
+        let names = |r: Result<Vec<Save>, Vec<String>>| {
+            r.map(|v| v.into_iter().map(|s| s.name).collect::<Vec<_>>())
+        };
+        let disc = title(
+            "CUSA00001",
+            &[("S0", true), ("sce_bu_S0", false), ("half", false)],
+        );
+        // Only whole saves go, never the PS4's own backup copy.
+        assert_eq!(
+            names(convertible(
+                &disc,
+                &title("CUSA00002", &[("S0", true), ("S1", true)])
+            )),
+            Ok(vec!["S0".to_string()])
+        );
+        // A slot the other version has not got, or only half of, is named.
+        for to in [&[("S1", true)][..], &[("S0", false)][..]] {
+            assert_eq!(
+                names(convertible(&disc, &title("CUSA00002", to))),
+                Err(vec!["S0".to_string()])
+            );
+        }
+    }
 
     /// Saves copied to another PS4 sit under that PS4's users, and the folder says so: restored
     /// later, it goes to the PS4 whose users it names.

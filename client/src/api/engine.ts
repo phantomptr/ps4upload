@@ -4633,6 +4633,20 @@ export async function copySavesTo(addr: string, to: string, titleId: string, opt
   return parseRestore(json, titleId);
 }
 
+/** Puts one user's save of a game into their save of another version of it, the way a restore goes.
+ *  No save of the other version, or not in every slot: 409 `no_target_save`. */
+export async function convertSave(addr: string, user: string, titleId: string, toTitle: string, opts?: RequestOptions): Promise<SaveRestore> {
+  const json = obj(
+    await request("/api/ps4/saves/convert", {
+      method: "POST",
+      json: { addr, user, title_id: titleId, to_title: toTitle },
+      timeoutMs: 600000,
+      ...opts,
+    }),
+  );
+  return parseRestore(json, toTitle);
+}
+
 // ---------------------------------------------------------------- Copy to another PS4
 
 /** What copying a file or folder to another PS4 would move, and what is there already. */

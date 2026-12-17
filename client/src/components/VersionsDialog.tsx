@@ -21,8 +21,8 @@ export function VersionsDialog({
 }: {
   titleId: string;
   name: string;
-  /** Put this backup back (the restore asks first). */
-  onRestore: (folder: string) => void;
+  /** Put this backup back (the restore asks first). Left out while no PS4 answers. */
+  onRestore?: (folder: string) => void;
   onClose: () => void;
 }) {
   const tr = useTr();
@@ -75,7 +75,7 @@ export function VersionsDialog({
     try {
       const folder = await fetchServerSave(titleId, v);
       // Closed meanwhile: the copy stays in the list, and nothing is asked.
-      if (!closed.current) onRestore(folder);
+      if (!closed.current) onRestore?.(folder);
     } catch (e) {
       setServerError(errorText(tr, e));
     } finally {
@@ -194,10 +194,12 @@ export function VersionsDialog({
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </Button>
-                  <Button onClick={() => onRestore(v.folder)} disabled={busy === v.folder}>
-                    <ArchiveRestore className="h-4 w-4" aria-hidden />
-                    {tr("versions_restore")}
-                  </Button>
+                  {onRestore && (
+                    <Button onClick={() => onRestore(v.folder)} disabled={busy === v.folder}>
+                      <ArchiveRestore className="h-4 w-4" aria-hidden />
+                      {tr("versions_restore")}
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
@@ -226,14 +228,16 @@ export function VersionsDialog({
                         {v.console}
                       </p>
                     </div>
-                    <Button onClick={() => void restoreFromServer(v)} disabled={fetching !== null}>
-                      {fetching === key ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                      ) : (
-                        <ArchiveRestore className="h-4 w-4" aria-hidden />
-                      )}
-                      {tr("versions_restore")}
-                    </Button>
+                    {onRestore && (
+                      <Button onClick={() => void restoreFromServer(v)} disabled={fetching !== null}>
+                        {fetching === key ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        ) : (
+                          <ArchiveRestore className="h-4 w-4" aria-hidden />
+                        )}
+                        {tr("versions_restore")}
+                      </Button>
+                    )}
                   </li>
                 );
               })}

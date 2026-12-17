@@ -3,7 +3,8 @@
  * - restore a save set from a USB drive in the PS4's own layout (PS4/SAVEDATA/<account>/...),
  *   into the user with that account;
  * - copy a game's saves onto a USB drive in that layout;
- * - copy a game's saves to another saved PS4, each user matched by account.
+ * - copy a game's saves to another saved PS4, each user matched by account;
+ * - copy a user's save into their save of another version of the game.
  * Every restore goes the usual way: never while a game runs, a safety backup first. Saves belong to
  * an account: on another PS4 or from a USB drive they load for the same account. Not tried on a
  * PS4 yet.
@@ -11,16 +12,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft, HardDriveDownload, HardDriveUpload, Loader2, RefreshCw, Usb } from "lucide-react";
 import {
+  convertSave,
   copySavesTo,
+  EngineError,
   exportSavesToUsb,
   importUsbSave,
+  listGames,
   listSaves,
   listUsbSaves,
+  listUsers,
+  type Ps4User,
+  type SaveTitle,
   type UsbSaveSet,
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { convertTargets, saveUserName } from "../lib/saves";
 import { errorWords, followTransfers, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
@@ -367,6 +375,112 @@ export function SavesCopyCard({ addr }: { addr: string }) {
               </option>
             ))}
           </select>
+          <Button size="sm" variant="primary" loading={busy} disabled={busy} onClick={() => void copy()}>
+            {tr("saves_copy_go")}
+          </Button>
+        </div>
+        {note &&
+          (note.ok ? (
+            <p role="status" className="error-text text-[var(--color-good)]">
+              {note.text}
+            </p>
+          ) : (
+            <ErrorCard words={note.text} onDismiss={() => setNote(null)} />
+          ))}
+      </div>
+      {dialog}
+    </Card>
+  );
+}
+
+/** A user's save of one version of a game, put into their save of another (a disc and the digital
+ *  edition, or two regions). Shown once a user has saves of two games. */
+export function SavesConvertCard({ addr }: { addr: string }) {
+  const tr = useTr();
+  const [titles, setTitles] = useState<SaveTitle[]>([]);
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [users, setUsers] = useState<Ps4User[]>([]);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null);
+  const { confirm, dialog } = useConfirm();
+  useEffect(() => {
+    let gone = false;
+    const unlessGone = <T,>(set: (v: T) => void) => (v: T) => {
+      if (!gone) set(v);
+    };
+    const none = () => undefined;
+    listSaves(addr, { quiet: true }).then(unlessGone(setTitles), none);
+    listUsers(addr, { quiet: true }).then(unlessGone(setUsers), none);
+    listGames(addr).then((g) => unlessGone(setNames)(new Map(g.map((x) => [x.titleId, x.name]))), none);
+    return () => {
+      gone = true;
+    };
+  }, [addr]);
+
+  const nameOf = (id: string) => names.get(id);
+  const label = (id: string) => (nameOf(id) ? `${nameOf(id)} (${id})` : id);
+  const sources = titles.filter((t) => t.saves.some((s) => s.complete) && convertTargets(titles, t.user, t.titleId, nameOf).length > 0);
+  if (sources.length === 0) return null;
+  const keyOf = (t: SaveTitle) => `${t.user}/${t.titleId}`;
+  const source = sources.find((t) => keyOf(t) === from) ?? sources[0];
+  const targets = convertTargets(titles, source.user, source.titleId, nameOf);
+  const target = targets.includes(to) ? to : targets[0];
+  const severalUsers = new Set(sources.map((t) => t.user)).size > 1;
+
+  const copy = async () => {
+    const ok = await confirm({
+      title: tr("saves_convert_title"),
+      body: `${tr("saves_convert_confirm", { source: label(source.titleId), target: label(target) })} ${tr("saves_restore_close_game")}`,
+      details: [tr("saves_user", { user: saveUserName(users, source.user) })],
+      danger: true,
+      confirmLabel: tr("saves_copy_go"),
+    });
+    if (!ok) return;
+    setBusy(true);
+    setNote(null);
+    const { start, finish } = useActivity.getState();
+    const act = start("save_restore", target, { addr, detail: source.titleId });
+    logAction(`saves: copy ${source.titleId} into ${target}`);
+    try {
+      const r = await convertSave(addr, source.user, source.titleId, target);
+      followTransfers(act, r.transfers);
+      setNote({ ok: true, text: tr("saves_copy_started", { game: label(source.titleId), name: label(target) }) });
+    } catch (e) {
+      finish(act, "failed", { error: errorWords(e) });
+      const noSlot = e instanceof EngineError && e.reason === "no_target_save";
+      setNote({ ok: false, text: noSlot ? tr("saves_convert_hint") : errorText(tr, e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = "min-h-9 max-w-full rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm";
+  return (
+    <Card title={tr("saves_convert_title")} icon={ArrowRightLeft}>
+      <div className="flex flex-col gap-3 text-sm" data-testid="saves-convert">
+        <p className="text-[var(--color-muted)]">{tr("saves_convert_menu_desc")}</p>
+        <select value={keyOf(source)} onChange={(e) => setFrom(e.target.value)} aria-label={tr("saves_pick_game")} className={field}>
+          {sources.map((t) => (
+            <option key={keyOf(t)} value={keyOf(t)}>
+              {label(t.titleId)}
+              {severalUsers ? ` · ${saveUserName(users, t.user)}` : ""}
+            </option>
+          ))}
+        </select>
+        <label className="flex flex-col gap-1">
+          {tr("saves_convert_pick", { source: label(source.titleId) })}
+          <select value={target} onChange={(e) => setTo(e.target.value)} className={field}>
+            {targets.map((id) => (
+              <option key={id} value={id}>
+                {label(id)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-xs text-[var(--color-muted)]">{tr("saves_convert_hint")}</p>
+        <div>
           <Button size="sm" variant="primary" loading={busy} disabled={busy} onClick={() => void copy()}>
             {tr("saves_copy_go")}
           </Button>

@@ -13,6 +13,14 @@ What's new in PS4Upload, written for humans.
 - **Minion's Saves (#157):** give a backup a name, delete a backup, and choose whether new backups go to
   the PS4 or a USB drive. The page says where they are kept. Backups are listed in the order they were
   made, even when the PS4's clock went back.
+- **Save Data: copy a save to another version of the same game.** A disc and the digital edition (or two
+  regions) keep separate saves. Your save of the other version is backed up first. Start that version
+  once and save, so there is a save to copy into. Not tested on a PS4 yet.
+- **Save Data: see your backups with the PS4 off,** and sort the list by last changed, name or size.
+- **Play: the message about missing sound can be closed.**
+- **Play Rooms: clearer help when ✕ is held back.** The message now says how to get out: press left a few
+  times to reach Add User, then ✕. In PS4Upload Play it was also cut off in some languages.
+- **Games: a game with an update waiting still says it's installed.**
 - **Delete a game folder**: a folder stays when something inside it is waiting in the queue.
 - **Play Rooms**: if PS4Upload can't read the room's saved password for a moment, the room asks for one
   instead of opening without. Saved friends, blocked people, paired apps and your own devices are no

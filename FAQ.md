@@ -331,9 +331,15 @@ device), and on your other devices press **Keep on this device**. Not tested on 
 ## How do I back up and restore saves?
 
 **Save Data** copies a game's saves from the PS4 to this computer as they are, and puts a backup
-back. A backup goes back to the same PS4 and the same user it came from. The app can also back up
+back. A backup goes back to the same PS4 and the same user it came from. With the PS4 off, the screen
+still lists the backups on this computer. The app can also back up
 saves on a schedule: **Settings › Automation › Scheduled tasks**. Close the game before you put its
 saves back.
+
+A disc and the digital edition of a game (or two regions) keep separate saves. **Copy to another
+version of the game** puts your save of one into your save of the other. Start the other version once
+as the same user and save, in every slot the save uses. Your save there is backed up first. Not tested
+on a PS4 yet: if the save doesn't load, put the old one back from **Versions**.
 
 ## What does activating a user offline do?
 

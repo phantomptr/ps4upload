@@ -859,6 +859,17 @@ fn strangers_have_ps_and_create_blocked() {
     p.guest_mut(id2).unwrap().playing = true;
     let (_, strip) = p.strip_mask(id2).unwrap();
     assert_eq!(strip & vpad::button::SYSTEM, 0, "an invited friend follows the switch");
+
+    // A stream that ends soon after a friend's PS press names that press as the likely reason; a
+    // stranger's never reached the PS4.
+    let said = p.saw_input(id, vpad::button::PS, now).unwrap();
+    assert!(said.contains("taken"), "{said}");
+    assert_eq!(p.why_ended(now).ps_player, None);
+    let said = p.saw_input(id2, vpad::button::PS, now).unwrap();
+    assert!(said.contains("sent to the PS4"), "{said}");
+    let end = p.why_ended(now + Duration::from_secs(5));
+    assert_eq!((end.host_pick, end.ps_player), (false, Some(3)));
+    assert_eq!(p.why_ended(now + Duration::from_secs(60)).ps_player, None);
 }
 
 /// A 13.0 helper's owner reading (`vpad.hb` `has_user`) marks a guest who picked a user.
