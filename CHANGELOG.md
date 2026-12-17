@@ -13,6 +13,10 @@ What's new in PS4Upload, written for humans.
   PS4 yet.
 - **Minion: back up several saves at once.** "Back up all shown" backs up every game the search shows, or
   tick the ones you want on "Choose saves to back up" (#164).
+- **Sending the helper is quicker.** It goes without its debug data: 3.0 MB instead of 4.6 MB.
+- **A PS4 that went silent after a helper send is left alone for 30 minutes, also after the app restarts.**
+  Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that
+  had just stopped answering.
 - Under the hood: library updates (#163).
 
 ---

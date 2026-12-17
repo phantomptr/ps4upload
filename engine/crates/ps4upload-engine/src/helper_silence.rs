@@ -86,9 +86,62 @@ struct Console {
 
 fn book() -> MutexGuard<'static, HashMap<String, Console>> {
     static M: OnceLock<Mutex<HashMap<String, Console>>> = OnceLock::new();
-    M.get_or_init(Default::default)
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    M.get_or_init(|| {
+        // A hold outlives an app restart: kept in memory only, closing and opening the app ended
+        // it, and the next unattended send went to a PS4 that had just gone silent.
+        let now = now_ms();
+        let consoles = load_holds()
+            .into_iter()
+            .filter(|(_, until)| *until > now)
+            .map(|(k, until)| {
+                let c = Console {
+                    hold_until: Some(Instant::now() + Duration::from_millis(until - now)),
+                    ..Console::default()
+                };
+                (k, c)
+            })
+            .collect();
+        Mutex::new(consoles)
+    })
+    .lock()
+    .unwrap_or_else(|e| e.into_inner())
+}
+
+/// Where the holds are kept across restarts: PS4 key -> until (Unix ms).
+fn holds_path() -> Option<std::path::PathBuf> {
+    if cfg!(test) {
+        return None; // tests never touch the person's data folder
+    }
+    ps4upload_core::state_dir::state_dir().map(|d| d.join("helper_send_holds.json"))
+}
+
+fn load_holds() -> HashMap<String, u64> {
+    holds_path()
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+/// Writes the holds that still run. Called with the book locked, so writes never interleave.
+fn save_holds(b: &HashMap<String, Console>) {
+    let Some(p) = holds_path() else { return };
+    let now = now_ms();
+    let all: HashMap<&str, u64> = b
+        .iter()
+        .filter_map(|(k, c)| {
+            let left = c.hold_until?.checked_duration_since(Instant::now())?;
+            Some((k.as_str(), now + left.as_millis() as u64))
+        })
+        .collect();
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(bytes) = serde_json::to_vec(&all) {
+        let tmp = p.with_extension("json.tmp");
+        if std::fs::write(&tmp, bytes).is_ok() {
+            let _ = std::fs::rename(&tmp, &p);
+        }
+    }
 }
 
 fn key(host: &str) -> String {
@@ -107,15 +160,17 @@ pub(crate) fn after_send(console: &str, facts: SendFacts) {
     let mut b = book();
     let c = b.entry(key(console)).or_default();
     if !facts.auto {
+        c.silence = None;
         if c.hold_until.take().is_some() {
             ps4upload_core::clog!(
                 Info,
                 "helper",
                 "helper sent by hand after the PS4 went silent; automatic sends are on again"
             );
+            save_holds(&b);
         }
-        c.silence = None;
     }
+    let c = b.entry(key(console)).or_default();
     c.watch = Some(Watch {
         ended: Instant::now(),
         old_version: c.known.version.clone(),
@@ -196,6 +251,7 @@ pub(crate) fn after_status_failed(console: &str, silent: bool) -> Option<Silence
         c.silence = Some(s.clone());
         c.answered_since = false;
         c.hold_until = Some(Instant::now() + HOLD);
+        save_holds(&b);
         s
     };
     ps4upload_core::clog!(Error, "helper", "helper_send_silence: {}", describe(&s));

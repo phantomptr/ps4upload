@@ -89,8 +89,17 @@ HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wil
 
 all: $(ELF)
 
-$(ELF): $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(SMB2_OBJS) $(TAILNET_LIBS) Makefile
+# The helper that is sent carries no debug data (never loaded on the PS4): a smaller send is a
+# shorter one on a slow link. The symbol table stays, so a crash address still names its function;
+# the full build stays in $(B)/ps4upload.debug.elf for a closer look.
+ELF_DEBUG := $(B)/ps4upload.debug.elf
+
+$(ELF_DEBUG): $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(MONO_OBJ) $(SMB2_OBJS) $(TAILNET_LIBS) Makefile
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) $(B)/rp_pair_elf.o $(AVA1_OBJS) $(BLAKE3_OBJS) $(SMB2_OBJS) $(TAILNET_LIBS) $(MONO_OBJ) $(LIBS)
+
+$(ELF): $(ELF_DEBUG)
+	$(STRIP) --strip-debug -o $@.tmp $(ELF_DEBUG) && mv $@.tmp $@
 
 # Always asks the core's Makefile (it knows its sources); the archives change only when they did.
 .PHONY: FORCE
