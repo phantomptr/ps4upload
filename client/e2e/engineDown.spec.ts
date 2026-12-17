@@ -14,9 +14,13 @@ async function pass(page: Page, ms: number, step = 1600): Promise<void> {
   }
 }
 
-/** The engine answers /api/version only while `state.up`. */
-async function engineThatCanStop(page: Page, state: { up: boolean }): Promise<void> {
-  await mockEngine(page, (path) => (path === "/api/version" && !state.up ? { status: 503, body: {} } : undefined));
+/** The engine answers /api/version only while `state.up`; `state.misses` counts the ones it did not. */
+async function engineThatCanStop(page: Page, state: { up: boolean; misses?: number }): Promise<void> {
+  await mockEngine(page, (path) => {
+    if (path !== "/api/version" || state.up) return undefined;
+    state.misses = (state.misses ?? 0) + 1;
+    return { status: 503, body: {} };
+  });
 }
 
 test("while the engine starts (35 s), no answer is not shown as down; after that it is, and Check again clears it", async ({ page }) => {
@@ -39,7 +43,7 @@ test("while the engine starts (35 s), no answer is not shown as down; after that
 
 test("one missed answer after the engine was up is not down; two in a row are", async ({ page }) => {
   await page.clock.install();
-  const state = { up: true };
+  const state = { up: true, misses: 0 };
   await seedConsole(page);
   await engineThatCanStop(page, state);
   await page.goto("/#/home");
@@ -48,10 +52,12 @@ test("one missed answer after the engine was up is not down; two in a row are", 
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await pass(page, 3000);
   state.up = false;
-  // The next regular check (10 s) misses once: still not shown.
-  await pass(page, 10_000, 10_000);
-  await expect(page.getByText(BANNER)).toHaveCount(0);
+  // The next regular check (10 s) misses once: still not shown. Small steps, and the engine is back
+  // right after that one miss: one 10 s jump could also run the check that confirms a miss.
+  for (let t = 0; t < 12_000 && state.misses === 0; t += 250) await pass(page, 250, 250);
+  expect(state.misses).toBe(1);
   state.up = true;
+  await expect(page.getByText(BANNER)).toHaveCount(0);
   await pass(page, 3000);
   await expect(page.getByText(BANNER)).toHaveCount(0);
   // Gone for good: the miss is confirmed a moment later.

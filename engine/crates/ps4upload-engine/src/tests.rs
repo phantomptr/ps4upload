@@ -3538,9 +3538,10 @@ async fn a_backup_never_leaves_a_user_out_quietly() {
 /// progress route says nothing runs once it is over.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
+    // A title of its own: the progress list is shared, and other tests back up CUSA00001 at once.
     use std::sync::atomic::Ordering::Relaxed;
     let node = TestNode::start().await;
-    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    let save = "/user/home/10c8cf6e/savedata/CUSA00541";
     node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
     node.put(&format!("{save}/SAVE0.bin"), data(96));
     let titles = crate::saves::collect_all(&node.client, "127.0.0.1")
@@ -3551,7 +3552,7 @@ async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
     let (files, bytes) = crate::saves::backup_titles_counted(
         &node.client,
         "127.0.0.1",
-        "CUSA00001",
+        "CUSA00541",
         &titles,
         &dir,
         "20261208-000000",
@@ -3568,7 +3569,7 @@ async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
     assert!(crate::saves::backup_titles(
         &node.client,
         "127.0.0.1",
-        "CUSA00001",
+        "CUSA00541",
         &titles,
         &dir,
         "20261208-000000"
@@ -3584,7 +3585,7 @@ async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
         assert!(crate::saves::backup_titles(
             &node.client,
             "127.0.0.1",
-            "CUSA00001",
+            "CUSA00541",
             &titles,
             &link.join("20261208-000001"),
             "20261208-000001"
@@ -3600,7 +3601,7 @@ async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
         "POST",
         "/api/ps4/saves/backup",
         &body(
-            json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": node.scratch().join("b")}),
+            json!({"addr": "127.0.0.1", "title_id": "CUSA00541", "dest": node.scratch().join("b")}),
         ),
     )
     .await;
@@ -3608,7 +3609,7 @@ async fn a_save_backup_counts_its_files_and_bytes_as_it_goes() {
     let (code, v) = req(
         a,
         "GET",
-        "/api/ps4/saves/backup/progress?addr=127.0.0.1&title_id=CUSA00001",
+        "/api/ps4/saves/backup/progress?addr=127.0.0.1&title_id=CUSA00541",
         b"",
     )
     .await;
