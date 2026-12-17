@@ -180,6 +180,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/collection/games/{id}"),
     ("GET", "/api/collection/games/{id}/cover"),
     ("GET", "/api/collection/library"),
+    ("GET", "/api/collection/rename"),
+    ("POST", "/api/collection/rename"),
     ("GET", "/api/collection/settings"),
     ("PUT", "/api/collection/settings"),
     ("GET", "/api/consoles/discover"),

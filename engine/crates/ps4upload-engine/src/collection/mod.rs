@@ -7,7 +7,7 @@
 //! `GET /api/collection/games/{id}`, `GET /api/collection/games/{id}/cover`,
 //! `GET /api/collection/extras`, `POST /api/collection/extras/remove`,
 //! `GET /api/collection/export`, `POST /api/collection/copies/remove`; checking copies:
-//! [`check`].
+//! [`check`]; renaming one copy: [`rename`].
 //!
 //! Package files are read with the library's reader and cache (two small reads per file, kept
 //! while the file's size and time are unchanged), so a scan again is quick.
@@ -15,6 +15,7 @@
 pub mod check;
 pub mod group;
 pub mod online;
+pub mod rename;
 mod server_copy;
 
 use std::collections::{HashMap, HashSet};

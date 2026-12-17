@@ -205,6 +205,53 @@ test("a copy goes to the trash after asking, and a damaged one says so", async (
   expect(errors).toEqual([]);
 });
 
+test("Rename… gives a copy the suggested name, and a taken name is refused in the dialog", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  // The taken name's refusal, logged by the browser.
+  allow(/status of 409/);
+  await seedConsole(page);
+  const SUGGESTED = "Game One [CUSA07211] [v01.00] [Game]";
+  let title = INSTALLED;
+  const renames: Record<string, unknown>[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: title };
+    if (path === "/api/collection/rename" && req.method() === "GET")
+      return {
+        body: { path: "/games/one.pkg", name: "one.pkg", stem: "one", extension: ".pkg", folder: false, files: ["one.pkg"], canonical: SUGGESTED, max_chars: 120 },
+      };
+    if (path === "/api/collection/rename") {
+      const b = bodyOf(req);
+      if (b.name === "Taken") return { status: 409, body: { error: "Taken.pkg is already in that folder", reason: "exists", code: "exists" } };
+      renames.push(b);
+      const name = `${String(b.name)}.pkg`;
+      title = { ...INSTALLED, copies: [copy(`/games/${name}`), INSTALLED.copies[1]] };
+      return { body: { path: `/games/${name}`, name, files: [name], changed: true } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211");
+  await page.getByRole("button", { name: "More for one.pkg" }).click();
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename “one.pkg”" });
+  const input = dialog.getByTestId("rename-copy-input");
+  await expect(input).toHaveValue("one");
+  await expect(dialog).toContainText(`${SUGGESTED}.pkg`);
+  // Off until the name changes.
+  await expect(dialog.getByTestId("rename-copy-go")).toBeDisabled();
+  await input.fill("Taken");
+  await input.press("Enter");
+  await expect(dialog.getByTestId("rename-copy-error")).toContainText("already has this name");
+  expect(renames).toEqual([]);
+  await dialog.getByTestId("rename-copy-canonical").click();
+  await expect(input).toHaveValue(SUGGESTED);
+  await expect(dialog.getByTestId("rename-copy-canonical")).toHaveText("Chosen");
+  await dialog.getByTestId("rename-copy-go").click();
+  await expect(dialog).toHaveCount(0);
+  expect(renames).toEqual([{ path: "/games/one.pkg", name: SUGGESTED }]);
+  await expect(page.getByText(`${SUGGESTED}.pkg`, { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("Something wrong? names the likely reason", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

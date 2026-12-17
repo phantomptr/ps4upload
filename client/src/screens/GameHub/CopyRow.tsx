@@ -1,7 +1,7 @@
 /** One copy of a game's package here: what it is, where, how it stands on the PS4 and what can be
  *  done with it: the main action as a button, the rest behind a menu. */
 import { useNavigate } from "react-router";
-import { Copy, FolderOpen, Info, Loader2, PackageCheck, PackagePlus, PackageSearch, ShieldCheck, Trash2 } from "lucide-react";
+import { Copy, FolderOpen, Info, Loader2, PackageCheck, PackagePlus, PackageSearch, PencilLine, ShieldCheck, Trash2 } from "lucide-react";
 import type { CollectionCopy } from "../../api/collection";
 import { Badge, Button, OverflowMenu, type OverflowMenuItem } from "../../components";
 import { extraKey } from "../../lib/collection";
@@ -36,6 +36,7 @@ export function CopyRow({
   onInstall,
   onDetails,
   onRemove,
+  onRename,
 }: {
   copy: CollectionCopy;
   installedVersion: string;
@@ -47,6 +48,8 @@ export function CopyRow({
   onInstall: () => void;
   onDetails: () => void;
   onRemove: () => void;
+  /** Opens Rename… for this copy. */
+  onRename: () => void;
 }) {
   const tr = useTr();
   const navigate = useNavigate();
@@ -102,6 +105,18 @@ export function CopyRow({
             onSelect: () => void startCopyChecks([c.path]),
           },
         ]),
+    // A game folder is renamed only on this computer (the Collection lists no others).
+    ...(!c.folder || here
+      ? [
+          {
+            icon: <PencilLine size={12} aria-hidden />,
+            label: tr("collection.rename_action"),
+            title: tr("collection.rename_hint"),
+            testId: "copy-rename",
+            onSelect: onRename,
+          },
+        ]
+      : []),
     { icon: <Copy size={12} aria-hidden />, label: tr("collection.copy_path"), onSelect: () => void copyPath() },
     ...(here && canShowInFolder()
       ? [{ icon: <FolderOpen size={12} aria-hidden />, label: tr("show_in_folder"), onSelect: () => void showInFolder(c.path).catch(() => undefined) }]

@@ -13,6 +13,10 @@ What's new in PS4Upload, written for humans.
   PS4 yet.
 - **Minion: back up several saves at once.** "Back up all shown" backs up every game the search shows, or
   tick the ones you want on "Choose saves to back up" (#164).
+- **Collection: rename a copy.** On a game's page, **Rename…** in a copy's menu gives its package file (or
+  game folder) a new name where it is, on this computer or on a saved server that allows renaming.
+  **Suggested name** gives it the name Organize collection would give it. A name already in the folder is
+  refused, and nothing is ever replaced. Not tested with a real network server yet.
 - **Sending the helper is quicker.** It goes without its debug data: 3.0 MB instead of 4.6 MB.
 - **A PS4 that went silent after a helper send is left alone for 30 minutes, also after the app restarts.**
   Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that

@@ -504,3 +504,133 @@ async fn a_game_folder_is_deleted_whole() {
     assert_eq!(v["failed"][0]["code"], "holds_others", "{v}");
     assert!(!plain.exists() && holder.exists() && outside.join("keep.txt").exists());
 }
+
+/// Rename… on a copy: the name Organize gives it is offered, the file keeps its extension and
+/// its folder, a taken name (in any letter case) is refused and nothing is replaced, a bad name
+/// is refused, and a game folder gets a new folder name.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_is_renamed_where_it_is_and_never_over_another_file() {
+    let work = TempDir::new("collection-rename");
+    let root = work.0.join("games");
+    let pkg = fixture::write(&root.join("a"), "dl_8231.pkg", &fixture::Pkg::default());
+    std::fs::write(root.join("a/Taken.pkg"), b"someone else's").unwrap();
+    let folder = root.join("Game");
+    super::fpkg::game_folder(&folder, "gd", "01.00", &[("eboot.bin", b"x".to_vec())]);
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st).await;
+    let body = json!({ "folders": [root.display().to_string()], "online_covers": false });
+    req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        body.to_string().as_bytes(),
+    )
+    .await;
+    let path = pkg.display().to_string();
+    let enc = |s: &str| {
+        s.replace('%', "%25")
+            .replace(' ', "%20")
+            .replace('/', "%2F")
+    };
+    let (code, v) = req(
+        a,
+        "GET",
+        &format!("/api/collection/rename?path={}", enc(&path)),
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["stem"], "dl_8231");
+    assert_eq!(v["extension"], ".pkg");
+    assert_eq!(v["folder"], false);
+    assert_eq!(
+        v["canonical"],
+        "Resident Evil 2 [CUSA33878] [v01.00] [Game]"
+    );
+
+    let ask = |path: &str, name: &str| json!({ "path": path, "name": name }).to_string();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/rename",
+        ask(&path, "taken").as_bytes(),
+    )
+    .await;
+    assert_eq!((code, v["code"].as_str()), (409, Some("exists")), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/rename",
+        ask(&path, "a:b").as_bytes(),
+    )
+    .await;
+    assert_eq!((code, v["code"].as_str()), (400, Some("bad_name")), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/rename",
+        ask("/not/in/it.pkg", "x").as_bytes(),
+    )
+    .await;
+    assert_eq!((code, v["code"].as_str()), (409, Some("changed")), "{v}");
+    assert!(pkg.is_file());
+    assert_eq!(
+        std::fs::read(root.join("a/Taken.pkg")).unwrap(),
+        b"someone else's"
+    );
+
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/rename",
+        ask(&path, " Resident Evil 2 [CUSA33878] [v01.00] [Game] ").as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["changed"], true);
+    let renamed = root.join("a/Resident Evil 2 [CUSA33878] [v01.00] [Game].pkg");
+    assert_eq!(v["path"], renamed.display().to_string());
+    assert!(renamed.is_file() && !pkg.exists());
+    // The Collection finds it under its new name; the same name again changes nothing.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/rename",
+        ask(
+            &renamed.display().to_string(),
+            "Resident Evil 2 [CUSA33878] [v01.00] [Game]",
+        )
+        .as_bytes(),
+    )
+    .await;
+    assert_eq!((code, v["changed"].as_bool()), (200, Some(false)), "{v}");
+
+    // A game folder: a new folder name, no extension.
+    let fpath = folder.display().to_string();
+    let (code, v) = req(
+        a,
+        "GET",
+        &format!("/api/collection/rename?path={}", enc(&fpath)),
+        b"",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (v["folder"].as_bool(), v["extension"].as_str()),
+        (Some(true), Some(""))
+    );
+    assert_eq!(v["canonical"], "TEST00042 - Package Test");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/rename",
+        ask(&fpath, "TEST00042 - Package Test").as_bytes(),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert!(root
+        .join("TEST00042 - Package Test/sce_sys/param.sfo")
+        .is_file());
+    assert!(!folder.exists());
+}

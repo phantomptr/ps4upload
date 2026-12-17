@@ -4703,6 +4703,64 @@
         },
         "type": "object"
       },
+      "RenameInfo": {
+        "description": "A copy's name now, as `GET /api/collection/rename` gives it.",
+        "properties": {
+          "canonical": {
+            "description": "The name Organize gives it (`Title [CUSA00000] [v01.00] [Game]`, a folder\n`CUSA00000 - Title`), when the copy says what it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extension": {
+            "description": "Kept on a rename: `.pkg`; empty for a game folder.",
+            "type": "string"
+          },
+          "files": {
+            "description": "Its file names (one: a PS4 package is one file).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "folder": {
+            "type": "boolean"
+          },
+          "max_chars": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Its file's (or folder's) name now.",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "server": {
+            "description": "The saved server it is on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stem": {
+            "description": "The name without its extension.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "stem",
+          "extension",
+          "folder",
+          "files",
+          "max_chars"
+        ],
+        "type": "object"
+      },
       "RenameItem": {
         "description": "One package's rename.",
         "properties": {
@@ -4735,6 +4793,50 @@
           "to",
           "new_path",
           "state"
+        ],
+        "type": "object"
+      },
+      "RenameReq": {
+        "properties": {
+          "name": {
+            "description": "The new name, without the extension.",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Renamed": {
+        "properties": {
+          "changed": {
+            "description": "False when it already had this name.",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Its path now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "files",
+          "changed"
         ],
         "type": "object"
       },
@@ -9767,6 +9869,114 @@
             "required": false
           },
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/collection/rename": {
+      "get": {
+        "description": "`GET /api/collection/rename?path=<copy>` → `{path, name, stem, extension, folder, files,\ncanonical?, server?, max_chars}`: a copy's name now and the name Organize gives it. Refused\n(409, with `code`): `changed` (not in the collection now: scan again), `holds_others`,\n`not_allowed` (renaming is off for its server), `offline`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenameInfo"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A copy's name now and the name Organize gives it",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
+        }
+      },
+      "post": {
+        "description": "`POST /api/collection/rename` `{path, name}` → `{path, name, files, changed}`: renames a copy\nwhere it is, keeping its extension; `name` is the new name without it. Nothing is ever\nreplaced. Refused with a `code`: `bad_name` (400), `exists` (that name is in the folder, in\nany letter case), `in_use`, `changed`, `holds_others`, `not_allowed`, `read_only`, `offline`,\n`busy` (another rename runs) or `other`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Renamed"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Rename one copy where it is, keeping its extension (never replaces a file)",
+        "tags": [
+          "collection"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "struct"
         }
       }
     },

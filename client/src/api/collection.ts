@@ -386,6 +386,61 @@ async function remove(route: string, paths: string[], forGood: boolean, opts?: R
   };
 }
 
+/** A copy's name now (`GET /api/collection/rename`). */
+export interface CopyNameInfo {
+  path: string;
+  /** Its file's (or game folder's) name now. */
+  name: string;
+  /** The name without its extension. */
+  stem: string;
+  /** Kept on a rename: `.pkg`; empty for a game folder. */
+  extension: string;
+  folder: boolean;
+  /** Its file names (one: a PS4 package is one file). */
+  files: string[];
+  /** The name Organize gives it, when the copy says what it is. */
+  canonical: string | null;
+  /** The saved server it is on. */
+  server: string | null;
+  maxChars: number;
+}
+
+export interface CopyRenamed {
+  /** Its path now. */
+  path: string;
+  name: string;
+  /** False when it already had this name. */
+  changed: boolean;
+}
+
+export async function getCopyName(path: string, opts?: RequestOptions): Promise<CopyNameInfo> {
+  const o = obj(await request(`/api/collection/rename?path=${q(path)}`, { timeoutMs: SCAN_TIMEOUT_MS, ...opts }));
+  return {
+    path: s(o.path),
+    name: s(o.name),
+    stem: s(o.stem),
+    extension: s(o.extension),
+    folder: o.folder === true,
+    files: strings(o.files),
+    canonical: typeof o.canonical === "string" && o.canonical ? o.canonical : null,
+    server: typeof o.server === "string" && o.server ? o.server : null,
+    maxChars: n(o.max_chars) || 120,
+  };
+}
+
+/** Renames the copy at `path` where it is; `name` is the new name without the extension. */
+export async function renameCopy(path: string, name: string, opts?: RequestOptions): Promise<CopyRenamed> {
+  const o = obj(
+    await request("/api/collection/rename", {
+      method: "POST",
+      json: { path, name },
+      timeoutMs: SCAN_TIMEOUT_MS,
+      ...opts,
+    }),
+  );
+  return { path: s(o.path), name: s(o.name), changed: o.changed === true };
+}
+
 /** A copy's check (`/api/collection/check`). */
 export interface CopyCheck {
   path: string;
