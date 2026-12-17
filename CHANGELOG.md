@@ -17,6 +17,10 @@ What's new in PS4Upload, written for humans.
   game folder) a new name where it is, on this computer or on a saved server that allows renaming.
   **Suggested name** gives it the name Organize collection would give it. A name already in the folder is
   refused, and nothing is ever replaced. Not tested with a real network server yet.
+- **The OpenCode card works with OpenCode 2.** With OpenCode 2, the card in **MCP & API** said "Not added"
+  even when PS4Upload was set up in OpenCode, and **Add to OpenCode** saved the setting only for one folder.
+  Now the card reads OpenCode 2's settings, and Add saves for your whole user account, as it does on
+  OpenCode 1. OpenCode 2 is tested only against its settings format, not with OpenCode 2 itself.
 - **Sending the helper is quicker.** It goes without its debug data: 3.0 MB instead of 4.6 MB.
 - **A PS4 that went silent after a helper send is left alone for 30 minutes, also after the app restarts.**
   Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that
