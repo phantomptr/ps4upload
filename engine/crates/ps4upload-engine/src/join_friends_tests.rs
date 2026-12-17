@@ -127,7 +127,7 @@ fn passes_are_kept_as_hashes_in_a_private_file_and_forgotten_when_unused() {
     let bad = d.join("bad.json");
     std::fs::write(&bad, "{not json").unwrap();
     assert!(Store::open(Some(bad.clone())).friends.is_empty());
-    assert!(bad.with_extension("bad").exists());
+    assert!(bad.with_extension("json.bad").exists());
     let _ = std::fs::remove_dir_all(d);
 }
 

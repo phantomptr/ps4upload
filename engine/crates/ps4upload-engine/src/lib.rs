@@ -937,6 +937,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/saves/usb/import", post(saves_usb::import))
         .route("/api/ps4/saves/usb/export", post(saves_usb::export))
         .route("/api/ps4/saves/copy-to", post(saves_usb::copy_to))
+        .route("/api/ps4/saves/convert", post(saves_usb::convert))
         .route("/api/ps4/saves/restore", post(saves::restore))
         .route("/api/ps4/install/status", get(api::install_status))
         .route(

@@ -128,23 +128,12 @@ fn unix_now() -> u64 {
 
 impl Store {
     fn open(path: Option<PathBuf>) -> Store {
-        let friends = match path.as_deref().map(std::fs::read) {
-            Some(Ok(b)) => match serde_json::from_slice::<FriendsFile>(&b) {
-                Ok(f) => f.friends,
-                Err(e) => {
-                    if let Some(p) = path.as_deref() {
-                        crate::log_at!(
-                            Warn,
-                            "together",
-                            "join: the friends' file did not read ({e}); set aside"
-                        );
-                        let _ = std::fs::rename(p, p.with_extension("bad"));
-                    }
-                    Vec::new()
-                }
-            },
-            _ => Vec::new(),
-        };
+        // (One that does not read is set aside, not written over.)
+        let friends = path
+            .as_deref()
+            .and_then(crate::settings_store::read_kept_or_aside::<FriendsFile>)
+            .map(|f| f.friends)
+            .unwrap_or_default();
         Store {
             path,
             friends,

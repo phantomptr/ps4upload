@@ -56,6 +56,9 @@ void mp_t(mb_t *b, const mpg_t *pg, const char *key, const char *fallback);
 /* The text with "{name}" filled from vars (name, value, ..., NULL), all escaped. */
 void mp_tf(mb_t *b, const mpg_t *pg, const char *key, const char *fallback, const char *const *vars);
 
+/* mp_t, with the controller's button symbols (✕ ○ △ □) drawn: text outside attributes only. */
+void mp_t_glyphs(mb_t *b, const mpg_t *pg, const char *key, const char *fallback);
+
 /* ---- fields ---- */
 /* The query's field `key` (decoded) into out: 1 found, 0 not, -1 bad or too long. */
 int mp_query(const mpg_t *pg, const char *key, char *out, size_t cap);

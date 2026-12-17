@@ -257,7 +257,7 @@ host-test:
 	./$(B)/host/net_fetch_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMG_HOST_TEST -DMG_ROOT='"$(B)/host/mg_root"' -o $(B)/host/minion_games_selftest tests/minion_games_selftest.c src/minion_games.c
 	./$(B)/host/minion_games_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMG_HOST_TEST -DMS_HOST_TEST -DMS_HOME='"$(CURDIR)/$(B)/host/ms_root/home"' -DMS_BACKUPS='"$(CURDIR)/$(B)/host/ms_root/backups"' -o $(B)/host/minion_saves_selftest tests/minion_saves_selftest.c src/minion_saves.c src/minion_games.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMG_HOST_TEST -DMS_HOST_TEST -DMS_HOME='"$(CURDIR)/$(B)/host/ms_root/home"' -DMS_BACKUPS='"$(CURDIR)/$(B)/host/ms_root/backups"' -DMS_USB_ROOT='"$(CURDIR)/$(B)/host/ms_root/mnt"' -DMS_USB_FMT='"$(CURDIR)/$(B)/host/ms_root/mnt/usb%d"' -DMS_WHERE_FILE='"$(CURDIR)/$(B)/host/ms_root/saves-where"' -o $(B)/host/minion_saves_selftest tests/minion_saves_selftest.c src/minion_saves.c src/minion_games.c -lpthread
 	./$(B)/host/minion_saves_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMC_HOST_TEST -DPATH_POLICY_HOST_TEST -DMC_ROOT='"$(CURDIR)/$(B)/host/mc_root"' -o $(B)/host/minion_cleanup_selftest tests/minion_cleanup_selftest.c src/minion_power.c src/path_policy.c
 	./$(B)/host/minion_cleanup_selftest

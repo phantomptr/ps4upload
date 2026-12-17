@@ -375,9 +375,14 @@ pub(crate) async fn console_files(
                 format!("{rel}/{}", e.name)
             };
             if e.is_dir() {
-                if depth < MAX_DEPTH {
-                    stack.push((crate::walk::join(&dir, &e.name), r, depth + 1));
+                // Never a backup that leaves something out without saying so.
+                if depth >= MAX_DEPTH {
+                    return Err(format!(
+                        "{root} has folders more than {MAX_DEPTH} levels deep: too deep to back up \
+                         with the saves"
+                    ));
                 }
+                stack.push((crate::walk::join(&dir, &e.name), r, depth + 1));
             } else if e.kind == gen::ENTRY_FILE {
                 out.push((r, e.size, e.mtime));
             }

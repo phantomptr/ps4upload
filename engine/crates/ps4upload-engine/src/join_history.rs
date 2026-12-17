@@ -58,8 +58,7 @@ fn with_list<R>(f: impl FnOnce(&mut Vec<Played>) -> R) -> R {
     let mut g = LIST.lock().unwrap_or_else(|e| e.into_inner());
     let v = g.get_or_insert_with(|| {
         crate::join_room::data_path(FILE)
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| serde_json::from_slice::<Stored>(&b).ok())
+            .and_then(|p| crate::settings_store::read_kept_or_aside::<Stored>(&p))
             .map(|s| s.players)
             .unwrap_or_default()
     });

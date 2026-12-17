@@ -343,6 +343,7 @@
   "POST /api/ps4/rp/pad-link/kick": { "summary": "Remove a phone" },
   "POST /api/ps4/saves/usb/import": { "summary": "Restore a save set from a USB drive" },
   "POST /api/ps4/saves/usb/export": { "summary": "Copy a game's saves to a USB drive in the PS4's layout" },
+  "POST /api/ps4/saves/convert": { "summary": "Put a user's save of a game into their save of another version of it" },
   "POST /api/ps4/saves/copy-to": { "summary": "Copy a game's saves to another PS4, users matched by account" },
   "GET /api/audit": { "summary": "What the API changed lately: route, PS4, who asked, result" },
   "GET /api/local/roots": { "summary": "Places on the engine's computer: home, Downloads, Desktop, drives" },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterSaves, groupSaves, lastBackups, saveUserName, lastBackupKey, restoreProgress, restoreStartFolder } from "./saves";
+import { backedUpGames, convertTargets, filterSaves, sortSaves, groupSaves, lastBackups, saveUserName, lastBackupKey, restoreProgress, restoreStartFolder } from "./saves";
 
 describe("groupSaves", () => {
   it("puts each game's users together and adds up the sizes", () => {
@@ -123,5 +123,45 @@ describe("lastBackups", () => {
       "192.0.2.1",
     );
     expect(at.get("CUSA00001")).toBe(Date.UTC(2026, 11, 9, 9, 30));
+  });
+});
+
+describe("sortSaves", () => {
+  const g = (titleId: string, size: number, changed?: number) => ({ titleId, size, saves: [], changed });
+  const groups = [g("CUSA00001", 5), g("CUSA00002", 9, 100), g("CUSA00003", 1, 200)];
+  const names: Record<string, string> = { CUSA00001: "Beta", CUSA00002: "alpha", CUSA00003: "Game 10" };
+  const order = (o: "recent" | "name" | "size") => sortSaves(groups, o, (id) => names[id]).map((x) => x.titleId.slice(-1)).join("");
+  it("orders by last changed, name or size, and leaves the list as it was", () => {
+    expect(order("recent")).toBe("321");
+    expect(order("name")).toBe("213");
+    expect(order("size")).toBe("213");
+    // No dates at all: the engine's own order.
+    const plain = [g("CUSA00003", 1), g("CUSA00001", 5)];
+    expect(sortSaves(plain, "recent", () => undefined).map((x) => x.titleId)).toEqual(["CUSA00003", "CUSA00001"]);
+    expect(groups[0].titleId).toBe("CUSA00001");
+  });
+});
+
+describe("convertTargets", () => {
+  const t = (user: string, titleId: string) => ({ user, titleId, size: 1, saves: [{ name: "S", size: 1, complete: true }] });
+  it("lists the same user's other games, the same name first", () => {
+    const names: Record<string, string> = { CUSA1: "Great Game™", CUSA2: "Another", CUSA3: "GREAT GAME" };
+    const titles = [t("a", "CUSA1"), t("a", "CUSA2"), t("a", "CUSA3"), t("b", "CUSA4")];
+    expect(convertTargets(titles, "a", "CUSA1", (id) => names[id])).toEqual(["CUSA3", "CUSA2"]);
+    // Names not known: nothing is called the same game.
+    expect(convertTargets(titles, "a", "CUSA3", () => undefined)).toEqual(["CUSA1", "CUSA2"]);
+  });
+});
+
+describe("backedUpGames", () => {
+  it("counts each game's backups, newest game first, without the copies a restore makes", () => {
+    const b = (titleId: string, created: string, beforeRestore = false) => ({
+      titleId, created, beforeRestore, folder: created, auto: false, console: "", users: [], files: 1, bytes: 1,
+    });
+    const list = backedUpGames([b("A", "20261201-000000"), b("B", "20261203-000000"), b("A", "20261202-000000"), b("C", "20261204-000000", true)]);
+    expect(list.map((x) => [x.titleId, x.count, x.newest.created])).toEqual([
+      ["B", 1, "20261203-000000"],
+      ["A", 2, "20261202-000000"],
+    ]);
   });
 });

@@ -61,13 +61,14 @@ pub async fn game_mode_set(window: tauri::WebviewWindow, on: bool) -> serde_json
     #[cfg(target_os = "android")]
     {
         let queued = window.with_webview(move |wv| {
-            wv.jni_handle().exec(move |env, activity, _webview| {
-                let out = android::apply(env, activity, on);
-                // Never hand the UI thread back with a pending exception.
-                if env.exception_check().unwrap_or(false) {
-                    let _ = env.exception_describe();
-                    let _ = env.exception_clear();
-                }
+            wv.jni_handle().exec(move |_env, activity, _webview| {
+                // SAFETY: the activity is Tauri's, live while this closure runs.
+                let out = unsafe {
+                    crate::android_jni::with_activity(
+                        activity.as_raw().cast(),
+                        move |env, activity| android::apply(env, activity, on),
+                    )
+                };
                 if let Err(e) = out {
                     eprintln!("[game-mode] android on={on}: {e}");
                 }
@@ -135,35 +136,44 @@ mod feral {
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JObject, JValue};
-    use jni::JNIEnv;
+    use jni::{jni_sig, jni_str, Env};
 
-    pub fn apply(env: &mut JNIEnv, activity: &JObject, on: bool) -> jni::errors::Result<()> {
+    pub fn apply(env: &mut Env, activity: &JObject, on: bool) -> jni::errors::Result<()> {
         let window = env
-            .call_method(activity, "getWindow", "()Landroid/view/Window;", &[])?
+            .call_method(
+                activity,
+                jni_str!("getWindow"),
+                jni_sig!("()Landroid/view/Window;"),
+                &[],
+            )?
             .l()?;
         if window.is_null() {
             return Ok(());
         }
         let sdk = env
-            .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+            .get_static_field(
+                jni_str!("android/os/Build$VERSION"),
+                jni_str!("SDK_INT"),
+                jni_sig!("I"),
+            )?
             .i()?;
         // API 24. A no-op on devices without the mode
         // (`PowerManager.isSustainedPerformanceModeSupported()`).
         if sdk >= 24 {
             env.call_method(
                 &window,
-                "setSustainedPerformanceMode",
-                "(Z)V",
-                &[JValue::Bool(on as u8)],
+                jni_str!("setSustainedPerformanceMode"),
+                jni_sig!("(Z)V"),
+                &[JValue::Bool(on)],
             )?;
         }
         // API 30: HDMI Auto Low Latency Mode / the display's game content type.
         if sdk >= 30 {
             env.call_method(
                 &window,
-                "setPreferMinimalPostProcessing",
-                "(Z)V",
-                &[JValue::Bool(on as u8)],
+                jni_str!("setPreferMinimalPostProcessing"),
+                jni_sig!("(Z)V"),
+                &[JValue::Bool(on)],
             )?;
         }
         Ok(())

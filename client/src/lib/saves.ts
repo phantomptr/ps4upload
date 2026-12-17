@@ -51,6 +51,65 @@ export function filterSaves(
   });
 }
 
+export const SAVE_ORDERS = ["recent", "name", "size"] as const;
+export type SaveOrder = (typeof SAVE_ORDERS)[number];
+
+/** The games in this order: last changed first (those not known last, as
+ *  the engine lists them), by name, or largest first. */
+export function sortSaves(
+  groups: readonly SaveGroup[],
+  order: SaveOrder,
+  nameOf: (titleId: string) => string | undefined,
+): SaveGroup[] {
+  const name = (g: SaveGroup) => nameOf(g.titleId) ?? g.titleId;
+  const byName = (a: SaveGroup, b: SaveGroup) =>
+    name(a).localeCompare(name(b), undefined, { numeric: true, sensitivity: "base" }) || a.titleId.localeCompare(b.titleId);
+  return [...groups].sort((a, b) => {
+    if (order === "recent") return (b.changed ?? 0) - (a.changed ?? 0);
+    if (order === "size") return b.size - a.size || byName(a, b);
+    return byName(a, b);
+  });
+}
+
+/** A game's name without case, ™ ® © or punctuation. */
+export function comparableName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[™®©]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/** The other games `user` has a save of, those with the name of `from` first: likely another
+ *  version of the same game. */
+export function convertTargets(
+  titles: readonly SaveTitle[],
+  user: string,
+  from: string,
+  nameOf: (titleId: string) => string | undefined,
+): string[] {
+  const want = comparableName(nameOf(from) ?? "");
+  const same = (id: string) => want !== "" && comparableName(nameOf(id) ?? "") === want;
+  return titles
+    .filter((t) => t.user === user && t.titleId !== from && t.saves.length > 0)
+    .map((t) => t.titleId)
+    .sort((a, b) => Number(same(b)) - Number(same(a)) || a.localeCompare(b));
+}
+
+/** The backups of each game, newest first, without the copies a restore makes first. */
+export function backedUpGames(backups: readonly SaveVersion[]): { titleId: string; count: number; newest: SaveVersion }[] {
+  const by = new Map<string, { titleId: string; count: number; newest: SaveVersion }>();
+  for (const b of backups) {
+    if (b.beforeRestore || !b.titleId) continue;
+    const g = by.get(b.titleId);
+    if (!g) by.set(b.titleId, { titleId: b.titleId, count: 1, newest: b });
+    else {
+      g.count++;
+      if (b.created > g.newest.created) g.newest = b;
+    }
+  }
+  return [...by.values()].sort((a, b) => b.newest.created.localeCompare(a.newest.created));
+}
+
 /** When each game was last backed up from the PS4 at `addr` (milliseconds), by title ID. The
  *  copies a restore makes first do not count: they are the saves it replaced. */
 export function lastBackups(backups: readonly SaveVersion[], addr: string): Map<string, number> {

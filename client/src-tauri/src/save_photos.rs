@@ -81,47 +81,47 @@ fn save(name: &str, mime: &str, bytes: &[u8]) -> Result<String, String> {
 
 #[cfg(target_os = "android")]
 mod android {
-    use crate::android_jni::{app_context, vm};
+    use crate::android_jni::{app_context, with_env};
     use jni::objects::{JObject, JValue};
-    use jni::JNIEnv;
+    use jni::{jni_sig, jni_str, Env};
 
     /// A Java call's error, with its pending exception cleared (a later call would abort).
-    fn fail(env: &mut JNIEnv, what: &str, e: jni::errors::Error) -> String {
-        if env.exception_check().unwrap_or(false) {
-            let _ = env.exception_describe();
-            let _ = env.exception_clear();
+    fn fail(env: &mut Env, what: &str, e: jni::errors::Error) -> String {
+        if env.exception_check() {
+            env.exception_describe();
+            env.exception_clear();
         }
         format!("{what}: {e}")
     }
 
-    fn put_str(env: &mut JNIEnv, values: &JObject, k: &str, v: &str) -> Result<(), String> {
+    fn put_str(env: &mut Env, values: &JObject, k: &str, v: &str) -> Result<(), String> {
         let k = env.new_string(k).map_err(|e| fail(env, "key", e))?;
         let v = env.new_string(v).map_err(|e| fail(env, "value", e))?;
         env.call_method(
             values,
-            "put",
-            "(Ljava/lang/String;Ljava/lang/String;)V",
+            jni_str!("put"),
+            jni_sig!("(Ljava/lang/String;Ljava/lang/String;)V"),
             &[JValue::Object(&k), JValue::Object(&v)],
         )
         .map_err(|e| fail(env, "ContentValues.put", e))?;
         Ok(())
     }
 
-    fn put_int(env: &mut JNIEnv, values: &JObject, k: &str, v: i32) -> Result<(), String> {
+    fn put_int(env: &mut Env, values: &JObject, k: &str, v: i32) -> Result<(), String> {
         let k = env.new_string(k).map_err(|e| fail(env, "key", e))?;
         let v = env
             .call_static_method(
-                "java/lang/Integer",
-                "valueOf",
-                "(I)Ljava/lang/Integer;",
+                jni_str!("java/lang/Integer"),
+                jni_str!("valueOf"),
+                jni_sig!("(I)Ljava/lang/Integer;"),
                 &[JValue::Int(v)],
             )
             .and_then(|v| v.l())
             .map_err(|e| fail(env, "Integer.valueOf", e))?;
         env.call_method(
             values,
-            "put",
-            "(Ljava/lang/String;Ljava/lang/Integer;)V",
+            jni_str!("put"),
+            jni_sig!("(Ljava/lang/String;Ljava/lang/Integer;)V"),
             &[JValue::Object(&k), JValue::Object(&v)],
         )
         .map_err(|e| fail(env, "ContentValues.put", e))?;
@@ -129,46 +129,55 @@ mod android {
     }
 
     pub fn save(name: &str, mime: &str, bytes: &[u8]) -> Result<String, String> {
-        let mut env = vm()?
-            .attach_current_thread()
-            .map_err(|e| format!("attach: {e}"))?;
+        with_env(|env| save_with(env, name, mime, bytes))
+    }
+
+    fn save_with(env: &mut Env, name: &str, mime: &str, bytes: &[u8]) -> Result<String, String> {
         let sdk = env
-            .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")
+            .get_static_field(
+                jni_str!("android/os/Build$VERSION"),
+                jni_str!("SDK_INT"),
+                jni_sig!("I"),
+            )
             .and_then(|v| v.i())
-            .map_err(|e| fail(&mut env, "SDK_INT", e))?;
+            .map_err(|e| fail(env, "SDK_INT", e))?;
         if sdk < 29 {
             return Err("unsupported".into());
         }
         let video = mime.starts_with("video/");
-        let context = app_context(&mut env)?;
+        let context = app_context(env)?;
         let resolver = env
             .call_method(
                 &context,
-                "getContentResolver",
-                "()Landroid/content/ContentResolver;",
+                jni_str!("getContentResolver"),
+                jni_sig!("()Landroid/content/ContentResolver;"),
                 &[],
             )
             .and_then(|v| v.l())
-            .map_err(|e| fail(&mut env, "getContentResolver", e))?;
+            .map_err(|e| fail(env, "getContentResolver", e))?;
         let collection = env
             .get_static_field(
                 if video {
-                    "android/provider/MediaStore$Video$Media"
+                    jni_str!("android/provider/MediaStore$Video$Media")
                 } else {
-                    "android/provider/MediaStore$Images$Media"
+                    jni_str!("android/provider/MediaStore$Images$Media")
                 },
-                "EXTERNAL_CONTENT_URI",
-                "Landroid/net/Uri;",
+                jni_str!("EXTERNAL_CONTENT_URI"),
+                jni_sig!("Landroid/net/Uri;"),
             )
             .and_then(|v| v.l())
-            .map_err(|e| fail(&mut env, "EXTERNAL_CONTENT_URI", e))?;
+            .map_err(|e| fail(env, "EXTERNAL_CONTENT_URI", e))?;
         let values = env
-            .new_object("android/content/ContentValues", "()V", &[])
-            .map_err(|e| fail(&mut env, "ContentValues", e))?;
-        put_str(&mut env, &values, "_display_name", name)?;
-        put_str(&mut env, &values, "mime_type", mime)?;
+            .new_object(
+                jni_str!("android/content/ContentValues"),
+                jni_sig!("()V"),
+                &[],
+            )
+            .map_err(|e| fail(env, "ContentValues", e))?;
+        put_str(env, &values, "_display_name", name)?;
+        put_str(env, &values, "mime_type", mime)?;
         put_str(
-            &mut env,
+            env,
             &values,
             "relative_path",
             if video {
@@ -178,28 +187,28 @@ mod android {
             },
         )?;
         // Hidden from the gallery until it is whole.
-        put_int(&mut env, &values, "is_pending", 1)?;
+        put_int(env, &values, "is_pending", 1)?;
         let uri = env
             .call_method(
                 &resolver,
-                "insert",
-                "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",
+                jni_str!("insert"),
+                jni_sig!("(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;"),
                 &[JValue::Object(&collection), JValue::Object(&values)],
             )
             .and_then(|v| v.l())
-            .map_err(|e| fail(&mut env, "insert", e))?;
+            .map_err(|e| fail(env, "insert", e))?;
         if uri.is_null() {
             return Err("insert: no entry".into());
         }
-        let written = write(&mut env, &resolver, &uri, bytes).and_then(|()| {
+        let written = write(env, &resolver, &uri, bytes).and_then(|()| {
             let done = env
-                .new_object("android/content/ContentValues", "()V", &[])
-                .map_err(|e| fail(&mut env, "ContentValues", e))?;
-            put_int(&mut env, &done, "is_pending", 0)?;
+                .new_object(jni_str!("android/content/ContentValues"), jni_sig!("()V"), &[])
+                .map_err(|e| fail(env, "ContentValues", e))?;
+            put_int(env, &done, "is_pending", 0)?;
             env.call_method(
                 &resolver,
-                "update",
-                "(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I",
+                jni_str!("update"),
+                jni_sig!("(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I"),
                 &[
                     JValue::Object(&uri),
                     JValue::Object(&done),
@@ -207,7 +216,7 @@ mod android {
                     JValue::Object(&JObject::null()),
                 ],
             )
-            .map_err(|e| fail(&mut env, "update", e))?;
+            .map_err(|e| fail(env, "update", e))?;
             Ok(())
         });
         if let Err(e) = written {
@@ -215,15 +224,15 @@ mod android {
             let _ = env
                 .call_method(
                     &resolver,
-                    "delete",
-                    "(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I",
+                    jni_str!("delete"),
+                    jni_sig!("(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I"),
                     &[
                         JValue::Object(&uri),
                         JValue::Object(&JObject::null()),
                         JValue::Object(&JObject::null()),
                     ],
                 )
-                .map_err(|e| fail(&mut env, "delete", e));
+                .map_err(|e| fail(env, "delete", e));
             return Err(e);
         }
         Ok(if video {
@@ -234,17 +243,12 @@ mod android {
     }
 
     /// The bytes into the entry, a MiB at a time (a clip can be hundreds of MB).
-    fn write(
-        env: &mut JNIEnv,
-        resolver: &JObject,
-        uri: &JObject,
-        bytes: &[u8],
-    ) -> Result<(), String> {
+    fn write(env: &mut Env, resolver: &JObject, uri: &JObject, bytes: &[u8]) -> Result<(), String> {
         let out = env
             .call_method(
                 resolver,
-                "openOutputStream",
-                "(Landroid/net/Uri;)Ljava/io/OutputStream;",
+                jni_str!("openOutputStream"),
+                jni_sig!("(Landroid/net/Uri;)Ljava/io/OutputStream;"),
                 &[JValue::Object(uri)],
             )
             .and_then(|v| v.l())
@@ -261,14 +265,19 @@ mod android {
                     break;
                 }
             };
-            let r = env.call_method(&out, "write", "([B)V", &[JValue::Object(&arr)]);
-            let _ = env.delete_local_ref(arr);
+            let r = env.call_method(
+                &out,
+                jni_str!("write"),
+                jni_sig!("([B)V"),
+                &[JValue::Object(&arr)],
+            );
+            env.delete_local_ref(arr);
             if let Err(e) = r {
                 result = Err(fail(env, "write", e));
                 break;
             }
         }
-        if let Err(e) = env.call_method(&out, "close", "()V", &[]) {
+        if let Err(e) = env.call_method(&out, jni_str!("close"), jni_sig!("()V"), &[]) {
             let e = fail(env, "close", e);
             result = result.and(Err(e));
         }

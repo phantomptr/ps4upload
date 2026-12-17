@@ -643,9 +643,8 @@ struct Saved {
 /// Each field read on its own: one that doesn't parse (a hand-edited `max_players: 300`) is
 /// left at its default, and every other kept setting still loads.
 fn read_invites(path: &std::path::Path) -> Saved {
-    let Some(serde_json::Value::Object(o)) = std::fs::read(path)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+    let Some(serde_json::Value::Object(o)) =
+        crate::settings_store::read_kept_or_aside::<serde_json::Value>(path)
     else {
         return Saved::default();
     };
@@ -1578,6 +1577,9 @@ pub(crate) struct Guest {
     /// PS down in their last state: each new PS press after the pick is logged, with whether it
     /// was taken or sent on (a friend's "PS does nothing" report needs that line).
     ps_down: bool,
+    /// When their last PS press reached the PS4 (Block PS & Create off): a stream that ends soon
+    /// after most likely ended because the PS4 switched to their user.
+    ps_sent_at: Option<Instant>,
     cross_open: bool,
     /// The PS-press and held-back-✕ lines, each at most one a second ([`LogGate`]): nothing
     /// limits how fast a guest's page sends pad states.
@@ -2842,6 +2844,7 @@ impl Party {
             moved: false,
             cross_down: false,
             ps_down: false,
+            ps_sent_at: None,
             cross_open: false,
             ps_log: LogGate::default(),
             cross_log: LogGate::default(),
@@ -3247,7 +3250,9 @@ impl Party {
     }
 
     fn saw_input_rest(&mut self, id: u64, buttons: u32, now: Instant) -> Option<String> {
-        let block = self.settings.block_system_buttons;
+        // As `input_to` takes it: a stranger's PS never reaches the PS4.
+        let block = self.settings.block_system_buttons
+            || self.guests.iter().any(|g| g.id == id && g.meta.stranger());
         let g = self
             .guests
             .iter_mut()
@@ -3260,6 +3265,9 @@ impl Party {
         let new_ps = ps && !g.ps_down;
         g.ps_down = ps;
         let player = g.player;
+        if new_ps && g.playing && !block {
+            g.ps_sent_at = Some(now);
+        }
         let ps_line = if new_ps && g.playing {
             g.ps_log.pass(now).map(|skipped| {
                 format!(
@@ -3451,8 +3459,10 @@ impl Party {
                                 "most likely a player picked the host's profile on the PS4{}",
                                 e.player.map(|n| format!(": Player {n}")).unwrap_or_default()
                             )
+                        } else if let Some(n) = e.ps_player {
+                            format!("most likely Player {n} pressed PS and the PS4 switched to their user (Block PS & Create is off)")
                         } else {
-                            "no player's pick seen".to_string()
+                            "no player picked the host's profile".to_string()
                         }
                     )));
                 }
@@ -4250,6 +4260,8 @@ pub(crate) struct StreamEnd {
     pub(crate) host_pick: bool,
     pub(crate) player: Option<u8>,
     pub(crate) name: Option<String>,
+    /// No pick of the host's profile, but this player's PS press reached the PS4 just before.
+    pub(crate) ps_player: Option<u8>,
 }
 
 /// A pick of the host's profile seen on a pad this long before the end counts as its reason.
@@ -4419,11 +4431,26 @@ impl Party {
             })
             .flatten()
         });
+        let host_pick = blamed.is_some() || seen;
+        let ps_player = (!host_pick)
+            .then(|| {
+                self.guests
+                    .iter()
+                    .filter(|g| {
+                        g.active()
+                            && g.ps_sent_at
+                                .is_some_and(|t| now.saturating_duration_since(t) < END_PICK_RECENT)
+                    })
+                    .max_by_key(|g| g.ps_sent_at)
+                    .map(|g| g.player)
+            })
+            .flatten();
         StreamEnd {
             at: now,
-            host_pick: blamed.is_some() || seen,
+            host_pick,
             player: who.map(|g| g.player),
             name: who.map(|g| g.name.clone()),
+            ps_player,
         }
     }
 }

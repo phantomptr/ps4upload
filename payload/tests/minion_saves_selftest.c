@@ -103,6 +103,75 @@ static void test_rules(void) {
     CHECK(!ms_save_file_ok("sdimg_a\nb"));
 }
 
+/* Names, numbers, the USB drives and delete (#157). */
+static void test_places_names_delete(void) {
+    char p[1024], ua[1024], root[1024];
+    ms_result_t r;
+    ms_entry_t e[8];
+    int n;
+    snprintf(p, sizeof p, "rm -rf '%s' '%s' '%s'", MS_BACKUPS, MS_USB_ROOT, MS_WHERE_FILE);
+    if (system(p) != 0) fails++;
+    snprintf(ua, sizeof ua, MS_HOME "/" UA "/savedata/" TID);
+    mkdirs(ua);
+    put(ua, "sdimg_SAVE0", "image-1");
+    put(ua, "SAVE0.bin", "key-1");
+
+    CHECK(ms_label_ok("") && ms_label_ok("Chapter 1 \xc3\xa9") && !ms_label_ok("a\"b") && !ms_label_ok("a\\b"));
+    CHECK(!ms_label_ok("a\nb"));
+    {
+        char big[MS_LABEL_MAX + 2];
+        memset(big, 'a', sizeof big - 1);
+        big[sizeof big - 1] = 0;
+        CHECK(!ms_label_ok(big));
+        big[MS_LABEL_MAX] = 0;
+        CHECK(ms_label_ok(big));
+    }
+    CHECK(ms_backup(TID, "bad\"name", &r) == MS_ERR);
+
+    /* no USB drive yet: only this PS4 */
+    CHECK(ms_where() == 0 && ms_root(1, root, sizeof root) == 0 && ms_set_where(1) == -1);
+    CHECK(ms_root(0, root, sizeof root) == 1 && !strcmp(root, MS_BACKUPS));
+    CHECK(ms_root(-1, root, sizeof root) == 0 && ms_root(MS_AT_MAX, root, sizeof root) == 0);
+
+    CHECK(ms_backup(TID, "Chapter 1", &r) == MS_OK && r.at == 0);
+    /* the clock went back: the newer backup has the older name, its number still says newer */
+    snprintf(p, sizeof p, "mv '" MS_BACKUPS "/" TID "/%s' '" MS_BACKUPS "/" TID "/20990101-000000'", r.stamp);
+    if (system(p) != 0) fails++;
+
+    /* a USB drive: chosen, the next backup goes there */
+    snprintf(p, sizeof p, MS_USB_FMT, 0);
+    mkdirs(p);
+    CHECK(ms_root(1, root, sizeof root) == 1 && strstr(root, MS_USB_DIR) != NULL);
+    CHECK(ms_set_where(1) == 0 && ms_where() == 1);
+    CHECK(ms_backup(TID, "Chapter 2", &r) == MS_OK && r.at == 1);
+    CHECK((size_t)snprintf(p, sizeof p, "%s/" TID "/%s/" UA, root, r.stamp) < sizeof p);
+    CHECK(has(p, "sdimg_SAVE0", "image-1"));
+
+    n = ms_list(TID, e, 8);
+    CHECK(n == 2);
+    CHECK(n == 2 && !strcmp(e[0].label, "Chapter 2") && e[0].at == 1 && e[0].seq == 2);
+    CHECK(n == 2 && !strcmp(e[1].label, "Chapter 1") && e[1].at == 0 && e[1].seq == 1);
+
+    /* a put-back from the USB drive keeps what the PS4 had, on the PS4 */
+    put(ua, "sdimg_SAVE0", "image-2");
+    sleep(1);
+    CHECK(ms_restore(TID, 1, e[0].stamp, &r) == MS_OK && has(ua, "sdimg_SAVE0", "image-1"));
+    n = ms_list(TID, e, 8);
+    CHECK(n == 3 && e[0].at == 0 && strlen(e[0].stamp) > 15 && e[0].seq == 3);
+
+    /* delete: only a backup that is there */
+    CHECK(ms_delete(TID, 0, "../x", &r) == MS_ERR);
+    CHECK(ms_delete(TID, 2, e[0].stamp, &r) == MS_ERR);
+    CHECK(ms_delete(TID, 1, e[0].stamp, &r) == MS_ERR); /* not on that drive */
+    CHECK(ms_delete(TID, 0, e[0].stamp, &r) == MS_OK);
+    CHECK(ms_list(TID, e, 8) == 2);
+
+    /* the drive is gone: back to this PS4, its backups are not listed */
+    snprintf(p, sizeof p, "rm -rf '%s'", MS_USB_ROOT);
+    if (system(p) != 0) fails++;
+    CHECK(ms_where() == 0 && ms_list(TID, e, 8) == 1 && e[0].at == 0);
+}
+
 int main(void) {
     char p[1024], ua[1024], ub[1024], dir[1024];
     ms_result_t r;
@@ -138,11 +207,11 @@ int main(void) {
     }
 
     /* nothing to back up for a title without saves; a bad title id */
-    CHECK(ms_backup("CUSA99999", &r) == MS_NOTHING);
-    CHECK(ms_backup("../etc", &r) == MS_ERR);
+    CHECK(ms_backup("CUSA99999", NULL, &r) == MS_NOTHING);
+    CHECK(ms_backup("../etc", NULL, &r) == MS_ERR);
 
     /* a backup: only the save pair, only users that have one */
-    rc = ms_backup(TID, &r);
+    rc = ms_backup(TID, NULL, &r);
     CHECK(rc == MS_OK);
     CHECK(r.files == 2 && r.users == 1 && r.bytes == 12 && ms_stamp_ok(r.stamp) && strlen(r.stamp) == 15);
     snprintf(dir, sizeof dir, MS_BACKUPS "/" TID "/%s/" UA, r.stamp);
@@ -168,16 +237,16 @@ int main(void) {
 
         /* refused while a game runs: nothing written */
         ms_test_running = 1;
-        CHECK(ms_restore(TID, stamp, &r) == MS_RUNNING);
+        CHECK(ms_restore(TID, 0, stamp, &r) == MS_RUNNING);
         CHECK(has(ua, "sdimg_SAVE0", "image-2"));
         ms_test_running = 0;
 
-        CHECK(ms_restore(TID, "20000101-000000", &r) == MS_ERR);
-        CHECK(ms_restore(TID, "../../x", &r) == MS_ERR);
-        CHECK(ms_restore("CUSA99999", stamp, &r) == MS_ERR);
+        CHECK(ms_restore(TID, 0, "20000101-000000", &r) == MS_ERR);
+        CHECK(ms_restore(TID, 0, "../../x", &r) == MS_ERR);
+        CHECK(ms_restore("CUSA99999", 0, stamp, &r) == MS_ERR);
 
         sleep(1); /* the copy kept first gets a stamp of its own */
-        rc = ms_restore(TID, stamp, &r);
+        rc = ms_restore(TID, 0, stamp, &r);
         CHECK(rc == MS_OK);
         CHECK(r.files == 2 && r.failed == 0 && r.users == 1 && r.skipped == 1);
         CHECK(has(ua, "sdimg_SAVE0", "image-1") && has(ua, "SAVE0.bin", "key-1"));
@@ -197,9 +266,10 @@ int main(void) {
         snprintf(p, sizeof p, MS_BACKUPS "/" TID "/20200101-000000/" UC);
         mkdirs(p);
         put(p, "sdimg_X", "x");
-        CHECK(ms_restore(TID, "20200101-000000", &r) == MS_NOTHING);
+        CHECK(ms_restore(TID, 0, "20200101-000000", &r) == MS_NOTHING);
     }
-    snprintf(p, sizeof p, "rm -rf '%s' '%s'", MS_HOME, MS_BACKUPS);
+    test_places_names_delete();
+    snprintf(p, sizeof p, "rm -rf '%s' '%s' '%s' '%s'", MS_HOME, MS_BACKUPS, MS_USB_ROOT, MS_WHERE_FILE);
     if (system(p) != 0) fails++;
     if (fails) {
         fprintf(stderr, "minion_saves_selftest: %d failed\n", fails);

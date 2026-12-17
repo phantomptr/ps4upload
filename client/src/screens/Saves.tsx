@@ -51,10 +51,14 @@ import {
   lastBackups,
   restoreProgress,
   restoreStartFolder,
+  SAVE_ORDERS,
   saveUserName,
+  sortSaves,
   type SaveGroup,
+  type SaveOrder,
 } from "../lib/saves";
-import { SavesCopyCard, SavesUsbCard } from "../components/SavesElsewhere";
+import { OfflineBackups } from "../components/OfflineBackups";
+import { SavesConvertCard, SavesCopyCard, SavesUsbCard } from "../components/SavesElsewhere";
 import { formatAgo, formatDate } from "../lib/formatDate";
 import { useLangStore, useTr, type Translator } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -62,6 +66,8 @@ import { ShareSave } from "./Share/ShareSave";
 
 /** The last folder backups went to on this computer. */
 const LAST_FOLDER_KEY = "ps4upload.saves.backupFolder";
+/** The order the list was last put in. */
+const ORDER_KEY = "ps4upload.saves.order";
 /** How often a restore's uploads are looked at. */
 const RESTORE_POLL_MS = 1000;
 /** How often a running backup's figures are asked for. */
@@ -112,10 +118,14 @@ export default function Saves() {
           <div className="flex flex-col gap-4 max-md:order-2">
             <SavesUsbCard key={`usb-${ps4.addr}`} addr={ps4.addr} />
             <SavesCopyCard key={`copy-${ps4.addr}`} addr={ps4.addr} />
+            <SavesConvertCard key={`convert-${ps4.addr}`} addr={ps4.addr} />
           </div>
         </>
       ) : (
-        <NeedConsole />
+        <>
+          <NeedConsole />
+          <OfflineBackups />
+        </>
       )}
     </div>
   );
@@ -202,6 +212,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
   const [backedUp, setBackedUp] = useState<ReadonlyMap<string, number> | null>(null);
   const [query, setQuery] = useState("");
   const [user, setUser] = useState("");
+  const [order, setOrder] = useState<SaveOrder>(() => SAVE_ORDERS.find((o) => o === safeGetItem(ORDER_KEY)) ?? "recent");
   // A game's page links here with its title ID: the list shows that game. Used up, so the search
   // can be changed after.
   const [params, setParams] = useSearchParams();
@@ -277,7 +288,10 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
     () => (list.state === "ok" ? list.groups : []),
     [list],
   );
-  const shown = useMemo(() => filterSaves(groups, query, user, (id) => games.get(id)?.name), [groups, query, user, games]);
+  const shown = useMemo(() => {
+    const nameOf = (id: string) => games.get(id)?.name;
+    return sortSaves(filterSaves(groups, query, user, nameOf), order, nameOf);
+  }, [groups, query, user, games, order]);
   const userName = (folder: string) => saveUserName(users, folder);
   /** The users with saves here, to pick one. */
   const owners = useMemo(() => [...new Set(groups.flatMap((g) => g.saves.map((s) => s.user)))], [groups]);
@@ -451,6 +465,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
   }, [following, load, tr]);
 
   return (
+    <>
     <Card
       title={
         only
@@ -520,7 +535,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
         <EmptyState icon={Gamepad2} title={tr(only ? "game_no_saves" : "saves_empty")} />
       )}
 
-      {!only && (groups.length > 5 || owners.length > 1 || query !== "") && (
+      {!only && (groups.length > 1 || owners.length > 1 || query !== "") && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <label className="relative min-w-48 flex-1">
             <span className="sr-only">{tr("games_search")}</span>
@@ -548,6 +563,20 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
               ))}
             </select>
           )}
+          <select
+            className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm"
+            value={order}
+            onChange={(e) => {
+              const o = e.target.value as SaveOrder;
+              setOrder(o);
+              safeSetItem(ORDER_KEY, o);
+            }}
+            aria-label={tr("saves_sort")}
+          >
+            <option value="recent">{tr("saves_sort_recent")}</option>
+            <option value="name">{tr("saves_sort_name")}</option>
+            <option value="size">{tr("saves_sort_size")}</option>
+          </select>
         </div>
       )}
       {groups.length > 0 && shown.length === 0 && (
@@ -596,6 +625,8 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
         />
       )}
     </Card>
+    {!only && list.state === "error" && list.connection && <OfflineBackups />}
+    </>
   );
 }
 

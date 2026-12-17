@@ -297,23 +297,11 @@ fn unix_now() -> u64 {
 impl Store {
     /// The apps kept at `path`. A file that does not read is set aside (`.bad`), not written over.
     fn open(path: Option<PathBuf>) -> Store {
-        let apps = match path.as_deref().map(std::fs::read) {
-            Some(Ok(b)) => match serde_json::from_slice::<PairedFile>(&b) {
-                Ok(f) => f.apps,
-                Err(e) => {
-                    if let Some(p) = path.as_deref() {
-                        crate::log_at!(
-                            Warn,
-                            "together",
-                            "play app: the paired apps' file did not read ({e}); set aside"
-                        );
-                        let _ = std::fs::rename(p, p.with_extension("bad"));
-                    }
-                    Vec::new()
-                }
-            },
-            _ => Vec::new(),
-        };
+        let apps = path
+            .as_deref()
+            .and_then(crate::settings_store::read_kept_or_aside::<PairedFile>)
+            .map(|f| f.apps)
+            .unwrap_or_default();
         Store { path, apps }
     }
 

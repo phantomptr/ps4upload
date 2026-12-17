@@ -25,13 +25,16 @@ pub fn android_system_ui(
     {
         window
             .with_webview(move |wv| {
-                wv.jni_handle().exec(move |env, activity, _webview| {
-                    let out = android::apply(env, activity, immersive, landscape);
-                    // Never hand the UI thread back with a pending exception.
-                    if env.exception_check().unwrap_or(false) {
-                        let _ = env.exception_describe();
-                        let _ = env.exception_clear();
-                    }
+                wv.jni_handle().exec(move |_env, activity, _webview| {
+                    // SAFETY: the activity is Tauri's, live while this closure runs.
+                    let out = unsafe {
+                        crate::android_jni::with_activity(
+                            activity.as_raw().cast(),
+                            move |env, activity| {
+                                android::apply(env, activity, immersive, landscape)
+                            },
+                        )
+                    };
                     if let Err(e) = out {
                         eprintln!("[system-ui] immersive={immersive} landscape={landscape}: {e}");
                     }
@@ -249,7 +252,7 @@ mod ios_home {
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JObject, JValue};
-    use jni::JNIEnv;
+    use jni::{jni_sig, jni_str, Env};
     use std::sync::atomic::{AtomicI32, Ordering};
 
     /// `WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`.
@@ -273,7 +276,7 @@ mod android {
     static SAVED_ORIENTATION: AtomicI32 = AtomicI32::new(NONE_SAVED);
 
     pub fn apply(
-        env: &mut JNIEnv,
+        env: &mut Env,
         activity: &JObject,
         immersive: bool,
         landscape: bool,
@@ -282,22 +285,31 @@ mod android {
         orientation(env, activity, landscape)
     }
 
-    fn bars(env: &mut JNIEnv, activity: &JObject, immersive: bool) -> jni::errors::Result<()> {
+    fn bars(env: &mut Env, activity: &JObject, immersive: bool) -> jni::errors::Result<()> {
         let window = env
-            .call_method(activity, "getWindow", "()Landroid/view/Window;", &[])?
+            .call_method(
+                activity,
+                jni_str!("getWindow"),
+                jni_sig!("()Landroid/view/Window;"),
+                &[],
+            )?
             .l()?;
         if window.is_null() {
             return Ok(());
         }
         let sdk = env
-            .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+            .get_static_field(
+                jni_str!("android/os/Build$VERSION"),
+                jni_str!("SDK_INT"),
+                jni_sig!("I"),
+            )?
             .i()?;
         if sdk >= 30 {
             let ctl = env
                 .call_method(
                     &window,
-                    "getInsetsController",
-                    "()Landroid/view/WindowInsetsController;",
+                    jni_str!("getInsetsController"),
+                    jni_sig!("()Landroid/view/WindowInsetsController;"),
                     &[],
                 )?
                 .l()?;
@@ -305,34 +317,59 @@ mod android {
                 return Ok(());
             }
             let types = env
-                .call_static_method("android/view/WindowInsets$Type", "systemBars", "()I", &[])?
+                .call_static_method(
+                    jni_str!("android/view/WindowInsets$Type"),
+                    jni_str!("systemBars"),
+                    jni_sig!("()I"),
+                    &[],
+                )?
                 .i()?;
             if immersive {
                 env.call_method(
                     &ctl,
-                    "setSystemBarsBehavior",
-                    "(I)V",
+                    jni_str!("setSystemBarsBehavior"),
+                    jni_sig!("(I)V"),
                     &[JValue::Int(BEHAVIOR_TRANSIENT_BY_SWIPE)],
                 )?;
-                env.call_method(&ctl, "hide", "(I)V", &[JValue::Int(types)])?;
-            } else {
-                env.call_method(&ctl, "show", "(I)V", &[JValue::Int(types)])?;
                 env.call_method(
                     &ctl,
-                    "setSystemBarsBehavior",
-                    "(I)V",
+                    jni_str!("hide"),
+                    jni_sig!("(I)V"),
+                    &[JValue::Int(types)],
+                )?;
+            } else {
+                env.call_method(
+                    &ctl,
+                    jni_str!("show"),
+                    jni_sig!("(I)V"),
+                    &[JValue::Int(types)],
+                )?;
+                env.call_method(
+                    &ctl,
+                    jni_str!("setSystemBarsBehavior"),
+                    jni_sig!("(I)V"),
                     &[JValue::Int(BEHAVIOR_DEFAULT)],
                 )?;
             }
         } else {
             let decor = env
-                .call_method(&window, "getDecorView", "()Landroid/view/View;", &[])?
+                .call_method(
+                    &window,
+                    jni_str!("getDecorView"),
+                    jni_sig!("()Landroid/view/View;"),
+                    &[],
+                )?
                 .l()?;
             if decor.is_null() {
                 return Ok(());
             }
             let now = env
-                .call_method(&decor, "getSystemUiVisibility", "()I", &[])?
+                .call_method(
+                    &decor,
+                    jni_str!("getSystemUiVisibility"),
+                    jni_sig!("()I"),
+                    &[],
+                )?
                 .i()?;
             let next = if immersive {
                 now | LEGACY_IMMERSIVE | LEGACY_LAYOUT
@@ -341,22 +378,23 @@ mod android {
             };
             env.call_method(
                 &decor,
-                "setSystemUiVisibility",
-                "(I)V",
+                jni_str!("setSystemUiVisibility"),
+                jni_sig!("(I)V"),
                 &[JValue::Int(next)],
             )?;
         }
         Ok(())
     }
 
-    fn orientation(
-        env: &mut JNIEnv,
-        activity: &JObject,
-        landscape: bool,
-    ) -> jni::errors::Result<()> {
+    fn orientation(env: &mut Env, activity: &JObject, landscape: bool) -> jni::errors::Result<()> {
         if landscape {
             let now = env
-                .call_method(activity, "getRequestedOrientation", "()I", &[])?
+                .call_method(
+                    activity,
+                    jni_str!("getRequestedOrientation"),
+                    jni_sig!("()I"),
+                    &[],
+                )?
                 .i()?;
             // Only the first lock saves: locking twice must not save our own landscape.
             let _ = SAVED_ORIENTATION.compare_exchange(
@@ -368,8 +406,8 @@ mod android {
             if now != SENSOR_LANDSCAPE {
                 env.call_method(
                     activity,
-                    "setRequestedOrientation",
-                    "(I)V",
+                    jni_str!("setRequestedOrientation"),
+                    jni_sig!("(I)V"),
                     &[JValue::Int(SENSOR_LANDSCAPE)],
                 )?;
             }
@@ -378,8 +416,8 @@ mod android {
             if saved != NONE_SAVED {
                 env.call_method(
                     activity,
-                    "setRequestedOrientation",
-                    "(I)V",
+                    jni_str!("setRequestedOrientation"),
+                    jni_sig!("(I)V"),
                     &[JValue::Int(saved)],
                 )?;
             }

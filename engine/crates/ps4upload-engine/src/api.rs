@@ -894,8 +894,8 @@ pub(crate) async fn text_call_value(
             });
             if let Some(cid) = v.get("content_id").and_then(Value::as_str) {
                 body["content_id"] = json!(cid);
-                if cid.len() == 36 {
-                    body["title_id"] = json!(&cid[7..16]);
+                if let Some(tid) = cid.get(7..16).filter(|_| cid.len() == 36) {
+                    body["title_id"] = json!(tid);
                 }
             }
             if let Some(a) = v.get("already_installed") {

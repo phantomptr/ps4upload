@@ -6,6 +6,35 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Minion: putting saves back works again.** Since 0.0.22 Minion keeps its own window open, and the PS4
+  took that window for a running game, so it said "Close the game first" (#157).
+- **Minion: the ✕ in "press ✕" shows.** The PS4's browser has no font with the controller's symbols and
+  showed an empty box; they are now drawn (#156).
+- **Minion's Saves (#157):** give a backup a name, delete a backup, and choose whether new backups go to
+  the PS4 or a USB drive. The page says where they are kept. Backups are listed in the order they were
+  made, even when the PS4's clock went back.
+- **Save Data: copy a save to another version of the same game.** A disc and the digital edition (or two
+  regions) keep separate saves. Your save of the other version is backed up first. Start that version
+  once and save, so there is a save to copy into. The copy was tested on a PS4 Pro; a game loading it was
+  not yet.
+- **Save Data: see your backups with the PS4 off,** and sort the list by last changed, name or size.
+- **Play: the message about missing sound can be closed.**
+- **Play Rooms: clearer help when ✕ is held back.** The message now says how to get out: press left a few
+  times to reach Add User, then ✕. In PS4Upload Play it was also cut off in some languages.
+- **Games: a game with an update waiting still says it's installed.**
+- **Delete a game folder**: a folder stays when something inside it is waiting in the queue.
+- **Play Rooms**: if PS4Upload can't read the room's saved password for a moment, the room asks for one
+  instead of opening without. Saved friends, blocked people, paired apps and your own devices are no
+  longer lost when their file can't be read once.
+- **Folder backups with your saves**: a folder nested too deep to back up whole now says so, instead of
+  leaving files out.
+- Under the hood: library updates, including the one the Android app uses to talk to the phone. Its
+  features were checked again on a Pixel 9 Pro XL.
+
+---
+
+## 0.0.23
+
 - **Uploads after a short disconnect**: when the connection to the PS4 dropped and came back quickly, an
   upload could stand still for 10 minutes and then fail. It now carries on. Send the new helper to the
   PS4 for this.

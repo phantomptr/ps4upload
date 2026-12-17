@@ -29,6 +29,8 @@
 /* Minion on the PS4 (minion_server.h): the pages the PS4's own browser opens, on every address
  * (other devices only with the owner's "lan" switch). */
 #define PS4UPLOAD_MINION_PORT 9133
+/* PS4Upload Minion, the app that shows these pages in its own window (apps/minion). */
+#define MINION_APP_TITLE_ID "FAKE99266"
 /* A package on a network share, served to the PS4's installer (minion_smb.h): 127.0.0.1 only. */
 #define PS4UPLOAD_MINION_SERVE_PORT 9134
 

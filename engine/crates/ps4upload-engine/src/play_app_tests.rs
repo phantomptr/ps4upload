@@ -210,7 +210,7 @@ fn a_store_keeps_only_the_tokens_hash_and_reads_it_back_after_a_restart() {
     // A damaged file is set aside, not written over.
     std::fs::write(&path, b"{not json").unwrap();
     assert!(Store::open(Some(path.clone())).apps.is_empty());
-    assert!(path.with_extension("bad").exists());
+    assert!(path.with_extension("json.bad").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

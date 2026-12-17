@@ -312,3 +312,56 @@ test("a backup on this computer is named, and deleted only after asking", async 
   ]);
   expect(errors).toEqual([]);
 });
+
+test("a save goes into another version of the game only after asking", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/409/);
+  await seedConsole(page);
+  const sent: Record<string, unknown>[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/saves/convert") {
+      sent.push(bodyOf(req));
+      return { status: 409, body: { reason: "no_target_save", error: "no slot" } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Save Data");
+  const card = page.getByTestId("saves-convert");
+  await card.getByRole("button", { name: "Copy saves" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Copy to another version of the game" });
+  await expect(ask).toContainText("Replace this user's save of CUSA00002 with their save of Game One (CUSA07211)?");
+  expect(sent).toEqual([]);
+  await ask.getByRole("button", { name: "Copy saves" }).click();
+  await expect(card.getByRole("alert")).toContainText("Start that version once");
+  expect(sent).toEqual([{ addr: "192.0.2.10", user: "10c8cf6e", title_id: "CUSA07211", to_title: "CUSA00002" }]);
+  expect(errors).toEqual([]);
+});
+
+test("the list can be ordered, and stays that way", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/saves" ? SAVES : path === "/api/ps4/games" ? GAMES : undefined));
+  await openScreen(page, "/saves", "Save Data");
+  const rows = page.locator("li", { has: page.getByRole("button", { name: "Back up", exact: true }) });
+  await page.getByLabel("Order").selectOption("size");
+  await expect(rows.first()).toContainText("Game One");
+  await page.getByLabel("Order").selectOption("name");
+  await expect(rows.first()).toContainText("CUSA00002");
+  await page.reload();
+  await expect(page.getByLabel("Order")).toHaveValue("name");
+});
+
+test("the backups here can be seen with no PS4, and not put back", async ({ page }) => {
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/saves/backups"
+      ? { body: { dir: "/b", backups: [{ title_id: "CUSA00002", folder: "/b/CUSA00002/20261208-093000", created: "20261208-093000", users: ["10c8cf6e"], files: 2, bytes: 10 }] } }
+      : undefined,
+  );
+  await openScreen(page, "/saves", "Save Data");
+  await expect(page.getByText("Backed-up saves (1)")).toBeVisible();
+  await page.getByTestId("saves-offline").getByRole("button", { name: "Versions (1)" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("/b/CUSA00002/20261208-093000");
+  await expect(dialog.getByRole("button", { name: "Put back" })).toHaveCount(0);
+});

@@ -33,6 +33,7 @@
 #include "drive_ids.h"
 #include "path_policy.h"
 #include "plog.h"
+#include "proc_list.h"
 #include "power_tick.h"
 #include "start_trace.h"
 #include "wake.h"
@@ -180,9 +181,15 @@ int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_
     app = sceSystemServiceGetAppIdOfBigApp();
     pthread_mutex_unlock(&g_sony);
     if (strcmp(op, "stop") == 0) start_tracef("SONY big app id 0x%x", (unsigned)app);
-    if (strcmp(op, "running") == 0)
+    if (strcmp(op, "running") == 0) {
+        /* PS4Upload Minion's own window is an app the PS4 puts in front, but no game: saves can
+         * be put back and games started while it shows (#157). */
+        char tid[16] = "";
+        if (is_app_id(app) && proc_app_title((uint32_t)app, tid, sizeof tid) == 1 && strcmp(tid, MINION_APP_TITLE_ID) == 0)
+            return reply(out, cap, out_len, "{\"ok\":true,\"running\":false,\"app_id\":0,\"front\":\"%s\"}", tid);
         return reply(out, cap, out_len, "{\"ok\":true,\"running\":%s,\"app_id\":%d}", is_app_id(app) ? "true" : "false",
                      is_app_id(app) ? app : 0);
+    }
     if (strcmp(op, "stop") != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     if (!is_app_id(app)) return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":false}");
     pthread_mutex_lock(&g_sony);

@@ -8,6 +8,7 @@ a{color:#9cc8ff}
 .nav{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap}
 .nav a{display:block;padding:12px 20px;margin:0 8px 8px 0;border-radius:10px;background:#1e2b44;color:#e8edf5;text-decoration:none;font-size:24px;border:3px solid #1e2b44}
 .nav button{min-height:0;min-width:0;padding:12px 20px;margin:0 8px 8px 0;border-radius:10px}
+svg.pb{width:1.15em;height:1.15em;vertical-align:-0.22em;margin:0 2px}
 .nav a.on{background:#2f5da8;border-color:#2f5da8}
 .main{max-width:1180px;margin:0 auto;padding:16px 24px 40px 24px}
 h1{font-size:34px;margin:8px 0 12px 0}

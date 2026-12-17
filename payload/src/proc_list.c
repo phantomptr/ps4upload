@@ -91,6 +91,28 @@ int proc_title_running(const char *title_id) {
     return found;
 }
 
+int proc_app_title(uint32_t app_id, char *title, size_t cap) {
+    size_t len = 0, off;
+    uint8_t *tab;
+    int found = 0;
+    if (cap) title[0] = 0;
+    if (!app_id || !cap) return 0;
+    if (!(tab = proc_table(&len))) return -1;
+    for (off = 0; off + sizeof(int) <= len && !found;) {
+        const struct kinfo_proc *ki = (const struct kinfo_proc *)(tab + off);
+        int size = ki->ki_structsize;
+        proc_app_info_t ai;
+        if (size <= 0 || off + (size_t)size > len || (size_t)size < KI_NEED) break;
+        off += (size_t)size;
+        memset(&ai, 0, sizeof ai);
+        if (sceKernelGetAppInfo(ki->ki_pid, &ai) != 0 || (uint32_t)ai.app_id != app_id) continue;
+        snprintf(title, cap, "%.*s", (int)sizeof ai.title_id, ai.title_id);
+        found = title[0] != 0;
+    }
+    free(tab);
+    return found;
+}
+
 int proc_game_in_front(int *pid, char *title, size_t cap) {
     uint32_t big = apps_big_app();
     size_t len = 0, off;

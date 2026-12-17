@@ -119,7 +119,8 @@ function ConsoleBadge({ game }: { game: GridGame }) {
   if (update !== null)
     return (
       <CoverTag tone="accent" title={tr("collection.badge_update_hint", { have: game.installed.version || "?", v: update })}>
-        {tr("collection.badge_update", { v: update })}
+        {/* Installed first: the update alone read as if the game were not on the PS4. */}
+        {tr("collection.badge_installed")} · {tr("collection.badge_update", { v: update })}
       </CoverTag>
     );
   const n = game.missingAddOns;

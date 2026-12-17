@@ -6,7 +6,8 @@
  * The helper's path rules keep its file methods out of saves; this screen does not widen them.
  * It writes only to two places, each checked here: MS_HOME/<8 hex>/savedata/<title id>/ (an
  * existing folder that really is there, no link; only save file names inside it) and its own
- * MS_BACKUPS/<title id>/<stamp>/<user>/. It reads only from those.
+ * <root>/<title id>/<stamp>/<user>/ (minion_saves.h: on the PS4 or a USB drive). It reads only
+ * from those.
  *
  * The copies run within the page's request (saves are small; the request's deadline is pushed
  * back as each piece is copied). One backup or put-back at a time. */
@@ -37,6 +38,7 @@
 #include "accounts.h"
 #include "apps.h"
 #include "minion_page.h"
+#include "minion_pkg.h"
 #include "minion_server.h"
 #include "proc_list.h"
 #endif
@@ -268,12 +270,77 @@ static void remove_backup(const char *dir) {
 
 static int mkdir_one(const char *p) { return mkdir(p, 0777) == 0 || errno == EEXIST ? 0 : -1; }
 
-/* MS_BACKUPS and the folders above it. */
-static int make_backups_root(void) {
+/* A USB drive is there when its folder is a mount of its own (the host test: when it exists). */
+static int usb_present(int n) {
     char p[PATH_MAX];
-    size_t i, n = strlen(MS_BACKUPS);
+    struct stat st;
+    snprintf(p, sizeof p, MS_USB_FMT, n);
+    if (stat(p, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
+#ifndef MS_HOST_TEST
+    return mi_mounted(p);
+#else
+    return 1;
+#endif
+}
+
+int ms_root(int at, char *out, size_t cap) {
+    if (cap) out[0] = 0;
+    if (at == 0) return (size_t)snprintf(out, cap, "%s", MS_BACKUPS) < cap;
+    if (at < 1 || at >= MS_AT_MAX || !usb_present(at - 1)) return 0;
+    {
+        char usb[PATH_MAX];
+        snprintf(usb, sizeof usb, MS_USB_FMT, at - 1);
+        if ((size_t)snprintf(out, cap, "%s" MS_USB_DIR, usb) >= cap) {
+            out[0] = 0;
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int ms_where(void) {
+    char t[8] = "", root[PATH_MAX];
+    int fd = open(MS_WHERE_FILE, O_RDONLY), at;
+    if (fd >= 0) {
+        ssize_t n = read(fd, t, sizeof t - 1);
+        close(fd);
+        t[n > 0 ? n : 0] = 0;
+    }
+    at = atoi(t);
+    return at > 0 && at < MS_AT_MAX && ms_root(at, root, sizeof root) ? at : 0;
+}
+
+int ms_set_where(int at) {
+    char root[PATH_MAX], tmp[PATH_MAX], t[8];
+    int fd, ok;
+    if (!ms_root(at, root, sizeof root)) return -1;
+    snprintf(tmp, sizeof tmp, "%s.tmp", MS_WHERE_FILE);
+    snprintf(t, sizeof t, "%d\n", at);
+    if ((fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644)) < 0) return -1;
+    ok = write(fd, t, strlen(t)) == (ssize_t)strlen(t);
+    close(fd);
+    if (!ok || rename(tmp, MS_WHERE_FILE) != 0) {
+        (void)unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+
+int ms_label_ok(const char *s) {
+    size_t n = 0;
+    for (; *s; s++, n++) {
+        unsigned char c = (unsigned char)*s;
+        if (c < 0x20 || c == 0x7f || c == '"' || c == '\\' || n >= MS_LABEL_MAX) return 0;
+    }
+    return 1;
+}
+
+/* A root and the folders above it. */
+static int make_root(const char *root) {
+    char p[PATH_MAX];
+    size_t i, n = strlen(root);
     if (n >= sizeof p) return -1;
-    memcpy(p, MS_BACKUPS, n + 1);
+    memcpy(p, root, n + 1);
     for (i = 1; i < n; i++) {
         if (p[i] != '/') continue;
         p[i] = 0;
@@ -318,8 +385,55 @@ static int users_with(const char *tid, char users[][9], int max, char (*only)[9]
 }
 
 /* The backup itself (g_lock held). */
-static int backup_locked(const char *tid, const char *suffix, char (*only)[9], int n_only, ms_result_t *r) {
-    char users[MS_USERS_MAX][9], tdir[PATH_MAX], sdir[PATH_MAX];
+/* What backup.json says: its name and number (none: "" and 0). */
+static void read_meta(const char *bdir, char *label, size_t cap, long *seq) {
+    char p[PATH_MAX], t[512], *a;
+    int fd;
+    ssize_t n = 0;
+    if (cap) label[0] = 0;
+    *seq = 0;
+    if ((size_t)snprintf(p, sizeof p, "%s/backup.json", bdir) >= sizeof p || (fd = open(p, O_RDONLY | O_NOFOLLOW)) < 0)
+        return;
+    n = read(fd, t, sizeof t - 1);
+    close(fd);
+    t[n > 0 ? n : 0] = 0;
+    if ((a = strstr(t, "\"seq\":")) != NULL) *seq = strtol(a + 6, NULL, 10);
+    if (*seq < 0) *seq = 0;
+    if ((a = strstr(t, "\"label\":\"")) != NULL) {
+        char *e = strchr(a + 9, '"');
+        if (e && (size_t)(e - (a + 9)) < cap) {
+            memcpy(label, a + 9, (size_t)(e - (a + 9)));
+            label[e - (a + 9)] = 0;
+            if (!ms_label_ok(label)) label[0] = 0;
+        }
+    }
+}
+
+/* One more than the highest number of tid's backups, wherever they are. */
+static long next_seq(const char *tid) {
+    long top = 0;
+    int at;
+    for (at = 0; at < MS_AT_MAX; at++) {
+        char root[PATH_MAX], tdir[PATH_MAX];
+        DIR *d;
+        struct dirent *e;
+        if (!ms_root(at, root, sizeof root)) continue;
+        if ((size_t)snprintf(tdir, sizeof tdir, "%s/%s", root, tid) >= sizeof tdir || !(d = opendir(tdir))) continue;
+        while ((e = readdir(d)) != NULL) {
+            char b[PATH_MAX], label[MS_LABEL_MAX + 1];
+            long s;
+            if (!ms_stamp_ok(e->d_name) || (size_t)snprintf(b, sizeof b, "%s/%s", tdir, e->d_name) >= sizeof b) continue;
+            read_meta(b, label, sizeof label, &s);
+            if (s > top) top = s;
+        }
+        closedir(d);
+    }
+    return top + 1;
+}
+
+static int backup_locked(const char *tid, int at, const char *label, const char *suffix, char (*only)[9], int n_only,
+                         ms_result_t *r) {
+    char users[MS_USERS_MAX][9], tdir[PATH_MAX], sdir[PATH_MAX], root[PATH_MAX];
     int nu, i, j, k, tries;
     files_t *f = NULL;
     uint8_t *buf = NULL;
@@ -346,12 +460,17 @@ static int backup_locked(const char *tid, const char *suffix, char (*only)[9], i
         rc = MS_NOTHING;
         goto out;
     }
-    if (make_backups_root() != 0 ||
-        (size_t)snprintf(tdir, sizeof tdir, MS_BACKUPS "/%s", tid) >= sizeof tdir || mkdir_one(tdir) != 0) {
+    r->at = at;
+    if (!ms_root(at, root, sizeof root)) {
+        snprintf(r->why, sizeof r->why, "the USB drive is not connected");
+        goto out;
+    }
+    if (make_root(root) != 0 || (size_t)snprintf(tdir, sizeof tdir, "%s/%s", root, tid) >= sizeof tdir ||
+        mkdir_one(tdir) != 0) {
         snprintf(r->why, sizeof r->why, "the backup folder can't be made (%s)", strerror(errno));
         goto out;
     }
-    r->free_bytes = free_on(MS_BACKUPS);
+    r->free_bytes = free_on(root);
     if (r->free_bytes < r->need + MS_MARGIN) {
         rc = MS_NO_SPACE;
         goto out;
@@ -399,7 +518,10 @@ static int backup_locked(const char *tid, const char *suffix, char (*only)[9], i
         if (js != NULL) {
             fprintf(js, "{\"title_id\":\"%s\",\"users\":[", tid);
             for (i = 0; i < nu; i++) fprintf(js, "%s\"%s\"", i ? "," : "", users[i]);
-            fprintf(js, "],\"files\":%d,\"bytes\":%llu}\n", r->files, (unsigned long long)r->bytes);
+            fprintf(js, "],\"files\":%d,\"bytes\":%llu,\"seq\":%ld", r->files, (unsigned long long)r->bytes,
+                    next_seq(tid));
+            if (label && label[0] && ms_label_ok(label)) fprintf(js, ",\"label\":\"%s\"", label);
+            fprintf(js, "}\n");
             fclose(js);
         }
     }
@@ -410,7 +532,7 @@ out:
     return rc;
 }
 
-int ms_backup(const char *tid, ms_result_t *r) {
+int ms_backup(const char *tid, const char *label, ms_result_t *r) {
     int rc;
     memset(r, 0, sizeof *r);
     if (!mg_title_id_ok(tid)) {
@@ -418,7 +540,12 @@ int ms_backup(const char *tid, ms_result_t *r) {
         return MS_ERR;
     }
     if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
-    rc = backup_locked(tid, "", NULL, 0, r);
+    if (label && !ms_label_ok(label)) {
+        pthread_mutex_unlock(&g_lock);
+        snprintf(r->why, sizeof r->why, "the name can't be used");
+        return MS_ERR;
+    }
+    rc = backup_locked(tid, ms_where(), label, "", NULL, 0, r);
     pthread_mutex_unlock(&g_lock);
     return rc;
 }
@@ -487,8 +614,8 @@ static int put_pair(const char *dir, const char *bdir, const char *image, const 
     return 0;
 }
 
-int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
-    char bdir[PATH_MAX], users[MS_USERS_MAX][9], safety[PATH_MAX];
+int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
+    char bdir[PATH_MAX], users[MS_USERS_MAX][9], safety[PATH_MAX], root[PATH_MAX];
     struct stat st;
     DIR *d;
     struct dirent *e;
@@ -498,13 +625,14 @@ int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
     uint8_t *buf = NULL;
     memset(r, 0, sizeof *r);
     safety[0] = 0;
-    if (!mg_title_id_ok(tid) || !ms_stamp_ok(stamp) ||
-        (size_t)snprintf(bdir, sizeof bdir, MS_BACKUPS "/%s/%s", tid, stamp) >= sizeof bdir || lstat(bdir, &st) != 0 ||
+    if (!mg_title_id_ok(tid) || !ms_stamp_ok(stamp) || !ms_root(at, root, sizeof root) ||
+        (size_t)snprintf(bdir, sizeof bdir, "%s/%s/%s", root, tid, stamp) >= sizeof bdir || lstat(bdir, &st) != 0 ||
         !S_ISDIR(st.st_mode)) {
         snprintf(r->why, sizeof r->why, "no such backup");
         return MS_ERR;
     }
     if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
+    r->at = at;
     if (game_running(tid)) {
         rc = MS_RUNNING;
         goto out;
@@ -547,7 +675,8 @@ int ms_restore(const char *tid, const char *stamp, ms_result_t *r) {
         ms_result_t s;
         int b;
         memset(&s, 0, sizeof s);
-        b = backup_locked(tid, MS_BEFORE, users, nu, &s);
+        /* (on the PS4 itself, as the question before it says: a USB drive can be pulled out) */
+        b = backup_locked(tid, 0, NULL, MS_BEFORE, users, nu, &s);
         if (b == MS_NO_SPACE) {
             r->need = s.need;
             r->free_bytes = s.free_bytes;
@@ -601,6 +730,64 @@ out:
     free(f);
     free(buf);
     return rc;
+}
+
+int ms_delete(const char *tid, int at, const char *stamp, ms_result_t *r) {
+    char root[PATH_MAX], bdir[PATH_MAX];
+    struct stat st;
+    memset(r, 0, sizeof *r);
+    if (!mg_title_id_ok(tid) || !ms_stamp_ok(stamp) || !ms_root(at, root, sizeof root) ||
+        (size_t)snprintf(bdir, sizeof bdir, "%s/%s/%s", root, tid, stamp) >= sizeof bdir || lstat(bdir, &st) != 0 ||
+        !S_ISDIR(st.st_mode)) {
+        snprintf(r->why, sizeof r->why, "no such backup");
+        return MS_ERR;
+    }
+    if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
+    remove_backup(bdir);
+    pthread_mutex_unlock(&g_lock);
+    if (lstat(bdir, &st) == 0) {
+        snprintf(r->why, sizeof r->why, "the backup could not be deleted (%s)", strerror(errno));
+        return MS_ERR;
+    }
+    return MS_OK;
+}
+
+static int entry_newer(const ms_entry_t *a, const ms_entry_t *b) {
+    if (a->seq != b->seq) return a->seq > b->seq;
+    return strcmp(a->stamp, b->stamp) > 0;
+}
+
+int ms_list(const char *tid, ms_entry_t *out, int max) {
+    int n = 0, at, i, j;
+    if (!mg_title_id_ok(tid) || max <= 0) return 0;
+    for (at = 0; at < MS_AT_MAX; at++) {
+        char root[PATH_MAX], tdir[PATH_MAX];
+        DIR *d;
+        struct dirent *e;
+        if (!ms_root(at, root, sizeof root)) continue;
+        if ((size_t)snprintf(tdir, sizeof tdir, "%s/%s", root, tid) >= sizeof tdir || !(d = opendir(tdir))) continue;
+        while ((e = readdir(d)) != NULL) {
+            ms_entry_t it;
+            char b[PATH_MAX];
+            struct stat st;
+            if (!ms_stamp_ok(e->d_name) || (size_t)snprintf(b, sizeof b, "%s/%s", tdir, e->d_name) >= sizeof b ||
+                lstat(b, &st) != 0 || !S_ISDIR(st.st_mode))
+                continue;
+            memset(&it, 0, sizeof it);
+            it.at = at;
+            if (strlen(e->d_name) >= sizeof it.stamp) continue; /* (ms_stamp_ok: never) */
+            memcpy(it.stamp, e->d_name, strlen(e->d_name) + 1);
+            read_meta(b, it.label, sizeof it.label, &it.seq);
+            /* keep the newest `max`, newest first */
+            for (i = 0; i < n && entry_newer(&out[i], &it); i++) {}
+            if (i >= max) continue;
+            if (n < max) n++;
+            for (j = n - 1; j > i; j--) out[j] = out[j - 1];
+            out[i] = it;
+        }
+        closedir(d);
+    }
+    return n;
 }
 
 /* ---- pages ---- */
@@ -688,27 +875,6 @@ static int read_titles(title_t *t, int max, const user_t *u, int nu, files_t *f)
     return n;
 }
 
-/* Backups of tid, newest first: how many (at most max). */
-static int backups_of(const char *tid, char out[][32], int max) {
-    char p[PATH_MAX];
-    DIR *d;
-    struct dirent *e;
-    int n = 0, i, j;
-    snprintf(p, sizeof p, MS_BACKUPS "/%s", tid);
-    if (!(d = opendir(p))) return 0;
-    while ((e = readdir(d)) != NULL) {
-        if (!ms_stamp_ok(e->d_name)) continue;
-        /* keep the newest `max`: insertion by name, descending */
-        for (i = 0; i < n && strcmp(out[i], e->d_name) > 0; i++) {}
-        if (i >= max) continue;
-        if (n < max) n++;
-        for (j = n - 1; j > i; j--) memcpy(out[j], out[j - 1], 32);
-        snprintf(out[i], 32, "%s", e->d_name);
-    }
-    closedir(d);
-    return n;
-}
-
 static const char *name_in(const mg_game_t *g, int ng, const char *tid) {
     int i;
     for (i = 0; i < ng; i++)
@@ -743,11 +909,51 @@ static void say_busy(mpg_t *pg) {
     mb_free(&t);
 }
 
+/* "This PS4" or "USB drive {n}", as text (not escaped). */
+static void place_words(mpg_t *pg, int at, char *out, size_t cap) {
+    const char *tmpl = at == 0 ? mp_tr(pg, "minion_saves_where_ps4", "This PS4")
+                               : mp_tr(pg, "minion_saves_where_usb", "USB drive {n}");
+    const char *n = strstr(tmpl, "{n}");
+    if (at == 0 || !n) snprintf(out, cap, "%s", tmpl);
+    else snprintf(out, cap, "%.*s%d%s", (int)(n - tmpl), tmpl, at - 1, n + 3);
+}
+
+/* Where new backups go, the places to choose from, and the folder they are kept in. */
+static void where_card(mb_t *b, mpg_t *pg) {
+    int where = ms_where(), at;
+    char root[PATH_MAX];
+    mb_put(b, "<div class=\"card\"><p><b>");
+    mp_t(b, pg, "minion_saves_where", "New backups go to");
+    mb_put(b, "</b></p>");
+    for (at = 0; at < MS_AT_MAX; at++) {
+        char words[64], n[8];
+        if (!ms_root(at, root, sizeof root)) continue;
+        place_words(pg, at, words, sizeof words);
+        snprintf(n, sizeof n, "%d", at);
+        if (at == where) {
+            mb_put(b, "<span class=\"btn\">");
+            mb_esc(b, words);
+            mb_put(b, "</span>");
+        } else {
+            const char *f[] = { "at", n, NULL };
+            mp_post_button(b, pg, "/saves/where", f, words, "alt");
+        }
+    }
+    ms_root(where, root, sizeof root);
+    {
+        const char *vars[] = { "path", root, NULL };
+        mb_put(b, "<p class=\"muted\">");
+        mp_tf(b, pg, "minion_saves_kept_in", "Kept in {path}", vars);
+        mb_put(b, "</p></div>");
+    }
+}
+
 static void saves(mpg_t *pg) {
     user_t users[MS_USERS_MAX];
     title_t *t = calloc(TITLES_MAX, sizeof *t);
     mg_game_t *games = calloc(TITLES_MAX, sizeof *games);
     files_t *f = malloc(sizeof *f);
+    ms_entry_t list[8];
     int nu, nt, ng, i, j;
     mb_t b;
     if (!t || !games || !f) {
@@ -768,13 +974,14 @@ static void saves(mpg_t *pg) {
          "Back up a game's saves to this PS4's own storage, and put a backup back. A backup goes back to the same PS4 "
          "and user.");
     mb_put(&b, "</p>");
+    where_card(&b, pg);
     if (nt == 0) {
         mb_put(&b, "<p class=\"muted\">");
         mp_t(&b, pg, "minion_saves_none", "No saves found on the PS4.");
         mb_put(&b, "</p>");
     }
     for (i = 0; i < nt; i++) {
-        char size[32], list[5][32];
+        char size[32];
         int nb, shown = 0;
         mh_size_text(t[i].size, size);
         mb_put(&b, "<div class=\"card\"><div class=\"row\"><img class=\"icon\" alt=\"\" src=\"/icon/game?title_id=");
@@ -790,27 +997,43 @@ static void saves(mpg_t *pg) {
             mb_put(&b, shown++ ? ", " : " \xc2\xb7 ");
             mb_esc(&b, users[j].name[0] ? users[j].name : users[j].id);
         }
-        mb_put(&b, "</div></div>");
-        {
-            const char *fl[] = { "title_id", t[i].tid, NULL };
-            mp_post_button(&b, pg, "/saves/backup", fl, mp_tr(pg, "minion_saves_backup", "Back up now"), "");
-        }
-        mb_put(&b, "</div><p><b>");
+        mb_put(&b, "</div></div></div>");
+        /* Back up, with a name if wanted */
+        mb_put(&b, "<form method=\"post\" action=\"/saves/backup\">");
+        mp_token_field(&b, pg);
+        mb_put(&b, "<input type=\"hidden\" name=\"title_id\" value=\"");
+        mb_esc(&b, t[i].tid);
+        mb_printf(&b, "\"><input type=\"text\" name=\"label\" maxlength=\"%d\" placeholder=\"", MS_LABEL_MAX);
+        mp_t(&b, pg, "minion_saves_label", "Name (optional)");
+        mb_put(&b, "\"> <button type=\"submit\">");
+        mp_t(&b, pg, "minion_saves_backup", "Back up now");
+        mb_put(&b, "</button></form><p><b>");
         mp_t(&b, pg, "minion_saves_backups", "Backups");
         mb_put(&b, "</b></p>");
-        nb = backups_of(t[i].tid, list, 5);
+        nb = ms_list(t[i].tid, list, 8);
         if (nb == 0) {
             mb_put(&b, "<p class=\"muted\">");
             mp_t(&b, pg, "minion_saves_no_backups", "No backup yet.");
             mb_put(&b, "</p>");
         }
         for (j = 0; j < nb; j++) {
-            char when[40];
+            char when[40], words[64], at[8];
             mb_t href;
-            ms_stamp_words(list[j], when, sizeof when);
+            ms_stamp_words(list[j].stamp, when, sizeof when);
+            snprintf(at, sizeof at, "%d", list[j].at);
             mb_put(&b, "<div class=\"row\"><div class=\"grow\">");
+            if (list[j].label[0]) {
+                mb_put(&b, "<b>");
+                mb_esc(&b, list[j].label);
+                mb_put(&b, "</b> \xc2\xb7 ");
+            }
             mb_esc(&b, when);
-            if (strlen(list[j]) > 15) {
+            if (list[j].at) {
+                place_words(pg, list[j].at, words, sizeof words);
+                mb_put(&b, " \xc2\xb7 ");
+                mb_esc(&b, words);
+            }
+            if (strlen(list[j].stamp) > 15) {
                 mb_put(&b, " <span class=\"muted\">");
                 mp_t(&b, pg, "minion_saves_before_restore", "(kept before a backup was put back)");
                 mb_put(&b, "</span>");
@@ -819,9 +1042,20 @@ static void saves(mpg_t *pg) {
             mb_init(&href);
             mb_put(&href, "/saves/restore?title_id=");
             mb_enc(&href, t[i].tid);
+            mb_put(&href, "&at=");
+            mb_enc(&href, at);
             mb_put(&href, "&backup=");
-            mb_enc(&href, list[j]);
+            mb_enc(&href, list[j].stamp);
             mp_link_button(&b, mb_str(&href), mp_tr(pg, "minion_saves_restore", "Put back"), "alt");
+            href.len = 0;
+            if (href.p) href.p[0] = 0;
+            mb_put(&href, "/saves/delete?title_id=");
+            mb_enc(&href, t[i].tid);
+            mb_put(&href, "&at=");
+            mb_enc(&href, at);
+            mb_put(&href, "&backup=");
+            mb_enc(&href, list[j].stamp);
+            mp_link_button(&b, mb_str(&href), mp_tr(pg, "minion_saves_delete", "Delete"), "bad");
             mb_free(&href);
             mb_put(&b, "</div>");
         }
@@ -834,8 +1068,22 @@ static void saves(mpg_t *pg) {
     mb_free(&b);
 }
 
+static void saves_where(mpg_t *pg) {
+    char at[8];
+    if (!mp_check(pg)) return;
+    if (mp_form(pg, "at", at, sizeof at) != 1 || ms_set_where(atoi(at)) != 0) {
+        mb_t t;
+        mb_init(&t);
+        mp_t(&t, pg, "minion_saves_usb_gone", "That USB drive isn't connected any more.");
+        mp_result(pg, NAV_SAVES, "warn", mb_str(&t), "/saves");
+        mb_free(&t);
+        return;
+    }
+    mp_redirect(pg, "/saves");
+}
+
 static void saves_backup(mpg_t *pg) {
-    char tid[16];
+    char tid[16], label[MS_LABEL_MAX * 2 + 8];
     ms_result_t r;
     int rc;
     if (!mp_check(pg)) return;
@@ -843,8 +1091,24 @@ static void saves_backup(mpg_t *pg) {
         say_error(pg, "not a title ID");
         return;
     }
+    if (mp_form(pg, "label", label, sizeof label) != 1) label[0] = 0;
+    /* spaces at either end are no part of a name */
+    {
+        size_t n = strlen(label), k = 0;
+        while (n && label[n - 1] == ' ') label[--n] = 0;
+        while (label[k] == ' ') k++;
+        memmove(label, label + k, strlen(label + k) + 1);
+    }
+    if (!ms_label_ok(label)) {
+        mb_t t;
+        mb_init(&t);
+        mp_t(&t, pg, "minion_saves_label_bad", "That name can't be used: use at most 60 letters, without \" or \\.");
+        mp_result(pg, NAV_SAVES, "warn", mb_str(&t), "/saves");
+        mb_free(&t);
+        return;
+    }
     minion_extend_deadline(30000);
-    rc = ms_backup(tid, &r);
+    rc = ms_backup(tid, label, &r);
     if (rc == MS_OK) {
         char files[16], size[32];
         mb_t t;
@@ -870,20 +1134,24 @@ static void saves_backup(mpg_t *pg) {
     }
 }
 
-static int restore_fields(mpg_t *pg, int form, char *tid, char *st) {
-    char p[PATH_MAX];
+static int restore_fields(mpg_t *pg, int form, char *tid, char *st, int *at) {
+    char p[PATH_MAX], root[PATH_MAX], a[8];
     struct stat s;
     int (*get)(const mpg_t *, const char *, char *, size_t) = form ? mp_form : mp_query;
     if (get(pg, "title_id", tid, 16) != 1 || get(pg, "backup", st, 32) != 1 || !mg_title_id_ok(tid) || !ms_stamp_ok(st))
         return 0;
-    snprintf(p, sizeof p, MS_BACKUPS "/%s/%s", tid, st);
+    /* (a link from before places: on the PS4) */
+    *at = get(pg, "at", a, sizeof a) == 1 ? atoi(a) : 0;
+    if (!ms_root(*at, root, sizeof root)) return 0;
+    snprintf(p, sizeof p, "%s/%s/%s", root, tid, st);
     return lstat(p, &s) == 0 && S_ISDIR(s.st_mode);
 }
 
 static void restore_ask(mpg_t *pg) {
-    char tid[16], st[32], name[128], when[40];
+    char tid[16], st[32], name[128], when[40], at[8];
+    int where;
     mb_t b, t;
-    if (!restore_fields(pg, 0, tid, st)) {
+    if (!restore_fields(pg, 0, tid, st, &where)) {
         say_error(pg, "no such backup");
         return;
     }
@@ -900,7 +1168,8 @@ static void restore_ask(mpg_t *pg) {
     }
     mp_note(&b, "warn", mb_str(&t));
     {
-        const char *f[] = { "title_id", tid, "backup", st, NULL };
+        const char *f[] = { "title_id", tid, "at", at, "backup", st, NULL };
+        snprintf(at, sizeof at, "%d", where);
         mp_post_button(&b, pg, "/saves/restore", f, mp_tr(pg, "minion_yes", "Yes, do it"), "bad");
     }
     mp_link_button(&b, "/saves", mp_tr(pg, "minion_no", "No, go back"), "alt");
@@ -912,15 +1181,15 @@ static void restore_ask(mpg_t *pg) {
 static void restore(mpg_t *pg) {
     char tid[16], st[32];
     ms_result_t r;
-    int rc;
+    int rc, at;
     mb_t t;
     if (!mp_check(pg)) return;
-    if (!restore_fields(pg, 1, tid, st)) {
+    if (!restore_fields(pg, 1, tid, st, &at)) {
         say_error(pg, "no such backup");
         return;
     }
     minion_extend_deadline(30000);
-    rc = ms_restore(tid, st, &r);
+    rc = ms_restore(tid, at, st, &r);
     mb_init(&t);
     if (rc == MS_RUNNING) {
         mp_t(&t, pg, "minion_restore_close_game", "Close the game first: saves can't be put back while it runs.");
@@ -970,11 +1239,65 @@ static void restore(mpg_t *pg) {
     mb_free(&t);
 }
 
+static void delete_ask(mpg_t *pg) {
+    char tid[16], st[32], name[128], when[40], at[8];
+    int where;
+    mb_t b, t;
+    if (!restore_fields(pg, 0, tid, st, &where)) {
+        say_error(pg, "no such backup");
+        return;
+    }
+    game_name(tid, name, sizeof name);
+    ms_stamp_words(st, when, sizeof when);
+    mb_init(&b);
+    mb_init(&t);
+    {
+        const char *vars[] = { "name", name, "when", when, NULL };
+        mp_tf(&t, pg, "minion_saves_delete_confirm", "Delete the backup of {name} from {when}? It is gone for good.", vars);
+    }
+    mp_note(&b, "warn", mb_str(&t));
+    {
+        const char *f[] = { "title_id", tid, "at", at, "backup", st, NULL };
+        snprintf(at, sizeof at, "%d", where);
+        mp_post_button(&b, pg, "/saves/delete", f, mp_tr(pg, "minion_saves_delete", "Delete"), "bad");
+    }
+    mp_link_button(&b, "/saves", mp_tr(pg, "minion_no", "No, go back"), "alt");
+    mp_page(pg, NAV_SAVES, name, &b, NULL);
+    mb_free(&t);
+    mb_free(&b);
+}
+
+static void delete_backup(mpg_t *pg) {
+    char tid[16], st[32];
+    ms_result_t r;
+    int rc, at;
+    if (!mp_check(pg)) return;
+    if (!restore_fields(pg, 1, tid, st, &at)) {
+        say_error(pg, "no such backup");
+        return;
+    }
+    rc = ms_delete(tid, at, st, &r);
+    if (rc == MS_BUSY) {
+        say_busy(pg);
+    } else if (rc != MS_OK) {
+        say_error(pg, r.why[0] ? r.why : "the backup could not be deleted");
+    } else {
+        mb_t t;
+        mb_init(&t);
+        mp_t(&t, pg, "minion_saves_deleted", "The backup is deleted.");
+        mp_result(pg, NAV_SAVES, "ok", mb_str(&t), "/saves");
+        mb_free(&t);
+    }
+}
+
 const mroute_t minion_routes_saves[] = {
     { MR_GET, "/saves", saves },
     { MR_POST, "/saves/backup", saves_backup },
     { MR_GET, "/saves/restore", restore_ask },
     { MR_POST, "/saves/restore", restore },
+    { MR_POST, "/saves/where", saves_where },
+    { MR_GET, "/saves/delete", delete_ask },
+    { MR_POST, "/saves/delete", delete_backup },
     { 0, "", NULL },
 };
 

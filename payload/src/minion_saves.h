@@ -3,8 +3,10 @@
  * The PS4 keeps each user's saves in /user/home/<user id, 8 hex>/savedata/<title id>/ as pairs:
  * sdimg_<name> (the save image) and <name>.bin (its key), as the engine's saves.rs reads them.
  * A backup copies one title's pairs, for every user who has them, as they are, to
- * MINION_DATA_DIR/save-backups/<title id>/<YYYYMMDD-HHMMSS>/<user>/ on the PS4 (the engine's
- * layout); a put-back first keeps a copy of what the PS4 has now (<stamp>-before-restore), then
+ * <root>/<title id>/<YYYYMMDD-HHMMSS>/<user>/ (the engine's layout), with backup.json beside the
+ * user folders (its name, if one was given, and a number that only goes up: the PS4's clock can go
+ * back to 1970, #157). The root is MINION_DATA_DIR/save-backups on the PS4, or
+ * /mnt/usbN/PS4Upload/save-backups on a USB drive (where new backups go is a choice); a put-back first keeps a copy of what the PS4 has now (<stamp>-before-restore), then
  * copies each pair back through temporary names in the save folder and renames them into place,
  * image then key. Only users that already have this game's save folder on the PS4 are written. */
 #ifndef PS4UPLOAD_MINION_SAVES_H
@@ -22,6 +24,16 @@
 #define MS_BACKUPS MINION_DATA_DIR "/save-backups"
 #endif
 #define MS_BEFORE "-before-restore"
+/* Where backups can be: 0 this PS4 (MS_BACKUPS), 1 to 8 the USB drives usb0 to usb7. */
+#define MS_AT_MAX 9
+#ifndef MS_USB_FMT
+#define MS_USB_FMT "/mnt/usb%d"
+#endif
+#define MS_USB_DIR "/PS4Upload/save-backups"
+#ifndef MS_WHERE_FILE
+#define MS_WHERE_FILE MINION_DATA_DIR "/saves-where"
+#endif
+#define MS_LABEL_MAX 60
 
 /* A user folder's name: eight digits or a-f. */
 int ms_user_ok(const char *u);
@@ -35,6 +47,17 @@ int ms_save_file_ok(const char *f);
 /* MS_HOME/<user>/savedata/<tid> when that folder exists and really is there (no link): 1. */
 int ms_save_dir(const char *user, const char *tid, char *out, size_t cap);
 
+/* The backups' folder `at` holds, into out: 1 when it can be used (a USB drive must be connected),
+ * else 0. */
+int ms_root(int at, char *out, size_t cap);
+/* Where new backups go: the place chosen, or 0 when none was or its drive is gone. */
+int ms_where(void);
+/* Chooses where new backups go: 0, or -1 (no such place now, or it could not be kept). */
+int ms_set_where(int at);
+/* A backup's name: at most MS_LABEL_MAX bytes of UTF-8, no control characters, '"' or '\\'. "" is
+ * fine (no name). */
+int ms_label_ok(const char *s);
+
 enum { MS_OK = 0, MS_ERR = -1, MS_NO_SPACE = -2, MS_RUNNING = -3, MS_NOTHING = -4, MS_BUSY = -5 };
 
 typedef struct {
@@ -44,15 +67,32 @@ typedef struct {
     int skipped; /* users of a backup with no save folder for the game on the PS4 */
     uint64_t bytes, need, free_bytes;
     char stamp[32];
+    int at;        /* where the backup is */
     char why[160]; /* a failure's words (raw, English) */
 } ms_result_t;
 
-/* Backs up title `tid`'s saves (every user that has some): MS_OK, MS_NOTHING (no saves),
+/* One backup, as the Saves screen lists it. */
+typedef struct {
+    int at;
+    char stamp[32];
+    char label[MS_LABEL_MAX + 1];
+    long seq; /* 0: made before backups were numbered */
+} ms_entry_t;
+
+/* The backups of `tid` on every place there is, newest first (by number, then by name): how many,
+ * at most max. */
+int ms_list(const char *tid, ms_entry_t *out, int max);
+
+/* Backs up title `tid`'s saves (every user that has some), named `label` (NULL or "": none), where
+ * ms_where() says: MS_OK, MS_NOTHING (no saves),
  * MS_NO_SPACE, MS_BUSY (another backup or put-back runs), MS_ERR (nothing is kept then). */
-int ms_backup(const char *tid, ms_result_t *r);
-/* Puts backup `stamp` of `tid` back: MS_OK, MS_RUNNING (a game runs), MS_NOTHING, MS_NO_SPACE,
+int ms_backup(const char *tid, const char *label, ms_result_t *r);
+/* Puts backup `stamp` of `tid` (at place `at`) back; what the PS4 had is kept first, on
+ * the PS4: MS_OK, MS_RUNNING (a game runs), MS_NOTHING, MS_NO_SPACE,
  * MS_BUSY, MS_ERR. */
-int ms_restore(const char *tid, const char *stamp, ms_result_t *r);
+int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r);
+/* Deletes backup `stamp` of `tid` at place `at`: MS_OK, MS_BUSY, MS_ERR (no such backup). */
+int ms_delete(const char *tid, int at, const char *stamp, ms_result_t *r);
 
 #ifdef MS_HOST_TEST
 /* What the "is a game running" check answers in the host test. */

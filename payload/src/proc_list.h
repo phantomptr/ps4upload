@@ -19,6 +19,9 @@ int proc_title_running(const char *title_id);
 /* The game in front (the eboot.bin of what the PS4 calls its big app): 1 with its process and
  * title id, 0 when there is none, -1 when the PS4 did not say. */
 int proc_game_in_front(int *pid, char *title, size_t cap);
+/* The title id of app `app_id` (the PS4's big app, say): 1 with it, 0 when no process has that
+ * app id, -1 when the process table cannot be read. */
+int proc_app_title(uint32_t app_id, char *title, size_t cap);
 int proc_list_rpc(uint8_t *out, size_t cap, size_t *out_len);
 int proc_kill_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int net_ports_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);

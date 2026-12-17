@@ -965,6 +965,7 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `GET /api/ps4/saves/usb?addr=` | `{"drives":[{"usb":"/mnt/usb0","titles":[{"account","folder","title_id","size","saves":[..]}]}]}` |
 | `POST /api/ps4/saves/usb/import` `{"addr","usb","account","folder","to_user"?}` | the restore's answer (read to a backup folder, then `saves/restore`; the folder goes again when nothing is restored); no user with that account and no `to_user`: 409 `no_matching_user` |
 | `POST /api/ps4/saves/usb/export` `{"addr","usb","title_id"}` | `{"ok":true,"folder","transfers":[ids],"skipped":[{"user","why"}]}` (a user without an account id is skipped) |
+| `POST /api/ps4/saves/convert` `{"addr","user","title_id","to_title"}` | the restore's answer on `to_title`: one user's save of a game put into their save of another version of it, the save there backed up first; 409 `no_target_save` when that version has no save of theirs, or lacks a slot |
 | `POST /api/ps4/saves/copy-to` `{"addr","to","title_id"}` | the restore's answer on `to`; users matched by account id; none matched: 409 `no_matching_user`. The copy kept among the save backups (`<date-time>-from-<addr>`) holds `to`'s user folders, and its `backup.json` says `"console": to` and `"copied_from": addr` |
 
 ### Automatic save backups
