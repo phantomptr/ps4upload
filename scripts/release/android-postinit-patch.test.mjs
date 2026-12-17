@@ -160,7 +160,7 @@ test("work goes on in the background: the service, its permissions, and Rust's c
     assert.match(manifest, /<service android:name="\.TransferService" android:exported="false"\n\s*android:foregroundServiceType="connectedDevice\|dataSync" \/>/);
     const service = readFileSync(join(p.activity, "../TransferService.kt"), "utf8");
     const rust = readFileSync(join(repo, "client/src-tauri/src/android_bg.rs"), "utf8");
-    const calls = [...rust.matchAll(/class,\s*"(\w+)",\s*"\((.*?)\)V"/gs)];
+    const calls = [...rust.matchAll(/class,\s*jni_str!\("(\w+)"\),\s*jni_sig!\("\((.*?)\)V"\)/gs)];
     assert.deepEqual(calls.map((c) => c[1]).sort(), ["start", "stop", "update"]);
     const jvm = { Context: "Landroid/content/Context;", String: "Ljava/lang/String;", Int: "I" };
     for (const [, name, signature] of calls) {
