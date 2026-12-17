@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.24
 
 - **Minion: putting saves back works again.** Since 0.0.22 Minion keeps its own window open, and the PS4
   took that window for a running game, so it said "Close the game first" (#157).
