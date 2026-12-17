@@ -139,7 +139,7 @@ fn allowed(id: &str) -> Result<bool, RemoteError> {
 }
 
 /// Every name in a folder of a source (all pages).
-async fn names_in(id: &str, dir: &str) -> Result<Vec<String>, String> {
+pub(crate) async fn names_in(id: &str, dir: &str) -> Result<Vec<String>, String> {
     let r = pool::global().map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     let mut cursor = None;
@@ -175,7 +175,7 @@ pub async fn apply(items: &mut [RenameItem]) {
     }
 }
 
-async fn rename_one(from: &str, to: &str) -> Result<(), RemoteError> {
+pub(crate) async fn rename_one(from: &str, to: &str) -> Result<(), RemoteError> {
     let a = path::parse(from)?;
     let b = path::parse(to)?;
     if !allowed(&a.connection_id)? {

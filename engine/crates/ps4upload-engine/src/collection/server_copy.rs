@@ -22,7 +22,7 @@ fn stayed(code: &'static str, why: impl Into<String>) -> Stayed {
 }
 
 /// What a server's refusal comes to: `read_only`, `gone`, `offline` or `other`.
-fn refusal(e: &RemoteError) -> Stayed {
+pub(super) fn refusal(e: &RemoteError) -> Stayed {
     let text = e.to_string();
     let t = text.to_ascii_lowercase();
     let denied = [
@@ -54,7 +54,7 @@ fn refusal(e: &RemoteError) -> Stayed {
 }
 
 /// `file` is inside one of the watched folders on the same server.
-fn watched(file: &path::RemotePath, folders: &[String]) -> bool {
+pub(super) fn watched(file: &path::RemotePath, folders: &[String]) -> bool {
     folders.iter().filter_map(|f| path::parse(f).ok()).any(|d| {
         let root = d.path.trim_end_matches('/');
         d.connection_id == file.connection_id

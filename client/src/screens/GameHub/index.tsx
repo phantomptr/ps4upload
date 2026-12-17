@@ -85,6 +85,7 @@ import { CopyRow, PhaseLabel } from "./CopyRow";
 import { GameDoctorCard } from "./GameDoctorCard";
 import { OnThisPs4Card } from "./OnThisPs4Card";
 import { PlayedLine } from "./PlayedLine";
+import { RenameCopyDialog } from "./RenameCopyDialog";
 import { useOnConsoles } from "./useOnConsoles";
 
 type Loaded =
@@ -205,6 +206,7 @@ function Hub({
   const [pending, setPending] = useState<{ addr: string; paths: string[] } | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ paths: string[]; held: number } | null>(null);
+  const [renamingCopy, setRenamingCopy] = useState<CollectionCopy | null>(null);
   const [extras, setExtras] = useState(false);
   // The grid's "Share…" opens it on arrival.
   const location = useLocation();
@@ -291,6 +293,7 @@ function Hub({
       onInstall={() => addr && setPending({ addr, paths: [c.path] })}
       onDetails={() => setDetails(c.path)}
       onRemove={() => void remove(c)}
+      onRename={() => setRenamingCopy(c)}
     />
   );
 
@@ -546,6 +549,9 @@ function Hub({
           onClose={() => setRenaming(null)}
           onRenamed={() => void reload()}
         />
+      )}
+      {renamingCopy && (
+        <RenameCopyDialog copy={renamingCopy} onClose={() => setRenamingCopy(null)} onRenamed={() => void reload()} />
       )}
       {extras && <ExtrasDialog titleId={t.titleId} onClose={() => setExtras(false)} onRemoved={() => void reload()} />}
       {pending && (

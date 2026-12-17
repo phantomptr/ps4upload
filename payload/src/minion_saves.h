@@ -47,6 +47,12 @@ int ms_save_file_ok(const char *f);
 /* MS_HOME/<user>/savedata/<tid> when that folder exists and really is there (no link): 1. */
 int ms_save_dir(const char *user, const char *tid, char *out, size_t cap);
 
+/* The name the PS4 shows for `tid`'s saves (MAINTITLE of a save's .sfo in
+ * MS_HOME/<user>/savedata_meta/user/<tid>/), for a game that is not installed: 1 found, else 0. */
+int ms_save_title(const char *tid, char *out, size_t cap);
+/* A save's own picture there (<name>_icon0.png): 1 found (its path into out), else 0. */
+int ms_save_icon(const char *tid, char *out, size_t cap);
+
 /* The backups' folder `at` holds, into out: 1 when it can be used (a USB drive must be connected),
  * else 0. */
 int ms_root(int at, char *out, size_t cap);

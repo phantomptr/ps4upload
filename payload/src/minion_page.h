@@ -64,6 +64,8 @@ void mp_t_glyphs(mb_t *b, const mpg_t *pg, const char *key, const char *fallback
 int mp_query(const mpg_t *pg, const char *key, char *out, size_t cap);
 /* The form body's field. */
 int mp_form(const mpg_t *pg, const char *key, char *out, size_t cap);
+/* The form body's field, its nth time (0 the first). */
+int mp_form_nth(const mpg_t *pg, const char *key, int nth, char *out, size_t cap);
 
 /* ---- pieces of a page ---- */
 /* A form that posts `fields` (name, value, ..., NULL) and the page's token to `action` (a path such

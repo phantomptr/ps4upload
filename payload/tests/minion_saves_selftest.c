@@ -172,6 +172,54 @@ static void test_places_names_delete(void) {
     CHECK(ms_where() == 0 && ms_list(TID, e, 8) == 1 && e[0].at == 0);
 }
 
+/* A param.sfo with one text field, MAINTITLE = title, as a save's .sfo in savedata_meta. */
+static void put_sfo(const char *dir, const char *name, const char *title) {
+    unsigned char b[256];
+    char p[1024];
+    size_t tl = strlen(title) + 1, data = 20 + 16 + 12; /* "MAINTITLE\0" padded to 12 */
+    FILE *f;
+    memset(b, 0, sizeof b);
+    memcpy(b, "\0PSF", 4);
+    b[4] = 1, b[5] = 1;
+    b[8] = 36;           /* keys */
+    b[12] = (unsigned char)data;
+    b[16] = 1;           /* one field */
+    b[20 + 2] = 0x04, b[20 + 3] = 0x02;
+    b[20 + 4] = (unsigned char)tl;
+    b[20 + 8] = 128;
+    memcpy(b + 36, "MAINTITLE", 10);
+    memcpy(b + data, title, tl);
+    snprintf(p, sizeof p, "%s/%s", dir, name);
+    if (!(f = fopen(p, "wb"))) {
+        perror(p);
+        exit(2);
+    }
+    fwrite(b, 1, data + 128, f);
+    fclose(f);
+}
+
+/* #164: a game that is not installed is named and pictured from its saves' own details. */
+static void test_save_title(void) {
+    char meta[1024], out[256];
+    snprintf(meta, sizeof meta, MS_HOME "/" UB "/savedata_meta/user/CUSA09999");
+    mkdirs(meta);
+    CHECK(ms_save_title("CUSA09999", out, sizeof out) == 0 && out[0] == 0);
+    CHECK(ms_save_icon("CUSA09999", out, sizeof out) == 0 && out[0] == 0);
+    put(meta, "notes.txt", "x");
+    put_sfo(meta, "sce_bu_SAVE1.sfo", "Old Game");
+    put(meta, "SAVE1_icon0.png", "png");
+    CHECK(ms_save_title("CUSA09999", out, sizeof out) == 1 && !strcmp(out, "Old Game"));
+    CHECK(ms_save_icon("CUSA09999", out, sizeof out) == 1 && strstr(out, "/CUSA09999/SAVE1_icon0.png"));
+    CHECK(ms_save_title("CUSA0999", out, sizeof out) == 0);
+    CHECK(ms_save_title("../09999", out, sizeof out) == 0);
+    CHECK(ms_save_title("CUSA08888", out, sizeof out) == 0);
+    /* a .sfo without a title names nothing */
+    snprintf(meta, sizeof meta, MS_HOME "/" UB "/savedata_meta/user/CUSA07777");
+    mkdirs(meta);
+    put(meta, "x.sfo", "not an sfo");
+    CHECK(ms_save_title("CUSA07777", out, sizeof out) == 0 && out[0] == 0);
+}
+
 int main(void) {
     char p[1024], ua[1024], ub[1024], dir[1024];
     ms_result_t r;
@@ -269,6 +317,7 @@ int main(void) {
         CHECK(ms_restore(TID, 0, "20200101-000000", &r) == MS_NOTHING);
     }
     test_places_names_delete();
+    test_save_title();
     snprintf(p, sizeof p, "rm -rf '%s' '%s' '%s' '%s'", MS_HOME, MS_BACKUPS, MS_USB_ROOT, MS_WHERE_FILE);
     if (system(p) != 0) fails++;
     if (fails) {

@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #ifdef __linux__
 #include <sys/vfs.h> /* statfs on a Linux host (the host test) */
 #else
@@ -135,6 +136,84 @@ int ms_save_dir(const char *user, const char *tid, char *out, size_t cap) {
         return 0;
     }
     return 1;
+}
+
+/* ---- what the PS4 keeps about a save (MS_HOME/<user>/savedata_meta/user/<tid>/) ---- */
+
+#define META_SFO_MAX 65536
+
+/* Each file named <...>`end` in each user's savedata_meta folder of `tid`, until `use` says 1. */
+static int each_meta(const char *tid, const char *end, int (*use)(const char *path, void *arg), void *arg) {
+    DIR *home;
+    struct dirent *u;
+    size_t el = strlen(end);
+    int done = 0;
+    if (!mg_title_id_ok(tid) || !(home = opendir(MS_HOME))) return 0;
+    while (!done && (u = readdir(home)) != NULL) {
+        char dir[PATH_MAX];
+        DIR *d;
+        struct dirent *e;
+        if (!ms_user_ok(u->d_name)) continue;
+        if ((size_t)snprintf(dir, sizeof dir, MS_HOME "/%s/savedata_meta/user/%s", u->d_name, tid) >= sizeof dir ||
+            !(d = opendir(dir)))
+            continue;
+        while (!done && (e = readdir(d)) != NULL) {
+            char p[PATH_MAX];
+            size_t n = strlen(e->d_name);
+            struct stat st;
+            if (n <= el || strcmp(e->d_name + n - el, end) != 0) continue;
+            if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p) continue;
+            if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+            done = use(p, arg);
+        }
+        closedir(d);
+    }
+    closedir(home);
+    return done;
+}
+
+typedef struct {
+    char *out;
+    size_t cap;
+} meta_out_t;
+
+static int title_from(const char *path, void *arg) {
+    meta_out_t *o = arg;
+    uint8_t *buf;
+    size_t got = 0;
+    ssize_t r;
+    int fd = open(path, O_RDONLY), ok = 0;
+    if (fd < 0) return 0;
+    if ((buf = malloc(META_SFO_MAX)) != NULL) {
+        while (got < META_SFO_MAX && (r = read(fd, buf + got, META_SFO_MAX - got)) > 0) got += (size_t)r;
+        ok = mg_sfo_field(buf, got, "MAINTITLE", o->out, o->cap) == 1 && o->out[0];
+        free(buf);
+    }
+    close(fd);
+    if (!ok) o->out[0] = 0;
+    return ok;
+}
+
+int ms_save_title(const char *tid, char *out, size_t cap) {
+    meta_out_t o = { out, cap };
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    return each_meta(tid, ".sfo", title_from, &o);
+}
+
+static int icon_at(const char *path, void *arg) {
+    meta_out_t *o = arg;
+    return (size_t)snprintf(o->out, o->cap, "%s", path) < o->cap;
+}
+
+int ms_save_icon(const char *tid, char *out, size_t cap) {
+    meta_out_t o = { out, cap };
+    int ok;
+    if (!out || !cap) return 0;
+    out[0] = 0;
+    ok = each_meta(tid, "_icon0.png", icon_at, &o);
+    if (!ok) out[0] = 0;
+    return ok;
 }
 
 /* ---- files ---- */
@@ -799,7 +878,12 @@ typedef struct {
     char tid[10];
     uint64_t size;
     uint32_t users; /* bit i: g_users[i] */
+    char name[128];  /* the game's title, else its saves' title, else the title id */
+    int installed;
 } title_t;
+
+#define Q_MAX 64
+enum { SORT_NAME, SORT_ID, SORT_SIZE };
 
 typedef struct {
     char id[9];
@@ -879,12 +963,132 @@ static const char *name_in(const mg_game_t *g, int ng, const char *tid) {
     int i;
     for (i = 0; i < ng; i++)
         if (!strcmp(g[i].title_id, tid)) return g[i].name;
-    return tid;
+    return NULL;
 }
 
+/* The game's title; for a game that is not installed, its saves' title (as the PS4's Saved Data
+ * screen shows it, #164); else the title id. */
 static void game_name(const char *tid, char *out, size_t cap) {
     mg_game_t g;
-    snprintf(out, cap, "%s", mg_find(tid, &g) ? g.name : tid);
+    if (mg_find(tid, &g)) snprintf(out, cap, "%s", g.name);
+    else if (!ms_save_title(tid, out, cap)) snprintf(out, cap, "%s", tid);
+}
+
+static int by_name(const void *a, const void *b) {
+    const title_t *x = a, *y = b;
+    int c = strcasecmp(x->name, y->name);
+    return c ? c : strcmp(x->tid, y->tid);
+}
+
+static int by_tid(const void *a, const void *b) { return strcmp(((const title_t *)a)->tid, ((const title_t *)b)->tid); }
+
+static int by_size(const void *a, const void *b) {
+    const title_t *x = a, *y = b;
+    if (x->size != y->size) return x->size < y->size ? 1 : -1;
+    return by_name(a, b);
+}
+
+/* `q` (letters compared without case) within `s`; "" is in everything. */
+static int has_text(const char *s, const char *q) {
+    size_t n = strlen(q);
+    if (!n) return 1;
+    for (; *s; s++)
+        if (!strncasecmp(s, q, n)) return 1;
+    return 0;
+}
+
+static int sort_of(const char *s) { return !strcmp(s, "id") ? SORT_ID : !strcmp(s, "size") ? SORT_SIZE : SORT_NAME; }
+
+/* The search words from the query (spaces at either end dropped), and the sort. */
+static void view_fields(mpg_t *pg, char *q, size_t cap, int *sort) {
+    char so[8];
+    size_t n, k = 0;
+    if (mp_query(pg, "q", q, cap) != 1) q[0] = 0;
+    n = strlen(q);
+    while (n && q[n - 1] == ' ') q[--n] = 0;
+    while (q[k] == ' ') k++;
+    memmove(q, q + k, strlen(q + k) + 1);
+    *sort = mp_query(pg, "sort", so, sizeof so) == 1 ? sort_of(so) : SORT_NAME;
+}
+
+/* The titles with saves, named, those that match `q`, sorted: how many (into t); *total: before
+ * the search. */
+static int titles_view(title_t *t, int max, user_t *users, int *nu, files_t *f, mg_game_t *games, const char *q,
+                       int sort, int *total) {
+    int nt, ng, i, n = 0;
+    *nu = read_users(users, MS_USERS_MAX);
+    nt = read_titles(t, max, users, *nu, f);
+    ng = mg_list(games, max);
+    if (ng < 0) ng = 0;
+    *total = nt;
+    for (i = 0; i < nt; i++) {
+        const char *g = name_in(games, ng, t[i].tid);
+        t[i].installed = g != NULL;
+        if (g) snprintf(t[i].name, sizeof t[i].name, "%s", g);
+        else if (!ms_save_title(t[i].tid, t[i].name, sizeof t[i].name)) snprintf(t[i].name, sizeof t[i].name, "%s", t[i].tid);
+        if (has_text(t[i].name, q) || has_text(t[i].tid, q)) {
+            if (n != i) t[n] = t[i];
+            n++;
+        }
+    }
+    qsort(t, (size_t)n, sizeof *t, sort == SORT_ID ? by_tid : sort == SORT_SIZE ? by_size : by_name);
+    return n;
+}
+
+/* "?q=..&sort=.." after `path`, into b. */
+static void view_href(mb_t *b, const char *path, const char *q, int sort) {
+    mb_put(b, path);
+    mb_put(b, "?q=");
+    mb_enc(b, q);
+    mb_put(b, sort == SORT_ID ? "&sort=id" : sort == SORT_SIZE ? "&sort=size" : "&sort=name");
+}
+
+/* The search box and the sort, sent to the PS4 (no script needed). */
+static void search_card(mb_t *b, mpg_t *pg, const char *q, int sort) {
+    static const char *const VAL[3] = { "name", "id", "size" };
+    const char *words[3];
+    int i;
+    words[0] = mp_tr(pg, "minion_saves_sort_name", "Sort by name");
+    words[1] = mp_tr(pg, "minion_saves_sort_id", "Sort by title ID");
+    words[2] = mp_tr(pg, "minion_saves_sort_size", "Sort by size");
+    mb_printf(b, "<form class=\"card\" method=\"get\" action=\"/saves\"><input type=\"text\" name=\"q\" maxlength=\"%d\" value=\"", Q_MAX);
+    mb_esc(b, q);
+    mb_put(b, "\" placeholder=\"");
+    mp_t(b, pg, "minion_saves_search_hint", "Name or title ID");
+    mb_put(b, "\"><select name=\"sort\">");
+    for (i = 0; i < 3; i++) {
+        mb_printf(b, "<option value=\"%s\"%s>", VAL[i], i == sort ? " selected" : "");
+        mb_esc(b, words[i]);
+        mb_put(b, "</option>");
+    }
+    mb_put(b, "</select><button type=\"submit\">");
+    mp_t(b, pg, "minion_saves_search", "Search");
+    mb_put(b, "</button></form>");
+}
+
+/* One title's picture, name and line (title id, size, not installed, users), as a row's inside. */
+static void title_head(mb_t *b, mpg_t *pg, const title_t *t, const user_t *users, int nu) {
+    char size[32];
+    int j, shown = 0;
+    mh_size_text(t->size, size);
+    mb_put(b, "<img class=\"icon\" alt=\"\" src=\"/icon/game?title_id=");
+    mb_enc(b, t->tid);
+    mb_put(b, "\"><div class=\"grow\"><div class=\"name\">");
+    mb_esc(b, t->name);
+    mb_put(b, "</div><div class=\"muted\">");
+    mb_esc(b, t->tid);
+    mb_put(b, " \xc2\xb7 ");
+    mb_esc(b, size);
+    if (!t->installed) {
+        mb_put(b, " \xc2\xb7 ");
+        mp_t(b, pg, "minion_saves_not_installed", "not installed");
+    }
+    for (j = 0; j < nu; j++) {
+        if (!(t->users & (1u << j))) continue;
+        mb_put(b, shown++ ? ", " : " \xc2\xb7 ");
+        mb_esc(b, users[j].name[0] ? users[j].name : users[j].id);
+    }
+    mb_put(b, "</div></div>");
 }
 
 static void say_error(mpg_t *pg, const char *why) { mp_fail(pg, NAV_SAVES, why, "/saves"); }
@@ -954,7 +1158,8 @@ static void saves(mpg_t *pg) {
     mg_game_t *games = calloc(TITLES_MAX, sizeof *games);
     files_t *f = malloc(sizeof *f);
     ms_entry_t list[8];
-    int nu, nt, ng, i, j;
+    char q[Q_MAX * 4 + 1];
+    int nu, nt, total, sort, i, j;
     mb_t b;
     if (!t || !games || !f) {
         free(t);
@@ -964,10 +1169,8 @@ static void saves(mpg_t *pg) {
         return;
     }
     minion_extend_deadline(30000);
-    nu = read_users(users, MS_USERS_MAX);
-    nt = read_titles(t, TITLES_MAX, users, nu, f);
-    ng = mg_list(games, TITLES_MAX);
-    if (ng < 0) ng = 0;
+    view_fields(pg, q, sizeof q, &sort);
+    nt = titles_view(t, TITLES_MAX, users, &nu, f, games, q, sort, &total);
     mb_init(&b);
     mb_put(&b, "<p class=\"muted\">");
     mp_t(&b, pg, "minion_saves_intro_ps4",
@@ -975,29 +1178,43 @@ static void saves(mpg_t *pg) {
          "and user.");
     mb_put(&b, "</p>");
     where_card(&b, pg);
-    if (nt == 0) {
+    if (total == 0) {
         mb_put(&b, "<p class=\"muted\">");
         mp_t(&b, pg, "minion_saves_none", "No saves found on the PS4.");
         mb_put(&b, "</p>");
+    } else {
+        search_card(&b, pg, q, sort);
+        if (nt == 0) {
+            const char *vars[] = { "q", q, NULL };
+            mb_put(&b, "<p class=\"muted\">");
+            mp_tf(&b, pg, "minion_saves_no_match", "No saves match \xe2\x80\x9c{q}\xe2\x80\x9d.", vars);
+            mb_put(&b, "</p>");
+        }
+        if (nt > 1) {
+            /* Several at once (#164): everything shown, or the ones ticked on the next page. */
+            char n[16], label[128];
+            const char *fields[] = { "all", "1", "q", q, NULL };
+            const char *tmpl = mp_tr(pg, "minion_saves_backup_all", "Back up all shown ({n})");
+            const char *at = strstr(tmpl, "{n}");
+            mb_t href;
+            snprintf(n, sizeof n, "%d", nt);
+            /* mp_post_button escapes the label itself: the words, not HTML */
+            if (at) snprintf(label, sizeof label, "%.*s%s%s", (int)(at - tmpl), tmpl, n, at + 3);
+            else snprintf(label, sizeof label, "%s", tmpl);
+            mb_put(&b, "<div class=\"card\">");
+            mp_post_button(&b, pg, "/saves/backup-many", fields, label, "");
+            mb_init(&href);
+            view_href(&href, "/saves/pick", q, sort);
+            mp_link_button(&b, mb_str(&href), mp_tr(pg, "minion_saves_pick", "Choose saves to back up"), "alt");
+            mb_free(&href);
+            mb_put(&b, "</div>");
+        }
     }
     for (i = 0; i < nt; i++) {
-        char size[32];
-        int nb, shown = 0;
-        mh_size_text(t[i].size, size);
-        mb_put(&b, "<div class=\"card\"><div class=\"row\"><img class=\"icon\" alt=\"\" src=\"/icon/game?title_id=");
-        mb_enc(&b, t[i].tid);
-        mb_put(&b, "\"><div class=\"grow\"><div class=\"name\">");
-        mb_esc(&b, name_in(games, ng, t[i].tid));
-        mb_put(&b, "</div><div class=\"muted\">");
-        mb_esc(&b, t[i].tid);
-        mb_put(&b, " \xc2\xb7 ");
-        mb_esc(&b, size);
-        for (j = 0; j < nu; j++) {
-            if (!(t[i].users & (1u << j))) continue;
-            mb_put(&b, shown++ ? ", " : " \xc2\xb7 ");
-            mb_esc(&b, users[j].name[0] ? users[j].name : users[j].id);
-        }
-        mb_put(&b, "</div></div></div>");
+        int nb;
+        mb_put(&b, "<div class=\"card\"><div class=\"row\">");
+        title_head(&b, pg, &t[i], users, nu);
+        mb_put(&b, "</div>");
         /* Back up, with a name if wanted */
         mb_put(&b, "<form method=\"post\" action=\"/saves/backup\">");
         mp_token_field(&b, pg);
@@ -1066,6 +1283,172 @@ static void saves(mpg_t *pg) {
     free(f);
     mp_page(pg, NAV_SAVES, mp_tr(pg, "minion_nav_saves", "Saves"), &b, NULL);
     mb_free(&b);
+}
+
+/* Tick the saves to back up (#164), from the same search and sort as the Saves page. */
+static void saves_pick(mpg_t *pg) {
+    user_t users[MS_USERS_MAX];
+    title_t *t = calloc(TITLES_MAX, sizeof *t);
+    mg_game_t *games = calloc(TITLES_MAX, sizeof *games);
+    files_t *f = malloc(sizeof *f);
+    char q[Q_MAX * 4 + 1];
+    int nu, nt, total, sort, i;
+    mb_t b, href;
+    if (!t || !games || !f) {
+        free(t);
+        free(games);
+        free(f);
+        mp_fail(pg, NAV_SAVES, "out of memory", "/saves");
+        return;
+    }
+    minion_extend_deadline(30000);
+    view_fields(pg, q, sizeof q, &sort);
+    nt = titles_view(t, TITLES_MAX, users, &nu, f, games, q, sort, &total);
+    mb_init(&b);
+    mb_put(&b, "<form method=\"post\" action=\"/saves/backup-many\">");
+    mp_token_field(&b, pg);
+    for (i = 0; i < nt; i++) {
+        mb_put(&b, "<label class=\"card row pick\"><input type=\"checkbox\" name=\"title_id\" value=\"");
+        mb_esc(&b, t[i].tid);
+        mb_put(&b, "\">");
+        title_head(&b, pg, &t[i], users, nu);
+        mb_put(&b, "</label>");
+    }
+    if (nt == 0) {
+        mb_put(&b, "<p class=\"muted\">");
+        mp_t(&b, pg, "minion_saves_none", "No saves found on the PS4.");
+        mb_put(&b, "</p>");
+    } else {
+        mb_put(&b, "<button type=\"submit\">");
+        mp_t(&b, pg, "minion_saves_backup_picked", "Back up the chosen saves");
+        mb_put(&b, "</button>");
+    }
+    mb_put(&b, "</form>");
+    mb_init(&href);
+    view_href(&href, "/saves", q, sort);
+    mp_link_button(&b, mb_str(&href), mp_tr(pg, "minion_back", "Back"), "alt");
+    mb_free(&href);
+    free(t);
+    free(games);
+    free(f);
+    mp_page(pg, NAV_SAVES, mp_tr(pg, "minion_saves_pick", "Choose saves to back up"), &b, NULL);
+    mb_free(&b);
+}
+
+/* Backs up several titles one after another: those ticked (title_id, once per box), or with
+ * all=1 every one the search q shows. Each is a backup of its own, as "Back up now" makes; a full
+ * drive or another backup running stops the rest. */
+static void saves_backup_many(mpg_t *pg) {
+    title_t *t = calloc(TITLES_MAX, sizeof *t);
+    char (*ids)[10] = calloc(TITLES_MAX, sizeof *ids);
+    char all[4], tid[16], q[Q_MAX * 4 + 1], n[16], size[32], name[128];
+    int nids = 0, k, done = 0, stop = 0;
+    uint64_t bytes = 0;
+    ms_result_t r;
+    mb_t b, t2;
+    if (!t || !ids) {
+        free(t);
+        free(ids);
+        mp_fail(pg, NAV_SAVES, "out of memory", "/saves");
+        return;
+    }
+    if (!mp_check(pg)) {
+        free(t);
+        free(ids);
+        return;
+    }
+    minion_extend_deadline(30000);
+    if (mp_form(pg, "all", all, sizeof all) == 1 && !strcmp(all, "1")) {
+        user_t users[MS_USERS_MAX];
+        mg_game_t *games = calloc(TITLES_MAX, sizeof *games);
+        files_t *f = malloc(sizeof *f);
+        int nu, total;
+        if (mp_form(pg, "q", q, sizeof q) != 1) q[0] = 0;
+        if (games && f) {
+            nids = titles_view(t, TITLES_MAX, users, &nu, f, games, q, SORT_NAME, &total);
+            for (k = 0; k < nids; k++) memcpy(ids[k], t[k].tid, 10);
+        }
+        free(games);
+        free(f);
+    } else {
+        for (k = 0; nids < TITLES_MAX && k < TITLES_MAX * 2; k++) {
+            int rc = mp_form_nth(pg, "title_id", k, tid, sizeof tid), j;
+            if (rc == 0) break;
+            if (rc < 0 || !mg_title_id_ok(tid)) continue;
+            for (j = 0; j < nids && strcmp(ids[j], tid); j++) {}
+            if (j == nids) memcpy(ids[nids++], tid, 10);
+        }
+    }
+    free(t);
+    if (nids == 0) {
+        free(ids);
+        mb_init(&t2);
+        mp_t(&t2, pg, "minion_saves_pick_none", "Choose at least one save.");
+        mp_result(pg, NAV_SAVES, "warn", mb_str(&t2), "/saves/pick");
+        mb_free(&t2);
+        return;
+    }
+    mb_init(&b);
+    mb_init(&t2);
+    for (k = 0; k < nids && !stop; k++) {
+        int rc;
+        minion_extend_deadline(30000);
+        rc = ms_backup(ids[k], "", &r);
+        if (rc == MS_OK) {
+            done++;
+            bytes += r.bytes;
+            continue;
+        }
+        game_name(ids[k], name, sizeof name);
+        t2.len = 0;
+        if (t2.p) t2.p[0] = 0;
+        mb_esc(&t2, name);
+        mb_put(&t2, ": ");
+        if (rc == MS_NO_SPACE) {
+            char need[32], fr[32];
+            const char *vars[] = { "need", need, "free", fr, NULL };
+            mh_size_text(r.need + MS_MARGIN, need);
+            mh_size_text(r.free_bytes, fr);
+            mp_tf(&t2, pg, "minion_saves_no_space", "Not enough free space on the PS4: this needs {need}, {free} is free.", vars);
+            stop = 1;
+        } else if (rc == MS_BUSY) {
+            mp_t(&t2, pg, "minion_saves_busy", "Another backup or put-back is running. Try again when it is done.");
+            stop = 1;
+        } else if (rc == MS_NOTHING) {
+            mp_t(&t2, pg, "minion_saves_none", "No saves found on the PS4.");
+        } else {
+            mb_esc(&t2, r.why[0] ? r.why : "the backup failed");
+        }
+        mp_note(&b, stop ? "bad" : "warn", mb_str(&t2));
+    }
+    if (stop && k < nids) {
+        const char *vars[] = { "n", n, NULL };
+        snprintf(n, sizeof n, "%d", nids - k);
+        t2.len = 0;
+        if (t2.p) t2.p[0] = 0;
+        mp_tf(&t2, pg, "minion_saves_many_left", "Not backed up after that: {n}.", vars);
+        mp_note(&b, "warn", mb_str(&t2));
+    }
+    {
+        /* the count first */
+        mb_t top;
+        const char *vars[] = { "n", n, "size", size, NULL };
+        snprintf(n, sizeof n, "%d", done);
+        mh_size_text(bytes, size);
+        mb_init(&top);
+        t2.len = 0;
+        if (t2.p) t2.p[0] = 0;
+        if (done == 1) mp_tf(&t2, pg, "minion_saves_many_done_one", "Backed up 1 game ({size}).", vars);
+        else mp_tf(&t2, pg, "minion_saves_many_done", "Backed up {n} games ({size}).", vars);
+        mp_note(&top, done ? "ok" : "bad", mb_str(&t2));
+        mb_put(&top, mb_str(&b));
+        mp_link_button(&top, "/saves", mp_tr(pg, "minion_back", "Back"), "");
+        mp_page(pg, NAV_SAVES, mp_tr(pg, "minion_nav_saves", "Saves"), &top, NULL);
+        mb_free(&top);
+    }
+    mb_free(&t2);
+    mb_free(&b);
+    free(ids);
 }
 
 static void saves_where(mpg_t *pg) {
@@ -1293,6 +1676,8 @@ static void delete_backup(mpg_t *pg) {
 const mroute_t minion_routes_saves[] = {
     { MR_GET, "/saves", saves },
     { MR_POST, "/saves/backup", saves_backup },
+    { MR_GET, "/saves/pick", saves_pick },
+    { MR_POST, "/saves/backup-many", saves_backup_many },
     { MR_GET, "/saves/restore", restore_ask },
     { MR_POST, "/saves/restore", restore },
     { MR_POST, "/saves/where", saves_where },

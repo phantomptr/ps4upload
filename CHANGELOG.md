@@ -6,6 +6,31 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Minion: find saves faster.** The Saves page has a search box for a game's name or title ID, and sorts
+  by name, title ID or size (#164).
+- **Minion: saves of a game that isn't installed have its name.** They showed only the title ID; now they
+  show the name and picture the PS4's Saved Data screen uses (#164). Not tested with a removed game on a
+  PS4 yet.
+- **Minion: back up several saves at once.** "Back up all shown" backs up every game the search shows, or
+  tick the ones you want on "Choose saves to back up" (#164).
+- **Collection: rename a copy.** On a game's page, **Rename…** in a copy's menu gives its package file (or
+  game folder) a new name where it is, on this computer or on a saved server that allows renaming.
+  **Suggested name** gives it the name Organize collection would give it. A name already in the folder is
+  refused, and nothing is ever replaced. Not tested with a real network server yet.
+- **The OpenCode card works with OpenCode 2.** With OpenCode 2, the card in **MCP & API** said "Not added"
+  even when PS4Upload was set up in OpenCode, and **Add to OpenCode** saved the setting only for one folder.
+  Now the card reads OpenCode 2's settings, and Add saves for your whole user account, as it does on
+  OpenCode 1. OpenCode 2 is tested only against its settings format, not with OpenCode 2 itself.
+- **Sending the helper is quicker.** It goes without its debug data: 3.0 MB instead of 4.6 MB.
+- **A PS4 that went silent after a helper send is left alone for 30 minutes, also after the app restarts.**
+  Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that
+  had just stopped answering.
+- Under the hood: library updates (#163).
+
+---
+
+## 0.0.24
+
 - **Minion: putting saves back works again.** Since 0.0.22 Minion keeps its own window open, and the PS4
   took that window for a running game, so it said "Close the game first" (#157).
 - **Minion: the ✕ in "press ✕" shows.** The PS4's browser has no font with the controller's symbols and

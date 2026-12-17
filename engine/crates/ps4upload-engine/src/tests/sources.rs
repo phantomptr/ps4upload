@@ -243,3 +243,65 @@ async fn packages_on_a_source_are_renamed_only_when_allowed_and_never_over_a_fil
     .await;
     assert_eq!(v["entries"].as_array().unwrap().len(), 2, "{v}");
 }
+
+/// Rename… on a copy on a saved server: refused while the server does not allow renaming, then
+/// done there, never onto a name already in the folder.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_on_a_server_is_renamed_there_only_when_allowed() {
+    let pkg = fixture::bytes(&fixture::Pkg::default());
+    crate::sources::pool::testing::install_global(&[
+        ("/collection-rename/a 100%.pkg", pkg.as_slice()),
+        ("/collection-rename/taken.pkg", b"someone else's"),
+    ]);
+    let work = TempDir::new("collection-rename-server");
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st).await;
+    let form = |allow: bool| {
+        json!({ "source": {"name": "NAS", "protocol": "smb", "host": "10.0.0.8", "share": "g",
+                           "allow_rename": allow} })
+    };
+    let (_, v) = req(a, "POST", "/api/sources", &body(form(false))).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let folder = format!("remote://{id}/collection-rename");
+    req(
+        a,
+        "PUT",
+        "/api/collection/settings",
+        &body(json!({ "folders": [folder], "online_covers": false })),
+    )
+    .await;
+    let path = format!("{folder}/a 100%25.pkg");
+    let ask = |name: &str| body(json!({ "path": path, "name": name }));
+
+    let (code, v) = req(a, "POST", "/api/collection/rename", &ask("Game 50%")).await;
+    assert_eq!(
+        (code, v["code"].as_str()),
+        (409, Some("not_allowed")),
+        "{v}"
+    );
+
+    req(a, "PUT", &format!("/api/sources/{id}"), &body(form(true))).await;
+    let (code, v) = req(a, "POST", "/api/collection/rename", &ask("TAKEN")).await;
+    assert_eq!((code, v["code"].as_str()), (409, Some("exists")), "{v}");
+
+    let (code, v) = req(a, "POST", "/api/collection/rename", &ask("Game 50%")).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["name"], "Game 50%.pkg");
+    assert_eq!(v["path"], format!("{folder}/Game 50%25.pkg"));
+    let (_, v) = req(
+        a,
+        "POST",
+        "/api/sources/browse",
+        &body(json!({ "path": folder })),
+    )
+    .await;
+    let mut names: Vec<String> = v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["name"].as_str().unwrap().to_string())
+        .collect();
+    names.sort();
+    assert_eq!(names, vec!["Game 50%.pkg", "taken.pkg"], "{v}");
+}

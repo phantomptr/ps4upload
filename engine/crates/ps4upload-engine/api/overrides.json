@@ -356,6 +356,8 @@
   "POST /api/collection/check": { "summary": "Check copies against their own digests, one after another in the background" },
   "POST /api/collection/check/cancel": { "summary": "Stop a copy's check, or every check" },
   "POST /api/collection/copies/remove": { "summary": "Move packages of the collection to this computer's trash, or delete them for good" },
+  "GET /api/collection/rename": { "summary": "A copy's name now and the name Organize gives it" },
+  "POST /api/collection/rename": { "summary": "Rename one copy where it is, keeping its extension (never replaces a file)" },
   "POST /api/fpkg/files": { "summary": "The files inside a package (or game folder) on this computer" },
   "POST /api/collection/extras/remove": { "summary": "Move extra copies to this computer's trash, or delete them for good (only copies the extras list names)" },
   "POST /api/fpkg/build": { "summary": "Make a PS4 package of a game folder or package, optionally with its update merged in, or write a package out as a game folder (a background build)" },

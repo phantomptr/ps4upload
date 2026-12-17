@@ -527,6 +527,29 @@ impl LibraryCache {
             .is_some_and(|(_, r)| r.is_ok())
     }
 
+    /// A package renamed from `from` to `to`: what was read of it is kept under its new path, so
+    /// it is not read again (a rename keeps its size and time).
+    pub fn moved(&self, from: &Path, to: &Path) {
+        let mut by_path = self.by_path.lock().unwrap_or_else(|e| e.into_inner());
+        let Some((stamp, mut r)) = by_path.remove(from) else {
+            return;
+        };
+        if let Ok(p) = r.as_mut() {
+            p.path = to.display().to_string();
+            let last = to
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            // A `remote://` path's segments are encoded; the file's name is not.
+            p.file = if crate::sources::path::is_remote(&p.path) {
+                crate::sources::path::decode_rel(&last)
+            } else {
+                last
+            };
+        }
+        by_path.insert(to.to_path_buf(), (stamp, r));
+    }
+
     fn keep(&self, p: &Path, stamp: Stamp, r: &Result<Package, String>) {
         self.by_path
             .lock()
