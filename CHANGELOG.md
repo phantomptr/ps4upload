@@ -4,6 +4,14 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+- **The phone keyboard stays away once you put it away.** On Remote Play's touchpad, after you hid the
+  phone's keyboard with Back or a swipe, the keyboard button stayed lit and the keyboard came back at the
+  next touch. Now putting the keyboard away lets go of typing too. Not tested on a phone yet.
+
+---
+
 ## 0.0.26
 
 - **Installing from an https link is faster.** PS4Upload read the link in small pieces and started a new
