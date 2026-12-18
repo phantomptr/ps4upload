@@ -95,6 +95,8 @@ export function TouchpadSurface({
 
 /** What the hidden input holds when nothing is typed: a Backspace has something to delete. */
 const SENTINEL = "  ";
+/** A phone keyboard covers at least this much of the screen's height (CSS px). */
+const PHONE_KEYBOARD_MIN_PX = 120;
 /** Past this, the hidden input starts again from SENTINEL (between words). */
 const RESET_AT = 40;
 
@@ -132,6 +134,29 @@ export function PhoneKeyboardButton({
       last.current = SENTINEL;
     }
   };
+  // The phone put its keyboard away with its own control (Back, a swipe down): the field lets go
+  // too, or the phone brings its keyboard back at the next touch. The keyboard shows as the
+  // visible area getting shorter and goes as it grows back.
+  useEffect(() => {
+    const vv = typeof window === "undefined" ? undefined : window.visualViewport;
+    if (!open || !vv) return;
+    const base = { w: vv.width, h: vv.height };
+    let up = false;
+    const resized = () => {
+      if (Math.abs(vv.width - base.w) > 1) {
+        // Turned or split: measured again from here.
+        base.w = vv.width;
+        base.h = vv.height;
+        up = false;
+        return;
+      }
+      const covered = base.h - vv.height;
+      if (covered > PHONE_KEYBOARD_MIN_PX) up = true;
+      else if (up && covered < PHONE_KEYBOARD_MIN_PX / 2) input.current?.blur();
+    };
+    vv.addEventListener("resize", resized);
+    return () => vv.removeEventListener("resize", resized);
+  }, [open]);
   const apply = () => {
     const el = input.current;
     if (!el || !sink) return;

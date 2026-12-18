@@ -5,6 +5,7 @@
 //! https, so the engine reads such a link itself and passes it on. It always looks first:
 //! `HEAD` for its size (a one-byte ranged `GET` when the server does not answer `HEAD`), and the
 //! header's few small ranged reads to say what the package is, for the checks before an install.
+//! What the engine reads of a link itself, it reads over several connections at once ([`Fetch`]).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -118,127 +119,617 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
     })
 }
 
-/// A file at a link, read by byte range.
+/// A file at a link, read by byte range over several connections at once.
 pub struct LinkFile {
-    url: String,
-    size: u64,
-    agent: ureq::Agent,
-    /// Downloads left open after a read, for the read that follows on from them.
-    open: Arc<std::sync::Mutex<Vec<Open>>>,
+    fetch: Arc<Fetch>,
 }
 
 impl LinkFile {
     pub fn open_at(url: &str, size: u64) -> Arc<dyn RemoteFile> {
         Arc::new(LinkFile {
-            url: url.to_string(),
-            size,
-            agent: agent(),
-            open: Arc::default(),
+            fetch: Fetch::new(url, size, Tune::from_env(), None),
         })
     }
 }
 
-/// The most downloads of one link kept open at once (the PS4 may read a few places in turn).
-const KEEP_OPEN: usize = 4;
-
-/// One download of a link, from where the last read ended to the end of the file. A read that
-/// follows on takes the next bytes of the same answer, so reading a file in order is one
-/// connection, not a new request (and a new start at low speed) for every piece.
-pub(crate) struct Open {
-    at: u64,
-    body: ureq::BodyReader<'static>,
-}
-
-/// `len` bytes of the link from `offset` on (fewer only at the end of the file). It goes on from
-/// `held` when that one is at `offset`, and otherwise (or when that connection dropped) asks
-/// the server again, from `offset` to the end. `held` is what to read on from next time.
-pub(crate) fn read_on(
-    agent: &ureq::Agent,
-    url: &str,
-    size: u64,
-    held: &mut Option<Open>,
-    offset: u64,
-    len: u64,
-) -> Result<Vec<u8>, RemoteError> {
-    if let Some(mut h) = held.take().filter(|h| h.at == offset) {
-        if let Ok(b) = take(&mut h.body, len) {
-            if b.len() as u64 == len {
-                h.at += len;
-                *held = Some(h);
-                return Ok(b);
-            }
-        }
-        // That connection ended early: ask again below.
+impl Drop for LinkFile {
+    /// Nobody reads it any more: what is still being read ahead stops.
+    fn drop(&mut self) {
+        self.fetch.stop();
     }
-    let end = size.saturating_sub(1).max(offset);
-    let r = agent
-        .get(url)
-        .header("User-Agent", "ps4upload")
-        .header("Range", &format!("bytes={offset}-{end}"))
-        .call()
-        .map_err(|e| io(url, e))?;
-    let s = r.status().as_u16();
-    if s != 206 && !(s == 200 && offset == 0) {
-        return Err(RemoteError::Io(format!(
-            "{url}: HTTP {s} to a request for bytes {offset}-{end}"
-        )));
-    }
-    let mut body = r.into_body().into_reader();
-    let out = take(&mut body, len).map_err(|e| io(url, e))?;
-    if out.len() as u64 == len {
-        *held = Some(Open {
-            at: offset + len,
-            body,
-        });
-    }
-    Ok(out)
-}
-
-/// Up to `len` bytes from `r` (fewer only at its end).
-fn take(r: &mut impl std::io::Read, len: u64) -> std::io::Result<Vec<u8>> {
-    use std::io::Read;
-    let mut out = Vec::new();
-    r.by_ref().take(len).read_to_end(&mut out)?;
-    Ok(out)
 }
 
 #[async_trait::async_trait]
 impl RemoteFile for LinkFile {
     fn size(&self) -> u64 {
-        self.size
+        self.fetch.size
     }
 
     async fn read_at(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
-        if offset >= self.size || len == 0 {
+        let f = self.fetch.clone();
+        tokio::task::spawn_blocking(move || Fetch::read(&f, offset, len))
+            .await
+            .map_err(|e| RemoteError::Io(e.to_string()))?
+    }
+}
+
+// ---------------------------------------------------------------- Reading a link in parallel
+//
+// One connection to a far or busy server can be slow however fast the line is, while the same
+// server sends several at once at that speed each. So a link is read in windows (32 MiB), each
+// cut into pieces (1 MiB) that several connections (8) take in turn, a fast connection simply
+// taking more of them. A read that goes on in order also starts the next few windows, so the
+// download runs ahead of the PS4 instead of waiting for each of its asks. A few small reads (a
+// package's header) fetch only what they ask for.
+
+/// Pieces asked for at once.
+const CONNECTIONS: usize = 8;
+const MAX_CONNECTIONS: usize = 32;
+/// What a read in order fetches ahead as one span.
+const WINDOW_MB: u64 = 32;
+/// One request's piece of a window.
+const PIECE: u64 = 1 << 20;
+/// Windows fetched ahead of a read in order.
+const READAHEAD: u64 = 3;
+/// Tries of a piece in a row that bring nothing before the read fails.
+const STALLS: u32 = 4;
+/// Tries of a piece in all (a slow server that keeps dropping still finishes).
+const MAX_TRIES: u32 = 512;
+/// The wait a busy server (429, 503) gets when it does not say how long.
+const BUSY_WAIT: Duration = Duration::from_secs(2);
+const BUSY_MAX_WAIT: Duration = Duration::from_secs(30);
+/// How often a wait looks whether the read was stopped.
+const STOP_POLL: Duration = Duration::from_millis(100);
+/// What a read that was stopped fails with.
+const STOPPED: &str = "the download was stopped";
+
+/// How a link is read.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Tune {
+    connections: usize,
+    window: u64,
+    piece: u64,
+    readahead: u64,
+    /// Bytes kept in memory for reads that come back.
+    keep: u64,
+}
+
+fn env_u64(key: &str, default: u64, min: u64, max: u64) -> u64 {
+    std::env::var(key)
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map_or(default, |v| v.clamp(min, max))
+}
+
+impl Tune {
+    /// The defaults, or `PS4UPLOAD_LINK_CONNECTIONS` (1-32) and `PS4UPLOAD_LINK_WINDOW_MB`
+    /// (1-256).
+    fn from_env() -> Self {
+        let connections = env_u64(
+            "PS4UPLOAD_LINK_CONNECTIONS",
+            CONNECTIONS as u64,
+            1,
+            MAX_CONNECTIONS as u64,
+        ) as usize;
+        let window = env_u64("PS4UPLOAD_LINK_WINDOW_MB", WINDOW_MB, 1, 256) << 20;
+        Tune {
+            connections,
+            window,
+            piece: PIECE.min(window),
+            readahead: READAHEAD,
+            keep: window * (READAHEAD + 1),
+        }
+    }
+}
+
+/// A link read in parallel ranged requests, with what was read kept for a while.
+pub(crate) struct Fetch {
+    url: String,
+    size: u64,
+    tune: Tune,
+    agent: ureq::Agent,
+    state: std::sync::Mutex<State>,
+    /// A span finished (or failed).
+    done: std::sync::Condvar,
+    slots: std::sync::Mutex<Slots>,
+    /// A request ended: its connection is free.
+    freed: std::sync::Condvar,
+    stopped: std::sync::atomic::AtomicBool,
+    /// The job's own stop, when it has one.
+    cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
+}
+
+#[derive(Default)]
+struct State {
+    /// Spans read: where each starts, and its bytes; the most recently used last.
+    held: std::collections::VecDeque<(u64, Arc<Vec<u8>>)>,
+    /// Spans being read.
+    loading: Vec<Loading>,
+    /// Where reads in order ended, and how much each had read in order by then.
+    streams: std::collections::VecDeque<(u64, u64)>,
+}
+
+struct Loading {
+    start: u64,
+    end: u64,
+    /// A read waits for it: its pieces go before those read ahead.
+    wanted: bool,
+}
+
+#[derive(Default)]
+struct Slots {
+    busy: usize,
+    /// Pieces a read waits for that wait for a connection.
+    wanted_waiting: usize,
+}
+
+impl State {
+    fn held_at(&mut self, at: u64) -> Option<(u64, Arc<Vec<u8>>)> {
+        let i = self
+            .held
+            .iter()
+            .position(|(s, b)| *s <= at && at < s + b.len() as u64)?;
+        let e = self.held.remove(i)?;
+        self.held.push_back(e.clone());
+        Some(e)
+    }
+
+    fn covers(&self, at: u64) -> bool {
+        self.held
+            .iter()
+            .any(|(s, b)| *s <= at && at < s + b.len() as u64)
+            || self.loading.iter().any(|l| l.start <= at && at < l.end)
+    }
+
+    /// `end`, or the start of the first span held or being read after `at` before it: a span
+    /// asked for never reads bytes another already has.
+    fn clip(&self, at: u64, end: u64) -> u64 {
+        let held = self.held.iter().map(|(s, _)| *s);
+        let loading = self.loading.iter().map(|l| l.start);
+        held.chain(loading)
+            .filter(|s| *s > at && *s < end)
+            .min()
+            .unwrap_or(end)
+    }
+}
+
+/// What one request came to.
+enum Got {
+    Bytes(usize),
+    /// Ask again (dropped, timed out, a server error).
+    Again(String),
+    /// The server is busy: ask again after this long.
+    Wait(Duration),
+    /// Asking again will not help.
+    Fail(RemoteError),
+}
+
+impl Fetch {
+    pub(crate) fn new(
+        url: &str,
+        size: u64,
+        tune: Tune,
+        cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
+    ) -> Arc<Self> {
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .timeout_connect(Some(Duration::from_secs(15)))
+                .timeout_recv_response(Some(Duration::from_secs(30)))
+                .timeout_per_read(Some(Duration::from_secs(60)))
+                .max_idle_connections(tune.connections.max(10))
+                .max_idle_connections_per_host(tune.connections)
+                .http_status_as_error(false)
+                .build(),
+        );
+        Arc::new(Fetch {
+            url: url.to_string(),
+            size,
+            tune,
+            agent,
+            state: std::sync::Mutex::default(),
+            done: std::sync::Condvar::new(),
+            slots: std::sync::Mutex::default(),
+            freed: std::sync::Condvar::new(),
+            stopped: std::sync::atomic::AtomicBool::new(false),
+            cancel,
+        })
+    }
+
+    /// Stops every read of it, now and later.
+    pub(crate) fn stop(&self) {
+        self.stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        self.done.notify_all();
+        self.freed.notify_all();
+    }
+
+    fn is_stopped(&self) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.stopped.load(Relaxed) || self.cancel.as_ref().is_some_and(|c| c.load(Relaxed))
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// `len` bytes from `offset` (fewer only at the end of the file). Blocking.
+    pub(crate) fn read(this: &Arc<Self>, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
+        if this.is_stopped() {
+            return Err(RemoteError::Io(STOPPED.to_string()));
+        }
+        if offset >= this.size || len == 0 {
             return Ok(Vec::new());
         }
-        let len = len.min(self.size - offset);
-        let (url, size, agent, open) = (
-            self.url.clone(),
-            self.size,
-            self.agent.clone(),
-            self.open.clone(),
-        );
-        tokio::task::spawn_blocking(move || {
-            let lock = || open.lock().unwrap_or_else(|e| e.into_inner());
-            let mut held = {
-                let mut all = lock();
-                all.iter()
-                    .position(|o| o.at == offset)
-                    .map(|i| all.remove(i))
-            };
-            let r = read_on(&agent, &url, size, &mut held, offset, len);
-            if let Some(h) = held {
-                let mut all = lock();
-                if all.len() >= KEEP_OPEN {
-                    all.remove(0);
-                }
-                all.push(h);
+        let end = offset + len.min(this.size - offset);
+        let in_order = {
+            let mut st = this.lock();
+            let before = st
+                .streams
+                .iter()
+                .position(|(e, _)| *e == offset)
+                .and_then(|i| st.streams.remove(i))
+                .map_or(0, |(_, n)| n);
+            if st.streams.len() >= 8 {
+                st.streams.pop_front();
             }
-            r
-        })
-        .await
-        .map_err(|e| RemoteError::Io(e.to_string()))?
+            st.streams.push_back((end, before + (end - offset)));
+            before >= this.tune.piece
+        };
+        if in_order {
+            Self::read_ahead(this, end);
+        }
+        let mut out = Vec::with_capacity((end - offset) as usize);
+        let mut at = offset;
+        while at < end {
+            let (s, bytes) = this.span_at(at, end, in_order)?;
+            let from = (at - s) as usize;
+            let n = (bytes.len() - from).min((end - at) as usize);
+            out.extend_from_slice(&bytes[from..from + n]);
+            at += n as u64;
+        }
+        Ok(out)
+    }
+
+    /// The span that holds `at`: kept, being read (waited for), or read now. Read now, it is
+    /// `at..end` for a read out of order and the rest of `at`'s window for one in order.
+    fn span_at(
+        &self,
+        at: u64,
+        end: u64,
+        in_order: bool,
+    ) -> Result<(u64, Arc<Vec<u8>>), RemoteError> {
+        let w = self.tune.window;
+        let (s, e) = loop {
+            let mut st = self.lock();
+            if let Some(hit) = st.held_at(at) {
+                return Ok(hit);
+            }
+            if let Some(l) = st.loading.iter_mut().find(|l| l.start <= at && at < l.end) {
+                l.wanted = true;
+                self.freed.notify_all();
+                let _ = self.done.wait_timeout(st, STOP_POLL);
+                if self.is_stopped() {
+                    return Err(RemoteError::Io(STOPPED.to_string()));
+                }
+                continue;
+            }
+            let mut e = if in_order {
+                let w_end = (at / w + 1) * w;
+                // Not a sliver of a window on its own.
+                if w_end - at < self.tune.piece {
+                    w_end + w
+                } else {
+                    w_end
+                }
+            } else {
+                end
+            };
+            e = st.clip(at, e.min(self.size));
+            st.loading.push(Loading {
+                start: at,
+                end: e,
+                wanted: true,
+            });
+            break (at, e);
+        };
+        let r = self.fetch_span(s, e);
+        self.finish(s, r.as_ref().ok().cloned());
+        r.map(|b| (s, b))
+    }
+
+    /// The `readahead` windows after the one `end` is in, unless they are kept or being read.
+    fn read_ahead(this: &Arc<Self>, end: u64) {
+        let w = this.tune.window;
+        let here = (end - 1) / w;
+        for step in 1..=this.tune.readahead {
+            let start = (here + step) * w;
+            if start >= this.size {
+                return;
+            }
+            let span_end = {
+                let mut st = this.lock();
+                if st.covers(start) {
+                    continue;
+                }
+                let e = st.clip(start, (start + w).min(this.size));
+                st.loading.push(Loading {
+                    start,
+                    end: e,
+                    wanted: false,
+                });
+                e
+            };
+            let me = Arc::clone(this);
+            std::thread::spawn(move || {
+                // A failure here costs nothing: the read that needs it asks again and says why.
+                let r = me.fetch_span(start, span_end);
+                me.finish(start, r.ok());
+            });
+        }
+    }
+
+    fn finish(&self, start: u64, bytes: Option<Arc<Vec<u8>>>) {
+        let mut st = self.lock();
+        st.loading.retain(|l| l.start != start);
+        if let Some(b) = bytes {
+            st.held.push_back((start, b));
+            let mut total: u64 = st.held.iter().map(|(_, b)| b.len() as u64).sum();
+            while total > self.tune.keep && st.held.len() > 1 {
+                if let Some((_, b)) = st.held.pop_front() {
+                    total -= b.len() as u64;
+                }
+            }
+        }
+        drop(st);
+        self.done.notify_all();
+    }
+
+    fn wanted(&self, start: u64) -> bool {
+        self.lock()
+            .loading
+            .iter()
+            .any(|l| l.start == start && l.wanted)
+    }
+
+    /// Bytes `start..end`, its pieces asked for over the free connections.
+    fn fetch_span(&self, start: u64, end: u64) -> Result<Arc<Vec<u8>>, RemoteError> {
+        let len = (end - start) as usize;
+        let mut buf = vec![0u8; len];
+        let piece = self.tune.piece.max(1) as usize;
+        let mut queue: Vec<(u64, &mut [u8])> = Vec::new();
+        {
+            let mut rest = buf.as_mut_slice();
+            let mut at = start;
+            while !rest.is_empty() {
+                // A short last piece goes with the one before it.
+                let n = if rest.len() <= piece + piece / 2 {
+                    rest.len()
+                } else {
+                    piece
+                };
+                let (head, tail) = rest.split_at_mut(n);
+                queue.push((at, head));
+                at += n as u64;
+                rest = tail;
+            }
+        }
+        // Taken from the back: in file order.
+        queue.reverse();
+        let workers = self.tune.connections.max(1).min(queue.len().max(1));
+        let queue = std::sync::Mutex::new(queue);
+        let failed: std::sync::Mutex<Option<RemoteError>> = std::sync::Mutex::default();
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| loop {
+                    if self.is_stopped() || failed.lock().is_ok_and(|f| f.is_some()) {
+                        return;
+                    }
+                    let Some((at, dst)) = queue.lock().ok().and_then(|mut q| q.pop()) else {
+                        return;
+                    };
+                    if !self.take_slot(start) {
+                        return;
+                    }
+                    let r = self.fetch_piece(at, dst);
+                    self.free_slot();
+                    if let Err(e) = r {
+                        if let Ok(mut f) = failed.lock() {
+                            f.get_or_insert(e);
+                        }
+                        return;
+                    }
+                });
+            }
+        });
+        if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
+            return Err(e);
+        }
+        if self.is_stopped() {
+            return Err(RemoteError::Io(STOPPED.to_string()));
+        }
+        Ok(Arc::new(buf))
+    }
+
+    /// A connection for a piece of the span at `span`: a read's pieces go first. False once
+    /// stopped.
+    fn take_slot(&self, span: u64) -> bool {
+        let mut counted = false;
+        let mut s = self.slots.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if self.is_stopped() {
+                if counted {
+                    s.wanted_waiting -= 1;
+                }
+                return false;
+            }
+            let wanted = self.wanted(span);
+            if wanted != counted {
+                if wanted {
+                    s.wanted_waiting += 1;
+                } else {
+                    s.wanted_waiting -= 1;
+                }
+                counted = wanted;
+            }
+            if s.busy < self.tune.connections && (wanted || s.wanted_waiting == 0) {
+                s.busy += 1;
+                if counted {
+                    s.wanted_waiting -= 1;
+                }
+                return true;
+            }
+            s = self
+                .freed
+                .wait_timeout(s, STOP_POLL)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+    }
+
+    fn free_slot(&self) {
+        let mut s = self.slots.lock().unwrap_or_else(|e| e.into_inner());
+        s.busy = s.busy.saturating_sub(1);
+        drop(s);
+        self.freed.notify_all();
+    }
+
+    /// Sleeps `d`, or less when stopped. False when stopped.
+    fn wait(&self, d: Duration) -> bool {
+        let until = std::time::Instant::now() + d;
+        loop {
+            if self.is_stopped() {
+                return false;
+            }
+            let now = std::time::Instant::now();
+            if now >= until {
+                return true;
+            }
+            std::thread::sleep(STOP_POLL.min(until - now));
+        }
+    }
+
+    /// All of `dst` from `start`, asking again for what is left when a connection drops.
+    fn fetch_piece(&self, start: u64, dst: &mut [u8]) -> Result<(), RemoteError> {
+        let (mut filled, mut stalls, mut tries) = (0usize, 0u32, 0u32);
+        let mut last = String::new();
+        while filled < dst.len() {
+            if self.is_stopped() {
+                return Err(RemoteError::Io(STOPPED.to_string()));
+            }
+            if stalls >= STALLS || tries >= MAX_TRIES {
+                return Err(RemoteError::Unreachable(format!(
+                    "{}: no more of the file at byte {} after {tries} tries ({last})",
+                    self.url,
+                    start + filled as u64
+                )));
+            }
+            if stalls > 0 && !self.wait(Duration::from_millis(500) * stalls) {
+                return Err(RemoteError::Io(STOPPED.to_string()));
+            }
+            tries += 1;
+            match self.get_into(start + filled as u64, &mut dst[filled..]) {
+                Got::Bytes(0) => {
+                    stalls += 1;
+                    last = "no bytes came".to_string();
+                }
+                Got::Bytes(n) => {
+                    filled += n;
+                    stalls = 0;
+                    last = "the connection dropped".to_string();
+                }
+                Got::Again(m) => {
+                    stalls += 1;
+                    last = m;
+                }
+                Got::Wait(d) => {
+                    last = "the server was busy".to_string();
+                    if !self.wait(d) {
+                        return Err(RemoteError::Io(STOPPED.to_string()));
+                    }
+                }
+                Got::Fail(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+
+    /// One ranged request for `dst.len()` bytes from `from`: how many came.
+    fn get_into(&self, from: u64, dst: &mut [u8]) -> Got {
+        use std::io::Read;
+        let to = from + dst.len() as u64 - 1;
+        let url = &self.url;
+        let r = match self
+            .agent
+            .get(url)
+            .header("User-Agent", "ps4upload")
+            .header("Range", &format!("bytes={from}-{to}"))
+            .call()
+        {
+            Ok(r) => r,
+            Err(e) => return Got::Again(e.to_string()),
+        };
+        let s = r.status().as_u16();
+        match s {
+            206 => {
+                let range = r
+                    .headers()
+                    .get("content-range")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(crate::sources::webdav_fs::parse_content_range);
+                match range {
+                    Some((_, Some(total))) if total != self.size => {
+                        return Got::Fail(RemoteError::Io(format!(
+                            "{url}: the file at the link changed (it is {total} bytes now, \
+                             not {})",
+                            self.size
+                        )))
+                    }
+                    Some((at, _)) if at != from => {
+                        return Got::Again(format!("bytes from {at} came for bytes from {from}"))
+                    }
+                    _ => {}
+                }
+            }
+            // The whole file, from its start: what was asked is at its head.
+            200 if from == 0 => {}
+            200 => {
+                return Got::Fail(RemoteError::Unsupported(format!(
+                    "{url}: the server sends the file only whole, not in pieces"
+                )))
+            }
+            429 | 503 => {
+                let after = r
+                    .headers()
+                    .get("retry-after")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| v.trim().parse::<u64>().ok())
+                    .map(Duration::from_secs);
+                return Got::Wait(after.unwrap_or(BUSY_WAIT).min(BUSY_MAX_WAIT));
+            }
+            404 | 410 => return Got::Fail(RemoteError::NotFound(format!("{url}: HTTP {s}"))),
+            400..=499 if s != 408 => {
+                return Got::Fail(RemoteError::Io(format!(
+                    "{url}: HTTP {s} to a request for bytes {from}-{to}"
+                )))
+            }
+            _ => return Got::Again(format!("HTTP {s}")),
+        }
+        let mut body = r.into_body().into_reader();
+        let mut n = 0;
+        while n < dst.len() {
+            match body.read(&mut dst[n..]) {
+                Ok(0) => break,
+                Ok(k) => n += k,
+                Err(e) if n == 0 => return Got::Again(e.to_string()),
+                // What came counts: the rest is asked for again.
+                Err(_) => break,
+            }
+        }
+        if n == dst.len() && s == 206 {
+            // To its end, so the connection goes back to be used again.
+            let _ = body.read(&mut [0u8; 1]);
+        }
+        Got::Bytes(n)
     }
 }
 
@@ -288,7 +779,7 @@ pub fn file_name(url: &str) -> String {
 
 // ---------------------------------------------------------------- A link into a PS4 folder
 
-/// The most one ranged read asks the link's server for.
+/// What one read of the link takes at a time (over several connections: [`Fetch`]).
 const SEND_READ: u64 = 8 << 20;
 /// Tries of one ranged read before the upload ends (the upload itself resumes from what the PS4
 /// holds on a retry).
@@ -321,11 +812,11 @@ pub fn save_name(url: &str) -> Result<String, &'static str> {
 
 /// One file at a link, as an upload's source.
 struct LinkSource {
-    url: String,
     name: String,
     size: u64,
     cancel: Arc<std::sync::atomic::AtomicBool>,
     fault: std::sync::Mutex<Option<String>>,
+    fetch: Arc<Fetch>,
 }
 
 impl LinkSource {
@@ -358,8 +849,6 @@ impl ava1::source::Source for Shared {
         Ok(Box::new(LinkReader {
             src: self.0.clone(),
             held: (0, Vec::new()),
-            agent: agent(),
-            open: None,
         }))
     }
 
@@ -384,9 +873,6 @@ struct LinkReader {
     src: Arc<LinkSource>,
     /// What the last read brought: where it starts, and the bytes.
     held: (u64, Vec<u8>),
-    agent: ureq::Agent,
-    /// The download the next read goes on from.
-    open: Option<Open>,
 }
 
 impl ava1::source::ReadAt for LinkReader {
@@ -403,7 +889,7 @@ impl ava1::source::ReadAt for LinkReader {
                 if self.src.cancel.load(std::sync::atomic::Ordering::Relaxed) {
                     return Err(std::io::Error::other("stopped"));
                 }
-                match read_on(&self.agent, &self.src.url, size, &mut self.open, off, want) {
+                match Fetch::read(&self.src.fetch, off, want) {
                     Ok(b) if !b.is_empty() => break b,
                     Ok(_) => {
                         let m = format!("the link's file ended at {off} of {size} bytes");
@@ -459,14 +945,14 @@ pub async fn send(
         ));
     }
     let src = Arc::new(LinkSource {
-        url: url.to_string(),
         name: name.clone(),
         size: probe.size,
         cancel: cancel.clone(),
         fault: std::sync::Mutex::default(),
+        fetch: Fetch::new(url, probe.size, Tune::from_env(), Some(cancel.clone())),
     });
     let source: Arc<dyn ava1::source::Source> = Arc::new(Shared(src.clone()));
-    ps4upload_ava1::upload::upload_from(
+    let r = ps4upload_ava1::upload::upload_from(
         client,
         console,
         job_id,
@@ -477,8 +963,10 @@ pub async fn send(
         cancel.clone(),
         tuning,
     )
-    .await
-    .map_err(|e| {
+    .await;
+    // What is still being read ahead is not needed any more.
+    src.fetch.stop();
+    r.map_err(|e| {
         let fault = src.fault.lock().unwrap_or_else(|e| e.into_inner());
         match &*fault {
             _ if cancel.load(std::sync::atomic::Ordering::Relaxed) => {
@@ -512,34 +1000,105 @@ mod tests {
         }
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn reading_a_link_in_order_is_one_download() {
+    /// How the test server answers.
+    #[derive(Clone, Default)]
+    struct Serve {
+        /// Range is not read: every answer is the whole file.
+        whole: bool,
+        /// Each answer waits this long first.
+        delay_ms: u64,
+        /// The first this many answers stop halfway and drop the connection.
+        cut: usize,
+        /// The first this many answers are 429, `Retry-After: busy_s`.
+        busy: usize,
+        busy_s: u64,
+    }
+
+    struct Origin {
+        url: String,
+        /// The bytes sent, each answer's first and last.
+        sent: Arc<std::sync::Mutex<Vec<(u64, u64)>>>,
+        asked: Arc<std::sync::atomic::AtomicUsize>,
+        /// The most answers at once.
+        peak: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    fn test_body(n: usize) -> Vec<u8> {
+        (0..n).map(|i| (i * 7 % 253) as u8).collect()
+    }
+
+    async fn origin(body: Vec<u8>, how: Serve) -> Origin {
         use axum::http::{header, HeaderMap, StatusCode};
         use axum::response::IntoResponse;
         use std::sync::atomic::{AtomicUsize, Ordering};
-        let body: Vec<u8> = (0..(1usize << 20) + 5)
-            .map(|i| (i * 7 % 253) as u8)
-            .collect();
-        let served = Arc::new(body.clone());
+        let body = Arc::new(body);
+        let sent: Arc<std::sync::Mutex<Vec<(u64, u64)>>> = Arc::default();
         let asked = Arc::new(AtomicUsize::new(0));
-        let count = asked.clone();
+        let peak = Arc::new(AtomicUsize::new(0));
+        let now = Arc::new(AtomicUsize::new(0));
+        let (s2, a2, p2) = (sent.clone(), asked.clone(), peak.clone());
         let app = axum::Router::new().route(
             "/g.pkg",
             axum::routing::get(move |headers: HeaderMap| {
-                let b = served.clone();
-                count.fetch_add(1, Ordering::SeqCst);
+                let (b, sent, asked, peak, now, how) = (
+                    body.clone(),
+                    s2.clone(),
+                    a2.clone(),
+                    p2.clone(),
+                    now.clone(),
+                    how.clone(),
+                );
                 async move {
+                    let n = asked.fetch_add(1, Ordering::SeqCst);
                     let size = b.len() as u64;
+                    if n < how.busy {
+                        return (
+                            StatusCode::TOO_MANY_REQUESTS,
+                            [(header::RETRY_AFTER, how.busy_s.to_string())],
+                        )
+                            .into_response();
+                    }
+                    let at_once = now.fetch_add(1, Ordering::SeqCst) + 1;
+                    peak.fetch_max(at_once, Ordering::SeqCst);
+                    tokio::time::sleep(Duration::from_millis(how.delay_ms)).await;
+                    now.fetch_sub(1, Ordering::SeqCst);
                     let r = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
-                    let Ok(Some((s, e))) = crate::pkg_host::parse_range(r, size) else {
-                        return StatusCode::BAD_REQUEST.into_response();
+                    let range = match crate::pkg_host::parse_range(r, size) {
+                        Ok(Some(r)) if !how.whole => r,
+                        _ => {
+                            sent.lock().unwrap().push((0, size - 1));
+                            return (StatusCode::OK, b.to_vec()).into_response();
+                        }
                     };
-                    (
-                        StatusCode::PARTIAL_CONTENT,
-                        [(header::CONTENT_RANGE, format!("bytes {s}-{e}/{size}"))],
-                        b[s as usize..=e as usize].to_vec(),
-                    )
-                        .into_response()
+                    let (s, e) = range;
+                    let part = b[s as usize..=e as usize].to_vec();
+                    let cut = n < how.busy + how.cut;
+                    let head = [
+                        (header::CONTENT_RANGE, format!("bytes {s}-{e}/{size}")),
+                        (header::CONTENT_LENGTH, part.len().to_string()),
+                    ];
+                    if cut {
+                        let half = part[..part.len() / 2].to_vec();
+                        sent.lock().unwrap().push((s, s + half.len() as u64 - 1));
+                        // The half goes out before the connection drops.
+                        let stream = futures_util::stream::unfold(Some(half), |h| async move {
+                            match h {
+                                Some(h) => Some((Ok(axum::body::Bytes::from(h)), None)),
+                                None => {
+                                    tokio::time::sleep(Duration::from_millis(100)).await;
+                                    Some((Err(std::io::Error::other("dropped")), None))
+                                }
+                            }
+                        });
+                        return (
+                            StatusCode::PARTIAL_CONTENT,
+                            head,
+                            axum::body::Body::from_stream(stream),
+                        )
+                            .into_response();
+                    }
+                    sent.lock().unwrap().push((s, e));
+                    (StatusCode::PARTIAL_CONTENT, head, part).into_response()
                 }
             }),
         );
@@ -548,8 +1107,57 @@ mod tests {
         tokio::spawn(async move {
             let _ = axum::serve(l, app).await;
         });
+        Origin {
+            url: format!("http://127.0.0.1:{port}/g.pkg"),
+            sent,
+            asked,
+            peak,
+        }
+    }
+
+    /// Small windows, so a test file has several.
+    fn small() -> Tune {
+        Tune {
+            connections: 4,
+            window: 256 << 10,
+            piece: 32 << 10,
+            readahead: 2,
+            keep: 4 * (256 << 10),
+        }
+    }
+
+    async fn read(f: &Arc<Fetch>, off: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
+        let f = f.clone();
+        tokio::task::spawn_blocking(move || Fetch::read(&f, off, len))
+            .await
+            .unwrap()
+    }
+
+    /// The ranges sent, in order, never overlap.
+    fn no_byte_twice(sent: &[(u64, u64)]) -> Vec<(u64, u64)> {
+        let mut s = sent.to_vec();
+        s.sort();
+        for w in s.windows(2) {
+            assert!(w[0].1 < w[1].0, "bytes sent twice: {w:?}");
+        }
+        s
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn reading_a_link_in_order_asks_in_parallel_for_each_byte_once() {
+        let body = test_body((1 << 20) + 5);
+        let o = origin(
+            body.clone(),
+            Serve {
+                delay_ms: 30,
+                ..Serve::default()
+            },
+        )
+        .await;
         let size = body.len() as u64;
-        let f = LinkFile::open_at(&format!("http://127.0.0.1:{port}/g.pkg"), size);
+        let f = LinkFile {
+            fetch: Fetch::new(&o.url, size, small(), None),
+        };
         let piece = 300_000u64;
         let mut got = Vec::new();
         while (got.len() as u64) < size {
@@ -558,17 +1166,145 @@ mod tests {
             got.extend_from_slice(&b);
         }
         assert_eq!(got, body, "the bytes, in order");
-        assert_eq!(
-            asked.load(Ordering::SeqCst),
-            1,
-            "one request for the whole file"
+        let sent = no_byte_twice(&o.sent.lock().unwrap());
+        let total: u64 = sent.iter().map(|(s, e)| e - s + 1).sum();
+        assert_eq!(total, size, "the whole file, once");
+        assert_eq!(sent.first().map(|r| r.0), Some(0));
+        assert_eq!(sent.last().map(|r| r.1), Some(size - 1));
+        assert!(
+            o.peak.load(std::sync::atomic::Ordering::SeqCst) > 1,
+            "several requests at once"
         );
-        // A jump back asks again, from there.
+        // A jump back reads the right bytes (kept, or asked again).
         assert_eq!(f.read_at(10, 20).await.unwrap(), body[10..30].to_vec());
-        assert_eq!(asked.load(Ordering::SeqCst), 2);
-        // And going on from there needs no new request.
         assert_eq!(f.read_at(30, 5).await.unwrap(), body[30..35].to_vec());
-        assert_eq!(asked.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_jump_reads_from_there_on() {
+        let body = test_body(1 << 20);
+        let o = origin(body.clone(), Serve::default()).await;
+        let f = Fetch::new(&o.url, body.len() as u64, small(), None);
+        let at = 600_001u64;
+        let mut got = Vec::new();
+        while at + (got.len() as u64) < body.len() as u64 {
+            let b = read(&f, at + got.len() as u64, 100_000).await.unwrap();
+            got.extend_from_slice(&b);
+        }
+        assert_eq!(got, body[at as usize..].to_vec());
+        let sent = no_byte_twice(&o.sent.lock().unwrap());
+        assert_eq!(sent[0].0, at, "nothing before the jump is read");
+        // A small read far off reads only what it asks for.
+        let before = o.asked.load(std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(read(&f, 1000, 64).await.unwrap(), body[1000..1064].to_vec());
+        assert_eq!(
+            o.asked.load(std::sync::atomic::Ordering::SeqCst),
+            before + 1
+        );
+        assert!(o.sent.lock().unwrap().contains(&(1000, 1063)));
+        // Past the end: nothing.
+        assert!(read(&f, body.len() as u64, 10).await.unwrap().is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_dropped_connection_is_asked_again_for_the_rest() {
+        let body = test_body((1 << 20) + 333);
+        let o = origin(
+            body.clone(),
+            Serve {
+                cut: 5,
+                ..Serve::default()
+            },
+        )
+        .await;
+        let f = Fetch::new(&o.url, body.len() as u64, small(), None);
+        let mut got = Vec::new();
+        while got.len() < body.len() {
+            got.extend_from_slice(&read(&f, got.len() as u64, 200_000).await.unwrap());
+        }
+        assert_eq!(got, body);
+        // What came before a drop was kept: no byte came twice.
+        no_byte_twice(&o.sent.lock().unwrap());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_busy_server_is_waited_for() {
+        let body = test_body(100_000);
+        let o = origin(
+            body.clone(),
+            Serve {
+                busy: 2,
+                busy_s: 1,
+                ..Serve::default()
+            },
+        )
+        .await;
+        let f = Fetch::new(&o.url, body.len() as u64, small(), None);
+        assert_eq!(read(&f, 0, 50_000).await.unwrap(), body[..50_000].to_vec());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_without_ranges_says_so() {
+        let body = test_body(500_000);
+        let o = origin(
+            body.clone(),
+            Serve {
+                whole: true,
+                ..Serve::default()
+            },
+        )
+        .await;
+        let u = o.url.clone();
+        let p = tokio::task::spawn_blocking(move || probe(&u))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            p,
+            Probe {
+                size: 500_000,
+                ranges: false
+            }
+        );
+        let f = Fetch::new(&o.url, body.len() as u64, small(), None);
+        // Its start comes at the head of the whole file.
+        assert_eq!(read(&f, 0, 1000).await.unwrap(), body[..1000].to_vec());
+        let e = read(&f, 300_000, 1000).await.unwrap_err();
+        assert!(matches!(e, RemoteError::Unsupported(_)), "{e}");
+        assert!(e.to_string().contains("not in pieces"), "{e}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_stop_ends_a_read_that_waits() {
+        let body = test_body(100_000);
+        // Busy for a long time: the read would wait 30 s a try.
+        let o = origin(
+            body.clone(),
+            Serve {
+                busy: 1000,
+                busy_s: 30,
+                ..Serve::default()
+            },
+        )
+        .await;
+        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let f = Fetch::new(&o.url, body.len() as u64, small(), Some(cancel.clone()));
+        let t = std::time::Instant::now();
+        let r = tokio::spawn({
+            let f = f.clone();
+            async move { read(&f, 0, 50_000).await }
+        });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+        let e = r.await.unwrap().unwrap_err();
+        assert!(e.to_string().contains("stopped"), "{e}");
+        assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+        // And reads after it fail at once.
+        assert!(read(&f, 0, 10).await.is_err());
+        // A dropped file stops the same way.
+        let g = Fetch::new(&o.url, body.len() as u64, small(), None);
+        drop(LinkFile { fetch: g.clone() });
+        assert!(read(&g, 0, 10).await.is_err());
     }
 
     #[tokio::test(flavor = "multi_thread")]
