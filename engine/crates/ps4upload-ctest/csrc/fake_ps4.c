@@ -735,6 +735,13 @@ int sceAppInstUtilAppUnInstallPat(const char *title_id) {
     (void)title_id;
     return ++g_uninstall_patches, 0;
 }
+/* One add-on: the fake drive has no /user/addcont, so the helper answers not_installed before
+ * this is reached; it is here for the link. */
+int sceAppInstUtilAppUnInstallAddcont(const char *title_id, const char *addcont_name) {
+    (void)title_id;
+    (void)addcont_name;
+    return 0;
+}
 int ctest_uninstalls(int patches) { return patches ? g_uninstall_patches : g_uninstalls; }
 
 /* ---- modules and dlsym -------------------------------------------------------------------- */
