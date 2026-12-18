@@ -194,6 +194,29 @@ test("the page gets the screen's edges and the controllers, under the names it u
   }
 });
 
+test("a DualSense on a kernel's generic driver is read by its own button numbers", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const kt = readFileSync(p.activity, "utf8");
+    assert.ok(kt.includes("val buttons = FloatArray(17)"), "still the 17 standard buttons");
+    assert.ok(kt.includes("if (event.scanCode == 0x132 || event.scanCode == 0x135) sonyPad.genericKeys = true"));
+    assert.ok(kt.includes("if (sonyPad.genericKeys) i = genericDualSenseIndex(event.scanCode)"));
+    for (const [scan, idx] of [["0x130", 2], ["0x131", 0], ["0x132", 1], ["0x135", 5], ["0x13c", 16]]) {
+      assert.ok(kt.includes(`    ${scan} -> ${idx}\n`), `${scan} -> ${idx}`);
+    }
+    assert.ok(!kt.includes("0x13d -> "), "no button past the 17 the page gets");
+    assert.ok(kt.includes("if (sonyPad.genericKeys && event.scanCode == 0x13d) {"), "the touchpad click");
+    assert.ok(kt.includes("if (i >= pad.buttons.size) return true"), "never past the buttons");
+    assert.ok(kt.includes("pad.axes[2] = lt * 2f - 1f"), "right stick from the trigger axes");
+    assert.ok(kt.includes("pad.buttons[6] = (z + 1f) / 2f"), "L2 from Z");
+    assert.ok(kt.includes(",fixed:${pad.fixed}})"), "the page is told to use this reading");
+    assert.equal(count(kt, "{"), count(kt, "}"));
+  } finally {
+    done();
+  }
+});
+
 test("other apps share with it, the phone's files are read in place, and a stream floats", () => {
   const [root, p, done] = project();
   try {

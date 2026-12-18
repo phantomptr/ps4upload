@@ -617,6 +617,20 @@ members = '''
     val name: String = device?.name ?: "Controller"
     val buttons = FloatArray(17)
     val axes = FloatArray(4)
+    // A DualSense (or Edge) the phone's kernel reads with its generic driver (older kernels
+    // without hid-playstation). Android then applies the DualSense key layout written for
+    // hid-playstation to the generic driver's codes: circle and R1 come as keys it does not know
+    // and are dropped, the other buttons land one or two places off, and the right stick and
+    // L2/R2 swap axes (the stick reads as pushed up-left at rest).
+    // `genericKeys`: buttons read by the kernel's button number (a scan code only that driver
+    // sends was seen). `swappedAxes`: right stick from LTRIGGER/RTRIGGER (0-1, rest 0.5) and
+    // L2/R2 from Z/RZ (-1 to 1, rest -1), once the pad was seen resting in that shape.
+    val sony = device != null && device.vendorId == 0x054c &&
+      (device.productId == 0x0ce6 || device.productId == 0x0df2)
+    var genericKeys = false
+    var swappedAxes = false
+    var swapSeen = 0
+    val fixed get() = genericKeys || swappedAxes
     // Only an axis the device has may write its button: a pad that reports the D-pad or L2/R2 as
     // keys has no such axis, and reading the missing axis as 0 released them on every stick move.
     private fun has(device: android.view.InputDevice?, axis: Int) = device?.getMotionRange(axis) != null
@@ -704,13 +718,36 @@ members = '''
     else -> -1
   }
 
+  // A DualSense on the kernel's generic HID driver: its buttons in report order are
+  // square cross circle triangle L1 R1 L2 R2 Create Options L3 R3 PS touchpad, BTN_A (0x130)
+  // onwards. The touchpad click (0x13d) has no place among the 17 standard buttons the page
+  // gets: dispatchKeyEvent sends it as the touchpad's click instead.
+  private fun genericDualSenseIndex(scanCode: Int): Int = when (scanCode) {
+    0x130 -> 2
+    0x131 -> 0
+    0x132 -> 1
+    0x133 -> 3
+    0x134 -> 4
+    0x135 -> 5
+    0x136 -> 6
+    0x137 -> 7
+    0x138 -> 8
+    0x139 -> 9
+    0x13a -> 10
+    0x13b -> 11
+    0x13c -> 16
+    else -> -1
+  }
+
   private fun sendPad(pad: Pad) {
     val w = padWebView ?: return
     val name = org.json.JSONObject.quote(pad.name)
     val b = pad.buttons.joinToString(",")
     val a = pad.axes.joinToString(",")
+    // fixed: this reading corrects what the WebView's own Gamepad API gets wrong for the pad, so
+    // the page uses it in place of the WebView's (lib/nativePad.ts).
     w.evaluateJavascript(
-      "window.__ps4uNativePad&&window.__ps4uNativePad({id:$name,slot:${pad.slot},buttons:[$b],axes:[$a]})", null)
+      "window.__ps4uNativePad&&window.__ps4uNativePad({id:$name,slot:${pad.slot},buttons:[$b],axes:[$a],fixed:${pad.fixed}})", null)
   }
 
   override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
@@ -720,14 +757,33 @@ members = '''
     if (padsActive && isPad(event.source) && (event.flags and android.view.KeyEvent.FLAG_FALLBACK) != 0) {
       return true
     }
-    val i = padIndex(event.keyCode)
+    var i = padIndex(event.keyCode)
+    if (padsActive && isPad(event.source)) {
+      val sonyPad = pads[event.deviceId] ?: android.view.InputDevice.getDevice(event.deviceId)
+        ?.takeIf { it.vendorId == sonyVendor }?.let { padFor(event.deviceId) }
+      if (sonyPad != null && sonyPad.sony) {
+        // BTN_C (circle) and BTN_Z (R1) come only from the generic driver: hid-playstation never sends them.
+        if (event.scanCode == 0x132 || event.scanCode == 0x135) sonyPad.genericKeys = true
+        if (sonyPad.genericKeys && event.scanCode == 0x13d) {
+          // The touchpad click: to the page as the touchpad's (window.__ps4uPadTouch).
+          val down = event.action == android.view.KeyEvent.ACTION_DOWN
+          if (event.repeatCount == 0 && down != padTouchDown) {
+            padTouchDown = down
+            padTouchJs("{click:$down}")
+          }
+          return true
+        }
+        if (sonyPad.genericKeys) i = genericDualSenseIndex(event.scanCode)
+      }
+    }
     // A D-pad key from a keyboard or a TV remote is not a controller: only pads count.
     if (!padsActive || i < 0 || !isPad(event.source)) return super.dispatchKeyEvent(event)
     if (event.repeatCount == 0) {
       val pad = padFor(event.deviceId)
+      if (i >= pad.buttons.size) return true
       // L2/R2 on a pad with trigger axes: the axis says how far it is pulled. Its key comes down
       // early in the pull, and written as 1 it sent a half pull as a full one until the next move.
-      val analog = (i == 6 && pad.axisL2) || (i == 7 && pad.axisR2)
+      val analog = (i == 6 && (pad.axisL2 || pad.swappedAxes)) || (i == 7 && (pad.axisR2 || pad.swappedAxes))
       if (!analog) {
         pad.buttons[i] = if (event.action == android.view.KeyEvent.ACTION_DOWN) 1f else 0f
         sendPad(pad)
@@ -740,16 +796,39 @@ members = '''
   override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
     if (padsActive && isPad(event.source) && event.action == android.view.MotionEvent.ACTION_MOVE) {
       val pad = padFor(event.deviceId)
+      val z = event.getAxisValue(android.view.MotionEvent.AXIS_Z)
+      val rz = event.getAxisValue(android.view.MotionEvent.AXIS_RZ)
+      val lt = event.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER)
+      val rt = event.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER)
+      if (pad.sony && !pad.swappedAxes) {
+        // At rest a swapped pad reads both "triggers" half pulled (the right stick, centred) and
+        // the "right stick" pushed fully up-left (L2/R2, released). A few readings in a row, or
+        // one once its buttons already showed the generic driver.
+        val rest = z < -0.9f && rz < -0.9f && lt > 0.3f && lt < 0.7f && rt > 0.3f && rt < 0.7f
+        pad.swapSeen = if (rest) pad.swapSeen + 1 else 0
+        if (pad.swapSeen >= (if (pad.genericKeys) 1 else 5)) {
+          // Swapped axes come from the same mismatch as the shuffled buttons.
+          pad.swappedAxes = true
+          pad.genericKeys = true
+        }
+      }
       pad.axes[0] = event.getAxisValue(android.view.MotionEvent.AXIS_X)
       pad.axes[1] = event.getAxisValue(android.view.MotionEvent.AXIS_Y)
-      pad.axes[2] = event.getAxisValue(android.view.MotionEvent.AXIS_Z)
-      pad.axes[3] = event.getAxisValue(android.view.MotionEvent.AXIS_RZ)
+      if (pad.swappedAxes) {
+        pad.axes[2] = lt * 2f - 1f
+        pad.axes[3] = rt * 2f - 1f
+        pad.buttons[6] = (z + 1f) / 2f
+        pad.buttons[7] = (rz + 1f) / 2f
+      } else {
+        pad.axes[2] = z
+        pad.axes[3] = rz
+      }
       // Triggers: their own axes, or brake/gas on some pads.
-      if (pad.axisL2) {
+      if (pad.axisL2 && !pad.swappedAxes) {
         pad.buttons[6] = maxOf(event.getAxisValue(android.view.MotionEvent.AXIS_LTRIGGER),
           event.getAxisValue(android.view.MotionEvent.AXIS_BRAKE))
       }
-      if (pad.axisR2) {
+      if (pad.axisR2 && !pad.swappedAxes) {
         pad.buttons[7] = maxOf(event.getAxisValue(android.view.MotionEvent.AXIS_RTRIGGER),
           event.getAxisValue(android.view.MotionEvent.AXIS_GAS))
       }
@@ -844,7 +923,16 @@ members = '''
   // Android lets the pointer go when the window loses focus: take it again on the way back.
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    if (!hasFocus) padTouchReset()
+    if (!hasFocus) {
+      padTouchReset()
+      // A button or stick held now lets go in another window, where its key-up goes: release
+      // it here, or it stays held when the app comes back.
+      for (pad in pads.values) {
+        pad.buttons.fill(0f)
+        pad.axes.fill(0f)
+        sendPad(pad)
+      }
+    }
     padCaptureUpdate()
   }
 
