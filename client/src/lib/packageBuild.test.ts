@@ -79,7 +79,20 @@ describe("make package", () => {
     const i = parseInspection({
       source: "/g",
       kind: "game",
-      merge: { title_id: "CUSA1", game_version: "01.00", update_version: "01.05", replaced: 3, added: 1 },
+      merge: {
+        title_id: "CUSA1",
+        game_version: "01.00",
+        update_version: "01.05",
+        replaced: 3,
+        added: 1,
+        kept_game_trophies: ["sce_sys/trophy/trophy00.trp"],
+      },
+      trophy_warnings: [
+        { kind: "extra", path: "sce_sys/trophy/trophy00.trp" },
+        { kind: "mismatch", ids: ["NPWR00001_00"], files: ["trophy00.trp", "trophy02.trp"] },
+        { kind: "unreadable" },
+        { kind: "other", path: "x" },
+      ],
       can_build: true,
       free: 10,
       needed: 5,
@@ -87,11 +100,17 @@ describe("make package", () => {
       output: "/g.pkg",
     });
     expect(i.merge?.updateVersion).toBe("01.05");
+    expect(i.merge?.keptGameTrophies).toEqual(["sce_sys/trophy/trophy00.trp"]);
+    expect(i.trophyWarnings).toEqual([
+      { kind: "extra", path: "sce_sys/trophy/trophy00.trp" },
+      { kind: "mismatch", ids: ["NPWR00001_00"], files: ["trophy00.trp", "trophy02.trp"] },
+    ]);
     expect(i.canBuild && i.room && i.free === 10).toBe(true);
     const empty = parseInspection(null);
     expect(empty.kind).toBe("other");
     expect(empty.canBuild).toBe(false);
     expect(empty.free).toBeUndefined();
+    expect(empty.trophyWarnings).toEqual([]);
     const b = parseBuild({ id: "pkg-1", state: "done", stage: "verify", progress: 3, size: 7 });
     expect([b.state, b.stage, b.progress, b.size]).toEqual(["done", "verify", 1, 7]);
     expect(parseBuild({ state: "weird" }).state).toBe("running");

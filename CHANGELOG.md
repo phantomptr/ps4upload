@@ -40,6 +40,11 @@ What's new in PS4Upload, written for humans.
   Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that
   had just stopped answering.
 - Under the hood: library updates (#163).
+- **Workshop: PS4 games whose trophy files would stop them at start.** When a merged update's trophy file is
+  encrypted, the game's own is now kept, and the extra `trophy00.trp` some dumps add (a second copy of the
+  game's first trophy file) is left out of the package. Before, the PS4 could refuse to start the game ("The
+  data is corrupted"). The Workshop also warns before building when a trophy file can't be read or the
+  trophy files don't match the trophy lists the game names. Not tested on a PS4 yet.
 
 ---
 

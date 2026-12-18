@@ -361,6 +361,46 @@ async fn a_stopped_build_leaves_nothing_behind() {
     }
 }
 
+/// An update's encrypted trophy file keeps the game's, and an unreadable one is warned about.
+#[tokio::test(flavor = "multi_thread")]
+async fn trophy_files_are_checked_before_the_build() {
+    let dir = TempDir::new("fpkg-trophy");
+    let (game, update) = (dir.0.join("game"), dir.0.join("update"));
+    let good = [0xDC, 0xA2, 0x4D, 0x00, 1, 2, 3, 4].to_vec();
+    let sealed = [0x9E, 0x11, 0x42, 0x07, 5, 6, 7, 8].to_vec();
+    let trp = "sce_sys/trophy/trophy00.trp";
+    game_folder(
+        &game,
+        "gd",
+        "01.00",
+        &[("eboot.bin", data(2_000)), (trp, good.clone())],
+    );
+    game_folder(&update, "gp", "01.05", &[(trp, sealed)]);
+    let a = start(state(None)).await;
+    let src = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let pair = json!({ "source": src(&game), "update": src(&update) });
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(pair)).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["merge"]["kept_game_trophies"], json!([trp]), "{v}");
+    assert_eq!(v["trophy_warnings"], json!([]), "{v}");
+    // The game alone with an encrypted trophy file: a warning names it.
+    std::fs::write(game.join(trp), [0x9E, 0x11, 0x42, 0x07]).unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/inspect",
+        &body(json!({ "source": src(&game) })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        v["trophy_warnings"],
+        json!([{ "kind": "unreadable", "path": trp }]),
+        "{v}"
+    );
+    assert_eq!(v["can_build"], true, "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn languages_are_found_and_left_out() {
     let dir = TempDir::new("fpkg-langs");

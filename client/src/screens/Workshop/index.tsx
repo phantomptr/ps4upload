@@ -747,6 +747,26 @@ function Facts({
           })}
         </p>
       )}
+      {i.merge && i.merge.keptGameTrophies.length > 0 && (
+        <p className="text-[var(--color-muted)]" dir="auto">
+          {tr("mkpkg_trophy_kept", { files: i.merge.keptGameTrophies.join(", ") })}
+        </p>
+      )}
+      {i.trophyWarnings.map((w, n) =>
+        w.kind === "extra" ? (
+          !folder && (
+            <p key={n} className="text-[var(--color-muted)]" dir="auto">
+              {tr("mkpkg_trophy_extra", { path: w.path })}
+            </p>
+          )
+        ) : (
+          <p key={n} role="alert" className="text-[var(--color-warn)]" dir="auto">
+            {w.kind === "unreadable"
+              ? tr("mkpkg_trophy_unreadable", { path: w.path })
+              : tr("mkpkg_trophy_mismatch", { sets: w.ids.length, count: w.files.length, files: w.files.join(", ") })}
+          </p>
+        ),
+      )}
       {!i.canBuild && !(folder && i.canFolder) && (
         <p role="alert" className="whitespace-pre-line text-[var(--color-warn)]">
           {why ? tr(why) : i.why}

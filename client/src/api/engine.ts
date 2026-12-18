@@ -2567,7 +2567,17 @@ export interface PackageMerge {
   updateVersion: string;
   replaced: number;
   added: number;
+  /** Trophy files the update carries encrypted: the game's own are kept. */
+  keptGameTrophies: string[];
 }
+
+/** A game's trophy file that can stop it at start: unreadable (it may be encrypted), the extra
+ *  copy a dump adds (the package leaves it out), or a count that doesn't match the trophy sets
+ *  the game names. */
+export type TrophyWarning =
+  | { kind: "unreadable"; path: string }
+  | { kind: "extra"; path: string }
+  | { kind: "mismatch"; ids: string[]; files: string[] };
 
 /** What a source is, and what a build would make of it. */
 export interface PackageInspection {
@@ -2605,6 +2615,23 @@ export interface PackageInspection {
   /** What the languages left out add up to. */
   leftOutFiles?: number;
   leftOutBytes?: number;
+  trophyWarnings: TrophyWarning[];
+}
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+function trophyWarnings(v: unknown): TrophyWarning[] {
+  const out: TrophyWarning[] = [];
+  for (const item of Array.isArray(v) ? v : []) {
+    const w = obj(item);
+    const path = str(w, "path");
+    if (w.kind === "unreadable" && path) out.push({ kind: "unreadable", path });
+    else if (w.kind === "extra" && path) out.push({ kind: "extra", path });
+    else if (w.kind === "mismatch") out.push({ kind: "mismatch", ids: strings(w.ids), files: strings(w.files) });
+  }
+  return out;
 }
 
 /** A file inside a package (or game folder). */
@@ -2667,6 +2694,7 @@ export function parseInspection(v: unknown): PackageInspection {
           updateVersion: str(m, "update_version") ?? "",
           replaced: num(m.replaced),
           added: num(m.added),
+          keptGameTrophies: strings(m.kept_game_trophies),
         }
       : undefined,
     files: num(o.files),
@@ -2688,6 +2716,7 @@ export function parseInspection(v: unknown): PackageInspection {
     unchecked: o.unchecked === true,
     leftOutFiles: typeof o.left_out_files === "number" ? o.left_out_files : undefined,
     leftOutBytes: typeof o.left_out_bytes === "number" ? o.left_out_bytes : undefined,
+    trophyWarnings: trophyWarnings(o.trophy_warnings),
   };
 }
 

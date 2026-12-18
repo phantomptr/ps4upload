@@ -288,6 +288,8 @@ struct Checked {
     folder_name: String,
     /// What `leave_out_languages` left out: files and bytes.
     left_out: Option<(usize, u64)>,
+    /// What is wrong with the game's trophy files, for warnings before the build.
+    trophies: Vec<serde_json::Value>,
 }
 
 impl Checked {
@@ -339,6 +341,7 @@ impl Checked {
             "unchecked": unchecked_list(&partial_of(&output)).is_some(),
             "left_out_files": self.left_out.map(|l| l.0),
             "left_out_bytes": self.left_out.map(|l| l.1),
+            "trophy_warnings": self.trophies,
             "free": free,
             "needed": needed,
             "room": free.is_none_or(|f| f >= needed),
@@ -467,6 +470,7 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
     let bytes: u64 = tree.files().iter().map(|f| f.size).sum();
     let left_out = (!b.leave_out_languages.is_empty())
         .then(|| (all_files - files, all_bytes.saturating_sub(bytes)));
+    let trophies = trophy_warnings(tree.as_mut());
     let estimate = ps4upload_fpkg::space::estimate(tree.files(), tree.empty_dirs().len());
     let output_dir = match b
         .output_dir
@@ -544,7 +548,36 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
         name,
         folder_name,
         left_out,
+        trophies,
     })
+}
+
+/// The game's trophy files that can stop it at start ("The data is corrupted"): one that is no
+/// readable trophy file (`unreadable`, it may be encrypted), the extra copy a dump adds that the
+/// package leaves out (`extra`), or a count that doesn't match the trophy sets `npbind.dat`
+/// names (`mismatch`, with both lists).
+fn trophy_warnings(tree: &mut dyn SourceTree) -> Vec<serde_json::Value> {
+    use ps4upload_fpkg::ps4_merge::{is_trophy_file, is_trp};
+    use ps4upload_fpkg::ps4_trophy::{check, TrophyFiles};
+    let paths: Vec<String> = tree
+        .files()
+        .iter()
+        .filter(|f| is_trophy_file(&f.path))
+        .map(|f| f.path.clone())
+        .collect();
+    let mut out: Vec<serde_json::Value> = paths
+        .into_iter()
+        .filter(|p| !is_trp(tree, p))
+        .map(|p| json!({ "kind": "unreadable", "path": p }))
+        .collect();
+    match check(tree) {
+        TrophyFiles::Match => {}
+        TrophyFiles::Extra(path) => out.push(json!({ "kind": "extra", "path": path })),
+        TrophyFiles::Mismatch { ids, files } => {
+            out.push(json!({ "kind": "mismatch", "ids": ids, "files": files }))
+        }
+    }
+    out
 }
 
 /// `POST /api/fpkg/inspect`: what the source is and what a build would make of it; nothing is
