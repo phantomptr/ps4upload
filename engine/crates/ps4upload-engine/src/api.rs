@@ -833,6 +833,7 @@ pub(crate) async fn text_call_value(
     method: u16,
     body: Value,
 ) -> Result<Value, Box<Response>> {
+    let body_op = body["op"].as_str().unwrap_or("").to_string();
     let v = text_call_raw(st, addr, method, body).await?;
     if v.get("ok") == Some(&Value::Bool(true)) {
         return Ok(v);
@@ -851,6 +852,11 @@ pub(crate) async fn text_call_value(
             StatusCode::CONFLICT,
             "game_running",
             "that game is running on the PS4: close it first",
+        ),
+        "not_installed" if body_op == "uninstall_addon" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "that add-on is not installed",
         ),
         "not_installed" => api_err(
             StatusCode::NOT_FOUND,
