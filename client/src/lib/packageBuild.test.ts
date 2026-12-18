@@ -42,6 +42,7 @@ describe("make package", () => {
 
   it("shows a build's stage, end and progress", () => {
     expect(stageKey("verify")).toBe("mkpkg_stage_verify");
+    expect(stageKey("move")).toBe("fpkg.stage.move");
     expect(buildOutcome("cancelled")).toBe("stopped");
     expect(buildOutcome("done")).toBe("done");
     expect(buildBytes(0.5, 1000)).toEqual({ bytes: 500, totalBytes: 1000 });
@@ -114,5 +115,13 @@ describe("make package", () => {
     const b = parseBuild({ id: "pkg-1", state: "done", stage: "verify", progress: 3, size: 7 });
     expect([b.state, b.stage, b.progress, b.size]).toEqual(["done", "verify", 1, 7]);
     expect(parseBuild({ state: "weird" }).state).toBe("running");
+  });
+
+  it("reads a build in a work folder: the room there, and the move to the output folder", () => {
+    expect(parseInspection({ work_free: 42 }).workFree).toBe(42);
+    expect(parseInspection({ work_free: null }).workFree).toBeUndefined();
+    const b = parseBuild({ id: "pkg-2", state: "running", stage: "move", moves: true });
+    expect([b.stage, b.moves]).toEqual(["move", true]);
+    expect(parseBuild({ stage: "verify" }).moves).toBeUndefined();
   });
 });

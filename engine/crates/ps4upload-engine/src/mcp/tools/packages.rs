@@ -26,6 +26,11 @@ fn what() -> Value {
              installed): make it a package of the game at that version.",
         ),
         "output_dir": text("Where the package goes. Default: the source's own folder."),
+        "work_dir": text(
+            "Optional: a folder (full path) on a fast drive where the build is written and read \
+             back; only the finished result then goes to output_dir. Empty: everything happens \
+             in output_dir.",
+        ),
         "name": text(
             "The package's file name without .pkg. Default: <CONTENT_ID>-A<APP_VER>-V<VERSION>.",
         ),

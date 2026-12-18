@@ -15,6 +15,8 @@ import { tr } from "./lang";
 import { isBuildFollowed, trackBuild, usePackageBuilds } from "./packageBuilds";
 
 const KEY = "ps4upload.workshop.queue.v1";
+/** The Workshop's work folder, as set when each game's turn comes (screens/Workshop). */
+const WORK_KEY = "ps4upload.package.work_dir";
 const POLL_MS = 1000;
 /** Failed checks in a row before a build counts as lost. */
 const MAX_FAILURES = 180;
@@ -83,6 +85,7 @@ export const useWorkshopQueue = create<WorkshopQueue>((set, get) => {
         update: item.update,
         wholeGame: item.wholeGame,
         outputDir: item.outputDir || undefined,
+        workDir: safeGetItem(WORK_KEY)?.trim() || undefined,
         keepBoth: true,
         gentle: item.gentle,
         make: item.make,

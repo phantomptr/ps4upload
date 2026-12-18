@@ -70,6 +70,7 @@ export const SHARED: readonly SharedSetting[] = [
   { id: "power.keep_ps4_awake", key: APP_SETTINGS, field: "keepPs4Awake", type: "choice", off: "off" },
   // Make package.
   { id: "package.output_dir", key: "ps4upload.package.output_dir", here: true },
+  { id: "package.work_dir", key: "ps4upload.package.work_dir", here: true },
   { id: "package.keep_both", key: "ps4upload.package.keep_both" },
   { id: "package.gentle", key: "ps4upload.package.gentle" },
   { id: "notifications.keep_days", key: "ps4upload.notif_prune_days.v1" },

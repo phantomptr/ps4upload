@@ -32,6 +32,12 @@ What's new in PS4Upload, written for humans.
 - **More for AI assistants.** They can now press buttons on the PS4 without Remote Play, read the engine's
   recent events, read part of a file on the PS4, look at one job, and find out why an install ended (the
   PS4's code, free space, and the TV's picture when Remote Play runs). Not tested on a PS4 yet.
+- **Workshop: work folder (optional).** Under **③ Options** you can set a **Work folder**, for example
+  on a fast internal drive. Packages and game folders are then made and checked there, and only the
+  finished result goes to your output folder. Useful when the output folder is on a slow USB drive or
+  a network share. If moving the result is stopped or fails, making the same game again with the same
+  settings only finishes the move. Leave it empty and everything works as before. Not tested on a PS4
+  yet.
 
 ## 0.0.25
 

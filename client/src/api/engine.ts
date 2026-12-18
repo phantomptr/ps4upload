@@ -2551,6 +2551,9 @@ export interface PackageRequest {
   wholeGame?: boolean;
   /** Where the package goes (the source's folder when left out). */
   outputDir?: string;
+  /** Where the build writes and reads back before only the result goes to `outputDir` (a fast
+   *  drive); left out: everything happens in the output folder. */
+  workDir?: string;
   /** The file name without .pkg (the engine's default when left out). */
   name?: string;
   /** Leave these languages' files out (codes as `packageLanguages` lists them). */
@@ -2604,6 +2607,8 @@ export interface PackageInspection {
   outputExists: boolean;
   /** Free bytes where it goes (undefined when the system doesn't say). */
   free?: number;
+  /** Free bytes in the work folder, when one other than the output folder is used. */
+  workFree?: number;
   needed: number;
   room: boolean;
   /** Its files can be written out as a game folder, at `folderOutput`. */
@@ -2666,6 +2671,7 @@ function packageBody(r: PackageRequest): Record<string, unknown> {
     ...(r.update ? { update: r.update } : {}),
     ...(r.wholeGame ? { whole_game: true } : {}),
     ...(r.outputDir ? { output_dir: r.outputDir } : {}),
+    ...(r.workDir ? { work_dir: r.workDir } : {}),
     ...(r.name ? { name: r.name } : {}),
     ...(r.leaveOutLanguages?.length ? { leave_out_languages: r.leaveOutLanguages } : {}),
   };
@@ -2708,6 +2714,7 @@ export function parseInspection(v: unknown): PackageInspection {
     output: str(o, "output") ?? "",
     outputExists: o.output_exists === true,
     free: typeof o.free === "number" ? o.free : undefined,
+    workFree: typeof o.work_free === "number" ? o.work_free : undefined,
     needed: num(o.needed),
     room: o.room !== false,
     canFolder: o.can_folder === true,
@@ -2729,7 +2736,8 @@ export async function inspectPackage(r: PackageRequest, opts?: RequestOptions): 
 }
 
 export type BuildState = "running" | "done" | "failed" | "cancelled";
-export type BuildStage = "write" | "hash" | "verify";
+/** `move`: the result is copied from the work folder to the output folder (another drive). */
+export type BuildStage = "write" | "hash" | "verify" | "move";
 
 /** A package build as the engine reports it. */
 export interface PackageBuild {
@@ -2755,6 +2763,8 @@ export interface PackageBuild {
   error?: string;
   /** The saved server a game folder is written to (`output` is a path on it). */
   server?: string;
+  /** Made in a work folder on another drive: the result is copied to `output`. */
+  moves?: boolean;
   /** Stopped while it was read back: the whole package, still to be checked. */
   unchecked?: { path: string; bytes: number };
 }
@@ -2767,7 +2777,7 @@ export function parseBuild(v: unknown): PackageBuild {
     id: str(o, "id") ?? "",
     make: o.make === "folder" ? "folder" : "pkg",
     state: s === "done" || s === "failed" || s === "cancelled" ? s : "running",
-    stage: st === "hash" || st === "verify" ? st : "write",
+    stage: st === "hash" || st === "verify" || st === "move" ? st : "write",
     progress: Math.min(1, Math.max(0, num(o.progress))),
     bytes: num(o.bytes),
     source: str(o, "source") ?? "",
@@ -2781,6 +2791,7 @@ export function parseBuild(v: unknown): PackageBuild {
     size: typeof o.size === "number" ? o.size : undefined,
     error: str(o, "error"),
     server: str(o, "server"),
+    ...(o.moves === true ? { moves: true } : {}),
     unchecked: parseUnchecked(o.unchecked),
   };
 }
@@ -2875,9 +2886,11 @@ export interface UncheckedPackage {
   version?: string;
 }
 
-/** The unchecked packages in a folder on the engine's computer. */
-export async function listUncheckedPackages(dir: string, opts?: RequestOptions): Promise<UncheckedPackage[]> {
-  const o = obj(await request(`/api/fpkg/unchecked?dir=${q(dir)}`, opts));
+/** The unchecked packages in a folder on the engine's computer; with `workDir`, also those builds
+ *  into that folder left in the work folder. */
+export async function listUncheckedPackages(dir: string, opts?: RequestOptions, workDir?: string): Promise<UncheckedPackage[]> {
+  const work = workDir?.trim() ? `&work_dir=${q(workDir.trim())}` : "";
+  const o = obj(await request(`/api/fpkg/unchecked?dir=${q(dir)}${work}`, opts));
   return (Array.isArray(o.packages) ? o.packages : [])
     .map((v) => {
       const p = obj(v);

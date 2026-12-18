@@ -94,6 +94,7 @@ const FORMAT_3_KEYS: readonly string[] = [
   "ps4upload.sidebar.closed.v1",
   "ps4upload.library.rename_pattern",
   "ps4upload.package.output_dir",
+  "ps4upload.package.work_dir",
   "ps4upload.package.keep_both",
   "ps4upload.package.gentle",
 ];

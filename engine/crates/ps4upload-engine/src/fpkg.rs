@@ -26,6 +26,12 @@
 //! `<name>.pkg.partial.check`, so it can be checked and named later without building it again
 //! (`unchecked`). One build at a time: it uses every core (about half with `gentle`).
 //!
+//! With a work folder (`work_dir`, see `work_dir.rs`) all of that happens there, in
+//! `ps4upload-work/<one folder per output folder>`, and only the finished, checked result goes to
+//! the output folder: renamed on the same drive, else copied as the `move` stage, read back in
+//! full and then named, never over anything. A move that fails or is stopped keeps the result
+//! there, and the same request again only moves it.
+//!
 //! A game folder (`make: "folder"`) can also be written straight to a saved server
 //! (`destination: {"kind":"server","source_id","dir"}`): each file goes there under a `.part`
 //! name, is renamed and its size read back, `eboot.bin` and `sce_sys/param.sfo` last, so a folder
@@ -243,7 +249,7 @@ fn kind_refusal(f: &Facts, update: bool, whole_game: bool) -> Option<(&'static s
 }
 
 /// What a request asks to make: the source, the update to merge in, the output.
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Serialize, Default)]
 pub struct InspectBody {
     /// The game: a folder (with sce_sys/param.sfo) or a PS4 fake package, on this computer.
     source: Option<String>,
@@ -266,6 +272,12 @@ pub struct InspectBody {
     /// needs. An unknown code is refused (400).
     #[serde(default)]
     leave_out_languages: Vec<String>,
+    /// Where a build writes and reads back before only the finished result goes to `output_dir`,
+    /// for example a fast drive when the output folder is on a slow USB drive or a network
+    /// share; a full path on this computer. Empty, or the output folder itself: everything
+    /// happens in the output folder. Not used for a game folder written to a server.
+    #[serde(default)]
+    work_dir: Option<String>,
 }
 
 /// A request checked: the source tree opened (and merged), with what the app shows.
@@ -290,6 +302,8 @@ struct Checked {
     left_out: Option<(usize, u64)>,
     /// What is wrong with the game's trophy files, for warnings before the build.
     trophies: Vec<serde_json::Value>,
+    /// The work folder asked for (`work_dir`).
+    work: Option<PathBuf>,
 }
 
 impl Checked {
@@ -306,10 +320,29 @@ impl Checked {
         self.output_dir.join(format!("{}.pkg", self.name))
     }
 
+    /// The folder a build of it works in, when a work folder other than the output folder is
+    /// asked for (nothing is made).
+    fn job_dir(&self) -> Option<PathBuf> {
+        let work = self.work.as_ref()?.to_string_lossy().into_owned();
+        crate::work_dir::job_dir_for(Some(&work), &self.output_dir)
+    }
+
+    /// A package of its name written in full and never checked, in the output folder or in the
+    /// work folder.
+    fn unchecked(&self) -> bool {
+        let file = format!("{}.pkg.partial", self.name);
+        unchecked_list(&self.output_dir.join(&file)).is_some()
+            || self
+                .job_dir()
+                .is_some_and(|j| unchecked_list(&j.join(&file)).is_some())
+    }
+
     fn to_json(&self) -> serde_json::Value {
         let output = self.output();
         let free = ps4upload_fpkg::space::free_bytes(&self.output_dir);
         let needed = self.estimate.saturating_add(MARGIN);
+        let work = self.job_dir().and(self.work.as_deref());
+        let work_free = work.and_then(ps4upload_fpkg::space::free_bytes);
         json!({
             "source": self.source,
             "update": self.update,
@@ -338,13 +371,16 @@ impl Checked {
             "can_folder": self.can_folder(),
             "folder_output": self.folder_output(),
             "folder_exists": self.folder_output().exists(),
-            "unchecked": unchecked_list(&partial_of(&output)).is_some(),
+            "unchecked": self.unchecked(),
             "left_out_files": self.left_out.map(|l| l.0),
             "left_out_bytes": self.left_out.map(|l| l.1),
             "trophy_warnings": self.trophies,
             "free": free,
             "needed": needed,
-            "room": free.is_none_or(|f| f >= needed),
+            "work_dir": work,
+            "work_free": work_free,
+            // With a work folder, the build needs room there and its result in the output folder.
+            "room": free.is_none_or(|f| f >= needed) && work_free.is_none_or(|f| f >= needed),
         })
     }
 }
@@ -472,6 +508,8 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
         .then(|| (all_files - files, all_bytes.saturating_sub(bytes)));
     let trophies = trophy_warnings(tree.as_mut());
     let estimate = ps4upload_fpkg::space::estimate(tree.files(), tree.empty_dirs().len());
+    let work =
+        crate::work_dir::resolve(b.work_dir.as_deref()).map_err(|e| bad("bad_request", e))?;
     let output_dir = match b
         .output_dir
         .as_deref()
@@ -549,6 +587,7 @@ fn check(b: &InspectBody) -> Result<Checked, Refusal> {
         folder_name,
         left_out,
         trophies,
+        work,
     })
 }
 
@@ -604,6 +643,8 @@ enum Stage {
     Write = 0,
     Hash = 1,
     Verify = 2,
+    /// The checked result copied from the work folder to the output folder (another drive).
+    Move = 3,
 }
 
 impl Stage {
@@ -611,6 +652,7 @@ impl Stage {
         match v {
             0 => Stage::Write,
             1 => Stage::Hash,
+            3 => Stage::Move,
             _ => Stage::Verify,
         }
     }
@@ -619,8 +661,24 @@ impl Stage {
             Stage::Write => "write",
             Stage::Hash => "hash",
             Stage::Verify => "verify",
+            Stage::Move => "move",
         }
     }
+}
+
+/// A build made in a work folder (`work_dir`): its result is named there, then goes to `output`.
+struct InWork {
+    /// The result's name in the work folder.
+    built: PathBuf,
+    /// Its per-output folder there (`work_dir::job_dir`).
+    dir: PathBuf,
+    /// Copied to the output folder (it is on another drive), not renamed.
+    moves: bool,
+    /// The request's (`work_dir::fingerprint`), noted beside the result before it moves, so the
+    /// same request again only moves a result whose move failed.
+    fingerprint: Option<String>,
+    /// Only moves a result an earlier run made and checked.
+    move_only: bool,
 }
 
 /// How a build ended.
@@ -645,8 +703,9 @@ pub struct Build {
     partial: PathBuf,
     /// The saved server a game folder is written to (`output` is then a path on it).
     server: Option<String>,
-    /// A check of an unchecked package: nothing is removed when it fails.
-    check_only: bool,
+    /// Nothing is removed when it fails: a check of an unchecked package, or the move of a
+    /// result an earlier run made.
+    keeps: bool,
     title: Option<String>,
     content_id: Option<String>,
     version: Option<String>,
@@ -659,9 +718,21 @@ pub struct Build {
     total: AtomicU64,
     cancel: AtomicBool,
     finished: Mutex<Option<Finished>>,
+    /// Made in a work folder; `None`: in the output folder.
+    work: Option<InWork>,
 }
 
 impl Build {
+    /// Where the result is named once it reads back the same: `output`, or its name in the work
+    /// folder.
+    fn built(&self) -> &Path {
+        self.work.as_ref().map_or(&self.output, |w| &w.built)
+    }
+
+    fn moves(&self) -> bool {
+        self.work.as_ref().is_some_and(|w| w.moves)
+    }
+
     fn running(&self) -> bool {
         self.finished
             .lock()
@@ -687,10 +758,16 @@ impl Build {
         } else {
             0.0
         };
-        // Writing and hashing are two thirds of the work, reading back the last third.
+        // Writing and hashing are two thirds of the work, reading back the last third. A copy
+        // to another drive takes the last quarter, and is all of a move of an earlier result.
+        let move_only = self.work.as_ref().is_some_and(|w| w.move_only);
         let progress = match (&*fin, stage) {
             (Some(f), _) if f.state == "done" => 1.0,
+            (_, Stage::Move) if move_only => part,
+            (_, Stage::Move) => 0.75 + part / 4.0,
+            (_, Stage::Verify) if self.moves() => 0.5 + part / 4.0,
             (_, Stage::Verify) => 2.0 / 3.0 + part / 3.0,
+            _ if self.moves() => part / 2.0,
             _ => part * 2.0 / 3.0,
         };
         let mut v = json!({
@@ -706,6 +783,7 @@ impl Build {
             "update": self.update,
             "output": self.output,
             "server": self.server,
+            "moves": self.moves(),
             "title": self.title,
             "content_id": self.content_id,
             "version": self.version,
@@ -805,7 +883,7 @@ impl Builds {
 }
 
 /// What a build makes of its source.
-#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Default, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 enum Make {
     /// A PS4 package.
@@ -815,7 +893,7 @@ enum Make {
     Folder,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Serialize, Default)]
 pub struct BuildBody {
     #[serde(flatten)]
     what: InspectBody,
@@ -837,16 +915,20 @@ pub struct BuildBody {
 }
 
 /// Where a build's game folder goes.
-#[derive(Deserialize, Clone, PartialEq, Eq, Debug)]
+#[derive(Deserialize, Serialize, Clone, PartialEq, Eq, Debug)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Destination {
     Local,
     Server { source_id: String, dir: String },
 }
 
-/// `name`, else `name (2)`…: the first folder name that is free in `dir`.
-fn free_folder(dir: &Path, name: &str) -> String {
-    let taken = |n: &str| dir.join(n).exists() || dir.join(format!("{n}.partial")).exists();
+/// `name`, else `name (2)`…: the first folder name that is free in each of `dirs` (the output
+/// folder, and the work folder's).
+fn free_folder(dirs: &[&Path], name: &str) -> String {
+    let taken = |n: &str| {
+        dirs.iter()
+            .any(|d| d.join(n).exists() || d.join(format!("{n}.partial")).exists())
+    };
     if !taken(name) {
         return name.to_string();
     }
@@ -856,10 +938,13 @@ fn free_folder(dir: &Path, name: &str) -> String {
         .unwrap_or_else(|| format!("{name} ({})", now_ms()))
 }
 
-/// `name`, else `name (2)`, `name (3)`… : the first whose `.pkg` and `.pkg.partial` are free.
-fn free_name(dir: &Path, name: &str) -> String {
+/// `name`, else `name (2)`, `name (3)`… : the first whose `.pkg` and `.pkg.partial` are free in
+/// each of `dirs` (the output folder, and the work folder's).
+fn free_name(dirs: &[&Path], name: &str) -> String {
     let taken = |n: &str| {
-        dir.join(format!("{n}.pkg")).exists() || dir.join(format!("{n}.pkg.partial")).exists()
+        dirs.iter().any(|d| {
+            d.join(format!("{n}.pkg")).exists() || d.join(format!("{n}.pkg.partial")).exists()
+        })
     };
     if !taken(name) {
         return name.to_string();
@@ -875,7 +960,10 @@ fn free_name(dir: &Path, name: &str) -> String {
 /// refuses (400), a package that can't be made of the source (400 with its `why_code` as the
 /// reason), too little room where it goes (507 `no_space`), a file of its name already there
 /// (409 `exists`, unless `keep_both`) and another build running (409 `busy`, with its `id`).
-pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Response {
+/// With `work_dir`, the room is needed there too, and a work folder inside the game (or update)
+/// folder is refused (400 `bad_request`); a result of the same request whose move failed earlier
+/// is only moved (a job in the `move` stage).
+pub async fn build(State(st): State<AppState>, Json(mut b): Json<BuildBody>) -> Response {
     if let Some(running) = st.fpkg.running() {
         let mut v = json!({
             "error": "a package is being made already: wait for it or stop it",
@@ -909,8 +997,16 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
             return *r;
         }
     }
+    // A game folder written to a server is written there file by file: no work folder.
+    if server.is_some() {
+        b.what.work_dir = None;
+    }
     let checked = match tokio::task::spawn_blocking(move || {
-        check(&b.what).map(|c| (c, b.keep_both, b.gentle, b.make))
+        check(&b.what).map(|c| {
+            // Only a build in a work folder is ever found again by its request.
+            let fingerprint = c.work.is_some().then(|| crate::work_dir::fingerprint(&b));
+            (c, b.keep_both, b.gentle, b.make, fingerprint)
+        })
     })
     .await
     {
@@ -924,7 +1020,7 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
             )
         }
     };
-    let (mut c, keep_both, gentle, make_what) = checked;
+    let (mut c, keep_both, gentle, make_what, fingerprint) = checked;
     let folder = make_what == Make::Folder;
     if let Some((id, dir)) = server {
         return build_to_server(&st, c, id, dir, keep_both, gentle).await;
@@ -940,30 +1036,73 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     } else if let Some((code, why)) = c.refusal.take() {
         return api_err(StatusCode::BAD_REQUEST, code, why);
     }
+    // A work folder: the build writes and reads back there, and only its result goes to the
+    // output folder. The output folder itself as the work folder is none.
+    let place = match c.work.clone() {
+        Some(work) => {
+            let out = c.output_dir.clone();
+            let sources: Vec<PathBuf> = std::iter::once(c.source.clone())
+                .chain(c.update.clone())
+                .collect();
+            let prepared = tokio::task::spawn_blocking(move || {
+                let sources: Vec<&Path> = sources.iter().map(PathBuf::as_path).collect();
+                crate::work_dir::prepare(&work, &out, &sources)
+            })
+            .await;
+            match prepared {
+                Ok(Ok(place)) => place,
+                Ok(Err(why)) => return api_err(StatusCode::BAD_REQUEST, "bad_request", why),
+                Err(e) => {
+                    return api_err(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "internal",
+                        format!("the work folder could not be made ready: {e}"),
+                    )
+                }
+            }
+        }
+        None => None,
+    };
+    let fingerprint = place.as_ref().and(fingerprint);
+    // This request's result, made and checked by an earlier run whose move failed: only moved.
+    if let (Some(p), Some(fp)) = (&place, &fingerprint) {
+        let (dir, fp, out) = (p.dir.clone(), fp.clone(), c.output_dir.clone());
+        let kept = tokio::task::spawn_blocking(move || kept_build(&dir, &fp, &out))
+            .await
+            .unwrap_or(Ok(None));
+        match kept {
+            Ok(Some(k)) => return move_kept(&st, &c, p, fingerprint.clone(), k),
+            Ok(None) => {}
+            Err(why) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", why),
+        }
+    }
+    let build_dir = place
+        .as_ref()
+        .map_or_else(|| c.output_dir.clone(), |p| p.dir.clone());
     let needed = if folder { c.bytes } else { c.estimate }.saturating_add(MARGIN);
-    if let Some(free) = ps4upload_fpkg::space::free_bytes(&c.output_dir) {
-        if free < needed {
-            return api_err(
-                StatusCode::INSUFFICIENT_STORAGE,
-                "no_space",
-                format!(
-                    "{} has {:.1} GiB free and about {:.1} GiB is needed",
-                    c.output_dir.display(),
-                    free as f64 / (1u64 << 30) as f64,
-                    needed as f64 / (1u64 << 30) as f64
-                ),
-            );
+    // Room where it is made, and for a result copied to another drive, there too.
+    let room_in = std::iter::once(&build_dir)
+        .chain(place.as_ref().filter(|p| p.moves).map(|_| &c.output_dir));
+    for dir in room_in {
+        if let Some(why) = shortfall(dir, needed) {
+            return api_err(StatusCode::INSUFFICIENT_STORAGE, "no_space", why);
         }
     }
     if keep_both {
-        c.name = free_name(&c.output_dir, &c.name);
-        c.folder_name = free_folder(&c.output_dir, &c.folder_name);
+        let out = c.output_dir.clone();
+        let dirs: Vec<&Path> = std::iter::once(out.as_path())
+            .chain(place.as_ref().map(|p| p.dir.as_path()))
+            .collect();
+        c.name = free_name(&dirs, &c.name);
+        c.folder_name = free_folder(&dirs, &c.folder_name);
     }
-    let output = if folder {
-        c.folder_output()
+    let file = if folder {
+        c.folder_name.clone()
     } else {
-        c.output()
+        format!("{}.pkg", c.name)
     };
+    let output = c.output_dir.join(&file);
+    let built = build_dir.join(&file);
     if output.exists() {
         return api_err(
             StatusCode::CONFLICT,
@@ -974,27 +1113,46 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
             ),
         );
     }
-    if let Err(e) = std::fs::create_dir_all(&c.output_dir) {
+    if let Err(e) = std::fs::create_dir_all(&build_dir) {
         return api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal",
-            format!("{} can't be made: {e}", c.output_dir.display()),
+            format!("{} can't be made: {e}", build_dir.display()),
         );
     }
-    let partial = if folder {
-        c.output_dir.join(format!("{}.partial", c.folder_name))
-    } else {
-        c.output_dir.join(format!("{}.pkg.partial", c.name))
-    };
+    // Another request's result at its name in the work folder, or one an earlier run left
+    // without a note, goes: nothing there is the user's to clear.
+    if let Some(fp) = &fingerprint {
+        let (at, fp) = (built.clone(), fp.clone());
+        match tokio::task::spawn_blocking(move || crate::work_dir::clear_other(&at, &fp)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(why)) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", why),
+            Err(e) => {
+                return api_err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal",
+                    format!("the work folder: {e}"),
+                )
+            }
+        }
+    }
+    let partial = crate::work_dir::partial_of(&built);
     // A package written in full whose check never finished is kept until the user checks or
-    // deletes it (`unchecked`).
-    if !folder && unchecked_list(&partial).is_some() {
+    // deletes it (`unchecked`), in the work folder or in the output folder.
+    let in_the_way = (!folder)
+        .then(|| {
+            [partial.clone(), crate::work_dir::partial_of(&output)]
+                .into_iter()
+                .find(|p| unchecked_list(p).is_some())
+        })
+        .flatten();
+    if let Some(waiting) = in_the_way {
         return api_err(
             StatusCode::CONFLICT,
             "unchecked",
             format!(
                 "{} was written in full but never checked: check it or delete it first",
-                partial.display()
+                waiting.display()
             ),
         );
     }
@@ -1042,7 +1200,7 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         output: output.clone(),
         partial: partial.clone(),
         server: None,
-        check_only: false,
+        keeps: false,
         title: c
             .merge
             .as_ref()
@@ -1062,6 +1220,13 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         total: AtomicU64::new(c.bytes),
         cancel: AtomicBool::new(false),
         finished: Mutex::new(None),
+        work: place.map(|p| InWork {
+            built: built.clone(),
+            dir: p.dir,
+            moves: p.moves,
+            fingerprint,
+            move_only: false,
+        }),
     });
     {
         let mut map = st.fpkg.by_id.lock().unwrap_or_else(|e| e.into_inner());
@@ -1086,12 +1251,16 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     ps4upload_core::clog!(
         Info,
         "fpkg",
-        "making {} from {}{} ({} files, {} bytes)",
+        "making {} from {}{}{} ({} files, {} bytes)",
         output.display(),
         c.source.display(),
         c.update
             .as_ref()
             .map(|u| format!(" with the update {}", u.display()))
+            .unwrap_or_default(),
+        job.work
+            .as_ref()
+            .map(|w| format!(", in the work folder {}", w.dir.display()))
             .unwrap_or_default(),
         c.files,
         c.bytes
@@ -1100,6 +1269,10 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
     let tree = c.tree;
     std::thread::spawn(move || {
         ps4upload_fpkg::workshop::set_gentle(gentle);
+        // What earlier runs left in the work folder, never this build's own.
+        if let Some(w) = &run.work {
+            crate::work_dir::sweep_for(Some(&w.dir), Some(&run.partial));
+        }
         // A panic in the writer still ends the build (as failed), so the next one can start.
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
             ps4upload_fpkg::workshop::on_job_thread(move || match file {
@@ -1119,6 +1292,170 @@ pub async fn build(State(st): State<AppState>, Json(b): Json<BuildBody>) -> Resp
         Json(st.fpkg.find(&id).map_or(json!({"id": id}), |b| b.status())),
     )
         .into_response()
+}
+
+/// Why `dir` can't take `needed` bytes, in words; `None` when it can (or the system doesn't say).
+fn shortfall(dir: &Path, needed: u64) -> Option<String> {
+    let free = ps4upload_fpkg::space::free_bytes(dir)?;
+    (free < needed).then(|| {
+        format!(
+            "{} has {:.1} GiB free and about {:.1} GiB is needed",
+            dir.display(),
+            free as f64 / (1u64 << 30) as f64,
+            needed as f64 / (1u64 << 30) as f64
+        )
+    })
+}
+
+/// A result this request made and checked earlier in the work folder `dir`, still to be moved:
+/// its path, note, bytes and files. One whose name is now taken in `out` is removed (it can't go
+/// there): the request is then built anew, or refused for the name as without a work folder.
+type Kept = (PathBuf, crate::work_dir::Note, u64, u64);
+
+fn kept_build(dir: &Path, fingerprint: &str, out: &Path) -> Result<Option<Kept>, String> {
+    let Some((built, note)) = crate::work_dir::find_same(dir, fingerprint) else {
+        return Ok(None);
+    };
+    if out
+        .join(built.file_name().unwrap_or_default())
+        .symlink_metadata()
+        .is_ok()
+    {
+        crate::work_dir::discard(&built, "its name is taken in the output folder")?;
+        return Ok(None);
+    }
+    let (bytes, files) =
+        crate::work_dir::measure(&built).map_err(|e| format!("{}: {e}", built.display()))?;
+    Ok(Some((built, note, bytes, files)))
+}
+
+/// A job that only moves `kept`, this request's result an earlier run made and checked, to the
+/// output folder: reported as the `move` stage. Nothing is built again.
+fn move_kept(
+    st: &AppState,
+    c: &Checked,
+    place: &crate::work_dir::Place,
+    fingerprint: Option<String>,
+    (built, note, bytes, files): Kept,
+) -> Response {
+    if let Some(why) = place
+        .moves
+        .then(|| shortfall(&c.output_dir, bytes.saturating_add(MARGIN)))
+        .flatten()
+    {
+        return api_err(StatusCode::INSUFFICIENT_STORAGE, "no_space", why);
+    }
+    let output = c.output_dir.join(built.file_name().unwrap_or_default());
+    let id = format!(
+        "pkg-{}-{}",
+        now_ms(),
+        st.fpkg.seq.fetch_add(1, Ordering::Relaxed)
+    );
+    let job = Arc::new(Build {
+        id: id.clone(),
+        make: if built.is_dir() { "folder" } else { "pkg" },
+        source: c.source.clone(),
+        update: c.update.clone(),
+        output: output.clone(),
+        partial: crate::work_dir::partial_of(&built),
+        server: None,
+        keeps: true,
+        title: c
+            .merge
+            .as_ref()
+            .and_then(|m| m.title.clone())
+            .or_else(|| c.facts.title.clone()),
+        content_id: note.content_id.or_else(|| c.facts.content_id.clone()),
+        version: c
+            .merge
+            .as_ref()
+            .map(|m| m.update_version.clone())
+            .or_else(|| c.facts.version.clone()),
+        started: Instant::now(),
+        started_ms: now_ms(),
+        bytes,
+        stage: AtomicU8::new(Stage::Move as u8),
+        done: AtomicU64::new(0),
+        total: AtomicU64::new(bytes),
+        cancel: AtomicBool::new(false),
+        finished: Mutex::new(None),
+        work: Some(InWork {
+            built: built.clone(),
+            dir: place.dir.clone(),
+            moves: place.moves,
+            fingerprint,
+            move_only: true,
+        }),
+    });
+    {
+        let mut map = st.fpkg.by_id.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(running) = map.values().find(|b| b.running()) {
+            return busy_response(running);
+        }
+        Builds::prune(&mut map);
+        map.insert(id.clone(), job.clone());
+    }
+    ps4upload_core::clog!(
+        Info,
+        "fpkg",
+        "{} was made and checked by an earlier run; moving it to {}",
+        built.display(),
+        output.display()
+    );
+    let run = job.clone();
+    std::thread::spawn(move || {
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            move_to_output(&run)?;
+            Ok(Made {
+                size: bytes,
+                files: files as usize,
+            })
+        }))
+        .unwrap_or_else(|_| {
+            Err(ps4upload_fpkg::Error::Format(
+                "the move stopped on an internal error".into(),
+            ))
+        });
+        finish(&job, outcome);
+    });
+    (
+        StatusCode::ACCEPTED,
+        Json(st.fpkg.find(&id).map_or(json!({"id": id}), |b| b.status())),
+    )
+        .into_response()
+}
+
+/// A result made in a work folder goes to the output folder: renamed, or on another drive copied
+/// and read back in full. Noted first, so a move that fails keeps the result there for the same
+/// request to move; one whose name was taken meanwhile is removed. Nothing to do without one.
+fn move_to_output(job: &Build) -> Result<(), ps4upload_fpkg::Error> {
+    let Some(w) = &job.work else {
+        return Ok(());
+    };
+    if let Some(fp) = &w.fingerprint {
+        crate::work_dir::note_request(&w.built, fp, job.content_id.as_deref());
+    }
+    if w.moves {
+        job.stage.store(Stage::Move as u8, Ordering::Relaxed);
+        job.done.store(0, Ordering::Relaxed);
+        if let Ok((bytes, _)) = crate::work_dir::measure(&w.built) {
+            job.total.store(bytes, Ordering::Relaxed);
+        }
+    }
+    crate::work_dir::place(&w.built, &job.output, true, &job.cancel, &mut |done, of| {
+        job.done.store(done, Ordering::Relaxed);
+        job.total.store(of, Ordering::Relaxed);
+    })
+    .map_err(ps4upload_fpkg::Error::Format)?;
+    ps4upload_core::clog!(
+        Info,
+        "fpkg",
+        "{} {} to {}",
+        if w.moves { "copied" } else { "moved" },
+        w.built.display(),
+        job.output.display()
+    );
+    Ok(())
 }
 
 /// What a build made: its size and how many files it holds.
@@ -1181,13 +1518,16 @@ fn make_folder(job: &Build, mut tree: Box<dyn SourceTree>) -> Result<Made, ps4up
         }
         out.flush()?;
     }
-    if job.output.exists() {
-        return Err(ps4upload_fpkg::Error::Format(format!(
-            "{} appeared while the folder was made: it is never replaced",
-            job.output.display()
-        )));
+    for at in [&job.output, job.built()] {
+        if at.exists() {
+            return Err(ps4upload_fpkg::Error::Format(format!(
+                "{} appeared while the folder was made: it is never replaced",
+                at.display()
+            )));
+        }
     }
-    std::fs::rename(&job.partial, &job.output)?;
+    std::fs::rename(&job.partial, job.built())?;
+    move_to_output(job)?;
     Ok(Made {
         size: done,
         files: files.len(),
@@ -1237,7 +1577,9 @@ fn make(
         &job.partial,
         &Unchecked {
             list: written.read_back_list(),
-            output: job.output.clone(),
+            output: job.built().to_path_buf(),
+            target: job.work.as_ref().map(|_| job.output.clone()),
+            fingerprint: job.work.as_ref().and_then(|w| w.fingerprint.clone()),
             title: job.title.clone(),
             version: job.version.clone(),
         },
@@ -1263,7 +1605,7 @@ fn make(
         Info,
         "fpkg",
         "{}: read back the same; licence {}, keystone {}",
-        job.output.display(),
+        job.built().display(),
         if written.made_licence { "made" } else { "kept" },
         if written.made_keystone {
             "made"
@@ -1271,19 +1613,21 @@ fn make(
             "kept"
         }
     );
+    move_to_output(job)?;
     Ok(Made {
         size: written.size,
         files: written.files.len(),
     })
 }
 
-/// Gives a package that read back the same its name, never over a file that is there.
+/// Gives a package that read back the same its name (in the work folder, when it is made in
+/// one), never over a file that is there.
 fn name_checked(job: &Build) -> Result<(), ps4upload_fpkg::Error> {
-    crate::pkg_rename::rename_no_overwrite(&job.partial, &job.output).map_err(|e| {
+    crate::pkg_rename::rename_no_overwrite(&job.partial, job.built()).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {
             ps4upload_fpkg::Error::Format(format!(
                 "{} appeared while the package was made: it is never replaced",
-                job.output.display()
+                job.built().display()
             ))
         } else {
             ps4upload_fpkg::Error::Io(e)
@@ -1320,7 +1664,7 @@ fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
                 matches!(e, ps4upload_fpkg::Error::Cancelled) || job.cancel.load(Ordering::Relaxed);
             // A package written in full and stopped while it was read back is whole: it is kept
             // to be checked later. A check asked for by the user removes nothing.
-            let keep = job.check_only
+            let keep = job.keeps
                 || (job.make == "pkg"
                     && cancelled
                     && Stage::of(job.stage.load(Ordering::Relaxed)) == Stage::Verify
@@ -1334,6 +1678,11 @@ fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
                 let _ = std::fs::remove_file(&job.partial);
                 let _ = std::fs::remove_file(check_path(&job.partial));
             }
+            // Leftovers of this or an earlier run in the work folder, never one kept to be
+            // checked or moved.
+            if let Some(w) = &job.work {
+                crate::work_dir::sweep_for(Some(&w.dir), None);
+            }
             ps4upload_core::clog!(
                 Warn,
                 "fpkg",
@@ -1341,9 +1690,11 @@ fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
                 job.output.display(),
                 if cancelled { "stopped" } else { "failed" }
             );
+            // A stopped move says where the checked result was kept.
+            let moving = Stage::of(job.stage.load(Ordering::Relaxed)) == Stage::Move;
             Finished {
                 state: if cancelled { "cancelled" } else { "failed" },
-                error: (!cancelled).then(|| e.to_string()),
+                error: (!cancelled || moving).then(|| e.to_string()),
                 size: None,
                 files: None,
                 took,
@@ -1360,8 +1711,15 @@ fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Unchecked {
     pub(crate) list: ps4w::ReadBackList,
-    /// The name it gets once it reads back the same.
+    /// The name it gets once it reads back the same (in the work folder, when it was made in
+    /// one: then `target` is where it goes after).
     pub(crate) output: PathBuf,
+    /// Where it goes once named, when it was made in a work folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) target: Option<PathBuf>,
+    /// The request that made it (`work_dir::fingerprint`), noted beside it before it moves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) fingerprint: Option<String>,
     #[serde(default)]
     pub(crate) title: Option<String>,
     #[serde(default)]
@@ -1380,18 +1738,16 @@ pub(crate) fn keep_unchecked(partial: &Path, u: &Unchecked) -> std::io::Result<(
     std::fs::write(check_path(partial), serde_json::to_vec(u)?)
 }
 
-/// `<name>.pkg.partial` for `<name>.pkg`.
-fn partial_of(output: &Path) -> PathBuf {
-    let mut name = output.as_os_str().to_owned();
-    name.push(".partial");
-    PathBuf::from(name)
-}
-
 /// Whether `path` is named as a build's unchecked package is: `<name>.pkg.partial`.
 fn is_partial_name(path: &Path) -> bool {
     path.file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| n.len() > 12 && n.to_ascii_lowercase().ends_with(".pkg.partial"))
+}
+
+/// Whether `partial` is a package written in full that waits to be checked.
+pub(crate) fn is_unchecked(partial: &Path) -> bool {
+    unchecked_list(partial).is_some()
 }
 
 /// The list kept beside `partial`, when it is an unchecked package: written in full (the list is
@@ -1409,11 +1765,14 @@ fn unchecked_list(partial: &Path) -> Option<Unchecked> {
 pub struct UncheckedQuery {
     /// A folder on this computer: its full path.
     dir: Option<String>,
+    /// The work folder builds into `dir` use: its packages for `dir` are listed too.
+    work_dir: Option<String>,
 }
 
-/// `GET /api/fpkg/unchecked?dir=` → `{packages:[{path, bytes, output, title, version}]}`: the
-/// packages in `dir` a build wrote in full and never checked (it, or the engine, stopped while
-/// it read them back). Not the one a build is working on now.
+/// `GET /api/fpkg/unchecked?dir=&work_dir=` → `{packages:[{path, bytes, output, title,
+/// version}]}`: the packages in `dir` (and, with `work_dir`, in the work folder's folder for
+/// `dir`) a build wrote in full and never checked (it, or the engine, stopped while it read them
+/// back). `output` is where each goes once checked. Not the one a build is working on now.
 pub async fn unchecked(State(st): State<AppState>, Query(q): Query<UncheckedQuery>) -> Response {
     let dir = PathBuf::from(q.dir.as_deref().map(str::trim).unwrap_or_default());
     if !dir.is_absolute() {
@@ -1423,26 +1782,29 @@ pub async fn unchecked(State(st): State<AppState>, Query(q): Query<UncheckedQuer
             "dir is the full path of a folder on this computer",
         );
     }
+    let job = crate::work_dir::job_dir_for(q.work_dir.as_deref(), &dir);
     let busy = st.fpkg.running().map(|b| b.partial.clone());
     let found = tokio::task::spawn_blocking(move || {
         let mut out = Vec::new();
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            return out;
-        };
-        for e in entries.flatten() {
-            let path = e.path();
-            if Some(&path) == busy.as_ref() {
+        for dir in std::iter::once(dir).chain(job) {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
                 continue;
-            }
-            if let Some(u) = unchecked_list(&path) {
-                let bytes = e.metadata().map(|m| m.len()).unwrap_or(0);
-                out.push(json!({
-                    "path": path,
-                    "bytes": bytes,
-                    "output": u.output,
-                    "title": u.title,
-                    "version": u.version,
-                }));
+            };
+            for e in entries.flatten() {
+                let path = e.path();
+                if Some(&path) == busy.as_ref() {
+                    continue;
+                }
+                if let Some(u) = unchecked_list(&path) {
+                    let bytes = e.metadata().map(|m| m.len()).unwrap_or(0);
+                    out.push(json!({
+                        "path": path,
+                        "bytes": bytes,
+                        "output": u.target.unwrap_or(u.output),
+                        "title": u.title,
+                        "version": u.version,
+                    }));
+                }
             }
         }
         out.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
@@ -1506,16 +1868,38 @@ pub async fn finish_unchecked(
         Ok(x) => x,
         Err(r) => return refuse(r),
     };
-    if u.output.exists() {
-        return api_err(
-            StatusCode::CONFLICT,
-            "exists",
-            format!(
-                "{} is there already: it is never replaced. Delete or move it first",
-                u.output.display()
-            ),
-        );
+    // Made in a work folder: named there, then moved to where it goes.
+    let target = u.target.clone().unwrap_or_else(|| u.output.clone());
+    for at in [&target, &u.output] {
+        if at.exists() {
+            return api_err(
+                StatusCode::CONFLICT,
+                "exists",
+                format!(
+                    "{} is there already: it is never replaced. Delete or move it first",
+                    at.display()
+                ),
+            );
+        }
     }
+    let work = match (&u.target, partial.parent(), target.parent()) {
+        (Some(_), Some(dir), Some(out)) => {
+            let (from, to) = (dir.to_path_buf(), out.to_path_buf());
+            let moves = tokio::task::spawn_blocking(move || {
+                std::fs::create_dir_all(&to).is_ok() && !crate::work_dir::rename_works(&from, &to)
+            })
+            .await
+            .unwrap_or(false);
+            Some(InWork {
+                built: u.output.clone(),
+                dir: dir.to_path_buf(),
+                moves,
+                fingerprint: u.fingerprint.clone(),
+                move_only: false,
+            })
+        }
+        _ => None,
+    };
     let total: u64 = u.list.files.iter().map(|f| f.size).sum();
     let id = format!(
         "pkg-{}-{}",
@@ -1527,10 +1911,10 @@ pub async fn finish_unchecked(
         make: "pkg",
         source: partial.clone(),
         update: None,
-        output: u.output.clone(),
+        output: target,
         partial: partial.clone(),
         server: None,
-        check_only: true,
+        keeps: true,
         title: u.title.clone(),
         content_id: Some(u.list.content_id.clone()),
         version: u.version.clone(),
@@ -1542,6 +1926,7 @@ pub async fn finish_unchecked(
         total: AtomicU64::new(total),
         cancel: AtomicBool::new(false),
         finished: Mutex::new(None),
+        work,
     });
     {
         let mut map = st.fpkg.by_id.lock().unwrap_or_else(|e| e.into_inner());
@@ -1570,6 +1955,7 @@ pub async fn finish_unchecked(
                 &run.cancel,
             )?;
             name_checked(&run)?;
+            move_to_output(&run)?;
             let size = std::fs::metadata(&run.output).map(|m| m.len()).unwrap_or(0);
             Ok(Made {
                 size,
@@ -1788,7 +2174,7 @@ async fn build_to_server(
         output: PathBuf::from(&output),
         partial: PathBuf::from(&output),
         server: Some(id.clone()),
-        check_only: false,
+        keeps: false,
         title: c
             .merge
             .as_ref()
@@ -1808,6 +2194,7 @@ async fn build_to_server(
         total: AtomicU64::new(c.bytes.saturating_mul(2)),
         cancel: AtomicBool::new(false),
         finished: Mutex::new(None),
+        work: None,
     });
     {
         let mut map = st.fpkg.by_id.lock().unwrap_or_else(|e| e.into_inner());
@@ -2141,10 +2528,16 @@ mod tests {
     fn a_taken_name_gets_a_number() {
         let dir = std::env::temp_dir().join(format!("ps4upload-fpkg-names-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(free_name(&dir, "g"), "g");
+        assert_eq!(free_name(&[&dir], "g"), "g");
         std::fs::write(dir.join("g.pkg"), b"x").unwrap();
         std::fs::write(dir.join("g (2).pkg.partial"), b"x").unwrap();
-        assert_eq!(free_name(&dir, "g"), "g (3)");
+        assert_eq!(free_name(&[&dir], "g"), "g (3)");
+        // A name in use in the work folder is skipped too.
+        let work = dir.join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(work.join("g (3).pkg"), b"x").unwrap();
+        assert_eq!(free_name(&[&dir, &work], "g"), "g (4)");
+        assert_eq!(free_folder(&[&dir, &work], "g (3).pkg"), "g (3).pkg (2)");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -2158,7 +2551,7 @@ mod tests {
             output: PathBuf::from(output),
             partial: PathBuf::from(output),
             server: server.map(String::from),
-            check_only: false,
+            keeps: false,
             title: None,
             content_id: None,
             version: None,
@@ -2170,6 +2563,7 @@ mod tests {
             total: AtomicU64::new(0),
             cancel: AtomicBool::new(false),
             finished: Mutex::new(None),
+            work: None,
         }
     }
 
@@ -2245,7 +2639,7 @@ mod tests {
             Path::new("/o/g (2).pkg.partial.check")
         );
         assert_eq!(
-            partial_of(Path::new("/o/g.pkg")),
+            crate::work_dir::partial_of(Path::new("/o/g.pkg")),
             Path::new("/o/g.pkg.partial")
         );
         // A file named like one but with nothing kept beside it is not offered.
@@ -2263,6 +2657,8 @@ mod tests {
                 empty_dirs: Vec::new(),
             },
             output: PathBuf::from("/elsewhere/g.pkg"),
+            target: None,
+            fingerprint: None,
             title: None,
             version: None,
         };

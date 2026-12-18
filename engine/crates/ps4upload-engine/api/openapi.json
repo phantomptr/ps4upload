@@ -2637,6 +2637,13 @@
           "whole_game": {
             "description": "The source is a whole game whose param.sfo says update (dumped with its update\ninstalled): it becomes a package of the game at that version.",
             "type": "boolean"
+          },
+          "work_dir": {
+            "description": "Where a build writes and reads back before only the finished result goes to `output_dir`,\nfor example a fast drive when the output folder is on a slow USB drive or a network\nshare; a full path on this computer. Empty, or the output folder itself: everything\nhappens in the output folder. Not used for a game folder written to a server.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -11735,7 +11742,7 @@
     },
     "/api/fpkg/build": {
       "post": {
-        "description": "`POST /api/fpkg/build`: checks the request as `inspect` does, then makes the package in the\nbackground: 202 with the build's status. Refused before anything is written: what `inspect`\nrefuses (400), a package that can't be made of the source (400 with its `why_code` as the\nreason), too little room where it goes (507 `no_space`), a file of its name already there\n(409 `exists`, unless `keep_both`) and another build running (409 `busy`, with its `id`).",
+        "description": "`POST /api/fpkg/build`: checks the request as `inspect` does, then makes the package in the\nbackground: 202 with the build's status. Refused before anything is written: what `inspect`\nrefuses (400), a package that can't be made of the source (400 with its `why_code` as the\nreason), too little room where it goes (507 `no_space`), a file of its name already there\n(409 `exists`, unless `keep_both`) and another build running (409 `busy`, with its `id`).\nWith `work_dir`, the room is needed there too, and a work folder inside the game (or update)\nfolder is refused (400 `bad_request`); a result of the same request whose move failed earlier\nis only moved (a job in the `move` stage).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -12206,12 +12213,24 @@
     },
     "/api/fpkg/unchecked": {
       "get": {
-        "description": "`GET /api/fpkg/unchecked?dir=` → `{packages:[{path, bytes, output, title, version}]}`: the\npackages in `dir` a build wrote in full and never checked (it, or the engine, stopped while\nit read them back). Not the one a build is working on now.",
+        "description": "`GET /api/fpkg/unchecked?dir=&work_dir=` → `{packages:[{path, bytes, output, title,\nversion}]}`: the packages in `dir` (and, with `work_dir`, in the work folder's folder for\n`dir`) a build wrote in full and never checked (it, or the engine, stopped while it read them\nback). `output` is where each goes once checked. Not the one a build is working on now.",
         "parameters": [
           {
             "description": "A folder on this computer: its full path.",
             "in": "query",
             "name": "dir",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The work folder builds into `dir` use: its packages for `dir` are listed too.",
+            "in": "query",
+            "name": "work_dir",
             "required": false,
             "schema": {
               "type": [

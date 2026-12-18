@@ -34,6 +34,7 @@ const STAGE_KEYS: Record<BuildStage, string> = {
   write: "mkpkg_stage_write",
   hash: "mkpkg_stage_hash",
   verify: "mkpkg_stage_verify",
+  move: "fpkg.stage.move",
 };
 
 export function stageKey(stage: BuildStage): string {

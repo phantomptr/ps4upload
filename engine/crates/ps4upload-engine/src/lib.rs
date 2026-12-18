@@ -173,6 +173,7 @@ pub mod wake_waiting;
 pub mod walk;
 #[cfg(feature = "webui")]
 pub mod webui;
+mod work_dir;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

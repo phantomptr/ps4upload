@@ -205,6 +205,13 @@ const SETTINGS: &[Setting] = &[
         description: "Make package's output folder. Empty: beside the source.",
     },
     Setting {
+        name: "package_work_dir",
+        key: "package.work_dir",
+        kind: Kind::Text,
+        default: Default_::Str(""),
+        description: "Where Make package builds and checks before the result goes to the output folder; empty builds in the output folder.",
+    },
+    Setting {
         name: "package_keep_both",
         key: "package.keep_both",
         kind: ONE_ZERO,
