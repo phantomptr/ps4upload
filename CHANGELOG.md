@@ -27,7 +27,6 @@ What's new in PS4Upload, written for humans.
   and its package files are not touched, so it installs again from them. Close the game first. The item
   shows only with this release's helper or newer. Not tested on a PS4 yet.
 
-
 ## 0.0.25
 
 - **Minion: find saves faster.** The Saves page has a search box for a game's name or title ID, and sorts
@@ -50,6 +49,7 @@ What's new in PS4Upload, written for humans.
   Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that
   had just stopped answering.
 - Under the hood: library updates (#163).
+
 ---
 
 ## 0.0.24
