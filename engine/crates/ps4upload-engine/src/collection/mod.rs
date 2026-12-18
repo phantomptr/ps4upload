@@ -407,7 +407,7 @@ pub async fn known_packages(st: &AppState) -> Result<Vec<Package>, Box<Response>
 /// Walks the watched folders and, with `addr`, reads the PS4's games list.
 pub async fn build(st: &AppState, addr: Option<String>) -> Result<Built, Box<Response>> {
     let (settings, gathered) = walk(st).await?;
-    let (games, ps4_error) = match (crate::need_addr(addr), st.client.clone()) {
+    let (games, ps4_error) = match (crate::given_addr(addr), st.client.clone()) {
         (Some(addr), Some(c)) => match crate::games::installed(st, &c, &addr).await {
             Ok(g) => (Some(g), None),
             Err(r) => (None, Some(error_words(*r).await)),
@@ -603,7 +603,7 @@ pub async fn get_cover(
             return image(png);
         }
     }
-    if let (Some(addr), Some(c)) = (crate::need_addr(q.addr), st.client.clone()) {
+    if let (Some(addr), Some(c)) = (crate::given_addr(q.addr), st.client.clone()) {
         if let Ok(png) = crate::games::icon_png(&st, &c, &addr, &id).await {
             return image(png);
         }

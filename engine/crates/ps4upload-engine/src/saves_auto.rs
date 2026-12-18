@@ -1794,7 +1794,7 @@ pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody
         }
         s.folders = folders;
     }
-    let clean = |a: &str| crate::need_addr(Some(a.to_string()));
+    let clean = |a: &str| crate::given_addr(Some(a.to_string()));
     if let Some(list) = b.consoles {
         s.consoles = list.iter().filter_map(|a| clean(a)).collect();
     }

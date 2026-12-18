@@ -36,6 +36,9 @@ int apps_hw_info(uint8_t *out, size_t cap, size_t *out_len);
 /* Helpers, host-tested. */
 int apps_json_str(const char *body, size_t len, const char *key, char *out, size_t cap);
 int apps_title_id_ok(const char *t);
+/* An add-on's label: the 16 letters and digits at the end of its content id, its folder's name
+ * under /user/addcont/<title_id>. */
+int apps_addon_label_ok(const char *l);
 int apps_json_int(const char *body, size_t len, const char *key, long long *out);
 
 #endif

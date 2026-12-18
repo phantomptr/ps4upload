@@ -361,6 +361,46 @@ async fn a_stopped_build_leaves_nothing_behind() {
     }
 }
 
+/// An update's encrypted trophy file keeps the game's, and an unreadable one is warned about.
+#[tokio::test(flavor = "multi_thread")]
+async fn trophy_files_are_checked_before_the_build() {
+    let dir = TempDir::new("fpkg-trophy");
+    let (game, update) = (dir.0.join("game"), dir.0.join("update"));
+    let good = [0xDC, 0xA2, 0x4D, 0x00, 1, 2, 3, 4].to_vec();
+    let sealed = [0x9E, 0x11, 0x42, 0x07, 5, 6, 7, 8].to_vec();
+    let trp = "sce_sys/trophy/trophy00.trp";
+    game_folder(
+        &game,
+        "gd",
+        "01.00",
+        &[("eboot.bin", data(2_000)), (trp, good.clone())],
+    );
+    game_folder(&update, "gp", "01.05", &[(trp, sealed)]);
+    let a = start(state(None)).await;
+    let src = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let pair = json!({ "source": src(&game), "update": src(&update) });
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(pair)).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["merge"]["kept_game_trophies"], json!([trp]), "{v}");
+    assert_eq!(v["trophy_warnings"], json!([]), "{v}");
+    // The game alone with an encrypted trophy file: a warning names it.
+    std::fs::write(game.join(trp), [0x9E, 0x11, 0x42, 0x07]).unwrap();
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/inspect",
+        &body(json!({ "source": src(&game) })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        v["trophy_warnings"],
+        json!([{ "kind": "unreadable", "path": trp }]),
+        "{v}"
+    );
+    assert_eq!(v["can_build"], true, "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn languages_are_found_and_left_out() {
     let dir = TempDir::new("fpkg-langs");
@@ -472,6 +512,8 @@ fn unchecked_package(
         &crate::fpkg::Unchecked {
             list: written.read_back_list(),
             output: out.join(format!("{name}.pkg")),
+            target: None,
+            fingerprint: None,
             title: Some("Package Test".into()),
             version: Some("01.00".into()),
         },
@@ -570,6 +612,216 @@ async fn an_unchecked_package_is_checked_and_named_or_deleted() {
         out.join(format!("{name}.pkg")).is_file(),
         "the named package stays"
     );
+}
+
+/// What a work folder holds for builds, apart from empty per-output folders.
+fn left_in_work(work: &std::path::Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut stack = vec![work.join(crate::work_dir::SUBDIR)];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            if e.path().is_dir() && d == work.join(crate::work_dir::SUBDIR) {
+                stack.push(e.path());
+            } else {
+                out.push(e.file_name().to_string_lossy().into_owned());
+            }
+        }
+    }
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_in_a_work_folder_leaves_only_its_result_in_the_output_folder() {
+    let dir = TempDir::new("fpkg-work");
+    let (game, out, work) = (dir.0.join("game"), dir.0.join("out"), dir.0.join("work"));
+    game_folder(&game, "gd", "01.00", &[("eboot.bin", data(150_000))]);
+    let a = start(state(None)).await;
+    let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let ask = json!({ "source": path(&game), "output_dir": path(&out), "work_dir": path(&work) });
+
+    // The check says where it works and how much room there is.
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(ask.clone())).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["work_dir"], path(&work), "{v}");
+    assert_eq!(v["room"], true, "{v}");
+
+    // A package: made there, then only the result goes to the output folder.
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(ask.clone())).await;
+    assert_eq!(code, 202, "{v}");
+    let done = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(
+        (done["state"].as_str(), done["moves"].as_bool()),
+        (Some("done"), Some(false)),
+        "{done}"
+    );
+    let pkg = out.join(format!("{CONTENT_ID}-A0100-V0100.pkg"));
+    assert_eq!(done["output"], path(&pkg));
+    assert!(library::read_package(&pkg).is_ok());
+    let names: Vec<String> = std::fs::read_dir(&out)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        [format!("{CONTENT_ID}-A0100-V0100.pkg")],
+        "only the result"
+    );
+    assert!(left_in_work(&work).is_empty(), "{:?}", left_in_work(&work));
+
+    // A game folder of it the same way.
+    let as_folder = json!({ "source": path(&pkg), "output_dir": path(&out), "work_dir": path(&work), "make": "folder" });
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(as_folder)).await;
+    assert_eq!(code, 202, "{v}");
+    let done = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(done["state"], "done", "{done}");
+    assert_eq!(
+        std::fs::read(out.join("TEST00042-app/eboot.bin")).unwrap(),
+        data(150_000)
+    );
+    assert!(left_in_work(&work).is_empty(), "{:?}", left_in_work(&work));
+
+    // A work folder inside the game is refused before anything is written.
+    let inside = json!({ "source": path(&game), "output_dir": path(&dir.0.join("other")), "work_dir": path(&game.join("work")) });
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(inside)).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    assert!(!game.join("work").exists());
+    // And one that is not a full path.
+    let relative = json!({ "source": path(&game), "work_dir": "work" });
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(relative)).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_result_whose_move_failed_is_only_moved_by_the_same_request() {
+    let dir = TempDir::new("fpkg-kept");
+    let (game, out, work) = (dir.0.join("game"), dir.0.join("out"), dir.0.join("work"));
+    game_folder(&game, "gd", "01.00", &[("eboot.bin", data(90_000))]);
+    let a = start(state(None)).await;
+    let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let ask = json!({ "source": path(&game), "output_dir": path(&out), "work_dir": path(&work) });
+    let name = format!("{CONTENT_ID}-A0100-V0100.pkg");
+
+    // As a failed move leaves it: the checked result in the work folder, with its request's note.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/build",
+        &body(json!({ "source": path(&game), "output_dir": path(&dir.0.join("first")) })),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    let first = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(first["state"], "done", "{first}");
+    let job = crate::work_dir::job_dir(&work, &out);
+    std::fs::create_dir_all(&job).unwrap();
+    let kept = job.join(&name);
+    std::fs::copy(first["output"].as_str().unwrap(), &kept).unwrap();
+    let request: crate::fpkg::BuildBody = serde_json::from_value(ask.clone()).unwrap();
+    crate::work_dir::note_request(
+        &kept,
+        &crate::work_dir::fingerprint(&request),
+        Some(CONTENT_ID),
+    );
+
+    // Another request (here, another name) is never served by it.
+    let mut other = ask.clone();
+    other["name"] = "Other".into();
+    let fp_other = crate::work_dir::fingerprint(
+        &serde_json::from_value::<crate::fpkg::BuildBody>(other.clone()).unwrap(),
+    );
+    assert_ne!(fp_other, crate::work_dir::fingerprint(&request));
+
+    // The same request: nothing is built, the result is only moved.
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(ask.clone())).await;
+    assert_eq!(code, 202, "{v}");
+    assert_eq!(v["stage"], "move", "{v}");
+    let done = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(done["state"], "done", "{done}");
+    assert_eq!(done["content_id"], CONTENT_ID);
+    assert_eq!(
+        std::fs::read(out.join(&name)).unwrap(),
+        std::fs::read(first["output"].as_str().unwrap()).unwrap()
+    );
+    assert!(left_in_work(&work).is_empty(), "{:?}", left_in_work(&work));
+
+    // Kept again, but its name is taken in the output folder now: it goes, and the request is
+    // refused for the name as without a work folder.
+    std::fs::copy(out.join(&name), &kept).unwrap();
+    crate::work_dir::note_request(&kept, &crate::work_dir::fingerprint(&request), None);
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(ask)).await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("exists")), "{v}");
+    assert!(left_in_work(&work).is_empty(), "{:?}", left_in_work(&work));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unchecked_package_in_the_work_folder_is_listed_and_goes_to_the_output_once_checked() {
+    let dir = TempDir::new("fpkg-work-unchecked");
+    let (game, out, work) = (dir.0.join("game"), dir.0.join("out"), dir.0.join("work"));
+    game_folder(&game, "gd", "01.00", &[("eboot.bin", data(120_000))]);
+    std::fs::create_dir_all(&out).unwrap();
+    let job = crate::work_dir::job_dir(&work, &out);
+    let partial = unchecked_package(&game, &job, "G");
+    // As a build in a work folder keeps it: named in the work folder, then moved.
+    let mut u: crate::fpkg::Unchecked =
+        serde_json::from_slice(&std::fs::read(crate::fpkg::check_path(&partial)).unwrap()).unwrap();
+    u.target = Some(out.join("G.pkg"));
+    crate::fpkg::keep_unchecked(&partial, &u).unwrap();
+    let a = start(state(None)).await;
+    let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
+
+    // Listed for the output folder only when the work folder is named.
+    let list = |work: Option<&std::path::Path>| {
+        let mut at = format!("/api/fpkg/unchecked?dir={}", urlencoding(&path(&out)));
+        if let Some(w) = work {
+            at.push_str(&format!("&work_dir={}", urlencoding(&path(w))));
+        }
+        at
+    };
+    let (code, v) = req(a, "GET", &list(None), b"").await;
+    assert_eq!(
+        (code, v["packages"].as_array().map(Vec::len)),
+        (200, Some(0)),
+        "{v}"
+    );
+    let (code, v) = req(a, "GET", &list(Some(&work)), b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["packages"][0]["path"], path(&partial), "{v}");
+    assert_eq!(v["packages"][0]["output"], path(&out.join("G.pkg")), "{v}");
+
+    // A build of that name waits for it.
+    let ask = json!({ "source": path(&game), "output_dir": path(&out), "work_dir": path(&work), "name": "G" });
+    let (code, v) = req(a, "POST", "/api/fpkg/inspect", &body(ask.clone())).await;
+    assert_eq!((code, v["unchecked"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(a, "POST", "/api/fpkg/build", &body(ask)).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("unchecked")),
+        "{v}"
+    );
+
+    // Checked: named, then in the output folder; nothing stays in the work folder.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/fpkg/unchecked/finish",
+        &body(json!({ "path": path(&partial) })),
+    )
+    .await;
+    assert_eq!(code, 202, "{v}");
+    assert_eq!(v["output"], path(&out.join("G.pkg")), "{v}");
+    let end = wait_build(a, v["id"].as_str().unwrap()).await;
+    assert_eq!(end["state"], "done", "{end}");
+    assert!(library::read_package(&out.join("G.pkg")).is_ok());
+    assert!(left_in_work(&work).is_empty(), "{:?}", left_in_work(&work));
 }
 
 fn urlencoding(s: &str) -> String {

@@ -635,7 +635,7 @@ pub(crate) async fn connect_timings(
     axum::extract::Query(q): axum::extract::Query<TimingsQuery>,
 ) -> axum::Json<Value> {
     use ps4upload_ava1::timings;
-    axum::Json(match crate::need_addr(q.addr) {
+    axum::Json(match crate::given_addr(q.addr) {
         Some(addr) => serde_json::json!({ "timing": timings::last(&addr) }),
         None => serde_json::json!({ "consoles": timings::all() }),
     })

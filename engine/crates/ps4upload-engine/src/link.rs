@@ -122,6 +122,9 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
 pub struct LinkFile {
     url: String,
     size: u64,
+    agent: ureq::Agent,
+    /// Downloads left open after a read, for the read that follows on from them.
+    open: Arc<std::sync::Mutex<Vec<Open>>>,
 }
 
 impl LinkFile {
@@ -129,14 +132,46 @@ impl LinkFile {
         Arc::new(LinkFile {
             url: url.to_string(),
             size,
+            agent: agent(),
+            open: Arc::default(),
         })
     }
 }
 
-fn read_range(url: &str, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
-    use std::io::Read;
-    let end = offset + len - 1;
-    let r = agent()
+/// The most downloads of one link kept open at once (the PS4 may read a few places in turn).
+const KEEP_OPEN: usize = 4;
+
+/// One download of a link, from where the last read ended to the end of the file. A read that
+/// follows on takes the next bytes of the same answer, so reading a file in order is one
+/// connection, not a new request (and a new start at low speed) for every piece.
+pub(crate) struct Open {
+    at: u64,
+    body: ureq::BodyReader<'static>,
+}
+
+/// `len` bytes of the link from `offset` on (fewer only at the end of the file). It goes on from
+/// `held` when that one is at `offset`, and otherwise (or when that connection dropped) asks
+/// the server again, from `offset` to the end. `held` is what to read on from next time.
+pub(crate) fn read_on(
+    agent: &ureq::Agent,
+    url: &str,
+    size: u64,
+    held: &mut Option<Open>,
+    offset: u64,
+    len: u64,
+) -> Result<Vec<u8>, RemoteError> {
+    if let Some(mut h) = held.take().filter(|h| h.at == offset) {
+        if let Ok(b) = take(&mut h.body, len) {
+            if b.len() as u64 == len {
+                h.at += len;
+                *held = Some(h);
+                return Ok(b);
+            }
+        }
+        // That connection ended early: ask again below.
+    }
+    let end = size.saturating_sub(1).max(offset);
+    let r = agent
         .get(url)
         .header("User-Agent", "ps4upload")
         .header("Range", &format!("bytes={offset}-{end}"))
@@ -148,12 +183,22 @@ fn read_range(url: &str, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> 
             "{url}: HTTP {s} to a request for bytes {offset}-{end}"
         )));
     }
+    let mut body = r.into_body().into_reader();
+    let out = take(&mut body, len).map_err(|e| io(url, e))?;
+    if out.len() as u64 == len {
+        *held = Some(Open {
+            at: offset + len,
+            body,
+        });
+    }
+    Ok(out)
+}
+
+/// Up to `len` bytes from `r` (fewer only at its end).
+fn take(r: &mut impl std::io::Read, len: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
     let mut out = Vec::new();
-    r.into_body()
-        .into_reader()
-        .take(len)
-        .read_to_end(&mut out)
-        .map_err(|e| io(url, e))?;
+    r.by_ref().take(len).read_to_end(&mut out)?;
     Ok(out)
 }
 
@@ -168,10 +213,32 @@ impl RemoteFile for LinkFile {
             return Ok(Vec::new());
         }
         let len = len.min(self.size - offset);
-        let url = self.url.clone();
-        tokio::task::spawn_blocking(move || read_range(&url, offset, len))
-            .await
-            .map_err(|e| RemoteError::Io(e.to_string()))?
+        let (url, size, agent, open) = (
+            self.url.clone(),
+            self.size,
+            self.agent.clone(),
+            self.open.clone(),
+        );
+        tokio::task::spawn_blocking(move || {
+            let lock = || open.lock().unwrap_or_else(|e| e.into_inner());
+            let mut held = {
+                let mut all = lock();
+                all.iter()
+                    .position(|o| o.at == offset)
+                    .map(|i| all.remove(i))
+            };
+            let r = read_on(&agent, &url, size, &mut held, offset, len);
+            if let Some(h) = held {
+                let mut all = lock();
+                if all.len() >= KEEP_OPEN {
+                    all.remove(0);
+                }
+                all.push(h);
+            }
+            r
+        })
+        .await
+        .map_err(|e| RemoteError::Io(e.to_string()))?
     }
 }
 
@@ -291,6 +358,8 @@ impl ava1::source::Source for Shared {
         Ok(Box::new(LinkReader {
             src: self.0.clone(),
             held: (0, Vec::new()),
+            agent: agent(),
+            open: None,
         }))
     }
 
@@ -315,6 +384,9 @@ struct LinkReader {
     src: Arc<LinkSource>,
     /// What the last read brought: where it starts, and the bytes.
     held: (u64, Vec<u8>),
+    agent: ureq::Agent,
+    /// The download the next read goes on from.
+    open: Option<Open>,
 }
 
 impl ava1::source::ReadAt for LinkReader {
@@ -331,7 +403,7 @@ impl ava1::source::ReadAt for LinkReader {
                 if self.src.cancel.load(std::sync::atomic::Ordering::Relaxed) {
                     return Err(std::io::Error::other("stopped"));
                 }
-                match read_range(&self.src.url, off, want) {
+                match read_on(&self.agent, &self.src.url, size, &mut self.open, off, want) {
                     Ok(b) if !b.is_empty() => break b,
                     Ok(_) => {
                         let m = format!("the link's file ended at {off} of {size} bytes");
@@ -438,6 +510,65 @@ mod tests {
         ] {
             assert!(save_name(no).is_err(), "{no}");
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn reading_a_link_in_order_is_one_download() {
+        use axum::http::{header, HeaderMap, StatusCode};
+        use axum::response::IntoResponse;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let body: Vec<u8> = (0..(1usize << 20) + 5)
+            .map(|i| (i * 7 % 253) as u8)
+            .collect();
+        let served = Arc::new(body.clone());
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        let app = axum::Router::new().route(
+            "/g.pkg",
+            axum::routing::get(move |headers: HeaderMap| {
+                let b = served.clone();
+                count.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    let size = b.len() as u64;
+                    let r = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+                    let Ok(Some((s, e))) = crate::pkg_host::parse_range(r, size) else {
+                        return StatusCode::BAD_REQUEST.into_response();
+                    };
+                    (
+                        StatusCode::PARTIAL_CONTENT,
+                        [(header::CONTENT_RANGE, format!("bytes {s}-{e}/{size}"))],
+                        b[s as usize..=e as usize].to_vec(),
+                    )
+                        .into_response()
+                }
+            }),
+        );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let _ = axum::serve(l, app).await;
+        });
+        let size = body.len() as u64;
+        let f = LinkFile::open_at(&format!("http://127.0.0.1:{port}/g.pkg"), size);
+        let piece = 300_000u64;
+        let mut got = Vec::new();
+        while (got.len() as u64) < size {
+            let b = f.read_at(got.len() as u64, piece).await.unwrap();
+            assert!(!b.is_empty());
+            got.extend_from_slice(&b);
+        }
+        assert_eq!(got, body, "the bytes, in order");
+        assert_eq!(
+            asked.load(Ordering::SeqCst),
+            1,
+            "one request for the whole file"
+        );
+        // A jump back asks again, from there.
+        assert_eq!(f.read_at(10, 20).await.unwrap(), body[10..30].to_vec());
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
+        // And going on from there needs no new request.
+        assert_eq!(f.read_at(30, 5).await.unwrap(), body[30..35].to_vec());
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
     }
 
     #[tokio::test(flavor = "multi_thread")]

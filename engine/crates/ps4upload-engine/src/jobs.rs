@@ -99,7 +99,7 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<JobsQuery>) -> Res
     let last_seq = bus().last_seq();
     let mut rows = local_rows(&st, q.since_seq);
     let mut helper_error = Value::Null;
-    if let (Some(addr), Some(c)) = (crate::need_addr(q.addr), st.client.clone()) {
+    if let (Some(addr), Some(c)) = (crate::given_addr(q.addr), st.client.clone()) {
         match c.job_list(&addr).await {
             Ok(list) => {
                 for j in list {

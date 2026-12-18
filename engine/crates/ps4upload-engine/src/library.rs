@@ -632,7 +632,7 @@ pub async fn scan(
         );
     };
     // With a PS4: compare with what is installed there (its games list).
-    let games = match (crate::need_addr(q.addr), st.client.clone()) {
+    let games = match (crate::given_addr(q.addr), st.client.clone()) {
         (Some(addr), Some(c)) => crate::games::installed(&st, &c, &addr).await.ok(),
         _ => None,
     };
@@ -680,7 +680,7 @@ async fn scan_remote(st: &AppState, dir: &str, addr: Option<String>) -> Response
         }
     }
     let truncated = seen > MAX_FILES || found.len() >= MAX_WALK;
-    let games = match (crate::need_addr(addr), st.client.clone()) {
+    let games = match (crate::given_addr(addr), st.client.clone()) {
         (Some(addr), Some(c)) => crate::games::installed(st, &c, &addr).await.ok(),
         _ => None,
     };
@@ -766,7 +766,7 @@ pub async fn package(
         Ok(p) => p,
         Err(r) => return *r,
     };
-    let games = match (crate::need_addr(q.addr), st.client.clone()) {
+    let games = match (crate::given_addr(q.addr), st.client.clone()) {
         (Some(addr), Some(c)) => crate::games::installed(&st, &c, &addr).await.ok(),
         _ => None,
     };

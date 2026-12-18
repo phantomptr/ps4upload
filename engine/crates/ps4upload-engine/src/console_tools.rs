@@ -303,18 +303,113 @@ pub async fn install_cancel(State(st): State<AppState>, Json(b): Json<CancelBody
     }
 }
 
-/// `GET /api/ps4/addon/uninstall?addr=` → `{available: false, why}`: whether one add-on can be
-/// deleted from the PS4. Not yet on any: the PS4's installer library has a call for it, but what it
-/// takes is not documented, and a wrong guess could delete more than was asked.
-pub async fn addon_uninstall(Query(q): Query<AddrQuery>) -> Response {
-    if crate::need_addr(q.addr).is_none() {
-        return crate::missing_addr();
+/// `GET /api/ps4/addon/uninstall?addr=` → `{available, why}`: whether this PS4's helper can delete
+/// one add-on (a lookup only: nothing is asked of the PS4's installer). A helper from before it:
+/// `available: false, why: "unsupported"`.
+pub async fn addon_uninstall_probe(
+    State(st): State<AppState>,
+    Query(q): Query<AddrQuery>,
+) -> Response {
+    let v = match crate::api::text_call_raw(
+        &st,
+        q.addr,
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "probe" }),
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    Json(addon_probe_answer(&v)).into_response()
+}
+
+/// The helper's installer probe, as the answer about deleting an add-on.
+fn addon_probe_answer(v: &Value) -> Value {
+    if v["addon"] != true {
+        return json!({ "available": false, "why": "unsupported" });
     }
-    Json(json!({
-        "available": false,
-        "why": "the app cannot delete a single add-on yet: delete it on the PS4, in Settings › Storage",
-    }))
-    .into_response()
+    let available = v["ok"] == true && v["available"] == true;
+    let why = if available {
+        ""
+    } else {
+        v["why"].as_str().unwrap_or("")
+    };
+    json!({ "available": available, "why": why })
+}
+
+#[derive(Deserialize)]
+pub struct AddonUninstallBody {
+    #[serde(alias = "host", alias = "console")]
+    pub addr: Option<String>,
+    /// The game's title ID; the add-on's own (in its content ID) is used when it differs.
+    pub title_id: Option<String>,
+    /// `UP0000-CUSA07211_00-DLCONE0000000000`; or give `label` (its last 16 letters and digits).
+    pub content_id: Option<String>,
+    pub label: Option<String>,
+}
+
+/// The add-on's title ID and label: from its content ID (`UP0000-CUSA07211_00-DLCONE0000000000`)
+/// when there is one, else `title_id` and `label`. None when they are not a title ID and a label.
+pub(crate) fn addon_target(
+    title_id: Option<&str>,
+    content_id: Option<&str>,
+    label: Option<&str>,
+) -> Option<(String, String)> {
+    let (tid, label) = match content_id.map(str::trim).filter(|c| !c.is_empty()) {
+        Some(cid) => {
+            let b = cid.as_bytes();
+            if b.len() != 36 || b[6] != b'-' || b[19] != b'-' {
+                return None;
+            }
+            (cid[7..16].to_string(), cid[20..].to_string())
+        }
+        None => (
+            title_id.unwrap_or_default().trim().to_string(),
+            label.unwrap_or_default().trim().to_string(),
+        ),
+    };
+    let label_ok = label.len() == 16 && label.bytes().all(|c| c.is_ascii_alphanumeric());
+    (crate::games::title_id_ok(&tid) && label_ok).then_some((tid, label))
+}
+
+/// `POST /api/ps4/addon/uninstall {addr, title_id, content_id}` (or `label` for `content_id`) →
+/// `{ok:true, title_id, label, path}` once the add-on's folder is gone: the PS4 removes one
+/// installed add-on, as its Settings › Storage does; its package files are not touched. 400
+/// `bad_request`; not installed: 404 `not_found`; its game is running: 409 `game_running`; the PS4
+/// said no: 409 `refused` (`code`); the folder still there 15 s later: 409 `still_there`; a
+/// helper from before it: 400 `bad_request` (the app asks the GET first). Not tested on a PS4 yet.
+pub async fn addon_uninstall(
+    State(st): State<AppState>,
+    Json(b): Json<AddonUninstallBody>,
+) -> Response {
+    let Some(addr) = crate::need_addr(b.addr) else {
+        return crate::missing_addr();
+    };
+    let Some((tid, label)) = addon_target(
+        b.title_id.as_deref(),
+        b.content_id.as_deref(),
+        b.label.as_deref(),
+    ) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "content_id is the add-on's (UP0000-CUSA07211_00-DLCONE0000000000), or title_id and label its last 16 letters and digits",
+        );
+    };
+    ps4upload_core::clog!(Info, "install", "uninstall add-on {tid}/{label}");
+    // The helper waits for the folder to go: this call has a longer wait (api::call_timeout).
+    match crate::api::text_call_value(
+        &st,
+        Some(addr),
+        gen::METHOD_PKG_INSTALL,
+        json!({ "op": "uninstall_addon", "title_id": tid, "label": label }),
+    )
+    .await
+    {
+        Ok(v) => Json(v).into_response(),
+        Err(r) => *r,
+    }
 }
 
 #[derive(Deserialize)]
@@ -362,5 +457,72 @@ mod tests {
         assert!(!super::usb_mount_point("/mnt/usb8"));
         assert!(!super::usb_mount_point("/mnt/ext0"));
         assert!(!super::usb_mount_point("/mnt/usb0/x"));
+    }
+
+    #[test]
+    fn addon_target_from_its_content_id_or_label() {
+        use super::addon_target as t;
+        let one = Some(("CUSA07211".to_string(), "DLCONE0000000000".to_string()));
+        assert_eq!(
+            t(None, Some("UP0000-CUSA07211_00-DLCONE0000000000"), None),
+            one
+        );
+        // The add-on's own title ID wins over the game's (some games use another for theirs).
+        assert_eq!(
+            t(
+                Some("CUSA01778"),
+                Some("EP0006-CUSA01601_00-DOA5LRDLC0000001"),
+                None
+            ),
+            Some(("CUSA01601".to_string(), "DOA5LRDLC0000001".to_string()))
+        );
+        assert_eq!(t(Some("CUSA07211"), None, Some("DLCONE0000000000")), one);
+        assert_eq!(
+            t(Some("CUSA07211"), Some(""), Some("DLCONE0000000000")),
+            one
+        );
+        assert_eq!(t(None, Some("UP0000-CUSA07211_00-DLC1"), None), None);
+        assert_eq!(
+            t(None, Some("UP0000-CUSA07211_00-DLC/../000000000"), None),
+            None
+        );
+        assert_eq!(t(Some("cusa07211"), None, Some("DLCONE0000000000")), None);
+        assert_eq!(t(Some("CUSA07211"), None, Some("DLCONE000000000")), None);
+        assert_eq!(t(Some("CUSA07211"), None, None), None);
+    }
+
+    #[test]
+    fn an_addon_removal_may_take_longer() {
+        use ps4upload_ava1::gen;
+        use serde_json::json;
+        let t = crate::api::call_timeout;
+        let pkg = gen::METHOD_PKG_INSTALL;
+        assert!(t(pkg, &json!({"op": "uninstall_addon"})).as_secs() >= 30);
+        assert_eq!(
+            t(pkg, &json!({"op": "uninstall"})),
+            ps4upload_ava1::CALL_TIMEOUT
+        );
+        assert_eq!(
+            t(gen::METHOD_PROC_LIST, &json!({})),
+            ps4upload_ava1::CALL_TIMEOUT
+        );
+    }
+
+    #[test]
+    fn addon_probe_needs_a_helper_that_has_it() {
+        use serde_json::json;
+        let a = super::addon_probe_answer;
+        assert_eq!(
+            a(&json!({"ok": true, "available": true, "why": ""})),
+            json!({"available": false, "why": "unsupported"})
+        );
+        assert_eq!(
+            a(&json!({"ok": true, "available": true, "why": "", "addon": true})),
+            json!({"available": true, "why": ""})
+        );
+        assert_eq!(
+            a(&json!({"ok": true, "available": false, "why": "no installer", "addon": true})),
+            json!({"available": false, "why": "no installer"})
+        );
     }
 }

@@ -6,6 +6,41 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Installing from an https link is faster.** PS4Upload read the link in small pieces and started a new
+  download for each one, which could hold an install to about 1.5 MiB/s. Now one download runs from start
+  to end. Sending a file from a link to the PS4 works the same way. Not tested on a PS4 yet.
+- **Joining a room with a password says where the password comes from.** The join page showed a bare
+  Password box that looked like an account sign-in, and password managers offered to fill it. Now it says
+  the host set a password for the room and to ask them for it, and password managers leave the box alone.
+- **Hide titles from the Games grid.** Apps that show up like games (a media player, a homebrew launcher)
+  can now be left out: **Hide from Games** in a title's ⋯ menu, or **Hide** in **Select** mode for several.
+  Hidden titles leave the counts and Recently played too. Once something is hidden, a **Hidden** chip lists
+  it, and **Show in Games** in its ⋯ menu (or **Unhide** in **Select** mode) brings it back. Nothing changes
+  on the PS4. Not tested on a PS4 yet.
+- **Workshop: PS4 games whose trophy files would stop them at start.** When a merged update's trophy file is
+  encrypted, the game's own is now kept, and the extra `trophy00.trp` some dumps add (a second copy of the
+  game's first trophy file) is left out of the package. Before, the PS4 could refuse to start the game ("The
+  data is corrupted"). The Workshop also warns before building when a trophy file can't be read or the
+  trophy files don't match the trophy lists the game names. Not tested on a PS4 yet.
+- **Delete an add-on from the PS4 on the game page.** In a game's Add-ons tab, an installed add-on's **⋯**
+  menu has **Delete from the PS4**. After you confirm, the PS4 removes it the way Settings › Storage does,
+  and its package files are not touched, so it installs again from them. Close the game first. The item
+  shows only with this release's helper or newer. Not tested on a PS4 yet.
+- **With one PS4 saved, the engine uses it when a call names none.** A script or an AI assistant that left
+  out the PS4's address got "missing addr" even with only one PS4 in the app. Now that PS4 is used; with
+  several saved, the address is still needed. Not tested on a PS4 yet.
+- **More for AI assistants.** They can now press buttons on the PS4 without Remote Play, read the engine's
+  recent events, read part of a file on the PS4, look at one job, and find out why an install ended (the
+  PS4's code, free space, and the TV's picture when Remote Play runs). Not tested on a PS4 yet.
+- **Workshop: work folder (optional).** Under **③ Options** you can set a **Work folder**, for example
+  on a fast internal drive. Packages and game folders are then made and checked there, and only the
+  finished result goes to your output folder. Useful when the output folder is on a slow USB drive or
+  a network share. If moving the result is stopped or fails, making the same game again with the same
+  settings only finishes the move. Leave it empty and everything works as before. Not tested on a PS4
+  yet.
+
+## 0.0.25
+
 - **Minion: find saves faster.** The Saves page has a search box for a game's name or title ID, and sorts
   by name, title ID or size (#164).
 - **Minion: saves of a game that isn't installed have its name.** They showed only the title ID; now they

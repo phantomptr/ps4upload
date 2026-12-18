@@ -96,6 +96,13 @@ const SETTINGS: &[Setting] = &[
         description: "The sidebar's hidden screens: a list of routes.",
     },
     Setting {
+        name: "games_hidden",
+        key: "games.hidden",
+        kind: Kind::Doc,
+        default: Default_::Null,
+        description: "Title IDs hidden from the Games grid.",
+    },
+    Setting {
         name: "sidebar_closed_sections",
         key: "nav.closed",
         kind: Kind::Doc,
@@ -196,6 +203,13 @@ const SETTINGS: &[Setting] = &[
         kind: Kind::Text,
         default: Default_::Str(""),
         description: "Make package's output folder. Empty: beside the source.",
+    },
+    Setting {
+        name: "package_work_dir",
+        key: "package.work_dir",
+        kind: Kind::Text,
+        default: Default_::Str(""),
+        description: "Where Make package builds and checks before the result goes to the output folder; empty builds in the output folder.",
     },
     Setting {
         name: "package_keep_both",

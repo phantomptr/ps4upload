@@ -4,7 +4,7 @@
  */
 import { memo } from "react";
 import { useNavigate } from "react-router";
-import { Check, CircleDot, Copy as CopyIcon, Download, ExternalLink, Info, PackageOpen, Share2, Shield, ShieldCheck } from "lucide-react";
+import { Check, CircleDot, Copy as CopyIcon, Download, ExternalLink, Eye, EyeOff, Info, PackageOpen, Share2, Shield, ShieldCheck } from "lucide-react";
 import { CollectionCover } from "../../components/CollectionParts";
 import { CoverCaption, CoverFrame, CoverTag, MetaDot } from "../../components/GameIconFrame";
 import { OverflowMenu, type OverflowMenuItem } from "../../components/OverflowMenu";
@@ -14,6 +14,7 @@ import { nextToInstall } from "../../lib/collection";
 import { formatBytes } from "../../lib/format";
 import { gamePageLink } from "../../lib/gamesTab";
 import { playedFor } from "../../lib/playedFor";
+import { useHiddenGamesStore } from "../../state/hiddenGames";
 import { useTr } from "../../state/lang";
 
 /** What is being done to a game right now. */
@@ -50,6 +51,8 @@ export function GameQuickActions({
 }) {
   const tr = useTr();
   const navigate = useNavigate();
+  const hidden = useHiddenGamesStore((st) => !!game.titleId && st.hidden.includes(game.titleId.toUpperCase()));
+  const toggleHidden = useHiddenGamesStore((st) => st.toggle);
   const items: OverflowMenuItem[] = [];
   const first = game.copies[0];
   if (game.titleId) {
@@ -95,6 +98,14 @@ export function GameQuickActions({
       label: packages === 1 ? tr("collection.check_copy") : tr("collection.check_copies", { n: packages }),
       title: tr("collection.check_hint"),
       onSelect: () => actions.check([game]),
+    });
+  // Last: leaves a title (an app, say) out of the grid, or brings it back. Kept by title ID: a
+  // package that names none cannot be hidden.
+  if (game.titleId)
+    items.push({
+      icon: hidden ? <Eye size={12} aria-hidden /> : <EyeOff size={12} aria-hidden />,
+      label: hidden ? tr("games.unhide") : tr("games.hide"),
+      onSelect: () => toggleHidden(game.titleId),
     });
   return <OverflowMenu items={items} ariaLabel={`${tr("more_actions")}: ${game.name}`} buttonTitle={tr("more_actions")} />;
 }

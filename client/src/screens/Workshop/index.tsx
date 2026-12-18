@@ -92,6 +92,8 @@ export default function Workshop() {
 
 // Kept, and shared between the browsers of one server (lib/sharedPrefs).
 const OUTPUT_KEY = "ps4upload.package.output_dir";
+/** Where builds write and read back before the result goes to the output folder. */
+const WORK_KEY = "ps4upload.package.work_dir";
 const KEEP_BOTH_KEY = "ps4upload.package.keep_both";
 const GENTLE_KEY = "ps4upload.package.gentle";
 const MAKE_KEY = "ps4upload.package.make";
@@ -138,6 +140,7 @@ function Maker() {
   const [update, setUpdate] = useState(() => params.get("update") ?? "");
   const [wholeGame, setWholeGame] = useState(false);
   const [outputDir, setOutputDir] = useSaved(OUTPUT_KEY);
+  const [workDir, setWorkDir] = useSaved(WORK_KEY);
   const [name, setName] = useState("");
   const [keepBothNow, setKeepBothNow] = useSaved(KEEP_BOTH_KEY);
   const [gentleNow, setGentleNow] = useSaved(GENTLE_KEY);
@@ -231,6 +234,7 @@ function Maker() {
         update: update.trim() || undefined,
         wholeGame,
         outputDir: outputDir.trim() || undefined,
+        workDir: toServer ? undefined : workDir.trim() || undefined,
         name: name.trim() || undefined,
         leaveOutLanguages: leaveOut,
       })
@@ -246,7 +250,7 @@ function Maker() {
     }, CHECK_DELAY_MS);
     return () => clearTimeout(timer);
     // Re-checked after a build ends too (the file it made is now there).
-  }, [source, update, wholeGame, outputDir, name, leaveOut, tr, build?.state]);
+  }, [source, update, wholeGame, outputDir, workDir, toServer, name, leaveOut, tr, build?.state]);
 
   /** Puts these games in the queue with the choices set here. */
   const enqueue = (sources: string[]) => {
@@ -310,6 +314,7 @@ function Maker() {
         update: inspection.update,
         wholeGame: inspection.wholeGame,
         outputDir: outputDir.trim() || undefined,
+        workDir: toServer ? undefined : workDir.trim() || undefined,
         name: name.trim() || undefined,
         keepBoth,
         gentle,
@@ -550,6 +555,33 @@ function Maker() {
             }
           />
           )}
+          {!toServer && (
+          <PathField
+            id="mkpkg-work-dir"
+            browse={desktop ? undefined : "folder"}
+            label={tr("fpkg.workDir", undefined, "Work folder (optional)")}
+            hint={tr(
+              "fpkg.workDirHint",
+              undefined,
+              "Builds and checks here, then moves the result to the Output folder. Use a fast drive with room for the whole result. Empty: everything happens in the Output folder.",
+            )}
+            value={workDir}
+            onChange={setWorkDir}
+            actions={
+              desktop && (
+                <Button onClick={() => void pickInto(setWorkDir, "folder", tr("fpkg.workDir", undefined, "Work folder (optional)"))}>
+                  <FolderSearch className="h-4 w-4" aria-hidden />
+                  {tr("mkpkg_choose_folder")}
+                </Button>
+              )
+            }
+          />
+          )}
+          {!toServer && workDir.trim() && inspection?.workFree !== undefined && (
+            <p className="-mt-1 text-xs text-[var(--color-muted)]" data-testid="work-free">
+              {tr("fpkg.free", undefined, "Free")}: {formatBytes(inspection.workFree)}
+            </p>
+          )}
           <PathField
             id="mkpkg-name"
             label={tr("mkpkg_name_label")}
@@ -648,7 +680,12 @@ function Maker() {
         </div>
       </Card>
 
-      <UncheckedPackages folders={foldersToLook(outputDir.trim() || inspection?.outputDir || "", build)} running={running} onFinish={finishUnchecked} />
+      <UncheckedPackages
+        folders={foldersToLook(outputDir.trim() || inspection?.outputDir || "", build)}
+        workDir={workDir.trim() || undefined}
+        running={running}
+        onFinish={finishUnchecked}
+      />
       {build && <BuildCard build={build} onStop={() => void stop()} onInstall={install} />}
       <QueueCard onInstall={install} />
     </div>
@@ -747,6 +784,26 @@ function Facts({
           })}
         </p>
       )}
+      {i.merge && i.merge.keptGameTrophies.length > 0 && (
+        <p className="text-[var(--color-muted)]" dir="auto">
+          {tr("mkpkg_trophy_kept", { files: i.merge.keptGameTrophies.join(", ") })}
+        </p>
+      )}
+      {i.trophyWarnings.map((w, n) =>
+        w.kind === "extra" ? (
+          !folder && (
+            <p key={n} className="text-[var(--color-muted)]" dir="auto">
+              {tr("mkpkg_trophy_extra", { path: w.path })}
+            </p>
+          )
+        ) : (
+          <p key={n} role="alert" className="text-[var(--color-warn)]" dir="auto">
+            {w.kind === "unreadable"
+              ? tr("mkpkg_trophy_unreadable", { path: w.path })
+              : tr("mkpkg_trophy_mismatch", { sets: w.ids.length, count: w.files.length, files: w.files.join(", ") })}
+          </p>
+        ),
+      )}
       {!i.canBuild && !(folder && i.canFolder) && (
         <p role="alert" className="whitespace-pre-line text-[var(--color-warn)]">
           {why ? tr(why) : i.why}
@@ -832,7 +889,13 @@ function BuildCard({ build: b, onStop, onInstall }: { build: PackageBuild; onSto
             )}
           </>
         )}
-        {b.state === "cancelled" && <p className="text-[var(--color-muted)]">{tr("mkpkg_stopped")}</p>}
+        {b.state === "cancelled" &&
+          (b.error ? (
+            // Stopped while it was moved: the engine says where the checked result was kept.
+            <p className="whitespace-pre-line text-[var(--color-muted)]">{tr("err_details", { details: b.error })}</p>
+          ) : (
+            <p className="text-[var(--color-muted)]">{tr("mkpkg_stopped")}</p>
+          ))}
         {b.state !== "running" && b.state !== "done" && b.unchecked && (
           <p className="text-[var(--color-warn)]" data-testid="build-unchecked">
             {tr(

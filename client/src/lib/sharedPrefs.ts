@@ -52,6 +52,8 @@ export const SHARED: readonly SharedSetting[] = [
   { id: "nav.hidden", key: APP_SETTINGS, field: "hiddenNav", type: "list" },
   { id: "nav.pinned", key: APP_SETTINGS, field: "pinnedNav", type: "list" },
   { id: "nav.closed", key: "ps4upload.sidebar.closed.v1" },
+  // Games: the titles hidden from the grid.
+  { id: "games.hidden", key: "ps4upload.games.hidden.v1" },
   // Folders.
   { id: "files.start", key: APP_SETTINGS, field: "startFolder", type: "text" },
   { id: "files.folders", key: "ps4upload.files.folders.v1" },
@@ -68,6 +70,7 @@ export const SHARED: readonly SharedSetting[] = [
   { id: "power.keep_ps4_awake", key: APP_SETTINGS, field: "keepPs4Awake", type: "choice", off: "off" },
   // Make package.
   { id: "package.output_dir", key: "ps4upload.package.output_dir", here: true },
+  { id: "package.work_dir", key: "ps4upload.package.work_dir", here: true },
   { id: "package.keep_both", key: "ps4upload.package.keep_both" },
   { id: "package.gentle", key: "ps4upload.package.gentle" },
   { id: "notifications.keep_days", key: "ps4upload.notif_prune_days.v1" },

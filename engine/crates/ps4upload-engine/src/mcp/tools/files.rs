@@ -1,5 +1,5 @@
-//! Files and folders on a PS4: `files_list`, `files_stat`, `files_free_space`, `files_volumes`,
-//! `files_mkdir`, `files_rename`, `files_delete`, `files_download`.
+//! Files and folders on a PS4: `files_list`, `files_stat`, `files_read`, `files_free_space`,
+//! `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download`.
 
 use std::path::Path;
 
@@ -43,6 +43,29 @@ pub(super) fn tools() -> Vec<ToolDef> {
                 &["console", "path"],
             ),
             run: route!(path: "/api/ps4/fs/stat", done: "The path's details."),
+        },
+        ToolDef {
+            name: "files_read",
+            title: "Read a PS4 file",
+            description: "Reads up to 256 KiB of a PS4 file: as text when it is text, as base64 \
+                          otherwise. `offset` reads further on, to page through a longer file or \
+                          read a log's tail. It reads what files_download can.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "console": console(),
+                    "path": text("The file on the PS4, absolute."),
+                    "offset": whole("Where to start, in bytes. Default 0."),
+                    "max_bytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 262144,
+                        "description": "How much to read. Default and maximum 262144 (256 KiB).",
+                    },
+                }),
+                &["console", "path"],
+            ),
+            run: |ctx, args| Box::pin(read(ctx, args)),
         },
         ToolDef {
             name: "files_free_space",
@@ -147,6 +170,84 @@ async fn delete(ctx: ToolCtx, args: Args) -> ToolResult {
     Ok(ToolOutput::ok(summary, answer))
 }
 
+async fn read(ctx: ToolCtx, args: Args) -> ToolResult {
+    use base64::Engine as _;
+    let path = args.required("path")?.to_string();
+    let offset = args.number("offset").unwrap_or(0);
+    let mut body = json!({
+        "addr": args.required("console")?,
+        "path": path,
+        "offset": offset,
+    });
+    if let Some(max) = args.number("max_bytes") {
+        body["max_bytes"] = json!(max);
+    }
+    let answer = ctx.post("/api/ps4/fs/read-preview", &body).await?;
+    let encoded = answer
+        .get("base64")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(encoded) else {
+        return Err(ToolOutput::error(
+            "The engine's answer for that file could not be read.",
+        ));
+    };
+    let eof = answer.get("eof").cloned().unwrap_or(Value::Null);
+    let read = bytes.len();
+    Ok(match text_of(bytes) {
+        // `size` is what the text covers, so `offset + size` is where the next read goes, even
+        // when this read stopped inside a character.
+        Some(text) => ToolOutput::ok(
+            format!(
+                "{} bytes of {path} from offset {offset}, as text.",
+                text.len()
+            ),
+            json!({
+                "path": path,
+                "offset": offset,
+                "size": text.len(),
+                "eof": eof,
+                "encoding": "utf-8",
+                "text": text,
+            }),
+        ),
+        None => ToolOutput::ok(
+            format!("{read} bytes of {path} from offset {offset}, as base64: it is not text."),
+            json!({
+                "path": path,
+                "offset": offset,
+                "size": read,
+                "eof": eof,
+                "encoding": "base64",
+                "base64": encoded,
+            }),
+        ),
+    })
+}
+
+/// Bytes as text, when that is what they are. A read can stop inside a multi-byte character: that
+/// is still text.
+fn text_of(bytes: Vec<u8>) -> Option<String> {
+    if bytes.contains(&0) {
+        return None;
+    }
+    match String::from_utf8(bytes) {
+        Ok(text) => Some(text),
+        Err(e) => {
+            let valid = e.utf8_error().valid_up_to();
+            let incomplete_end = e.utf8_error().error_len().is_none();
+            let bytes = e.into_bytes();
+            incomplete_end
+                .then(|| {
+                    std::str::from_utf8(&bytes[..valid])
+                        .ok()
+                        .map(str::to_string)
+                })
+                .flatten()
+        }
+    }
+}
+
 /// Why `dest` cannot be written as a new file, if it cannot.
 fn dest_problem(dest: &Path) -> Option<String> {
     if !dest.is_absolute() {
@@ -199,6 +300,15 @@ async fn download(ctx: ToolCtx, args: Args) -> ToolResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_is_text_even_cut_inside_a_character() {
+        assert_eq!(text_of(b"hello".to_vec()).as_deref(), Some("hello"));
+        // "é" is two bytes: the read stopped after the first.
+        assert_eq!(text_of(vec![b'a', 0xC3]).as_deref(), Some("a"));
+        assert_eq!(text_of(vec![b'a', 0, b'b']), None);
+        assert_eq!(text_of(vec![0xFF, 0xFE, b'a']), None);
+    }
 
     #[test]
     fn a_download_needs_a_new_file_in_a_folder_that_exists() {

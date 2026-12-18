@@ -863,6 +863,18 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 text(json!({ "ok": false, "err": "game_running" }))
             }
             Some("uninstall") => text(json!({ "ok": true, "title_id": b["title_id"] })),
+            Some("probe") => {
+                text(json!({ "ok": true, "available": true, "why": "", "addon": true }))
+            }
+            Some("uninstall_addon") if b["title_id"] == "CUSA00009" => {
+                text(json!({ "ok": false, "err": "game_running" }))
+            }
+            Some("uninstall_addon") if b["label"] == "NOTHERE000000000" => {
+                text(json!({ "ok": false, "err": "not_installed" }))
+            }
+            Some("uninstall_addon") => text(json!({ "ok": true, "title_id": b["title_id"],
+                "label": b["label"],
+                "path": format!("/user/addcont/{}/{}", b["title_id"].as_str().unwrap_or(""), b["label"].as_str().unwrap_or("")) })),
             _ => text(json!({ "ok": false, "err": "bad_request" })),
         },
         _ => return None,

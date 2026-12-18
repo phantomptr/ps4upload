@@ -17,7 +17,10 @@ web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and
 "reason": "<token>", "code": "<token>"}` (`code` is the same token as `reason`, for clients that
 read `code`; on a PS4's own refusal `code` is the PS4's code, `0x80990088`, as it always was). `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
-`unreachable`. `addr` is the PS4's IP or host name.
+`unreachable`. `addr` is the PS4's IP or host name. A call that needs a PS4 and names none goes to
+the one PS4 on the saved list (`GET /api/consoles/shared`) when exactly one is saved; with none or
+several saved it is refused, 400 `missing addr`. Where `addr` is optional with its own meaning (a
+filter, every PS4, the other PS4 of a copy) it stays as given.
 
 ## Who may call what, behind a proxy, over HTTPS
 
@@ -228,6 +231,7 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 |---|---|
 | `GET /api/ps4/fs/list?addr=&path=&offset=&limit=` | `{"path","entries":[{"name","kind":"file"\|"dir"\|"link","size","mtime"}],"more":bool}` |
 | `GET /api/ps4/fs/stat?addr=&path=` | `{"name","kind","size","mtime"}` |
+| `POST /api/ps4/fs/read-preview` `{"addr","path","offset"?,"max_bytes"?}` | `{"size","eof","base64"}`: up to 256 KiB (`max_bytes`, default and at most 262144) of a PS4 file from `offset` (default 0), read as a download reads it; `eof` true: the read reached the end of the file. Not tested on a PS4 yet |
 | `GET /api/ps4/fs/freespace?addr=&path=` | `{"free":bytes,"total":bytes}` |
 | `POST /api/ps4/fs/mkdir` `{"addr","path"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
@@ -295,7 +299,8 @@ Apps built into the firmware and home-screen folders are left out. Icons are kep
 |---|---|
 | `GET /api/ps4/volumes?addr=` | `{"ok":true,"volumes":[{"path":"/data","fs":"nullfs","total","free","writable":true,"device","drive","drive_id","drive_id_why","drive_name"}]}`: every mounted partition (internal, USB, extended storage). `drive`: the disk it is on (`da1`, the same for a drive's partitions); `drive_id`: the drive's own id, the same wherever it is plugged in (`""`: it can't be told apart), and `drive_id_why` what the helper tried; `drive_name`: the name the user gave it (left out: none). A helper from before these leaves them out |
 | `PUT /api/ps4/drive-name` `{"addr","drive_id","name","path"?}` | `{"ok":true,"drive_id","name"}`: names a drive (at most 40 characters; an empty `name` forgets it). For a drive with no `drive_id` send it empty with the drive's `path` (`/mnt/usb0`): a small hidden file, `.ps4upload-drive-id`, is put at its top to know it by. 400 `bad_request` says why one can't be named |
-| `GET /api/ps4/addon/uninstall?addr=` | `{"available":false,"why"}`: whether one add-on can be deleted from the PS4; not yet on any |
+| `GET /api/ps4/addon/uninstall?addr=` | `{"available","why"}`: whether this PS4's helper can delete one add-on (a lookup only); a helper from before it: `available:false, why:"unsupported"` |
+| `POST /api/ps4/addon/uninstall` `{"addr","title_id","content_id"}` (or `"label"`, the last 16 letters and digits of the content ID, for `content_id`) | `{"ok":true,"title_id","label","path"}` once the add-on's folder is gone: the PS4 removes that one installed add-on, as Settings › Storage does, and its package files are not touched. The add-on's own title ID (in its content ID) is used. Not installed: 404 `not_found`; its game is running: 409 `game_running`; the PS4 said no: 409 `refused` (`code`); still there 15 s later: 409 `still_there`. Not tested on a PS4 yet |
 | `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53,"cpu_usage_pct":23}`: Celsius, and how busy the processor was since the look before, in percent (`null` when the PS4 does not say, and for the usage at the first look; a helper from before it leaves it out). Cheap: fine to poll every few seconds |
 | `GET /api/ps4/hw/info?addr=` | `{"ok":true,"model","cpus","memory","sdk_version","uptime_s"}`: the processor's name, its cores, memory in bytes, the system software as `0xMMmm0000` (9.00 is `0x09000000`) and seconds since it started, from the helper's sysctls; each `null` when the PS4 does not say. A helper from before this: 502 `unsupported`. Not tried on a PS4 yet |
 | `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
@@ -835,16 +840,16 @@ the engine's data folder; a title the site does not know is not asked about agai
 
 | Route | Answer |
 |---|---|
-| `POST /api/fpkg/inspect` `{"source","update"?,"whole_game"?,"output_dir"?,"name"?,"leave_out_languages"?:["fr",…]}` | `{"source","update","whole_game","kind":"game"\|"patch"\|"addon"\|"other","title","title_id","content_id","version","category","package","delta","addon_data","update_facts","merge":{"title_id","title","game_version","update_version","replaced","added"}?,"files","bytes","estimate","can_build","why"?,"why_code"?,"output_dir","name","output","output_exists","unchecked","can_folder","folder_output","folder_exists","free","needed","room","left_out_files"?,"left_out_bytes"?}`: nothing is written. `unchecked`: a package of that name was written in full but never checked (below). `leave_out_languages`: the files of those languages (as `languages` lists them) are left out of what is made; an unknown code: 400 `bad_request` |
-| `POST /api/fpkg/build` `{…as inspect,"keep_both"?,"gentle"?,"make"?:"pkg"\|"folder","destination"?}` | 202 and the build's status (below), with its `id`. `make: "folder"`: the package's (or the merged game's) files are written out as a game folder, `folder_output` in `inspect`; a folder as it is: 400 `bad_request`. `destination` `{"kind":"server","source_id","dir"}` (a game folder only, else 400): the folder is written straight to that folder on a saved server, each file under a `.part` name, renamed and its size read back, `eboot.bin` and `sce_sys/param.sfo` last; one file at a time passes through this computer's temporary folder (507 `no_space` when the largest does not fit there); the server is reached first (unknown: 404, can't be written: 502 `server`); a folder of that name there: 409 `exists` unless `keep_both`. An unchecked package of the name in the way: 409 `unchecked`. Not tried on a PS4 yet |
+| `POST /api/fpkg/inspect` `{"source","update"?,"whole_game"?,"output_dir"?,"work_dir"?,"name"?,"leave_out_languages"?:["fr",…]}` | `{"source","update","whole_game","kind":"game"\|"patch"\|"addon"\|"other","title","title_id","content_id","version","category","package","delta","addon_data","update_facts","merge":{"title_id","title","game_version","update_version","replaced","added","kept_game_trophies"?:[path]}?,"files","bytes","estimate","can_build","why"?,"why_code"?,"output_dir","name","output","output_exists","unchecked","can_folder","folder_output","folder_exists","free","needed","work_dir","work_free","room","left_out_files"?,"left_out_bytes"?,"trophy_warnings":[{"kind":"unreadable"\|"extra","path"}\|{"kind":"mismatch","ids":[id],"files":[name]}]}`: nothing is written. `kept_game_trophies`: trophy files the update carries encrypted, for which the game's own are kept. `trophy_warnings`: a trophy file that can't be read (it may be encrypted), the extra `trophy00.trp` a dump adds that the package leaves out, or trophy files that don't match the trophy sets `sce_sys/npbind.dat` names (with both lists); each can stop the game at start with "The data is corrupted". `unchecked`: a package of that name was written in full but never checked (below), in the output folder or the work folder. `work_dir`/`work_free`: the work folder asked for and the room in it (`null` without one, or when it is the output folder); `room` then needs both. `leave_out_languages`: the files of those languages (as `languages` lists them) are left out of what is made; an unknown code: 400 `bad_request` |
+| `POST /api/fpkg/build` `{…as inspect,"keep_both"?,"gentle"?,"make"?:"pkg"\|"folder","destination"?}` | 202 and the build's status (below), with its `id`. `make: "folder"`: the package's (or the merged game's) files are written out as a game folder, `folder_output` in `inspect`; a folder as it is: 400 `bad_request`. `destination` `{"kind":"server","source_id","dir"}` (a game folder only, else 400): the folder is written straight to that folder on a saved server, each file under a `.part` name, renamed and its size read back, `eboot.bin` and `sce_sys/param.sfo` last; one file at a time passes through this computer's temporary folder (507 `no_space` when the largest does not fit there); the server is reached first (unknown: 404, can't be written: 502 `server`); a folder of that name there: 409 `exists` unless `keep_both`. An unchecked package of the name in the way: 409 `unchecked`. `work_dir` (not for a server): see below. Not tried on a PS4 yet |
 | `POST /api/fpkg/languages` `{"source","update"?,"whole_game"?}` | `{"languages":[{"code","name","files","bytes","examples":[path]}],"total_bytes"}`: the languages the game's file and folder names name, the largest first; only names are read, and what every build needs (`sce_sys/`, `sce_module/`, `eboot.bin`, libraries) is never offered. Refused as `inspect` refuses |
-| `GET /api/fpkg/unchecked?dir=` | `{"packages":[{"path","bytes","output","title","version"}]}`: the packages in that folder a build wrote in full but never checked (it, or the engine, stopped while it read them back): `<name>.pkg.partial`, with what it should read back as kept beside it as `<name>.pkg.partial.check` |
-| `POST /api/fpkg/unchecked/finish` `{"path"}` | 202 and the check's status, followed as a build's: the package is read back against what was written and, when it reads the same, named `output`. Nothing is built again; when the check fails the package is kept as it is. Not one: 404 `not_found`; a build running: 409 `busy`; a file of its name there: 409 `exists` |
+| `GET /api/fpkg/unchecked?dir=&work_dir=` | `{"packages":[{"path","bytes","output","title","version"}]}`: the packages in that folder (with `work_dir`, also in the work folder's folder for it; `output` is where each goes once checked) a build wrote in full but never checked (it, or the engine, stopped while it read them back): `<name>.pkg.partial`, with what it should read back as kept beside it as `<name>.pkg.partial.check` |
+| `POST /api/fpkg/unchecked/finish` `{"path"}` | 202 and the check's status, followed as a build's: the package is read back against what was written and, when it reads the same, named `output` (one in a work folder is named there and then moved to `output`, as a build's result is). Nothing is built again; when the check fails the package is kept as it is. Not one: 404 `not_found`; a build running: 409 `busy`; a file of its name there: 409 `exists` |
 | `POST /api/fpkg/unchecked/delete` `{"path"}` | `{"ok":true}`: the unchecked package and what was kept beside it are removed. Not one: 404 `not_found`; it is being checked: 409 `busy` |
 | `POST /api/fpkg/files` `{"source"}` | `{"files":[{"path","size"}],"count","bytes","empty_dirs","truncated"}`: the files inside a package (or game folder), at most 50 000 listed |
 | `GET /api/fpkg/file?source=&path=` | One of those files, to save; not in it: 404 `not_found`; over 512 MiB: 400 `too_big` |
 | `GET /api/fpkg/builds` | `{"builds":[status,…]}`, newest first |
-| `GET /api/fpkg/builds/{id}` | `{"id","make":"pkg"\|"folder","state":"running"\|"done"\|"failed"\|"cancelled","stage":"write"\|"hash"\|"verify","done","total","progress","bytes","source","update","output","server","title","content_id","version","started_ms","elapsed_ms","size"?,"files"?,"error"?,"unchecked"?:{"path","bytes"}}`. `server`: the saved server a game folder goes to (`output` is a path there). `unchecked`: stopped while it was read back, the whole package is kept to be checked (`unchecked/finish`) |
+| `GET /api/fpkg/builds/{id}` | `{"id","make":"pkg"\|"folder","state":"running"\|"done"\|"failed"\|"cancelled","stage":"write"\|"hash"\|"verify"\|"move","done","total","progress","bytes","source","update","output","server","moves","title","content_id","version","started_ms","elapsed_ms","size"?,"files"?,"error"?,"unchecked"?:{"path","bytes"}}`. `server`: the saved server a game folder goes to (`output` is a path there). `moves`: made in a work folder on another drive, so the result is copied to `output` in the `move` stage. `unchecked`: stopped while it was read back, the whole package is kept to be checked (`unchecked/finish`) |
 | `POST /api/fpkg/builds/{id}/cancel` | the status; the build stops at its next block and removes what it wrote, except a package already written in full (stopped while it is read back), which is kept to be checked |
 
 Makes a PS4 fake package the PS4's installer takes, on this computer. `source` is a game: a folder
@@ -870,6 +875,20 @@ file. The package holds the files as they are, not compressed, so it can be larg
 compressed package it was made from. `progress` runs from 0 to 1 over writing, hashing and the
 read-back. `gentle` uses about half the cores at low priority. Finished builds are listed for 6
 hours, and none survive an engine restart. Not tried on a PS4 yet.
+
+`work_dir` (a full path on this computer, for example a fast internal drive when the output folder
+is on a USB drive or a network share) moves all of that there: the build writes and reads back in
+`<work_dir>/ps4upload-work/<one folder per output folder>/`, and only the finished, checked result
+goes to `output_dir`: renamed when both are on one drive, otherwise copied in the `move` stage
+(`moves: true`), read back in full and then named, never over anything. The room is needed in
+both. A move that fails or is stopped removes its copy and keeps the checked result in the work
+folder, noted with a hash of its request (where it goes, `keep_both` and `gentle` don't count; the
+source's and update's bytes, files and latest change do): the same request again only moves it, as
+a job in the `move` stage. If the output name was taken meanwhile, the kept result is removed
+instead. Another request's result at the same name, and leftovers of builds that never finished,
+are removed; what no run comes back for is removed after 7 days. Empty, or the output folder
+itself: everything happens in the output folder. A work folder inside the game (or update) folder:
+400 `bad_request`. A game folder written to a server doesn't use it. Not tried on a PS4 yet.
 
 ## Installing packages
 
@@ -1599,13 +1618,13 @@ assistant connected to it can do whatever you can on your PS4.
 
 | Area | Tools |
 |---|---|
-| The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
+| The engine and logs | `engine_version`, `engine_events_recent`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
 | PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `consoles_list`, `devices_list`, `power_wake`, `hw_info` |
-| Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
+| Files on the PS4 | `files_list`, `files_stat`, `files_read`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
 | The queue | `queue_list`, `queue_add`, `queue_pause`, `queue_resume`, `queue_remove`, `queue_move`, `queue_wait` |
-| Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `install_history`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
+| Jobs on the PS4 | `jobs_list`, `jobs_get`, `jobs_wait`, `jobs_cancel` |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `install_watch`, `install_history`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `saves_server_list`, `saves_server_fetch`, `cheats_list`, `cheats_get`, `cheats_toggle`, `cheats_add`, `cheats_remove` |
 | Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
@@ -1615,6 +1634,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Mesh Drive | `drive_list`, `drive_sync`, `drive_pause` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Processes, ports and the shell | `processes_list`, `processes_kill`, `net_ports`, `shell_run` |
+| Pressing buttons without Remote Play | `console_pad`, `console_pad_release` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
 | Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write`, `files_extract` (a copy, an unpacking or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
 | Stopping an install | `install_cancel_on_console` |

@@ -98,10 +98,13 @@ export function UncheckedPackagesView(props: {
  *  and offers what it finds. */
 export function UncheckedPackages({
   folders,
+  workDir,
   running,
   onFinish,
 }: {
   folders: string[];
+  /** The work folder builds use: what they left there for these folders is offered too. */
+  workDir?: string;
   /** A build runs: nothing is offered meanwhile. */
   running: boolean;
   /** Starts the check of one; resolves once it started (or failed to). */
@@ -113,16 +116,17 @@ export function UncheckedPackages({
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = folders.join("\n");
+  const work = workDir?.trim() ?? "";
 
   const load = useCallback(async () => {
     const all: UncheckedPackage[] = [];
     for (const dir of key ? key.split("\n") : []) {
-      for (const p of await listUncheckedPackages(dir, { quiet: true }).catch(() => [])) {
+      for (const p of await listUncheckedPackages(dir, { quiet: true }, work || undefined).catch(() => [])) {
         if (!all.some((x) => x.path === p.path)) all.push(p);
       }
     }
     setFound(all);
-  }, [key]);
+  }, [key, work]);
 
   useEffect(() => {
     if (!running) void load();

@@ -93,3 +93,11 @@ int apps_title_id_ok(const char *t) {
     return 1;
 }
 
+int apps_addon_label_ok(const char *l) {
+    int i;
+    if (!l || strlen(l) != 16) return 0;
+    for (i = 0; i < 16; i++)
+        if (!((l[i] >= 'A' && l[i] <= 'Z') || (l[i] >= 'a' && l[i] <= 'z') || (l[i] >= '0' && l[i] <= '9'))) return 0;
+    return 1;
+}
+

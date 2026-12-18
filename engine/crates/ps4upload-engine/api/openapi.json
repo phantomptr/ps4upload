@@ -104,6 +104,41 @@
         ],
         "type": "object"
       },
+      "AddonUninstallBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "content_id": {
+            "description": "`UP0000-CUSA07211_00-DLCONE0000000000`; or give `label` (its last 16 letters and digits).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "description": "The game's title ID; the add-on's own (in its content ID) is used when it differs.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AgainBody": {
         "properties": {
           "ids": {
@@ -2602,6 +2637,13 @@
           "whole_game": {
             "description": "The source is a whole game whose param.sfo says update (dumped with its update\ninstalled): it becomes a package of the game at that version.",
             "type": "boolean"
+          },
+          "work_dir": {
+            "description": "Where a build writes and reads back before only the finished result goes to `output_dir`,\nfor example a fast drive when the output folder is on a slow USB drive or a network\nshare; a full path on this computer. Empty, or the output folder itself: everything\nhappens in the output folder. Not used for a game folder written to a server.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -4520,6 +4562,40 @@
           "engine_ok",
           "console"
         ],
+        "type": "object"
+      },
+      "ReadPreviewBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "max_bytes": {
+            "description": "How much at most (default and at most 256 KiB).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "description": "Where to start, in bytes (default 0).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "ReadReq": {
@@ -11666,7 +11742,7 @@
     },
     "/api/fpkg/build": {
       "post": {
-        "description": "`POST /api/fpkg/build`: checks the request as `inspect` does, then makes the package in the\nbackground: 202 with the build's status. Refused before anything is written: what `inspect`\nrefuses (400), a package that can't be made of the source (400 with its `why_code` as the\nreason), too little room where it goes (507 `no_space`), a file of its name already there\n(409 `exists`, unless `keep_both`) and another build running (409 `busy`, with its `id`).",
+        "description": "`POST /api/fpkg/build`: checks the request as `inspect` does, then makes the package in the\nbackground: 202 with the build's status. Refused before anything is written: what `inspect`\nrefuses (400), a package that can't be made of the source (400 with its `why_code` as the\nreason), too little room where it goes (507 `no_space`), a file of its name already there\n(409 `exists`, unless `keep_both`) and another build running (409 `busy`, with its `id`).\nWith `work_dir`, the room is needed there too, and a work folder inside the game (or update)\nfolder is refused (400 `bad_request`); a result of the same request whose move failed earlier\nis only moved (a job in the `move` stage).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -12137,12 +12213,24 @@
     },
     "/api/fpkg/unchecked": {
       "get": {
-        "description": "`GET /api/fpkg/unchecked?dir=` → `{packages:[{path, bytes, output, title, version}]}`: the\npackages in `dir` a build wrote in full and never checked (it, or the engine, stopped while\nit read them back). Not the one a build is working on now.",
+        "description": "`GET /api/fpkg/unchecked?dir=&work_dir=` → `{packages:[{path, bytes, output, title,\nversion}]}`: the packages in `dir` (and, with `work_dir`, in the work folder's folder for\n`dir`) a build wrote in full and never checked (it, or the engine, stopped while it read them\nback). `output` is where each goes once checked. Not the one a build is working on now.",
         "parameters": [
           {
             "description": "A folder on this computer: its full path.",
             "in": "query",
             "name": "dir",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The work folder builds into `dir` use: its packages for `dir` are listed too.",
+            "in": "query",
+            "name": "work_dir",
             "required": false,
             "schema": {
               "type": [
@@ -19888,7 +19976,7 @@
     },
     "/api/ps4/addon/uninstall": {
       "get": {
-        "description": "`GET /api/ps4/addon/uninstall?addr=` → `{available: false, why}`: whether one add-on can be\ndeleted from the PS4. Not yet on any: the PS4's installer library has a call for it, but what it\ntakes is not documented, and a wrong guess could delete more than was asked.",
+        "description": "`GET /api/ps4/addon/uninstall?addr=` → `{available, why}`: whether this PS4's helper can delete\none add-on (a lookup only: nothing is asked of the PS4's installer). A helper from before it:\n`available: false, why: \"unsupported\"`.",
         "parameters": [
           {
             "in": "query",
@@ -19910,24 +19998,18 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "properties": {
-                    "available": {
-                      "type": "boolean"
-                    },
-                    "why": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
-            "description": "Success."
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
           },
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -19946,6 +20028,107 @@
               "console"
             ],
             "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/addon/uninstall {addr, title_id, content_id}` (or `label` for `content_id`) →\n`{ok:true, title_id, label, path}` once the add-on's folder is gone: the PS4 removes one\ninstalled add-on, as its Settings › Storage does; its package files are not touched. 400\n`bad_request`; not installed: 404 `not_found`; its game is running: 409 `game_running`; the PS4\nsaid no: 409 `refused` (`code`); the folder still there 15 s later: 409 `still_there`; a\nhelper from before it: 400 `bad_request` (the app asks the GET first). Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddonUninstallBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "op": {
+                      "type": "string"
+                    },
+                    "title_id": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete one installed add-on from a PS4",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
             "name": "addr",
             "required": true
           },
@@ -23608,6 +23791,72 @@
           }
         },
         "summary": "Move a file or folder on the PS4 (a rename, or a job to another drive)",
+        "tags": [
+          "console-files"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/fs/read-preview": {
+      "post": {
+        "description": "`POST /api/ps4/fs/read-preview {addr, path, offset?, max_bytes?}` → `{size, eof, base64}`: up\nto 256 KiB of a PS4 file from `offset`, read the way a download reads it (the folders the\nhelper may read). `eof` true: the read reached the file's end.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "base64": {},
+                    "eof": {
+                      "type": "boolean"
+                    },
+                    "size": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Up to 256 KiB of a PS4 file from an offset, as base64",
         "tags": [
           "console-files"
         ],

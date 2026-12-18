@@ -1,10 +1,14 @@
-//! The engine itself and the logs: `engine_version`, `logs_recent`, `logs_helper`,
-//! `logs_level_get`, `logs_level_set`.
+//! The engine itself and the logs: `engine_version`, `engine_events_recent`, `logs_recent`,
+//! `logs_helper`, `logs_level_get`, `logs_level_set`.
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::route::{route, whole};
-use super::{console, object, Kind, ToolDef};
+use super::{console, object, Args, Kind, ToolCtx, ToolDef, ToolOutput, ToolResult};
+
+const DEFAULT_EVENT_MINUTES: u64 = 60;
+const DEFAULT_EVENTS: u64 = 200;
+const MAX_EVENTS: u64 = crate::event_journal::READ_MAX as u64;
 
 pub(super) fn tools() -> Vec<ToolDef> {
     vec![
@@ -16,6 +20,36 @@ pub(super) fn tools() -> Vec<ToolDef> {
             kind: Kind::Read,
             schema: object(json!({}), &[]),
             run: route!(path: "/api/version", done: "The engine's version."),
+        },
+        ToolDef {
+            name: "engine_events_recent",
+            title: "Recent engine events",
+            description: "What the engine recorded lately, newest last: transfers, the queue, \
+                          installs, jobs, notifications and changes made through the API. The \
+                          first place to look when something went wrong and nobody saw it.",
+            kind: Kind::Read,
+            schema: object(
+                json!({
+                    "minutes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "How far back to look. Default 60.",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": MAX_EVENTS,
+                        "description": "At most this many, the newest ones. Default 200.",
+                    },
+                    "cat": {
+                        "type": "string",
+                        "description": "Only these categories, separated by commas: transfers, \
+                                        queue, install, jobs, notification, audit.",
+                    },
+                }),
+                &[],
+            ),
+            run: |ctx, args| Box::pin(events(ctx, args)),
         },
         ToolDef {
             name: "logs_recent",
@@ -89,6 +123,33 @@ pub(super) fn tools() -> Vec<ToolDef> {
             run: route!(method: "POST", path: "/api/ps4/log-level", done: "Log levels set."),
         },
     ]
+}
+
+async fn events(ctx: ToolCtx, args: Args) -> ToolResult {
+    let minutes = args
+        .number("minutes")
+        .unwrap_or(DEFAULT_EVENT_MINUTES)
+        .max(1);
+    let since = crate::logs::now_ms().saturating_sub(minutes.saturating_mul(60_000));
+    let limit = args
+        .number("limit")
+        .unwrap_or(DEFAULT_EVENTS)
+        .clamp(1, MAX_EVENTS);
+    let mut query = vec![("since", since.to_string()), ("limit", limit.to_string())];
+    if let Some(cat) = args.text("cat") {
+        query.push(("kinds", cat.to_string()));
+    }
+    let answer = ctx.get("/api/event-journal", &query).await?;
+    let count = answer
+        .get("lines")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+    let summary = if answer.get("enabled") == Some(&Value::Bool(false)) {
+        "The engine keeps no event record: it has no data folder.".to_string()
+    } else {
+        format!("{count} event(s) from the last {minutes} minute(s).")
+    };
+    Ok(ToolOutput::ok(summary, answer))
 }
 
 #[cfg(test)]

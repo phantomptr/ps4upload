@@ -101,7 +101,7 @@ fn clean(p: Option<String>) -> Option<String> {
 
 fn ask(st: &AppState, b: CopyToBody) -> Result<Ask, Box<Response>> {
     let from = need_addr(b.addr).ok_or_else(|| Box::new(missing_addr()))?;
-    let to = need_addr(b.to).ok_or_else(|| bad("to is the other PS4's address"))?;
+    let to = crate::given_addr(b.to).ok_or_else(|| bad("to is the other PS4's address"))?;
     if ava1_client::host_of(&from) == ava1_client::host_of(&to) {
         return Err(bad(same()));
     }

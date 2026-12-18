@@ -591,7 +591,7 @@ pub async fn copy_to(State(st): State<AppState>, Json(b): Json<CopyBody>) -> Res
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
     };
-    let Some(to) = need_addr(b.to) else {
+    let Some(to) = crate::given_addr(b.to) else {
         return bad("to is the other PS4's address");
     };
     if to == addr {

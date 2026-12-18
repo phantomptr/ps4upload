@@ -99,6 +99,71 @@ pub async fn fs_stat(State(st): State<AppState>, Query(q): Query<PathQuery>) -> 
     }
 }
 
+/// Most a read preview answers: 256 KiB.
+const READ_PREVIEW_MAX: u64 = 256 * 1024;
+
+#[derive(Deserialize)]
+pub struct ReadPreviewBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    path: Option<String>,
+    /// Where to start, in bytes (default 0).
+    #[serde(default)]
+    offset: u64,
+    /// How much at most (default and at most 256 KiB).
+    #[serde(default)]
+    max_bytes: Option<u64>,
+}
+
+/// `POST /api/ps4/fs/read-preview {addr, path, offset?, max_bytes?}` → `{size, eof, base64}`: up
+/// to 256 KiB of a PS4 file from `offset`, read the way a download reads it (the folders the
+/// helper may read). `eof` true: the read reached the file's end.
+pub async fn fs_read_preview(
+    State(st): State<AppState>,
+    Json(b): Json<ReadPreviewBody>,
+) -> Response {
+    use base64::Engine as _;
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(path) = absolute(b.path) else {
+        return bad_path();
+    };
+    let want = b
+        .max_bytes
+        .unwrap_or(READ_PREVIEW_MAX)
+        .clamp(1, READ_PREVIEW_MAX);
+    let mut data: Vec<u8> = Vec::new();
+    let mut eof = false;
+    while (data.len() as u64) < want && !eof {
+        let left = want - data.len() as u64;
+        let at = b.offset.saturating_add(data.len() as u64);
+        match c
+            .fs_read(
+                &addr,
+                &path,
+                at,
+                left.min(u64::from(gen::FS_READ_MAX)) as u32,
+            )
+            .await
+        {
+            Ok(r) => {
+                eof = r.eof != 0 || r.data.is_empty();
+                data.extend_from_slice(&r.data);
+            }
+            Err(e) => return ava1_err(&e),
+        }
+    }
+    data.truncate(want as usize);
+    Json(json!({
+        "size": data.len(),
+        "eof": eof,
+        "base64": base64::engine::general_purpose::STANDARD.encode(&data),
+    }))
+    .into_response()
+}
+
 /// `GET /api/ps4/fs/freespace?addr=&path=`
 pub async fn fs_freespace(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
     let (c, addr) = match client_and_addr(&st, q.addr) {
@@ -736,11 +801,9 @@ pub(crate) async fn text_call_raw(
     body: Value,
 ) -> Result<Value, Box<Response>> {
     let (c, addr) = client_and_addr(st, addr)?;
+    let timeout = call_timeout(method, &body);
     let body = serde_json::to_vec(&body).unwrap_or_default();
-    let reply = match c
-        .call(&addr, method, &body, ps4upload_ava1::CALL_TIMEOUT)
-        .await
-    {
+    let reply = match c.call(&addr, method, &body, timeout).await {
         Ok(r) => r,
         Err(e) => return Err(Box::new(ava1_err(&e))),
     };
@@ -753,6 +816,16 @@ pub(crate) async fn text_call_raw(
     })
 }
 
+/// How long the helper may take to answer: removing an add-on (`pkg.install` `uninstall_addon`)
+/// waits for the PS4's call and then up to 15 s for the add-on's folder to go.
+pub(crate) fn call_timeout(method: u16, body: &Value) -> std::time::Duration {
+    if method == gen::METHOD_PKG_INSTALL && body["op"] == "uninstall_addon" {
+        std::time::Duration::from_secs(45)
+    } else {
+        ps4upload_ava1::CALL_TIMEOUT
+    }
+}
+
 /// [`text_call`], with the helper's `{ok:true, ...}` answer as a value for the caller to use.
 pub(crate) async fn text_call_value(
     st: &AppState,
@@ -760,6 +833,7 @@ pub(crate) async fn text_call_value(
     method: u16,
     body: Value,
 ) -> Result<Value, Box<Response>> {
+    let body_op = body["op"].as_str().unwrap_or("").to_string();
     let v = text_call_raw(st, addr, method, body).await?;
     if v.get("ok") == Some(&Value::Bool(true)) {
         return Ok(v);
@@ -778,6 +852,11 @@ pub(crate) async fn text_call_value(
             StatusCode::CONFLICT,
             "game_running",
             "that game is running on the PS4: close it first",
+        ),
+        "not_installed" if body_op == "uninstall_addon" => api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "that add-on is not installed",
         ),
         "not_installed" => api_err(
             StatusCode::NOT_FOUND,
@@ -878,6 +957,11 @@ pub(crate) async fn text_call_value(
             StatusCode::CONFLICT,
             "refused",
             "the PS4 did not keep the change: what was there before was put back",
+        ),
+        "still_there" => api_err(
+            StatusCode::CONFLICT,
+            "still_there",
+            "the PS4 took the request, but the files were still there after 15 s: look again later",
         ),
         "changed" => api_err(
             StatusCode::CONFLICT,
@@ -1405,7 +1489,7 @@ pub async fn bugreport(
     body: Option<Json<crate::bugreport::Request>>,
 ) -> Response {
     let mut req = body.map(|Json(b)| b).unwrap_or_default();
-    req.addr = need_addr(req.addr.take());
+    req.addr = crate::given_addr(req.addr.take());
     let status = match (&st.client, &req.addr) {
         (Some(c), Some(a)) => c.node_status(a).await.ok().map(|s| crate::status_json(&s)),
         _ => None,

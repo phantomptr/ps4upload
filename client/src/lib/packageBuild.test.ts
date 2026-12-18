@@ -42,6 +42,7 @@ describe("make package", () => {
 
   it("shows a build's stage, end and progress", () => {
     expect(stageKey("verify")).toBe("mkpkg_stage_verify");
+    expect(stageKey("move")).toBe("fpkg.stage.move");
     expect(buildOutcome("cancelled")).toBe("stopped");
     expect(buildOutcome("done")).toBe("done");
     expect(buildBytes(0.5, 1000)).toEqual({ bytes: 500, totalBytes: 1000 });
@@ -79,7 +80,20 @@ describe("make package", () => {
     const i = parseInspection({
       source: "/g",
       kind: "game",
-      merge: { title_id: "CUSA1", game_version: "01.00", update_version: "01.05", replaced: 3, added: 1 },
+      merge: {
+        title_id: "CUSA1",
+        game_version: "01.00",
+        update_version: "01.05",
+        replaced: 3,
+        added: 1,
+        kept_game_trophies: ["sce_sys/trophy/trophy00.trp"],
+      },
+      trophy_warnings: [
+        { kind: "extra", path: "sce_sys/trophy/trophy00.trp" },
+        { kind: "mismatch", ids: ["NPWR00001_00"], files: ["trophy00.trp", "trophy02.trp"] },
+        { kind: "unreadable" },
+        { kind: "other", path: "x" },
+      ],
       can_build: true,
       free: 10,
       needed: 5,
@@ -87,13 +101,27 @@ describe("make package", () => {
       output: "/g.pkg",
     });
     expect(i.merge?.updateVersion).toBe("01.05");
+    expect(i.merge?.keptGameTrophies).toEqual(["sce_sys/trophy/trophy00.trp"]);
+    expect(i.trophyWarnings).toEqual([
+      { kind: "extra", path: "sce_sys/trophy/trophy00.trp" },
+      { kind: "mismatch", ids: ["NPWR00001_00"], files: ["trophy00.trp", "trophy02.trp"] },
+    ]);
     expect(i.canBuild && i.room && i.free === 10).toBe(true);
     const empty = parseInspection(null);
     expect(empty.kind).toBe("other");
     expect(empty.canBuild).toBe(false);
     expect(empty.free).toBeUndefined();
+    expect(empty.trophyWarnings).toEqual([]);
     const b = parseBuild({ id: "pkg-1", state: "done", stage: "verify", progress: 3, size: 7 });
     expect([b.state, b.stage, b.progress, b.size]).toEqual(["done", "verify", 1, 7]);
     expect(parseBuild({ state: "weird" }).state).toBe("running");
+  });
+
+  it("reads a build in a work folder: the room there, and the move to the output folder", () => {
+    expect(parseInspection({ work_free: 42 }).workFree).toBe(42);
+    expect(parseInspection({ work_free: null }).workFree).toBeUndefined();
+    const b = parseBuild({ id: "pkg-2", state: "running", stage: "move", moves: true });
+    expect([b.stage, b.moves]).toEqual(["move", true]);
+    expect(parseBuild({ stage: "verify" }).moves).toBeUndefined();
   });
 });

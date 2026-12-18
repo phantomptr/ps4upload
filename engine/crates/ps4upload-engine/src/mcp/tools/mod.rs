@@ -21,6 +21,7 @@ mod jobs;
 mod mesh;
 mod messages;
 mod packages;
+mod pad;
 mod payloads;
 mod power;
 mod processes;
@@ -119,6 +120,7 @@ fn all() -> &'static [ToolDef] {
             processes::tools(),
             messages::tools(),
             registry::tools(),
+            pad::tools(),
             users::tools(),
             backup::tools(),
             care::tools(),
@@ -526,9 +528,11 @@ fn hint_for(reply: &ApiReply, reason: Option<&str>, said: &str) -> Option<&'stat
                  (payloads_send_helper) adds it; ask the user first."
             }
             "busy" => "Something else is running on that PS4 for this: wait and try again.",
+            // Not a finding of rest mode: a PS4 in rest mode is answered as such (`power`).
             "unreachable" => {
-                "The PS4 did not answer. Check the address (consoles_discover), that the PS4 is on \
-                 and on the network, and that the helper runs (consoles_status)."
+                "The PS4 did not answer. Check the address: a call without `console` goes to the \
+                 default consoles_list names. Then check that the PS4 is on and on the network \
+                 (consoles_discover), and that the helper runs (consoles_status)."
             }
             "game_running" => "A game runs on the PS4: ask the user to close it first.",
             "exists" => "Something with that name is already there: nothing was replaced.",
@@ -550,7 +554,10 @@ fn hint_for(reply: &ApiReply, reason: Option<&str>, said: &str) -> Option<&'stat
     }
     let said = said.to_ascii_lowercase();
     if said.contains("missing addr") {
-        return Some("Pass `console`: this acts only on a PS4 it is told about.");
+        return Some(
+            "Pass `console`: with none or several PS4s saved (consoles_list), a call acts only on \
+             a PS4 it is told about.",
+        );
     }
     match reply.status.as_u16() {
         404 if reply.body.is_empty() => {
@@ -579,7 +586,8 @@ pub(super) fn object(properties: Value, required: &[&str]) -> Value {
     })
 }
 
-/// `console`: every tool that touches a PS4 names it. The engine has no default PS4.
+/// `console`: every tool that touches a PS4 names it, so a call never lands on a PS4 by default
+/// (the engine's own routes go to the one saved PS4 when none is named: consoles_list).
 pub(super) fn console() -> Value {
     json!({
         "type": "string",
@@ -807,6 +815,12 @@ mod tests {
             "api_catalog",
             "api_describe",
             "api_request",
+            "engine_events_recent",
+            "console_pad",
+            "console_pad_release",
+            "files_read",
+            "install_watch",
+            "jobs_get",
         ] {
             assert!(find(name).is_some(), "{name}");
         }
@@ -1050,6 +1064,20 @@ mod tests {
             &reply(400, r#"{"error":"missing addr","reason":"bad_request"}"#),
         ));
         assert!(text.contains("`console`"), "{text}");
+    }
+
+    #[test]
+    fn an_unreachable_ps4_is_not_called_asleep() {
+        let text = message(&engine_failure(
+            "GET /api/ps4/status",
+            &reply(
+                502,
+                r#"{"error":"the PS4 did not answer on 9130","reason":"unreachable"}"#,
+            ),
+        ));
+        assert!(text.contains("did not answer"), "{text}");
+        assert!(text.contains("consoles_list"), "{text}");
+        assert!(!text.contains("rest mode"), "{text}");
     }
 
     #[test]

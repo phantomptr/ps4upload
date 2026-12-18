@@ -616,7 +616,7 @@ pub struct ListQuery {
 /// `GET /api/ps4/registry/snapshots?addr=` → `{snapshots:[{addr, name, slots, global, keys,
 /// probed, elapsed_ms, complete, taken_unix_ms}]}`, oldest first (all PS4s without `addr`).
 pub async fn snapshots_route(Query(q): Query<ListQuery>) -> Response {
-    let want = crate::need_addr(q.addr);
+    let want = crate::given_addr(q.addr);
     let m = snapshots().lock().unwrap_or_else(|e| e.into_inner());
     let mut list: Vec<Value> = m
         .iter()

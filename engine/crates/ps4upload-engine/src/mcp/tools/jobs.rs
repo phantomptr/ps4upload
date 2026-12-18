@@ -1,4 +1,5 @@
-//! Jobs the helper runs on a PS4 (a delete, for one): `jobs_list`, `jobs_wait`, `jobs_cancel`.
+//! Jobs the helper runs on a PS4 (a delete, for one): `jobs_list`, `jobs_get`, `jobs_wait`,
+//! `jobs_cancel`.
 
 use std::time::Duration;
 
@@ -26,6 +27,19 @@ pub(super) fn tools() -> Vec<ToolDef> {
             kind: Kind::Read,
             schema: object(json!({ "console": console() }), &["console"]),
             run: route!(path: "/api/ps4/jobs", done: "The PS4's jobs."),
+        },
+        ToolDef {
+            name: "jobs_get",
+            title: "Get a job on a PS4",
+            description: "One job's state now on a PS4: how much is done while it runs, the \
+                          error after it failed. `job: null` means the PS4 no longer lists it: \
+                          it ended a while ago, or never was.",
+            kind: Kind::Read,
+            schema: object(
+                json!({ "console": console(), "id": job_id() }),
+                &["console", "id"],
+            ),
+            run: |ctx, args| Box::pin(get(ctx, args)),
         },
         ToolDef {
             name: "jobs_wait",
@@ -68,6 +82,26 @@ fn find_job<'a>(list: &'a Value, id: &str) -> Option<&'a Value> {
         .as_array()?
         .iter()
         .find(|j| j.get("id").and_then(Value::as_str) == Some(id))
+}
+
+async fn get(ctx: ToolCtx, args: Args) -> ToolResult {
+    let console = args.required("console")?.to_string();
+    let id = args.required("id")?.to_string();
+    let list = ctx.get("/api/ps4/jobs", &[("addr", console)]).await?;
+    let Some(job) = find_job(&list, &id).cloned() else {
+        return Ok(ToolOutput::ok(
+            format!("Job {id} is not on the PS4's list: it ended a while ago, or never was."),
+            json!({ "id": id, "job": null }),
+        ));
+    };
+    let state = job
+        .get("state")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown");
+    Ok(ToolOutput::ok(
+        format!("Job {id} is {state}."),
+        json!({ "id": id, "job": job }),
+    ))
 }
 
 async fn wait(ctx: ToolCtx, args: Args) -> ToolResult {

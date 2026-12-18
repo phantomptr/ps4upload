@@ -529,7 +529,7 @@ pub struct CancelBody {
 /// `POST /api/ps4/folder-sizes/cancel {addr?}`
 pub async fn cancel(State(st): State<AppState>, Json(b): Json<CancelBody>) -> Response {
     let fs = global(st.data_dir.as_deref());
-    fs.cancel(need_addr(b.addr).as_deref());
+    fs.cancel(crate::given_addr(b.addr).as_deref());
     Json(fs.queue_json()).into_response()
 }
 

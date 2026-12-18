@@ -24,6 +24,7 @@ pub mod ps4_app_pkg;
 pub mod ps4_merge;
 pub mod ps4_pkg;
 pub mod ps4_pkg_write;
+pub mod ps4_trophy;
 pub mod sfo;
 pub mod source;
 pub mod space;

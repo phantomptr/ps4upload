@@ -149,9 +149,8 @@ to it can do whatever you can**, including deleting files on your PS4.
 They are marked `destructiveHint: true`, so a client that follows the MCP annotations asks you
 first: deleting, moving and overwriting files, uploads over existing files, uninstalling, restoring
 saves, power, the fan threshold, users and their account data, killing processes, sending a
-payload or stopping the helper, controller presses and typing through Remote Play, Go live, and
-the general `api_request`. The full table is in
-[API.md](API.md#ai-assistants-mcp). Most clients let you allow tools one by one: keep these on
+payload or stopping the helper, controller presses (with or without Remote Play) and typing, Go
+live, and the general `api_request`. The full table is in [API.md](API.md#ai-assistants-mcp). Most clients let you allow tools one by one: keep these on
 "ask".
 
 ### Read-only mode
@@ -186,6 +185,7 @@ directly, since the API has no password.
   launching games on in the app under Settings › Experimental: a launch once crashed the PS4's home
   screen.
 - **Long jobs.** Uploads and installs answer at once; `transfers_wait`, `jobs_wait`, `install_wait`
-  and `queue_wait` follow them with a time limit.
+  and `queue_wait` follow them with a time limit. `install_watch` also says why an install ended:
+  the PS4's code, the free space, and the TV's picture when a Remote Play stream runs.
 - **Too big for a tool.** An answer over 32 MiB, or a live stream, is refused with a note to read
   that URL from the engine directly.
