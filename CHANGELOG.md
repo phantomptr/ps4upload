@@ -4,6 +4,12 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+- **Installing from an https link is faster.** PS4Upload read the link in small pieces and started a new
+  download for each one, which could hold an install to about 1.5 MiB/s. Now one download runs from start
+  to end. Sending a file from a link to the PS4 works the same way. Not tested on a PS4 yet.
+
 ## 0.0.25
 
 - **Minion: find saves faster.** The Saves page has a search box for a game's name or title ID, and sorts
