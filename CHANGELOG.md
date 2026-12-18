@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.27
 
 - **Installs from a link download several pieces at once.** Installing or sending a file from a link
   now uses several connections together, so it is faster on slow or far-away servers. Not tested on a
