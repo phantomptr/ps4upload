@@ -52,6 +52,8 @@ export const SHARED: readonly SharedSetting[] = [
   { id: "nav.hidden", key: APP_SETTINGS, field: "hiddenNav", type: "list" },
   { id: "nav.pinned", key: APP_SETTINGS, field: "pinnedNav", type: "list" },
   { id: "nav.closed", key: "ps4upload.sidebar.closed.v1" },
+  // Games: the titles hidden from the grid.
+  { id: "games.hidden", key: "ps4upload.games.hidden.v1" },
   // Folders.
   { id: "files.start", key: APP_SETTINGS, field: "startFolder", type: "text" },
   { id: "files.folders", key: "ps4upload.files.folders.v1" },

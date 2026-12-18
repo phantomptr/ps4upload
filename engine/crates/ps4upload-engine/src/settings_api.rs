@@ -96,6 +96,13 @@ const SETTINGS: &[Setting] = &[
         description: "The sidebar's hidden screens: a list of routes.",
     },
     Setting {
+        name: "games_hidden",
+        key: "games.hidden",
+        kind: Kind::Doc,
+        default: Default_::Null,
+        description: "Title IDs hidden from the Games grid.",
+    },
+    Setting {
         name: "sidebar_closed_sections",
         key: "nav.closed",
         kind: Kind::Doc,

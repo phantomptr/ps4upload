@@ -2,9 +2,9 @@
  * The Games grid: the packages in the watched folders and what the selected PS4 has, each game
  * once, with search, filters, sort, covers or a table, and a selection to act on several at once.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { CheckSquare, FolderPlus, FolderSearch, LayoutGrid, Library, List, PackageOpen, RefreshCw, Search, Send, Server, ShieldCheck } from "lucide-react";
+import { CheckSquare, Eye, EyeOff, FolderPlus, FolderSearch, LayoutGrid, Library, List, PackageOpen, RefreshCw, Search, Send, Server, ShieldCheck } from "lucide-react";
 import {
   exportCollection,
   getCollection,
@@ -56,6 +56,7 @@ import { useConsoleRuntime } from "../../state/consoleStatus";
 import { startCopyChecks } from "../../state/copyChecks";
 import { useShowLaunch } from "../../state/experimental";
 import { useGamesView } from "../../state/gamesView";
+import { useHiddenGamesStore } from "../../state/hiddenGames";
 import { useInstallQueue } from "../../state/installQueue";
 import { useLangStore, useTr } from "../../state/lang";
 import { usePackageBuilds } from "../../state/packageBuilds";
@@ -212,7 +213,26 @@ export function GamesGrid({ addr }: { addr?: string }) {
   // ── the games ────────────────────────────────────────────────────────────
   const lib = scan.lib;
   const installedGames = "games" in ps4 ? (ps4.games ?? null) : null;
-  const games = useMemo(() => gridGames(lib?.titles ?? [], installedGames), [lib, installedGames]);
+  const allGames = useMemo(() => gridGames(lib?.titles ?? [], installedGames), [lib, installedGames]);
+  // Titles the user hid (apps, mostly) are left out of the grid and its counts; the Hidden chip
+  // shows only them.
+  const hiddenList = useHiddenGamesStore((s) => s.hidden);
+  const setHidden = useHiddenGamesStore((s) => s.setHidden);
+  const isHidden = useMemo(() => {
+    const set = new Set(hiddenList);
+    return (g: GridGame) => !!g.titleId && set.has(g.titleId.toUpperCase());
+  }, [hiddenList]);
+  const visibleGames = useMemo(() => allGames.filter((g) => !isHidden(g)), [allGames, isHidden]);
+  const hiddenCount = allGames.length - visibleGames.length;
+  // Nothing hidden any more: the chip goes and the grid is back on All.
+  const { showHidden, set: setView } = v;
+  useEffect(() => {
+    if (hiddenCount === 0 && showHidden) setView({ showHidden: false });
+  }, [hiddenCount, showHidden, setView]);
+  const games = useMemo(
+    () => (showHidden ? allGames.filter(isHidden) : visibleGames),
+    [showHidden, allGames, visibleGames, isHidden],
+  );
   const ps4Read = !!addr && (installedGames !== null || !!lib?.ps4);
   const runtime = useConsoleRuntime(addr);
   const firmware = runtime.light === "up" ? runtime.status?.firmware : undefined;
@@ -244,9 +264,10 @@ export function GamesGrid({ addr }: { addr?: string }) {
       viewGames(games, { search: v.search, filter: v.filter, kind: v.kind, sort: v.sort, console: v.consoleFilter }, ctx, lang),
     [games, v.search, v.filter, v.kind, v.sort, v.consoleFilter, ctx, lang],
   );
-  const counts = useMemo(() => filterCounts(games, ctx), [games, ctx]);
+  // The other chips and the totals always count the titles not hidden.
+  const counts = useMemo(() => filterCounts(visibleGames, ctx), [visibleGames, ctx]);
   const cCounts = useMemo(() => consoleCounts(games, ctx), [games, ctx]);
-  const totals = useMemo(() => gridTotals(games), [games]);
+  const totals = useMemo(() => gridTotals(visibleGames), [visibleGames]);
 
   /** Packages already waiting or installing for this PS4, with how far. */
   const onList = useMemo(() => {
@@ -273,7 +294,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
 
   // ── Play and Close game ──────────────────────────────────────────────────
   const showLaunch = useShowLaunch();
-  const nameOf = useCallback((id: string) => games.find((g) => g.titleId === id)?.name ?? id, [games]);
+  const nameOf = useCallback((id: string) => allGames.find((g) => g.titleId === id)?.name ?? id, [allGames]);
   const launcher = useGameLaunch(addr, { nameOf });
   const playOf = (g: GridGame): PlayState | undefined => {
     if (!showLaunch || !addr || !g.installed || !g.titleId) return undefined;
@@ -333,6 +354,16 @@ export function GamesGrid({ addr }: { addr?: string }) {
   const endSelect = () => {
     setSelecting(false);
     setSelected(new Set());
+  };
+  // Unhide when every pick is already hidden (the Hidden chip is on). Kept by title ID.
+  const pickedIds = picked.filter((g) => !!g.titleId);
+  const pickedAllHidden = pickedIds.length > 0 && pickedIds.every(isHidden);
+  const hidePicked = () => {
+    setHidden(
+      pickedIds.map((g) => g.titleId),
+      !pickedAllHidden,
+    );
+    endSelect();
   };
   const queueAll = async (which: "addons" | "missing") => {
     const list = which === "addons" ? games.filter((g) => g.installed) : shown.filter((g) => !g.installed);
@@ -405,7 +436,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
 
   const anyCopies = totals.items > 0;
   const loading = !settings || (scan.running && !lib) || (ps4.state === "loading" && !ps4.games);
-  const nothing = games.length === 0;
+  const nothing = allGames.length === 0;
   const ps4Error = ps4.state === "error" ? ps4.error : null;
 
   return (
@@ -446,7 +477,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
 
       {addr && (
         <div className="mb-5 empty:hidden">
-          <RecentlyPlayed addr={addr} games={games} runningId={runningId} />
+          <RecentlyPlayed addr={addr} games={allGames} runningId={runningId} />
         </div>
       )}
       {!addr && (
@@ -589,11 +620,23 @@ export function GamesGrid({ addr }: { addr?: string }) {
             </Button>
           </div>
 
-          {GAMES_FILTERS.some((f) => f !== "all" && counts[f] > 0) && (
+          {(hiddenCount > 0 || GAMES_FILTERS.some((f) => f !== "all" && counts[f] > 0)) && (
             <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={tr("collection.filters")}>
               {GAMES_FILTERS.filter((f) => f === "all" || counts[f] > 0 || v.filter === f).map((f) => (
-                <Chip key={f} on={v.filter === f} label={filterLabel[f]} n={counts[f]} onClick={() => v.set({ filter: f })} />
+                <Chip key={f} on={!showHidden && v.filter === f} label={filterLabel[f]} n={counts[f]} onClick={() => v.set({ filter: f, showHidden: false })} />
               ))}
+              {/* Only while something is hidden. */}
+              {hiddenCount > 0 && (
+                <Chip
+                  on={showHidden}
+                  icon={<EyeOff size={12} aria-hidden />}
+                  label={tr("games.hidden_tag")}
+                  n={hiddenCount}
+                  hint={tr("games.hidden_chip_hint")}
+                  testId="games-hidden-chip"
+                  onClick={() => v.set({ showHidden: !showHidden, filter: "all" })}
+                />
+              )}
             </div>
           )}
           {ps4Read && (
@@ -624,7 +667,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
               icon={Search}
               title={tr("collection.no_match")}
               action={
-                <Button size="sm" onClick={() => v.set({ search: "", filter: "all", kind: "all", consoleFilter: "any" })}>
+                <Button size="sm" onClick={() => v.set({ search: "", filter: "all", kind: "all", consoleFilter: "any", showHidden: false })}>
                   {tr("games_clear_filters")}
                 </Button>
               }
@@ -703,6 +746,14 @@ export function GamesGrid({ addr }: { addr?: string }) {
           <Button size="sm" leftIcon={<ShieldCheck size={13} aria-hidden />} disabled={!picked.some((g) => g.copies.length > 0)} onClick={() => check(picked)}>
             {tr("collection.check_many_go")}
           </Button>
+          <Button
+            size="sm"
+            leftIcon={pickedAllHidden ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />}
+            disabled={pickedIds.length === 0}
+            onClick={hidePicked}
+          >
+            {pickedAllHidden ? tr("collection.unhide_many") : tr("collection.hide_many")}
+          </Button>
         </div>
       )}
 
@@ -759,9 +810,26 @@ function packagePaths(g: GridGame): string[] {
   return g.copies.filter((c) => !c.folder).map((c) => c.path);
 }
 
-function Chip({ on, label, n, hint, onClick }: { on: boolean; label: string; n: number; hint?: string; onClick: () => void }) {
+function Chip({
+  on,
+  label,
+  n,
+  hint,
+  icon,
+  testId,
+  onClick,
+}: {
+  on: boolean;
+  label: string;
+  n: number;
+  hint?: string;
+  icon?: ReactNode;
+  testId?: string;
+  onClick: () => void;
+}) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} title={hint} className="chip min-h-9 gap-1.5 px-4 text-xs font-medium">
+    <button type="button" aria-pressed={on} onClick={onClick} title={hint} className="chip min-h-9 gap-1.5 px-4 text-xs font-medium" data-testid={testId}>
+      {icon}
       {label}
       <span className="tabular-nums text-[var(--color-muted)]">{n}</span>
     </button>

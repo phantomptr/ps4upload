@@ -17,6 +17,8 @@ export interface GamesView {
   consoleFilter: ConsoleFilter;
   sort: GamesSort;
   view: "grid" | "table";
+  /** The Hidden chip: only the titles in state/hiddenGames show. For this session. */
+  showHidden: boolean;
 }
 
 interface GamesViewState extends GamesView {
@@ -28,6 +30,7 @@ export const useGamesView = create<GamesViewState>((set) => ({
   filter: "all",
   kind: "all",
   consoleFilter: "any",
+  showHidden: false,
   sort: GAMES_SORTS.find((s) => s === safeGetItem(SORT_KEY)) ?? "title-asc",
   view: safeGetItem(VIEW_KEY) === "table" ? "table" : "grid",
   set: (next) => {

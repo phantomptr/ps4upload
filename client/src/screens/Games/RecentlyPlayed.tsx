@@ -1,6 +1,7 @@
 /**
  * A compact row of the games last played on this PS4 (state/playTime), each opening its page.
- * The one running now is left out: the grid shows it as playing.
+ * The one running now is left out: the grid shows it as playing, and so is what was hidden from
+ * Games (state/hiddenGames).
  */
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -11,6 +12,7 @@ import type { GridGame } from "../../lib/collectionView";
 import { formatDate } from "../../lib/formatDate";
 import { gamePageLink } from "../../lib/gamesTab";
 import { playedFor } from "../../lib/playedFor";
+import { useHiddenGamesStore } from "../../state/hiddenGames";
 import { useLangStore, useTr } from "../../state/lang";
 import { recentlyPlayed, usePlayTime } from "../../state/playTime";
 
@@ -22,14 +24,16 @@ export function RecentlyPlayed({ addr, games, runningId }: { addr: string; games
   const list = usePlayTime((s) => s.byConsole[addr]);
   const reset = usePlayTime((s) => s.reset);
   const { confirm, dialog } = useConfirm();
+  const hidden = useHiddenGamesStore((s) => s.hidden);
   const [now] = useState(() => Date.now());
   const recent = useMemo(() => {
     const byId = new Map(games.map((g) => [g.titleId, g]));
-    return recentlyPlayed(list, SHOWN + 1)
-      .filter((r) => r.titleId !== runningId)
+    const out = new Set(hidden);
+    return recentlyPlayed(list, Object.keys(list ?? {}).length)
+      .filter((r) => r.titleId !== runningId && !out.has(r.titleId.toUpperCase()))
       .slice(0, SHOWN)
       .map((r) => ({ ...r, game: byId.get(r.titleId) }));
-  }, [list, games, runningId]);
+  }, [list, games, runningId, hidden]);
   if (recent.length === 0) return null;
 
   const when = (ms: number) => {
