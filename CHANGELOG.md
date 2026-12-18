@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.26
 
 - **Installing from an https link is faster.** PS4Upload read the link in small pieces and started a new
   download for each one, which could hold an install to about 1.5 MiB/s. Now one download runs from start
