@@ -78,6 +78,40 @@ pub(crate) fn rp_paired_list() -> Vec<(String, String)> {
     out
 }
 
+/// The address of the one PS4 on the saved list, when exactly one is saved: where a request that
+/// names no PS4 goes (`need_addr`, lib.rs). None: no PS4 saved, or several (which one is meant
+/// cannot be told), or no data folder. Tests run in parallel on one engine state, so there it is
+/// always None: one test's saved list never becomes another's default ([`sole_addr_of`] is
+/// tested on its own).
+pub(crate) fn sole_saved_addr() -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
+    let dir = crate::room_rp::state().and_then(|st| st.data_dir)?;
+    sole_addr_of(&read(&dir).ok()?.consoles)
+}
+
+/// The one address in `consoles`, the same PS4 written twice counted once.
+pub(crate) fn sole_addr_of(consoles: &[SavedConsole]) -> Option<String> {
+    let mut found: Option<&str> = None;
+    for c in consoles {
+        let addr = c.addr.trim();
+        if addr.is_empty() {
+            continue;
+        }
+        match found {
+            None => found = Some(addr),
+            Some(f) if same_ps4(f, addr) => {}
+            Some(_) => return None,
+        }
+    }
+    found.map(str::to_string)
+}
+
+fn same_ps4(a: &str, b: &str) -> bool {
+    crate::room_rp::host_key(a).eq_ignore_ascii_case(&crate::room_rp::host_key(b))
+}
+
 /// Tests: what [`rp_paired_list`] answers.
 #[cfg(test)]
 pub(crate) static TEST_PAIRED: Mutex<Option<Vec<(String, String)>>> = Mutex::new(None);
@@ -162,6 +196,29 @@ pub async fn put(State(st): State<AppState>, Json(b): Json<PutBody>) -> Response
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_saved_ps4_is_the_default_and_two_or_none_are_not() {
+        let doc = |addrs: &[&str]| -> Vec<SavedConsole> {
+            addrs
+                .iter()
+                .map(|a| SavedConsole {
+                    addr: (*a).to_string(),
+                    name: None,
+                })
+                .collect()
+        };
+        assert_eq!(sole_addr_of(&[]), None);
+        assert_eq!(
+            sole_addr_of(&doc(&["192.168.1.5"])).as_deref(),
+            Some("192.168.1.5")
+        );
+        assert_eq!(
+            sole_addr_of(&doc(&["192.168.1.5", " 192.168.1.5 ", ""])).as_deref(),
+            Some("192.168.1.5")
+        );
+        assert_eq!(sole_addr_of(&doc(&["192.168.1.5", "192.168.1.6"])), None);
+    }
 
     #[test]
     fn a_save_made_from_an_old_list_is_refused() {

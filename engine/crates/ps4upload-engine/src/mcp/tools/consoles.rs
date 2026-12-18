@@ -1,5 +1,5 @@
 //! Finding PS4s and their helper: `consoles_discover`, `consoles_status`, `consoles_pair`, and the
-//! devices that use one: `devices_list`.
+//! devices that use one: `devices_list`. The saved list's answer for `consoles_list` (care.rs).
 
 use serde_json::{json, Value};
 
@@ -98,5 +98,37 @@ async fn discover(ctx: ToolCtx, args: Args) -> ToolResult {
     } else {
         format!("{found} PS4(s) answered.")
     };
+    Ok(ToolOutput::ok(summary, answer))
+}
+
+/// `consoles_list`: the saved PS4s, and the one a call that names no PS4 goes to (lib.rs
+/// `need_addr`): the only saved PS4, when exactly one is saved.
+pub(super) async fn saved(ctx: ToolCtx, _args: Args) -> ToolResult {
+    let mut answer = ctx.get("/api/consoles/shared", &[]).await?;
+    let consoles: Vec<crate::shared_consoles::SavedConsole> = answer
+        .get("consoles")
+        .cloned()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let sole = crate::shared_consoles::sole_addr_of(&consoles);
+    let summary = match &sole {
+        Some(addr) => format!(
+            "{} saved PS4(s). A call that names no PS4 goes to {addr}, the only one saved.",
+            consoles.len()
+        ),
+        None if consoles.is_empty() => "No PS4 is saved: name the PS4 in each call.".to_string(),
+        None => format!("{} saved PS4s: name the PS4 in each call.", consoles.len()),
+    };
+    if let Some(fields) = answer.as_object_mut() {
+        fields.insert(
+            "default_source".into(),
+            json!(if sole.is_some() {
+                "only_saved_console"
+            } else {
+                "none"
+            }),
+        );
+        fields.insert("default_console".into(), json!(sole));
+    }
     Ok(ToolOutput::ok(summary, answer))
 }

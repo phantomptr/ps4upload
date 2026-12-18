@@ -14,10 +14,14 @@ pub(super) fn tools() -> Vec<ToolDef> {
             title: "The saved PS4s",
             description: "The PS4s saved in PS4Upload, as its app and web pages show them: their \
                           names and addresses. Use it to tell which PS4 the user means; \
-                          consoles_discover looks for PS4s on the network instead.",
+                          consoles_discover looks for PS4s on the network instead. \
+                          `default_console` is where an engine call that names no PS4 goes: the \
+                          one saved PS4 when exactly one is saved (`default_source` \
+                          only_saved_console), else none (`default_source` none: such a call is \
+                          refused with missing addr).",
             kind: Kind::Read,
             schema: object(json!({}), &[]),
-            run: route!(path: "/api/consoles/shared", done: "The saved PS4s."),
+            run: |ctx, args| Box::pin(super::consoles::saved(ctx, args)),
         },
         ToolDef {
             name: "power_wake",

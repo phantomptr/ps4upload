@@ -17,7 +17,10 @@ web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and
 "reason": "<token>", "code": "<token>"}` (`code` is the same token as `reason`, for clients that
 read `code`; on a PS4's own refusal `code` is the PS4's code, `0x80990088`, as it always was). `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
-`unreachable`. `addr` is the PS4's IP or host name.
+`unreachable`. `addr` is the PS4's IP or host name. A call that needs a PS4 and names none goes to
+the one PS4 on the saved list (`GET /api/consoles/shared`) when exactly one is saved; with none or
+several saved it is refused, 400 `missing addr`. Where `addr` is optional with its own meaning (a
+filter, every PS4, the other PS4 of a copy) it stays as given.
 
 ## Who may call what, behind a proxy, over HTTPS
 
@@ -228,6 +231,7 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 |---|---|
 | `GET /api/ps4/fs/list?addr=&path=&offset=&limit=` | `{"path","entries":[{"name","kind":"file"\|"dir"\|"link","size","mtime"}],"more":bool}` |
 | `GET /api/ps4/fs/stat?addr=&path=` | `{"name","kind","size","mtime"}` |
+| `POST /api/ps4/fs/read-preview` `{"addr","path","offset"?,"max_bytes"?}` | `{"size","eof","base64"}`: up to 256 KiB (`max_bytes`, default and at most 262144) of a PS4 file from `offset` (default 0), read as a download reads it; `eof` true: the read reached the end of the file. Not tested on a PS4 yet |
 | `GET /api/ps4/fs/freespace?addr=&path=` | `{"free":bytes,"total":bytes}` |
 | `POST /api/ps4/fs/mkdir` `{"addr","path"}` | `{"ok":true}` |
 | `POST /api/ps4/fs/rename` `{"addr","from","to"}` | `{"ok":true}` |
@@ -1600,13 +1604,13 @@ assistant connected to it can do whatever you can on your PS4.
 
 | Area | Tools |
 |---|---|
-| The engine and logs | `engine_version`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
+| The engine and logs | `engine_version`, `engine_events_recent`, `logs_recent`, `logs_helper`, `logs_level_get`, `logs_level_set` |
 | PS4s | `consoles_discover`, `consoles_status`, `consoles_pair`, `consoles_list`, `devices_list`, `power_wake`, `hw_info` |
-| Files on the PS4 | `files_list`, `files_stat`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
+| Files on the PS4 | `files_list`, `files_stat`, `files_read`, `files_free_space`, `files_volumes`, `files_mkdir`, `files_rename`, `files_delete`, `files_download` |
 | Uploads | `upload_file`, `upload_dir`, `upload_archive`, `upload_archive_check`, `transfers_list`, `transfers_wait`, `transfers_cancel`, `transfers_retry`, `transfers_pause`, `transfers_resume`, `transfers_send_now`, `transfers_speed_limit` |
 | The queue | `queue_list`, `queue_add`, `queue_pause`, `queue_resume`, `queue_remove`, `queue_move`, `queue_wait` |
-| Jobs on the PS4 | `jobs_list`, `jobs_wait`, `jobs_cancel` |
-| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `install_history`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
+| Jobs on the PS4 | `jobs_list`, `jobs_get`, `jobs_wait`, `jobs_cancel` |
+| Installs and games | `install_preflight`, `install_pkg`, `install_status`, `install_wait`, `install_watch`, `install_history`, `library_scan`, `library_package`, `library_rename`, `games_list`, `games_running`, `games_uninstall`, `games_launch`, `games_stop` (experimental) |
 | Making packages | `pkg_inspect`, `pkg_build`, `pkg_build_status`, `pkg_builds_list`, `pkg_build_cancel` |
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `saves_server_list`, `saves_server_fetch`, `cheats_list`, `cheats_get`, `cheats_toggle`, `cheats_add`, `cheats_remove` |
 | Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
@@ -1616,6 +1620,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Mesh Drive | `drive_list`, `drive_sync`, `drive_pause` |
 | Temperatures and power | `hw_temps`, `power_control` |
 | Processes, ports and the shell | `processes_list`, `processes_kill`, `net_ports`, `shell_run` |
+| Pressing buttons without Remote Play | `console_pad`, `console_pad_release` |
 | Messages on the PS4 | `notifications_send`, `notifications_list`, `notifications_clear` |
 | Copy, move and small files | `files_copy`, `files_move`, `files_chmod`, `files_write`, `files_extract` (a copy, an unpacking or a move to another drive is a job: `jobs_wait`, `jobs_cancel`), `files_eject` |
 | Stopping an install | `install_cancel_on_console` |

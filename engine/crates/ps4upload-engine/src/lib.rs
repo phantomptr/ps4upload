@@ -535,6 +535,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/packages", get(console_packages::list))
         .route("/api/ps4/fs/list", get(fs_list))
         .route("/api/ps4/fs/stat", get(api::fs_stat))
+        .route("/api/ps4/fs/read-preview", post(api::fs_read_preview))
         .route("/api/ps4/fs/freespace", get(api::fs_freespace))
         .route("/api/ps4/fs/mkdir", post(api::fs_mkdir))
         .route("/api/ps4/fs/rename", post(api::fs_rename))
@@ -1698,7 +1699,16 @@ pub(crate) struct AddrQuery {
     addr: Option<String>,
 }
 
+/// The PS4 a request is about: `addr` as given, or, when it names none, the one PS4 on the saved
+/// list when exactly one is saved. None (the caller answers [`missing_addr`]): no PS4 named and
+/// none or several saved.
 pub(crate) fn need_addr(addr: Option<String>) -> Option<String> {
+    given_addr(addr).or_else(shared_consoles::sole_saved_addr)
+}
+
+/// `addr` trimmed, None when empty: for a PS4 that may be left out with a meaning of its own (a
+/// filter, every PS4, a second PS4), where the saved list's one PS4 is not a default.
+pub(crate) fn given_addr(addr: Option<String>) -> Option<String> {
     addr.map(|a| a.trim().to_string()).filter(|a| !a.is_empty())
 }
 

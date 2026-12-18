@@ -637,7 +637,7 @@ fn apply(t: &mut Task, b: TaskBody) -> Result<(), String> {
         t.action = a;
     }
     if let Some(a) = b.addr {
-        t.addr = crate::need_addr(Some(a));
+        t.addr = crate::given_addr(Some(a));
     }
     if let Some(r) = b.repeat {
         t.repeat = r;

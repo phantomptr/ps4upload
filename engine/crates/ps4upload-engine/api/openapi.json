@@ -4557,6 +4557,40 @@
         ],
         "type": "object"
       },
+      "ReadPreviewBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "max_bytes": {
+            "description": "How much at most (default and at most 256 KiB).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "description": "Where to start, in bytes (default 0).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ReadReq": {
         "properties": {
           "addr": {
@@ -23738,6 +23772,72 @@
           }
         },
         "summary": "Move a file or folder on the PS4 (a rename, or a job to another drive)",
+        "tags": [
+          "console-files"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/fs/read-preview": {
+      "post": {
+        "description": "`POST /api/ps4/fs/read-preview {addr, path, offset?, max_bytes?}` → `{size, eof, base64}`: up\nto 256 KiB of a PS4 file from `offset`, read the way a download reads it (the folders the\nhelper may read). `eof` true: the read reached the file's end.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "base64": {},
+                    "eof": {
+                      "type": "boolean"
+                    },
+                    "size": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Up to 256 KiB of a PS4 file from an offset, as base64",
         "tags": [
           "console-files"
         ],

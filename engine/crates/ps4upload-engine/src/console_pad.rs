@@ -369,9 +369,9 @@ fn watch(addr: String) {
     });
 }
 
+/// The PS4 named, or the one saved PS4 when none is (lib.rs `need_addr`).
 fn required_addr(a: &str) -> Option<String> {
-    let a = a.trim();
-    (!a.is_empty()).then(|| a.to_string())
+    crate::need_addr(Some(a.to_string()))
 }
 
 fn no_addr() -> Response {

@@ -54,7 +54,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Install status calls that may fail in a row before the install counts as lost.
 const MAX_POLL_FAILURES: u32 = 15;
 /// The PS4's codes for "this package is already installed".
-const ALREADY_CODES: [&str; 2] = ["0x80990088", "0x80990015"];
+pub(crate) const ALREADY_CODES: [&str; 2] = ["0x80990088", "0x80990015"];
 
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1234,7 +1234,7 @@ pub(crate) fn ps4_code(reply: &Value) -> Option<String> {
 }
 
 /// `0x80990088`, `80990088` → `0x80990088`; anything else lower-cased.
-fn normalize_code(code: &str) -> String {
+pub(crate) fn normalize_code(code: &str) -> String {
     let c = code.trim().to_ascii_lowercase();
     let hex = c.strip_prefix("0x").unwrap_or(&c);
     if !hex.is_empty() && hex.len() <= 8 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {

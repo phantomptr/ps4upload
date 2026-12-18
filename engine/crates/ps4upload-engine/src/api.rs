@@ -99,6 +99,71 @@ pub async fn fs_stat(State(st): State<AppState>, Query(q): Query<PathQuery>) -> 
     }
 }
 
+/// Most a read preview answers: 256 KiB.
+const READ_PREVIEW_MAX: u64 = 256 * 1024;
+
+#[derive(Deserialize)]
+pub struct ReadPreviewBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    path: Option<String>,
+    /// Where to start, in bytes (default 0).
+    #[serde(default)]
+    offset: u64,
+    /// How much at most (default and at most 256 KiB).
+    #[serde(default)]
+    max_bytes: Option<u64>,
+}
+
+/// `POST /api/ps4/fs/read-preview {addr, path, offset?, max_bytes?}` → `{size, eof, base64}`: up
+/// to 256 KiB of a PS4 file from `offset`, read the way a download reads it (the folders the
+/// helper may read). `eof` true: the read reached the file's end.
+pub async fn fs_read_preview(
+    State(st): State<AppState>,
+    Json(b): Json<ReadPreviewBody>,
+) -> Response {
+    use base64::Engine as _;
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    let Some(path) = absolute(b.path) else {
+        return bad_path();
+    };
+    let want = b
+        .max_bytes
+        .unwrap_or(READ_PREVIEW_MAX)
+        .clamp(1, READ_PREVIEW_MAX);
+    let mut data: Vec<u8> = Vec::new();
+    let mut eof = false;
+    while (data.len() as u64) < want && !eof {
+        let left = want - data.len() as u64;
+        let at = b.offset.saturating_add(data.len() as u64);
+        match c
+            .fs_read(
+                &addr,
+                &path,
+                at,
+                left.min(u64::from(gen::FS_READ_MAX)) as u32,
+            )
+            .await
+        {
+            Ok(r) => {
+                eof = r.eof != 0 || r.data.is_empty();
+                data.extend_from_slice(&r.data);
+            }
+            Err(e) => return ava1_err(&e),
+        }
+    }
+    data.truncate(want as usize);
+    Json(json!({
+        "size": data.len(),
+        "eof": eof,
+        "base64": base64::engine::general_purpose::STANDARD.encode(&data),
+    }))
+    .into_response()
+}
+
 /// `GET /api/ps4/fs/freespace?addr=&path=`
 pub async fn fs_freespace(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
     let (c, addr) = match client_and_addr(&st, q.addr) {
@@ -1418,7 +1483,7 @@ pub async fn bugreport(
     body: Option<Json<crate::bugreport::Request>>,
 ) -> Response {
     let mut req = body.map(|Json(b)| b).unwrap_or_default();
-    req.addr = need_addr(req.addr.take());
+    req.addr = crate::given_addr(req.addr.take());
     let status = match (&st.client, &req.addr) {
         (Some(c), Some(a)) => c.node_status(a).await.ok().map(|s| crate::status_json(&s)),
         _ => None,

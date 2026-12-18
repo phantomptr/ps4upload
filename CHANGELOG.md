@@ -26,6 +26,12 @@ What's new in PS4Upload, written for humans.
   menu has **Delete from the PS4**. After you confirm, the PS4 removes it the way Settings › Storage does,
   and its package files are not touched, so it installs again from them. Close the game first. The item
   shows only with this release's helper or newer. Not tested on a PS4 yet.
+- **With one PS4 saved, the engine uses it when a call names none.** A script or an AI assistant that left
+  out the PS4's address got "missing addr" even with only one PS4 in the app. Now that PS4 is used; with
+  several saved, the address is still needed. Not tested on a PS4 yet.
+- **More for AI assistants.** They can now press buttons on the PS4 without Remote Play, read the engine's
+  recent events, read part of a file on the PS4, look at one job, and find out why an install ended (the
+  PS4's code, free space, and the TV's picture when Remote Play runs). Not tested on a PS4 yet.
 
 ## 0.0.25
 

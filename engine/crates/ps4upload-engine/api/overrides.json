@@ -443,6 +443,7 @@
   "POST /api/ps4/fs/extract": { "summary": "Unpack a .zip on the PS4 into a folder there (a job)" },
   "POST /api/ps4/fs/chmod": { "summary": "Set one file's or folder's permissions on the PS4" },
   "POST /api/ps4/fs/write": { "summary": "Write a small text file on the PS4" },
+  "POST /api/ps4/fs/read-preview": { "summary": "Up to 256 KiB of a PS4 file from an offset, as base64" },
   "POST /api/ps4/install/cancel": { "summary": "Stop an install the PS4 accepted" },
   "POST /api/ps4/usb/eject": { "summary": "Eject a USB drive so it can be pulled out" },
   "POST /api/ps4/registry/read": { "summary": "Read registry keys on the PS4 (read only; secrets as a hash)" },
