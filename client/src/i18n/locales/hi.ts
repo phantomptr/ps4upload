@@ -3121,6 +3121,7 @@ const hi: Translations = {
   room_open_go: "रूम खोलें",
   room_open_mic_hint: "ओपन माइक। हेडफ़ोन इस्तेमाल करें ताकि दूसरों को गेम की आवाज़ दो बार न सुनाई दे।",
   room_password: "पासवर्ड",
+  room_password_ask_host: "होस्ट ने इस रूम के लिए पासवर्ड रखा है। उनसे पूछ लें।",
   room_password_remove: "पासवर्ड हटाएँ",
   room_password_set: "पासवर्ड सेट करें",
   room_password_short: "कम से कम 4 अक्षर इस्तेमाल करें।",

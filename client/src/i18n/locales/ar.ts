@@ -3121,6 +3121,7 @@ const ar: Translations = {
   room_open_go: "فتح الغرفة",
   room_open_mic_hint: "ميكروفون مفتوح. استخدم سماعات حتى لا يسمع الآخرون صوت اللعبة مرتين.",
   room_password: "كلمة المرور",
+  room_password_ask_host: "وضع المضيف كلمة مرور لهذه الغرفة. اطلبها منه.",
   room_password_remove: "إزالة كلمة المرور",
   room_password_set: "تعيين كلمة مرور",
   room_password_short: "استخدم 4 أحرف أو أكثر.",

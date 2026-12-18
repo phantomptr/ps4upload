@@ -3121,6 +3121,7 @@ const de: Translations = {
   room_open_go: "Raum öffnen",
   room_open_mic_hint: "Offenes Mikro. Nutze Kopfhörer, damit andere das Spiel nicht doppelt hören.",
   room_password: "Passwort",
+  room_password_ask_host: "Der Host hat für diesen Raum ein Passwort festgelegt. Frag ihn danach.",
   room_password_remove: "Passwort entfernen",
   room_password_set: "Passwort festlegen",
   room_password_short: "Nutze mindestens 4 Zeichen.",

@@ -3121,6 +3121,7 @@ const fa: Translations = {
   room_open_go: "باز کردن اتاق",
   room_open_mic_hint: "میکروفون باز. از هدفون استفاده کنید تا دیگران صدای بازی را دو بار نشنوند.",
   room_password: "رمز",
+  room_password_ask_host: "میزبان برای این اتاق رمز گذاشته است. آن را از او بخواهید.",
   room_password_remove: "برداشتن رمز",
   room_password_set: "گذاشتن رمز",
   room_password_short: "حداقل ۴ نویسه استفاده کنید.",

@@ -3121,6 +3121,7 @@ const ptBR: Translations = {
   room_open_go: "Abrir sala",
   room_open_mic_hint: "Microfone aberto. Use fones de ouvido para os outros não ouvirem o jogo duas vezes.",
   room_password: "Senha",
+  room_password_ask_host: "O anfitrião definiu uma senha para esta sala. Peça a ele.",
   room_password_remove: "Remover senha",
   room_password_set: "Definir senha",
   room_password_short: "Use 4 caracteres ou mais.",

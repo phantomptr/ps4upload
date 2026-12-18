@@ -3121,6 +3121,7 @@ const hu: Translations = {
   room_open_go: "Szoba megnyitása",
   room_open_mic_hint: "Nyitott mikrofon. Használj fejhallgatót, hogy a többiek ne hallják kétszer a játékot.",
   room_password: "Jelszó",
+  room_password_ask_host: "A házigazda jelszót állított be ehhez a szobához. Kérd el tőle.",
   room_password_remove: "Jelszó törlése",
   room_password_set: "Jelszó beállítása",
   room_password_short: "Legalább 4 karaktert használj.",

@@ -3121,6 +3121,7 @@ const th: Translations = {
   room_open_go: "เปิดห้อง",
   room_open_mic_hint: "ไมค์เปิดตลอด ใช้หูฟังเพื่อไม่ให้คนอื่นได้ยินเสียงเกมซ้ำสองรอบ",
   room_password: "รหัสผ่าน",
+  room_password_ask_host: "โฮสต์ตั้งรหัสผ่านสำหรับห้องนี้ไว้ ขอรหัสจากโฮสต์",
   room_password_remove: "ลบรหัสผ่าน",
   room_password_set: "ตั้งรหัสผ่าน",
   room_password_short: "ใช้อย่างน้อย 4 ตัวอักษร",

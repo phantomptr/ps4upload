@@ -3121,6 +3121,7 @@ const ja: Translations = {
   room_open_go: "ルームを開く",
   room_open_mic_hint: "オープンマイクです。ほかの人にゲーム音が二重に聞こえないよう、ヘッドホンを使ってください。",
   room_password: "パスワード",
+  room_password_ask_host: "このルームにはホストがパスワードを設定しています。ホストに聞いてください。",
   room_password_remove: "パスワードを削除",
   room_password_set: "パスワードを設定",
   room_password_short: "4文字以上にしてください。",

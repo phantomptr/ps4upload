@@ -3128,6 +3128,7 @@ const en: Translations = {
   room_open_go: "Open room",
   room_open_mic_hint: "Open mic. Use headphones so others don't hear the game twice.",
   room_password: "Password",
+  room_password_ask_host: "The host set a password for this room. Ask them for it.",
   room_password_remove: "Remove password",
   room_password_set: "Set password",
   room_password_short: "Use 4 or more characters.",

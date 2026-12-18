@@ -3121,6 +3121,7 @@ const zhCN: Translations = {
   room_open_go: "打开房间",
   room_open_mic_hint: "开麦模式。请戴耳机，以免其他人听到两遍游戏声音。",
   room_password: "密码",
+  room_password_ask_host: "房主为这个房间设置了密码，请向房主索取。",
   room_password_remove: "移除密码",
   room_password_set: "设置密码",
   room_password_short: "请使用至少 4 个字符。",

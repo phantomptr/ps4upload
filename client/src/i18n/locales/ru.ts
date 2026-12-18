@@ -3121,6 +3121,7 @@ const ru: Translations = {
   room_open_go: "Открыть комнату",
   room_open_mic_hint: "Открытый микрофон. Используйте наушники, чтобы другие не слышали звук игры дважды.",
   room_password: "Пароль",
+  room_password_ask_host: "Хост установил пароль для этой комнаты. Спросите его у хоста.",
   room_password_remove: "Убрать пароль",
   room_password_set: "Задать пароль",
   room_password_short: "Используйте не меньше 4 символов.",

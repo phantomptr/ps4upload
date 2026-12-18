@@ -3121,6 +3121,7 @@ const vi: Translations = {
   room_open_go: "Mở phòng",
   room_open_mic_hint: "Mic mở. Hãy dùng tai nghe để người khác không nghe tiếng game hai lần.",
   room_password: "Mật khẩu",
+  room_password_ask_host: "Chủ phòng đã đặt mật khẩu cho phòng này. Hãy hỏi họ.",
   room_password_remove: "Bỏ mật khẩu",
   room_password_set: "Đặt mật khẩu",
   room_password_short: "Dùng từ 4 ký tự trở lên.",

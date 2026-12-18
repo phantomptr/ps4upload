@@ -3121,6 +3121,7 @@ const zhTW: Translations = {
   room_open_go: "開啟房間",
   room_open_mic_hint: "開麥模式。請戴耳機，以免其他人聽到兩遍遊戲聲音。",
   room_password: "密碼",
+  room_password_ask_host: "房主為這個房間設定了密碼，請向房主索取。",
   room_password_remove: "移除密碼",
   room_password_set: "設定密碼",
   room_password_short: "請使用至少 4 個字元。",

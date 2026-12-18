@@ -3121,6 +3121,7 @@ const ko: Translations = {
   room_open_go: "룸 열기",
   room_open_mic_hint: "오픈 마이크예요. 다른 사람이 게임 소리를 두 번 듣지 않도록 헤드폰을 쓰세요.",
   room_password: "비밀번호",
+  room_password_ask_host: "호스트가 이 방에 비밀번호를 설정했습니다. 호스트에게 물어보세요.",
   room_password_remove: "비밀번호 제거",
   room_password_set: "비밀번호 설정",
   room_password_short: "4자 이상으로 입력하세요.",

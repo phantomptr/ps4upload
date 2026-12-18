@@ -9,6 +9,9 @@ What's new in PS4Upload, written for humans.
 - **Installing from an https link is faster.** PS4Upload read the link in small pieces and started a new
   download for each one, which could hold an install to about 1.5 MiB/s. Now one download runs from start
   to end. Sending a file from a link to the PS4 works the same way. Not tested on a PS4 yet.
+- **Joining a room with a password says where the password comes from.** The join page showed a bare
+  Password box that looked like an account sign-in, and password managers offered to fill it. Now it says
+  the host set a password for the room and to ask them for it, and password managers leave the box alone.
 
 ## 0.0.25
 

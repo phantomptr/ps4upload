@@ -3121,6 +3121,7 @@ const id: Translations = {
   room_open_go: "Buka ruang",
   room_open_mic_hint: "Mik terbuka. Pakai headphone agar orang lain tidak mendengar suara game dua kali.",
   room_password: "Kata sandi",
+  room_password_ask_host: "Host memasang kata sandi untuk room ini. Minta kepadanya.",
   room_password_remove: "Hapus kata sandi",
   room_password_set: "Atur kata sandi",
   room_password_short: "Gunakan minimal 4 karakter.",

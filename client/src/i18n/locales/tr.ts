@@ -3121,6 +3121,7 @@ const tr: Translations = {
   room_open_go: "Odayı aç",
   room_open_mic_hint: "Açık mikrofon. Diğerleri oyunu iki kez duymasın diye kulaklık kullan.",
   room_password: "Şifre",
+  room_password_ask_host: "Ev sahibi bu oda için bir şifre belirledi. Ondan isteyin.",
   room_password_remove: "Şifreyi kaldır",
   room_password_set: "Şifre belirle",
   room_password_short: "En az 4 karakter kullan.",
