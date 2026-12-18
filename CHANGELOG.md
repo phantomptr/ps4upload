@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A DualSense on some Android phones reads right.** On phones without the system's PlayStation
+  controller support, circle and R1 did nothing, other buttons were shifted and the right stick
+  moved L2/R2. PS4Upload now spots this and reads the controller right. Not tested on a phone yet.
 - **A controller on Android lets go of its buttons when you switch away.** A button or stick held while
   you switched to another app or pulled down the notifications stayed pressed when you came back. Now
   everything is let go when PS4Upload loses focus. Not tested on a phone yet.
