@@ -9,6 +9,9 @@
  *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
  *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
  *     (err game_running while that title runs: its files are never taken from under it)
+ *   {"op":"uninstall_addon","title_id","label"} -> {ok:true, title_id, label, path}
+ *     | {ok:false, err: bad_request|not_installed|game_running|unavailable|refused|still_there, code}
+ *     (one installed add-on, see uninstall_addon; the probe says "addon":true where this helper has it)
  *   {"op":"status","task":n}          -> {ok:true, task, transferred, length, error, rest_sec, preparing}
  *
  * libSceBgft is not linked: it is loaded at run time (/system/common/lib, else /system/priv/lib)
@@ -26,6 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "apps.h"
@@ -39,6 +43,9 @@ int sceKernelDlsym(int handle, const char *symbol, void **addr);
 int sceAppInstUtilInitialize(void);
 int sceAppInstUtilAppUnInstall(const char *title_id);
 int sceAppInstUtilAppUnInstallPat(const char *title_id);
+/* (title_id, addcont_name): one installed add-on, the folder /user/addcont/<title_id>/<addcont_name>.
+ * In the SDK's libSceAppInstUtil stubs, linked like the two above. */
+int sceAppInstUtilAppUnInstallAddcont(const char *title_id, const char *addcont_name);
 int sceAppInstUtilAppExists(const char *title_id, int *exists);
 
 typedef struct bgft_init_params {
@@ -400,6 +407,67 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
     return reply(out, cap, out_len, "{\"ok\":true,\"title_id\":\"%s\"}", tid);
 }
 
+/* Where an installed add-on's files are: the internal drive, then the extended ones. */
+static const char *const addcont_roots[] = { "/user/addcont", "/mnt/ext0/user/addcont", "/mnt/ext1/user/addcont" };
+
+static int addcont_dir(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/* 1 with its folder in `path` when the add-on `label` of `tid` is installed. */
+static int addcont_find(const char *tid, const char *label, char *path, size_t cap) {
+    size_t i;
+    for (i = 0; i < sizeof addcont_roots / sizeof *addcont_roots; i++) {
+        int n = snprintf(path, cap, "%s/%s/%s", addcont_roots[i], tid, label);
+        if (n > 0 && (size_t)n < cap && addcont_dir(path)) return 1;
+    }
+    return 0;
+}
+
+/* How long the folder of a removed add-on is waited for to go (the PS4 removes it on its own). */
+#define ADDCONT_GONE_WAIT_MS 15000
+#define ADDCONT_GONE_STEP_MS 250
+
+/* {"op":"uninstall_addon","title_id":"CUSA07211","label":"DLCONE0000000000"}: one installed
+ * add-on, as Settings > Storage deletes it, through sceAppInstUtilAppUnInstallAddcont(title_id,
+ * label) (`label`: the end of its content id, its folder under /user/addcont/<title_id>). Only an
+ * add-on whose folder is there is asked for (not_installed otherwise), never while its game runs,
+ * and the call is made the way the game and update ones are (under the installer's lock, with
+ * AppInstUtil initialized). Then the folder is waited for to go: still_there after 15 s. Its
+ * package files are not touched. Not tested on a PS4 yet. */
+static int uninstall_addon(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    char tid[16], label[24], path[96];
+    int rc, waited;
+    if (apps_json_str(body, len, "title_id", tid, sizeof tid) != 0 || !apps_title_id_ok(tid) ||
+        apps_json_str(body, len, "label", label, sizeof label) != 0 || !apps_addon_label_ok(label))
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if (!addcont_find(tid, label, path, sizeof path))
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_installed\"}");
+    if (proc_title_running(tid) == 1) {
+        fprintf(stderr, "[install] add-on %s/%s refused: its game is running\n", tid, label);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"game_running\"}");
+    }
+    pthread_mutex_lock(&B.mu);
+    if (bgft_ready() != 1) { /* AppInstUtil is initialized there */
+        pthread_mutex_unlock(&B.mu);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", B.why);
+    }
+    start_tracef("SONY uninstall add-on %s %s begin", tid, label);
+    rc = sceAppInstUtilAppUnInstallAddcont(tid, label);
+    start_tracef("SONY uninstall add-on %s %s end rc=0x%x", tid, label, (unsigned)rc);
+    pthread_mutex_unlock(&B.mu);
+    fprintf(stderr, "[install] uninstall add-on %s: rc=0x%x\n", path, (unsigned)rc);
+    if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+    for (waited = 0; addcont_dir(path) && waited < ADDCONT_GONE_WAIT_MS; waited += ADDCONT_GONE_STEP_MS)
+        usleep(ADDCONT_GONE_STEP_MS * 1000);
+    if (addcont_dir(path)) {
+        fprintf(stderr, "[install] add-on %s: still there %d ms after the PS4 took it\n", path, waited);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"still_there\",\"path\":\"%s\"}", path);
+    }
+    return reply(out, cap, out_len, "{\"ok\":true,\"title_id\":\"%s\",\"label\":\"%s\",\"path\":\"%s\"}", tid, label, path);
+}
+
 /* install.cancel (213) {"task":n}: stops an install the PS4 accepted (one this helper started:
  * the installer has the task only after a start) and takes it off the PS4's download list, as
  * the PS4's own Cancel does. Stop through sceBgftServiceDownloadStopTask, then
@@ -447,12 +515,14 @@ int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
         pthread_mutex_lock(&B.mu);
         ok = bgft_ready() == 1;
         pthread_mutex_unlock(&B.mu);
-        return reply(out, cap, out_len, "{\"ok\":true,\"available\":%s,\"why\":\"%s\"}", ok ? "true" : "false",
-                     ok ? "" : B.why);
+        /* "addon": this helper has uninstall_addon (an older one leaves it out). */
+        return reply(out, cap, out_len, "{\"ok\":true,\"available\":%s,\"why\":\"%s\",\"addon\":true}",
+                     ok ? "true" : "false", ok ? "" : B.why);
     }
     if (strcmp(op, "start") == 0) return start_local(body, len, out, cap, out_len);
     if (strcmp(op, "start_url") == 0) return start_url(body, len, out, cap, out_len);
     if (strcmp(op, "uninstall") == 0) return uninstall(body, len, out, cap, out_len);
+    if (strcmp(op, "uninstall_addon") == 0) return uninstall_addon(body, len, out, cap, out_len);
     if (strcmp(op, "status") == 0) return status(body, len, out, cap, out_len);
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
 }

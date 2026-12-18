@@ -104,6 +104,41 @@
         ],
         "type": "object"
       },
+      "AddonUninstallBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "content_id": {
+            "description": "`UP0000-CUSA07211_00-DLCONE0000000000`; or give `label` (its last 16 letters and digits).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title_id": {
+            "description": "The game's title ID; the add-on's own (in its content ID) is used when it differs.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AgainBody": {
         "properties": {
           "ids": {
@@ -19888,7 +19923,7 @@
     },
     "/api/ps4/addon/uninstall": {
       "get": {
-        "description": "`GET /api/ps4/addon/uninstall?addr=` → `{available: false, why}`: whether one add-on can be\ndeleted from the PS4. Not yet on any: the PS4's installer library has a call for it, but what it\ntakes is not documented, and a wrong guess could delete more than was asked.",
+        "description": "`GET /api/ps4/addon/uninstall?addr=` → `{available, why}`: whether this PS4's helper can delete\none add-on (a lookup only: nothing is asked of the PS4's installer). A helper from before it:\n`available: false, why: \"unsupported\"`.",
         "parameters": [
           {
             "in": "query",
@@ -19910,24 +19945,18 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "properties": {
-                    "available": {
-                      "type": "boolean"
-                    },
-                    "why": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
-            "description": "Success."
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
           },
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -19946,6 +19975,107 @@
               "console"
             ],
             "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/addon/uninstall {addr, title_id, content_id}` (or `label` for `content_id`) →\n`{ok:true, title_id, label, path}` once the add-on's folder is gone: the PS4 removes one\ninstalled add-on, as its Settings › Storage does; its package files are not touched. 400\n`bad_request`; not installed: 404 `not_found`; its game is running: 409 `game_running`; the PS4\nsaid no: 409 `refused` (`code`); the folder still there 15 s later: 409 `still_there`; a\nhelper from before it: 400 `bad_request` (the app asks the GET first). Not tested on a PS4 yet.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddonUninstallBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "op": {
+                      "type": "string"
+                    },
+                    "title_id": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Delete one installed add-on from a PS4",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
             "name": "addr",
             "required": true
           },

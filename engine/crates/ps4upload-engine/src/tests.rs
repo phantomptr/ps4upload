@@ -1413,6 +1413,45 @@ async fn uninstall_of_the_running_game_is_refused_with_its_reason() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_addon_is_deleted_by_its_content_id() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/addon/uninstall?addr=127.0.0.1", b"").await;
+    assert_eq!((code, v["available"].as_bool()), (200, Some(true)), "{v}");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/addon/uninstall",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001",
+                     "content_id": "UP0000-CUSA00001_00-DLCONE0000000000"})),
+    )
+    .await;
+    assert_eq!((code, v["ok"].as_bool()), (200, Some(true)), "{v}");
+    assert_eq!(v["path"], "/user/addcont/CUSA00001/DLCONE0000000000");
+    for (cid, want) in [
+        ("UP0000-CUSA00001_00-NOTHERE000000000", (404, "not_found")),
+        (
+            "UP0000-CUSA00009_00-DLCONE0000000000",
+            (409, "game_running"),
+        ),
+        ("UP0000-CUSA00001_00-DLC1", (400, "bad_request")),
+    ] {
+        let (code, v) = req(
+            a,
+            "POST",
+            "/api/ps4/addon/uninstall",
+            &body(json!({"addr": "127.0.0.1", "content_id": cid})),
+        )
+        .await;
+        assert_eq!(
+            (code, v["reason"].as_str().unwrap_or("")),
+            want,
+            "{cid}: {v}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_console_job_can_be_cancelled() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;

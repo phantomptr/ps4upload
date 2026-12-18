@@ -604,7 +604,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/volumes", get(api::volumes))
         .route(
             "/api/ps4/addon/uninstall",
-            get(console_tools::addon_uninstall),
+            get(console_tools::addon_uninstall_probe).post(console_tools::addon_uninstall),
         )
         .route("/api/ps4/drive-name", put(drive_names::set))
         .route("/api/ps4/temps", get(api::temps))

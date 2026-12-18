@@ -42,6 +42,14 @@ int main(void) {
     CHECK(!apps_title_id_ok("CUSA072111"));
     CHECK(!apps_title_id_ok("../../etc"));
     CHECK(!apps_title_id_ok(NULL));
+    CHECK(apps_addon_label_ok("DLCONE0000000000"));
+    CHECK(apps_addon_label_ok("LegoBatmanCp0003"));
+    CHECK(!apps_addon_label_ok("DLCONE000000000"));
+    CHECK(!apps_addon_label_ok("DLCONE00000000000"));
+    CHECK(!apps_addon_label_ok("DLC/../000000000"));
+    CHECK(!apps_addon_label_ok("DLCONE_000000000"));
+    CHECK(!apps_addon_label_ok(""));
+    CHECK(!apps_addon_label_ok(NULL));
     {
         long long n = 0;
         CHECK(apps_json_int("{\"pid\":42}", 11, "pid", &n) == 0 && n == 42);

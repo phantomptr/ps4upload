@@ -736,11 +736,9 @@ pub(crate) async fn text_call_raw(
     body: Value,
 ) -> Result<Value, Box<Response>> {
     let (c, addr) = client_and_addr(st, addr)?;
+    let timeout = call_timeout(method, &body);
     let body = serde_json::to_vec(&body).unwrap_or_default();
-    let reply = match c
-        .call(&addr, method, &body, ps4upload_ava1::CALL_TIMEOUT)
-        .await
-    {
+    let reply = match c.call(&addr, method, &body, timeout).await {
         Ok(r) => r,
         Err(e) => return Err(Box::new(ava1_err(&e))),
     };
@@ -751,6 +749,16 @@ pub(crate) async fn text_call_raw(
             "the helper's answer was not readable",
         ))
     })
+}
+
+/// How long the helper may take to answer: removing an add-on (`pkg.install` `uninstall_addon`)
+/// waits for the PS4's call and then up to 15 s for the add-on's folder to go.
+pub(crate) fn call_timeout(method: u16, body: &Value) -> std::time::Duration {
+    if method == gen::METHOD_PKG_INSTALL && body["op"] == "uninstall_addon" {
+        std::time::Duration::from_secs(45)
+    } else {
+        ps4upload_ava1::CALL_TIMEOUT
+    }
 }
 
 /// [`text_call`], with the helper's `{ok:true, ...}` answer as a value for the caller to use.
@@ -878,6 +886,11 @@ pub(crate) async fn text_call_value(
             StatusCode::CONFLICT,
             "refused",
             "the PS4 did not keep the change: what was there before was put back",
+        ),
+        "still_there" => api_err(
+            StatusCode::CONFLICT,
+            "still_there",
+            "the PS4 took the request, but the files were still there after 15 s: look again later",
         ),
         "changed" => api_err(
             StatusCode::CONFLICT,

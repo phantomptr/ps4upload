@@ -22,6 +22,11 @@ What's new in PS4Upload, written for humans.
   game's first trophy file) is left out of the package. Before, the PS4 could refuse to start the game ("The
   data is corrupted"). The Workshop also warns before building when a trophy file can't be read or the
   trophy files don't match the trophy lists the game names. Not tested on a PS4 yet.
+- **Delete an add-on from the PS4 on the game page.** In a game's Add-ons tab, an installed add-on's **⋯**
+  menu has **Delete from the PS4**. After you confirm, the PS4 removes it the way Settings › Storage does,
+  and its package files are not touched, so it installs again from them. Close the game first. The item
+  shows only with this release's helper or newer. Not tested on a PS4 yet.
+
 
 ## 0.0.25
 
@@ -45,7 +50,6 @@ What's new in PS4Upload, written for humans.
   Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that
   had just stopped answering.
 - Under the hood: library updates (#163).
-
 ---
 
 ## 0.0.24

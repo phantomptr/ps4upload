@@ -331,6 +331,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/play/app/remove"),
     ("POST", "/api/play/app/unpair"),
     ("GET", "/api/ps4/addon/uninstall"),
+    ("POST", "/api/ps4/addon/uninstall"),
     ("POST", "/api/ps4/apps/launch"),
     ("GET", "/api/ps4/apps/running"),
     ("POST", "/api/ps4/apps/stop"),
