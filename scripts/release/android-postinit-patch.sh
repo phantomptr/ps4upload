@@ -844,7 +844,16 @@ members = '''
   // Android lets the pointer go when the window loses focus: take it again on the way back.
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    if (!hasFocus) padTouchReset()
+    if (!hasFocus) {
+      padTouchReset()
+      // A button or stick held now lets go in another window, where its key-up goes: release
+      // it here, or it stays held when the app comes back.
+      for (pad in pads.values) {
+        pad.buttons.fill(0f)
+        pad.axes.fill(0f)
+        sendPad(pad)
+      }
+    }
     padCaptureUpdate()
   }
 

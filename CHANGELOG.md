@@ -4,6 +4,14 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+- **A controller on Android lets go of its buttons when you switch away.** A button or stick held while
+  you switched to another app or pulled down the notifications stayed pressed when you came back. Now
+  everything is let go when PS4Upload loses focus. Not tested on a phone yet.
+
+---
+
 ## 0.0.27
 
 - **Installs from a link download several pieces at once.** Installing or sending a file from a link
