@@ -12,6 +12,11 @@ What's new in PS4Upload, written for humans.
 - **Joining a room with a password says where the password comes from.** The join page showed a bare
   Password box that looked like an account sign-in, and password managers offered to fill it. Now it says
   the host set a password for the room and to ask them for it, and password managers leave the box alone.
+- **Hide titles from the Games grid.** Apps that show up like games (a media player, a homebrew launcher)
+  can now be left out: **Hide from Games** in a title's ⋯ menu, or **Hide** in **Select** mode for several.
+  Hidden titles leave the counts and Recently played too. Once something is hidden, a **Hidden** chip lists
+  it, and **Show in Games** in its ⋯ menu (or **Unhide** in **Select** mode) brings it back. Nothing changes
+  on the PS4. Not tested on a PS4 yet.
 
 ## 0.0.25
 
@@ -34,11 +39,6 @@ What's new in PS4Upload, written for humans.
 - **A PS4 that went silent after a helper send is left alone for 30 minutes, also after the app restarts.**
   Before, closing and opening the app ended that pause, and the next automatic send could go to a PS4 that
   had just stopped answering.
-- **Hide titles from the Games grid.** Apps that show up like games (a media player, a homebrew launcher)
-  can now be left out: **Hide from Games** in a title's ⋯ menu, or **Hide** in **Select** mode for several.
-  Hidden titles leave the counts and Recently played too. Once something is hidden, a **Hidden** chip lists
-  it, and **Show in Games** in its ⋯ menu (or **Unhide** in **Select** mode) brings it back. Nothing changes
-  on the PS4. Not tested on a PS4 yet.
 - Under the hood: library updates (#163).
 
 ---
