@@ -553,7 +553,8 @@ async fn install_a_package_from_the_ps4s_drive() {
     let r = text(&c, gen::METHOD_PKG_INSTALL, json!({"op":"probe"}))
         .await
         .unwrap();
-    assert_eq!(r, json!({"ok":true,"available":true,"why":""}));
+    // "addon": this helper removes one add-on (pkg.install op uninstall_addon).
+    assert_eq!(r, json!({"ok":true,"available":true,"why":"","addon":true}));
     let r = text(
         &c,
         gen::METHOD_PKG_INSTALL,
