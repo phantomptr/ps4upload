@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.29
 
 - **Swipes on a controller's touchpad reach the game over Bluetooth.** A DualShock 4 or DualSense
   on Bluetooth sent only presses of its touchpad, never where the finger was, so a game's swipe did
