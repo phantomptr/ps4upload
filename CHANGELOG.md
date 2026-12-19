@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.30
 
 - **Installs work again after sending the helper to port 9090.** On port 9090 (GoldHEN's own
   loader) every payload runs in one shared process. A helper sent there after another one found the
