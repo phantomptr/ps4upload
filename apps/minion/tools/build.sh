@@ -20,9 +20,9 @@ mkdir -p "$out/obj"
 title_id=FAKE99266
 content_id=UP9000-FAKE99266_00-PS4UPLOADMINION0
 title='PS4Upload Minion'
-# APP_VER/VERSION, NN.NN, as PS4Upload Play's (apps/play/tools/ps4-build.sh): the release's major,
-# then minor x 30 + patch.
-app_ver=$(awk -F. '{ m = $2 * 30 + $3; if ($1 > 99 || $3 > 29 || m > 99) exit 1; printf "%02d.%02d", $1, m }' "$root/../../VERSION") || {
+# APP_VER/VERSION, NN.NN, as PS4Upload Play's (apps/play/tools/ps4-build.sh): major x 10 + minor,
+# then the patch.
+app_ver=$(awk -F. '{ if ($1 > 9 || $2 > 9 || $3 > 99) exit 1; printf "%02d.%02d", $1 * 10 + $2, $3 }' "$root/../../VERSION") || {
     echo "VERSION $(cat "$root/../../VERSION") has no PS4 APP_VER form (NN.NN)" >&2
     exit 2
 }
