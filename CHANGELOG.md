@@ -2,6 +2,8 @@
 
 What's new in PS4Upload, written for humans.
 
+---
+
 ## Unreleased
 
 - **Swipes on a controller's touchpad reach the game over Bluetooth.** A DualShock 4 or DualSense
