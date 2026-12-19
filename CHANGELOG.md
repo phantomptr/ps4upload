@@ -2,9 +2,24 @@
 
 What's new in PS4Upload, written for humans.
 
+## Unreleased
+
+- **Swipes on a controller's touchpad reach the game over Bluetooth.** A DualShock 4 or DualSense
+  on Bluetooth sent only presses of its touchpad, never where the finger was, so a game's swipe did
+  nothing. PS4Upload now asks the controller for its full report, which has the fingers, on the
+  Mac, on Linux and in Chrome or Edge. On Windows a controller on Bluetooth still gives only the
+  press; use a cable there for swipes. Not tested with PS4Upload on a PS4 yet.
+- **Shift + drag on the picture swipes while the mouse is captured.** With the picture holding the
+  mouse, the drag stayed one point on the touchpad; it now moves the finger.
+- **Fewer freezes in Remote Play.** When the app's window was held up for a moment, the picture
+  froze until the next full frame came, often over a second. It now waits through the moment and
+  catches up, with no extra delay while it keeps up. Not tested on a PS4 yet.
+- **A steady rumble lasts.** A rumble the game holds now goes on as long as the game asks, instead of
+  stopping after a second. Not felt on a controller yet.
+
 ---
 
-## Unreleased
+## 0.0.28
 
 - **A DualSense on some Android phones reads right.** On phones without the system's PlayStation
   controller support, circle and R1 did nothing, other buttons were shifted and the right stick

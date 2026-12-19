@@ -36,7 +36,7 @@
 //! Go live, guests and instant replay go on. `{"picture": true}` brings them back with the headers
 //! and a keyframe.
 //!
-//! **Delay.** A page has a picture queue a few frames deep ([`VIDEO_QUEUE`], two with
+//! **Delay.** A page has a picture queue a few frames deep ([`VIDEO_QUEUE`], a little less with
 //! `low_latency`): one that falls behind skips to the next keyframe (counted as `page_skips`)
 //! rather than watching a growing backlog. Sound and status go first.
 
@@ -63,12 +63,15 @@ use crate::rp_ws::{
 };
 use crate::AppState;
 
-/// Pictures queued for a page. At 60 fps this is ~100 ms: enough to ride out a hiccup, never
-/// seconds of backlog.
-pub(crate) const VIDEO_QUEUE: usize = 6;
-/// For a page in low-latency mode: ~33 ms at 60 fps. A busy network costs it more skips to the
-/// next keyframe.
-pub(crate) const VIDEO_QUEUE_LOW_LATENCY: usize = 2;
+/// Pictures queued for a page: ~170 ms at 60 fps. Only a page that is held up fills it (the queue
+/// is empty while it keeps up, so it adds no delay then), and a full queue costs every frame up to
+/// the next keyframe: a freeze of a second or more (seen on a Mac: a page held up 50-200 ms about
+/// ten times an hour). The page works through a short backlog itself and shows the newest
+/// (remotePlayStream.ts BacklogGate), so riding out the hiccup is far shorter than the skip.
+pub(crate) const VIDEO_QUEUE: usize = 10;
+/// For a page in low-latency mode: ~130 ms at 60 fps. It was 2 (33 ms): every hiccup longer than
+/// that became a freeze to the next keyframe.
+pub(crate) const VIDEO_QUEUE_LOW_LATENCY: usize = 8;
 /// Sound (100 frames a second), status, rumble and light bar waiting for a page.
 const CTL_QUEUE: usize = 512;
 /// Page → engine: one microphone Opus packet.
