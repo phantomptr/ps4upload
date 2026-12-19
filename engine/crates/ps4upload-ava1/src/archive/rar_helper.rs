@@ -577,7 +577,16 @@ mod tests {
         let bin = dir.join("fake-unrar");
         std::fs::write(&bin, "#!/bin/sh\nprintf 'O\\377\\377\\377\\177'\n").unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let e = list_with(&bin, "/x/game.rar", None).err().unwrap();
+        // Linux: another test forking while the script was written holds it open for writing
+        // until that child execs, and running it fails with "Text file busy" meanwhile.
+        let mut e = list_with(&bin, "/x/game.rar", None).err().unwrap();
+        for _ in 0..50 {
+            if !e.to_string().contains("Text file busy") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            e = list_with(&bin, "/x/game.rar", None).err().unwrap();
+        }
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(e.code, Code::Helper);
         assert!(e.to_string().contains("a frame of 2147483647 bytes"), "{e}");
