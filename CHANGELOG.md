@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Installs work again after sending the helper to port 9090.** On port 9090 (GoldHEN's own
+  loader) every payload runs in one shared process. A helper sent there after another one found the
+  PS4's installer already started by the earlier helper, took that as an error, and every install
+  ended at once. That happened after each update until the PS4 restarted. The new helper now uses
+  the installer that is already running. Checked on a PS4 Pro by starting the installer twice in
+  one helper; not tried on port 9090 itself yet. Thanks to SzDredd for the report and the logs.
+
+---
+
+## 0.0.29
+
 - **Swipes on a controller's touchpad reach the game over Bluetooth.** A DualShock 4 or DualSense
   on Bluetooth sent only presses of its touchpad, never where the finger was, so a game's swipe did
   nothing. PS4Upload now asks the controller for its full report, which has the fingers, on the

@@ -93,6 +93,8 @@ typedef struct bgft_progress {
 #define BGFT_OPT_FORCE_UPDATE 0x8
 #define BGFT_OPT_DISABLE_CDN_QUERY_PARAM 0x10000
 #define BGFT_HEAP (1u << 20)
+/* sceBgftServiceIntInit's answer when the installer is already started in this process. */
+#define BGFT_ALREADY_STARTED ((int)0x80990001u)
 
 static struct {
     pthread_mutex_t mu;
@@ -180,6 +182,13 @@ static int bgft_ready(void) {
     start_trace("SONY bgft init begin");
     rc = B.init(&ip);
     start_tracef("SONY bgft init end rc=0x%x", (unsigned)rc);
+    if (rc == BGFT_ALREADY_STARTED) {
+        /* Port 9090 (GoldHEN's loader) runs every payload in one process: a helper sent there after
+         * another one finds the installer already started by that one, whose heap it keeps. */
+        start_trace("SONY bgft already started in this process: using it");
+        free(ip.heap);
+        rc = 0;
+    }
     if (rc != 0) {
         snprintf(B.why, sizeof B.why, "the installer did not start (0x%x)", (unsigned)rc);
         return -1;
