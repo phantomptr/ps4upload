@@ -21,9 +21,10 @@ mkdir -p "$out/obj" "$out/logs" "$out/deps"
 title_id=FAKE99264
 content_id=UP9000-FAKE99264_00-PS4UPLOADPLAY000
 title='PS4Upload Play'
-# APP_VER/VERSION has two parts, NN.NN: the release's major, then minor x 30 + patch
-# ("0.0.10" -> 00.10, "0.1.2" -> 00.32, "1.0.0" -> 01.00), so every 0.x release counts up.
-app_ver=$(awk -F. '{ m = $2 * 30 + $3; if ($1 > 99 || $3 > 29 || m > 99) exit 1; printf "%02d.%02d", $1, m }' "$root/../../VERSION") || {
+# APP_VER/VERSION has two parts, NN.NN: major x 10 + minor, then the patch ("0.0.10" -> 00.10,
+# "0.0.30" -> 00.30, "0.1.2" -> 01.02, "1.0.0" -> 10.00), so every release counts up. (It was
+# major, then minor x 30 + patch, which stopped at 0.0.29: each release up to it maps the same.)
+app_ver=$(awk -F. '{ if ($1 > 9 || $2 > 9 || $3 > 99) exit 1; printf "%02d.%02d", $1 * 10 + $2, $3 }' "$root/../../VERSION") || {
     echo "VERSION $(cat "$root/../../VERSION") has no PS4 APP_VER form (NN.NN)" >&2
     exit 2
 }
