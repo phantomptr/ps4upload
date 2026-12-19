@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.28
 
 - **A DualSense on some Android phones reads right.** On phones without the system's PlayStation
   controller support, circle and R1 did nothing, other buttons were shifted and the right stick
