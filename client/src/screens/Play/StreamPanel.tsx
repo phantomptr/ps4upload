@@ -1129,6 +1129,7 @@ export function StreamPanel({
   const mousePad = useRef(false);
   // Shift + drag on the picture is a finger on the touchpad (for games that use it, like
   // maps and menus); the position on the picture is the position on the pad.
+  const shiftFinger = useRef<{ x: number; y: number } | null>(null);
   const onPointer = useCallback(
     (e: React.PointerEvent, kind: "down" | "move" | "up") => {
       if (kind === "down") lastPointer.current = e.pointerType;
@@ -1150,7 +1151,17 @@ export function StreamPanel({
         }
         if (kind === "move" && !rpInput.touch) return;
         const r = e.currentTarget.getBoundingClientRect();
-        rpInput.touch = touchAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+        // With the mouse captured the pointer stays put and only its movement comes: the finger
+        // moves by that, or a Shift + drag there was one point and never a swipe.
+        const at = shiftFinger.current;
+        if (kind === "move" && isCaptured(stage.current) && at) {
+          at.x = Math.max(0, Math.min(1, at.x + e.movementX / r.width));
+          at.y = Math.max(0, Math.min(1, at.y + e.movementY / r.height));
+        } else {
+          shiftFinger.current = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+        }
+        const f = shiftFinger.current!;
+        rpInput.touch = touchAt(f.x, f.y);
       }
       stream?.sendPad();
     },

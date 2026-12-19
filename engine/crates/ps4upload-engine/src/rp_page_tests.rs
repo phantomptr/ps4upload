@@ -152,7 +152,8 @@ fn a_slow_page_skips_to_the_next_keyframe() {
     r.feed(&mut q);
     let m = take_all(&mut q);
     assert_eq!(bin_kinds(&m).len(), VIDEO_QUEUE, "never a backlog");
-    assert_eq!(r.sh.page_skips(), 15, "each skipped picture counts");
+    let skipped = 21 - VIDEO_QUEUE as u64;
+    assert_eq!(r.sh.page_skips(), skipped, "each skipped picture counts");
     assert!(r.sink.wants_keyframe());
     r.sink.video(DELTA, false);
     r.feed(&mut q);
@@ -169,7 +170,7 @@ fn a_slow_page_skips_to_the_next_keyframe() {
     let t = texts(&take_all(&mut q));
     assert_eq!(t[0]["stage"], "stats");
     assert_eq!(t[0]["stats"]["frames"], 60);
-    assert_eq!(t[0]["stats"]["page_skips"], 16);
+    assert_eq!(t[0]["stats"]["page_skips"], skipped + 1);
 }
 
 #[test]
