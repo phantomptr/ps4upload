@@ -1615,7 +1615,7 @@ const id: Translations = {
   install_link_title: "Instal dari tautan",
   install_link_label: "Tautan ke file .pkg (http atau https)",
   install_link_bad: "Itu bukan tautan web. Tautan diawali http:// atau https://, misalnya https://example.com/game.pkg.",
-  install_link_hint: "PS4 mengunduh paket sendiri dari tautan itu, jadi tautan harus bisa dibuka dari jaringan PS4. Pemeriksaan sebelum instal hanya membaca ukuran dan beberapa byte pertamanya.",
+  install_link_hint: "Komputer ini mengunduh paket dari tautan lewat beberapa koneksi lalu meneruskannya ke PS4, jadi tautan harus bisa dibuka dari komputer ini. Pemeriksaan sebelum instal hanya membaca ukuran dan beberapa byte pertamanya.",
   activity_kind_install_link: "Instal dari tautan",
   err_link_unreachable: "Tautan tidak bisa dijangkau dari komputer ini. Periksa alamat dan koneksi internet.",
   // Cheat repositories

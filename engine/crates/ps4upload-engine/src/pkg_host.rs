@@ -691,21 +691,19 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     let run = crate::install_runs::RunHandle::begin(&st, &addr, source, src.trim()).holding(turn);
     let r = if source == "link" {
         match open_link(src.trim(), &addr).await {
-            // The PS4 side takes http links only: an https one (every GitHub release) is read by
-            // this computer and passed on, as a package on a saved source is.
-            Ok((info, probe, ty, file)) if crate::link::is_https(&src) => {
-                if probe.ranges {
-                    let from = Src::Remote(file, src.trim().to_string());
-                    stream_steps(&st, addr, &run, (from, info, probe.size, ty), b.over).await
-                } else {
-                    api_err(
-                        StatusCode::BAD_REQUEST,
-                        "unsupported",
-                        "this link's server cannot send the package in pieces: download it to \
-                         this computer and install it from there",
-                    )
-                }
+            // A link whose server sends pieces is read by this computer over several connections
+            // and passed on, as a package on a saved source is: the PS4 alone would read it over
+            // one. Only an http link whose server cannot is left to the PS4 (it takes no https).
+            Ok((info, probe, ty, file)) if probe.ranges => {
+                let from = Src::Remote(file, src.trim().to_string());
+                stream_steps(&st, addr, &run, (from, info, probe.size, ty), b.over).await
             }
+            Ok(_) if crate::link::is_https(&src) => api_err(
+                StatusCode::BAD_REQUEST,
+                "unsupported",
+                "this link's server cannot send the package in pieces: download it to this \
+                 computer and install it from there",
+            ),
             Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg, b.over).await,
             Err(r) => *r,
         }

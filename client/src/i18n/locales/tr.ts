@@ -1615,7 +1615,7 @@ const tr: Translations = {
   install_link_title: "Bağlantıdan yükle",
   install_link_label: "Bir .pkg dosyasının bağlantısı (http veya https)",
   install_link_bad: "Bu bir web bağlantısı değil. Bağlantı http:// veya https:// ile başlar, örneğin https://example.com/game.pkg.",
-  install_link_hint: "PS4 paketi bağlantıdan kendisi indirir, bu yüzden bağlantı PS4'ün ağından açılabilmeli. Yükleme öncesi kontroller yalnızca boyutunu ve ilk baytlarını okur.",
+  install_link_hint: "Bu bilgisayar paketi bağlantıdan birkaç bağlantı üzerinden indirip PS4'e aktarır, bu yüzden bağlantı bu bilgisayardan açılabilmeli. Yükleme öncesi kontroller yalnızca boyutunu ve ilk baytlarını okur.",
   activity_kind_install_link: "Bağlantıdan kur",
   err_link_unreachable: "Bu bilgisayardan bağlantıya ulaşılamıyor. Adresi ve internet bağlantısını kontrol et.",
   // Cheat repositories

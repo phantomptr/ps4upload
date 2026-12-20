@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Faster installs from an http:// link.** The PS4 used to download such a link by itself over
+  one connection, which could be slow. Now this computer reads it over several connections and
+  passes it on, as it already did for https:// links. A link whose server can't send the package
+  in pieces is still downloaded by the PS4 itself. Not tested on a PS4 yet.
+
+---
+
+## 0.0.33
+
 - **Swiping on the on-screen touchpad no longer presses it.** Touching the touchpad used to push
   its button the moment your finger landed, so games read every swipe as a tap. Now a finger that
   slides is a swipe only, a quick tap is a short press, and a finger held still holds the press
