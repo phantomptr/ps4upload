@@ -13,6 +13,9 @@ What's new in PS4Upload, written for humans.
 - **A bigger on-screen touchpad and shoulder buttons.** Sideways, the touchpad is about twice as
   deep and sits under the Controller/Touchpad switch instead of behind it. L1, L2, R1 and R2 are
   larger and easier to reach. Not tested on a phone yet.
+- **Chat in a Play Together room opens on the first tap again.** On the guest page a tap on the
+  room's chat button could pop the page's card over it mid-press, so the chat never opened. The
+  on-screen touchpad there also starts at the top and stays clear of the room's buttons.
 
 ---
 

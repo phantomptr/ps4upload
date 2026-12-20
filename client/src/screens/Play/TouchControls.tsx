@@ -71,6 +71,7 @@ export function TouchControls({
   size = "m",
   deckTop = "0px",
   onMenu,
+  room = false,
 }: {
   /** What the presses go to: the stream, or a phone's link to another device's stream. */
   stream: { sendPad(): void } | null;
@@ -80,6 +81,10 @@ export function TouchControls({
   deckTop?: string;
   /** Given: a small menu button bottom middle (full screen, where the page has no bar). */
   onMenu?: () => void;
+  /** A Play Together guest's page: no Controller/Touchpad switch over the touchpad, and the
+   *  room's chat strip and card in the middle, so the touchpad starts at the top and stays
+   *  shallower. */
+  room?: boolean;
 }) {
   const tr = useTr();
   const fingers = useRef(new Map<number, Part>());
@@ -473,13 +478,23 @@ export function TouchControls({
                   right: plus(R, 116),
                   height: `max(44px, calc(${plus(T, short ? 96 : 112, short ? 72 : 90)} - ${T} - 46px))`,
                 }
-              : {
-                  top: plus(T, TOUCHPAD_TOP, TOUCHPAD_TOP),
-                  left: "50%",
-                  translate: "-50% 0",
-                  width: `min(calc(${u(300)}), 38vw)`,
-                  height: `max(44px, min(calc(${u(150)}), calc(100% - ${plus(T, TOUCHPAD_TOP, TOUCHPAD_TOP)} - ${B} - ${u(150)})))`,
-                }
+              : room
+                ? {
+                    top: T,
+                    left: "50%",
+                    translate: "-50% 0",
+                    width: `min(calc(${u(300)}), 38vw)`,
+                    height: `max(44px, min(calc(${u(150)}), calc(30% - ${T})))`,
+                  }
+                : {
+                    top: plus(T, TOUCHPAD_TOP, TOUCHPAD_TOP),
+                    left: "50%",
+                    translate: "-50% 0",
+                    width: `min(calc(${u(300)}), 38vw)`,
+                    // Ends above 34% of the height: the middle stays free for a Play Together room's
+                    // card and chat strip, which sit there over the controller.
+                    height: `max(44px, min(calc(${u(150)}), calc(34% - ${plus(T, TOUCHPAD_TOP, TOUCHPAD_TOP)}), calc(100% - ${plus(T, TOUCHPAD_TOP, TOUCHPAD_TOP)} - ${B} - ${u(150)})))`,
+                  }
           }
         />
         {/* D-pad: four keys round an empty middle. */}
