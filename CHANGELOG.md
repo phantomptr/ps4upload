@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.33
 
 - **Swiping on the on-screen touchpad no longer presses it.** Touching the touchpad used to push
   its button the moment your finger landed, so games read every swipe as a tap. Now a finger that
