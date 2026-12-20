@@ -6,6 +6,14 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Installing or updating PS4Upload Play and Minion from the app works again.** In 0.0.30 the app
+  found no console version for its own Play and Minion packages and showed them as unavailable.
+  0.0.30's packages for the PS4 and PS5 are now on its release page too.
+
+---
+
+## 0.0.30
+
 - **Installs work again after sending the helper to port 9090.** On port 9090 (GoldHEN's own
   loader) every payload runs in one shared process. A helper sent there after another one found the
   PS4's installer already started by the earlier helper, took that as an error, and every install
