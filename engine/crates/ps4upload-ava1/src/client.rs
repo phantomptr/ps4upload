@@ -1308,23 +1308,24 @@ mod tests {
         // Not trusted yet: the handshake waits for the code (the TV shows it).
         let e = stranger.node_status(&con).await.unwrap_err();
         assert_eq!(classify(&e).reason, NOT_PAIRED);
-        let code = node.ctx.code_for_test(&stranger.public_key()).unwrap();
+        // The code may show a moment after the refusal (a busy CI runner): wait for it.
+        let shown_code = || async {
+            for _ in 0..200 {
+                if let Some(c) = node.ctx.code_for_test(&stranger.public_key()) {
+                    return Some(c);
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            None
+        };
+        let code = shown_code().await.expect("a code on the TV");
         // A wrong code is refused, and a new code is shown for the next try.
         let e = stranger
             .pair(&con, (code + 1) % 1_000_000)
             .await
             .unwrap_err();
         assert_eq!(classify(&e).reason, NOT_PAIRED, "{e}");
-        // The new code may show a moment after the refusal (a busy CI runner): wait for it.
-        let mut code = None;
-        for _ in 0..200 {
-            code = node.ctx.code_for_test(&stranger.public_key());
-            if code.is_some() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        let code = code.expect("a new code after a wrong one");
+        let code = shown_code().await.expect("a new code after a wrong one");
         stranger.pair(&con, code).await.unwrap();
         assert!(stranger.node_status(&con).await.is_ok());
     }
