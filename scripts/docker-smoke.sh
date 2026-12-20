@@ -77,7 +77,8 @@ if [ "$webui" = "--webui" ]; then
   case "$ctype" in text/html*) ;; *) fail "the web UI served $ctype, not HTML" ;; esac
   page="$(curl -fsS -m 5 "$base/")"
   grep -q "name=\"ps4upload-base\" content=\"${prefix}\"" <<<"$page" || fail "the page was not told its prefix"
-  script="$(grep -oE '<script[^>]+src="[^"]+"' <<<"$page" | head -1 | sed -E 's/.*src="([^"]+)"/\1/')"
+  # The app's own bundle (type="module"); the small classic scripts in <head> come before it.
+  script="$(grep -oE '<script type="module"[^>]+src="[^"]+"' <<<"$page" | head -1 | sed -E 's/.*src="([^"]+)"/\1/')"
   [ -n "$script" ] || fail "the page names no script"
   case "$script" in "$prefix"/assets/*) ;; *) fail "the page names $script, not $prefix/assets/..." ;; esac
   ctype="$(curl -fsS -m 5 -o /dev/null -w '%{content_type}' "http://127.0.0.1:${port}${script}")" \

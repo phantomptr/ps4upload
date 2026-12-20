@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **No more flash when the app opens.** The window now starts in the colour of the theme you last
+  used, and the page puts your saved theme on before it first draws, so the Android app no longer
+  flashes white and a light theme no longer flashes dark. Not tested on a phone yet.
+- **Better logs for controllers whose buttons arrive wrong on Android.** When a PlayStation
+  controller's buttons come in mixed up, a Bug Report now shows what the phone sends for each
+  button, so we can fix the rest.
+
+---
+
+## 0.0.31
+
 - **Installing or updating PS4Upload Play and Minion from the app works again.** In 0.0.30 the app
   found no console version for its own Play and Minion packages and showed them as unavailable.
   0.0.30's packages for the PS4 and PS5 are now on its release page too.
