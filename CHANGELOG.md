@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.32
 
 - **No more flash when the app opens.** The window now starts in the colour of the theme you last
   used, and the page puts your saved theme on before it first draws, so the Android app no longer
