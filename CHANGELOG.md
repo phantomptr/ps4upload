@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Swiping on the on-screen touchpad no longer presses it.** Touching the touchpad used to push
+  its button the moment your finger landed, so games read every swipe as a tap. Now a finger that
+  slides is a swipe only, a quick tap is a short press, and a finger held still holds the press
+  (for combos such as L1 + R1 + touchpad).
+- **A bigger on-screen touchpad and shoulder buttons.** Sideways, the touchpad is about twice as
+  deep and sits under the Controller/Touchpad switch instead of behind it. L1, L2, R1 and R2 are
+  larger and easier to reach. Not tested on a phone yet.
+
+---
+
+## 0.0.32
+
 - **No more flash when the app opens.** The window now starts in the colour of the theme you last
   used, and the page puts your saved theme on before it first draws, so the Android app no longer
   flashes white and a light theme no longer flashes dark. Not tested on a phone yet.
