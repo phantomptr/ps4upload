@@ -150,7 +150,7 @@ registerSettingReload([STORAGE_KEY], () => {
 // ------------------------------------------------------------------ theme and size
 
 /** The window colour of each theme (`--atmosphere-base` in index.css), for a phone's bars. */
-const WINDOW_COLOR = { dark: "#1e1e20", light: "#f5f5f7", peach: "#fbf4ee", oled: "#000000" } as const;
+export const WINDOW_COLOR = { dark: "#1e1e20", light: "#f5f5f7", peach: "#fbf4ee", oled: "#000000" } as const;
 
 function systemQuery(): MediaQueryList | null {
   try {
@@ -170,6 +170,14 @@ export function applyTheme(): void {
   if (theme === "dark") delete root.dataset.theme;
   else root.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", WINDOW_COLOR[theme]);
+  // The Android app paints its window this colour on the next start, before the page draws.
+  try {
+    (globalThis as { PS4UploadTheme?: { setBackground(c: string): void } }).PS4UploadTheme?.setBackground(
+      WINDOW_COLOR[theme],
+    );
+  } catch {
+    // A bridge that throws is treated like one that is absent.
+  }
 }
 
 /** Every size in the app is in rem or follows #root's text size, and index.css multiplies both

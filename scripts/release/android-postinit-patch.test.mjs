@@ -117,7 +117,7 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 5\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 6\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(if \(savedInstanceState == null\) ShareIntake\.handle\(this, intent\)\n {4})?(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
@@ -211,6 +211,25 @@ test("a DualSense on a kernel's generic driver is read by its own button numbers
     assert.ok(kt.includes("pad.axes[2] = lt * 2f - 1f"), "right stick from the trigger axes");
     assert.ok(kt.includes("pad.buttons[6] = (z + 1f) / 2f"), "L2 from Z");
     assert.ok(kt.includes(",fixed:${pad.fixed}})"), "the page is told to use this reading");
+    assert.equal(count(kt, "{"), count(kt, "}"));
+  } finally {
+    done();
+  }
+});
+
+test("the window starts in the last theme's colour, and a DualSense's readings reach the log", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const kt = readFileSync(p.activity, "utf8");
+    const client = (f) => readFileSync(join(repo, "client/src", f), "utf8");
+    assert.equal(count(kt, '}, "PS4UploadTheme")'), 1);
+    assert.ok(client("state/settings.ts").includes("PS4UploadTheme?.setBackground("));
+    assert.ok(kt.includes("window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(windowColor()))"));
+    assert.ok(kt.includes("webView.setBackgroundColor(windowColor())"));
+    assert.ok(kt.includes("0xFF1E1E20"), "the dark theme's colour before the first run");
+    assert.ok(kt.includes("window.__ps4uNativePadDiag(") && client("lib/nativePad.ts").includes("window.__ps4uNativePadDiag ="));
+    assert.ok(kt.includes("sonyPad.seenScans.add(event.scanCode)"), "each button once");
     assert.equal(count(kt, "{"), count(kt, "}"));
   } finally {
     done();
@@ -313,7 +332,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 5", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 6", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {
