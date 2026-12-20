@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.31
 
 - **Installing or updating PS4Upload Play and Minion from the app works again.** In 0.0.30 the app
   found no console version for its own Play and Minion packages and showed them as unavailable.
