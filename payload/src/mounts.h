@@ -4,6 +4,9 @@
 #ifndef PS4UPLOAD_MOUNTS_H
 #define PS4UPLOAD_MOUNTS_H
 
+#include <sys/param.h>
+#include <sys/mount.h>
+
 struct statfs;
 
 /* How many, and *out (free it); 0 and NULL when there are none or no memory (errno says). */

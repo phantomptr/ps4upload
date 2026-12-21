@@ -15,8 +15,9 @@ What's new in PS4Upload, written for humans.
   keeps up again. Before, the player's picture skipped ahead. Viewers who only watch don't lower
   it for the players. Not tested on a PS4 yet.
 
-A check of the whole code found the problems below. The fixes pass the automated tests. Not tested
-on a PS4 yet.
+A check of the whole code found the problems below. The fixes pass the automated tests. Tested on a
+PS4 Pro (FW 9.00): the new helper, uploads, installing a split package, and restoring a folder that
+was gone. The rest is not tested on a PS4 yet.
 
 **Copies and installs**
 

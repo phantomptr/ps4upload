@@ -335,10 +335,8 @@ int main(void) {
         }
         CHECK(ms_backup(TID, NULL, &r) == MS_ERR && strstr(r.why, "more than"));
         for (i = 0; i < 600; i++) {
-            snprintf(p, sizeof p, "%s/sdimg_M%04d", ua, i);
-            (void)unlink(p);
-            snprintf(p, sizeof p, "%s/M%04d.bin", ua, i);
-            (void)unlink(p);
+            if ((size_t)snprintf(p, sizeof p, "%s/sdimg_M%04d", ua, i) < sizeof p) (void)unlink(p);
+            if ((size_t)snprintf(p, sizeof p, "%s/M%04d.bin", ua, i) < sizeof p) (void)unlink(p);
         }
         snprintf(p, sizeof p, "rm -rf '%s'", MS_BACKUPS);
         if (system(p) != 0) fails++;
