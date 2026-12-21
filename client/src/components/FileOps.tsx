@@ -9,6 +9,7 @@ import {
   chmodPath,
   copyPath,
   extractZip,
+  JOB_LOOK_FAILURES,
   listJobs,
   movePath,
   writeTextFile,
@@ -366,16 +367,20 @@ export function FileJobCard({
   const tr = useTr();
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const endRef = useRef(onEnd);
+  const trRef = useRef(tr);
   useEffect(() => {
     endRef.current = onEnd;
-  }, [onEnd]);
+    trRef.current = tr;
+  }, [onEnd, tr]);
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    let failures = 0;
     const tick = async () => {
       try {
         const jobs = await listJobs(addr, { quiet: true });
         if (stopped) return;
+        failures = 0;
         const j = jobs.find((x) => x.id === job.id);
         if (j && !["done", "failed", "cancelled"].includes(j.state)) {
           setProgress({ done: j.done, total: j.total });
@@ -390,12 +395,21 @@ export function FileJobCard({
         } else if (j?.state === "cancelled") {
           finish(job.act, "stopped");
           endRef.current("stopped");
-        } else {
+        } else if (j) {
           finish(job.act, "done");
           endRef.current("done");
+        } else {
+          const error = trRef.current("err_job_unknown");
+          finish(job.act, "failed", { error });
+          endRef.current("failed", error);
         }
       } catch (e) {
         if (stopped) return;
+        // One missed answer is no end: the PS4 may only be busy with this very job.
+        if (++failures < JOB_LOOK_FAILURES) {
+          timer = setTimeout(() => void tick(), POLL_MS);
+          return;
+        }
         useActivity.getState().finish(job.act, "failed", { error: errorWords(e) });
         endRef.current("failed", errorWords(e));
       }

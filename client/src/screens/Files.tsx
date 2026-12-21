@@ -50,7 +50,9 @@ import {
   freeSpace,
   getVolumes,
   listDir,
+  JOB_LOOK_FAILURES,
   listJobs,
+  pathGone,
   makeDir,
   movePath,
   renamePath,
@@ -572,12 +574,18 @@ function Browser({
   useEffect(() => {
     if (!delJob) return;
     let stopped = false;
+    let failures = 0;
     const id = delJob.id;
     const tick = async () => {
       try {
         const jobs = await listJobs(addr);
-        if (stopped) return;
         const job = jobs.find((j) => j.id === id);
+        const batchNow = delBatch.current;
+        const gonePath = batchNow ? join(batchNow.dir, batchNow.current) : null;
+        // No longer listed (the helper was restarted): over only when the file is gone too.
+        const unknown = !job && gonePath !== null && !(await pathGone(addr, gonePath));
+        if (stopped) return;
+        failures = 0;
         const over = !job || ["done", "failed", "cancelled"].includes(job.state);
         if (!over) {
           setDelJob((d) => (d && d.id === id ? { ...d, done: job.done, total: job.total } : d));
@@ -585,7 +593,7 @@ function Browser({
           return;
         }
         const batch = delBatch.current;
-        if (job?.state !== "failed" && job?.state !== "cancelled" && batch && batch.rest.length > 0) {
+        if (!unknown && job?.state !== "failed" && job?.state !== "cancelled" && batch && batch.rest.length > 0) {
           const next = batch.rest.shift() as string;
           batch.current = next;
           try {
@@ -602,6 +610,8 @@ function Browser({
         setDelJob(null);
         if (job?.state === "failed") {
           setNotice({ tone: "bad", text: failedWith(tr, "delete_failed", job.error) });
+        } else if (unknown) {
+          setNotice({ tone: "bad", text: tr("err_job_unknown") });
         } else if (job?.state === "cancelled") {
           setNotice({ tone: "bad", text: tr("delete_cancelled") });
         } else if (leftNote.current) {
@@ -615,6 +625,11 @@ function Browser({
         void load(pathRef.current);
       } catch (e) {
         if (stopped) return;
+        // One missed answer is no end: the delete goes on there.
+        if (++failures < JOB_LOOK_FAILURES) {
+          timer = setTimeout(tick, JOB_POLL_MS);
+          return;
+        }
         delBatch.current = null;
         setDelJob(null);
         setNotice({ tone: "bad", text: errorText(tr, e) });

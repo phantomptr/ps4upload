@@ -172,6 +172,7 @@ export async function resumeWorkshopQueue(): Promise<void> {
         .items.map((i) => (i.id === item.id ? { ...i, status: state as QueueGame["status"], output: b?.output, ...(error ? { error } : {}) } : i));
       safeSetItem(KEY, JSON.stringify(items));
       useWorkshopQueue.setState({ items });
+      if (b?.state === "done" && b.make === "pkg" && item.installOn) useInstallQueue.getState().add(item.installOn, "computer", [b.output]);
       return;
     }
     if (b && !isBuildFollowed(b.id)) usePackageBuilds.getState().put(b);

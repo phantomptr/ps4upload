@@ -1139,6 +1139,7 @@ const hi: Translations = {
   activity_took: "{time} लगा",
   activity_ended_app_closed: "ऐप बंद होने पर खत्म हुआ।",
   activity_lost_engine: "ऐप के इंजन ने जवाब देना बंद कर दिया, इसलिए पता नहीं कि यह कैसे खत्म हुआ।",
+  err_job_unknown: "इस बीच PS4 पर हेल्पर फिर से शुरू हुआ, इसलिए यह पता नहीं कि यह कैसे खत्म हुआ। दोबारा कोशिश करने से पहले PS4 पर देख लें।",
   open_activity: "गतिविधि खोलें",
   notifications_title: "सूचनाएँ",
   notifications_toasts: "कोई काम पूरा होने या विफल होने पर संदेश दिखाएँ",

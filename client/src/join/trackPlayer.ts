@@ -87,6 +87,9 @@ export class TrackStats {
 
 /** Seconds with no new picture on screen before the player starts it again from its stream. */
 export const STILL_S = 3;
+/** Tries in a row that bring no new picture before it is left alone: one that can't come back
+ *  would only flicker. */
+export const RESTARTS_IN_A_ROW = 5;
 
 export class TrackPlayer {
   readonly video = document.createElement("video");
@@ -103,6 +106,7 @@ export class TrackPlayer {
   private lastShown = 0;
   private stillFor = 0;
   private sinceRestart = 0;
+  private restartsInARow = 0;
 
   constructor(readonly inner: WatchPlayer | MsePlayer) {
     const v = this.video;
@@ -164,7 +168,7 @@ export class TrackPlayer {
   private watchPicture(on: boolean): void {
     if (this.watch) clearInterval(this.watch);
     this.watch = null;
-    this.stillFor = this.sinceRestart = 0;
+    this.stillFor = this.sinceRestart = this.restartsInARow = 0;
     if (!on || typeof setInterval === "undefined") return;
     let seen = this.lastShown;
     let time = -1;
@@ -173,6 +177,12 @@ export class TrackPlayer {
       const v = this.video;
       const st = this.trackStats;
       if (!this.media || !st) return;
+      // A hidden page draws nothing, however well the picture plays: started again there, its
+      // sound cut out every few seconds. Counted from new once the page shows.
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        this.stillFor = this.sinceRestart = 0;
+        return;
+      }
       if (v.paused) this.play();
       this.sinceRestart++;
       st.poll();
@@ -183,8 +193,12 @@ export class TrackPlayer {
       seen = this.lastShown;
       time = v.currentTime;
       this.stillFor = moved || !coming ? 0 : this.stillFor + 1;
+      if (moved && this.sinceRestart > STILL_S) this.restartsInARow = 0;
       // Not before the first picture had time to come, and at most every few seconds.
-      if (this.stillFor >= STILL_S && this.sinceRestart >= STILL_S) this.restart();
+      if (this.stillFor >= STILL_S && this.sinceRestart >= STILL_S && this.restartsInARow < RESTARTS_IN_A_ROW) {
+        this.restartsInARow++;
+        this.restart();
+      }
     }, 1000);
   }
 

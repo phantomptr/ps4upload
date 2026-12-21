@@ -1139,6 +1139,7 @@ const id: Translations = {
   activity_took: "memakan {time}",
   activity_ended_app_closed: "Berakhir saat aplikasi ditutup.",
   activity_lost_engine: "Mesin aplikasi berhenti menjawab, jadi tidak diketahui bagaimana ini berakhir.",
+  err_job_unknown: "Helper di PS4 dimulai ulang sementara itu, jadi tidak diketahui bagaimana ini berakhir. Periksa di PS4 sebelum mencoba lagi.",
   open_activity: "Buka Aktivitas",
   notifications_title: "Notifikasi",
   notifications_toasts: "Tampilkan pesan saat tugas selesai atau gagal",

@@ -1074,6 +1074,7 @@ const en: Translations = {
   activity_took: "took {time}",
   activity_ended_app_closed: "Ended when the app closed.",
   activity_lost_engine: "The app's engine stopped answering, so how this ended is not known.",
+  err_job_unknown: "The helper on the PS4 was restarted meanwhile, so how this ended is not known. Look on the PS4 before you try again.",
   open_activity: "Open Activity",
   notifications_title: "Notifications",
   notifications_toasts: "Show a message when a job finishes or fails",

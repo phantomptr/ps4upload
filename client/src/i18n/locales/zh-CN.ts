@@ -1139,6 +1139,7 @@ const zhCN: Translations = {
   activity_took: "用时 {time}",
   activity_ended_app_closed: "应用关闭时结束。",
   activity_lost_engine: "应用的引擎不再响应，因此不知道结果如何。",
+  err_job_unknown: "期间 PS4 上的助手重新启动了，因此不知道结果如何。请先在 PS4 上查看，再重试。",
   open_activity: "打开活动",
   notifications_title: "通知",
   notifications_toasts: "任务完成或失败时显示消息",

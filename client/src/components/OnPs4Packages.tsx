@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Download, HardDrive, PackageOpen, RotateCcw, Trash2 } from "lucide-react";
-import { consolePackages, deletePath, waitForJob, type ConsolePackage } from "../api/engine";
+import { consolePackages, deletePath, waitForDelete, type ConsolePackage } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { formatBytes } from "../lib/format";
 import { groupPackages, installOffer, kindKey, libraryBadge, type LibraryGroup } from "../lib/library";
@@ -101,8 +101,7 @@ function OnPs4List({ addr, onCount }: { addr: string; onCount: (n: number) => vo
       for (const p of pkgs) {
         logAction(`delete package: ${p.path}`);
         await track("delete", p.file, { addr, detail: p.path }, async () => {
-          const job = await waitForJob(addr, await deletePath(addr, p.path));
-          if (job !== "gone" && job.state !== "done") throw new Error(job.error || job.state);
+          await waitForDelete(addr, await deletePath(addr, p.path), p.path);
         });
       }
     } catch (e) {

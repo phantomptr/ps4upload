@@ -1139,6 +1139,7 @@ const de: Translations = {
   activity_took: "dauerte {time}",
   activity_ended_app_closed: "Beendet, als die App geschlossen wurde.",
   activity_lost_engine: "Die Engine der App antwortete nicht mehr, daher ist unbekannt, wie es endete.",
+  err_job_unknown: "Der Helfer auf der PS4 wurde inzwischen neu gestartet, daher ist nicht bekannt, wie das ausging. Sieh auf der PS4 nach, bevor du es noch einmal versuchst.",
   open_activity: "Aktivität öffnen",
   notifications_title: "Benachrichtigungen",
   notifications_toasts: "Eine Meldung zeigen, wenn ein Vorgang fertig ist oder fehlschlägt",

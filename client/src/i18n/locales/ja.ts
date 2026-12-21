@@ -1139,6 +1139,7 @@ const ja: Translations = {
   activity_took: "所要時間 {time}",
   activity_ended_app_closed: "アプリを閉じたときに終了しました。",
   activity_lost_engine: "アプリのエンジンが応答しなくなったため、結果はわかりません。",
+  err_job_unknown: "その間にPS4のヘルパーが再起動したため、どう終わったかは分かりません。もう一度試す前にPS4で確認してください。",
   open_activity: "アクティビティを開く",
   notifications_title: "通知",
   notifications_toasts: "作業が完了または失敗したときにメッセージを表示",

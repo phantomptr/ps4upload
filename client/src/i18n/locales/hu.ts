@@ -1139,6 +1139,7 @@ const hu: Translations = {
   activity_took: "{time} ideig tartott",
   activity_ended_app_closed: "Véget ért, amikor az alkalmazás bezárult.",
   activity_lost_engine: "Az alkalmazás motorja nem válaszolt tovább, így nem tudni, hogyan ért véget.",
+  err_job_unknown: "A PS4 segédje közben újraindult, ezért nem tudni, hogyan végződött ez. Nézd meg a PS4-en, mielőtt újra próbálod.",
   open_activity: "Tevékenység megnyitása",
   notifications_title: "Értesítések",
   notifications_toasts: "Üzenet megjelenítése, ha egy feladat befejeződik vagy sikertelen",

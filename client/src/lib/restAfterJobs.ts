@@ -2,7 +2,7 @@
  * "Put the PS4 in rest mode after uploads and installs finish" (Settings › This PS4): the pure
  * part. state/restAfterJobs.ts listens for finished jobs and asks this whether to rest a PS4.
  */
-import type { QueueItem } from "../api/engine";
+import type { QueueItem, Transfer } from "../api/engine";
 import type { ActivityEntry, ActivityKind } from "./activity";
 
 /** A job of these kinds that finishes well can put the PS4 to rest. */
@@ -53,4 +53,9 @@ export function stillBusy(
     (i) =>
       (host(i.addr) === host(addr) || i.console === host(addr)) && (i.status === "queued" || i.status === "running"),
   );
+}
+
+/** Whether one of the engine's transfers runs or waits for its turn on this PS4. */
+export function transferring(addr: string, transfers: readonly Pick<Transfer, "addr" | "state">[]): boolean {
+  return transfers.some((t) => host(t.addr) === host(addr) && (t.state === "queued" || t.state === "running"));
 }

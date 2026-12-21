@@ -20,6 +20,7 @@ import { consoleSettings } from "./consoleSettings";
 import { recheckSoon, useConsoleStatusStore, type ConsoleLight } from "./consoleStatus";
 import { useConsolesStore } from "./consoles";
 import { sendHelperTo } from "./helperSend";
+import { silenceHeld } from "./helperSilence";
 import { useInstallQueue } from "./installQueue";
 import { tr } from "./lang";
 import { startPlaylist, usePayloadPlaylists } from "./payloadPlaylists";
@@ -112,6 +113,8 @@ export function helperStoppedByHand(addr: string): void {
 
 /** One try, with nothing on screen unless something was delivered. */
 async function tryNow(addr: string, what: "bring-up" | "helper"): Promise<void> {
+  // The PS4 went down after a helper send a moment ago: a person sends the next one.
+  if (silenceHeld(addr)) return;
   const note = (patch: Partial<Watch>) => watches.set(addr, { ...(watches.get(addr) ?? FRESH), ...patch });
   note({ tries: (watches.get(addr)?.tries ?? 0) + 1, lastTry: Date.now() });
   // Asked again just before: another device may have sent it meanwhile.
@@ -146,6 +149,7 @@ async function tryNow(addr: string, what: "bring-up" | "helper"): Promise<void> 
 /** An older helper, and nothing running here or there: this app's is sent. The engine looks at
  *  the PS4's own work and other devices' too, and refuses when there is any. */
 async function updateNow(addr: string, version: string): Promise<void> {
+  if (silenceHeld(addr)) return;
   const ours = (await getEngineVersion({ quiet: true }).catch(() => null))?.version;
   if (!ours || (compareVersions(version, ours) ?? 0) >= 0 || updated.get(addr) === `${version}>${ours}`) return;
   if (stillBusy(addr, useActivity.getState().entries, useInstallQueue.getState().queue)) return;

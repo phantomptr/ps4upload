@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { Loader2, Play, Send } from "lucide-react";
 import { downloadPayload, listPayloadSources, sendPayloadFile } from "../api/engine";
@@ -24,24 +24,16 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function LoaderClosedCard({ addr, name, onSent }: { addr: string; name?: string; onSent: () => void }) {
   const tr = useTr();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
+  // Leaving the screen stops nothing: it is kept, and shows how the send went when it is back.
   const busy = phase.kind === "busy";
 
   const sendHelper = async (port: number) => {
     setPhase({ kind: "busy", step: "helper" });
     try {
       const sent = await sendHelperTo(addr, name, { port, how: `loader help, port ${port}` });
-      if (!live.current) return;
       setPhase({ kind: "idle" });
       if (sent) onSent();
     } catch (e) {
-      if (!live.current) return;
       setPhase({ kind: "failed", text: port === ELF_LOADER_PORT && isLoaderClosed(e) ? tr("loader_closed_still") : helperSendError(tr, e) });
     }
   };
@@ -58,14 +50,13 @@ export function LoaderClosedCard({ addr, name, onSent }: { addr: string; name?: 
           send: (a, path, port) => track("payload", "elfldr", { addr: a, detail: String(port) }, () => sendPayloadFile(a, path, port)),
           wait,
         },
-        (step) => live.current && setPhase({ kind: "busy", step }),
+        (step) => setPhase({ kind: "busy", step }),
       );
     } catch (e) {
-      if (!live.current) return;
       setPhase({ kind: "failed", text: isLoaderClosed(e) ? tr("loader_closed_9090_closed") : errorText(tr, e) });
       return;
     }
-    if (live.current) await sendHelper(ELF_LOADER_PORT);
+    await sendHelper(ELF_LOADER_PORT);
   };
 
   const stepText = (step: LoaderStep | "helper") =>

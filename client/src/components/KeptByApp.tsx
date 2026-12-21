@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Archive, Eraser, FolderOpen, Trash2 } from "lucide-react";
-import { deletePath, waitForJob } from "../api/engine";
+import { deletePath, waitForDelete } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { filesViewLink } from "../lib/filesViews";
@@ -48,8 +48,7 @@ export function KeptByApp({ addr, onChanged }: { addr: string; onChanged: () => 
     logAction(`volumes: delete ${row.path}`);
     try {
       await track("delete", row.path, { addr, totalBytes: row.bytes }, async () => {
-        const job = await waitForJob(addr, await deletePath(addr, row.path));
-        if (job !== "gone" && job.state !== "done") throw new Error(job.error || job.state);
+        await waitForDelete(addr, await deletePath(addr, row.path), row.path);
       });
     } catch (e) {
       setError(errorText(tr, e));

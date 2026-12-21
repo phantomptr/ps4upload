@@ -74,7 +74,8 @@ export function CopyToPs4Dialog({
     } catch (e) {
       if (!ctl.signal.aborted) setError(errorText(tr, e));
     } finally {
-      if (!ctl.signal.aborted) setBusy(false);
+      // A newer look has its own.
+      if (stop.current === ctl) setBusy(false);
     }
   };
 

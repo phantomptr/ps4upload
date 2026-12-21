@@ -1139,6 +1139,7 @@ const fa: Translations = {
   activity_took: "{time} طول کشید",
   activity_ended_app_closed: "با بسته شدن برنامه تمام شد.",
   activity_lost_engine: "موتور برنامه دیگر پاسخ نداد، پس معلوم نیست چطور تمام شد.",
+  err_job_unknown: "دستیار روی PS4 در این میان دوباره راه‌اندازی شد، بنابراین معلوم نیست این کار چگونه تمام شد. پیش از تلاش دوباره، روی PS4 بررسی کنید.",
   open_activity: "باز کردن فعالیت",
   notifications_title: "اعلان‌ها",
   notifications_toasts: "نمایش پیام وقتی کاری تمام می‌شود یا ناموفق است",

@@ -62,6 +62,11 @@ export function readSilence(json: unknown): SilenceView | null {
   };
 }
 
+/** Whether this app must not send the helper to `addr` by itself now. */
+export function silenceHeld(addr: string): boolean {
+  return useHelperSilenceStore.getState().byAddr[addr]?.held === true;
+}
+
 /** The Connection screen's notice for `addr`, or null. */
 export function silenceNoticeFor(s: HelperSilenceState, addr: string): SilenceView | null {
   const v = s.byAddr[addr];

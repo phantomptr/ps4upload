@@ -6,6 +6,7 @@ import {
   cleanupScanStatus,
   deleteLeftovers,
   startCleanupScan,
+  pathGone,
   waitForJob,
   type CleanupItem,
   type CleanupKind,
@@ -212,8 +213,10 @@ function Leftovers({ addr }: { addr: string }) {
       }
       for (const j of r.jobs) {
         const job = await waitForJob(addr, j.job);
-        if (job !== "gone" && job.state !== "done") {
-          failure = failedWith(tr, "cleanup_delete_failed_name", job.error, { name: leafName(j.path) });
+        const over = job === "gone" ? await pathGone(addr, j.path) : job.state === "done";
+        if (!over) {
+          const why = job === "gone" ? tr("err_job_unknown") : job.error;
+          failure = failedWith(tr, "cleanup_delete_failed_name", why, { name: leafName(j.path) });
           break;
         }
         deleted.push(j.path);

@@ -8,7 +8,7 @@ import {
   getVolumes,
   listGames,
   uninstall,
-  waitForJob,
+  waitForDelete,
   type CleanupItem,
   type Volume,
 } from "../api/engine";
@@ -80,10 +80,7 @@ async function clearOne(addr: string, c: SpaceCandidate, tr: Translator): Promis
   await track("delete", c.label, { addr, detail: c.target, totalBytes: c.bytes }, async () => {
     const r = await deleteLeftovers(addr, [c.target]);
     if (r.refused.length > 0) throw new Error(tr("cleanup_refused", { n: 1 }));
-    for (const j of r.jobs) {
-      const job = await waitForJob(addr, j.job);
-      if (job !== "gone" && job.state !== "done") throw new Error(job.error || job.state);
-    }
+    for (const j of r.jobs) await waitForDelete(addr, j.job, j.path);
   });
 }
 

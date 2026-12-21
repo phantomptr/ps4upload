@@ -99,9 +99,10 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
     try {
       await job();
     } catch (e) {
-      if (here.current) setError(e);
+      // Said even when the screen was left meanwhile: it is kept, and shows again as it is.
+      setError(e);
     } finally {
-      if (here.current) setBusy(false);
+      setBusy(false);
       if (here.current) void refresh();
     }
   };

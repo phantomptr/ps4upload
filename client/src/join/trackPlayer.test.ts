@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { readCarries, readJoinState } from "../screens/Play/playTogetherState";
 import type { MsePlayer, WatchPlayer } from "../pad/watchPlayer";
-import { TrackPlayer, TrackStats } from "./trackPlayer";
+import { RESTARTS_IN_A_ROW, TrackPlayer, TrackStats } from "./trackPlayer";
 
 // vitest runs in node: the elements are fakes.
 class FakeEl {
@@ -164,6 +164,34 @@ describe("a picture that stands still (an iPhone's first try, 13.1.52)", () => {
     }
     expect(sets).toEqual([expect.objectContaining({ id: "s" })]);
     t.stop();
+    vi.useRealTimers();
+  });
+
+  it("is left alone while the page is hidden (nothing is drawn there)", async () => {
+    vi.useFakeTimers();
+    const was = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    let state = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    const bytes = { n: 0 };
+    const t = new TrackPlayer(inner().p as unknown as WatchPlayer | MsePlayer);
+    t.setTrack(live(bytes));
+    const secondsOn = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        bytes.n += 50_000;
+        await vi.advanceTimersByTimeAsync(1000);
+        await flush();
+      }
+    };
+    const restarts = () => (t.stats as TrackStats).restarts;
+    await secondsOn(20);
+    expect(restarts()).toBe(0);
+    // Shown again and still frozen: started again, a few times and no more.
+    state = "visible";
+    await secondsOn(60);
+    expect(restarts()).toBe(RESTARTS_IN_A_ROW);
+    t.stop();
+    if (was) Object.defineProperty(document, "visibilityState", was);
+    else delete (document as { visibilityState?: unknown }).visibilityState;
     vi.useRealTimers();
   });
 
