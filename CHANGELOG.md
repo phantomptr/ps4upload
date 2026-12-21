@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.35
 
 - **A Play Together picture that freezes on an iPhone starts again by itself.** If the picture
   stops moving for 3 seconds while the game keeps arriving, the page starts it again, and a
