@@ -419,7 +419,7 @@ pub fn upload_file(addr: &str, src: &Path, dest_dir: &str, cancel: Arc<AtomicBoo
     ));
     if let Err(e) = r {
         forget_job(&c, &job);
-        bail!("{e}");
+        return Err(call_error(e.reason, e.message));
     }
     Ok(())
 }
@@ -447,7 +447,7 @@ pub fn upload_list(
     ));
     if let Err(e) = r {
         forget_job(&c, &job);
-        bail!("{e}");
+        return Err(call_error(e.reason, e.message));
     }
     Ok(())
 }
@@ -478,7 +478,7 @@ pub fn console_copy(
     ));
     if let Err(e) = r {
         forget_job(&c, &job);
-        bail!("{e}");
+        return Err(call_error(e.reason, e.message));
     }
     Ok(())
 }

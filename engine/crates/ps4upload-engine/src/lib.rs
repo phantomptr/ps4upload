@@ -1433,7 +1433,9 @@ pub async fn serve_with(
     // Play Together's saved settings (join.rs).
     join::load_invites();
     // "Play from another device": an expired code leaves the hub; remembered devices can knock.
-    join::self_play::spawn_keeper();
+    if first {
+        join::self_play::spawn_keeper();
+    }
     // A port an earlier run left open on the router (it was killed with a room open).
     tokio::spawn(join_net::nat::sweep_left());
     // What an earlier run left of its shares (share/mod.rs).
@@ -1441,9 +1443,11 @@ pub async fn serve_with(
     // PS4Upload Play: the engine's state for its channel's own work…
     play_app::set_state(state.clone());
     // …its paired apps' status pushed when it changes…
-    play_app::spawn_feed();
-    // …the grant each console's helper hands its app, renewed while the session lasts…
-    play_app::spawn_grants();
+    if first {
+        play_app::spawn_feed();
+        // …the grant each console's helper hands its app, renewed while the session lasts…
+        play_app::spawn_grants();
+    }
     // …this engine on each PS4's list of devices (mesh_api.rs)…
     mesh_api::spawn(state.clone());
     // …the Mesh Drive folders kept in step with their PS4s (mesh_drive.rs)…
