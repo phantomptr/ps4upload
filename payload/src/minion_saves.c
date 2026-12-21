@@ -44,7 +44,7 @@
 #include "proc_list.h"
 #endif
 
-#define MS_FILES_MAX 256      /* save files in one title folder */
+#define MS_FILES_MAX 1024     /* save files in one title folder */
 #define MS_USERS_MAX 16
 #define MS_MARGIN (16ull << 20) /* kept free on a drive beyond what a copy needs */
 #define MS_CHUNK (256u * 1024u)
@@ -222,6 +222,7 @@ typedef struct {
     char name[MS_FILES_MAX][208];
     uint64_t size[MS_FILES_MAX];
     int n;
+    int more; /* not all of them: too many, or the folder can't be read */
     uint64_t total;
 } files_t;
 
@@ -233,25 +234,43 @@ static void set_why(ms_result_t *r, const char *fmt, ...) {
     va_end(ap);
 }
 
-/* The save files (regular, valid names) directly in dir. */
+/* The save files (regular, valid names) directly in dir. f->more: some are missing from the list,
+ * so a copy made by it would not be whole. */
 static void list_files(const char *dir, files_t *f) {
     DIR *d = opendir(dir);
     struct dirent *e;
     f->n = 0;
+    f->more = 0;
     f->total = 0;
-    if (!d) return;
-    while ((e = readdir(d)) != NULL && f->n < MS_FILES_MAX) {
+    if (!d) {
+        f->more = errno != ENOENT;
+        return;
+    }
+    while ((e = readdir(d)) != NULL) {
         char p[PATH_MAX];
         struct stat st;
         if (!ms_save_file_ok(e->d_name) || strlen(e->d_name) >= sizeof f->name[0]) continue;
         if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p) continue;
         if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        if (f->n == MS_FILES_MAX) {
+            f->more = 1;
+            break;
+        }
         memcpy(f->name[f->n], e->d_name, strlen(e->d_name) + 1); /* fits: checked above */
         f->size[f->n] = (uint64_t)st.st_size;
         f->total += (uint64_t)st.st_size;
         f->n++;
     }
     closedir(d);
+}
+
+/* 0, or -1 with r->why: a list with some of dir's files missing is never copied by. */
+static int list_all_files(const char *dir, files_t *f, ms_result_t *r) {
+    list_files(dir, f);
+    if (!f->more) return 0;
+    if (f->n == MS_FILES_MAX) set_why(r, "%s holds more than %d save files", dir, MS_FILES_MAX);
+    else set_why(r, "%s can't be read", dir);
+    return -1;
 }
 
 static int find_file(const files_t *f, const char *name) {
@@ -528,7 +547,7 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
     for (i = 0; i < nu; i++) {
         char dir[PATH_MAX];
         if (!ms_save_dir(users[i], tid, dir, sizeof dir)) continue;
-        list_files(dir, f);
+        if (list_all_files(dir, f, r) != 0) goto out;
         r->need += f->total;
         if (f->n == 0) users[i][0] = 0;
     }
@@ -568,7 +587,11 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
     for (i = 0; i < nu; i++) {
         char from[PATH_MAX], to[PATH_MAX];
         if (!ms_save_dir(users[i], tid, from, sizeof from)) continue;
-        list_files(from, f);
+        if (list_all_files(from, f, r) != 0) {
+            remove_backup(sdir);
+            r->files = 0;
+            goto out;
+        }
         if ((size_t)snprintf(to, sizeof to, "%s/%s", sdir, users[i]) >= sizeof to || mkdir(to, 0777) != 0) {
             snprintf(r->why, sizeof r->why, "the backup folder can't be made (%s)", strerror(errno));
             remove_backup(sdir);
@@ -589,11 +612,12 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
     }
     {
         char jp[PATH_MAX];
-        int jfd = -1;
+        int jfd = -1, jrc;
         js = NULL;
         if ((size_t)snprintf(jp, sizeof jp, "%s/backup.json", sdir) < sizeof jp &&
             (jfd = open(jp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644)) >= 0 && (js = fdopen(jfd, "w")) == NULL)
             close(jfd);
+        jrc = -1;
         if (js != NULL) {
             fprintf(js, "{\"title_id\":\"%s\",\"users\":[", tid);
             for (i = 0; i < nu; i++) fprintf(js, "%s\"%s\"", i ? "," : "", users[i]);
@@ -601,7 +625,15 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
                     next_seq(tid));
             if (label && label[0] && ms_label_ok(label)) fprintf(js, ",\"label\":\"%s\"", label);
             fprintf(js, "}\n");
-            fclose(js);
+            jrc = ferror(js) ? -1 : 0;
+            if (fclose(js) != 0) jrc = -1;
+        }
+        /* Its name, number and users are in it: a backup without it is not whole either. */
+        if (jrc != 0) {
+            set_why(r, "backup.json can't be written (%s)", strerror(errno));
+            remove_backup(sdir);
+            r->files = 0;
+            goto out;
         }
     }
     rc = MS_OK;
@@ -727,7 +759,10 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
             if (!ms_user_ok(e->d_name)) continue;
             if ((size_t)snprintf(p, sizeof p, "%s/%s", bdir, e->d_name) >= sizeof p) continue;
             if (lstat(p, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
-            list_files(p, f);
+            if (list_all_files(p, f, r) != 0) {
+                closedir(d);
+                goto out;
+            }
             if (f->n == 0) continue;
             if (!ms_save_dir(e->d_name, tid, dir, sizeof dir)) {
                 r->skipped++;
@@ -774,7 +809,10 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         int wrote = 0;
         if (!ms_save_dir(users[i], tid, dir, sizeof dir)) continue;
         if ((size_t)snprintf(from, sizeof from, "%s/%s", bdir, users[i]) >= sizeof from) continue;
-        list_files(from, f);
+        if (list_all_files(from, f, r) != 0) {
+            r->failed++;
+            continue;
+        }
         for (k = 0; k < f->n; k++) {
             const char *nm = f->name[k], *image = NULL, *key = NULL;
             char other[220], old[PATH_MAX];

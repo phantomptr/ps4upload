@@ -1,6 +1,7 @@
 /* usb.eject (144): see usb_eject.h. */
 #include "usb_eject.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 int usb_mount_point_ok(const char *mp) {
@@ -17,6 +18,7 @@ int usb_mount_point_ok(const char *mp) {
 #include <unistd.h>
 
 #include "apps.h"
+#include "mounts.h"
 #include "notify.h"
 #include "start_trace.h"
 
@@ -34,10 +36,10 @@ static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...
 
 static int mounted(const char *mp) {
     struct statfs *m = NULL;
-    int n = getmntinfo(&m, MNT_NOWAIT), i;
-    for (i = 0; i < n && m; i++)
-        if (strcmp(m[i].f_mntonname, mp) == 0) return 1;
-    return 0;
+    int n = mounts_copy(&m), i, yes = 0;
+    for (i = 0; i < n && !yes; i++) yes = strcmp(m[i].f_mntonname, mp) == 0;
+    free(m);
+    return yes;
 }
 
 int usb_eject_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {

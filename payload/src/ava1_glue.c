@@ -550,10 +550,11 @@ void ava1_payload_stop(int wait_ms) {
     while ((ava1_server_conns() > 0 || ava1_server_rpc_inflight() > 0) && mono_ms() < end) usleep(10000);
     /* A console call in flight (a game launch, an installer call) is waited out: leaving in the
      * middle of one can take the PS4 down. */
-    if (ava1_payload_sony_busy() && ava1_server_rpc_inflight() > 0) {
+    if (ava1_payload_sony_busy()) {
+        /* whoever makes it: an RPC worker, or Minion's queue (an uninstall of a big game) */
         start_trace("STOP waits for a console call to finish");
         end = mono_ms() + STOP_SONY_WAIT_MS;
-        while (ava1_server_rpc_inflight() > 0 && ava1_payload_sony_busy() && mono_ms() < end) usleep(10000);
+        while (ava1_payload_sony_busy() && mono_ms() < end) usleep(10000);
         /* its answer, then the worker is done */
         end = mono_ms() + 500;
         while (ava1_server_rpc_inflight() > 0 && mono_ms() < end) usleep(10000);

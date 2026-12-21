@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 #include "json_lite.h"
+#include "mounts.h"
 #include "notify.h"
 #include "path_policy.h"
 #include "proc_list.h"
@@ -914,22 +915,9 @@ static int c_stat(sh_t *s) {
 static int c_mount(sh_t *s) { return c_true(s); }
 static int c_df(sh_t *s) { return c_true(s); }
 #else
-/* The mounted file systems, copied out of getmntinfo's list (one for the whole process). */
-static int mounts(struct statfs **out) {
-    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-    struct statfs *all = NULL;
-    int n;
-    *out = NULL;
-    pthread_mutex_lock(&lock);
-    n = getmntinfo(&all, MNT_NOWAIT);
-    if (n > 0 && all && (*out = calloc((size_t)n, sizeof **out)) != NULL) memcpy(*out, all, (size_t)n * sizeof **out);
-    pthread_mutex_unlock(&lock);
-    return *out ? n : 0;
-}
-
 static int c_mount(sh_t *s) {
     struct statfs *m;
-    int n = mounts(&m), i;
+    int n = mounts_copy(&m), i;
     for (i = 0; i < n; i++) say(&s->b, "%-10s %-30s %s\n", m[i].f_fstypename, m[i].f_mntfromname, m[i].f_mntonname);
     free(m);
     return 0;
@@ -937,7 +925,7 @@ static int c_mount(sh_t *s) {
 
 static int c_df(sh_t *s) {
     struct statfs *m;
-    int n = mounts(&m), i;
+    int n = mounts_copy(&m), i;
     say(&s->b, "%-30s %12s %12s %12s  use%%\n", "filesystem", "blocks", "used", "avail");
     for (i = 0; i < n; i++) {
         unsigned long long bs = (unsigned long long)m[i].f_bsize, all = (unsigned long long)m[i].f_blocks * bs;
@@ -1231,9 +1219,13 @@ static int c_rm(sh_t *s) {
     return bad;
 }
 
-/* One file's bytes: 0, or -1 with a line printed and nothing half-written left. */
+/* One file's bytes: 0, or -1 with a line printed and nothing half-written left. They go into a
+ * file beside the target first, which takes its name once they are on the drive: a copy that fails
+ * leaves the file that was there as it was. */
 static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to) {
     struct stat a, t;
+    static unsigned seq; /* __atomic: two shells may copy into one folder */
+    char part[SH_PATH + 32];
     const char *why = "";
     char *v;
     ssize_t r = -1;
@@ -1248,7 +1240,11 @@ static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to
         say(b, "%s: %s and %s are the same file\n", cmd, from, to);
         return -1;
     }
-    if ((out = open(to, O_WRONLY | O_CREAT | O_TRUNC, a.st_mode & 0777)) < 0) {
+    /* (A link is written through, as ever: only its own file is replaced.) */
+    if (lstat(to, &t) == 0 && !S_ISREG(t.st_mode)) part[0] = 0;
+    else snprintf(part, sizeof part, "%.*s/.ps4u-part-%u", (int)(strrchr(to, '/') - to), to,
+                  __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED));
+    if ((out = open(part[0] ? part : to, O_WRONLY | O_CREAT | O_TRUNC, a.st_mode & 0777)) < 0) {
         say(b, "%s: %s: %s\n", cmd, to, strerror(errno));
         close(in);
         return -1;
@@ -1269,10 +1265,13 @@ static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to
         free(v);
     }
     close(in);
+    /* on the drive before `mv` removes the only other copy */
+    if (ok && fsync(out) != 0) ok = 0;
     if (close(out) != 0) ok = 0;
+    if (ok && part[0] && rename(part, to) != 0) ok = 0;
     if (ok) return 0;
     say(b, "%s: %s -> %s: copy failed\n", cmd, from, to);
-    unlink(to);
+    if (part[0]) unlink(part);
     return -1;
 }
 

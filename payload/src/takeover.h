@@ -9,6 +9,9 @@
 #include <stdint.h>
 
 #define TAKEOVER_WAIT_MS 15000
+/* The same once the running helper has said it is stopping (it removes the flag): a slow network
+ * share or an uninstall can hold it that long. */
+#define TAKEOVER_STOPPING_MS 90000
 
 /* A fresh, nonzero id for this process. */
 uint64_t takeover_instance_id(void);

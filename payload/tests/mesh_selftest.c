@@ -221,6 +221,11 @@ static void test_blocked_and_removed(void) {
     CHECK(admit(2, "Pixel", HOME) == 0);
     CHECK(has(device(1, "allow", 2), "\"ok\":true") && admit(2, "Pixel", HOME) == 1);
     device(1, "remove", 2);
+    /* Its session still shows as online while it is being ended: a poll does not let it in. */
+    online(2, HOME);
+    call(MESH_STATE, 1, "{}");
+    CHECK(admit(2, "Pixel", HOME) == 0);
+    g_non = 1;
     call(MESH_HELLO, 2, "{\"name\":\"Pixel\",\"app\":\"1\"}"); /* in by the code, or it sent the helper */
     CHECK(admit(2, "Pixel", HOME) == 1);
 }

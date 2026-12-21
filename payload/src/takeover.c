@@ -81,7 +81,15 @@ int takeover_claim(uint64_t my_id, int port) {
         start_tracef("TAKEOVER cannot write the flag (errno %d)", errno);
         return -1;
     }
-    for (waited = 0; waited < TAKEOVER_WAIT_MS; waited += TAKEOVER_STEP_MS) {
+    for (waited = 0; waited < TAKEOVER_STOPPING_MS; waited += TAKEOVER_STEP_MS) {
+        uint64_t seen;
+        /* The running helper takes the flag away once it stops for it: from then on it is past
+         * turning back, and giving up here would leave the PS4 with no helper at all. One that
+         * never does (it hangs, or is an older helper) gets TAKEOVER_WAIT_MS. */
+        if (waited == TAKEOVER_WAIT_MS) {
+            if (flag_read(&seen)) break;
+            start_trace("TAKEOVER the other helper is stopping: waiting for it");
+        }
         usleep(TAKEOVER_STEP_MS * 1000);
         if (!takeover_port_answers(port)) {
             start_tracef("TAKEOVER port %d released after %d ms", port, waited + TAKEOVER_STEP_MS);
@@ -124,6 +132,7 @@ static void *watch_main(void *p) {
         if (flag_read(&id) && id != w.my_id) {
             start_tracef("TAKEOVER newer helper %" PRIu64 " asked this one to stop", id);
             w.on_replaced();
+            (void)unlink(PS4UPLOAD_TAKEOVER_FLAG); /* "stopping": see takeover_claim */
             break;
         }
     }

@@ -24,6 +24,7 @@
 #define LOCK_TTL_MAX_S 600u
 #define PRUNE_EVERY_MS (3600u * 1000u)
 #define VIA_MAX 12
+#define JUST_REMOVED_MS 30000
 #define REMOVED_MAX 64 /* keys someone removed: they ask before they come back */
 /* A device that asked to connect while approval is on: listed for the owner to Allow or Decline
  * for this long. Allowed, it has the same time to connect; declined, it is not asked about again
@@ -102,6 +103,7 @@ static struct {
     unsigned prune_days;
     ask_t asks[MESH_ASKS_MAX];
     uint8_t removed[REMOVED_MAX][32]; /* oldest first */
+    uint64_t removed_at[REMOVED_MAX]; /* mono ms (0: before this start) */
     int nremoved;
 } M;
 
@@ -592,6 +594,7 @@ static void clear_removed(const uint8_t key[32]) {
     int i = find_removed(key);
     if (i < 0) return;
     memmove(M.removed[i], M.removed[i + 1], (size_t)(M.nremoved - i - 1) * 32u);
+    memmove(&M.removed_at[i], &M.removed_at[i + 1], (size_t)(M.nremoved - i - 1) * sizeof M.removed_at[0]);
     M.nremoved--;
     save_removed();
 }
@@ -600,10 +603,18 @@ static void add_removed(const uint8_t key[32]) {
     if (find_removed(key) >= 0) return;
     if (M.nremoved == REMOVED_MAX) { /* the one removed longest ago is forgotten */
         memmove(M.removed[0], M.removed[1], (size_t)(REMOVED_MAX - 1) * 32u);
+        memmove(&M.removed_at[0], &M.removed_at[1], (size_t)(REMOVED_MAX - 1) * sizeof M.removed_at[0]);
         M.nremoved--;
     }
+    M.removed_at[M.nremoved] = mono_ms();
     memcpy(M.removed[M.nremoved++], key, 32);
     save_removed();
+}
+
+/* Removed a moment ago: its session is only now being ended, and still shows as online. */
+static int just_removed(const uint8_t key[32]) {
+    int i = find_removed(key);
+    return i >= 0 && M.removed_at[i] && mono_ms() - M.removed_at[i] < JUST_REMOVED_MS;
 }
 
 /* Under g_mu. */
@@ -1106,6 +1117,7 @@ static int do_state(const uint8_t caller[32], const char *body, size_t n, char *
         device_t *d = find_dev(on[i].key);
         uint8_t ev[32];
         int evicted = 0;
+        if (just_removed(on[i].key)) continue;
         let_in(on[i].key); /* in by a code, on an app that never says hello */
         if (d) continue;
         if (!(d = new_dev(on[i].key, ev, &evicted))) break;

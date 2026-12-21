@@ -741,6 +741,18 @@ void mq_shutdown(void) {
         usleep(50 * 1000);
         waited += 50;
     }
+    if (__atomic_load_n(&g_running, __ATOMIC_ACQUIRE)) return; /* mq_shutdown_wait */
+    pthread_join(g_thread, NULL);
+    g_started = 0;
+}
+
+void mq_shutdown_wait(int ms) {
+    int waited = 0;
+    if (!g_started) return;
+    while (__atomic_load_n(&g_running, __ATOMIC_ACQUIRE) && waited < ms) {
+        usleep(50 * 1000);
+        waited += 50;
+    }
     if (__atomic_load_n(&g_running, __ATOMIC_ACQUIRE)) pthread_detach(g_thread);
     else pthread_join(g_thread, NULL);
     g_started = 0;

@@ -31,6 +31,7 @@
 #include "config.h"
 #include "cpu_usage.h"
 #include "drive_ids.h"
+#include "mounts.h"
 #include "path_policy.h"
 #include "plog.h"
 #include "proc_list.h"
@@ -233,7 +234,7 @@ int apps_volumes(uint8_t *out, size_t cap, size_t *out_len) {
     drive_mount_t d[VOLUMES_MAX];
     char (*ids)[DRIVE_ID_MAX];
     char (*whys)[DRIVE_ID_WHY_MAX];
-    int n = getmntinfo(&all, MNT_NOWAIT), i, k = 0, rc = -1;
+    int n = mounts_copy(&all), i, k = 0, rc = -1;
     size_t at;
     int w;
     if (n <= 0 || !all) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"errno %d\"}", errno);
@@ -279,6 +280,7 @@ int apps_volumes(uint8_t *out, size_t cap, size_t *out_len) {
     *out_len = at + (size_t)w;
     rc = 0;
 done:
+    free(all);
     free(m);
     free(ids);
     free(whys);
