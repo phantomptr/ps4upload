@@ -42,6 +42,8 @@ test("Cleanup deletes the picked leftovers after asking", async ({ page }) => {
   await seedConsole(page);
   let sent: Record<string, unknown> | null = null;
   await mockEngine(page, (path, req) => {
+    // The job is off the PS4's list by then: the file being gone says it was deleted.
+    if (path === "/api/ps4/fs/stat" && sent) return { status: 404, body: { error: "no such file", reason: "not_found" } };
     if (path === "/api/ps4/cleanup/delete") {
       sent = bodyOf(req);
       return { body: { jobs: [{ path: "/data/pkg/game.pkg", job: "d1" }], refused: [] } };

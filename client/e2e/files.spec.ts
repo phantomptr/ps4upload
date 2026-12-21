@@ -118,6 +118,8 @@ test("a file is deleted after asking", async ({ page }) => {
   const deleted: string[] = [];
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/fs/list") return listing(req);
+    // The job is off the PS4's list by then: the file being gone says it was deleted.
+    if (path === "/api/ps4/fs/stat" && deleted.length) return { status: 404, body: { error: "no such file", reason: "not_found" } };
     if (path === "/api/ps4/fs/delete") {
       deleted.push(String(bodyOf(req).path));
       return { body: { job: `del${deleted.length}` } };
@@ -141,6 +143,8 @@ test("several picked files are deleted one after another, after one question", a
   const deleted: string[] = [];
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/fs/list") return listing(req);
+    // The job is off the PS4's list by then: the file being gone says it was deleted.
+    if (path === "/api/ps4/fs/stat" && deleted.length) return { status: 404, body: { error: "no such file", reason: "not_found" } };
     if (path === "/api/ps4/fs/delete") {
       deleted.push(String(bodyOf(req).path));
       return { body: { job: `del${deleted.length}` } };
@@ -167,6 +171,8 @@ test("leaving Files ends a delete of several items: the rest are never deleted l
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/fs/list") return listing(req);
     if (path === "/api/ps4/jobs" && running) return { body: { jobs: [{ id: "del1", kind: "delete", state: "running", done: 1, total: 9 }] } };
+    // The job is off the PS4's list by then: the file being gone says it was deleted.
+    if (path === "/api/ps4/fs/stat" && deleted.length) return { status: 404, body: { error: "no such file", reason: "not_found" } };
     if (path === "/api/ps4/fs/delete") {
       deleted.push(String(bodyOf(req).path));
       return { body: { job: `del${deleted.length}` } };
