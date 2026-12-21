@@ -10,6 +10,9 @@ What's new in PS4Upload, written for humans.
   one connection, which could be slow. Now this computer reads it over several connections and
   passes it on, as it already did for https:// links. A link whose server can't send the package
   in pieces is still downloaded by the PS4 itself. Not tested on a PS4 yet.
+- **The helper writes a timed "still running" line to its startup log every 5 minutes.** When
+  the PS4 stops answering in the middle of an upload, the next Bug Report zip shows when the
+  helper last ran and what it was busy with.
 
 ---
 
