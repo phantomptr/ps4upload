@@ -6,6 +6,22 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Split packages install.** A package kept as several files (`Game_0.pkg`, `Game_1.pkg`… or
+  `Game.pkg`, `Game.pkg.0`…) installs with **Stream & install** as one package: pick its first
+  file and the PS4 gets all the parts in order. No need to join them first. The Packages list
+  shows it with its full size. Not tested on a PS4 yet.
+- **Faster installs from an http:// link.** The PS4 used to download such a link by itself over
+  one connection, which could be slow. Now this computer reads it over several connections and
+  passes it on, as it already did for https:// links. A link whose server can't send the package
+  in pieces is still downloaded by the PS4 itself. Not tested on a PS4 yet.
+- **The helper writes a timed "still running" line to its startup log every 5 minutes.** When
+  the PS4 stops answering in the middle of an upload, the next Bug Report zip shows when the
+  helper last ran and what it was busy with.
+
+---
+
+## 0.0.33
+
 - **Swiping on the on-screen touchpad no longer presses it.** Touching the touchpad used to push
   its button the moment your finger landed, so games read every swipe as a tap. Now a finger that
   slides is a swipe only, a quick tap is a short press, and a finger held still holds the press

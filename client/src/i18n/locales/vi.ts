@@ -1615,7 +1615,7 @@ const vi: Translations = {
   install_link_title: "Cài từ liên kết",
   install_link_label: "Liên kết đến tệp .pkg (http hoặc https)",
   install_link_bad: "Đây không phải liên kết web. Liên kết bắt đầu bằng http:// hoặc https://, ví dụ https://example.com/game.pkg.",
-  install_link_hint: "PS4 tự tải gói từ liên kết, nên liên kết phải mở được từ mạng của PS4. Bước kiểm tra trước khi cài chỉ đọc kích thước và vài byte đầu.",
+  install_link_hint: "Máy tính này tải gói từ liên kết qua nhiều kết nối rồi chuyển sang PS4, nên liên kết phải mở được từ máy tính này. Bước kiểm tra trước khi cài chỉ đọc kích thước và vài byte đầu.",
   activity_kind_install_link: "Cài từ liên kết",
   err_link_unreachable: "Máy tính này không truy cập được liên kết. Hãy kiểm tra địa chỉ và kết nối internet.",
   // Cheat repositories

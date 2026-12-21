@@ -1615,7 +1615,7 @@ const zhCN: Translations = {
   install_link_title: "通过链接安装",
   install_link_label: ".pkg 文件的链接（http 或 https）",
   install_link_bad: "这不是网页链接。链接以 http:// 或 https:// 开头，例如 https://example.com/game.pkg。",
-  install_link_hint: "PS4 会自己从链接下载软件包，所以链接必须能在 PS4 所在的网络中打开。安装前的检查只读取它的大小和开头几个字节。",
+  install_link_hint: "这台电脑会通过多个连接从链接下载软件包，再转给 PS4，所以链接必须能在这台电脑上打开。安装前的检查只读取它的大小和开头几个字节。",
   activity_kind_install_link: "通过链接安装",
   err_link_unreachable: "这台电脑无法访问该链接。请检查地址和网络连接。",
   // Cheat repositories

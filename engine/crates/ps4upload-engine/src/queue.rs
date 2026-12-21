@@ -1009,10 +1009,7 @@ impl Queue {
             let reply = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
             return Err(End::refused(status, &reply));
         }
-        // The PS4 fetches an http link itself; anything else comes from this computer.
-        if crate::link::is_link(src) && !crate::link::is_https(src) {
-            return Ok(());
-        }
+        // Every source, links too, comes to the PS4 from this computer.
         let route = format!("/api/ps4/install/reach?addr={addr}");
         match self.call(Method::GET, &route, None).await {
             (s, reply) if !s.is_success() => Err(End::refused(s, &reply)),

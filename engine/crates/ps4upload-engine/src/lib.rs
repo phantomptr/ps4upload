@@ -154,6 +154,7 @@ pub mod shared_consoles;
 pub mod shared_prefs;
 pub mod snapshots;
 pub mod sources;
+pub mod split_pkg;
 mod support_api;
 mod tailnet_api;
 mod tailnet_discover;

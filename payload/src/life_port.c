@@ -12,6 +12,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "ava1_glue.h"
+#include "ava1_server.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
 #include "wake.h"
@@ -91,7 +93,7 @@ static int life_port_take(void) {
 static void *life_port_main(void *arg) {
     unsigned wakes;
     int fd, failing_ms = 0;
-    long long looked;
+    long long looked, alive_last = 0;
     (void)arg;
     (void)wake_look(); /* what the next looks compare with */
     fd = life_port_take();
@@ -107,6 +109,13 @@ static void *life_port_main(void *arg) {
             (void)wake_look();
             tailnet_node_tick();
             looked = now_ms();
+            /* A timed "still running" line in startup.log (fsynced, kept over a restart of the
+             * PS4) every LIFE_PORT_LOG_EVERY_MS: when the PS4 stops answering mid-upload, the next
+             * Bug Report shows when the helper last ran and what it was busy with. */
+            if (life_port_log_due(looked, &alive_last))
+                start_tracef("still running: mono=%llds conns=%d rpcs=%d sony_busy=%d wakes=%u",
+                             looked / 1000, ava1_server_conns(), ava1_server_rpc_inflight(),
+                             ava1_payload_sony_busy(), wake_count());
         }
         /* After rest mode a listener can be deaf while the helper runs: bind it again, or the app
          * would take this helper for gone. */

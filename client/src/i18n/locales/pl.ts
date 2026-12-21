@@ -1615,7 +1615,7 @@ const pl: Translations = {
   install_link_title: "Instaluj z linku",
   install_link_label: "Link do pliku .pkg (http lub https)",
   install_link_bad: "To nie jest link internetowy. Zaczyna się od http:// lub https://, na przykład https://example.com/game.pkg.",
-  install_link_hint: "PS4 sama pobiera pakiet z linku, więc link musi działać w sieci PS4. Sprawdzenie przed instalacją odczytuje tylko jego rozmiar i pierwsze bajty.",
+  install_link_hint: "Ten komputer pobiera pakiet z linku przez kilka połączeń i przekazuje go do PS4, więc link musi działać na tym komputerze. Sprawdzenie przed instalacją odczytuje tylko jego rozmiar i pierwsze bajty.",
   activity_kind_install_link: "Instalacja z linku",
   err_link_unreachable: "Ten komputer nie może połączyć się z linkiem. Sprawdź adres i połączenie z internetem.",
   // Cheat repositories

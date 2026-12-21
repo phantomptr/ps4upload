@@ -1615,7 +1615,7 @@ const zhTW: Translations = {
   install_link_title: "透過連結安裝",
   install_link_label: ".pkg 檔案的連結（http 或 https）",
   install_link_bad: "這不是網頁連結。連結以 http:// 或 https:// 開頭，例如 https://example.com/game.pkg。",
-  install_link_hint: "PS4 會自己從連結下載套件，所以連結必須能在 PS4 所在的網路中開啟。安裝前的檢查只讀取它的大小和開頭幾個位元組。",
+  install_link_hint: "這台電腦會透過多個連線從連結下載套件，再轉給 PS4，所以連結必須能在這台電腦上開啟。安裝前的檢查只讀取它的大小和開頭幾個位元組。",
   activity_kind_install_link: "透過連結安裝",
   err_link_unreachable: "這台電腦無法連到該連結。請檢查位址和網路連線。",
   // Cheat repositories
