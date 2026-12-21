@@ -7,7 +7,7 @@
 //! louder and the PS4 cooler, and the PS4 never runs hotter than it does on its own. Its own
 //! overheating protection stays.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
@@ -168,9 +168,13 @@ pub async fn default(State(st): State<AppState>, Json(b): Json<AddrQuery>) -> Re
     }
 }
 
-/// Helpers (by PS4 and instance) the saved setting was already sent to.
-fn applied() -> &'static Mutex<HashSet<(String, u64)>> {
-    static A: OnceLock<Mutex<HashSet<(String, u64)>>> = OnceLock::new();
+/// Tries of the saved setting on one helper before it is left alone.
+const TRIES: u32 = 3;
+
+/// Helpers (by PS4 and instance) the saved setting was already sent to, and how often it was
+/// tried ([`TRIES`]: no more).
+fn applied() -> &'static Mutex<HashMap<(String, u64), u32>> {
+    static A: OnceLock<Mutex<HashMap<(String, u64), u32>>> = OnceLock::new();
     A.get_or_init(Mutex::default)
 }
 
@@ -180,20 +184,26 @@ pub fn reapply(st: &AppState, addr: &str, instance: u64) {
     let Some(c) = saved(st, addr) else {
         return;
     };
-    if !applied()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert((addr.to_string(), instance))
-    {
-        return;
-    }
+    let key = (addr.to_string(), instance);
+    let tried = {
+        let mut all = applied().lock().unwrap_or_else(|e| e.into_inner());
+        match all.insert(key.clone(), TRIES) {
+            Some(n) if n >= TRIES => return,
+            n => n.unwrap_or(0) + 1,
+        }
+    };
     let (st, addr) = (st.clone(), addr.to_string());
     tokio::spawn(async move {
         match call(&st, &addr, json!({ "op": "set", "celsius": c })).await {
             Ok(_) => {
                 ps4upload_core::clog!(Info, "fan", "saved threshold {c} C set again on {addr}")
             }
-            Err(_) => ps4upload_core::clog!(Warn, "fan", "saved threshold {c} C not set on {addr}"),
+            Err(_) => {
+                ps4upload_core::clog!(Warn, "fan", "saved threshold {c} C not set on {addr}");
+                // Asked again with the next status, a few times.
+                let mut all = applied().lock().unwrap_or_else(|e| e.into_inner());
+                all.insert(key, tried);
+            }
         }
     });
 }

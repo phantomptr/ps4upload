@@ -568,7 +568,7 @@ impl AutoBackup {
                 return out;
             }
         };
-        let game_open = game_open(&c, addr).await;
+        let mut in_game = game_open(&c, addr).await;
         // Which PS4 answers at this address now.
         let ps4 = c.session(addr).await.ok().map(|s| ps4_id(&s.peer_key()));
         if let Some(id) = &ps4 {
@@ -685,6 +685,8 @@ impl AutoBackup {
             }
         });
         let mut copy = saves_extra::ConsoleCopy::default();
+        // A copy to the drive failed in this pass: older versions are not tried as well.
+        let mut drive_down = false;
         let mut stopped = false;
         for (name, u, fp, changed) in todo {
             if cancel.load(Ordering::Relaxed) {
@@ -693,6 +695,8 @@ impl AutoBackup {
             }
             let tid = u.tid.clone();
             let row = format!("{key}|{name}");
+            // Asked again for each: a pass of many games takes a while.
+            in_game = in_game || (changed && game_open(&c, addr).await);
             let title_dir = u.title_dir.clone();
             let mut done = None;
             let mut made: Option<PathBuf> = None;
@@ -713,7 +717,7 @@ impl AutoBackup {
                     step::SKIPPED,
                     Some("its saves are being restored"),
                 );
-            } else if game_open {
+            } else if in_game {
                 out.waiting
                     .push(json!({ "title_id": tid, "why": "game_open" }));
                 self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
@@ -736,6 +740,16 @@ impl AutoBackup {
                         continue;
                     }
                 };
+                // A game opened meanwhile may have been writing them: such a copy is not kept,
+                // the next pass takes them.
+                in_game = game_open(&c, addr).await;
+                if in_game {
+                    let _ = std::fs::remove_dir_all(&folder);
+                    out.waiting
+                        .push(json!({ "title_id": tid, "why": "game_open" }));
+                    self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
+                    continue;
+                }
                 if let Some(id) = ps4 {
                     mark_ps4(&folder, id);
                 }
@@ -778,16 +792,24 @@ impl AutoBackup {
                 t.fp = fp;
                 t.folder = kept.display().to_string();
             }
-            // The copy on the PS4 drive: each new version, then the newest `keep` kept there.
-            if let (Some(drive), Some(folder)) = (&drive, &made) {
+            // The copy on the PS4 drive: each new version, then the newest `keep` kept there. One
+            // that did not get there before (the drive was out, or full) goes now.
+            let missed = titles
+                .get(&name)
+                .map(|t| PathBuf::from(&t.folder))
+                .filter(|f| made.is_none() && !in_game && !drive_down && f.is_dir());
+            if let (Some(drive), Some(folder)) = (&drive, made.as_ref().or(missed.as_ref())) {
                 self.item_dest(&run_id, &row, "drive", step::COPYING, None, None);
                 match saves_extra::copy_to_drive(&c, addr, drive, &dir, folder).await {
-                    Ok(_) => {
-                        copy.copied += 1;
+                    Ok(n) => {
                         self.item_dest(&run_id, &row, "drive", step::VERIFIED, None, None);
-                        saves_extra::prune_drive(&c, addr, drive, &dir, &title_dir, keep).await;
+                        if n > 0 {
+                            copy.copied += 1;
+                            saves_extra::prune_drive(&c, addr, drive, &dir, &title_dir, keep).await;
+                        }
                     }
                     Err(e) => {
+                        drive_down = true;
                         copy.failed += 1;
                         copy.note.get_or_insert(e.clone());
                         self.item_dest(&run_id, &row, "drive", step::FAILED, Some(&e), None);
@@ -843,7 +865,8 @@ impl AutoBackup {
                     break;
                 }
                 let row = format!("{key}|{name}");
-                if game_open {
+                in_game = in_game || game_open(&c, addr).await;
+                if in_game {
                     self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
                     continue;
                 }
@@ -933,7 +956,7 @@ impl AutoBackup {
             && newest.is_some();
         let zip = if same {
             self.item_dest(run_id, row, "local", step::SKIPPED, None, None);
-            None
+            newest.map(|b| at.join(b.file))
         } else {
             let stamp = saves_extra::zip_stamp(&saves::chrono_like_stamp());
             let zip = at.join(format!("{stamp}.zip"));
@@ -957,7 +980,6 @@ impl AutoBackup {
             }
         };
         if let (Some(drive), Some(zip)) = (drive, &zip) {
-            let name = zip.file_name().unwrap_or_default().to_string_lossy();
             let there = format!(
                 "{drive}/{}/{}/{label}/{}",
                 saves_extra::DRIVE_DIR,
@@ -965,16 +987,9 @@ impl AutoBackup {
                 saves_extra::folder_key(path)
             );
             self.item_dest(run_id, row, "drive", step::COPYING, None, None);
-            let put = async {
-                c.fs_mkdir(addr, &there)
-                    .await
-                    .map_err(|e| ps4upload_ava1::classify(&e).message)?;
-                saves_extra::put_file(c, addr, &format!("{there}/{name}"), zip).await
-            }
-            .await;
-            match put {
-                Ok(_) => {
-                    copy.copied += 1;
+            match saves_extra::zip_to_drive(c, addr, &there, zip, keep).await {
+                Ok(new) => {
+                    copy.copied += u32::from(new);
                     self.item_dest(run_id, row, "drive", step::VERIFIED, None, None);
                 }
                 Err(e) => {

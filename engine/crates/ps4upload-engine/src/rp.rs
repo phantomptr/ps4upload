@@ -478,6 +478,16 @@ impl RpState {
             .cloned()
     }
 
+    /// The newest session with a PS4 `is_it` takes, not idle and not ending.
+    pub fn running_on(&self, is_it: impl Fn(&str) -> bool) -> Option<Arc<Session>> {
+        let map = self.sessions.lock().ok()?;
+        map.values()
+            .filter(|s| !matches!(s.shared.phase(), Phase::Idle | Phase::Ending))
+            .filter(|s| is_it(&s.addr))
+            .max_by_key(|s| s.id)
+            .cloned()
+    }
+
     /// The newest session, running or ended.
     pub fn newest(&self) -> Option<Arc<Session>> {
         let map = self.sessions.lock().ok()?;

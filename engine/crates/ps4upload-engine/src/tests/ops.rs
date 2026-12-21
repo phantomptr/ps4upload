@@ -12,7 +12,10 @@ async fn post_async(a: SocketAddr, path: &str, body: &[u8]) -> (u16, String, ser
     s.write_all(head.as_bytes()).await.unwrap();
     s.write_all(body).await.unwrap();
     let mut out = Vec::new();
-    s.read_to_end(&mut out).await.unwrap();
+    // An answer sent without the body being read may end in a reset, after all of it came.
+    if let Err(e) = s.read_to_end(&mut out).await {
+        assert!(!out.is_empty(), "{e}");
+    }
     let split = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
     let head = String::from_utf8_lossy(&out[..split]).to_lowercase();
     let code = head[9..12].parse().unwrap();
