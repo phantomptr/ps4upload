@@ -119,6 +119,25 @@ pub fn parse_sfo(b: &[u8]) -> Option<HashMap<String, String>> {
 
 /// Reads one package's header and param.sfo.
 pub fn read_package(path: &Path) -> Result<Package, String> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    // A split package (`Game_0.pkg`, `Game_1.pkg`…): read across its parts, its size all of them.
+    if let Some(parts) = crate::split_pkg::parts_of(path) {
+        let f = crate::split_pkg::SplitFile::new(parts);
+        let size = crate::sources::RemoteFile::size(&f);
+        let mut read = |off: u64, len: usize| -> Result<Vec<u8>, String> {
+            let b = f
+                .read_at_blocking(off, len as u64)
+                .map_err(|e| e.to_string())?;
+            if b.len() < len {
+                return Err(CUT_SHORT.to_string());
+            }
+            Ok(b)
+        };
+        return package_from(path.display().to_string(), name, size, &mut read);
+    }
     let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let size = f.metadata().map_err(|e| e.to_string())?.len();
     let mut read = |off: u64, len: usize| -> Result<Vec<u8>, String> {
@@ -127,14 +146,7 @@ pub fn read_package(path: &Path) -> Result<Package, String> {
         f.read_exact(&mut b).map_err(|_| CUT_SHORT.to_string())?;
         Ok(b)
     };
-    package_from(
-        path.display().to_string(),
-        path.file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default(),
-        size,
-        &mut read,
-    )
+    package_from(path.display().to_string(), name, size, &mut read)
 }
 
 /// What a read past a file's end says.

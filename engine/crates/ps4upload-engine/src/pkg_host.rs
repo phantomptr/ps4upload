@@ -742,15 +742,20 @@ async fn open_source(src: &str) -> Result<SourcePkg, Box<Response>> {
         read_remote_info(src.trim()).await?
     } else {
         let path = PathBuf::from(src);
-        match read_info(&path) {
-            Ok((info, size)) => (Src::Local(path), info, size),
-            Err(e) => {
-                return Err(Box::new(api_err(
-                    StatusCode::BAD_REQUEST,
-                    "not_a_package",
-                    e,
-                )))
-            }
+        match crate::split_pkg::parts_of(&path) {
+            // A split package: all its parts are served as the one package they make.
+            Some(parts) => read_split_info(src, parts)
+                .map_err(|e| Box::new(api_err(StatusCode::BAD_REQUEST, "not_a_package", e)))?,
+            None => match read_info(&path) {
+                Ok((info, size)) => (Src::Local(path), info, size),
+                Err(e) => {
+                    return Err(Box::new(api_err(
+                        StatusCode::BAD_REQUEST,
+                        "not_a_package",
+                        e,
+                    )))
+                }
+            },
         }
     };
     let Some(ty) = info.bgft_type else {
@@ -1037,6 +1042,23 @@ pub(crate) async fn info_on_console(
         .flatten()
 }
 
+/// A split package on this computer (its first file `src`): its header, read across its parts.
+fn read_split_info(src: &str, parts: Vec<(PathBuf, u64)>) -> Result<(Src, PkgInfo, u64), String> {
+    let n = parts.len();
+    let file = crate::split_pkg::SplitFile::new(parts);
+    let size = crate::sources::RemoteFile::size(&file);
+    let head = file
+        .read_at_blocking(0, HEADER_NEED as u64)
+        .map_err(|e| format!("{src}: {e}"))?;
+    let info = parse_header(&head).ok_or_else(|| "this is not a PS4 package".to_string())?;
+    ps4upload_core::clog!(
+        Info,
+        "install",
+        "{src} is a split package of {n} parts, {size} bytes"
+    );
+    Ok((Src::Remote(Arc::new(file), src.to_string()), info, size))
+}
+
 fn read_info(path: &Path) -> Result<(PkgInfo, u64), String> {
     use std::io::Read;
     let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -1060,6 +1082,31 @@ mod tests {
         b[0x78..0x7c].copy_from_slice(&flags.to_be_bytes());
         b[0x430..0x438].copy_from_slice(&size.to_be_bytes());
         b
+    }
+
+    /// A split package (`Game_0.pkg`, `Game_1.pkg`) streams as one: its header says the size of
+    /// all its parts, and the whole is what is served.
+    #[tokio::test]
+    async fn a_split_package_is_served_whole() {
+        let d = std::env::temp_dir().join(format!("ps4upload-split-src-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let total = HEADER_NEED as u64 + 3000;
+        let mut first = header(0x1A, 0, total);
+        first.extend(std::iter::repeat_n(1u8, 1000));
+        std::fs::write(d.join("Game_0.pkg"), &first).unwrap();
+        std::fs::write(d.join("Game_1.pkg"), vec![2u8; 2000]).unwrap();
+        let src = d.join("Game_0.pkg").display().to_string();
+        let Ok((Src::Remote(file, _), info, size, ty)) = open_source(&src).await else {
+            panic!("a split package opens as one");
+        };
+        assert_eq!((size, info.size, ty), (total, total, "PS4GD"));
+        let tail = file.read_at(total - 2001, 2).await.unwrap();
+        assert_eq!(tail, [1, 2]);
+        // Its first part alone, renamed: an incomplete copy.
+        std::fs::rename(d.join("Game_1.pkg"), d.join("Other.bin")).unwrap();
+        assert!(open_source(&src).await.is_err());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
