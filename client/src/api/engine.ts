@@ -45,6 +45,8 @@ export const ENGINE_URL = engineUrlFor(
 );
 
 const DEFAULT_TIMEOUT_MS = 8000;
+/** The longest an answer that has begun may take to arrive. */
+const BODY_TIMEOUT_MS = 60_000;
 
 export type EngineErrorKind =
   "unreachable" | "timeout" | "http" | "bad_response";
@@ -207,10 +209,13 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
   const url = `${opts.baseUrl ?? ENGINE_URL}${path}`;
   const controller = new AbortController();
   let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const giveUpAfter = (ms: number) =>
+    setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, ms);
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timer = giveUpAfter(timeoutMs);
   let res: Response;
   try {
     const init: RequestInit = {
@@ -236,13 +241,18 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     clearTimeout(timer);
   }
   let body: string;
+  // The rest of the answer can stay away too (a phone that lost its Wi-Fi after the start).
+  const bodyTimer = giveUpAfter(Math.max(timeoutMs, BODY_TIMEOUT_MS));
   try {
     body = await res.text();
   } catch (e) {
+    if (timedOut) throw new EngineError("timeout", `${path}: the answer stopped half-way`);
     throw new EngineError(
       "bad_response",
       `${path}: ${e instanceof Error ? e.message : String(e)}`,
     );
+  } finally {
+    clearTimeout(bodyTimer);
   }
   if (!res.ok) {
     const { text, reason, titleId, code: bodyCode, why, power } = errorParts(body);
@@ -2338,21 +2348,53 @@ export async function deleteLeftovers(addr: string, paths: string[], opts?: Requ
   return { jobs, refused };
 }
 
-/** Waits for a job on the PS4 (a delete) to end: its final state, or "gone" when the PS4 no
- *  longer lists it (it ended a while ago). */
+/** Looks at a job that fail in a row before it counts as lost: one missed answer is no end. */
+export const JOB_LOOK_FAILURES = 8;
+
+/** The PS4 no longer lists the job: the helper was restarted, or it ended a while ago. */
+export const jobUnknown = () => new EngineError("http", "the PS4 no longer lists this job", undefined, "job_unknown");
+
+/** Waits for a job on the PS4 to end: its final state, or "gone" when the PS4 no longer lists it
+ *  (how it ended is not known). */
 export async function waitForJob(
   addr: string,
   id: string,
   opts: { pollMs?: number; signal?: AbortSignal } = {},
 ): Promise<Job | "gone"> {
+  let failures = 0;
   for (;;) {
     if (opts.signal?.aborted) throw new EngineError("http", "stopped", undefined, "cancelled");
-    const jobs = await listJobs(addr, { quiet: true });
-    const job = jobs.find((j) => j.id === id);
-    if (!job) return "gone";
-    if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
+    try {
+      const jobs = await listJobs(addr, { quiet: true });
+      failures = 0;
+      const job = jobs.find((j) => j.id === id);
+      if (!job) return "gone";
+      if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
+    } catch (e) {
+      if (++failures >= JOB_LOOK_FAILURES) throw e;
+    }
     await new Promise<void>((r) => setTimeout(r, opts.pollMs ?? 500));
   }
+}
+
+/** Whether `path` is on the PS4 no more; throws when the PS4 doesn't say. */
+export async function pathGone(addr: string, path: string): Promise<boolean> {
+  try {
+    await statPath(addr, path, { quiet: true });
+    return false;
+  } catch (e) {
+    if (e instanceof EngineError && e.reason === "not_found") return true;
+    throw e;
+  }
+}
+
+/** Waits for the delete `id` of `path`. A job the PS4 no longer lists counts as done only when
+ *  the path is gone. Throws when it did not end well. */
+export async function waitForDelete(addr: string, id: string, path: string): Promise<void> {
+  const job = await waitForJob(addr, id);
+  if (job === "gone") {
+    if (!(await pathGone(addr, path))) throw jobUnknown();
+  } else if (job.state !== "done") throw new Error(job.error || job.state);
 }
 
 /** One package on this computer, read by the engine; with `addr`, compared with that PS4. */

@@ -173,8 +173,8 @@ fn same_console(a: &str, b: &str) -> bool {
 
 /// The session running for `host` (not idle, not ending).
 fn session_on(host: &str) -> Option<Arc<Session>> {
-    let s = rp()?.running()?;
-    (same_console(&s.addr, host) && s.shared.phase() != Phase::Ending).then_some(s)
+    // Its own, not the newest there is: another PS4 may be streaming too.
+    rp()?.running_on(|addr| same_console(addr, host))
 }
 
 /// The session being played, if any (the newest running).
@@ -361,11 +361,22 @@ pub(crate) fn restart_for_friends(
             };
             while !free() {
                 if Instant::now() >= until {
+                    ps4upload_core::clog!(
+                        Warn,
+                        crate::rp::LOG,
+                        "{host}: the stream did not start again: the PS4 still holds the last one"
+                    );
                     return;
                 }
                 tokio::time::sleep(Duration::from_millis(250)).await;
             }
-            let _ = crate::rp::begin(&st, &host, ask);
+            if crate::rp::begin(&st, &host, ask).is_err() {
+                ps4upload_core::clog!(
+                    Warn,
+                    crate::rp::LOG,
+                    "{host}: the stream did not start again at the new rate"
+                );
+            }
         });
         return Ok(None);
     }

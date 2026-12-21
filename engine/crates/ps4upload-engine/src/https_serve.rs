@@ -232,7 +232,11 @@ pub fn load_or_make(
         let key = std::fs::read(&key_p).ok()?;
         let covers = names.iter().all(|n| info.names.contains(n));
         let fresh = info.not_after - now_s() > RENEW_BEFORE_DAYS * 86_400;
-        (covers && fresh && fingerprint(&cert) == info.sha256).then_some((cert, key, info))
+        // A key that is not this certificate's (a renewal cut short between the two files) would
+        // leave HTTPS off for good: both are made again.
+        let pair = || tls_config(cert.clone(), key.clone()).is_ok();
+        (covers && fresh && fingerprint(&cert) == info.sha256 && pair())
+            .then_some((cert, key, info))
     })();
     if let Some((cert, key, info)) = kept {
         return Ok((cert, key, info, false));

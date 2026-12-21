@@ -93,12 +93,15 @@ typedef struct bgft_progress {
 #define BGFT_OPT_FORCE_UPDATE 0x8
 #define BGFT_OPT_DISABLE_CDN_QUERY_PARAM 0x10000
 #define BGFT_HEAP (1u << 20)
+#define BGFT_TRIES 3
 /* sceBgftServiceIntInit's answer when the installer is already started in this process. */
 #define BGFT_ALREADY_STARTED ((int)0x80990001u)
 
 static struct {
     pthread_mutex_t mu;
-    int state; /* 0 not tried, 1 ready, -1 failed */
+    int state; /* 0 not tried (or worth another try), 1 ready, -1 failed */
+    int tries;
+    void *heap; /* the installer's, kept over a start that failed */
     char why[96];
     int (*init)(bgft_init_params_t *);
     int (*register_local)(bgft_download_param_ex_t *, int *);
@@ -108,7 +111,7 @@ static struct {
     int (*progress)(int, bgft_progress_t *);
     int (*stop)(int);       /* may be NULL: cancel unavailable */
     int (*unregister)(int); /* may be NULL: a stopped task stays listed on the PS4 */
-} B = { PTHREAD_MUTEX_INITIALIZER, 0, "", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+} B = { PTHREAD_MUTEX_INITIALIZER, 0, 0, NULL, "", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
 
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) {
@@ -172,8 +175,11 @@ static int bgft_ready(void) {
         return -1;
     }
     memset(&ip, 0, sizeof ip);
-    ip.heap = malloc(BGFT_HEAP); /* the installer keeps it: never freed */
+    if (!B.heap) B.heap = malloc(BGFT_HEAP); /* the installer keeps it: never freed */
+    ip.heap = B.heap;
     ip.heap_size = BGFT_HEAP;
+    /* Either failure can pass: the next install tries again, a few times. */
+    B.state = ++B.tries < BGFT_TRIES ? 0 : -1;
     if (!ip.heap) {
         snprintf(B.why, sizeof B.why, "no memory for the installer");
         return -1;
@@ -186,7 +192,8 @@ static int bgft_ready(void) {
         /* Port 9090 (GoldHEN's loader) runs every payload in one process: a helper sent there after
          * another one finds the installer already started by that one, whose heap it keeps. */
         start_trace("SONY bgft already started in this process: using it");
-        free(ip.heap);
+        free(B.heap);
+        B.heap = NULL;
         rc = 0;
     }
     if (rc != 0) {

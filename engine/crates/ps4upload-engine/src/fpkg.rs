@@ -822,6 +822,9 @@ impl Build {
 /// The builds this engine knows of.
 #[derive(Default)]
 pub struct Builds {
+    /// Held while a build is checked and started: a second one asked for meanwhile waits, then
+    /// is told one runs, and never clears the first one's file away.
+    starting: tokio::sync::Mutex<()>,
     by_id: Mutex<HashMap<String, Arc<Build>>>,
     seq: AtomicU64,
 }
@@ -964,6 +967,7 @@ fn free_name(dirs: &[&Path], name: &str) -> String {
 /// folder is refused (400 `bad_request`); a result of the same request whose move failed earlier
 /// is only moved (a job in the `move` stage).
 pub async fn build(State(st): State<AppState>, Json(mut b): Json<BuildBody>) -> Response {
+    let _starting = st.fpkg.starting.lock().await;
     if let Some(running) = st.fpkg.running() {
         let mut v = json!({
             "error": "a package is being made already: wait for it or stop it",

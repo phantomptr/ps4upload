@@ -655,7 +655,13 @@ pub(crate) async fn install_turn(
         addr: addr.to_string(),
         renew,
     });
-    install_locks().insert(key(addr), Arc::downgrade(&lock));
+    let mut all = install_locks();
+    // Another install here took it meanwhile: both hold the one lock, let go once after the last.
+    // (This one's own ends unsent: the PS4 has one lock for this engine.)
+    if let Some(held) = all.get(&key(addr)).and_then(Weak::upgrade) {
+        return Ok(Some(held));
+    }
+    all.insert(key(addr), Arc::downgrade(&lock));
     Ok(Some(lock))
 }
 

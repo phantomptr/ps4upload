@@ -139,6 +139,7 @@ fn main() {
     let bsd = [
         "apps.c",
         "usb_eject.c",
+        "mounts.c",
         "sys_log.c",
         "proc_list.c",
         "proc_self.c",

@@ -4688,7 +4688,8 @@ pub(crate) fn helper_has_vpad(console: &str) -> anyhow::Result<bool> {
 
 /// Asks `console`'s helper whether it has guest controllers (`vpad.status`), unless it was asked
 /// in the last [`vpad::PADS_KNOWN_FOR`]; the answer is kept for [`vpad::has_pads`]. A helper that
-/// cannot be reached counts as none for that long (the one-controller rules hold).
+/// cannot be reached changes nothing: one that never answered counts as having none (the
+/// one-controller rules hold), one that had them has them still.
 pub(crate) async fn ask_pads(console: &str) {
     // A test asks its fake helper every time, and has none without one.
     #[cfg(test)]
@@ -4701,11 +4702,20 @@ pub(crate) async fn ask_pads(console: &str) {
         return;
     }
     let c = console.to_string();
-    let yes = matches!(
-        tokio::task::spawn_blocking(move || link::port_for(&c).status(&c)).await,
-        Ok(Ok(Some(_)))
-    );
-    if yes != vpad::has_pads(console) {
+    let known = vpad::has_pads(console);
+    let yes = match tokio::task::spawn_blocking(move || link::port_for(&c).status(&c)).await {
+        Ok(Ok(v)) => v.is_some(),
+        Ok(Err(e)) => {
+            crate::log_at!(
+                Debug,
+                "together",
+                "join: the helper on {console} did not say whether it has guest controllers: {e}"
+            );
+            known
+        }
+        Err(_) => known,
+    };
+    if yes != known {
         crate::log_at!(
             Info,
             "together",
@@ -5295,8 +5305,13 @@ pub(crate) trait GuestSocket: Send + 'static {
 }
 
 impl GuestSocket for WebSocket {
+    /// A socket nothing drains (the phone lost its Wi-Fi) is a guest who is gone.
     async fn send(&mut self, m: Message) -> Result<(), ()> {
-        WebSocket::send(self, m).await.map_err(|_| ())
+        let sent = WebSocket::send(self, m);
+        match tokio::time::timeout(crate::room_rp::PEER_SEND_STALL, sent).await {
+            Ok(Ok(())) => Ok(()),
+            _ => Err(()),
+        }
     }
     async fn recv(&mut self) -> Option<Result<Message, ()>> {
         WebSocket::recv(self).await.map(|r| r.map_err(|_| ()))
@@ -7094,12 +7109,15 @@ async fn ask<S: GuestSocket>(
         // "Let them watch": they asked to play and the host gave them a viewer's place. Their
         // "joined" says `role: "viewer"` (the room's role, never the hello's), so their page
         // shows no controller; `decide_on` checked that it knows viewers.
-        // On a PS4 the only controller is the session's (the host's own user), never one for
-        // someone from the public Rooms list: a stranger let in to play, whose page knows
-        // viewers, watches instead (before, the host's yes ended as "full").
+        // Without guest controllers in the helper, the only controller is the session's (the
+        // host's own user), never one for someone from the public Rooms list: a stranger let in
+        // to play, whose page knows viewers, watches instead (before, the host's yes ended as
+        // "full"). With them, they get one of their own (`seat_guest`).
         Asked::In(d)
             if d == Decision::Watch
-                || (meta.stranger() && meta.caps.iter().any(|c| c == "viewers")) =>
+                || (meta.stranger()
+                    && meta.caps.iter().any(|c| c == "viewers")
+                    && !vpad::has_pads(&console)) =>
         {
             meta.viewer = true;
             crate::log_at!(
@@ -7822,6 +7840,9 @@ async fn play<S: GuestSocket>(
     // Many controllers: the first player left (`{"release": 1}`) while others from their PS5 play
     // on; this socket keeps the picture and sound for them until the last one leaves.
     let mut released = false;
+    // Pings in a row with nothing back at all: a LAN guest who vanished without closing keeps no
+    // seat until the system gives the connection up (an internet guest's is watched in rtc.rs).
+    let mut quiet = 0u32;
     loop {
         if ended {
             break; // the joined message could not go: the socket is gone
@@ -7851,7 +7872,7 @@ async fn play<S: GuestSocket>(
                     }
                 }
             },
-            inc = socket.recv() => match inc {
+            inc = socket.recv() => { quiet = 0; match inc {
                 Some(Ok(Message::Binary(b))) => {
                     if comms.on_binary(&b) {
                         // a voice frame (join_voice.rs)
@@ -8000,7 +8021,7 @@ async fn play<S: GuestSocket>(
                 }
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                 _ => {}
-            },
+            } },
             // Sound before pictures, as the host's page gets
             // them (rp_stream_api's ctl queue goes first): on a link the pictures fill, a picture
             // first left the sound waiting behind every one of them, late and then dropped.
@@ -8041,6 +8062,15 @@ async fn play<S: GuestSocket>(
                 if sent.is_err() { break }
             },
             _ = tick.tick() => {
+                quiet += 1;
+                if !internet && quiet > crate::room_rp::PEER_QUIET_PINGS {
+                    crate::log_at!(
+                        Info,
+                        "together",
+                        "join: {who} on {console}: nothing came back for {quiet} s, taken as disconnected"
+                    );
+                    break;
+                }
                 if released {
                     // The others from this PS5 still play: keep the picture; the last one gone
                     // ends it.
@@ -9224,6 +9254,15 @@ pub(crate) fn decide_on(addr: &str, id: u64, d: Decision) -> Result<(), &'static
             if !m.caps.iter().any(|c| c == "viewers") {
                 return Some(Err("old_client"));
             }
+        }
+        // A yes that lets them in to watch (someone from Rooms where the only controller is the
+        // host's, see `admit`) needs a viewer's place just the same.
+        let m = &p.pending[i].meta;
+        let watches = matches!(d, Decision::Allow | Decision::AllowGroup)
+            && m.stranger()
+            && m.caps.iter().any(|c| c == "viewers")
+            && !vpad::has_pads(addr);
+        if (d == Decision::Watch || watches) && !m.viewer {
             let (max, n) = (p.viewers_max(), p.viewers_in() as u8);
             if max == 0 {
                 return Some(Err("no_viewers"));

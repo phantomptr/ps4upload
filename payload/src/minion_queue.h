@@ -70,6 +70,9 @@ void mq_state_text(const mpg_t *pg, const mq_item_t *it, char *out, size_t cap);
 /* Starts the queue's thread (the helper's start) and stops it (the helper's stop, bounded). */
 int mq_start(void);
 void mq_shutdown(void);
+/* After it, once no console call is left: waits up to `ms` more for a worker that was in one, so
+ * that it does not run on in code that is gone (a process shared with other payloads). */
+void mq_shutdown_wait(int ms);
 
 #ifdef MINION_QUEUE_HOST_TEST
 /* The test's own queue file, poll interval, and the queue read again from its file. */

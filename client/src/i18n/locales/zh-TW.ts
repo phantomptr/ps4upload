@@ -1139,6 +1139,7 @@ const zhTW: Translations = {
   activity_took: "耗時 {time}",
   activity_ended_app_closed: "應用程式關閉時結束。",
   activity_lost_engine: "應用程式的引擎不再回應，因此不知道結果如何。",
+  err_job_unknown: "期間 PS4 上的小幫手重新啟動了，因此不知道結果如何。請先在 PS4 上查看，再重試。",
   open_activity: "開啟活動",
   notifications_title: "通知",
   notifications_toasts: "工作完成或失敗時顯示訊息",

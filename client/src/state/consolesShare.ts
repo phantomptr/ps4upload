@@ -10,6 +10,7 @@ import { EngineError, request } from "../api/engine";
 import { isDesktopApp } from "../lib/desktop";
 import { safeGetItem, safeSetItem, storageClosed } from "../lib/safeStorage";
 import { useConsolesStore, type SavedConsole } from "./consoles";
+import { getEngineUrl } from "./engine";
 
 const KEY = "ps4upload.consoles.shared.v1";
 const LOOK_MS = 20_000;
@@ -65,7 +66,10 @@ export function asList(v: unknown): SharedList {
 
 function lastShared(): SharedList | null {
   try {
-    return asList(JSON.parse(safeGetItem(KEY) ?? "null"));
+    const kept = JSON.parse(safeGetItem(KEY) ?? "null") as { engine?: unknown } | null;
+    // Another engine's list says nothing about this one's. (An older app noted none.)
+    if (typeof kept?.engine === "string" && kept.engine !== getEngineUrl()) return null;
+    return asList(kept);
   } catch {
     return null;
   }
@@ -101,7 +105,7 @@ export async function shareOnce(api: ShareApi = engineApi): Promise<void> {
     let rev: number | null = theirs.rev;
     if (!same(merged, theirs.consoles)) rev = await api.put(theirs.rev, merged);
     if (rev === null) continue;
-    safeSetItem(KEY, JSON.stringify({ rev, consoles: merged }));
+    safeSetItem(KEY, JSON.stringify({ rev, consoles: merged, engine: getEngineUrl() }));
     return;
   }
 }

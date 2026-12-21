@@ -1139,6 +1139,7 @@ const es: Translations = {
   activity_took: "tardó {time}",
   activity_ended_app_closed: "Terminó al cerrarse la app.",
   activity_lost_engine: "El motor de la app dejó de responder, así que no se sabe cómo terminó.",
+  err_job_unknown: "El asistente de la PS4 se reinició mientras tanto, así que no se sabe cómo terminó esto. Compruébalo en la PS4 antes de volver a intentarlo.",
   open_activity: "Abrir Actividad",
   notifications_title: "Notificaciones",
   notifications_toasts: "Mostrar un mensaje cuando una tarea termina o falla",

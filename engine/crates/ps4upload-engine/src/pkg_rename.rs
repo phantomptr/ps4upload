@@ -243,6 +243,12 @@ pub fn plan_with(
             out.push(item);
             continue;
         }
+        // Its parts are found by their names: renamed alone, the first would lose the others.
+        if crate::split_pkg::parts_of(path).is_some() {
+            item.why = "a package in several files keeps its names".into();
+            out.push(item);
+            continue;
+        }
         let pkg = match cached_package(cache, path) {
             Ok(p) => p,
             Err(why) => {

@@ -160,6 +160,8 @@ struct Link {
     denied: std::collections::HashSet<String>,
     /// The internet link, once asked for (until the link closes or a New link replaces it).
     net: Option<NetLink>,
+    /// Times the link was closed: a phone let in before that does not join after it.
+    closed: u64,
 }
 
 static LINK: Mutex<Option<Link>> = Mutex::new(None);
@@ -596,6 +598,7 @@ pub async fn set_open(headers: HeaderMap, Json(r): Json<OpenReq>) -> Json<serde_
             return Vec::new();
         }
         l.key = None;
+        l.closed += 1;
         // Its room on the hub closes with it.
         l.net = None;
         l.allowed.clear();
@@ -1079,9 +1082,10 @@ async fn pad_session<S: crate::join::GuestSocket>(
     let device = clean_device(q.d.as_deref());
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let refuse = |why: &str| say(serde_json::json!({"stage": "refused", "why": why}));
-    let out = device
-        .as_ref()
-        .is_some_and(|d| with_link(|l| l.denied.contains(d)));
+    let (out, closed) = with_link(|l| {
+        let out = device.as_ref().is_some_and(|d| l.denied.contains(d));
+        (out, l.closed)
+    });
     if out {
         send_limited(&mut socket, refuse("kicked")).await;
         return;
@@ -1206,13 +1210,17 @@ async fn pad_session<S: crate::join::GuestSocket>(
     // The console the phone was last told kbm_caps for.
     let mut caps_host: Option<String> = None;
     let joined = with_link(|l| {
+        // Closed while this phone was on its way in.
+        if l.closed != closed {
+            return Err("key");
+        }
         let (cap, count) = if watch {
             (MAX_WATCHERS, l.pads.iter().filter(|p| p.watch).count())
         } else {
             (MAX_PADS, l.pads.iter().filter(|p| !p.watch).count())
         };
         if count >= cap {
-            return false;
+            return Err("full");
         }
         let since_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1234,13 +1242,13 @@ async fn pad_session<S: crate::join::GuestSocket>(
             net: net.clone(),
             rt: rt.clone(),
         });
-        true
+        Ok(())
     });
-    if !joined {
+    if let Err(why) = joined {
         if watch {
             crate::room_rp::remove_spectator(id);
         }
-        send_limited(&mut socket, refuse("full")).await;
+        send_limited(&mut socket, refuse(why)).await;
         return;
     }
     // By number: a bug report is posted in public (never a phone's name or address).

@@ -1139,6 +1139,7 @@ const ko: Translations = {
   activity_took: "{time} 걸림",
   activity_ended_app_closed: "앱이 닫힐 때 끝났습니다.",
   activity_lost_engine: "앱 엔진이 응답하지 않아 어떻게 끝났는지 알 수 없습니다.",
+  err_job_unknown: "그사이 PS4의 헬퍼가 다시 시작되어 이 작업이 어떻게 끝났는지 알 수 없습니다. 다시 시도하기 전에 PS4에서 확인하세요.",
   open_activity: "활동 열기",
   notifications_title: "알림",
   notifications_toasts: "작업이 끝나거나 실패하면 메시지 표시",

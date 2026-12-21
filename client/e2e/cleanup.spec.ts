@@ -42,6 +42,7 @@ test("Cleanup deletes the picked leftovers after asking", async ({ page }) => {
   await seedConsole(page);
   let sent: Record<string, unknown> | null = null;
   await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/jobs") return { body: { jobs: [{ id: "d1", kind: "delete", state: "done", done: 1, total: 1 }] } };
     if (path === "/api/ps4/cleanup/delete") {
       sent = bodyOf(req);
       return { body: { jobs: [{ path: "/data/pkg/game.pkg", job: "d1" }], refused: [] } };

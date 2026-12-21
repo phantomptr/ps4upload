@@ -198,10 +198,58 @@ pub(crate) async fn copy_to_drive(
                 .await
                 .map_err(|e| format!("{parent}: {}", ps4upload_ava1::classify(&e).message))?;
         }
-        put_file(c, addr, &path, &local).await?;
+        // One an earlier try, cut short, left there whole (a file gets its name once it is).
+        let len = std::fs::metadata(&local).map(|m| m.len()).ok();
+        let there = c.fs_stat(addr, &path).await.ok().map(|s| s.size);
+        if there.is_none() || there != len {
+            put_file(c, addr, &path, &local).await?;
+        }
         n += 1;
     }
     Ok(n)
+}
+
+/// Copies the folder backup `zip` to the drive's folder `there` when it is not there yet, then
+/// keeps the `keep` newest untagged ones there. Whether it was copied now.
+pub(crate) async fn zip_to_drive(
+    c: &Client,
+    addr: &str,
+    there: &str,
+    zip: &Path,
+    keep: u32,
+) -> Result<bool, String> {
+    let name = zip.file_name().unwrap_or_default().to_string_lossy();
+    let to = format!("{there}/{name}");
+    if c.fs_stat(addr, &to).await.is_ok() {
+        return Ok(false);
+    }
+    c.fs_mkdir(addr, there)
+        .await
+        .map_err(|e| ps4upload_ava1::classify(&e).message)?;
+    put_file(c, addr, &to, zip).await?;
+    let names = crate::walk::list_all(c, addr, there)
+        .await
+        .map(|l| l.into_iter().filter(|e| !e.is_dir()).map(|e| e.name));
+    for old in names.map(|n| past_keep(n, keep)).unwrap_or_default() {
+        let args = json!({ "path": format!("{there}/{old}") }).to_string();
+        if let Err(e) = c.job_run(addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
+            ps4upload_core::clog!(
+                Warn,
+                "saves",
+                "{there}/{old} on the PS4 drive could not be removed: {e}"
+            );
+        }
+    }
+    Ok(true)
+}
+
+/// Of a folder's backup files `names`, the untagged ones older than the `keep` newest.
+fn past_keep(names: impl Iterator<Item = String>, keep: u32) -> Vec<String> {
+    let mut autos: Vec<String> = names
+        .filter(|n| matches!(parse_zip_name(n), Some((_, None))))
+        .collect();
+    autos.sort_by(|a, b| b.cmp(a));
+    autos.split_off((keep.max(1) as usize).min(autos.len()))
 }
 
 /// On the drive, keeps the `keep` newest automatic versions in the folder `title_dir` stands for
@@ -435,6 +483,9 @@ pub(crate) async fn zip_folder(
                     break;
                 }
             }
+            if at < *size {
+                return Err(format!("{from} changed while it was copied"));
+            }
         }
         z.finish().map_err(|e| e.to_string())?;
         Ok::<(), String>(())
@@ -617,7 +668,8 @@ pub struct FolderRestoreBody {
 
 /// `POST /api/ps4/saves/folders/restore {addr, from, path, file}` → `{ok, files, kept}`: the folder
 /// backup `file` of the chosen folder `path` written back into it on the PS4. What the folder holds
-/// now is zipped first (`kept`, tagged `beforerestore`). Files the backup does not have stay.
+/// now is zipped first (`kept`, tagged `beforerestore`; null when the folder was gone). Files the
+/// backup does not have stay.
 pub async fn folder_restore(
     State(st): State<AppState>,
     Json(b): Json<FolderRestoreBody>,
@@ -679,27 +731,34 @@ pub async fn folder_restore(
     // What is there now, kept first.
     let stamp = zip_stamp(&crate::saves::chrono_like_stamp());
     let kept = base.join(format!("{stamp}_{BEFORE_RESTORE}.zip"));
-    let now = match console_files(&c, &addr, &path).await {
-        Ok(f) => f,
-        Err(e) => return api_err(StatusCode::BAD_GATEWAY, "unreachable", e),
-    };
-    if let Err(e) = zip_folder(&c, &addr, &path, &now, &kept).await {
-        return api_err(
-            StatusCode::BAD_GATEWAY,
-            "unreachable",
-            format!(
-                "what the folder holds now could not be kept first, so nothing was written: {e}"
-            ),
-        );
+    // A folder that is gone (deleted, or a new drive) holds nothing to keep: it is made again.
+    let gone = matches!(c.fs_stat(&addr, &path).await, Err(e) if crate::is_missing(&e));
+    if !gone {
+        let now = match console_files(&c, &addr, &path).await {
+            Ok(f) => f,
+            Err(e) => return api_err(StatusCode::BAD_GATEWAY, "unreachable", e),
+        };
+        if let Err(e) = zip_folder(&c, &addr, &path, &now, &kept).await {
+            return api_err(
+                StatusCode::BAD_GATEWAY,
+                "unreachable",
+                format!(
+                    "what the folder holds now could not be kept first, so nothing was written: {e}"
+                ),
+            );
+        }
     }
+    let kept = (!gone).then(|| kept.display().to_string());
     ps4upload_core::clog!(Info, "saves", "folder restore {path} on {addr} from {file}");
     match unzip_to_console(&c, &addr, &path, bytes).await {
-        Ok(n) => Json(json!({ "ok": true, "files": n, "kept": kept.display().to_string() }))
-            .into_response(),
+        Ok(n) => Json(json!({ "ok": true, "files": n, "kept": kept })).into_response(),
         Err(e) => api_err(
             StatusCode::BAD_GATEWAY,
             "unreachable",
-            format!("{e} (what was there before is kept in {})", kept.display()),
+            match kept {
+                Some(k) => format!("{e} (what was there before is kept in {k})"),
+                None => e,
+            },
         ),
     }
 }
@@ -932,6 +991,13 @@ pub async fn runs_again(State(st): State<AppState>, Json(b): Json<AgainBody>) ->
     let Some(last) = st.saves_auto.last_run() else {
         return api_err(StatusCode::NOT_FOUND, "not_found", "no backup has run yet");
     };
+    // The rows say which PS4 they are of: another one's backup may have run since.
+    let host = b
+        .ids
+        .iter()
+        .flatten()
+        .find_map(|id| id.split_once('|').map(|(host, _)| host.to_string()))
+        .unwrap_or(last.host);
     let only = b.ids.map(|ids| {
         ids.into_iter()
             .filter_map(|id| id.split_once('|').map(|(_, rest)| rest.to_string()))
@@ -939,7 +1005,7 @@ pub async fn runs_again(State(st): State<AppState>, Json(b): Json<AgainBody>) ->
     });
     let trigger = if only.is_some() { "retry" } else { "continue" };
     let a = st.saves_auto.clone();
-    if !a.spawn_pass_with(st.clone(), last.host.clone(), trigger, only) {
+    if !a.spawn_pass_with(st.clone(), host, trigger, only) {
         return api_err(
             StatusCode::CONFLICT,
             "busy",
@@ -952,6 +1018,20 @@ pub async fn runs_again(State(st): State<AppState>, Json(b): Json<AgainBody>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drive_keeps_the_newest_zips_and_every_one_kept_before_a_restore() {
+        let names = [
+            "2026-12-08_093000.zip",
+            "2026-12-10_093000.zip",
+            "2026-12-07_093000_beforerestore.zip",
+            "2026-12-09_093000.zip",
+            "photo.zip",
+        ];
+        let old = past_keep(names.iter().map(|n| n.to_string()), 2);
+        assert_eq!(old, ["2026-12-08_093000.zip"]);
+        assert!(past_keep(names.iter().map(|n| n.to_string()), 5).is_empty());
+    }
 
     #[test]
     fn only_a_ps4_drive_takes_the_copy() {

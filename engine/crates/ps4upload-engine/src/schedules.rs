@@ -117,6 +117,8 @@ struct Stored {
 pub struct Schedules {
     file: Option<PathBuf>,
     stored: Mutex<Stored>,
+    /// Held while the file is written ([`Self::save`]).
+    saving: Mutex<()>,
     api: OnceLock<Router>,
     running: Mutex<std::collections::HashSet<String>>,
     started: AtomicBool,
@@ -209,6 +211,7 @@ impl Schedules {
         Schedules {
             file,
             stored: Mutex::new(stored),
+            saving: Mutex::new(()),
             api: OnceLock::new(),
             running: Mutex::default(),
             started: AtomicBool::new(false),
@@ -242,6 +245,9 @@ impl Schedules {
 
     fn save(&self) {
         let Some(f) = &self.file else { return };
+        // One save at a time, what it writes read inside: a run's end and a removal save at the
+        // same moment, and the older list written last brought the removed task back.
+        let _saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         let bytes = serde_json::to_vec_pretty(&*self.lock()).unwrap_or_default();
         // Its own temporary file each time: the runner and a request save at the same moment, and
         // one shared name let the file be renamed into place half written.
@@ -824,6 +830,28 @@ mod tests {
         // Days from 1970-01-01 to 2026-12-08.
         let days = 20_795u64;
         days * DAY_MS as u64 + h * 3_600_000 + m * 60_000
+    }
+
+    /// Saves that overlap leave the newest list in the file, whichever ends last.
+    #[test]
+    fn overlapping_saves_never_bring_a_removed_task_back() {
+        let dir = std::env::temp_dir().join(format!("ps4upload-schedrace-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("schedules.json");
+        let s = Schedules::build(Some(file.clone()), Duration::ZERO, Duration::ZERO);
+        for _ in 0..40 {
+            s.lock().tasks = vec![task(Repeat::Daily, "10:00", vec![])];
+            std::thread::scope(|t| {
+                t.spawn(|| s.save());
+                t.spawn(|| {
+                    s.lock().tasks.clear();
+                    s.save();
+                });
+            });
+            let kept: Stored = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+            assert!(kept.tasks.is_empty(), "a removed task came back");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

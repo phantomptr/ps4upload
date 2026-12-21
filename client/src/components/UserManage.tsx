@@ -197,7 +197,9 @@ function DeleteDialog({ addr, user, onClose, onDone }: DialogProps) {
       .catch(() => setFront(0));
   }, [addr]);
   const inFront = front === user.slot;
-  const ok = !inFront && front !== null && backedUp && typed === user.name;
+  // A user with no name is confirmed by its slot's number.
+  const word = user.name || String(user.slot);
+  const ok = !inFront && front !== null && backedUp && typed === word;
   const go = async () => {
     setBusy(true);
     setError("");
@@ -226,7 +228,7 @@ function DeleteDialog({ addr, user, onClose, onDone }: DialogProps) {
           {tr("um_delete_backed_up")}
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-[var(--color-muted)]">{tr("um_delete_type", { name: user.name })}</span>
+          <span className="text-[var(--color-muted)]">{tr("um_delete_type", { name: word })}</span>
           <input className={fieldClass} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
         </label>
         <p className="text-xs text-[var(--color-muted)]">{tr("users_untested")}</p>

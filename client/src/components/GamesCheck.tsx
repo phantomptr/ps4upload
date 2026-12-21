@@ -85,14 +85,26 @@ export function GamesCheck({ addr }: { addr: string }) {
     const act = start(g.id === "leftover" ? "delete" : "uninstall", g.items.length === 1 ? nameOf(g.items[0]) : g.title, { addr });
     try {
       const { failed, jobs } = await fixGamesHealth(addr, g.items.map((f) => f.id));
-      for (const id of jobs) await waitForJob(addr, id);
-      const done = g.items.length - failed.size;
+      const why = new Set<string>();
+      let notDeleted = 0;
+      for (const id of jobs) {
+        const job = await waitForJob(addr, id);
+        if (job !== "gone" && job.state === "done") continue;
+        notDeleted++;
+        why.add(job === "gone" ? tr("err_job_unknown") : job.error || job.state);
+      }
+      const done = Math.max(0, g.items.length - failed.size - notDeleted);
       const names = g.items.filter((f) => failed.has(f.id)).map(nameOf);
-      const text = [done > 0 ? tr("gamecheck_fixed", { count: done }) : "", names.length ? tr("gamecheck_failed", { names: names.join(", ") }) : ""]
+      const text = [
+        done > 0 ? tr("gamecheck_fixed", { count: done }) : "",
+        names.length ? tr("gamecheck_failed", { names: names.join(", ") }) : "",
+        why.size ? `${tr("delete_failed")} ${[...why].join(" ")}` : "",
+      ]
         .filter(Boolean)
         .join(" ");
-      finish(act, names.length ? "failed" : "done", names.length ? { error: text } : {});
-      setSaid({ ok: names.length === 0, text });
+      const ok = names.length === 0 && notDeleted === 0;
+      finish(act, ok ? "done" : "failed", ok ? {} : { error: text });
+      setSaid({ ok, text });
       // The lists of games are read again.
       if (done > 0 && g.id !== "leftover") await listGames(addr, true, { quiet: true }).catch(() => undefined);
       if (done > 0) useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 }));

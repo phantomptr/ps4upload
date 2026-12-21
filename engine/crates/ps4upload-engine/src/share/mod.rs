@@ -300,7 +300,7 @@ const LEFT_SHARE_AGE: Duration = Duration::from_secs(MAX_TTL.as_secs() + 24 * 36
 /// the same data folder (the app's and one started by hand), and its shares are live.
 pub(crate) fn sweep_left_shares() {
     if let Some(base) = shares_dir() {
-        crate::sources::fetch::sweep_staging(&base, LEFT_SHARE_AGE);
+        crate::sources::fetch::sweep_staging(&base, LEFT_SHARE_AGE, &|_| false);
     }
 }
 

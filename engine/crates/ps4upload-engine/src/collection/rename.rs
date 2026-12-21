@@ -404,6 +404,13 @@ async fn rename(st: &AppState, req: &RenameReq) -> Result<Renamed, Refused> {
         return Err((StatusCode::BAD_REQUEST, "bad_name", why));
     }
     let t = target(st, &req.path).await?;
+    if t.server.is_none() && crate::split_pkg::parts_of(Path::new(&t.path)).is_some() {
+        return Err((
+            StatusCode::CONFLICT,
+            "other",
+            "this package is in several files that are found by their names: it keeps them".into(),
+        ));
+    }
     let new = format!("{stem}{}", t.extension);
     if new.len() > MAX_BYTES {
         return Err((

@@ -1139,6 +1139,7 @@ const tr: Translations = {
   activity_took: "{time} sürdü",
   activity_ended_app_closed: "Uygulama kapanınca sona erdi.",
   activity_lost_engine: "Uygulamanın motoru yanıt vermeyi bıraktı, bu yüzden nasıl bittiği bilinmiyor.",
+  err_job_unknown: "Bu arada PS4'teki yardımcı yeniden başlatıldı, bu yüzden bunun nasıl bittiği bilinmiyor. Yeniden denemeden önce PS4'te kontrol edin.",
   open_activity: "Etkinliği aç",
   notifications_title: "Bildirimler",
   notifications_toasts: "Bir iş bittiğinde veya başarısız olduğunda mesaj göster",

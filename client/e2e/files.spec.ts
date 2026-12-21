@@ -118,6 +118,8 @@ test("a file is deleted after asking", async ({ page }) => {
   const deleted: string[] = [];
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/fs/list") return listing(req);
+    // The PS4 keeps a finished job on its list for a while.
+    if (path === "/api/ps4/jobs") return { body: { jobs: deleted.map((_, i) => ({ id: `del${i + 1}`, kind: "delete", state: "done", done: 1, total: 1 })) } };
     if (path === "/api/ps4/fs/delete") {
       deleted.push(String(bodyOf(req).path));
       return { body: { job: `del${deleted.length}` } };
@@ -141,6 +143,8 @@ test("several picked files are deleted one after another, after one question", a
   const deleted: string[] = [];
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/fs/list") return listing(req);
+    // The PS4 keeps a finished job on its list for a while.
+    if (path === "/api/ps4/jobs") return { body: { jobs: deleted.map((_, i) => ({ id: `del${i + 1}`, kind: "delete", state: "done", done: 1, total: 1 })) } };
     if (path === "/api/ps4/fs/delete") {
       deleted.push(String(bodyOf(req).path));
       return { body: { job: `del${deleted.length}` } };

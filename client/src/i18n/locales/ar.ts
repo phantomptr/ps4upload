@@ -1139,6 +1139,7 @@ const ar: Translations = {
   activity_took: "استغرق {time}",
   activity_ended_app_closed: "انتهى عند إغلاق التطبيق.",
   activity_lost_engine: "توقف محرك التطبيق عن الاستجابة، لذا لا يُعرف كيف انتهى.",
+  err_job_unknown: "أُعيد تشغيل المساعد على PS4 في هذه الأثناء، لذا لا يُعرف كيف انتهى هذا. تحقق على PS4 قبل المحاولة مرة أخرى.",
   open_activity: "فتح النشاط",
   notifications_title: "الإشعارات",
   notifications_toasts: "عرض رسالة عند انتهاء مهمة أو فشلها",

@@ -1139,6 +1139,7 @@ const vi: Translations = {
   activity_took: "mất {time}",
   activity_ended_app_closed: "Kết thúc khi ứng dụng đóng.",
   activity_lost_engine: "Engine của ứng dụng ngừng phản hồi nên không biết việc này kết thúc thế nào.",
+  err_job_unknown: "Trong lúc đó trình hỗ trợ trên PS4 đã khởi động lại nên không rõ việc này kết thúc ra sao. Hãy kiểm tra trên PS4 trước khi thử lại.",
   open_activity: "Mở Hoạt động",
   notifications_title: "Thông báo",
   notifications_toasts: "Hiện thông báo khi một việc xong hoặc thất bại",

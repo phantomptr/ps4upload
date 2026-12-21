@@ -996,18 +996,23 @@ pub(crate) fn kick_sel(addr: &str, who: Sel, block: Option<bool>) -> bool {
         pass = g.meta.friend.clone();
         let group = g.meta.group;
         if let Some(always) = block {
-            let b = Block {
-                tag_sha256: g.meta.who.tag_sha256.clone(),
-                tag: g.meta.tag.clone(),
-                addr: g.meta.who.addr.or(g.ip),
-                cid: g.meta.who.cid.clone(),
-                name: crate::join_names::effective(&g.name).to_string(),
-                at_unix: std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0),
-                always,
-            };
+            let b =
+                Block {
+                    tag_sha256: g.meta.who.tag_sha256.clone(),
+                    tag: g.meta.tag.clone(),
+                    // An address every guest shares says nothing of who this one is: this computer's
+                    // own, or the gateway a container sees the whole home network as.
+                    addr: g.meta.who.addr.or(g.ip).filter(|ip| {
+                        !ip.is_loopback() && !crate::play_app::container_nat_peer(*ip)
+                    }),
+                    cid: g.meta.who.cid.clone(),
+                    name: crate::join_names::effective(&g.name).to_string(),
+                    at_unix: std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0),
+                    always,
+                };
             if always {
                 jr::block_always(b.clone());
             }

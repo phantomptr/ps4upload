@@ -711,7 +711,9 @@ impl Shared {
 
     fn set_phase(&self, p: Phase) {
         if let Ok(mut g) = self.phase.lock() {
-            if *g == p {
+            // One that is over stays over: a Stop that comes just as it ends would leave it
+            // "ending" for good, and nothing could start on that PS4 again.
+            if *g == p || *g == Phase::Idle {
                 return;
             }
             *g = p;

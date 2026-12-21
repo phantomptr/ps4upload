@@ -64,16 +64,9 @@ export default function FirstRun() {
   const [helper, setHelper] = useState<HelperState>({ kind: "idle" });
   // Found with its helper running: the steps to start one stay away unless it says otherwise.
   const [expectHelper, setExpectHelper] = useState(false);
-  const live = useRef(true);
-  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useAutoScan(!useTvMode() && addr === null);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-      if (pollTimer.current) clearTimeout(pollTimer.current);
-    };
-  }, []);
+  // Leaving the screen stops nothing (the look for the helper ends by itself after a minute): it is
+  // kept, and shows how it went when it is back.
 
   const answers = helper.kind === "running" || helper.kind === "pairing";
   const step = firstRunStep({ added: addr !== null, helperUp: answers, jailbroken });
@@ -86,11 +79,10 @@ export default function FirstRun() {
       setHelper({ kind: "checking" });
       try {
         const s = await getConsoleStatus(a);
-        if (!live.current) return;
         if (!s.helperUp) setExpectHelper(false);
         setHelper(helperFrom(s));
       } catch (e) {
-        if (live.current) setHelper({ kind: "error", from: "check", text: errorText(tr, e) });
+        setHelper({ kind: "error", from: "check", text: errorText(tr, e) });
       }
     },
     [tr],
@@ -124,10 +116,9 @@ export default function FirstRun() {
 
   /** After a send: ask every few seconds until the helper answers, for about a minute. */
   const poll = (a: string, left: number) => {
-    pollTimer.current = setTimeout(async () => {
+    setTimeout(async () => {
       try {
         const s = await getConsoleStatus(a);
-        if (!live.current) return;
         if (s.helperUp) {
           setHelper(helperFrom(s));
           return;
@@ -135,7 +126,6 @@ export default function FirstRun() {
       } catch {
         // Not up yet: the PS4 is busy starting it.
       }
-      if (!live.current) return;
       if (left > 1) poll(a, left - 1);
       else setHelper({ kind: "no_answer" });
     }, POLL_MS);
@@ -148,7 +138,6 @@ export default function FirstRun() {
     usePayloadsStore.getState().setPort(addr, port);
     try {
       const sent = await sendHelperTo(addr, undefined, { port, how: `setup, port ${port}` });
-      if (!live.current) return;
       if (!sent) {
         void check(addr);
         return;
@@ -156,7 +145,6 @@ export default function FirstRun() {
       setHelper({ kind: "waiting" });
       poll(addr, POLL_TRIES);
     } catch (e) {
-      if (!live.current) return;
       if (showLoaderHelp(e, port)) setHelper({ kind: "loader_closed" });
       else setHelper({ kind: "error", from: "send", text: helperSendError(tr, e) });
     }

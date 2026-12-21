@@ -1139,6 +1139,7 @@ const pl: Translations = {
   activity_took: "trwało {time}",
   activity_ended_app_closed: "Zakończone przy zamknięciu aplikacji.",
   activity_lost_engine: "Silnik aplikacji przestał odpowiadać, więc nie wiadomo, jak to się skończyło.",
+  err_job_unknown: "Pomocnik na PS4 został w międzyczasie uruchomiony ponownie, więc nie wiadomo, jak to się skończyło. Sprawdź na PS4, zanim spróbujesz ponownie.",
   open_activity: "Otwórz Aktywność",
   notifications_title: "Powiadomienia",
   notifications_toasts: "Pokaż komunikat, gdy zadanie się zakończy lub nie powiedzie",

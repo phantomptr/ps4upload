@@ -1139,6 +1139,7 @@ const bn: Translations = {
   activity_took: "{time} লেগেছে",
   activity_ended_app_closed: "অ্যাপ বন্ধ হওয়ায় শেষ হয়েছে।",
   activity_lost_engine: "অ্যাপের ইঞ্জিন সাড়া দেওয়া বন্ধ করেছে, তাই এটি কীভাবে শেষ হয়েছে জানা নেই।",
+  err_job_unknown: "এর মধ্যে PS4-এর হেল্পার আবার চালু হয়েছে, তাই এটি কীভাবে শেষ হয়েছে তা জানা নেই। আবার চেষ্টা করার আগে PS4-এ দেখে নিন।",
   open_activity: "কার্যকলাপ খুলুন",
   notifications_title: "বিজ্ঞপ্তি",
   notifications_toasts: "কোনো কাজ শেষ বা ব্যর্থ হলে বার্তা দেখান",

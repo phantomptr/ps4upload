@@ -261,10 +261,6 @@ impl AppState {
     pub fn from_env() -> AppState {
         let data_dir = ps4upload_core::state_dir::state_dir();
         logs::init(data_dir.as_deref());
-        // Copies from network sources left by an earlier run (sources/fetch.rs).
-        if let Some(root) = sources::fetch::staging_root() {
-            sources::fetch::sweep_staging(&root, Duration::from_secs(24 * 3600));
-        }
         let client = match data_dir.clone() {
             Some(dir) => match Client::open(&dir.join("ava")) {
                 Ok(c) => Some(Arc::new(c)),
@@ -291,7 +287,7 @@ impl AppState {
         let experimental = Arc::new(experimental::Experimental::load(data_dir.as_deref()));
         let data_dir_for_queue = data_dir.clone();
         let minion = Arc::new(minion::Minion::load(data_dir.as_deref()));
-        AppState {
+        let state = AppState {
             minion,
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
@@ -333,7 +329,16 @@ impl AppState {
                 data_dir_for_queue.as_deref(),
             )),
             speed_tests: Arc::default(),
+        };
+        // Copies from network sources left by an earlier run (sources/fetch.rs), once it is known
+        // which of them an unfinished transfer still reads.
+        if let Some(root) = sources::fetch::staging_root() {
+            let day = Duration::from_secs(24 * 3600);
+            sources::fetch::sweep_staging(&root, day, &|dir| {
+                browser_upload::still_needed(&state, dir)
+            });
         }
+        state
     }
 }
 
@@ -1428,7 +1433,9 @@ pub async fn serve_with(
     // Play Together's saved settings (join.rs).
     join::load_invites();
     // "Play from another device": an expired code leaves the hub; remembered devices can knock.
-    join::self_play::spawn_keeper();
+    if first {
+        join::self_play::spawn_keeper();
+    }
     // A port an earlier run left open on the router (it was killed with a room open).
     tokio::spawn(join_net::nat::sweep_left());
     // What an earlier run left of its shares (share/mod.rs).
@@ -1436,9 +1443,11 @@ pub async fn serve_with(
     // PS4Upload Play: the engine's state for its channel's own work…
     play_app::set_state(state.clone());
     // …its paired apps' status pushed when it changes…
-    play_app::spawn_feed();
-    // …the grant each console's helper hands its app, renewed while the session lasts…
-    play_app::spawn_grants();
+    if first {
+        play_app::spawn_feed();
+        // …the grant each console's helper hands its app, renewed while the session lasts…
+        play_app::spawn_grants();
+    }
     // …this engine on each PS4's list of devices (mesh_api.rs)…
     mesh_api::spawn(state.clone());
     // …the Mesh Drive folders kept in step with their PS4s (mesh_drive.rs)…

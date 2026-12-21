@@ -279,6 +279,7 @@ int main(void) {
         }
         if (timed_out) start_tracef("STOP_WATCHDOG: the stop still runs after %d s; returning anyway", STOP_WATCHDOG_S);
     }
+    mq_shutdown_wait(3000);
     klog_relay_stop();
     drive_ids_stop();
     life_port_stop();

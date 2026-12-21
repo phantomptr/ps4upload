@@ -1139,6 +1139,7 @@ const th: Translations = {
   activity_took: "ใช้เวลา {time}",
   activity_ended_app_closed: "สิ้นสุดเมื่อปิดแอป",
   activity_lost_engine: "เอนจินของแอปหยุดตอบสนอง จึงไม่รู้ว่าสิ้นสุดอย่างไร",
+  err_job_unknown: "ตัวช่วยบน PS4 เริ่มใหม่ระหว่างนั้น จึงไม่ทราบว่างานนี้จบลงอย่างไร ตรวจดูบน PS4 ก่อนลองอีกครั้ง",
   open_activity: "เปิดกิจกรรม",
   notifications_title: "การแจ้งเตือน",
   notifications_toasts: "แสดงข้อความเมื่องานเสร็จหรือล้มเหลว",

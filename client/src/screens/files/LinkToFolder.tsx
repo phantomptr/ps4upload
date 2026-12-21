@@ -6,6 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { logAction } from "../../lib/appLog";
 import { errorText } from "../../lib/errorText";
 import { isWebLink, linkSaveName } from "../../lib/linkName";
+import { followTransfers, useActivity } from "../../state/activity";
 import { useTr } from "../../state/lang";
 
 const fieldClass =
@@ -46,7 +47,8 @@ export function LinkToFolderDialog({
     setBusy(true);
     setError(null);
     try {
-      await createTransfer(addr, link, dir);
+      const id = await createTransfer(addr, link, dir);
+      followTransfers(useActivity.getState().start("upload", name, { addr, detail: dir }), [id]);
       logAction(`download from a link into ${dir}: ${name}`);
       onStarted(name);
     } catch (err) {

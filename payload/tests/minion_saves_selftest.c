@@ -316,6 +316,31 @@ int main(void) {
         put(p, "sdimg_X", "x");
         CHECK(ms_restore(TID, 0, "20200101-000000", &r) == MS_NOTHING);
     }
+    /* many saves of one game: all of them, or no backup at all */
+    {
+        int i;
+        char nm[32];
+        for (i = 0; i < 300; i++) {
+            snprintf(nm, sizeof nm, "sdimg_M%04d", i);
+            put(ua, nm, "m");
+            snprintf(nm, sizeof nm, "M%04d.bin", i);
+            put(ua, nm, "k");
+        }
+        CHECK(ms_backup(TID, NULL, &r) == MS_OK && r.files == 602);
+        for (; i < 600; i++) {
+            snprintf(nm, sizeof nm, "sdimg_M%04d", i);
+            put(ua, nm, "m");
+            snprintf(nm, sizeof nm, "M%04d.bin", i);
+            put(ua, nm, "k");
+        }
+        CHECK(ms_backup(TID, NULL, &r) == MS_ERR && strstr(r.why, "more than"));
+        for (i = 0; i < 600; i++) {
+            if ((size_t)snprintf(p, sizeof p, "%s/sdimg_M%04d", ua, i) < sizeof p) (void)unlink(p);
+            if ((size_t)snprintf(p, sizeof p, "%s/M%04d.bin", ua, i) < sizeof p) (void)unlink(p);
+        }
+        snprintf(p, sizeof p, "rm -rf '%s'", MS_BACKUPS);
+        if (system(p) != 0) fails++;
+    }
     test_places_names_delete();
     test_save_title();
     snprintf(p, sizeof p, "rm -rf '%s' '%s' '%s' '%s'", MS_HOME, MS_BACKUPS, MS_USB_ROOT, MS_WHERE_FILE);

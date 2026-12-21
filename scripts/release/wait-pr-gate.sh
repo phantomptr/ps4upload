@@ -10,7 +10,7 @@
 # ruleset requires both (scripts/github-setup.sh), but an admin merge skips the ruleset, so
 # this waits for both.
 #
-# Exits 0 when both pass, 1 when the gate fails or is cancelled (the failing jobs are printed),
+# Exits 0 when both pass (or the pull request changes nothing CodeQL reads, so it never runs), 1 when the gate fails or is cancelled (the failing jobs are printed),
 # 3 when the gate passed but CodeQL failed (new code scanning alerts), 2 on bad usage or when
 # the timeout (default 60 min) runs out. A network or TLS error from gh is retried, never taken
 # as a verdict.
@@ -34,6 +34,16 @@ while [[ $# -gt 0 ]]; do
     *) usage ;;
   esac
 done
+
+# How many codeql.yml runs there are for the pull request's newest commit; "?" when gh won't say.
+codeql_runs() {
+  local sha n
+  sha="$(gh pr view "$pr" --json headRefOid -q .headRefOid 2>/dev/null)" || { echo "?"; return; }
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "?"; return; }
+  n="$(gh run list --workflow codeql.yml --commit "$sha" --json databaseId -q length 2>/dev/null)" || { echo "?"; return; }
+  [[ "$n" =~ ^[0-9]+$ ]] && echo "$n" || echo "?"
+}
+no_scan=0
 
 gate="PR gate"
 codeql="CodeQL"
@@ -70,7 +80,21 @@ while :; do
             echo "NOT passed: do not merge PR #$pr (exit 3). Fix or dismiss the alerts first." >&2
             exit 3
             ;;
-          missing) status="$gate passed; $codeql not reported yet" ;;
+          missing)
+            # codeql.yml does not run on a pull request that changes nothing it reads
+            # (CHANGELOG.md, shell scripts): then there is no result to wait for. Any doubt
+            # (gh did not answer, a run is there) keeps waiting.
+            if [[ "$(codeql_runs)" == 0 ]]; then
+              no_scan=$((no_scan + 1))
+              if (( no_scan >= 3 )); then
+                echo "$gate passed on PR #$pr; $codeql does not run on what it changes."
+                exit 0
+              fi
+            else
+              no_scan=0
+            fi
+            status="$gate passed; $codeql not reported yet"
+            ;;
           *) status="$gate passed; $codeql $scan" ;;
         esac
         ;;

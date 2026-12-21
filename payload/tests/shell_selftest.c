@@ -53,6 +53,17 @@ static int ran(const char *cmd, int code, const char *want) {
 }
 static int there(const char *p) { return access(p, F_OK) == 0; }
 
+/* A half-made copy left in `dir` (below the shell's folder). */
+static int there_part(const char *dir) {
+    char cmd[128], *text = NULL;
+    int yes;
+    snprintf(cmd, sizeof cmd, "find %s", dir);
+    (void)shell_run(g_cwd, sizeof g_cwd, cmd, &text);
+    yes = text && strstr(text, "ps4u-part") != NULL;
+    free(text);
+    return yes;
+}
+
 static void words(void) {
     char a[] = "cat \"/a b/c\" 'it\\s' x\\ y  z", *v[8];
     char b[] = "", c[] = "  one";
@@ -151,6 +162,10 @@ static void files(const char *root) {
     CHECK(ran("cp -r a a2", 0, "") && ran("cat 'a2/b/one two.txt'", 0, "second line") && ran("ls a2/b/c", 0, "deep.bin"));
     CHECK(ran("mv copy.txt a2", 0, "") && ran("cat a2/copy.txt", 0, "last"));
     CHECK(ran("mv a2/copy.txt missing/x", 1, ""));
+    /* over a file that is there: replaced whole, and nothing is left beside it */
+    CHECK(ran("cp 'a/b/one two.txt' a2/copy.txt", 0, "") && ran("cat a2/copy.txt", 0, "second line"));
+    CHECK(ran("ls -a a2", 0, "copy.txt"));
+    CHECK(ran("find a2", 0, "copy.txt") && !there_part("a2"));
     CHECK(ran("cp a2/copy.txt missing a2/b", 1, "missing") && ran("cat a2/b/copy.txt", 0, "last"));
     /* A link is removed, not followed; chmod -R leaves what it points at alone. */
     CHECK(ran("ln -s ../a a2/link", 0, ""));

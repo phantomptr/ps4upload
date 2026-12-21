@@ -121,7 +121,8 @@ fn replace_home_dirs(s: &str) -> String {
                 .is_some_and(|u| u.eq_ignore_ascii_case("Users"));
             if users && s[k + "Users".len()..].starts_with(sep) {
                 let name_start = k + "Users".len() + sep.len();
-                let name_end = end_of_name(name_start, b'\\');
+                let name_end = windows_name_with_spaces(s, name_start)
+                    .unwrap_or_else(|| end_of_name(name_start, b'\\'));
                 if name_end > name_start {
                     out.push_str(&s[cursor..i]);
                     out.push('~');
@@ -134,6 +135,29 @@ fn replace_home_dirs(s: &str) -> String {
     }
     out.push_str(&s[cursor..]);
     out
+}
+
+/// Where a Windows user name that may hold spaces ("John Smith") ends: at the next backslash,
+/// when one follows within what a folder name can be (40 UTF-16 units, none of the characters
+/// a file name cannot have). `None`: no separator follows, and the name ends at a space as any
+/// other.
+fn windows_name_with_spaces(s: &str, from: usize) -> Option<usize> {
+    let mut units = 0;
+    for (at, c) in s[from..].char_indices() {
+        if c == '\\' {
+            return (at > 0).then_some(from + at);
+        }
+        units += c.len_utf16();
+        if units > 40
+            || matches!(
+                c,
+                '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '\r' | '\n'
+            )
+        {
+            return None;
+        }
+    }
+    None
 }
 
 /// `aa:bb:cc:dd:ee:ff` (not inside a longer word) becomes `<mac>`.
@@ -668,6 +692,8 @@ mod tests {
     #[test]
     fn addresses_and_names_are_masked() {
         let mut r = Redactor::default();
+        let t = r.text(r"at C:\Users\John Smith\AppData\x and C:\Users\amy said so");
+        assert_eq!(t, r"at ~\AppData\x and ~ said so");
         let t = r.text("to 192.168.1.20:9130 from /Users/bob/x and C:\\Users\\amy\\y, v1.2.3.4.5");
         assert_eq!(t, "to <ip-1>:9130 from ~/x and ~\\y, v1.2.3.4.5");
         let t =

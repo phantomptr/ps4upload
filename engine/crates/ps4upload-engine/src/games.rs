@@ -124,6 +124,40 @@ async fn stamp_of(c: &Client, addr: &str, path: &str) -> Result<(u64, u64), ava1
     Ok((st.size, st.mtime))
 }
 
+/// The add-ons in a copy of addcont.db, by game.
+fn add_ons(db: &Path) -> rusqlite::Result<HashMap<String, Vec<AddOn>>> {
+    let ac = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut by_title: HashMap<String, Vec<AddOn>> = HashMap::new();
+    let has: Option<String> = ac
+        .query_row(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='addcont'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if has.is_none() {
+        return Ok(by_title);
+    }
+    let mut st = ac.prepare(
+        "SELECT IFNULL(CAST(title_id AS TEXT),''), IFNULL(CAST(content_id AS TEXT),''), IFNULL(CAST(title AS TEXT),'') FROM addcont ORDER BY title",
+    )?;
+    let rows = st.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+        ))
+    })?;
+    for row in rows {
+        let (tid, content_id, title) = row?;
+        by_title
+            .entry(tid)
+            .or_default()
+            .push(AddOn { content_id, title });
+    }
+    Ok(by_title)
+}
+
 /// The games in a copy of app.db (and addcont.db): installed titles the user can see, newest
 /// install first. System apps that live in the firmware (`/system_ex`) are left out.
 pub fn parse(app_db: &Path, addcont_db: Option<&Path>) -> rusqlite::Result<Vec<Game>> {
@@ -205,37 +239,14 @@ pub fn parse(app_db: &Path, addcont_db: Option<&Path>) -> rusqlite::Result<Vec<G
         }
     }
     if let Some(p) = addcont_db {
-        let ac = Connection::open_with_flags(p, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let has: Option<String> = ac
-            .query_row(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='addcont'",
-                [],
-                |r| r.get(0),
-            )
-            .optional()?;
-        if has.is_some() {
-            let mut st = ac.prepare(
-                "SELECT IFNULL(CAST(title_id AS TEXT),''), IFNULL(CAST(content_id AS TEXT),''), IFNULL(CAST(title AS TEXT),'') FROM addcont ORDER BY title",
-            )?;
-            let rows = st.query_map([], |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                ))
-            })?;
-            let mut by_title: HashMap<String, Vec<AddOn>> = HashMap::new();
-            for row in rows {
-                let (tid, cid, title) = row?;
-                by_title.entry(tid).or_default().push(AddOn {
-                    content_id: cid,
-                    title,
-                });
-            }
-            for g in &mut games {
-                if let Some(a) = by_title.remove(&g.title_id) {
-                    g.add_ons = a;
-                }
+        // Damaged, it costs the add-ons, not the games.
+        let mut by_title = add_ons(p).unwrap_or_else(|e| {
+            ps4upload_core::clog!(Warn, "games", "addcont.db not readable: {e}");
+            HashMap::new()
+        });
+        for g in &mut games {
+            if let Some(a) = by_title.remove(&g.title_id) {
+                g.add_ons = a;
             }
         }
     }
@@ -348,6 +359,8 @@ async fn load(
     } else {
         None
     };
+    // Kept only when it is all there: without the add-ons it is read again next time.
+    let whole = ac_bytes.is_some() == stamp.addcont.is_some();
     let parsed = tokio::task::spawn_blocking(move || -> Result<Vec<Game>, String> {
         let (app, ac) = (app_copy, ac_copy);
         std::fs::write(&app.0, &app_bytes).map_err(|e| e.to_string())?;
@@ -364,11 +377,13 @@ async fn load(
     match parsed {
         Ok(Ok(games)) => {
             ps4upload_core::clog!(Info, "games", "{addr}: {} titles", games.len());
-            st.games
-                .by_addr
-                .lock()
-                .unwrap()
-                .insert(addr.to_string(), (stamp, games.clone()));
+            if whole {
+                st.games
+                    .by_addr
+                    .lock()
+                    .unwrap()
+                    .insert(addr.to_string(), (stamp, games.clone()));
+            }
             Ok(games)
         }
         Ok(Err(e)) => {

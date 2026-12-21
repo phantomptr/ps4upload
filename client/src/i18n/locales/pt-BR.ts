@@ -1139,6 +1139,7 @@ const ptBR: Translations = {
   activity_took: "levou {time}",
   activity_ended_app_closed: "Terminou quando o app foi fechado.",
   activity_lost_engine: "O motor do app parou de responder, então não se sabe como terminou.",
+  err_job_unknown: "O assistente no PS4 foi reiniciado nesse meio-tempo, então não se sabe como isso terminou. Confira no PS4 antes de tentar de novo.",
   open_activity: "Abrir Atividade",
   notifications_title: "Notificações",
   notifications_toasts: "Mostrar uma mensagem quando uma tarefa termina ou falha",
