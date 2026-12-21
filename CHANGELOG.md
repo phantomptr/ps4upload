@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.34
 
 - **Split packages install.** A package kept as several files (`Game_0.pkg`, `Game_1.pkg`… or
   `Game.pkg`, `Game.pkg.0`…) installs with **Stream & install** as one package: pick its first
