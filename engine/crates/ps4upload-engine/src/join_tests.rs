@@ -55,6 +55,21 @@ fn a_guest_page_report_keeps_numbers_only_and_says_how_the_picture_looks() {
 }
 
 #[test]
+fn the_left_line_says_when_the_page_started_a_still_picture_again() {
+    // An iPhone's first try froze until the page was opened again.
+    let t0 = Instant::now();
+    let s = Stats::default();
+    s.page_report(
+        &serde_json::json!({"frames": 300, "decoder": "track", "restarts": 2}),
+        t0,
+    );
+    assert_eq!(s.page_json(t0)["restarts"], 2);
+    assert!(s
+        .page_line()
+        .contains("300 drawn, 0 stalls, started again 2 times (it stood still)"));
+}
+
+#[test]
 fn a_guest_page_that_never_drew_says_why_and_the_left_line_has_it() {
     // #720: an iPhone that showed no picture sent nothing, so the host's log could not say
     // which decoder failed.

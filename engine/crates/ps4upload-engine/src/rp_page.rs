@@ -769,6 +769,7 @@ pub(crate) fn last_word(
             "units_seen": rep.units_seen,
             "loss_seen": rep.loss_seen,
             "loss_reported": rep.loss_reported,
+            "loss_eased": rep.loss_eased,
             "video_mb": rep.video.bytes as f64 / 1e6,
             "bad_mac": rep.av_bad_mac,
             "data_resent": rep.data_resent,
