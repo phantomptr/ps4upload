@@ -32947,7 +32947,7 @@
     },
     "/api/ps4/saves/folders/restore": {
       "post": {
-        "description": "`POST /api/ps4/saves/folders/restore {addr, from, path, file}` → `{ok, files, kept}`: the folder\nbackup `file` of the chosen folder `path` written back into it on the PS4. What the folder holds\nnow is zipped first (`kept`, tagged `beforerestore`). Files the backup does not have stay.",
+        "description": "`POST /api/ps4/saves/folders/restore {addr, from, path, file}` → `{ok, files, kept}`: the folder\nbackup `file` of the chosen folder `path` written back into it on the PS4. What the folder holds\nnow is zipped first (`kept`, tagged `beforerestore`; null when the folder was gone). Files the\nbackup does not have stay.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -32968,9 +32968,7 @@
                       "minimum": 0,
                       "type": "integer"
                     },
-                    "kept": {
-                      "type": "string"
-                    },
+                    "kept": {},
                     "ok": {
                       "type": "boolean"
                     }

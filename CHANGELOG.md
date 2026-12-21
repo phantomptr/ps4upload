@@ -15,6 +15,58 @@ What's new in PS4Upload, written for humans.
   keeps up again. Before, the player's picture skipped ahead. Viewers who only watch don't lower
   it for the players. Not tested on a PS4 yet.
 
+A check of the whole code found the problems below. The fixes pass the automated tests. Not tested
+on a PS4 yet.
+
+**Copies and installs**
+
+- **Linked files on an FTP or SFTP server arrive whole.** In a folder with many links to files, some
+  could be sent cut short and still count as done. A file that changes on the server during an
+  upload now ends it with a message.
+- **A split package is deleted with all its parts,** and Rename and Organize leave it as it is.
+  Before, only its first file was deleted or renamed.
+- **A split package's install goes on after the app restarts.**
+- **An unfinished copy from one PS4 to another goes on after the app restarts.** Before, it stopped
+  with "already there".
+- **Installs from a link download each part once.** With a fast server, the same data could be
+  downloaded up to three times. An upload from a link starts over when the file at the link has
+  changed.
+- **Uploads that wait more than a few days keep their files on this computer.**
+- **A deleted scheduled task stays deleted after a restart.**
+
+**Saves**
+
+- **A folder backup can be restored when the folder is gone from the PS4,** for example after a new
+  drive.
+- **Backups that missed the PS4 drive are copied there later,** and old folder backups on that drive
+  are removed, so they no longer fill it.
+- **A save is not backed up while a game you just opened may be writing it.**
+- **Minion's save backup takes every save of a game,** up to 1024 files, or says that it can't. Before, it
+  stopped at 256 without a word.
+
+**Playing**
+
+- **A guest whose phone drops off the network is noticed within seconds,** so their place can be
+  taken again.
+- **Someone let in from Rooms to play gets a controller of their own** when the helper has guest
+  controllers. Before, they could only watch.
+- **In Docker, blocking one guest no longer blocks everyone at home.**
+- **With two PS4s streaming, friends stay on the one they play on.**
+
+**App and helper**
+
+- **"Rest mode after jobs" waits for every upload,** also ones started in another browser, from a link or
+  with Retry.
+- **After the PS4 went down right after a helper send, the app no longer sends the helper by itself**
+  for 30 minutes, as it already said.
+- **A copy or delete the PS4 lost track of is no longer called done.** One missed answer from the PS4
+  no longer ends it on the screen either.
+- **Screens you leave during a job are not stuck when you come back.**
+- **Bug reports hide a Windows user name that has a space in it.** Before, the part after the space
+  stayed.
+- **Updating the helper waits for the old one** when it is busy with a slow network share or an
+  uninstall. Before, the PS4 could end up with no helper running.
+
 ## 0.0.34
 
 - **Split packages install.** A package kept as several files (`Game_0.pkg`, `Game_1.pkg`… or
