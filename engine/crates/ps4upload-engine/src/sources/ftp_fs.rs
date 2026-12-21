@@ -165,9 +165,6 @@ fn plain_dos_line(line: &str) -> Option<Entry> {
     })
 }
 
-/// The most links of one folder whose real size is asked for (one command each).
-const MAX_LINKS_SIZED: usize = 64;
-
 /// The names in a listing that are symbolic links. A link's listed size is the link's own (the
 /// length of the path it holds), not its file's: an upload planned with it sent that many bytes
 /// of the file and ended as done.
@@ -529,6 +526,8 @@ pub struct FtpFs {
     /// the same server is not left waiting for the whole file.
     session: Mutex<Ftp>,
     pages: super::Pages,
+    /// Links (server paths) whose file's size this server did not say.
+    unsized_links: StdMutex<std::collections::HashSet<String>>,
 }
 
 /// `path` ("/games/x") under `home` ("/ftp/t") on the server.
@@ -596,6 +595,7 @@ impl FtpFs {
             mlsd,
             session: Mutex::new(session),
             pages: Default::default(),
+            unsized_links: StdMutex::default(),
         })
     }
 
@@ -679,7 +679,7 @@ impl FtpFs {
     async fn list_on(&self, s: &mut Ftp, dir: &str) -> Result<Vec<Entry>, RemoteError> {
         let host = self.host.as_str();
         let mlsd = self.mlsd;
-        timed(host, "a folder listing", async move {
+        let (mut entries, links) = timed(host, "a folder listing", async {
             // Into the folder, then list it with no argument (as common FTP clients do): many servers
             // (Pure-FTPd, a Keenetic router's) read a LIST/MLSD argument as a pattern, so a
             // folder named "[PS4] Hellblade [RUS text, …]" listed by its path matched nothing
@@ -705,25 +705,11 @@ impl FtpFs {
             };
             match listed {
                 Ok(lines) => {
-                    let mut entries = parse_listing(&lines, mlsd);
+                    let entries = parse_listing(&lines, mlsd);
                     if here == Some(false) && entries.is_empty() {
                         return Err(not_there());
                     }
-                    // A link to a file is listed with the file's size, which SIZE gives (it
-                    // follows the link). A link to a folder, or a server without SIZE, stays
-                    // as listed.
-                    let links = listed_links(&lines, mlsd);
-                    for name in links.iter().take(MAX_LINKS_SIZED) {
-                        let full = format!("{}/{name}", dir.trim_end_matches('/'));
-                        let Ok(size) = s.size(full.as_str()).await else {
-                            continue;
-                        };
-                        let link = entries.iter_mut().find(|e| !e.is_dir && &e.name == name);
-                        if let Some(e) = link {
-                            e.size = size as u64;
-                        }
-                    }
-                    Ok(entries)
+                    Ok((entries, listed_links(&lines, mlsd)))
                 }
                 Err(FtpError::UnexpectedResponse(r)) if r.status.code() == 550 => {
                     Err(RemoteError::NotFound(format!("{dir} not found")))
@@ -731,7 +717,35 @@ impl FtpFs {
                 Err(e) => Err(map_err(host, e)),
             }
         })
-        .await
+        .await?;
+        // A link to a file is listed with the file's size, which SIZE gives (it follows the
+        // link). A link to a folder stays as listed; so does any link on a server without SIZE,
+        // and those are noted: their real size is not known (see `open`).
+        for name in links {
+            let Some(e) = entries.iter_mut().find(|e| !e.is_dir && e.name == name) else {
+                continue;
+            };
+            let full = format!("{}/{name}", dir.trim_end_matches('/'));
+            let sized = timed(host, "a file size", async {
+                match s.size(full.as_str()).await {
+                    Ok(n) => Ok(Some(n as u64)),
+                    Err(FtpError::UnexpectedResponse(_)) => Ok(None),
+                    Err(e) => Err(map_err(host, e)),
+                }
+            })
+            .await?;
+            let mut unsized_links = self.unsized_links.lock().unwrap_or_else(|e| e.into_inner());
+            match sized {
+                Some(n) => {
+                    e.size = n;
+                    unsized_links.remove(&full);
+                }
+                None => {
+                    unsized_links.insert(full);
+                }
+            }
+        }
+        Ok(entries)
     }
 }
 
@@ -1051,6 +1065,13 @@ impl RemoteFs for FtpFs {
                 let e = self.stat(path).await?;
                 if e.is_dir {
                     return Err(RemoteError::NotFound(format!("{path} is a folder")));
+                }
+                // Read by a link's own size, the file would come out cut short.
+                let links = self.unsized_links.lock().unwrap_or_else(|e| e.into_inner());
+                if links.contains(&full) {
+                    return Err(RemoteError::Unsupported(format!(
+                        "{path} is a link, and the server does not say how big its file is"
+                    )));
                 }
                 e.size
             }

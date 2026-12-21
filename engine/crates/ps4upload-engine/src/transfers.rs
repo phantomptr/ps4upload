@@ -241,6 +241,9 @@ struct Kept {
     /// A copy: the PS4 it is read from, and whether it may replace what is there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     from: Option<(String, bool)>,
+    /// A copy whose checks before the first byte passed: what it put on the PS4 is its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    cleared: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     needs: Option<String>,
     /// It failed, and why in words.
@@ -382,7 +385,8 @@ impl Transfers {
     pub fn with_kept_file(mut self, file: PathBuf, client: &Arc<Client>) -> Transfers {
         let left = match std::fs::read(&file) {
             Ok(b) => serde_json::from_slice::<KeptFile>(&b).unwrap_or_else(|e| {
-                ps4upload_core::clog!(Warn, "transfer", "cannot read {}: {e}", file.display());
+                // Kept aside, not written over: what was unfinished can still be looked up.
+                crate::settings_store::set_aside(&file, &e.to_string());
                 KeptFile::default()
             }),
             Err(_) => KeptFile::default(),
@@ -393,7 +397,9 @@ impl Transfers {
             let Some(job_id) = parse_job_id(&k.job_id) else {
                 continue;
             };
-            let copy = k.from.map(|(addr, over)| CopyFrom::new(addr, over));
+            let copy = k
+                .from
+                .map(|(addr, over)| CopyFrom::kept(addr, over, k.cleared));
             let opts = OpenOptions {
                 excludes: k.excludes,
                 ..OpenOptions::default()
@@ -462,6 +468,7 @@ impl Transfers {
                 archive: i.format,
                 excludes: i.opts.excludes.clone(),
                 from: i.copy.as_ref().map(|c| (c.addr.clone(), c.overwrite)),
+                cleared: i.copy.as_ref().is_some_and(CopyFrom::is_cleared),
                 needs: i.needs.clone().filter(|n| !done(n)),
                 failed: (i.view.state == State::Failed)
                     .then(|| i.view.error.clone().unwrap_or_default()),
@@ -482,12 +489,14 @@ impl Transfers {
     /// Writes the kept file when what it keeps changed. Blocking.
     pub fn save_kept(&self) {
         let Some(file) = &self.kept_file else { return };
+        // Held from before the list is read: of two saves at once, the older list is not the
+        // one written last.
+        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         let now = self.to_keep();
         let bytes = serde_json::to_vec(&now).unwrap_or_default();
         // Figures alone are no reason to write.
         let mut plain = now;
         plain.transfers.iter_mut().for_each(|k| k.figures = [0; 4]);
-        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         if *kept == plain {
             return;
         }

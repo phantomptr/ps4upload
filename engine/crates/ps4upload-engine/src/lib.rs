@@ -261,10 +261,6 @@ impl AppState {
     pub fn from_env() -> AppState {
         let data_dir = ps4upload_core::state_dir::state_dir();
         logs::init(data_dir.as_deref());
-        // Copies from network sources left by an earlier run (sources/fetch.rs).
-        if let Some(root) = sources::fetch::staging_root() {
-            sources::fetch::sweep_staging(&root, Duration::from_secs(24 * 3600));
-        }
         let client = match data_dir.clone() {
             Some(dir) => match Client::open(&dir.join("ava")) {
                 Ok(c) => Some(Arc::new(c)),
@@ -291,7 +287,7 @@ impl AppState {
         let experimental = Arc::new(experimental::Experimental::load(data_dir.as_deref()));
         let data_dir_for_queue = data_dir.clone();
         let minion = Arc::new(minion::Minion::load(data_dir.as_deref()));
-        AppState {
+        let state = AppState {
             minion,
             discover: None,
             lifecycle: Arc::new(Lifecycle::default()),
@@ -333,7 +329,16 @@ impl AppState {
                 data_dir_for_queue.as_deref(),
             )),
             speed_tests: Arc::default(),
+        };
+        // Copies from network sources left by an earlier run (sources/fetch.rs), once it is known
+        // which of them an unfinished transfer still reads.
+        if let Some(root) = sources::fetch::staging_root() {
+            let day = Duration::from_secs(24 * 3600);
+            sources::fetch::sweep_staging(&root, day, &|dir| {
+                browser_upload::still_needed(&state, dir)
+            });
         }
+        state
     }
 }
 

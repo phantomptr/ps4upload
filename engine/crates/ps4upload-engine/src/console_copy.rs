@@ -46,6 +46,18 @@ impl CopyFrom {
             cleared: Arc::default(),
         }
     }
+
+    /// One an earlier engine left unfinished, `cleared` as it was then: its own empty folder on
+    /// the PS4 copied to is not somebody else's.
+    pub fn kept(addr: String, overwrite: bool, cleared: bool) -> CopyFrom {
+        let from = CopyFrom::new(addr, overwrite);
+        from.cleared.store(cleared, Ordering::Relaxed);
+        from
+    }
+
+    pub fn is_cleared(&self) -> bool {
+        self.cleared.load(Ordering::Relaxed)
+    }
 }
 
 #[derive(Deserialize)]

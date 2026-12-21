@@ -6,6 +6,7 @@
 //! A read the network interrupted is tried again with a new sign-in ([`super::pool::retrying`]);
 //! a server that stays away ends the upload as [`SERVER`], and a retry goes on from there.
 
+use std::collections::HashMap;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -51,9 +52,18 @@ struct Server {
     bounds: Mutex<WalkBounds>,
     /// The first failure, for the upload's own words.
     fault: Mutex<Option<(&'static str, String)>>,
+    /// Each file's size as it was listed: what the upload is planned with.
+    sizes: Mutex<HashMap<String, u64>>,
 }
 
 impl Server {
+    fn listed(&self, rel: &str, m: &SourceMeta) {
+        if !m.is_dir {
+            let mut sizes = self.sizes.lock().unwrap_or_else(|e| e.into_inner());
+            sizes.insert(rel.to_string(), m.size);
+        }
+    }
+
     fn full(&self, rel: &str) -> String {
         match (self.root.as_str(), rel) {
             ("", "") => "/".to_string(),
@@ -106,6 +116,14 @@ impl Server {
     }
 }
 
+fn join_rel(rel: &str, name: &str) -> String {
+    if rel.is_empty() {
+        name.to_string()
+    } else {
+        format!("{rel}/{name}")
+    }
+}
+
 /// The trait object the sender holds.
 struct Shared(Arc<Server>);
 
@@ -123,6 +141,22 @@ impl Source for Shared {
                 })
                 .await
         })?;
+        // The upload sends as many bytes as were listed: a file that is another size now (it
+        // changed, or the server listed something else, as for a link) would arrive cut short
+        // and count as done.
+        let listed = s
+            .sizes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(rel)
+            .copied();
+        if let Some(listed) = listed.filter(|n| *n != file.size()) {
+            let m = format!(
+                "{rel} is {} bytes, but the server listed it as {listed}: it changed, try again",
+                file.size()
+            );
+            return Err(s.note(SERVER, m));
+        }
         let file = pool::retrying(
             s.remote.pool.clone(),
             s.remote.store.clone(),
@@ -164,7 +198,9 @@ impl Source for Shared {
             })?;
             for e in &page.entries {
                 path::join("", &e.name).map_err(|e| s.note(SERVER, e.to_string()))?;
-                out.push((e.name.clone(), Server::meta(e)));
+                let m = Server::meta(e);
+                s.listed(&join_rel(rel, &e.name), &m);
+                out.push((e.name.clone(), m));
             }
             match page.next_cursor {
                 Some(next) if cursor.as_ref() != Some(&next) => cursor = Some(next),
@@ -192,7 +228,9 @@ impl Source for Shared {
                 })
                 .await
         })?;
-        Ok(Server::meta(&e))
+        let m = Server::meta(&e);
+        s.listed(rel, &m);
+        Ok(m)
     }
 
     fn close(&self) {
@@ -269,6 +307,7 @@ pub async fn send(
         cancel: cancel.clone(),
         bounds: Mutex::default(),
         fault: Mutex::default(),
+        sizes: Mutex::default(),
     });
     let source: Arc<dyn Source> = Arc::new(Shared(server.clone()));
     upload_from(

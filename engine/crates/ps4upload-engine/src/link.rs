@@ -49,6 +49,17 @@ pub struct Probe {
     pub size: u64,
     /// It answers byte ranges (the installer resumes and reads in pieces).
     pub ranges: bool,
+    /// When the file was last changed (Unix seconds; 0: the server does not say).
+    pub modified: u64,
+}
+
+fn last_modified(headers: &ureq::http::HeaderMap) -> u64 {
+    headers
+        .get("last-modified")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| crate::sources::webdav_fs::parse_http_date(v.trim()))
+        .and_then(|t| u64::try_from(t).ok())
+        .unwrap_or(0)
 }
 
 fn agent() -> ureq::Agent {
@@ -86,7 +97,11 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|v| v.to_ascii_lowercase().contains("bytes"));
             if let Some(size) = len.filter(|n| *n > 0) {
-                return Ok(Probe { size, ranges });
+                return Ok(Probe {
+                    size,
+                    ranges,
+                    modified: last_modified(r.headers()),
+                });
             }
         }
     }
@@ -116,6 +131,7 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
     Ok(Probe {
         size: total,
         ranges: true,
+        modified: last_modified(r.headers()),
     })
 }
 
@@ -245,8 +261,17 @@ struct State {
     held: std::collections::VecDeque<(u64, Arc<Vec<u8>>)>,
     /// Spans being read.
     loading: Vec<Loading>,
-    /// Where reads in order ended, and how much each had read in order by then.
-    streams: std::collections::VecDeque<(u64, u64)>,
+    /// The reads that go on in order.
+    streams: std::collections::VecDeque<Stream>,
+}
+
+/// Reads that follow each other.
+struct Stream {
+    /// Where its last read starts and ends.
+    start: u64,
+    end: u64,
+    /// How much it had read in order by then.
+    run: u64,
 }
 
 struct Loading {
@@ -272,6 +297,18 @@ impl State {
         let e = self.held.remove(i)?;
         self.held.push_back(e.clone());
         Some(e)
+    }
+
+    /// Whether a read in order still has some of the held span `i` ahead of it.
+    fn ahead(&self, i: usize, tune: &Tune) -> bool {
+        let Some((s, b)) = self.held.get(i) else {
+            return false;
+        };
+        let (s, e) = (*s, *s + b.len() as u64);
+        let reach = (tune.readahead + 1) * tune.window;
+        self.streams
+            .iter()
+            .any(|r| r.run > tune.piece && e > r.start && s < r.end + reach)
     }
 
     fn covers(&self, at: u64) -> bool {
@@ -366,13 +403,17 @@ impl Fetch {
             let before = st
                 .streams
                 .iter()
-                .position(|(e, _)| *e == offset)
+                .position(|s| s.end == offset)
                 .and_then(|i| st.streams.remove(i))
-                .map_or(0, |(_, n)| n);
+                .map_or(0, |s| s.run);
             if st.streams.len() >= 8 {
                 st.streams.pop_front();
             }
-            st.streams.push_back((end, before + (end - offset)));
+            st.streams.push_back(Stream {
+                start: offset,
+                end,
+                run: before + (end - offset),
+            });
             before >= this.tune.piece
         };
         if in_order {
@@ -474,8 +515,16 @@ impl Fetch {
         if let Some(b) = bytes {
             st.held.push_back((start, b));
             let mut total: u64 = st.held.iter().map(|(_, b)| b.len() as u64).sum();
+            // What a read in order still has ahead of it goes last: dropped, it was downloaded
+            // again a moment later. So for that much, a little more than `keep` is held.
+            let most = self.tune.keep + 2 * self.tune.window;
             while total > self.tune.keep && st.held.len() > 1 {
-                if let Some((_, b)) = st.held.pop_front() {
+                let older = st.held.len() - 1;
+                let passed = (0..older).find(|i| !st.ahead(*i, &self.tune));
+                let Some(i) = passed.or((total > most).then_some(0)) else {
+                    break;
+                };
+                if let Some((_, b)) = st.held.remove(i) {
                     total -= b.len() as u64;
                 }
             }
@@ -814,6 +863,9 @@ pub fn save_name(url: &str) -> Result<String, &'static str> {
 struct LinkSource {
     name: String,
     size: u64,
+    /// When the link's file was last changed: an upload resumed after another file of the same
+    /// size was put there starts over instead of joining the two.
+    modified: u64,
     cancel: Arc<std::sync::atomic::AtomicBool>,
     fault: std::sync::Mutex<Option<String>>,
     fetch: Arc<Fetch>,
@@ -823,7 +875,7 @@ impl LinkSource {
     fn meta(&self) -> ava1::source::SourceMeta {
         ava1::source::SourceMeta {
             size: self.size,
-            mtime: 0,
+            mtime: self.modified,
             mode: 0o644,
             is_dir: false,
         }
@@ -947,6 +999,7 @@ pub async fn send(
     let src = Arc::new(LinkSource {
         name: name.clone(),
         size: probe.size,
+        modified: probe.modified,
         cancel: cancel.clone(),
         fault: std::sync::Mutex::default(),
         fetch: Fetch::new(url, probe.size, Tune::from_env(), Some(cancel.clone())),
@@ -1180,6 +1233,32 @@ mod tests {
         assert_eq!(f.read_at(30, 5).await.unwrap(), body[30..35].to_vec());
     }
 
+    /// With the windows a real read uses (3 ahead, 4 kept), a server faster than the reader sends
+    /// each byte once: what was read ahead is not dropped before it is used.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_is_read_ahead_is_kept_until_it_is_read() {
+        let body = test_body((4 << 20) + 77);
+        let o = origin(body.clone(), Serve::default()).await;
+        let size = body.len() as u64;
+        let tune = Tune {
+            readahead: READAHEAD,
+            keep: (READAHEAD + 1) * (256 << 10),
+            ..small()
+        };
+        let f = Fetch::new(&o.url, size, tune, None);
+        let mut got = Vec::new();
+        while (got.len() as u64) < size {
+            let b = read(&f, got.len() as u64, 100_000).await.unwrap();
+            got.extend_from_slice(&b);
+            // The PS4 takes its time.
+            tokio::time::sleep(Duration::from_millis(3)).await;
+        }
+        assert_eq!(got, body);
+        let sent = no_byte_twice(&o.sent.lock().unwrap());
+        let total: u64 = sent.iter().map(|(s, e)| e - s + 1).sum();
+        assert_eq!(total, size, "the whole file, once");
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn a_jump_reads_from_there_on() {
         let body = test_body(1 << 20);
@@ -1263,7 +1342,8 @@ mod tests {
             p,
             Probe {
                 size: 500_000,
-                ranges: false
+                ranges: false,
+                modified: 0,
             }
         );
         let f = Fetch::new(&o.url, body.len() as u64, small(), None);

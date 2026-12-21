@@ -21,13 +21,16 @@ pub fn parts_of(head: &Path) -> Option<Vec<(PathBuf, u64)>> {
     let mut parts = vec![(head.to_path_buf(), len(head)?)];
     let name = head.file_name()?.to_str()?;
     let dir = head.parent().unwrap_or(Path::new("."));
-    if let Some(base) = named_part_zero(name) {
-        // `<base>_1.pkg`, `<base>_2.pkg`…; one with a package header of its own is a separate
-        // package that only looks like a part, and ends the set.
+    if let Some((base, width, ext)) = named_part_zero(name) {
+        // `<base>_1.pkg`, `<base>_2.pkg`… (`_01`, `_02` after a `_00`); one with a package header
+        // of its own is a separate package that only looks like a part, and ends the set.
         for i in 1..MAX_PARTS {
-            let p = dir.join(format!("{base}_{i}.pkg"));
-            match len(&p) {
-                Some(n) if !starts_as_package(&p) => parts.push((p, n)),
+            let found = [ext, ".pkg", ".PKG"].iter().find_map(|x| {
+                let p = dir.join(format!("{base}_{i:0width$}{x}"));
+                len(&p).map(|n| (p, n))
+            });
+            match found {
+                Some((p, n)) if !starts_as_package(&p) => parts.push((p, n)),
                 _ => break,
             }
         }
@@ -44,14 +47,15 @@ pub fn parts_of(head: &Path) -> Option<Vec<(PathBuf, u64)>> {
     (parts.len() > 1).then_some(parts)
 }
 
-/// `<base>_0.pkg` (any case of `.pkg`): its `<base>`.
-fn named_part_zero(name: &str) -> Option<&str> {
+/// `<base>_0.pkg` (any case of `.pkg`): its `<base>`, how many digits number a part, and the
+/// extension as it is written.
+fn named_part_zero(name: &str) -> Option<(&str, usize, &str)> {
     let cut = name.len().checked_sub(4)?;
     if !name.is_char_boundary(cut) || !name[cut..].eq_ignore_ascii_case(".pkg") {
         return None;
     }
     let (base, num) = name[..cut].rsplit_once('_')?;
-    (!num.is_empty() && num.bytes().all(|b| b == b'0')).then_some(base)
+    (!num.is_empty() && num.bytes().all(|b| b == b'0')).then_some((base, num.len(), &name[cut..]))
 }
 
 fn starts_as_package(p: &Path) -> bool {
@@ -172,6 +176,16 @@ mod tests {
         assert!(parts_of(&d.join("Game_4.pkg")).is_none());
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::remove_dir_all(&own);
+    }
+
+    #[test]
+    fn parts_numbered_with_two_digits_make_one_package() {
+        let d = dir("digits");
+        std::fs::write(d.join("Game_00.PKG"), b"\x7fCNTabc").unwrap();
+        std::fs::write(d.join("Game_01.PKG"), b"def").unwrap();
+        std::fs::write(d.join("Game_02.PKG"), b"gh").unwrap();
+        assert_eq!(parts_of(&d.join("Game_00.PKG")).unwrap().len(), 3);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

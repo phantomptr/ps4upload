@@ -52,6 +52,9 @@ fn new_id() -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+/// The most bytes of a file's name kept.
+const NAME_BYTES: usize = 240;
+
 /// A file's own name, safe to be one path segment: separators, control characters and
 /// leading dots go; an empty result is `file`.
 pub fn safe_name(name: &str) -> String {
@@ -66,7 +69,15 @@ pub fn safe_name(name: &str) -> String {
     if cleaned.is_empty() {
         "file".into()
     } else {
-        cleaned.chars().take(240).collect()
+        // A file system counts bytes (255 at most), not letters. The extension stays.
+        let ext = cleaned.rfind('.').filter(|i| cleaned.len() - i <= 16);
+        let (stem, ext) = cleaned.split_at(ext.unwrap_or(cleaned.len()));
+        let room = NAME_BYTES.saturating_sub(ext.len());
+        let mut end = stem.len().min(room);
+        while !stem.is_char_boundary(end) {
+            end -= 1;
+        }
+        format!("{}{ext}", &stem[..end])
     }
 }
 
@@ -87,8 +98,25 @@ pub fn safe_relpath(rel: &str) -> Option<Vec<String>> {
     (!out.is_empty()).then_some(out)
 }
 
-/// Removes uploads older than KEEP (only folders named like an upload).
-fn remove_stale(dir: &Path) {
+/// Whether something unfinished still reads from the folder `dir`: a transfer that can go on or
+/// be tried again, a queue item, or a package a PS4 is being given.
+pub(crate) fn still_needed(st: &AppState, dir: &Path) -> bool {
+    use crate::transfers::State;
+    let inside = |src: &str| Path::new(src).starts_with(dir);
+    let quoted = serde_json::Value::from(dir.to_string_lossy()).to_string();
+    let quoted = quoted.trim_end_matches('"');
+    st.transfers
+        .list()
+        .iter()
+        .any(|v| !matches!(v.state, State::Done | State::Cancelled) && inside(&v.src))
+        || st.queue.items().iter().any(|i| {
+            i.status != crate::queue::Status::Done && i.request.to_string().contains(quoted)
+        })
+        || st.pkg_host.list().iter().any(|s| inside(&s.src))
+}
+
+/// Removes uploads older than KEEP (only folders named like an upload) that nothing needs.
+fn remove_stale(dir: &Path, needed: &dyn Fn(&Path) -> bool) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -105,7 +133,7 @@ fn remove_stale(dir: &Path) {
             .ok()
             .and_then(|t| now.duration_since(t).ok())
             .is_some_and(|age| age > KEEP);
-        if old {
+        if old && !needed(&e.path()) {
             let _ = std::fs::remove_dir_all(e.path());
         }
     }
@@ -157,8 +185,11 @@ pub async fn stage(
         None => None,
     };
     {
-        let b = base.clone();
-        let _ = tokio::task::spawn_blocking(move || remove_stale(&b)).await;
+        let (b, st) = (base.clone(), st.clone());
+        let _ = tokio::task::spawn_blocking(move || {
+            remove_stale(&b, &|dir: &Path| still_needed(&st, dir));
+        })
+        .await;
     }
     let (id, dir, fresh) = match q.upload_id.as_deref().filter(|s| !s.is_empty()) {
         Some(existing) => {
@@ -314,6 +345,12 @@ mod tests {
         assert_eq!(safe_name("C:\\x\\a.pkg"), "a.pkg");
         assert_eq!(safe_name(".hidden"), "hidden");
         assert_eq!(safe_name(""), "file");
+        // Letters of three bytes each: cut by bytes, the extension kept.
+        let long = safe_name(&format!("{}.pkg", "ゲ".repeat(200)));
+        assert!(
+            long.len() <= NAME_BYTES && long.ends_with("ゲ.pkg"),
+            "{long}"
+        );
     }
 
     #[test]

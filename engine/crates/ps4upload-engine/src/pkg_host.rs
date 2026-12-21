@@ -109,6 +109,28 @@ impl Src {
     }
 }
 
+/// The file on this computer a source is read from: a package's own, or a split package's first
+/// (its `Remote` name is that path; every other one is an address).
+fn local_file(src: &Src) -> Option<PathBuf> {
+    match src {
+        Src::Local(p) => Some(p.clone()),
+        Src::Remote(_, name) if name.contains("://") => None,
+        Src::Remote(_, name) => Some(PathBuf::from(name)),
+    }
+}
+
+/// What is served again for a package an earlier engine registered as `path`, `size` bytes.
+fn source_again(path: &Path, size: u64) -> Option<Src> {
+    if let Some(parts) = crate::split_pkg::parts_of(path) {
+        let file = crate::split_pkg::SplitFile::new(parts);
+        return (crate::sources::RemoteFile::size(&file) == size)
+            .then(|| Src::Remote(Arc::new(file), path.display().to_string()));
+    }
+    std::fs::metadata(path)
+        .is_ok_and(|m| m.is_file() && m.len() == size)
+        .then(|| Src::Local(path.to_path_buf()))
+}
+
 struct Entry {
     src: Src,
     size: u64,
@@ -190,15 +212,17 @@ impl PkgHost {
         let now = crate::logs::now_ms();
         for k in left {
             let age = Duration::from_millis(now.saturating_sub(k.last_ms));
-            let same = std::fs::metadata(&k.path).is_ok_and(|m| m.is_file() && m.len() == k.size)
-                && mtime_ms(&k.path) == Some(k.mtime_ms);
+            let same = mtime_ms(&k.path) == Some(k.mtime_ms);
             // (A clock that does not reach back that far: seen just now.)
             if age >= IDLE_LIMIT || !same {
                 continue;
             }
+            let Some(src) = source_again(&k.path, k.size) else {
+                continue;
+            };
             let last = Instant::now().checked_sub(age).unwrap_or_else(Instant::now);
             let entry = Entry {
-                src: Src::Local(k.path),
+                src,
                 size: k.size,
                 last,
                 fetches: 0,
@@ -241,12 +265,9 @@ impl PkgHost {
             entries
                 .iter()
                 .filter_map(|(token, e)| {
-                    let Src::Local(path) = &e.src else {
-                        return None;
-                    };
                     Some(Saved {
                         token: token.clone(),
-                        path: path.clone(),
+                        path: local_file(&e.src)?,
                         size: e.size,
                         mtime_ms: *mtimes.get(token)?,
                         last_ms: now.saturating_sub(e.last.elapsed().as_millis() as u64),
@@ -304,8 +325,8 @@ impl PkgHost {
         let mut t = [0u8; 16];
         getrandom::fill(&mut t).expect("system random");
         let token: String = t.iter().map(|b| format!("{b:02x}")).collect();
-        if let Src::Local(path) = &src {
-            if let Some(ms) = mtime_ms(path) {
+        if let Some(path) = local_file(&src) {
+            if let Some(ms) = mtime_ms(&path) {
                 let mut m = self.mtimes.lock().unwrap_or_else(|e| e.into_inner());
                 m.insert(token.clone(), ms);
             }
@@ -1157,6 +1178,26 @@ mod tests {
         let again = PkgHost::with_file(file);
         assert!(again.lookup(&ta).is_some());
         assert!(again.lookup(&tb).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A split package's link works after a restart too, while all its parts are there.
+    #[test]
+    fn a_split_package_is_still_served_after_the_engine_starts_again() {
+        let dir = std::env::temp_dir().join(format!("ps4upload-splitkeep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = dir.join("Game_0.pkg");
+        std::fs::write(&first, b"\x7fCNT").unwrap();
+        std::fs::write(dir.join("Game_1.pkg"), b"more").unwrap();
+        let file = dir.join(FILE);
+        let parts = crate::split_pkg::parts_of(&first).unwrap();
+        let set = crate::split_pkg::SplitFile::new(parts);
+        let src = Src::Remote(Arc::new(set), first.display().to_string());
+        let token = PkgHost::with_file(file.clone()).register_src(src, 8);
+        let again = PkgHost::with_file(file.clone());
+        assert!(matches!(again.lookup(&token), Some((Src::Remote(..), 8))));
+        std::fs::remove_file(dir.join("Game_1.pkg")).unwrap();
+        assert!(PkgHost::with_file(file).lookup(&token).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

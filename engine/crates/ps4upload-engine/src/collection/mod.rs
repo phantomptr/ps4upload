@@ -968,12 +968,20 @@ async fn remove_copies(
                     continue;
                 }
             };
-            let size = std::fs::metadata(&real).map(|m| m.len()).unwrap_or(0);
-            let r = if for_good {
-                std::fs::remove_file(&real).map_err(|e| e.to_string())
-            } else {
-                move_to_trash(&real)
-            };
+            // A package in several files goes whole, its first file last: when one cannot be
+            // removed, the package is still listed.
+            let files = crate::split_pkg::parts_of(&real).unwrap_or_else(|| {
+                let size = std::fs::metadata(&real).map(|m| m.len()).unwrap_or(0);
+                vec![(real.clone(), size)]
+            });
+            let size: u64 = files.iter().map(|(_, n)| n).sum();
+            let r = files.iter().rev().try_for_each(|(file, _)| {
+                if for_good {
+                    std::fs::remove_file(file).map_err(|e| e.to_string())
+                } else {
+                    move_to_trash(file)
+                }
+            });
             match r {
                 Ok(()) => {
                     ps4upload_core::clog!(

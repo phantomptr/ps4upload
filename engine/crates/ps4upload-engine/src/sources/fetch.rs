@@ -192,9 +192,13 @@ pub fn release_after_transfer(
     });
 }
 
-/// Removes the fetch folders in `root` last changed more than `older_than` ago (left by an
-/// engine that stopped before their uploads ended). Returns how many went.
-pub fn sweep_staging(root: &Path, older_than: std::time::Duration) -> usize {
+/// Removes the fetch folders in `root` last changed more than `older_than` ago that nothing
+/// `needed` (left by an engine that stopped before their uploads ended). Returns how many went.
+pub fn sweep_staging(
+    root: &Path,
+    older_than: std::time::Duration,
+    needed: &dyn Fn(&Path) -> bool,
+) -> usize {
     let Ok(rd) = std::fs::read_dir(root) else {
         return 0;
     };
@@ -206,7 +210,7 @@ pub fn sweep_staging(root: &Path, older_than: std::time::Duration) -> usize {
             .ok()
             .and_then(|t| t.elapsed().ok())
             .is_some_and(|age| age > older_than);
-        if old {
+        if old && !needed(&e.path()) {
             let p = e.path();
             let gone = if p.is_dir() {
                 std::fs::remove_dir_all(&p)
@@ -690,10 +694,10 @@ mod tests {
                 .unwrap();
         }
         let day = std::time::Duration::from_secs(24 * 3600);
-        assert_eq!(sweep_staging(&root, day), 2);
+        assert_eq!(sweep_staging(&root, day, &|_| false), 2);
         assert!(!old.exists() && !root.join("stray.part").exists());
         assert!(new.join("b.pkg").exists());
-        assert_eq!(sweep_staging(&root.join("missing"), day), 0);
+        assert_eq!(sweep_staging(&root.join("missing"), day, &|_| false), 0);
     }
 
     #[tokio::test]

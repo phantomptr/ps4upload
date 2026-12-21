@@ -257,7 +257,11 @@ pub async fn upload(
     cancel: Arc<AtomicBool>,
     tuning: &Tuning,
 ) -> Result<Uploaded, UploadError> {
-    let (m, read_from, root, flags) = plan(src, dest_dir)?;
+    // Off the async threads: a big folder, or a network drive that hangs, takes its time to list.
+    let (from, to) = (src.to_path_buf(), dest_dir.to_string());
+    let (m, read_from, root, flags) = tokio::task::spawn_blocking(move || plan(&from, &to))
+        .await
+        .map_err(|e| fail("source", format!("listing {} stopped: {e}", src.display())))??;
     let job = Job {
         manifest: Arc::new(m),
         source: Arc::new(LocalSource::new(read_from)),
