@@ -1000,6 +1000,17 @@ pub(crate) fn request_keyframe(host: &str, spectator: u64) {
     }
 }
 
+/// A Play Together player's link falls behind the stream on `host` (join.rs: it skipped pictures
+/// to a keyframe): the PS4 sends a lighter picture for a while rather than the picture jumping.
+pub(crate) fn link_behind(host: &str) {
+    if let Some(s) = fan()
+        .filter(|f| same_console(&f.host, host))
+        .and_then(|f| f.shared.clone())
+    {
+        s.link_behind();
+    }
+}
+
 /// A watcher's picture needs a keyframe.
 pub(crate) fn request_spectator_keyframe(id: u64) {
     if let Some(f) = fan() {

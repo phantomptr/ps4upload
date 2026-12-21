@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A Play Together picture that freezes on an iPhone starts again by itself.** If the picture
+  stops moving for 3 seconds while the game keeps arriving, the page starts it again, and a
+  paused picture plays again at once. The host's log now gets the guest page's picture report
+  (before, it always said the page never reported its picture). Not tested on an iPhone yet.
+- **A lighter picture instead of a choppy one.** When a player's connection can't keep up, the
+  PS4 is asked to send a lighter picture for a while, and it goes back up once the connection
+  keeps up again. Before, the player's picture skipped ahead. Viewers who only watch don't lower
+  it for the players. Not tested on a PS4 yet.
+
+## 0.0.34
+
 - **Split packages install.** A package kept as several files (`Game_0.pkg`, `Game_1.pkg`… or
   `Game.pkg`, `Game.pkg.0`…) installs with **Stream & install** as one package: pick its first
   file and the PS4 gets all the parts in order. No need to join them first. The Packages list

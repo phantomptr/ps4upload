@@ -1186,6 +1186,9 @@ pub(crate) struct PageReport {
     jitter_ms: Option<f64>,
     nacks: Option<u64>,
     plis: Option<u64>,
+    /// Times the page started the track's picture again because it stood still while its bytes
+    /// kept coming (an iPhone's first try froze until the page was opened again).
+    restarts: Option<u64>,
     /// What stops the picture on the page ("decode": its decoder failed, "no_hevc"), and the
     /// codec it set up (e.g. "avc1.640028"): a page that never drew a picture says why (#720).
     problem: Option<&'static str>,
@@ -1252,6 +1255,7 @@ impl PageReport {
             jitter_ms: n("jitter_ms").map(|x| (x.min(60_000.0) * 10.0).round() / 10.0),
             nacks: n("nacks").map(|x| x as u64),
             plis: n("plis").map(|x| x as u64),
+            restarts: n("restarts").map(|x| x as u64),
             problem: match o.get("problem").and_then(|d| d.as_str()) {
                 Some("decode") => Some("decode"),
                 Some("no_hevc") => Some("no_hevc"),
@@ -1353,6 +1357,7 @@ impl PageReport {
             "jitter_ms": self.jitter_ms,
             "nacks": self.nacks,
             "plis": self.plis,
+            "restarts": self.restarts,
             "problem": self.problem,
             "codec": self.codec,
             "sound": self.sound,
@@ -1434,12 +1439,16 @@ impl Stats {
         match g.as_ref() {
             None => "the page never reported its picture".into(),
             Some(r) => format!(
-                "picture {} {}{}: {} drawn, {} stalls{}{}",
+                "picture {} {}{}: {} drawn, {} stalls{}{}{}",
                 r.decoder.unwrap_or("?"),
                 r.codec.as_deref().unwrap_or("?"),
                 r.problem.map(|p| format!(" ({p})")).unwrap_or_default(),
                 r.frames,
                 r.stalls,
+                r.restarts
+                    .filter(|&n| n > 0)
+                    .map(|n| format!(", started again {n} times (it stood still)"))
+                    .unwrap_or_default(),
                 r.jitter_ms
                     .map(|j| format!(", jitter {j} ms"))
                     .unwrap_or_default(),
@@ -8060,6 +8069,12 @@ async fn play<S: GuestSocket>(
                     p.guests.iter().find(|g| g.id == id).map(|g| ((!g.viewer()).then_some(g.player), g.route_tier(now).1))
                 }).flatten() {
                     comms.tick(tier, n);
+                    // A player's link that falls behind: the PS4 sends a lighter picture for a
+                    // while (room_rp::link_behind) rather than this picture jumping. Not a
+                    // viewer's: one watcher's weak link does not lower the game for the players.
+                    if behind_for > 0 && n.is_some() {
+                        crate::room_rp::link_behind(&console);
+                    }
                 }
                 match status.flatten() {
                     Some(v) => if socket.send(say(v)).await.is_err() { break },

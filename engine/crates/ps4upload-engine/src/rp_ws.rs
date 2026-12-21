@@ -143,6 +143,10 @@ pub struct Shared {
     page_off: AtomicBool,
     /// Pictures skipped because a page fell behind.
     page_skips: AtomicU64,
+    /// When a page or a Play Together player's link last fell behind the stream
+    /// ([`Shared::link_behind`]), and whether the PS4 is asked for a lighter picture now.
+    link_behind_at: Mutex<Option<Instant>>,
+    easing: AtomicBool,
     /// The app page the session shows on now (0: none): a new one takes it over.
     current_page: AtomicU64,
     /// The page's microphone is on.
@@ -204,6 +208,8 @@ impl Shared {
             t0_us: crate::room_rp::engine_us(),
             page_off: AtomicBool::new(false),
             page_skips: AtomicU64::new(0),
+            link_behind_at: Mutex::new(None),
+            easing: AtomicBool::new(false),
             current_page: AtomicU64::new(0),
             mic_live: AtomicBool::new(false),
             last_word: Mutex::new(None),
@@ -299,6 +305,38 @@ impl Shared {
 
     pub(crate) fn note_page_skip(&self) {
         self.page_skips.fetch_add(1, Ordering::Relaxed);
+        self.link_behind();
+    }
+
+    /// A page or a Play Together player's link fell behind the stream just now: the PS4 is told
+    /// of loss for [`LINK_EASE_FOR`] from now, so it lowers the picture's bitrate by itself.
+    pub(crate) fn link_behind(&self) {
+        if let Ok(mut g) = self.link_behind_at.lock() {
+            *g = Some(Instant::now());
+        }
+    }
+
+    /// Whether the PS4 is asked for a lighter picture at `now`, said in the log when it changes.
+    pub(crate) fn link_easing(&self, now: Instant) -> bool {
+        let on = self
+            .link_behind_at
+            .lock()
+            .ok()
+            .and_then(|g| *g)
+            .is_some_and(|t| now.saturating_duration_since(t) < LINK_EASE_FOR);
+        if self.easing.swap(on, Ordering::Relaxed) != on {
+            ps4upload_core::clog!(
+                Info,
+                crate::rp::LOG,
+                "{}",
+                if on {
+                    "a player's link falls behind: the PS4 is asked for a lighter picture"
+                } else {
+                    "the players' links keep up again: the PS4 may raise the picture back"
+                }
+            );
+        }
+        on
     }
 
     /// The engine's clock for a record's time.
@@ -857,6 +895,9 @@ pub struct WsSink {
     reading: bool,
 }
 
+/// After a link last fell behind, the PS4 is asked for a lighter picture this long.
+pub(crate) const LINK_EASE_FOR: std::time::Duration = std::time::Duration::from_secs(6);
+
 /// Most start stages kept per session (a session has about eight).
 const STAGES_KEPT: usize = 16;
 /// Most decoder events kept per session (a choice, a few failures, a fallback).
@@ -1006,6 +1047,10 @@ impl StreamSink for WsSink {
 
     fn wants_keyframe(&mut self) -> bool {
         self.shared.keyframe.swap(false, Ordering::Relaxed) || self.shared.replay_wants_keyframe()
+    }
+
+    fn link_struggles(&mut self) -> bool {
+        self.shared.link_easing(Instant::now())
     }
 
     fn keyboard(&mut self, ev: KeyboardEvent) {
@@ -1368,6 +1413,21 @@ fn is_held(p: &ControllerState) -> bool {
 
 #[cfg(test)]
 mod tests {
+
+    /// A link falling behind asks the PS4 for a lighter picture for [`super::LINK_EASE_FOR`],
+    /// then lets it raise the picture back; a page skipping pictures counts as one.
+    #[test]
+    fn a_link_behind_eases_the_picture_for_a_while() {
+        use std::time::{Duration, Instant};
+        let s = super::Shared::new();
+        let t0 = Instant::now();
+        assert!(!s.link_easing(t0));
+        s.note_page_skip();
+        let t0 = Instant::now();
+        assert!(s.link_easing(t0 + Duration::from_secs(1)));
+        assert!(s.link_easing(t0 + super::LINK_EASE_FOR - Duration::from_millis(5)));
+        assert!(!s.link_easing(t0 + super::LINK_EASE_FOR + Duration::from_millis(5)));
+    }
 
     #[test]
     fn the_mic_goes_through_only_for_a_session_set_up_for_it() {
