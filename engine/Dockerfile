@@ -30,7 +30,7 @@
 # builds it with the PS4 Payload SDK and puts it there). Without it the image still builds, and
 # the app cannot send the helper to a PS4 unless PS4UPLOAD_HELPER_ELF points at one.
 
-FROM rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS builder
+FROM rust:1.100.1-alpine3.25@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS builder
 
 # The bundled SQLite (rusqlite, the PS4's games list) is C, and the UnRAR source the RAR helper
 # ps4upload-unrar compiles is C++: both built against musl, linked static.

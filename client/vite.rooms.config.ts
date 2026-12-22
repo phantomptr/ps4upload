@@ -16,8 +16,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { oneLangPerSelector, pageModuleSwap, pageStrings } from "./vite.pagePlugins";
-import { pageCss } from "./vite.pageCss";
+import { oneLangPerSelector, pageModuleSwap, pageStrings } from "./vite.pagePlugins.ts";
+import { pageCss } from "./vite.pageCss.ts";
 
 const RAW_BUDGET = 420 * 1024;
 /** One language's file. */
@@ -89,7 +89,7 @@ export default defineConfig({
     modulePreload: false,
     rollupOptions: {
       input: fileURLToPath(new URL("./src/rooms/index.html", import.meta.url)),
-      output: { inlineDynamicImports: true },
+      output: { codeSplitting: false },
     },
   },
 });

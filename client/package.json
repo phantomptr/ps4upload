@@ -34,7 +34,7 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "clsx": "^2.1.1",
     "lucide-react": "^1.91.0",
-    "mediabunny": "1.66.7",
+    "mediabunny": "1.66.8",
     "opus-decoder": "0.7.12",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.1",

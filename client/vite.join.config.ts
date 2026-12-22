@@ -22,8 +22,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { oneLangPerSelector, pageModuleSwap, pageStrings, pruneCss } from "./vite.pagePlugins";
-import { pageCss } from "./vite.pageCss";
+import { oneLangPerSelector, pageModuleSwap, pageStrings, pruneCss } from "./vite.pagePlugins.ts";
+import { pageCss } from "./vite.pageCss.ts";
 
 // 768 KiB in 12.1.0, once the page stopped importing the host's whole Remote Play store for rpInput
 // (state/rpInput.ts): kept close, so that does not creep back in. 804 in 12.6.39: the warning not to
@@ -170,7 +170,7 @@ export default defineConfig({
     modulePreload: false,
     rollupOptions: {
       input: fileURLToPath(new URL("./src/join/index.html", import.meta.url)),
-      output: { inlineDynamicImports: true },
+      output: { codeSplitting: false },
     },
   },
 });

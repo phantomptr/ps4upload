@@ -100,7 +100,7 @@ make payload                      # payload/ps4upload.elf
 make engine                       # engine/target/debug/ps4upload-engine (and ps4upload-unrar)
 make client                       # the app's web UI; make run-client for the desktop dev app
 make test                         # engine + client checks
-make android-init                 # the Android project (needs the Android SDK, an NDK, JDK 17)
+make android-init                 # the Android project (needs the Android SDK, an NDK, JDK 25)
 make ios-init                     # the Xcode project (needs Xcode)
 ```
 
