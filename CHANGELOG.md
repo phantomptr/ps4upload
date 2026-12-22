@@ -9,6 +9,8 @@ What's new in PS4Upload, written for humans.
 - **The app and its helper programs are built with newer tools and libraries.** Nothing should look
   or work differently. If something that worked in 0.0.35 stopped working, please make a report on
   the Bug Report page. Not tested on a PS4 yet.
+- **Passwords and keys in quotes are always hidden in logs and bug reports.** Two rare forms of a
+  quoted value could leave all or part of it readable.
 
 ## 0.0.35
 

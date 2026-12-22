@@ -90,13 +90,24 @@ fn in_urls(text: &str) -> String {
     out
 }
 
-/// Where a `name=value` value ends, from its first byte. A quoted one goes to its closing quote.
+/// Where a `name=value` value ends, from its first byte. A quoted one goes to its closing quote,
+/// past any quote escaped inside it; `\"...\"` is a quoted one in JSON kept as text.
 fn value_end(text: &str, start: usize) -> usize {
     let b = text.as_bytes();
-    if let Some(q @ (b'"' | b'\'')) = b.get(start).copied() {
-        if let Some(n) = text[start + 1..].find(q as char) {
-            return start + 1 + n + 1;
+    let escaped = b.get(start) == Some(&b'\\');
+    let open = start + usize::from(escaped);
+    if let Some(q @ (b'"' | b'\'')) = b.get(open).copied() {
+        let mut i = open + 1;
+        while i < b.len() {
+            match b[i] {
+                b'\\' if escaped && b.get(i + 1) == Some(&q) => return i + 2,
+                b'\\' => i += 2,
+                c if c == q => return i + 1,
+                _ => i += 1,
+            }
         }
+        // Cut off before its closing quote: the rest is the value.
+        return b.len();
     }
     let mut i = start;
     while i < b.len() {
@@ -165,7 +176,8 @@ fn in_fields(text: &str) -> String {
         let found = match b[i] {
             b'=' if is_secret_name(name_before(text, i)) => {
                 let end = value_end(text, i + 1);
-                (!says_nothing(text[i + 1..end].trim_matches(['"', '\'']))).then_some((i + 1, end))
+                (!says_nothing(text[i + 1..end].trim_matches(['"', '\'', '\\'])))
+                    .then_some((i + 1, end))
             }
             b'"' => {
                 let name_end = if i > 0 && b[i - 1] == b'\\' { i - 1 } else { i };
@@ -177,11 +189,11 @@ fn in_fields(text: &str) -> String {
             }
             // A struct printed with `{:?}`: `regist_key: "abc"`.
             b':' if b.get(i + 1) == Some(&b' ')
-                && b.get(i + 2) == Some(&b'"')
+                && (b.get(i + 2) == Some(&b'"') || b[i + 2..].starts_with(b"\\\""))
                 && is_secret_name(name_before(text, i)) =>
             {
                 let end = value_end(text, i + 2);
-                (!says_nothing(text[i + 2..end].trim_matches('"'))).then_some((i + 2, end))
+                (!says_nothing(text[i + 2..end].trim_matches(['"', '\\']))).then_some((i + 2, end))
             }
             // Long enough to be a token, not "the bearer of bad news".
             b' ' if name_before(text, i).eq_ignore_ascii_case("bearer") => {
@@ -319,6 +331,25 @@ mod tests {
     fn a_json_value_with_a_quote_in_it_goes_whole() {
         let out = gone(&format!(r#"{{"password":"a\"{S}","ok":1}}"#));
         assert_eq!(out, r#"{"password":"••••","ok":1}"#);
+    }
+
+    #[test]
+    fn quoted_values_go_whole_also_inside_kept_json() {
+        for (line, want) in [
+            (
+                format!(r#"{{"m":"token=\"{S} and more\" end"}}"#),
+                r#"{"m":"token=•••• end"}"#,
+            ),
+            (
+                format!(r#"{{"m":"Cfg {{ rp_key: \"{S}\", n: 1 }}"}}"#),
+                r#"{"m":"Cfg { rp_key: ••••, n: 1 }"}"#,
+            ),
+            (format!(r#"password="a\"{S}" ok=1"#), "password=•••• ok=1"),
+            (format!("token='a {S}' ok=1"), "token=•••• ok=1"),
+            (format!(r#"token="a {S}"#), "token=••••"),
+        ] {
+            assert_eq!(gone(&line), want);
+        }
     }
 
     #[test]
