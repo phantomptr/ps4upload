@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.36
 
 - **Clear steps for GoldHEN and nexHEN (#188).** Setup asks which one you use and shows the steps for
   it. The helper always goes to the ELF loader on port 9021, unless you type another port for this
