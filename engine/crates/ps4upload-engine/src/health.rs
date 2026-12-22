@@ -370,11 +370,16 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
         let r = match (f.fix, &f.title_id, &f.path) {
             (Some(how @ ("uninstall" | "uninstall_patch")), Some(t), _) => {
                 let what = if how == "uninstall" { "game" } else { "patch" };
+                let mut ask = json!({ "op": "uninstall", "title_id": t, "what": what });
+                if what == "game" {
+                    // Its files are on no drive: the helper is not to refuse it as not installed.
+                    ask["gone"] = "1".into();
+                }
                 match crate::api::text_call_value(
                     &st,
                     Some(addr.clone()),
                     gen::METHOD_PKG_INSTALL,
-                    json!({ "op": "uninstall", "title_id": t, "what": what }),
+                    ask,
                 )
                 .await
                 {

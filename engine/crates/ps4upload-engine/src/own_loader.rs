@@ -48,7 +48,10 @@ pub async fn own_loader(State(st): State<AppState>) -> Response {
         Ok(Err(e)) => api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal",
-            format!("the ELF loader could not be written to {}: {e}", path.display()),
+            format!(
+                "the ELF loader could not be written to {}: {e}",
+                path.display()
+            ),
         ),
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
     }

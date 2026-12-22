@@ -9,11 +9,13 @@ What's new in PS4Upload, written for humans.
 - **GoldHEN works on firmware 13.52 to 14.04 (#188, #190).** No release of the ELF loader starts there,
   so PS4Upload now brings its own build of it. Press "Start the ELF loader with GoldHEN" and the app
   sends it for you; nothing is downloaded. It is also used on some old firmwares that no release
-  covers. Every other firmware keeps the release it had. Not tested on these firmwares yet: please
-  tell us if it works for you.
-- **Installs in a row start right after each other (#191).** Small updates and add-ons waited about
-  four seconds each, whatever their size. PS4Upload now looks sooner whether one is done and starts the
-  next one at once. Packages are also read ahead while they are being sent.
+  covers. Every other firmware keeps the release it had. It starts and works on a PS4 Pro with
+  firmware 9.00, but it is not tested on these firmwares yet: please tell us if it works for you.
+- **Many installs in a row take less time (#191).** Every add-on took about four seconds, whatever its
+  size. PS4Upload now sees sooner that a package is done, and add-ons follow each other at once. After
+  a game or an update there is still a short pause, because the PS4 needs a moment to put it in place.
+  Packages are also read ahead while they are sent, which should help most when they are on a hard
+  disk or a server. Installs tested on a PS4 Pro (FW 9.00).
 
 Another check of the whole app found the problems below.
 
@@ -62,6 +64,8 @@ Another check of the whole app found the problems below.
 - **Android 9 and 10: updating inside the app** no longer says the update is signed by someone else. Not
   tested on such a phone yet.
 - **An update that was cut off on a Mac or Linux cleans up after itself,** and puts the old app back.
+- **Health can remove a home screen entry whose game is gone.** The PS4 refused it, because that game is
+  not installed. Not proven on a PS4 yet.
 - **Cheats:** one that could not be looked up for a moment stays on, and a list that came only in part
   says so.
 - **Scheduled tasks** are not run twice when a computer starts with the wrong date.

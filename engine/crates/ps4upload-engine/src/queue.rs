@@ -218,7 +218,8 @@ struct Book {
     /// PS4s with a driver task.
     drivers: HashSet<String>,
     /// When a PS4's last item ended.
-    last_ended: HashMap<String, (Instant, Kind)>,
+    /// And whether the next install may start at once ([`next_at_once`]).
+    last_ended: HashMap<String, (Instant, bool)>,
     /// Numbers the saves, so an older one never lands after a newer one.
     generation: u64,
 }
@@ -740,14 +741,9 @@ impl Queue {
                 book.waiting_for.remove(console);
                 return Step::Stop;
             };
-            let settled = book
-                .last_ended
-                .get(console)
-                // (The PS4's installer takes one package right after the other.)
-                .is_none_or(|(t, last)| {
-                    (*last, kind) == (Kind::Install, Kind::Install)
-                        || t.elapsed() >= self.timing.settle
-                });
+            let settled = book.last_ended.get(console).is_none_or(|(t, at_once)| {
+                (*at_once && kind == Kind::Install) || t.elapsed() >= self.timing.settle
+            });
             if !settled {
                 return Step::Wait(Some(WaitingFor::Settle));
             }
@@ -841,9 +837,9 @@ impl Queue {
             let Some(at) = book.find(id) else { return };
             let intent = book.items[at].intent.take();
             let console = book.items[at].console.clone();
-            let kind = book.items[at].kind;
+            let at_once = end.status == Status::Done && next_at_once(&book.items[at]);
             book.last_ended
-                .insert(console.clone(), (Instant::now(), kind));
+                .insert(console.clone(), (Instant::now(), at_once));
             if intent == Some(Intent::Remove) {
                 book.items.remove(at);
             } else {
@@ -1260,6 +1256,14 @@ impl Queue {
             }
         }
     }
+}
+
+/// Whether an install may start right after `i` ended. After an add-on: the game it is for is there.
+/// The PS4 says that a game or an update is done a moment before it is in place, and one that builds
+/// on it may be next.
+fn next_at_once(i: &Item) -> bool {
+    let ty = i.info.as_ref().and_then(|v| v["type"].as_str());
+    i.kind == Kind::Install && matches!(ty, Some("PS4AC" | "PS4AL"))
 }
 
 /// How long to wait before the next look at an install: short at first (a small update is over in
@@ -2018,6 +2022,39 @@ mod tests {
             intent: None,
             came_back: (0, 0),
         }
+    }
+
+    /// Add-ons go in one right after the other. A game or an update may still be on its way into
+    /// place when the PS4 says it is done, so what follows it waits a moment.
+    #[test]
+    fn only_after_an_add_on_the_next_install_starts_at_once() {
+        let ended = |ty: &str| Item {
+            info: Some(json!({ "type": ty })),
+            ..item("a", "ps4", Status::Running)
+        };
+        for (ty, at_once) in [
+            ("PS4AC", true),
+            ("PS4AL", true),
+            ("PS4GD", false),
+            ("PS4DP", false),
+        ] {
+            let i = Item {
+                kind: Kind::Install,
+                ..ended(ty)
+            };
+            assert_eq!(next_at_once(&i), at_once, "{ty}");
+        }
+        let unknown = Item {
+            kind: Kind::Install,
+            info: None,
+            ..ended("")
+        };
+        assert!(!next_at_once(&unknown));
+        let upload = Item {
+            kind: Kind::Upload,
+            ..ended("PS4AC")
+        };
+        assert!(!next_at_once(&upload));
     }
 
     /// Looks come often at first and near the end, and at the usual pace in between.
