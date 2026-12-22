@@ -58,6 +58,63 @@ fn say(room: &mut Room, pid: u64, seq: u16, level: u8, now: Instant) -> Result<(
     room.voice_in(pid, join_voice::parse_up(&f).unwrap(), now)
 }
 
+/// A guest flipping its mic on and off tells the room about it a few times, then waits; off always
+/// goes through, and the host's own switch is never held.
+#[test]
+fn a_mic_flipped_over_and_over_is_slowed_down() {
+    let t = t0();
+    let mut r = Room::new(t);
+    join(&mut r, HOST_PID, "Host", 1, t);
+    join(&mut r, 1, "Sam", 2, t);
+    let mia = join(&mut r, 2, "Mia", 3, t);
+    for pid in [HOST_PID, 1] {
+        r.accept(pid, NOTICE_VERSION, t).unwrap();
+    }
+    for _ in 0..MIC_BURST as usize {
+        r.mic(1, "on", t).unwrap();
+        r.mic(1, "off", t).unwrap();
+    }
+    texts(&mia);
+    assert!(matches!(r.mic(1, "on", t), Err(Refusal::SlowDown(_))));
+    r.mic(1, "off", t).unwrap();
+    assert!(texts(&mia).is_empty(), "nobody hears of it");
+    r.mic(1, "on", ms(t, 2_000)).unwrap();
+    r.mic(1, "off", ms(t, 2_000)).unwrap();
+    for _ in 0..30 {
+        r.mic(HOST_PID, "on", t).unwrap();
+        r.mic(HOST_PID, "off", t).unwrap();
+    }
+}
+
+/// Someone the host muted who leaves and is let in again (a new guest) is still muted; another
+/// device is not, and what the host undid stays undone.
+#[test]
+fn a_mute_stays_with_the_device_of_a_guest_who_comes_back() {
+    let t = t0();
+    let mut r = Room::new(t);
+    join(&mut r, 1, "Sam", 2, t);
+    r.on_device(1, "sams", t);
+    let p = r.people.get_mut(&1).unwrap();
+    p.muted_voice = true;
+    p.muted_chat = true;
+    r.unlink(1, 1);
+    let sam = join(&mut r, 2, "Sam", 2, t);
+    r.on_device(2, "sams", t);
+    assert!(r.people[&2].muted_voice && r.people[&2].muted_chat);
+    assert_eq!(with_key(&texts(&sam), "muted")[0]["voice"], true);
+    join(&mut r, 3, "Mia", 3, t);
+    r.on_device(3, "mias", t);
+    assert!(!r.people[&3].muted_voice && !r.people[&3].muted_chat);
+    // Unmuted, and back once more: the last word counts.
+    let p = r.people.get_mut(&2).unwrap();
+    p.muted_voice = false;
+    p.muted_chat = false;
+    r.unlink(2, 2);
+    join(&mut r, 4, "Sam", 2, t);
+    r.on_device(4, "sams", t);
+    assert!(!r.people[&4].muted_voice);
+}
+
 #[test]
 fn nothing_is_sent_or_heard_before_the_notice_is_accepted() {
     let t = t0();

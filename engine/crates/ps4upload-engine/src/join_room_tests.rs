@@ -1564,6 +1564,26 @@ async fn a_private_room_is_found_by_its_code_and_the_code_is_checked() {
     }
     assert!(moved, "the card's fingerprint follows New link");
 
+    // Invites work on the Wi-Fi only: the open room leaves the hub at once, and is back on it
+    // when they work anywhere again.
+    for (word, status) in [("wifi", 404), ("anywhere", 200)] {
+        let r = apply_settings(SettingsBody {
+            invites: Some(word.into()),
+            ..SettingsBody::default()
+        })
+        .await;
+        assert_eq!(r.status(), StatusCode::OK);
+        let mut now = 0;
+        for _ in 0..100 {
+            now = find(renewed.code.clone()).await.0;
+            if now == status {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(now, status, "{word}");
+    }
+
     // Closed: the card and its fingerprint go.
     test_close_party(console);
     crate::join_net::lobby::changed();

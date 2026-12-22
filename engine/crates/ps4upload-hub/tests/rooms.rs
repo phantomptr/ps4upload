@@ -444,6 +444,14 @@ async fn limits_per_socket_ip_hub_and_creates() {
     let (mut h5, _, n5) = lobby(&t, 5, &ip(3)).await;
     assert_eq!(create(&mut h5, &n5, card("Room five")).await["why"], "busy");
     assert_eq!(metric(&t.hub.shared.metrics_text(), "hub_ads_listed"), 3);
+    // Cards per IPv6 /48, whatever its /64s; another /48 is not counted with it.
+    let mut c = cfg();
+    c.rooms.max_ads_per_v6_site = 1;
+    let t = start(c).await;
+    let _a = listed(&t, 1, "2001:db8:1:1::1", card("Room one")).await;
+    let (mut h, _, n) = lobby(&t, 2, "2001:db8:1:2::1").await;
+    assert_eq!(create(&mut h, &n, card("Room two")).await["why"], "limit");
+    let _c = listed(&t, 3, "2001:db8:2:1::1", card("Room three")).await;
     // Creates per client per hour: create, delist, again...
     let mut c = cfg();
     c.rooms.creates_per_hour = 2;
@@ -1041,6 +1049,8 @@ async fn cut_back_mode_starts_on_memory_or_traffic_and_ends() {
         .unwrap()
         .iter()
         .any(|l| l.contains("why=traffic")));
+    // Traffic alone never keeps a new room off the list (one client could make it).
+    let _late = listed(&t, 60, &ip(4), card("Late room")).await;
 }
 
 #[tokio::test]
@@ -1910,10 +1920,13 @@ async fn a_room_is_found_by_its_code_fingerprint_at_any_visibility() {
 
 /// The index follows the card: a new code replaces the old one at once, a card without one
 /// drops it, and withdrawing the card or closing its socket ends it. Two cards with one
-/// fingerprint: the newest wins, and the other takes it back when that one goes.
+/// fingerprint: it stays the first room's, also while its host is away for a moment, and the
+/// other has it only once the first has been gone for a while.
 #[tokio::test]
 async fn the_code_index_follows_the_card() {
-    let t = start(cfg()).await;
+    let mut c = cfg();
+    c.rooms.ck_hold = Duration::from_secs(3);
+    let t = start(c).await;
     let mut c = card("Couch chaos");
     c["ck"] = json!(code_key("AAAAAA"));
     let (mut h, r) = listed(&t, 1, &ip(1), c.clone()).await;
@@ -1956,15 +1969,17 @@ async fn the_code_index_follows_the_card() {
     assert_eq!(recv(&mut h).await["t"], "ad_gone");
     assert_eq!(found("CCCCCC").await, None);
 
-    // Two cards, one fingerprint: the newest wins; when it goes, the other has it again.
+    // Two cards, one fingerprint (someone who was given the code lists it too): it stays the
+    // first room's.
     let mut a = card("First room");
     a["ck"] = json!(code_key("DDDDDD"));
-    let (_ha, ra) = listed(&t, 2, &ip(2), a).await;
+    let (ha, ra) = listed(&t, 2, &ip(2), a.clone()).await;
     let mut b = card("Second room");
     b["ck"] = json!(code_key("DDDDDD"));
-    let (hb, rb) = listed(&t, 3, &ip(3), b).await;
-    assert_eq!(found("DDDDDD").await.as_deref(), Some(rb.as_str()));
-    drop(hb);
+    let (_hb, rb) = listed(&t, 3, &ip(3), b).await;
+    assert_eq!(found("DDDDDD").await.as_deref(), Some(ra.as_str()));
+    // Its host drops: nobody is found by it, and the room has it again as it comes back.
+    drop(ha);
     eventually(|| {
         metric(
             &t.hub.shared.metrics_text(),
@@ -1972,7 +1987,14 @@ async fn the_code_index_follows_the_card() {
         ) == 1
     })
     .await;
+    assert_eq!(found("DDDDDD").await, None);
+    let (ha, again) = listed(&t, 2, &ip(2), a).await;
+    assert_eq!(again, ra);
     assert_eq!(found("DDDDDD").await.as_deref(), Some(ra.as_str()));
+    // Gone for good: the other room has it after the hold.
+    drop(ha);
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(found("DDDDDD").await.as_deref(), Some(rb.as_str()));
     drop(h);
 }
 

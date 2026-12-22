@@ -89,6 +89,10 @@ pub const CLOSE_GOING_AWAY: u16 = 1001;
 pub(crate) struct State {
     pub(crate) rooms: HashMap<String, Room>,
     rooms_per_ip: HashMap<IpKey, usize>,
+    /// Rooms per IPv6 /48 (see [`v6_site`]).
+    rooms_per_v6_site: HashMap<u64, usize>,
+    /// Each client's signal bytes ([`Config::signal_bytes`]); full buckets are forgotten.
+    signal_bytes: HashMap<IpKey, Bucket>,
     conns_per_ip: HashMap<IpKey, usize>,
     /// Open connections per IPv6 /48 (see [`v6_site`]).
     conns_per_v6_site: HashMap<u64, usize>,
@@ -108,6 +112,8 @@ impl State {
         Self {
             rooms: HashMap::new(),
             rooms_per_ip: HashMap::new(),
+            rooms_per_v6_site: HashMap::new(),
+            signal_bytes: HashMap::new(),
             conns_per_ip: HashMap::new(),
             conns_per_v6_site: HashMap::new(),
             joins: RateTable::new(c.max_tracked_ips),
@@ -161,6 +167,14 @@ impl State {
             *n -= 1;
             if *n == 0 {
                 self.rooms_per_ip.remove(&room.owner);
+            }
+        }
+        if let Some(site) = room.owner.v6_site() {
+            if let Some(n) = self.rooms_per_v6_site.get_mut(&site) {
+                *n -= 1;
+                if *n == 0 {
+                    self.rooms_per_v6_site.remove(&site);
+                }
             }
         }
         Some(room)
@@ -838,7 +852,7 @@ fn handle_msg(
         }
         "host" => on_host(shared, role, me, ip, &msg),
         "join" => on_join(shared, role, me, ip, &msg),
-        "signal" => on_signal(shared, role, &msg),
+        "signal" => on_signal(shared, role, ip, &msg),
         "leave" => on_leave(shared, role, me, &msg),
         "ad" | "unad" | "preview" => on_room_card(shared, role, me, ip, t, &msg),
         "ccode" => Ok(on_ccode(shared, role, me, &msg)),
@@ -964,6 +978,16 @@ fn on_host(
         if owned >= cfg.max_rooms_per_ip {
             shared.metrics.limited(Limit::RoomsPerClient);
             return Err(ErrorKind::TooManyRooms);
+        }
+        // A room outlives its host's socket for a while, so the /48's limit on connections does
+        // not hold its rooms: one block could otherwise open rooms and leave until none is free.
+        if let Some(site) = ip.v6_site() {
+            let open = st.rooms_per_v6_site.get(&site).copied().unwrap_or(0);
+            if open >= cfg.max_rooms_per_v6_site {
+                shared.metrics.limited(Limit::RoomsPerV6Site);
+                return Err(ErrorKind::TooManyRooms);
+            }
+            *st.rooms_per_v6_site.entry(site).or_insert(0) += 1;
         }
         *st.rooms_per_ip.entry(ip).or_insert(0) += 1;
         let pow = random_b64(16);
@@ -1196,7 +1220,27 @@ fn on_join(
     Ok(Action::Reply(vec![reply]))
 }
 
-fn on_signal(shared: &Shared, role: &mut Role, msg: &Msg) -> Result<Action, ErrorKind> {
+/// Room for `n` more signal bytes of client `ip` ([`Config::signal_bytes`]), taken if so. A client
+/// the full table has no place for is let through (a flood of new ones must not shut people out).
+fn signal_bytes_left(
+    buckets: &mut HashMap<IpKey, Bucket>,
+    cfg: &Config,
+    ip: IpKey,
+    n: usize,
+    now: Instant,
+) -> bool {
+    let rule = cfg.signal_bytes;
+    if !buckets.contains_key(&ip) && buckets.len() >= cfg.max_tracked_ips {
+        return true;
+    }
+    buckets
+        .entry(ip)
+        .or_insert_with(|| Bucket::full(rule, now))
+        .take_n(rule, now, n as f64)
+        .is_ok()
+}
+
+fn on_signal(shared: &Shared, role: &mut Role, ip: IpKey, msg: &Msg) -> Result<Action, ErrorKind> {
     let cfg = &shared.config;
     let to = str_field(msg, "to")?.ok_or(ErrorKind::BadTarget)?;
     let to: &str = &to;
@@ -1208,13 +1252,13 @@ fn on_signal(shared: &Shared, role: &mut Role, msg: &Msg) -> Result<Action, Erro
     }
     let now = Instant::now();
     let mut st = shared.state.lock().unwrap_or_else(|e| e.into_inner());
+    let st = &mut *st;
     match role {
         Role::None => Err(ErrorKind::BadState),
         Role::Guest { room, gid } => {
             if to != "host" {
                 return Err(ErrorKind::BadTarget);
             }
-            let st = &mut *st;
             let Some(r) = st.rooms.get_mut(room.as_str()) else {
                 return Err(ErrorKind::NoPeer);
             };
@@ -1236,6 +1280,10 @@ fn on_signal(shared: &Shared, role: &mut Role, msg: &Msg) -> Result<Action, Erro
                 .or_insert_with(|| Window::new(now));
             if !client.hit(now, cfg.rate_window, cfg.max_signals_per_guest_client) {
                 shared.metrics.limited(Limit::ClientSignals);
+                return Err(ErrorKind::RateLimited);
+            }
+            if !signal_bytes_left(&mut st.signal_bytes, cfg, ip, data_text.len(), now) {
+                shared.metrics.limited(Limit::SignalBytes);
                 return Err(ErrorKind::RateLimited);
             }
             // A lobby: only knocks until the host lets this guest in (rooms.rs).
@@ -1281,6 +1329,11 @@ fn on_signal(shared: &Shared, role: &mut Role, msg: &Msg) -> Result<Action, Erro
             {
                 Metrics::inc(&shared.metrics.host_signals_dropped);
                 shared.metrics.limited(Limit::HostSignals);
+                return Ok(Action::Reply(Vec::new()));
+            }
+            if !signal_bytes_left(&mut st.signal_bytes, cfg, ip, data_text.len(), now) {
+                Metrics::inc(&shared.metrics.host_signals_dropped);
+                shared.metrics.limited(Limit::SignalBytes);
                 return Ok(Action::Reply(Vec::new()));
             }
             let lobby = r.lobby;
@@ -1408,6 +1461,8 @@ pub(crate) async fn sweeper(shared: Arc<Shared>, stun_table: Arc<Mutex<RateTable
                     .retain(|_, w| !w.expired(now, cfg.rate_window));
             }
             st.joins.sweep(now, cfg.rate_window);
+            st.signal_bytes
+                .retain(|_, b| !b.is_full(cfg.signal_bytes, now));
         }
         stun_table
             .lock()
@@ -1657,6 +1712,31 @@ mod tests {
         assert_eq!(got["data"], json!({"b": 2}));
     }
 
+    /// A client's signal bytes are limited over its guests and hosts together: past it the
+    /// host's signals are dropped (it stays) and a guest is refused.
+    #[test]
+    fn a_clients_signal_bytes_are_limited() {
+        let mut r = room1(Config {
+            signal_bytes: crate::throttle::Rule::new(1_000.0, 0.001),
+            ..Config::default()
+        });
+        let data = json!({"x": "y".repeat(500)});
+        let up = json!({"t": "signal", "to": "host", "data": data}).to_string();
+        let down = json!({"t": "signal", "to": r.gid, "data": data}).to_string();
+        let (role, me, _) = &mut r.guest;
+        assert!(handle_text(&r.sh, role, me, ip(), &up).is_ok());
+        assert!(r.host.2.try_recv().is_ok());
+        let (role, me, _) = &mut r.host;
+        assert!(handle_text(&r.sh, role, me, ip(), &down).is_ok());
+        assert!(r.guest.2.try_recv().is_err(), "dropped");
+        let (role, me, _) = &mut r.guest;
+        assert!(matches!(
+            handle_text(&r.sh, role, me, ip(), &up),
+            Err(ErrorKind::RateLimited)
+        ));
+        assert_eq!(r.sh.metrics.limited_by(Limit::SignalBytes), 2);
+    }
+
     #[test]
     fn a_bound_room_id_is_the_secrets_and_a_random_one_is_never_bound() {
         let a = random_b64(32);
@@ -1737,6 +1817,7 @@ mod tests {
             max_signals_per_guest: u32::MAX,
             max_signals_per_guest_client: u32::MAX,
             max_signals_per_host: u32::MAX,
+            signal_bytes: crate::throttle::Rule::new(1e12, 1e12),
             ..Config::default()
         };
         let mut r = room1(c);

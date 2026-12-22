@@ -115,9 +115,16 @@ pub struct Config {
     /// Signals a host may send per window, to all its guests together. Past it they are
     /// dropped, not forwarded; the host stays.
     pub max_signals_per_host: u32,
+    /// Signal bytes (`data`) one client may have forwarded, its guests and hosts in every room
+    /// together: a burst, then this many a second. Past it a host's signals are dropped and a
+    /// guest is refused `rate_limited`, as past the counts above.
+    pub signal_bytes: Rule,
     pub max_joins_per_ip: u32,
     pub max_rooms: usize,
     pub max_rooms_per_ip: usize,
+    /// Rooms of one IPv6 /48, those waiting for their host to come back included (a /48 holds
+    /// 65,536 of the /64s the per-client limit counts one by one).
+    pub max_rooms_per_v6_site: usize,
     pub max_stun_per_ip: u32,
     /// WebSocket connections open at once, in all (refused with HTTP 503 past it).
     pub max_connections: usize,
@@ -200,6 +207,11 @@ pub struct RoomsConfig {
     /// Cards on the hub (new ones refused past it, none evicted).
     pub max_ads: usize,
     pub max_ads_per_ip: usize,
+    /// Cards of one IPv6 /48.
+    pub max_ads_per_v6_site: usize,
+    /// How long a room code's fingerprint stays its room's after the room's card stopped
+    /// carrying it (its host reconnects, or restarts): another room with the same one waits.
+    pub ck_hold: Duration,
     /// Card creates per client per hour.
     pub creates_per_hour: u32,
     /// Leading zero bits the create's proof of work needs.
@@ -274,6 +286,11 @@ impl Default for RoomsConfig {
             geo_file: None,
             max_ads: 500,
             max_ads_per_ip: 2,
+            // A fifth of the hub's cards at most for one block.
+            max_ads_per_v6_site: 100,
+            // Longer than a host takes to come back (its tries are at most 40 s apart), short
+            // enough for one that comes back as another room (its data folder is gone).
+            ck_hold: Duration::from_secs(5 * 60),
             creates_per_hour: 10,
             pow_bits: 18,
             ad_max_age: Duration::from_secs(12 * 3600),
@@ -339,11 +356,18 @@ impl Default for Config {
             // Room for a home of three or four, each trying twice in the minute with such a page.
             max_signals_per_guest_client: 300,
             max_signals_per_host: 200,
+            // A try to join is about 20 KB (an offer or its answer, and the candidates), so the
+            // refill alone carries the 30 joins a minute an address may make, and the burst about
+            // 200 at once (everyone behind one shared address coming back after a hub restart).
+            signal_bytes: Rule::new(4.0 * 1024.0 * 1024.0, 16.0 * 1024.0),
             max_joins_per_ip: 30,
             max_rooms: 5_000,
             // A home behind carrier-grade NAT shares its IPv4 with others, and an engine that
             // restarts opens new rooms while its old ones wait out their reclaim time.
             max_rooms_per_ip: 8,
+            // Twice the connections one /48 may have open, so only rooms left behind meet it (a
+            // phone network gives each phone a /64 of a shared /48).
+            max_rooms_per_v6_site: 512,
             max_stun_per_ip: 60,
             // Fly's hard_limit is 2000 too; the hub enforces it itself anywhere else.
             max_connections: 2_000,
@@ -460,6 +484,11 @@ impl Config {
         num(get, "HUB_MAX_JOINS_PER_IP", &mut c.max_joins_per_ip)?;
         num(get, "HUB_MAX_ROOMS", &mut c.max_rooms)?;
         num(get, "HUB_MAX_ROOMS_PER_IP", &mut c.max_rooms_per_ip)?;
+        num(
+            get,
+            "HUB_MAX_ROOMS_PER_V6_SITE",
+            &mut c.max_rooms_per_v6_site,
+        )?;
         num(get, "HUB_MAX_STUN_PER_IP", &mut c.max_stun_per_ip)?;
         num(get, "HUB_MAX_TRACKED_IPS", &mut c.max_tracked_ips)?;
         num(get, "HUB_MAX_CONNECTIONS", &mut c.max_connections)?;
@@ -583,6 +612,7 @@ fn rooms_from_lookup(
     }
     num(get, "HUB_MAX_ADS", &mut r.max_ads)?;
     num(get, "HUB_MAX_ADS_PER_IP", &mut r.max_ads_per_ip)?;
+    num(get, "HUB_MAX_ADS_PER_V6_SITE", &mut r.max_ads_per_v6_site)?;
     num(get, "HUB_AD_CREATES_PER_HOUR", &mut r.creates_per_hour)?;
     num(get, "HUB_AD_POW_BITS", &mut r.pow_bits)?;
     secs(get, "HUB_AD_MAX_SECS", &mut r.ad_max_age)?;

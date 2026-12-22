@@ -1107,7 +1107,7 @@ pub(crate) mod tests {
                 .unwrap();
             let mut bad = whole;
             bad[at + last * BLOCK as usize + 100] ^= 1;
-            let e = read_all(bad).err().expect("refused").to_string();
+            let e = read_all(bad).expect_err("refused").to_string();
             assert!(e.contains("damaged"), "{name}: {e}");
         }
     }
@@ -1124,8 +1124,7 @@ pub(crate) mod tests {
             }
         };
         let e = read_all(with_inodes("update", wrong_image))
-            .err()
-            .expect("refused")
+            .expect_err("refused")
             .to_string();
         assert!(e.contains("damaged"), "{e}");
         read_all(with_inodes("update", |t| {

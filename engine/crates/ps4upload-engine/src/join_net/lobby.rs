@@ -127,6 +127,19 @@ fn take_approved(room: &str, gid: &str) -> Option<Approved> {
     with_book(|b| b.approved.remove(&(room.to_string(), gid.to_string())))
 }
 
+/// Another guest of the lobby was let in with the seat `token` (the same guest, back on a new hub
+/// connection before the hub said the old one left).
+fn seat_taken_up(token: &str) -> bool {
+    with_book(|b| {
+        b.approved.values().any(|a| {
+            a.at.elapsed() < APPROVED_FOR
+                && a.token
+                    .as_deref()
+                    .is_some_and(|t| crate::pad_link::same_key(t, token))
+        })
+    })
+}
+
 /// `gid` may send SDP/ICE in `room`: approved by a knock (lobby rooms take nothing else).
 pub(crate) fn may_offer(room: &str, gid: &str) -> bool {
     with_book(|b| {
@@ -251,7 +264,12 @@ async fn run(
     let _ = net.cmd.send(Cmd::RoomOpen(id.clone(), Kind::Join));
     let mut backoff = Duration::from_secs(1);
     loop {
-        let end = match super::hub::connect(&url).await {
+        // (The room may close, or move to another hub, while this one does not answer.)
+        let connected = tokio::select! {
+            r = super::hub::connect(&url) => r,
+            _ = ended(&mut stop) => break,
+        };
+        let end = match connected {
             Ok(ws) => session(ws, &url, &id, &secret, &notify, &mut stop, &net.cmd).await,
             Err(e) => {
                 crate::log_at!(Debug, "together", "room: the rooms hub is unreachable: {e}");
@@ -275,6 +293,11 @@ async fn run(
     }
     let _ = net.cmd.send(Cmd::RoomClose(id));
     crate::log_at!(Debug, "together", "room: lobby closed");
+}
+
+/// Resolves once the lobby is over (its [`Running`] went).
+async fn ended(stop: &mut watch::Receiver<()>) {
+    while stop.changed().await.is_ok() {}
 }
 
 fn jitter(d: Duration) -> Duration {
@@ -492,7 +515,7 @@ async fn session(
                         let _ = cmd.send(Cmd::Left { room: id.to_string(), gid: gid.clone() });
                         // Let in, then gone before connecting: the seat goes now (one whose
                         // peer connected, or who ever came in, keeps the resume window).
-                        if let Some(token) = approved {
+                        if let Some(token) = approved.filter(|t| !seat_taken_up(t)) {
                             let _ = cmd.send(Cmd::ReleaseUnconnected { room: id.to_string(), gid, token });
                         }
                     }
@@ -1260,6 +1283,31 @@ mod tests {
         let kinds: Vec<&str> = got.iter().map(|v| v["t"].as_str().unwrap_or("")).collect();
         assert_eq!(kinds, ["host", "leave"], "{got:?}");
         assert_eq!(got[0]["lobby"], true);
+    }
+
+    /// A guest back on a new hub connection with its seat's token keeps the seat when the hub says
+    /// the old connection left: only the last one let in with it gives an unused seat back.
+    #[test]
+    fn a_seat_taken_up_again_is_not_given_back_by_the_old_connection() {
+        let let_in = |gid: &str, token: &str| {
+            approve(
+                "lobbyT",
+                gid,
+                Approved {
+                    via: jr::Via::Rooms,
+                    at: Instant::now(),
+                    token: Some(token.to_string()),
+                },
+            )
+        };
+        let_in("old", "seat-1");
+        let_in("new", "seat-1");
+        let_in("else", "seat-2");
+        let t = take_approved("lobbyT", "old").unwrap().token.unwrap();
+        assert!(seat_taken_up(&t));
+        let t = take_approved("lobbyT", "new").unwrap().token.unwrap();
+        assert!(!seat_taken_up(&t));
+        assert!(take_approved("lobbyT", "else").is_some());
     }
 
     #[test]

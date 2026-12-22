@@ -279,7 +279,7 @@ Forwarded as `{"t":"signal","from":"host"|"<gid>","data":<data unchanged>}`.
 | `too_many_seats` | `join` from a client with 3 guests in that room already, or an IPv6 /48 with 6 (13.1.10) |
 | `rate_limited` | over a per-minute limit (below; a host's signals past its limit are dropped instead) |
 | `server_full` | `host` when the hub has 5,000 rooms |
-| `too_many_rooms` | `host` from a client that already has 8 rooms |
+| `too_many_rooms` | `host` from a client that already has 8 rooms, or an IPv6 /48 with 512 |
 | `no_peer` | signal to a guest that has gone (not fatal) |
 | `timeout` | a guest still in its room 3 minutes after it joined |
 | `unknown_client` | the client gate refused the socket (`enforce`: not one of our apps or pages), or a browser page sent `host`; an engine from before 13.0.17 gets the update text in `why` instead ("Clients") |
@@ -298,6 +298,8 @@ Forwarded as `{"t":"signal","from":"host"|"<gid>","data":<data unchanged>}`.
 | `join` attempts per client | 30 per minute (found or not) |
 | rooms on the hub | 5,000 |
 | rooms per client | 8 (a room counts toward its creator until removed) |
+| rooms per IPv6 /48 (`HUB_MAX_ROOMS_PER_V6_SITE`) | 512 (those waiting for their host included) |
+| signal `data` bytes per client, its guests and hosts in every room together | 4 MiB at once, then 16 KiB a second (past it: a host's are dropped, a guest gets `rate_limited`) |
 | open connections per client | 32 (HTTP 429 past it) |
 | open connections per IPv6 /48 | 256 (HTTP 429 past it) |
 | open connections on the hub | 2,000 (HTTP 503 past it) |
@@ -511,9 +513,9 @@ page that never sends the new fields sees no change. A room's own protocol numbe
 - `ad_gone` `why`: `unad`, `stale`, `expired`, `off` (rooms switched off), `blocked`, `old`
   (below `min_proto`).
 - `ad_refused` `why`: `pow`, `name` (room or host name), `game`, `bad` (another field, a card over
-  1 KiB, or a renewal with no card), `old`, `blocked`, `limit` (2 cards per client, 10 creates per
-  client an hour), `busy` (500 cards on the hub, or cut-back mode: new cards wait, none are
-  evicted), `rate` (more than about one update every 10 s; the card stays), `off`, `no_lobby`
+  1 KiB, or a renewal with no card), `old`, `blocked`, `limit` (2 cards per client, 100 per
+  IPv6 /48, 10 creates per client an hour), `busy` (500 cards on the hub, or cut-back mode for
+  memory: new cards wait, none are evicted), `rate` (more than about one update every 10 s; the card stays), `off`, `no_lobby`
   (an invite room). A refused update keeps the card as it was, except `old` and `blocked`.
 - The card (every field checked; unknown fields ignored, the whole at most 1 KiB):
 
@@ -620,7 +622,12 @@ code (New link, a renewal, an expired one replaced) is a card update with the ne
 replaces the old at once; a card without `ck` (no invite out right now) is found by none; a card
 that goes (`unad`, its socket, `stale`, `expired`, …) takes its `ck` with it. Two cards with the
 same `ck` (two codes whose fingerprints collide, about one chance in 2^128; or one engine's two
-rooms): the newest claim wins, and the other has it again when that card goes. A `ck` gives its
+rooms), or someone who was given the code listing it on a room of their own: it stays the first
+room's for as long as that card says it, and for 5 minutes after the card stopped saying it (its
+host reconnects or restarts: a lobby's id is its secret's, so it is the same room and has the
+code back at once; meanwhile `/rooms/find` answers `no_room`). Then the newest other card with it
+has it, so a host that comes back as another room (its data folder is gone) waits 5 minutes at
+most. The card itself is taken either way (`ad_ok`). A `ck` gives its
 code away to anyone who has it (6 characters: seconds of hashing), so the hub only looks rooms up
 by it: no answer, list, status, preview, metric, log line or error ever holds one. The hub keeps
 a `ck` only as long as its card and never computes one. The engine keeps one code for as long as
@@ -830,9 +837,10 @@ hour; a blocked client gets an empty 429 and the connection closed.
   private metrics listener with `authorization: Bearer <HUB_ADMIN_TOKEN>` (deploy/FLY.md).
 - Cut-back mode (automatic past 200 MiB resident or a projected 100 GB a month out; also
   `cutback on|off|auto`): list cache 30 s, 6 rooms a page, previews through the hub off, friends
-  lookups every 5 minutes, new cards refused (existing ones stay). Past 220 MiB new sockets get
-  503. One log line on each change.
-- Budgets (`config.rs`): `HUB_MAX_ADS` 500, `HUB_MAX_ADS_PER_IP` 2, `HUB_AD_CREATES_PER_HOUR` 10,
+  lookups every 5 minutes, and for memory (not for traffic) new cards refused (existing ones
+  stay). Past 220 MiB new sockets get 503. One log line on each change.
+- Budgets (`config.rs`): `HUB_MAX_ADS` 500, `HUB_MAX_ADS_PER_IP` 2, `HUB_MAX_ADS_PER_V6_SITE` 100,
+  `HUB_AD_CREATES_PER_HOUR` 10,
   `HUB_AD_POW_BITS` 18, `HUB_AD_MAX_SECS` 43200, `HUB_AD_RENEW_SECS` 150, `HUB_LOBBY_GUESTS` 16,
   `HUB_LIST_CACHE_SECS` 5, `HUB_LIST_PAGE_ITEMS` 12, `HUB_LIST_PAGE_BYTES` 2048,
   `HUB_MEM_CUTBACK_MIB` 200, `HUB_MEM_REFUSE_MIB` 220, `HUB_OUT_BUDGET_GB` 100, `HUB_GEO_FILE`.

@@ -824,9 +824,7 @@ fn clean_script_leftovers(app: &Path, alive: &dyn Fn(u32) -> bool) {
     };
     for e in entries.flatten() {
         let name = e.file_name();
-        let pid = name
-            .to_str()
-            .and_then(|n| script_leftover_pid(n, app_name));
+        let pid = name.to_str().and_then(|n| script_leftover_pid(n, app_name));
         if pid.is_none_or(alive) {
             continue;
         }

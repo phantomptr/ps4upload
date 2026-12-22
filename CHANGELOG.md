@@ -53,6 +53,10 @@ Another check of the whole app found the problems below.
 - **FTP and WebDAV: a list that can't be read in full is an error.** Files could be missing from a copy
   that said it was done.
 - **Reading from SFTP and other servers should be faster.** Not measured yet.
+- **Mesh Drive: a big file that was cut off goes on where it stopped** instead of starting over, as long
+  as PS4Upload stays open.
+- **A copy from one PS4 to another goes on by itself when both are back.** It gave up when the one it
+  reads from was off for a while.
 - **Health and Cleanup leave uploads from your other computers alone** while they run.
 
 **The rest**

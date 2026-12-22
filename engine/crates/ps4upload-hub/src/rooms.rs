@@ -1214,17 +1214,25 @@ impl Cutback {
     }
 }
 
+/// The room a code's fingerprint belongs to ([`RoomsState::link_ck`]).
+struct CkRoom {
+    room: String,
+    /// Its card stopped carrying it then: held for the room, and found by nobody.
+    gone: Option<Instant>,
+}
+
 /// The rooms part of the hub's state (inside its one mutex).
 pub(crate) struct RoomsState {
     pub(crate) ads: HashMap<String, Ad>,
     /// The rooms whose card carries each art id (`/rooms/art` looks ids up here instead of going
     /// through every card). Kept in step with `ads` by [`RoomsState::link_art`].
     art_rooms: HashMap<String, Vec<String>>,
-    /// The room whose card carries each code fingerprint (`ck`), for `/rooms/find`. Kept in step
-    /// with `ads` by [`RoomsState::link_ck`]. Two cards with one `ck` (two codes whose
-    /// fingerprints collide: about one chance in 2^128): the newest claim wins, and the other
-    /// takes the entry back when that one goes.
-    ck_rooms: HashMap<String, String>,
+    /// The room each code fingerprint (`ck`) belongs to, for `/rooms/find`. Kept in step with
+    /// `ads` by [`RoomsState::link_ck`]. The first room with a `ck` has it for as long as its
+    /// card says it and [`RoomsConfig::ck_hold`] after: anyone who was given the code could
+    /// otherwise list a room of their own with it, and people who type it would knock there, with
+    /// the room's password. A lobby's id is its host's secret's, so nobody else can be that room.
+    ck_rooms: HashMap<String, CkRoom>,
     /// Misses on `/rooms/find` per client (`find_misses`), per IPv6 /48 (`find_misses_v6_site`:
     /// a /48 holds 65,536 of the /64s counted as clients) and on the whole hub
     /// (`find_misses_all`); hits take nothing. At most `max_tracked` clients and sites, full
@@ -1233,6 +1241,8 @@ pub(crate) struct RoomsState {
     find_misses_site: HashMap<u64, Bucket>,
     find_misses_all: Option<Bucket>,
     ads_per_ip: HashMap<IpKey, usize>,
+    /// Cards per IPv6 /48.
+    ads_per_v6_site: HashMap<u64, usize>,
     creates: HashMap<IpKey, Bucket>,
     pub(crate) throttle: Throttle,
     /// Messages per WebSocket (by connection number), dropped when the connection ends.
@@ -1275,6 +1285,7 @@ impl RoomsState {
             find_misses_site: HashMap::new(),
             find_misses_all: None,
             ads_per_ip: HashMap::new(),
+            ads_per_v6_site: HashMap::new(),
             creates: HashMap::new(),
             throttle: Throttle::new(cfg.throttle, cfg.escalation, max_tracked),
             conn_rate: HashMap::new(),
@@ -1398,29 +1409,54 @@ impl RoomsState {
         }
     }
 
-    /// Moves `room` from the fingerprint `old` to `new` (either may be none). Call it after
-    /// `ads` holds the room's new card (or no longer holds the room).
+    /// Moves `room` from the fingerprint `old` to `new` (either may be none). The old one stays
+    /// held for it; a new one another room has or holds stays that room's.
     fn link_ck(&mut self, room: &str, old: Option<&str>, new: Option<&str>) {
         if old == new {
             return;
         }
         if let Some(o) = old {
-            if self.ck_rooms.get(o).is_some_and(|r| r == room) {
-                self.ck_rooms.remove(o);
-                // Another card with the same fingerprint (newest first) takes it back.
-                let other = self
-                    .ads
-                    .iter()
-                    .filter(|(r, a)| r.as_str() != room && a.card.ck.as_deref() == Some(o))
-                    .max_by_key(|(_, a)| a.created)
-                    .map(|(r, _)| r.clone());
-                if let Some(r) = other {
-                    self.ck_rooms.insert(o.to_string(), r);
-                }
+            if let Some(h) = self.ck_rooms.get_mut(o).filter(|h| h.room == room) {
+                h.gone = Some(Instant::now());
             }
         }
         if let Some(n) = new {
-            self.ck_rooms.insert(n.to_string(), room.to_string());
+            let h = self
+                .ck_rooms
+                .entry(n.to_string())
+                .or_insert_with(|| CkRoom {
+                    room: room.to_string(),
+                    gone: None,
+                });
+            if h.room == room {
+                h.gone = None;
+            }
+        }
+    }
+
+    /// Fingerprints held for a room that did not come back within `hold` are let go: the newest
+    /// other card that carries one has it now.
+    fn sweep_ck(&mut self, hold: std::time::Duration, now: Instant) {
+        let over: Vec<String> = self
+            .ck_rooms
+            .iter()
+            .filter(|(_, h)| {
+                h.gone
+                    .is_some_and(|t| now.saturating_duration_since(t) >= hold)
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in over {
+            let next = self
+                .ads
+                .iter()
+                .filter(|(_, a)| a.card.ck.as_deref() == Some(k.as_str()))
+                .max_by_key(|(_, a)| a.created)
+                .map(|(r, _)| r.clone());
+            match next {
+                Some(room) => self.ck_rooms.insert(k, CkRoom { room, gone: None }),
+                None => self.ck_rooms.remove(&k),
+            };
         }
     }
 
@@ -1432,6 +1468,14 @@ impl RoomsState {
             *n -= 1;
             if *n == 0 {
                 self.ads_per_ip.remove(&ad.owner);
+            }
+        }
+        if let Some(site) = ad.owner.v6_site() {
+            if let Some(n) = self.ads_per_v6_site.get_mut(&site) {
+                *n -= 1;
+                if *n == 0 {
+                    self.ads_per_v6_site.remove(&site);
+                }
             }
         }
         self.previews.remove(room);
@@ -1576,10 +1620,19 @@ pub(crate) fn on_ad(
     let Some(text) = ad else {
         return refused(sh, "bad");
     };
-    if lobby.cutback.is_some() || lobby.ads.len() >= cfg.max_ads {
+    // (Not for traffic: a card costs next to none, and one client with a flood of signals could
+    // otherwise keep every new room off the list.)
+    let cut = matches!(lobby.cutback, Some(Cutback::Memory | Cutback::Manual));
+    if cut || lobby.ads.len() >= cfg.max_ads {
         return refused(sh, "busy");
     }
     if lobby.ads_per_ip.get(&ip).copied().unwrap_or(0) >= cfg.max_ads_per_ip {
+        return refused(sh, "limit");
+    }
+    let site = ip.v6_site();
+    if site.is_some_and(|s| {
+        lobby.ads_per_v6_site.get(&s).copied().unwrap_or(0) >= cfg.max_ads_per_v6_site
+    }) {
         return refused(sh, "limit");
     }
     let creates = per_hour(cfg.creates_per_hour);
@@ -1637,6 +1690,9 @@ pub(crate) fn on_ad(
     );
     lobby.link_ck(room_id, None, ck.as_deref());
     *lobby.ads_per_ip.entry(ip).or_insert(0) += 1;
+    if let Some(s) = site {
+        *lobby.ads_per_v6_site.entry(s).or_insert(0) += 1;
+    }
     m.ads.inc("created");
     // The nonce is spent: the next create (after this card ends) needs a new one, sent then.
     if let Some(r) = st.rooms.get_mut(room_id) {
@@ -1864,6 +1920,7 @@ pub(crate) fn tick_rooms(sh: &Shared, st: &mut State, resident: Option<u64>, now
     withdraw_disallowed(sh, st);
     // Budgets.
     let lobby = &mut st.lobby;
+    lobby.sweep_ck(cfg.ck_hold, now);
     lobby.traffic.add(now, sh.rooms.out_bytes.total());
     lobby.projected = lobby.traffic.projected(now);
     lobby.resident = resident;
@@ -2762,7 +2819,8 @@ pub(crate) async fn find_handler(
     }
     let found = k
         .and_then(|k| lobby.ck_rooms.get(k))
-        .and_then(|r| lobby.ads.get(r).map(|a| (r, a)))
+        .filter(|h| h.gone.is_none())
+        .and_then(|h| lobby.ads.get(&h.room).map(|a| (&h.room, a)))
         .map(|(r, a)| {
             let mut e = status_entry(a);
             e.insert("room".into(), json!(r));
