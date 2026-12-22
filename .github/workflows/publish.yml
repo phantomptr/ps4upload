@@ -570,18 +570,26 @@ jobs:
           # and only at the top of that type's folder. bundle/appimage/tools/ holds Tauri's own
           # linuxdeploy AppImages, which a search of the whole bundle tree picked instead (and
           # then wanted a .sig for). None, or more than one, is an error, never a guess.
+          # Its path is left in $the_one. No subshell or other program here: on windows-11-arm this
+          # step twice ended with code 4 and no word before the first copy, where find, sort and
+          # three subshells ran.
+          shopt -s nullglob
           one() { # one <bundle subfolder> <name pattern>
-            local dir="$bundle/$1" f found=()
-            # A read loop, not mapfile: macOS runs bash 3.2.
-            while IFS= read -r f; do found+=("$f"); done \
-              < <(find "$dir" -mindepth 1 -maxdepth 1 -type f -name "$2" 2>/dev/null | sort)
+            local dir="$bundle/$1" f found
+            found=()
+            # shellcheck disable=SC2231 # $2 is the pattern
+            for f in "$dir"/$2; do
+              if [ -f "$f" ]; then found+=("$f"); fi
+            done
             if [ "${#found[@]}" -ne 1 ]; then
               echo "::error::expected one $2 in $dir, found ${#found[@]}: ${found[*]:-none}" >&2
               ls -R "$bundle" >&2 || true
               exit 1
             fi
-            printf '%s' "${found[0]}"
+            the_one="${found[0]}"
           }
+          # Which command it was, should it happen again.
+          if [ "$PLATFORM" = windows ]; then set -x; fi
           # Copies an installer and, with updater signing on, its .sig (Tauri writes it next to
           # the file); create-release puts the signatures in latest.json.
           signed() {
@@ -592,18 +600,21 @@ jobs:
           }
           case "$PLATFORM" in
             macos)
-              dmg="$(one dmg 'PS4Upload*.dmg')"
+              one dmg 'PS4Upload*.dmg'
+              dmg="$the_one"
               cp -v "$dmg" "$out/PS4Upload.dmg"
               # What the updater installs on a Mac: the app bundle, packed.
               if [ "$UPDATER_SIGNING" = true ]; then
-                tgz="$(one macos 'PS4Upload*.app.tar.gz')"
+                one macos 'PS4Upload*.app.tar.gz'
+                tgz="$the_one"
                 signed "$tgz" PS4Upload.app.tar.gz
               fi
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             linux)
-              app="$(one appimage 'PS4Upload*.AppImage')"
+              one appimage 'PS4Upload*.AppImage'
+              app="$the_one"
               # The portable zip: the AppImage, the launcher that starts it without FUSE and with
               # the white-screen fixes (scripts/release/linux-launcher.sh), and the licence.
               stage="$RUNNER_TEMP/zip"
@@ -618,15 +629,18 @@ jobs:
               # The bare AppImage too, for AppImage managers.
               signed "$app" PS4Upload.AppImage
               chmod +x "$out/PS4Upload.AppImage"
-              deb="$(one deb 'PS4Upload*.deb')"
+              one deb 'PS4Upload*.deb'
+              deb="$the_one"
               signed "$deb" PS4Upload.deb
-              rpm="$(one rpm 'PS4Upload*.rpm')"
+              one rpm 'PS4Upload*.rpm'
+              rpm="$the_one"
               signed "$rpm" PS4Upload.rpm
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-engine" "$out/ps4upload-engine"
               cp -v "engine/target/$RUST_TARGET/release/ps4upload-unrar" "$out/ps4upload-unrar"
               ;;
             windows)
-              setup="$(one nsis 'PS4Upload*-setup.exe')"
+              one nsis 'PS4Upload*-setup.exe'
+              setup="$the_one"
               signed "$setup" PS4Upload-setup.exe
               # The no-install zip: the app, its engine, the RAR helper and the PS4 helper side by
               # side (the app finds the engine next to itself, the engine the others next to itself).

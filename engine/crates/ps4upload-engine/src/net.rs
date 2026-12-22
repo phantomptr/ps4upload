@@ -347,7 +347,7 @@ fn shared_allowed(allow: &[AllowRule], shared: &[IpAddr]) -> Option<String> {
         "{ALLOW_IP_ENV} lets {ip} in, which is Docker's own address: every device that reaches \
          the published port looks like it, so all of them can use this engine. Use host \
          networking (--network host, Linux), or publish the port on this computer only \
-         (-p 127.0.0.1:19310:19310)."
+         (-p 127.0.0.1:19310:19310); if it already is, this is fine."
     ))
 }
 
@@ -356,9 +356,10 @@ fn refusal(ip: IpAddr, shared: bool) -> String {
     if shared {
         return format!(
             "this engine refused {ip}. That is Docker's own address: every device on your network \
-             looks like it here, so do not allow it. Run the container with host networking \
-             (--network host, Linux) and allow your own computer, or publish the port on this \
-             computer only (-p 127.0.0.1:19310:19310)."
+             looks like it here, so do not allow it as it is. Run the container with host \
+             networking (--network host, Linux) and allow your own computer. Or publish the port \
+             on this computer only (-p 127.0.0.1:19310:19310): then nobody else can look like it, \
+             and {ALLOW_IP_ENV}={ip} lets this computer in."
         );
     }
     format!(
@@ -921,11 +922,10 @@ mod tests {
         assert!(!stands_for_many(ip("192.168.1.1"), Some(ip("192.168.1.1"))));
 
         let said = refusal(ip("172.17.0.1"), true);
-        assert!(!said.contains(ALLOW_IP_ENV), "{said}");
-        assert!(
-            said.contains("--network host") && said.contains("-p 127.0.0.1:"),
-            "{said}"
-        );
+        assert!(said.contains("--network host"), "{said}");
+        // Only once the port is published on this computer alone.
+        let (alone, allow) = (said.find("-p 127.0.0.1:"), said.find(ALLOW_IP_ENV));
+        assert!(alone.is_some() && alone < allow, "{said}");
         let said = refusal(ip("192.168.1.20"), false);
         assert!(said.contains("PS4UPLOAD_ALLOW_IP=192.168.1.20"), "{said}");
 
