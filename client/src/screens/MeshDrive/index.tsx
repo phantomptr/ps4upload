@@ -91,6 +91,8 @@ function statusOf(
             `${consoleName} is away: synced through a linked console`,
           ),
         };
+      // In sync, and something a person should see to (the clocks).
+      if (detail) return { tone: "warn", short: tr("drive_badge_synced", undefined, "In sync"), long: detail };
       return {
         tone: "good",
         short: tr("drive_badge_synced", undefined, "In sync"),

@@ -126,6 +126,18 @@ void knock_object(json::Writer &w, const JoinExtras &x, const char *name, const 
 #endif
 }
 
+void knock_resume_object(json::Writer &w, const char *token) noexcept
+{
+    w.raw("{\"resume\":").str(token).raw("}");
+}
+
+void read_knock_seat(const json::Doc &d, int obj, char *token, std::size_t cap) noexcept
+{
+    char tok[80] = {};
+    if (d.str(d.get(obj, "token"), tok, sizeof tok) && tok[0])
+        std::snprintf(token, cap, "%s", tok);
+}
+
 void Guest::knock_json(json::Writer &w) noexcept
 {
     knock_object(w, extras_, name_, version_);
@@ -171,9 +183,7 @@ int Guest::knock_answer(const json::Doc &d, int obj, const char *gid, KnockSend 
     {
         // Let in: seated (or watching) on the host's engine, which waits for this guest's hello
         // with the token (join.rs "knocked"). A hello without it is nobody's there.
-        char tok[80] = {};
-        if (!token_[0] && d.str(d.get(obj, "token"), tok, sizeof tok) && tok[0])
-            std::snprintf(token_, sizeof token_, "%s", tok);
+        read_knock_seat(d, obj, token_, sizeof token_);
         return 1;
     }
     if (d.str_is(k, "no"))
@@ -260,6 +270,22 @@ bool Guest::route_open_rtc(net::WsClient &ws, const route::Candidate &c, int way
     char mid[32] = "0";
     char gid[40] = {};
     HubSend hs{hub};
+    // Let in before (a drop, or "Back to game"): the knock names the seat held for this guest. It
+    // goes as a new guest's once that is refused. (Not a knock only: its "ok" must name a way, and
+    // only a new guest's does.)
+    bool resuming = knocking && peer && token_[0];
+    const auto send_knock = [&]() {
+        char k[600];
+        json::Writer w(k, sizeof k);
+        w.raw("{\"knock\":");
+        if (resuming)
+            knock_resume_object(w, token_);
+        else
+            knock_json(w);
+        w.raw("}");
+        if (w.ok())
+            hub_signal(&hs, k);
+    };
     std::uint64_t deadline = t0 + kTryUs;
     if ((peer && !ch) || !hub || !offer || !answer || !dbuf)
     {
@@ -335,13 +361,7 @@ bool Guest::route_open_rtc(net::WsClient &ws, const route::Candidate &c, int way
         if (knock_again && now >= knock_again && knocking && hub->is_open())
         {
             knock_again = 0;
-            char k[600];
-            json::Writer w(k, sizeof k);
-            w.raw("{\"knock\":");
-            knock_json(w);
-            w.raw("}");
-            if (w.ok())
-                hub_signal(&hs, k);
+            send_knock();
         }
         // what STUN found: trickled (held until the offer went)
         char line[160];
@@ -382,15 +402,6 @@ bool Guest::route_open_rtc(net::WsClient &ws, const route::Candidate &c, int way
             for (int i = 0; i < n_own_early; ++i)
                 trickled += signal_candidate(hs, own_early[i], mid);
             n_own_early = 0;
-        };
-        const auto send_knock = [&]() {
-            char k[600];
-            json::Writer w(k, sizeof k);
-            w.raw("{\"knock\":");
-            knock_json(w);
-            w.raw("}");
-            if (w.ok())
-                hub_signal(&hs, k);
         };
         if (d.str_is(t, "joined") && !offer_sent)
         {
@@ -445,6 +456,16 @@ bool Guest::route_open_rtc(net::WsClient &ws, const route::Candidate &c, int way
         const int data = d.get(0, "data");
         if (knocking && d.get(data, "knock") >= 0)
         {
+            if (resuming)
+            {
+                resuming = false;
+                if (d.str_is(d.get(data, "knock"), "no"))
+                {
+                    log("route: the seat is not held any more; asking the host again");
+                    send_knock();
+                    continue;
+                }
+            }
             bool extend = false;
             char why[24] = {};
             const int r = knock_answer(d, data, gid, hub_signal, &hs, why, sizeof why, &extend);

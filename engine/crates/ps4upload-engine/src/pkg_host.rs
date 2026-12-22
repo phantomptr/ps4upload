@@ -1135,8 +1135,6 @@ mod tests {
         b
     }
 
-    /// A package an install may still ask for is in use however long ago it last did; one whose
-    /// install is over, only for a moment.
     /// The next pieces are read while one is being sent, no more than `ahead` of them (and the one
     /// in hand), and reading stops with the one who takes them.
     #[tokio::test]
@@ -1177,6 +1175,8 @@ mod tests {
         assert_eq!(said, [true, false]);
     }
 
+    /// A package an install may still ask for is in use however long ago it last did; one whose
+    /// install is over, only for a moment.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_package_is_in_use_until_its_install_is_over() {
         let st = crate::tests::state(None);

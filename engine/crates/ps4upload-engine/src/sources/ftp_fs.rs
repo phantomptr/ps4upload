@@ -190,9 +190,31 @@ fn listed_links(lines: &[String], mlsd: bool) -> Vec<String> {
         .collect()
 }
 
+/// Whether a listing line nothing here could read may be a file's, rather than a heading
+/// ("total 12", in any language), the folder itself or a device.
+fn may_be_a_file(line: &str, mlsd: bool) -> bool {
+    let line = line.trim();
+    if mlsd {
+        let facts = line.split(' ').next().unwrap_or("").to_ascii_lowercase();
+        return !line.is_empty()
+            && !facts
+                .split(';')
+                .any(|f| f == "type=cdir" || f == "type=pdir");
+    }
+    let first = line.split_whitespace().next().unwrap_or("");
+    let device = first.len() >= 10 && matches!(first.as_bytes()[0], b'c' | b'b' | b'p' | b's');
+    let words = line.split_whitespace().count();
+    !line.starts_with("total ") && !device && (words >= 3 || line.starts_with('+'))
+}
+
 /// Turn a directory listing into entries: MLSD lines when the server speaks it, else the
 /// Unix `ls -l` or Windows `DIR` lines `LIST` returns. `.` and `..` are dropped.
 pub fn parse_listing(lines: &[String], mlsd: bool) -> Vec<Entry> {
+    read_listing(lines, mlsd).0
+}
+
+/// [`parse_listing`], and how many lines that may be files could not be read.
+fn read_listing(lines: &[String], mlsd: bool) -> (Vec<Entry>, usize) {
     let mut unread = 0usize;
     let mut out: Vec<Entry> = lines
         .iter()
@@ -208,7 +230,7 @@ pub fn parse_listing(lines: &[String], mlsd: bool) -> Vec<Entry> {
                 // The library wants a date it can read (an English month, a real day), and a line
                 // it refuses was a file that just wasn't there: name and size are all we need.
                 let e = plain_listing_line(l, mlsd);
-                if e.is_none() && !l.trim().is_empty() && !l.starts_with("total ") {
+                if e.is_none() && may_be_a_file(l, mlsd) {
                     unread += 1;
                 }
                 return e.filter(|e| e.name != "." && e.name != "..");
@@ -239,7 +261,7 @@ pub fn parse_listing(lines: &[String], mlsd: bool) -> Vec<Entry> {
         );
     }
     out.sort_by_key(|e| e.name.to_lowercase());
-    out
+    (out, unread)
 }
 
 #[derive(Clone)]
@@ -528,6 +550,8 @@ pub struct FtpFs {
     pages: super::Pages,
     /// Links (server paths) whose file's size this server did not say.
     unsized_links: StdMutex<std::collections::HashSet<String>>,
+    /// Folders (server paths) whose last listing had lines that could not be read.
+    unread: StdMutex<std::collections::HashSet<String>>,
 }
 
 /// `path` ("/games/x") under `home` ("/ftp/t") on the server.
@@ -596,6 +620,7 @@ impl FtpFs {
             session: Mutex::new(session),
             pages: Default::default(),
             unsized_links: StdMutex::default(),
+            unread: StdMutex::default(),
         })
     }
 
@@ -679,7 +704,7 @@ impl FtpFs {
     async fn list_on(&self, s: &mut Ftp, dir: &str) -> Result<Vec<Entry>, RemoteError> {
         let host = self.host.as_str();
         let mlsd = self.mlsd;
-        let (mut entries, links) = timed(host, "a folder listing", async {
+        let (mut entries, unread, links) = timed(host, "a folder listing", async {
             // Into the folder, then list it with no argument (as common FTP clients do): many servers
             // (Pure-FTPd, a Keenetic router's) read a LIST/MLSD argument as a pattern, so a
             // folder named "[PS4] Hellblade [RUS text, …]" listed by its path matched nothing
@@ -705,11 +730,11 @@ impl FtpFs {
             };
             match listed {
                 Ok(lines) => {
-                    let entries = parse_listing(&lines, mlsd);
+                    let (entries, unread) = read_listing(&lines, mlsd);
                     if here == Some(false) && entries.is_empty() {
                         return Err(not_there());
                     }
-                    Ok((entries, listed_links(&lines, mlsd)))
+                    Ok((entries, unread, listed_links(&lines, mlsd)))
                 }
                 Err(FtpError::UnexpectedResponse(r)) if r.status.code() == 550 => {
                     Err(RemoteError::NotFound(format!("{dir} not found")))
@@ -718,6 +743,14 @@ impl FtpFs {
             }
         })
         .await?;
+        {
+            let mut folders = self.unread.lock().unwrap_or_else(|e| e.into_inner());
+            if unread > 0 {
+                folders.insert(dir.to_string());
+            } else {
+                folders.remove(dir);
+            }
+        }
         // A link to a file is listed with the file's size, which SIZE gives (it follows the
         // link). A link to a folder stays as listed; so does any link on a server without SIZE,
         // and those are noted: their real size is not known (see `open`).
@@ -980,6 +1013,15 @@ impl RemoteFile for FtpFile {
             }
             got += n;
         }
+        // Nothing at all, and not the end: the connection was lost (a transfer left open that the
+        // server has closed since, or one it broke off at once). An error, so the read is tried
+        // again on a new sign-in.
+        if got == 0 {
+            return Err(RemoteError::Io(format!(
+                "{}: the connection closed before the read began",
+                self.host
+            )));
+        }
         out.truncate(got);
         let at = offset + got as u64;
         if at >= self.size {
@@ -1013,6 +1055,18 @@ impl RemoteFs for FtpFs {
 
     async fn list(&self, path: &str, cursor: Option<String>) -> Result<Page, RemoteError> {
         self.pages.page(path, cursor, || self.entries(path)).await
+    }
+
+    fn unread_in(&self, path: &str, below: bool) -> Option<String> {
+        let top = under(&self.home, path);
+        let top = top.trim_end_matches('/');
+        let folders = self.unread.lock().unwrap_or_else(|e| e.into_inner());
+        let found = folders.iter().find(|f| {
+            f.trim_end_matches('/')
+                .strip_prefix(top)
+                .is_some_and(|rest| rest.is_empty() || (below && rest.starts_with('/')))
+        });
+        found.cloned()
     }
 
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError> {
@@ -1707,7 +1761,7 @@ mod tests {
         // The folders it holds, shared by its sessions.
         let folders: Arc<std::sync::Mutex<std::collections::HashSet<String>>> =
             Arc::new(std::sync::Mutex::new(
-                ["/", GLOB_DIR, "/torrents", "/liar"]
+                ["/", GLOB_DIR, "/torrents", "/liar", "/odd"]
                     .map(str::to_string)
                     .into(),
             ));
@@ -1779,6 +1833,10 @@ mod tests {
                                     );
                                     d.write_all(row.as_bytes()).await.ok();
                                 }
+                                if at == "/odd" {
+                                    let rows = b"insgesamt 4\r\nFILE game.pkg 1000 bytes\r\n";
+                                    d.write_all(rows).await.ok();
+                                }
                                 drop(d);
                                 "226 Options: -l".into()
                             }
@@ -1812,6 +1870,57 @@ mod tests {
             }
         });
         port
+    }
+
+    /// A folder listed in a way nothing here reads still opens in the browser, and is refused as a
+    /// copy: the files on those lines would be missing from it, and it would end as done.
+    #[tokio::test]
+    async fn a_folder_with_unread_lines_is_not_copied() {
+        let port = globbing_server().await;
+        let mut conn = crate::sources::store::conn("t", crate::sources::store::Protocol::Ftp);
+        conn.host = "127.0.0.1".into();
+        conn.port = port;
+        conn.user = "t".into();
+        let secret = Secret::Password {
+            password: "t".into(),
+        };
+        let fs = FtpFs::connect(&conn, &secret, false).await.unwrap();
+        assert!(fs.list("/odd", None).await.unwrap().entries.is_empty());
+        fs.list("/torrents", None).await.unwrap();
+        assert_eq!(fs.unread_in("/odd", false).as_deref(), Some("/odd"));
+        assert_eq!(fs.unread_in("/", true).as_deref(), Some("/odd"));
+        assert_eq!(fs.unread_in("/", false), None);
+        assert!(super::super::listed_whole(&fs, "/torrents", true).is_ok());
+        assert!(matches!(
+            super::super::listed_whole(&fs, "/odd", true),
+            Err(RemoteError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn a_heading_is_not_a_file_that_could_not_be_read() {
+        let unread = |l: &[&str], mlsd: bool| read_listing(&lines(l), mlsd).1;
+        assert_eq!(
+            unread(&["total 12", "insgesamt 4", "итого 7", ""], false),
+            0
+        );
+        assert_eq!(
+            unread(&["crw-rw-rw- 1 root root 1, 3 Nov 6 12:00 null"], false),
+            0
+        );
+        assert_eq!(
+            unread(&["+i8388621.48594,m825718503,r,s280,\tx.html"], false),
+            1
+        );
+        assert_eq!(unread(&["FILE game.pkg 1000 bytes"], false), 1);
+        assert_eq!(
+            unread(
+                &["type=cdir;modify=bad; .", "type=pdir;modify=bad; .."],
+                true
+            ),
+            0
+        );
+        assert_eq!(unread(&["modify=bad;size=5; game.pkg"], true), 1);
     }
 
     /// A rename asks the server only after the target is known free: a name in the listing in
@@ -2016,6 +2125,25 @@ mod tests {
         assert_eq!(first, &BODY[..10]);
         let rest = f.read_at(10, BODY.len() as u64 - 10).await.unwrap();
         assert_eq!(rest, &BODY[10..], "the rest of the file came back empty");
+    }
+
+    /// A transfer the server closes before its first byte is a lost connection, which is tried
+    /// again, and not an empty answer, which ended the copy.
+    #[tokio::test]
+    async fn a_transfer_closed_before_it_began_is_an_error() {
+        static BODY: &[u8] = b"0123456789";
+        let port = dropping_server(BODY, 0).await;
+        let mut conn = crate::sources::store::conn("t", crate::sources::store::Protocol::Ftp);
+        conn.host = "127.0.0.1".into();
+        conn.port = port;
+        conn.user = "t".into();
+        let secret = Secret::Password {
+            password: "t".into(),
+        };
+        let fs = FtpFs::connect(&conn, &secret, false).await.unwrap();
+        let f = fs.open("/f.bin").await.unwrap();
+        assert!(matches!(f.read_at(0, 10).await, Err(RemoteError::Io(_))));
+        assert_eq!(f.read_at(0, 10).await.unwrap(), BODY);
     }
 
     /// The same against a real Pure-FTPd: in `<dir>`, make the report's folder

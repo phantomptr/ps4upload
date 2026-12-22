@@ -587,6 +587,45 @@ impl Queue {
         })
     }
 
+    /// Whether an item waits in this PS4's line, and whether one runs.
+    pub(crate) fn line_on(&self, addr: &str) -> (bool, bool) {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        let book = self.book();
+        let waits = book
+            .items
+            .iter()
+            .any(|i| i.console == key && i.status.waiting());
+        (waits, book.running_on(&key).is_some())
+    }
+
+    /// The PS4 at `from` is at `to` now: what waits in its line waits there (console_move.rs). An
+    /// upload goes on from what the PS4 holds: its job's id is in its request.
+    pub(crate) fn move_console(self: &Arc<Self>, from: &str, to: &str) {
+        let key = |a: &str| ps4upload_ava1::client::host_of(a).to_ascii_lowercase();
+        let (was, now) = (key(from), key(to));
+        let mut left = Vec::new();
+        for i in self
+            .book()
+            .items
+            .iter_mut()
+            .filter(|i| i.console == was && i.status.waiting())
+        {
+            i.console = now.clone();
+            i.addr = to.to_string();
+            if i.kind != Kind::Install {
+                left.extend(i.job.take());
+            }
+        }
+        // A paused item's transfer would go on at the old address.
+        if let Some(t) = self.transfers.get() {
+            for id in &left {
+                t.cancel(id);
+            }
+        }
+        self.save_now();
+        self.kick(&now);
+    }
+
     /// The PS4s whose helper does not answer while an upload is next in their line.
     pub fn waits_for(&self) -> Vec<String> {
         let book = self.book();

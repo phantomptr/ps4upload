@@ -44,6 +44,10 @@ const STORE_KEYS: Record<string, string> = {
   schedules: "schedules_title",
   remote_play: "remote_play",
   mesh_drives: "drive_title",
+  fan: "fan_title",
+  cheats: "nav_cheats",
+  drive_names: "files_drives",
+  queue: "queue_title",
 };
 
 /** Moves everything kept for the PS4, then switches to it: its screens read the new address with

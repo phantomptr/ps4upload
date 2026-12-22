@@ -17,7 +17,8 @@
 //! * `orphan_addcont`: add-ons in `/user/addcont` for a game that is not installed. No fix from
 //!   here: the PS4 keeps them for when the game comes back.
 //! * `leftover`: an upload that never finished (`.ava-part`) or a write that was cut off
-//!   (`.ps4upload.tmp`) in `/data` or `/data/pkg`, or a speed test's file left in the helper's
+//!   (`.ps4upload.tmp`) in `/data` or `/data/pkg`, not written to for ten minutes (a newer one may
+//!   be going on from this app on another computer), or a speed test's file left in the helper's
 //!   `/data/ps4upload/speedtest` for over ten minutes (none while a test runs). Fix: `delete`.
 //!
 //! Nothing outside what [`crate::path_policy::cleanup_may_delete`] allows is ever deleted.
@@ -209,24 +210,28 @@ async fn folder_names(
     }
 }
 
-/// The leftovers in [`LEFTOVER_DIRS`], without those this engine's uploads still need.
+/// The leftovers in [`LEFTOVER_DIRS`], without those this engine's uploads still need and those
+/// written to just now, which another engine's may.
 pub async fn leftovers(st: &AppState, c: &Client, addr: &str) -> Vec<(String, u64)> {
+    use crate::cleanup::{part_is_new, written_lately, PART_AGE_S};
     let dests = crate::cleanup::upload_dests(st, addr);
+    let now = crate::logs::now_ms() / 1000;
     let mut out = Vec::new();
     for dir in LEFTOVER_DIRS {
         if let Ok(list) = list_all(c, addr, dir).await {
             for e in list.into_iter().filter(|e| is_leftover(&e.name)) {
                 let path = join(dir, &e.name);
-                if !crate::cleanup::in_progress(&path, &dests) {
-                    out.push((path, e.size));
+                if crate::cleanup::in_progress(&path, &dests)
+                    || written_lately(e.mtime, now, PART_AGE_S)
+                    || (e.is_dir() && part_is_new(c, addr, &path, now, PART_AGE_S).await)
+                {
+                    continue;
                 }
+                out.push((path, e.size));
             }
         }
     }
     if !st.speed_tests.running_on(addr) {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
         if let Ok(list) = list_all(c, addr, SPEEDTEST_DIR).await {
             for e in list
                 .into_iter()

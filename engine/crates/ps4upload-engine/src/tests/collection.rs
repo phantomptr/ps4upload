@@ -303,6 +303,18 @@ async fn a_copy_in_the_queue_is_neither_removed_nor_renamed() {
     let (_, v) = req(a, "POST", "/api/library/rename", &body(name)).await;
     assert_eq!(v["items"][0]["state"], "in_use", "{v}");
     assert!(std::path::Path::new(extra).is_file());
+    // So does one in a folder that waits to be sent.
+    let id = st.queue.items()[0].id.clone();
+    req(a, "POST", &format!("/api/queue/{id}/remove"), b"{}").await;
+    let folder = std::path::Path::new(extra).parent().unwrap();
+    let job = json!({"addr": "192.0.2.10", "kind": "upload", "paused": true,
+                     "request": {"src": folder, "dest": "/data"}});
+    let (code, v) = req(a, "POST", "/api/queue", &body(job)).await;
+    assert_eq!(code, 201, "{v}");
+    let remove = "/api/collection/extras/remove";
+    let (_, v) = req(a, "POST", remove, &body(gone.clone())).await;
+    assert_eq!(v["removed"], json!([]), "{v}");
+    assert!(std::path::Path::new(extra).is_file());
     // Out of the queue, it goes.
     let id = st.queue.items()[0].id.clone();
     req(a, "POST", &format!("/api/queue/{id}/remove"), b"{}").await;

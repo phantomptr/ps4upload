@@ -314,6 +314,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/pad/ws"),
     ("POST", "/api/payload/send"),
     ("GET", "/api/payloads/catalog"),
+    ("POST", "/api/payloads/elf-loader"),
     ("GET", "/api/payloads/sources"),
     ("POST", "/api/payloads/sources"),
     ("DELETE", "/api/payloads/sources/{id}"),

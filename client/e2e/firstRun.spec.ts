@@ -214,9 +214,13 @@ test("the helper's own port is on the PS4's card, and is not kept for one added 
   await row.getByText("Loader port: 9021").click();
   await expect(row.getByRole("radio", { name: /9090/ })).toHaveCount(0);
   await row.getByLabel("Another port").check();
-  await row.getByLabel("Port number").fill("9090");
+  // Nothing it is on its way to a number (909) is saved.
+  await row.getByLabel("Port number").pressSequentially("9090");
   await expect(row).toContainText("Don't send the helper itself to port 9090");
+  await row.getByLabel("Port number").press("Enter");
+  await expect(row.getByText("Loader port: 9021")).toBeVisible();
   await row.getByLabel("Port number").fill("9100");
+  await row.getByLabel("Port number").press("Enter");
   await expect(row.getByText("Loader port: 9100")).toBeVisible();
   await page.getByRole("button", { name: `Forget ${TEST_PS4.name}?` }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Forget" }).click();

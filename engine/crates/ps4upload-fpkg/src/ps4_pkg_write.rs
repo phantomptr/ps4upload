@@ -2818,11 +2818,13 @@ pub fn read_back_list(
 ) -> Result<()> {
     let file = File::open(path)?;
     let len = file.metadata()?.len();
-    let mut p = crate::ps4_pkg::Ps4Package::open(
+    // Every byte is compared below, so its signatures are not checked as well.
+    let mut p = crate::ps4_pkg::Ps4Package::open_as(
         Box::new(file),
         len,
         DEFAULT_PASSCODE,
         path.display().to_string(),
+        false,
     )
     .map_err(|e| Error::Format(format!("the package could not be read back: {e}")))?;
     let info = p.info();

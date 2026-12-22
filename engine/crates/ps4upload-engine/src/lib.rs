@@ -112,6 +112,7 @@ pub mod nexhen;
 pub mod np_signin;
 mod openapi;
 pub mod ops;
+mod own_loader;
 mod pad_link;
 pub mod path_policy;
 pub mod payload_catalog;
@@ -995,6 +996,7 @@ pub fn router(state: AppState) -> Router {
             "/api/payloads/sources/{id}/rollback",
             post(payload_catalog::rollback),
         )
+        .route("/api/payloads/elf-loader", post(own_loader::own_loader))
         .route("/api/payloads/updates", get(payload_catalog::updates))
         .route(
             "/api/payloads/updates/check",

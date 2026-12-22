@@ -66,10 +66,11 @@ object AppUpdater {
     return ""
   }
 
-  /** Our package, signed with the key this copy was signed with. Null when it is fine. */
+  /** Our package, not signed with another key than this copy. Null when it is fine. */
   private fun checkApk(ctx: Context, f: File): String? {
     val pm = ctx.packageManager
-    val flags = if (Build.VERSION.SDK_INT >= 28) {
+    // Before Android 11 the signer of a file (not of an installed app) is only read this way.
+    val flags = if (Build.VERSION.SDK_INT >= 30) {
       PackageManager.GET_SIGNING_CERTIFICATES
     } else {
       @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
@@ -79,12 +80,14 @@ object AppUpdater {
     val mine = try { pm.getPackageInfo(ctx.packageName, flags) } catch (_: Exception) { return "not-an-app" }
     val a = signers(apk)
     val b = signers(mine)
-    if (a.isEmpty() || b.isEmpty() || a != b) return "signed-differently"
+    // Not known: Android decides (it takes no update signed with another key).
+    if (a.isEmpty() || b.isEmpty()) return null
+    if (a != b) return "signed-differently"
     return null
   }
 
   private fun signers(p: PackageInfo): Set<String> {
-    val sigs = if (Build.VERSION.SDK_INT >= 28) {
+    val sigs = if (Build.VERSION.SDK_INT >= 30) {
       p.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
     } else {
       @Suppress("DEPRECATION") p.signatures

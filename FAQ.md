@@ -61,7 +61,7 @@ the PS4 first. Use GoldHEN or nexHEN, not both at once.
 |---|---|---|
 | 6.50 to 13.50 | The ELF loader's newest release (**v0.7**) | Works by itself |
 | 5.05, 5.50, 5.55, 5.56, 6.00, 6.20 | The ELF loader **v0.4**: newer ones are reported not to start there | Works by itself |
-| 13.52, 14.00, 14.02, 14.04 | No release of the ELF loader knows these yet: use nexHEN | Works by itself |
+| 13.52, 14.00, 14.02, 14.04 | The ELF loader that comes with PS4Upload; the app sends it for you. Not tried on these yet | Works by itself |
 
 nexHEN's page lists firmware 4.74 to 14.04. This table is made from the projects' own pages and
 source code; PS4Upload itself is only tested on 9.00.
@@ -89,7 +89,8 @@ on **ELF Loader**.
 You do this again after each PS4 restart, unless GoldHEN starts the ELF loader for you:
 
 1. Download `elfldr.elf` from the [ELF loader's releases](https://github.com/ps4-payload-dev/elfldr/releases)
-   (the version for your firmware, from the table above).
+   (the version for your firmware, from the table above). For the one that comes with PS4Upload, once
+   the helper runs, the setup steps in the app put it on the PS4 for you.
 2. Copy it to `/data/payloads/` on the PS4, with **Files** in PS4Upload or over FTP. A `payloads`
    folder on a USB drive works too.
 3. On the PS4, open GoldHEN > **LaunchPad**, highlight `elfldr.elf`, press **Square** and choose

@@ -71,7 +71,7 @@ describe("one PS4's own settings", () => {
     moveConsole.mockRejectedValueOnce(new EngineError("http", "no such route", 404));
     expect(await moveConsoleSettings(A, B)).toEqual([]);
     moveConsole.mockRejectedValueOnce(new EngineError("unreachable", "x"));
-    expect((await moveConsoleSettings(A, B)).map((l) => l.store)).toEqual(["save_backups", "schedules", "remote_play", "mesh_drives"]);
+    expect((await moveConsoleSettings(A, B)).map((l) => l.store)).toEqual(["save_backups", "schedules", "remote_play", "mesh_drives", "fan", "cheats", "drive_names", "queue"]);
   });
 
   it.each(["busy", "other_console"])("moves nothing where the engine refuses it: %s", async (reason) => {

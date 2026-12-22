@@ -106,6 +106,8 @@ pub struct WebdavFs {
     /// How requests are signed, when the connection has a user.
     auth: Arc<Auth>,
     pages: super::Pages,
+    /// Folders whose last listing had a file without its size.
+    unsized_in: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 impl WebdavFs {
@@ -174,6 +176,7 @@ impl WebdavFs {
             host: hostport,
             auth: Arc::new(auth),
             pages: Default::default(),
+            unsized_in: Default::default(),
         };
         // Signing in = one PROPFIND of the start folder (or the root).
         let start = if conn.start_path.trim().is_empty() {
@@ -268,6 +271,13 @@ impl WebdavFs {
                 .limit(PROPFIND_MAX)
                 .read_to_string()
                 .map_err(|e| RemoteError::Io(format!("{host}: {e}")))?;
+            // A listing cut off (an answer that doesn't say its length ends where the connection
+            // does) or another page altogether read as a shorter folder, or an empty one.
+            if element(&xml, "multistatus").is_none() {
+                return Err(RemoteError::Io(format!(
+                    "{host} did not send a whole WebDAV listing"
+                )));
+            }
             Ok(parse_multistatus(&xml))
         })
         .await
@@ -310,15 +320,29 @@ impl WebdavFs {
         .map_err(|e| RemoteError::Io(format!("{e}")))?
     }
 
-    async fn entries(&self, path: &str) -> Result<Vec<Entry>, RemoteError> {
+    /// What the server says of one path.
+    async fn item(&self, path: &str) -> Result<DavItem, RemoteError> {
         let me = normal(path);
-        let mut out: Vec<Entry> = self
-            .propfind(path, 1)
+        self.propfind(path, 0)
             .await?
             .into_iter()
-            .filter(|i| normal(&i.path) != me)
-            .map(|i| i.entry())
-            .collect();
+            .find(|i| normal(&i.path) == me)
+            .ok_or_else(|| RemoteError::NotFound(format!("{path} not found")))
+    }
+
+    async fn entries(&self, path: &str) -> Result<Vec<Entry>, RemoteError> {
+        let me = normal(path);
+        let mut items = self.propfind(path, 1).await?;
+        items.retain(|i| normal(&i.path) != me);
+        {
+            let mut folders = self.unsized_in.lock().unwrap_or_else(|e| e.into_inner());
+            if items.iter().any(|i| !i.is_dir && i.size.is_none()) {
+                folders.insert(me);
+            } else {
+                folders.remove(&me);
+            }
+        }
+        let mut out: Vec<Entry> = items.iter().map(DavItem::entry).collect();
         out.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(out)
     }
@@ -541,7 +565,8 @@ pub(crate) struct DavItem {
     /// Decoded, normalised server path.
     pub path: String,
     pub is_dir: bool,
-    pub size: u64,
+    /// `None` for a file whose size the server leaves out, or gives as no number.
+    pub size: Option<u64>,
     pub mtime: Option<i64>,
 }
 
@@ -550,7 +575,11 @@ impl DavItem {
         Entry {
             name: self.path.rsplit('/').next().unwrap_or("").to_string(),
             is_dir: self.is_dir,
-            size: if self.is_dir { 0 } else { self.size },
+            size: if self.is_dir {
+                0
+            } else {
+                self.size.unwrap_or(0)
+            },
             mtime: self.mtime,
         }
     }
@@ -652,9 +681,8 @@ pub(crate) fn parse_multistatus(xml: &str) -> Vec<DavItem> {
             .map(|(rt, _)| element(rt, "collection").is_some())
             .unwrap_or(false)
             || href.ends_with('/');
-        let size = element(body, "getcontentlength")
-            .and_then(|(s, _)| s.trim().parse::<u64>().ok())
-            .unwrap_or(0);
+        let size =
+            element(body, "getcontentlength").and_then(|(s, _)| s.trim().parse::<u64>().ok());
         let mtime = element(body, "getlastmodified").and_then(|(s, _)| parse_http_date(s.trim()));
         out.push(DavItem {
             path,
@@ -840,13 +868,19 @@ impl RemoteFs for WebdavFs {
         self.pages.page(path, cursor, || self.entries(path)).await
     }
 
+    fn unread_in(&self, path: &str, below: bool) -> Option<String> {
+        let top = normal(path);
+        let folders = self.unsized_in.lock().unwrap_or_else(|e| e.into_inner());
+        let found = folders.iter().find(|f| {
+            f.strip_prefix(top.as_str())
+                .is_some_and(|rest| rest.is_empty() || (below && rest.starts_with('/')))
+        });
+        found.map(|f| if f.is_empty() { "/".into() } else { f.clone() })
+    }
+
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError> {
         let me = normal(path);
-        let items = self.propfind(path, 0).await?;
-        let item = items
-            .into_iter()
-            .find(|i| normal(&i.path) == me)
-            .ok_or_else(|| RemoteError::NotFound(format!("{path} not found")))?;
+        let item = self.item(path).await?;
         Ok(Entry {
             name: if me.is_empty() {
                 String::new()
@@ -858,10 +892,16 @@ impl RemoteFs for WebdavFs {
     }
 
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError> {
-        let e = self.stat(path).await?;
-        if e.is_dir {
+        let item = self.item(path).await?;
+        if item.is_dir {
             return Err(RemoteError::NotFound(format!("{path} is a folder")));
         }
+        // Read as an empty file, it would be copied as one and count as done.
+        let size = item.size.ok_or_else(|| {
+            RemoteError::Unsupported(format!(
+                "the server does not say how big {path} is, so it can't be copied from here"
+            ))
+        })?;
         Ok(Arc::new(WebdavFile {
             fs: Arc::new(WebdavInner {
                 agent: self.agent.clone(),
@@ -870,7 +910,7 @@ impl RemoteFs for WebdavFs {
                 auth: Arc::clone(&self.auth),
             }),
             path: normal(path),
-            size: e.size,
+            size,
         }))
     }
 
@@ -1170,7 +1210,7 @@ mod tests {
         assert_eq!(items.len(), 20_000);
         // Case and bytes are the original's, not the lower-cased copy's.
         assert_eq!(items[7].path, "/dav/Folder/File 00007.BIN");
-        assert_eq!(items[19_999].size, 19_999);
+        assert_eq!(items[19_999].size, Some(19_999));
         assert!(!items[0].is_dir && items[0].mtime.is_some());
         assert!(took < std::time::Duration::from_secs(10), "took {took:?}");
     }
@@ -1192,14 +1232,17 @@ mod tests {
             "/remote.php/dav/files/me/games/game & more.pkg"
         );
         assert!(!items[2].is_dir);
-        assert_eq!(items[2].size, 12345);
+        assert_eq!(items[2].size, Some(12345));
         assert_eq!(items[2].mtime, Some(10));
         // No prefix at all, uppercase tags, and a self-closing resourcetype.
         let plain = r#"<multistatus xmlns="DAV:"><RESPONSE><HREF>/x/y.bin</HREF><propstat><prop><RESOURCETYPE/><getcontentlength>7</getcontentlength></prop></propstat></RESPONSE></multistatus>"#;
         let p = parse_multistatus(plain);
         assert_eq!(p[0].path, "/x/y.bin");
         assert!(!p[0].is_dir);
-        assert_eq!(p[0].size, 7);
+        assert_eq!(p[0].size, Some(7));
+        // No size, or one that is no number, is not a size of 0.
+        let none = r#"<multistatus><response><href>/x/a</href></response><response><href>/x/b</href><getcontentlength>-1</getcontentlength></response></multistatus>"#;
+        assert!(parse_multistatus(none).iter().all(|i| i.size.is_none()));
     }
 
     #[test]

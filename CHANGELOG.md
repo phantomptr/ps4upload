@@ -4,6 +4,69 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+- **GoldHEN works on firmware 13.52 to 14.04 (#188, #190).** No release of the ELF loader starts there,
+  so PS4Upload now brings its own build of it. Press "Start the ELF loader with GoldHEN" and the app
+  sends it for you; nothing is downloaded. It is also used on some old firmwares that no release
+  covers. Every other firmware keeps the release it had. Not tested on these firmwares yet: please
+  tell us if it works for you.
+- **Installs in a row start right after each other (#191).** Small updates and add-ons waited about
+  four seconds each, whatever their size. PS4Upload now looks sooner whether one is done and starts the
+  next one at once. Packages are also read ahead while they are being sent.
+
+Another check of the whole app found the problems below.
+
+**Saves**
+
+- **Restoring a save can no longer leave it half old and half new.** Opening a game at the wrong
+  moment stopped the second half, and nothing repaired it until PS4Upload started again. Now it is
+  finished or undone by itself as soon as it can be, and you are told when neither works.
+- **A restore that got stuck no longer stops that game's automatic backups,** and it follows a PS4 that
+  got a new address.
+- **A save backup that fails now shows a message,** once, not after every try.
+
+**Play Together**
+
+- **Push to talk on a phone can't leave your microphone on.** A quick tap on the button could.
+- **PS4Upload Play gets back into a room after the connection drops.** Friends who were let in before
+  come back without you being asked again, in the browser too.
+- **Switching invites to "Wi-Fi only" takes an open room off the internet at once.**
+- **Internet rooms keep working after the computer changes network,** without starting PS4Upload again.
+- **More routers open the port by themselves** (those with NAT-PMP or PCP but without UPnP).
+- **A room takes as many players and viewers over the internet as it says.** It stopped at eight.
+- **With two PS4s streaming, friends on the first one keep their picture when they come back.**
+- **On an iPhone, the others are heard without turning your own microphone on.** Not tested on an
+  iPhone yet.
+- **On a phone, the room says to keep the app open** while friends play.
+
+**Files, servers and packages**
+
+- **A game folder sent to your server goes on after a lost connection,** and files that could not be
+  removed after a failure are named.
+- **A damaged package is refused when you build or merge from it.** Before, the damage was copied.
+- **Packages on a server are read again after a network problem.** One failure showed them as
+  unreadable until PS4Upload started again.
+- **NFS: a file replaced on the server is the new one at once,** and links to files work.
+- **FTP and WebDAV: a list that can't be read in full is an error.** Files could be missing from a copy
+  that said it was done.
+- **Reading from SFTP and other servers should be faster.** Not measured yet.
+- **Health and Cleanup leave uploads from your other computers alone** while they run.
+
+**The rest**
+
+- **When a PS4 gets a new address, its fan setting, cheats, storage name and waiting queue go with it.**
+- **"Rest mode after uploads" waits until nobody has played for five minutes.** It could come between
+  two games.
+- **Typing a port saves it when you are done,** not digit by digit: 9090 was kept as 909.
+- **Android 9 and 10: updating inside the app** no longer says the update is signed by someone else. Not
+  tested on such a phone yet.
+- **An update that was cut off on a Mac or Linux cleans up after itself,** and puts the old app back.
+- **Cheats:** one that could not be looked up for a moment stays on, and a list that came only in part
+  says so.
+- **Scheduled tasks** are not run twice when a computer starts with the wrong date.
+- **Mesh Drive** says when the clocks are too far apart to empty its trash.
+
 ## 0.0.36
 
 - **Clear steps for GoldHEN and nexHEN (#188).** Setup asks which one you use and shows the steps for

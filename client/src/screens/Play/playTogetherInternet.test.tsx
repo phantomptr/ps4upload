@@ -293,6 +293,16 @@ describe("the panel", () => {
     );
   const esc = (u: string) => u.replace(/&/g, "&amp;");
 
+  it("a phone app that hosts is told to stay open: its own engine runs the room", () => {
+    installWindowStub();
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" });
+    // The web page of a computer's engine, on the same phone: the room runs on the computer.
+    expect(panel()).not.toContain('data-testid="pt-phone-note"');
+    vi.stubGlobal("window", { ...window, isTauri: true });
+    expect(panel()).toContain('data-testid="pt-phone-note"');
+    expect(panel({ ...readJoinState(engine), open: false })).not.toContain('data-testid="pt-phone-note"');
+  });
+
   it("one link: the internet one with its QR code, no Local or Internet choice", () => {
     // A choice remembered from before one invite changes nothing.
     for (const saved of ["internet", "home"]) {

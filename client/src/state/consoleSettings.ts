@@ -138,7 +138,7 @@ export function useConsoleSettings(addr: string | null | undefined): ConsoleSett
 }
 
 /** What the engine moves with a PS4 (api/engine.ts moveConsole). */
-export const ENGINE_STORES = ["save_backups", "schedules", "remote_play", "mesh_drives"] as const;
+export const ENGINE_STORES = ["save_backups", "schedules", "remote_play", "mesh_drives", "fan", "cheats", "drive_names", "queue"] as const;
 const MOVE_MS = 10_000;
 
 /** The engine's part of a move alone: what of it stayed behind. Also asked again for what did (a

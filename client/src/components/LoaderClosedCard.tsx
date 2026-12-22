@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { Loader2, Play, Send } from "lucide-react";
-import { downloadPayload, listPayloadSources, sendPayloadFile } from "../api/engine";
+import { downloadPayload, listPayloadSources, ownElfLoader, sendPayloadFile } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { errorText, helperSendError } from "../lib/errorText";
 import { faqLink } from "../lib/faq";
@@ -23,7 +23,7 @@ const OTHER_FIRMWARE = "0.00";
 /**
  * Shown when Send helper found nothing on port 9021 (the engine's `loader_closed`): with GoldHEN,
  * the ELF loader for this PS4's firmware is started by sending it to GoldHEN's loader on 9090, then
- * the helper goes to 9021. Where no release is known to start, it says to use nexHEN and offers
+ * the helper goes to 9021. Where none is known to start, it says to use nexHEN and offers
  * nothing. Nothing here probes a loader port: each press is a send.
  */
 export function LoaderClosedCard({
@@ -71,6 +71,7 @@ export function LoaderClosedCard({
         {
           sources: () => listPayloadSources(),
           download: (id, tag) => downloadPayload(id, tag),
+          own: () => ownElfLoader(),
           send: (a, path, port) => track("payload", "elfldr", { addr: a, detail: String(port) }, () => sendPayloadFile(a, path, port)),
           wait,
         },
@@ -120,7 +121,7 @@ export function LoaderClosedCard({
       {!nexhen && choice.kind === "none" && (
         <p data-testid="loader-needs-nexhen">{tr("loader_need_nexhen")}</p>
       )}
-      {!nexhen && (choice.kind === "tag" || choice.kind === "newest") && (
+      {!nexhen && (choice.kind === "tag" || choice.kind === "newest" || choice.kind === "own") && (
         <>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => void startWithGoldhen()} disabled={busy}>
@@ -128,7 +129,7 @@ export function LoaderClosedCard({
               {tr("loader_closed_start")}
             </Button>
           </div>
-          <p className="text-xs text-[var(--color-muted)]">{tr("loader_closed_start_hint")}</p>
+          <p className="text-xs text-[var(--color-muted)]">{tr(choice.kind === "own" ? "loader_closed_own_hint" : "loader_closed_start_hint")}</p>
         </>
       )}
       <p>

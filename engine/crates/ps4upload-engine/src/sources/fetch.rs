@@ -267,7 +267,7 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
         Err(e) => return api::remote_err(&e),
     };
     let files = if entry.is_dir {
-        match api::walk(&src, MAX_FILES + 1).await {
+        match api::walk_whole(&src, MAX_FILES + 1).await {
             Ok(v) if v.len() > MAX_FILES => {
                 return crate::api_err(
                     StatusCode::BAD_REQUEST,
@@ -507,20 +507,41 @@ async fn copy_one(job: &Job, remote: &str, to: &Path) -> Result<(), String> {
         .await
         .map_err(|e| format!("{}: {e}", part.display()))?;
     let size = file.size();
+    // How far the source was read; `piece` is what the last read brought.
     let mut at = 0u64;
-    while at < size {
+    let mut piece: Vec<u8> = Vec::new();
+    loop {
         if job.cancel.load(Ordering::Relaxed) {
             drop(out);
             let _ = tokio::fs::remove_file(&part).await;
             return Err("cancelled".into());
         }
-        let b = match file.read_at(at, CHUNK.min(size - at)).await {
-            Ok(b) if b.is_empty() => Err(RemoteError::Io(format!(
-                "{remote} ended at {at} of {size} bytes"
-            ))),
-            other => other,
+        let left = size - at;
+        let next = async {
+            if left == 0 {
+                return Ok(Vec::new());
+            }
+            match file.read_at(at, CHUNK.min(left)).await {
+                Ok(b) if b.is_empty() => Err(RemoteError::Io(format!(
+                    "{remote} ended at {at} of {size} bytes"
+                ))),
+                other => other,
+            }
         };
-        let b = match b {
+        // The next piece is read while this one is written: the network and the disk work at the
+        // same time.
+        let (wrote, next) = tokio::join!(out.write_all(&piece), next);
+        if let Err(e) = wrote {
+            // A full disk, most often: the cut-off file must not stay and keep it full.
+            drop(out);
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(format!("{}: {e}", part.display()));
+        }
+        job.done.fetch_add(piece.len() as u64, Ordering::Relaxed);
+        if left == 0 {
+            break;
+        }
+        piece = match next {
             Ok(b) => b,
             Err(e) => {
                 drop(out);
@@ -528,14 +549,7 @@ async fn copy_one(job: &Job, remote: &str, to: &Path) -> Result<(), String> {
                 return Err(api::error_with_hint(&e));
             }
         };
-        if let Err(e) = out.write_all(&b).await {
-            // A full disk, most often: the cut-off file must not stay and keep it full.
-            drop(out);
-            let _ = tokio::fs::remove_file(&part).await;
-            return Err(format!("{}: {e}", part.display()));
-        }
-        at += b.len() as u64;
-        job.done.fetch_add(b.len() as u64, Ordering::Relaxed);
+        at += piece.len() as u64;
     }
     let landed = match out.flush().await {
         Ok(()) => {

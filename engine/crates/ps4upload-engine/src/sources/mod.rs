@@ -152,6 +152,11 @@ pub trait RemoteFs: Send + Sync {
         None
     }
     async fn list(&self, path: &str, cursor: Option<String>) -> Result<Page, RemoteError>;
+    /// The folder `path`, or with `below` also one under it, when its last listing had lines that
+    /// could not be read: files may be missing from what was listed, so a copy is not whole.
+    fn unread_in(&self, _path: &str, _below: bool) -> Option<String> {
+        None
+    }
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError>;
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError>;
     /// Every regular file under `path`, as (path relative to `path`, entry), capped at `limit`.
@@ -268,6 +273,19 @@ impl WalkBounds {
     }
 }
 
+/// Refuses a copy of the folder `path`, listed just before (with `below`, every folder under it
+/// too), when some of what the server listed could not be read.
+pub(crate) fn listed_whole(fs: &dyn RemoteFs, path: &str, below: bool) -> Result<(), RemoteError> {
+    match fs.unread_in(path, below) {
+        None => Ok(()),
+        Some(folder) => Err(RemoteError::Unsupported(format!(
+            "part of the server's list of {folder} could not be read, so files would be missing \
+             from the copy: nothing was copied. Add this server another way, for example as SMB \
+             or SFTP"
+        ))),
+    }
+}
+
 /// What a walk ends with when told to stop.
 pub(crate) fn walk_cancelled() -> RemoteError {
     RemoteError::Io("cancelled".to_string())
@@ -302,6 +320,8 @@ pub(crate) struct MemFs {
     files: Arc<Mutex<BTreeMap<String, Vec<u8>>>>,
     fail_reads: Arc<AtomicUsize>,
     fail_lists: AtomicUsize,
+    fail_writes: AtomicUsize,
+    lose_renames: AtomicUsize,
 }
 
 #[cfg(test)]
@@ -312,7 +332,26 @@ impl MemFs {
             files: Arc::new(Mutex::new(map)),
             fail_reads: Arc::new(AtomicUsize::new(0)),
             fail_lists: AtomicUsize::new(0),
+            fail_writes: AtomicUsize::new(0),
+            lose_renames: AtomicUsize::new(0),
         }
+    }
+
+    /// The next `n` writes or removals fail as a dropped connection would.
+    pub fn fail_next_writes(&self, n: usize) {
+        self.fail_writes.store(n, Ordering::SeqCst);
+    }
+
+    /// The next rename is done, and its answer lost with the connection.
+    pub fn lose_next_rename(&self) {
+        self.lose_renames.store(1, Ordering::SeqCst);
+    }
+
+    /// Whether `left` still had one to use up.
+    #[allow(deprecated)]
+    fn takes(left: &AtomicUsize) -> bool {
+        left.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
     }
 
     /// The next `n` listings fail as a dropped connection would.
@@ -488,6 +527,9 @@ impl RemoteFs for MemFs {
             .remove(&from)
             .ok_or_else(|| RemoteError::NotFound(format!("{from} not found")))?;
         files.insert(to, bytes);
+        if Self::takes(&self.lose_renames) {
+            return Err(RemoteError::Io("connection reset".into()));
+        }
         Ok(())
     }
 
@@ -502,6 +544,9 @@ impl RemoteFs for MemFs {
     }
 
     async fn put_bytes(&self, path: &str, data: &[u8]) -> Result<(), RemoteError> {
+        if Self::takes(&self.fail_writes) {
+            return Err(RemoteError::Io("connection reset".into()));
+        }
         self.files
             .lock()
             .unwrap()
@@ -510,6 +555,9 @@ impl RemoteFs for MemFs {
     }
 
     async fn remove_file(&self, path: &str) -> Result<(), RemoteError> {
+        if Self::takes(&self.fail_writes) {
+            return Err(RemoteError::Io("connection reset".into()));
+        }
         let p = normal(path);
         self.files
             .lock()

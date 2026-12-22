@@ -170,6 +170,7 @@ impl Source for Shared {
             file,
             epoch,
             held: (0, Vec::new()),
+            ahead: None,
         }))
     }
 
@@ -192,7 +193,11 @@ impl Source for Shared {
                     .pool
                     .with_fs(&s.remote.store, &s.connection, |fs| {
                         let (at, cursor) = (at.clone(), cursor.clone());
-                        async move { fs.list(&at, cursor).await }
+                        async move {
+                            let page = fs.list(&at, cursor).await?;
+                            super::listed_whole(&*fs, &at, false)?;
+                            Ok(page)
+                        }
                     })
                     .await
             })?;
@@ -244,6 +249,20 @@ struct Reader {
     epoch: u64,
     /// What the last read brought: where it starts, and the bytes.
     held: (u64, Vec<u8>),
+    /// The piece after it, read while the PS4 takes `held`.
+    ahead: Option<Ahead>,
+}
+
+/// A read on its way, stopped when nobody wants it any more.
+struct Ahead {
+    from: u64,
+    task: tokio::task::JoinHandle<Result<Vec<u8>, RemoteError>>,
+}
+
+impl Drop for Ahead {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
 impl ReadAt for Reader {
@@ -252,15 +271,35 @@ impl ReadAt for Reader {
         if buf.is_empty() || off >= size {
             return Ok(0);
         }
-        let (start, bytes) = &self.held;
-        if off < *start || off >= *start + bytes.len() as u64 {
-            let want = (READ.max(buf.len()) as u64).min(size - off);
-            let got = self
-                .server
-                .block(self.epoch, self.file.read_at(off, want))?;
+        let held_end = self.held.0 + self.held.1.len() as u64;
+        if off < self.held.0 || off >= held_end {
+            let piece = READ.max(buf.len()) as u64;
+            let got = match self.ahead.take().filter(|a| a.from == off) {
+                Some(mut a) => self.server.block(self.epoch, async {
+                    (&mut a.task)
+                        .await
+                        .unwrap_or_else(|e| Err(RemoteError::Io(e.to_string())))
+                })?,
+                None => self
+                    .server
+                    .block(self.epoch, self.file.read_at(off, piece.min(size - off)))?,
+            };
             if got.is_empty() {
                 let m = format!("a file on the server ended at {off} of {size} bytes");
                 return Err(self.server.note(SERVER, m));
+            }
+            // Read front to back: the next piece is asked for now, not when this one is used up.
+            let next = off + got.len() as u64;
+            if off == held_end && next < size {
+                let file = self.file.clone();
+                let want = piece.min(size - next);
+                self.ahead = Some(Ahead {
+                    from: next,
+                    task: self
+                        .server
+                        .rt
+                        .spawn(async move { file.read_at(next, want).await }),
+                });
             }
             self.held = (off, got);
         }
@@ -332,4 +371,58 @@ pub async fn send(
             _ => e,
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sources::store::{conn, Secret};
+    use crate::sources::MemFs;
+
+    /// The bytes come out as they are on the server, front to back in any size and after a jump,
+    /// with the next piece read before it is asked for.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_reads_the_same_with_the_next_piece_on_its_way() {
+        let big: Vec<u8> = (0..(9u32 << 20)).map(|i| (i % 253) as u8).collect();
+        let mem = MemFs::new(&[("/g/big.bin", big.as_slice())]);
+        let remote = pool::testing::remote_with(mem, None);
+        let connection = remote
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let server = Arc::new(Server {
+            remote,
+            connection,
+            root: "/g".into(),
+            smb: false,
+            rt: Handle::current(),
+            epoch: watch::Sender::new(0),
+            cancel: Arc::default(),
+            bounds: Mutex::default(),
+            fault: Mutex::default(),
+            sizes: Mutex::default(),
+        });
+        tokio::task::spawn_blocking(move || {
+            let source = Shared(server);
+            let mut f = source.open("big.bin").unwrap();
+            let mut buf = vec![0u8; 700_001];
+            let mut got = Vec::new();
+            loop {
+                let n = f.read_at(got.len() as u64, &mut buf).unwrap();
+                if n == 0 {
+                    break;
+                }
+                got.extend_from_slice(&buf[..n]);
+            }
+            assert!(got == big, "{} bytes", got.len());
+            for at in [8_000_000usize, 5, 4 << 20] {
+                let n = f.read_at(at as u64, &mut buf[..100]).unwrap();
+                assert_eq!(buf[..n], big[at..at + n]);
+            }
+        })
+        .await
+        .unwrap();
+    }
 }

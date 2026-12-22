@@ -17,7 +17,7 @@ vi.mock("../api/remotePlay", () => ({ rpStatus: async () => ({ session: now.sess
 import { MAX_UNKNOWN, REST_DELAY_MS } from "../lib/restAfterJobs";
 import { useActivity } from "./activity";
 import { useConsoleSettingsStore } from "./consoleSettings";
-import "./restAfterJobs";
+import { LOOKS_AFTER_PLAY } from "./restAfterJobs";
 
 const finishUpload = () => {
   const { start, finish } = useActivity.getState();
@@ -39,16 +39,33 @@ describe("rest mode after the uploads", () => {
   });
 
   it.each([
-    ["Remote Play", { session: "streaming" }],
-    ["a Play Room", { room: true }],
-    ["a game", { app: true }],
-    ["another browser's upload", { transfers: [{ addr: A, state: "running" }] }],
-  ])("waits for %s to end", async (_what, busy) => {
+    ["Remote Play", { session: "streaming" }, LOOKS_AFTER_PLAY],
+    ["a Play Room", { room: true }, LOOKS_AFTER_PLAY],
+    ["a game", { app: true }, LOOKS_AFTER_PLAY],
+    ["another browser's upload", { transfers: [{ addr: A, state: "running" }] }, 1],
+  ])("waits for %s to end", async (_what, busy, looks) => {
     Object.assign(now, busy);
     finishUpload();
     await pass(5);
     expect(now.rested).toBe(0);
     Object.assign(now, { transfers: [], session: "idle", room: false, app: false });
+    await pass(looks - 1);
+    expect(now.rested).toBe(0);
+    await pass();
+    expect(now.rested).toBe(1);
+  });
+
+  it("does not come between two games", async () => {
+    now.app = true;
+    finishUpload();
+    await pass(200);
+    now.app = false;
+    await pass(LOOKS_AFTER_PLAY - 1);
+    now.app = true;
+    await pass();
+    now.app = false;
+    await pass(LOOKS_AFTER_PLAY - 1);
+    expect(now.rested).toBe(0);
     await pass();
     expect(now.rested).toBe(1);
   });

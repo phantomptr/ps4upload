@@ -680,11 +680,12 @@ impl Transfers {
             .collect()
     }
 
-    /// A transfer that is not over reads `src`, or something in it.
+    /// A transfer that is not over reads `src`, something in it, or a folder it is in.
     pub fn reads(&self, src: &str) -> bool {
+        let src = std::path::Path::new(src);
         self.items().iter().any(|i| {
-            !i.view.state.ended()
-                && (i.view.src == src || std::path::Path::new(&i.view.src).starts_with(src))
+            let theirs = std::path::Path::new(&i.view.src);
+            !i.view.state.ended() && (theirs.starts_with(src) || src.starts_with(theirs))
         })
     }
 

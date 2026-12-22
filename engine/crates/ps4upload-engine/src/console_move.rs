@@ -1,7 +1,9 @@
 //! `POST /api/consoles/move {from, to}`: a PS4 has another address now, and what the engine keeps
 //! by its address goes with it: the automatic save backups (the setting, and what they know of
-//! that PS4), its scheduled tasks, its Remote Play pairings, and the Mesh Drive folders synced
-//! through it.
+//! that PS4), its scheduled tasks, its Remote Play pairings, its fan setting, the cheats that are
+//! on, the name of its own storage, what waits in its queue, and the Mesh Drive folders synced
+//! through it. So does a save that was being put back: what is written is checked against the PS4
+//! first (save_pairs.rs).
 //!
 //! - Nothing is merged: what `to` already has of its own stays, and so does what `from` has of the
 //!   same kind (`refused`). The other kinds move.
@@ -47,9 +49,10 @@ async fn same_ps4(st: &AppState, from: &str, to: &str) -> Option<bool> {
 }
 
 /// `POST /api/consoles/move {from, to}` → `{ok, from, to, stores:{save_backups, schedules,
-/// remote_play, mesh_drives}, left:[{store, name?, why}]}`: each of `stores` is `moved`, `none`
-/// (nothing there), `refused` (it stays) or `failed`, and `left` says why for each that stays:
-/// `exists` (`to` has its own), `linked` or `not_checked` (a drive, with its `name`), or the error.
+/// remote_play, fan, cheats, drive_names, queue, mesh_drives}, left:[{store, name?, why}]}`: each of
+/// `stores` is `moved`, `none` (nothing there), `refused` (it stays) or `failed`, and `left` says why
+/// for each that stays: `exists` (`to` has its own), `running` (an item of the queue runs at the old
+/// address: again when it ended), `linked` or `not_checked` (a drive, with its `name`), or the error.
 /// `ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing
 /// moved then.
 pub async fn post(State(st): State<AppState>, Json(b): Json<MoveBody>) -> Response {
@@ -95,40 +98,75 @@ fn move_all(st: &AppState, from: &str, to: &str, checked: bool) -> Response {
     let mut stores = serde_json::Map::new();
     let mut left: Vec<Value> = Vec::new();
     let mut ok = true;
-    let mut done = |store: &str, taken: bool, has: bool, go: &dyn Fn() -> Result<(), String>| {
-        let how = if !has {
-            "none"
-        } else if taken {
-            left.push(json!({ "store": store, "why": "exists" }));
-            "refused"
-        } else if let Err(e) = go() {
-            ps4upload_core::clog!(Warn, "consoles", "{from} is {to} now: {store}: {e}");
-            left.push(json!({ "store": store, "why": e }));
-            ok = false;
-            "failed"
-        } else {
-            "moved"
+    let mut done =
+        |store: &str, stays: Option<&str>, has: bool, go: &dyn Fn() -> Result<(), String>| {
+            let how = if !has {
+                "none"
+            } else if let Some(why) = stays {
+                left.push(json!({ "store": store, "why": why }));
+                "refused"
+            } else if let Err(e) = go() {
+                ps4upload_core::clog!(Warn, "consoles", "{from} is {to} now: {store}: {e}");
+                left.push(json!({ "store": store, "why": e }));
+                ok = false;
+                "failed"
+            } else {
+                "moved"
+            };
+            stores.insert(store.to_string(), json!(how));
         };
-        stores.insert(store.to_string(), json!(how));
-    };
     let words = |e: std::io::Error| e.to_string();
+    let own = |there: bool| there.then_some("exists");
     let saves = &st.saves_auto;
-    done("save_backups", saves.knows(to), saves.knows(from), &|| {
-        saves.move_console(from, to).map_err(words)
-    });
+    done(
+        "save_backups",
+        own(saves.knows(to)),
+        saves.knows(from),
+        &|| saves.move_console(from, to).map_err(words),
+    );
     let tasks = &st.schedules;
-    done("schedules", tasks.has(to), tasks.has(from), &|| {
+    done("schedules", own(tasks.has(to)), tasks.has(from), &|| {
         tasks.move_console(from, to).map_err(words)
     });
     let paired = |addr: &str| dir.is_some_and(|d| !crate::rp::stored_for(d, addr).is_empty());
-    done("remote_play", paired(to), paired(from), &|| match dir {
-        Some(d) => crate::rp::move_stored(d, from, to).map_err(words),
+    done(
+        "remote_play",
+        own(paired(to)),
+        paired(from),
+        &|| match dir {
+            Some(d) => crate::rp::move_stored(d, from, to).map_err(words),
+            None => Ok(()),
+        },
+    );
+    let fan = |addr: &str| crate::fan::has(st, addr);
+    done("fan", own(fan(to)), fan(from), &|| {
+        crate::fan::move_console(st, from, to).map_err(words)
+    });
+    let cheats = st.cheats_live.move_console(from, to).map_err(words);
+    let is = |how: &str| cheats.as_ref().is_ok_and(|h| *h == how);
+    done("cheats", own(is("refused")), !is("none"), &|| {
+        cheats.clone().map(|_| ())
+    });
+    let named = |addr: &str| dir.is_some_and(|d| crate::drive_names::has(d, addr));
+    done("drive_names", own(named(to)), named(from), &|| match dir {
+        Some(d) => crate::drive_names::move_console(d, from, to).map_err(words),
         None => Ok(()),
+    });
+    let ((waits, runs), (waits_there, _)) = (st.queue.line_on(from), st.queue.line_on(to));
+    // (One that runs goes back on the line at the old address when its PS4 is gone.)
+    let stays = if runs {
+        Some("running")
+    } else {
+        own(waits_there)
+    };
+    done("queue", stays, waits || runs, &|| {
+        st.queue.move_console(from, to);
+        Ok(())
     });
     let stay = std::cell::RefCell::new(Vec::new());
     done(
         "mesh_drives",
-        false, // told drive by drive
+        None, // told drive by drive
         crate::mesh_drive::has_folders_at(from),
         &|| {
             let left = crate::mesh_drive::move_console(from, to, checked);
@@ -143,8 +181,9 @@ fn move_all(st: &AppState, from: &str, to: &str, checked: bool) -> Response {
     for (name, why) in stay {
         left.push(json!({ "store": "mesh_drives", "name": name, "why": why }));
     }
-    // A save it was in the middle of putting back.
-    if let Some(d) = dir.filter(|_| checked) {
+    // A save it was in the middle of putting back, known to be the same PS4 or not: after a restart
+    // its helper seldom runs yet.
+    if let Some(d) = dir {
         if let Err(e) = crate::save_pairs::move_console(d, from, to) {
             ps4upload_core::clog!(Warn, "consoles", "{from} is {to} now: restores: {e}");
         }

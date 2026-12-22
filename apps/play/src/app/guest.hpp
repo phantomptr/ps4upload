@@ -187,6 +187,12 @@ void read_knock_no(const json::Doc &d, int obj, char *why, std::size_t why_cap, 
 // room found by its code (x.room_code) knocks as `"via":"code"` with `"code":true`: the code itself
 // goes only inside the sealed answer to the engine's challenge (docs/ROOM_CODES.md).
 void knock_object(json::Writer &w, const JoinExtras &x, const char *name, const char *version) noexcept;
+// The knock of a guest let in before, by its seat's token (PROTOCOL.md "Knocks", `resume`): the
+// same seat, the host not asked again. A "no" (the seat is gone) is followed by knock_object's.
+void knock_resume_object(json::Writer &w, const char *token) noexcept;
+// The seat an "ok" gives (data.knock == "ok"): its token into `token`, over the one kept from
+// before, whose seat the engine gave up when it made this one. None named: left as it is.
+void read_knock_seat(const json::Doc &d, int obj, char *token, std::size_t cap) noexcept;
 
 class Guest
 {
@@ -366,6 +372,7 @@ class Guest
     // "old" (no /api/join/bridge there: older than 13.0.0) or "unreachable"
     char bridge_why_[16] = {};
     char bridge_at_[64] = {};
+    bool knock_plain_ = false; // the seat's token was refused: this bridge try knocks as a new guest
     // why the last try over this app's own internet way failed ("" none): rtc's own reason
     // (`hub`, `no_room`, `room_full`, `too_many_seats`, `mismatch`, `offer`, `no_direct`, `udp`, `knock_<why>`,
     // `password`)

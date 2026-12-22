@@ -255,7 +255,10 @@ void Guest::run() noexcept
         }
         if (!connect_and_hello(resume))
         {
-            if (!ever_joined)
+            // Asked again after a drop, and the host said no: that is the answer, not a way to retry.
+            const bool said_no = (route_is_rtc(-1) && !std::strcmp(rtc_why_, "knock_no")) ||
+                                 (route_is_bridge(-1) && !std::strcmp(bridge_why_, "knock_no"));
+            if (!ever_joined || said_no)
             {
                 const char *e = ws_.error();
                 if (rtc_why_[0] && route_is_rtc(-1))

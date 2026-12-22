@@ -11,7 +11,8 @@
 //! * `package`: a `.pkg` file. Installing one from the PS4 (or an upload) leaves it in `/data`;
 //!   the PS4's installer copies the game, so the file is not needed once it is installed.
 //! * `partial`: an upload that never finished: the `<name>.ava-part` file or folder the upload
-//!   writes into until the last byte is in (the `ava1` crate's receiver, and the helper's own).
+//!   writes into until the last byte is in (the `ava1` crate's receiver, and the helper's own),
+//!   not written to for ten minutes: a newer one may be going on from another computer.
 //! * `empty_folder`: a folder with nothing in it. `/data/pkg` and GoldHEN's folders stay, even
 //!   empty: they are where things are put.
 //!
@@ -33,7 +34,7 @@ use serde_json::json;
 
 use crate::path_policy::{cleanup_may_delete, in_protected, under};
 use crate::scan_jobs::{unknown, Done};
-use crate::walk::{join, walk, Folder, Limits, Listing};
+use crate::walk::{join, list_all, walk, Folder, Limits, Listing};
 use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
 
 pub const KIND: &str = "cleanup";
@@ -41,6 +42,10 @@ pub const KIND: &str = "cleanup";
 pub const ROOT: &str = "/data";
 /// What an unfinished upload writes into.
 pub const PART_SUFFIX: &str = ".ava-part";
+/// An unfinished upload written to this recently may still be going on, from this app on another
+/// computer (or in Docker), which this engine knows nothing of: it is no leftover yet. The files
+/// of the tests are all new.
+pub(crate) const PART_AGE_S: u64 = if cfg!(test) { 0 } else { 10 * 60 };
 const WORKERS: usize = 3;
 const MAX_DIRS: u64 = 50_000;
 const MAX_WALL: Duration = Duration::from_secs(5 * 60);
@@ -96,6 +101,8 @@ struct Node {
     partial: bool,
     inside_partial: bool,
     own_bytes: u64,
+    /// When a file directly in it was last written.
+    newest: u64,
     empty: bool,
 }
 
@@ -138,6 +145,7 @@ impl Finder {
                     continue;
                 }
                 node.own_bytes += e.size;
+                node.newest = node.newest.max(e.mtime);
                 if quiet {
                     continue;
                 }
@@ -164,13 +172,16 @@ impl Finder {
     pub fn finish(mut self) -> Vec<Item> {
         // Totals bottom-up (a folder's number is above its parent's).
         let mut total = vec![0u64; self.nodes.len()];
+        let mut newest = vec![0u64; self.nodes.len()];
         for i in (0..self.nodes.len()).rev() {
             let Some(n) = &self.nodes[i] else {
                 continue;
             };
             total[i] += n.own_bytes;
+            newest[i] = newest[i].max(n.newest);
             if let Some(p) = n.parent {
                 total[p] += total[i];
+                newest[p] = newest[p].max(newest[i]);
             }
         }
         for (i, n) in self.nodes.iter().enumerate() {
@@ -183,7 +194,9 @@ impl Finder {
                     path: n.path.clone(),
                     kind: Kind::Partial,
                     size: total[i],
-                    mtime,
+                    // The last write anywhere in it: the folder's own time stays as it was while
+                    // the files in it are written.
+                    mtime: mtime.max(newest[i]),
                 });
             } else if i != 0 && n.empty && !n.inside_partial && !keep_empty(&n.path) {
                 self.items.push(Item {
@@ -263,6 +276,51 @@ pub(crate) fn in_progress(path: &str, dests: &[String]) -> bool {
     dests
         .iter()
         .any(|d| d == "/" || under(base, d, false) || under(d, base, false))
+}
+
+/// Whether something last written at `mtime` (the PS4's clock) was written within `age` seconds of
+/// `now` (this computer's). Clocks further apart than that say nothing.
+pub(crate) fn written_lately(mtime: u64, now: u64, age: u64) -> bool {
+    mtime > 0 && mtime.abs_diff(now) < age
+}
+
+/// Whether the unfinished upload `path`, or anything in it, was written within `age` seconds of
+/// `now`. A big folder is looked through only so far.
+pub(crate) async fn part_is_new(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+    path: &str,
+    now: u64,
+    age: u64,
+) -> bool {
+    const MOST_FOLDERS: usize = 64;
+    let Ok(s) = c.fs_stat(addr, path).await else {
+        return false;
+    };
+    if written_lately(s.mtime, now, age) {
+        return true;
+    }
+    if s.kind != gen::ENTRY_DIR {
+        return false;
+    }
+    let mut folders = std::collections::VecDeque::from([path.to_string()]);
+    for _ in 0..MOST_FOLDERS {
+        let Some(dir) = folders.pop_front() else {
+            break;
+        };
+        let Ok(entries) = list_all(c, addr, &dir).await else {
+            continue;
+        };
+        for e in entries {
+            if written_lately(e.mtime, now, age) {
+                return true;
+            }
+            if e.is_dir() {
+                folders.push_back(join(&dir, &e.name));
+            }
+        }
+    }
+    false
 }
 
 /// `items` without the unfinished uploads an upload or extract in `dests` still needs, and
@@ -363,7 +421,11 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
                 let mut dests = upload_dests(&st, &job.addr);
                 dests.extend(crate::file_tools::extract_dests(&client, &job.addr).await);
                 let installing = packages_in_use(&st, &job.addr);
-                let items = without_what_is_in_use(finder.finish(), &dests, &installing);
+                let mut items = without_what_is_in_use(finder.finish(), &dests, &installing);
+                let now = crate::logs::now_ms() / 1000;
+                items.retain(|i| {
+                    i.kind != Kind::Partial || !written_lately(i.mtime, now, PART_AGE_S)
+                });
                 let total: u64 = items.iter().map(|i| i.size).sum();
                 ps4upload_core::clog!(
                     Info,
@@ -462,6 +524,7 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
     let mut dests = upload_dests(&st, &addr);
     dests.extend(crate::file_tools::extract_dests(&c, &addr).await);
     let installing = packages_in_use(&st, &addr);
+    let now = crate::logs::now_ms() / 1000;
     for path in paths {
         let path = path.trim().to_string();
         if !cleanup_may_delete(&path) {
@@ -469,10 +532,12 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
             continue;
         }
         // An unfinished upload this engine is still writing (or will resume) since the scan, or
-        // the folder one goes into.
+        // the folder one goes into; or one written to just now, which another engine may be.
         if (ends_with_ci(&path, PART_SUFFIX) && in_progress(&path, &dests))
             || dests.iter().any(|d| under(d, &path, false))
             || is_installing(&path, &installing)
+            || (ends_with_ci(&path, PART_SUFFIX)
+                && part_is_new(&c, &addr, &path, now, PART_AGE_S).await)
         {
             refused.push(json!({ "path": path, "reason": "busy" }));
             continue;
@@ -616,6 +681,46 @@ mod tests {
             ]
         );
         assert_eq!(items[3].mtime, 9);
+        // The staged folder's time is that of the last write in it.
+        let late = [Entry {
+            mtime: 50,
+            ..file("a", 1)
+        }];
+        let mut f = Finder::default();
+        let part = [dir("up.ava-part")];
+        f.visit(folder(0, None, "data", "/data", Listing::Listed(&part)));
+        f.visit(folder(
+            1,
+            Some(0),
+            "up.ava-part",
+            "/data/up.ava-part",
+            Listing::Listed(&[dir("sub")]),
+        ));
+        f.visit(folder(
+            2,
+            Some(1),
+            "sub",
+            "/data/up.ava-part/sub",
+            Listing::Listed(&late),
+        ));
+        assert_eq!(f.finish()[0].mtime, 50);
+    }
+
+    /// An upload another engine writes: told by the last write anywhere in it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_unfinished_upload_written_to_just_now_is_new() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.put("/data/up.ava-part/deep/a.bin", vec![1; 9]);
+        node.put("/data/one.bin.ava-part", vec![1; 9]);
+        let (c, addr) = (node.client.clone(), node.console());
+        let now = crate::logs::now_ms() / 1000;
+        for p in ["/data/up.ava-part", "/data/one.bin.ava-part"] {
+            assert!(part_is_new(&c, &addr, p, now, 600).await, "{p}");
+            assert!(!part_is_new(&c, &addr, p, now + 3600, 600).await, "{p}");
+        }
+        assert!(!part_is_new(&c, &addr, "/data/none.ava-part", now, 600).await);
+        assert!(written_lately(now - 5, now, 600) && written_lately(now + 5, now, 600));
+        assert!(!written_lately(0, now, 600) && !written_lately(now - 601, now, 600));
     }
 
     #[test]

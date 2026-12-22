@@ -1,7 +1,8 @@
 /**
  * When Send helper finds nothing on port 9021 (the ELF loader): with GoldHEN, the ELF loader can
  * be started by sending it to GoldHEN's own loader on 9090, then the helper goes to 9021. Which of
- * its releases starts depends on the PS4's firmware ({@link elfLoaderFor}); nexHEN brings its own.
+ * its releases starts depends on the PS4's firmware ({@link elfLoaderFor}); where none does, it is
+ * PS4Upload's own build (third_party/elfldr). nexHEN brings its own.
  *
  * A loader port is never probed here: a connect to it counts as a send. What tells that nothing
  * runs there is the failed send itself (the engine's 502 `loader_closed`).
@@ -21,18 +22,23 @@ export const LOADER_START_WAIT_MS = 5000;
  *
  * The kernel offsets a release knows are in its bootstrap-elf.c (github.com/ps4-payload-dev/elfldr):
  * v0.7 has 13.50 as the newest. Below 6.50, v0.5 and newer are reported not to start (its issue
- * 19); v0.4 has these six. FAQ.md has the same table.
+ * 19); v0.4 has these six. PS4Upload's own build knows every firmware of its newest source and
+ * loads no web libraries; it goes only where no release starts, so nothing that works today
+ * changes. FAQ.md has the same table.
  */
 const LOADER_TABLE = {
   old: { firmwares: [505, 550, 555, 556, 600, 620], tag: "v0.4" },
   newest: { from: 650, to: 1350, atLeast: "v0.7" },
+  own: { firmwares: [400, 401, 405, 406, 407, 450, 455, 470, 471, 472, 473, 474, 500, 501, 503, 507, 553, 602, 1352, 1400, 1402, 1404] },
 } as const;
 
 /** Which ELF loader to send to a PS4. `newest`: the newest release, if it is no older than
- *  `atLeast`. `none`: no release is known to start there. `ask`: its firmware is not known. */
+ *  `atLeast`. `own`: PS4Upload's own build. `none`: none is known to start there. `ask`: its
+ *  firmware is not known. */
 export type LoaderChoice =
   | { kind: "tag"; tag: string }
   | { kind: "newest"; atLeast: string }
+  | { kind: "own" }
   | { kind: "none" }
   | { kind: "ask" };
 
@@ -49,11 +55,12 @@ export function elfLoaderFor(firmware: string | null | undefined, latest?: strin
   const fw = firmwareNumber(firmware);
   if (fw === null) return { kind: "ask" };
   const { old, newest } = LOADER_TABLE;
+  const own: LoaderChoice = (LOADER_TABLE.own.firmwares as readonly number[]).includes(fw) ? { kind: "own" } : { kind: "none" };
   if ((old.firmwares as readonly number[]).includes(fw)) return { kind: "tag", tag: old.tag };
-  if (fw < newest.from) return { kind: "none" };
+  if (fw < newest.from) return own;
   if (fw <= newest.to) return { kind: "newest", atLeast: newest.atLeast };
   // Newer than what v0.7 knows: a release after it may.
-  return latest && (compareVersions(latest, newest.atLeast) ?? 0) > 0 ? { kind: "tag", tag: latest } : { kind: "none" };
+  return latest && (compareVersions(latest, newest.atLeast) ?? 0) > 0 ? { kind: "tag", tag: latest } : own;
 }
 
 /** Whether a newer release than the table's could change the answer for this firmware. */
@@ -83,6 +90,8 @@ export interface LoaderStartDeps {
   sources: () => Promise<PayloadSource[]>;
   /** Downloads a release of a catalog entry: `tag`'s, else the newest. */
   download: (id: string, tag?: string) => Promise<PayloadSource>;
+  /** PS4Upload's own build of the loader: its file on the engine's computer. */
+  own: () => Promise<string>;
   /** Sends a file on the engine's computer to the PS4's loader on `port`. */
   send: (addr: string, path: string, port: number) => Promise<unknown>;
   wait: (ms: number) => Promise<void>;
@@ -99,9 +108,10 @@ function fits(tag: string, choice: LoaderChoice): boolean {
  *  else that release. Another one is never given. */
 export async function elfLoaderFile(
   choice: LoaderChoice,
-  deps: Pick<LoaderStartDeps, "sources" | "download">,
+  deps: Pick<LoaderStartDeps, "sources" | "download" | "own">,
   onStep?: (s: LoaderStep) => void,
 ): Promise<string> {
+  if (choice.kind === "own") return deps.own();
   const kept = await deps.sources().then(
     (list) => {
       const s = list.find((x) => x.id === ELF_LOADER_ID);

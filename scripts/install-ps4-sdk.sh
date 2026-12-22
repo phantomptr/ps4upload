@@ -5,7 +5,7 @@
 #   scripts/install-ps4-sdk.sh            # the pinned release into /opt/ps4-payload-sdk (sudo) or ~/opt
 #   PS4_SDK_VERSION=v1.0 PS4_SDK_SHA256=<sha-256 of its zip> scripts/install-ps4-sdk.sh
 #   PS4_SDK_CRT=release scripts/install-ps4-sdk.sh   # the release exactly as it is (no crt rebuild)
-#   PS4_SDK_DIR=/some/dir scripts/install-ps4-sdk.sh # install somewhere else
+#   PS4_SDK_DIR=/some/dir scripts/install-ps4-sdk.sh # install somewhere else (a folder of its own)
 #
 # The release is pinned with its SHA-256 (it builds the helper every release ships): a download
 # that is anything else is refused. To move to a newer one, change both lines below.
@@ -38,6 +38,11 @@ if [ "$version" != "$pinned_version" ]; then crt_mode=release; fi
 if [ -z "$pinned_crt_commit" ]; then crt_mode=release; fi
 if [ -n "${PS4_SDK_DIR:-}" ]; then dest="$PS4_SDK_DIR"
 elif [ -w /opt ] || [ "${USE_SUDO:-0}" = 1 ]; then dest=/opt/ps4-payload-sdk; else dest="$HOME/opt/ps4-payload-sdk"; fi
+# An install replaces the whole folder: never one that holds something else.
+if [ -e "$dest" ] && [ ! -f "$dest/target/lib/crt1.o" ] && [ -n "$(ls -A "$dest")" ]; then
+  echo "install-ps4-sdk: $dest is not empty and is not the SDK, so it is not replaced: pick another folder in PS4_SDK_DIR" >&2
+  exit 1
+fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/ps4-sdk.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 

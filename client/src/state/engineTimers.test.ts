@@ -3,7 +3,7 @@ import { parseAutoBackup, parseScheduledTask } from "../api/engine";
 import { useActivity } from "./activity";
 import { notePasses, noteRuns } from "./engineTimers";
 
-const pass = (at: number, backedUp: number, error?: string) =>
+const pass = (at: number, backedUp: number, error?: string, waiting: { title_id: string; why: string }[] = []) =>
   parseAutoBackup({
     settings: { enabled: true, consoles: ["192.0.2.10"] },
     consoles: [
@@ -13,7 +13,7 @@ const pass = (at: number, backedUp: number, error?: string) =>
           at_ms: at,
           backed_up: Array.from({ length: backedUp }, (_, i) => ({ title_id: `CUSA0000${i}`, folder: "/x" })),
           unchanged: 0,
-          waiting: [],
+          waiting,
           error,
           reason: error ? "helper_not_running" : undefined,
         },
@@ -41,6 +41,22 @@ describe("automatic backups in Activity", () => {
     [e] = useActivity.getState().entries;
     expect(e.outcome).toBe("failed");
     expect(seen["192.0.2.10"]).toBe(40);
+  });
+
+  it("a game that can't be backed up is a failed entry, once until it changes", () => {
+    const outcomes = () => useActivity.getState().entries.map((e) => e.outcome);
+    const full = [{ title_id: "CUSA00001", why: "no_space" }];
+    let seen = notePasses(pass(10, 0), {}, true);
+    seen = notePasses(pass(20, 0, undefined, [{ title_id: "CUSA00001", why: "game_open" }]), seen, false);
+    expect(outcomes()).toEqual([]);
+    seen = notePasses(pass(30, 0, undefined, full), seen, false);
+    expect(outcomes()).toEqual(["failed"]);
+    seen = notePasses(pass(40, 0, undefined, full), seen, false);
+    expect(outcomes()).toEqual(["failed"]);
+    // It went well in between: the next failure is news again.
+    seen = notePasses(pass(50, 0), seen, false);
+    notePasses(pass(60, 0, undefined, full), seen, false);
+    expect(outcomes()).toEqual(["failed", "failed"]);
   });
 });
 

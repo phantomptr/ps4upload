@@ -3548,6 +3548,14 @@ export async function downloadPayload(
   return oneSource(route, await request(route, { method: "POST", json: { tag, file }, timeoutMs: 180000, ...opts }));
 }
 
+/** PS4Upload's own build of the ELF loader (lib/loaderStart `own`): its file on the engine's
+ *  computer. */
+export async function ownElfLoader(opts?: RequestOptions): Promise<string> {
+  const json = obj(await request("/api/payloads/elf-loader", { method: "POST", ...opts }));
+  if (typeof json.path !== "string" || !json.path) throw new EngineError("bad_response", "the ELF loader has no file");
+  return json.path;
+}
+
 /** Makes the kept copy before the current one (or `tag`) current again. */
 export async function rollbackPayload(id: string, tag?: string, opts?: RequestOptions): Promise<PayloadSource> {
   const route = `/api/payloads/sources/${q(id)}/rollback`;

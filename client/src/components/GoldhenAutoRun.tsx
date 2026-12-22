@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Upload } from "lucide-react";
-import { createTransfer, downloadPayload, listPayloadSources, makeDir } from "../api/engine";
+import { createTransfer, downloadPayload, listPayloadSources, makeDir, ownElfLoader } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { elfLoaderFile } from "../lib/loaderStart";
@@ -22,7 +22,7 @@ export function GoldhenAutoRun({ addr }: { addr: string }) {
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const [error, setError] = useState("");
-  // No release for this firmware (or none known): nothing to put there.
+  // No loader for this firmware (or none known): nothing to put there.
   if (choice.kind === "none" || choice.kind === "ask") return null;
 
   const put = async () => {
@@ -30,7 +30,7 @@ export function GoldhenAutoRun({ addr }: { addr: string }) {
     setError("");
     logAction("setup: the ELF loader for GoldHEN's LaunchPad");
     try {
-      const src = await elfLoaderFile(choice, { sources: () => listPayloadSources(), download: (id, tag) => downloadPayload(id, tag) });
+      const src = await elfLoaderFile(choice, { sources: () => listPayloadSources(), download: (id, tag) => downloadPayload(id, tag), own: () => ownElfLoader() });
       // It is there already on most PS4s; if it can't be made, the upload says why.
       await makeDir(addr, FOLDER, { quiet: true }).catch(() => undefined);
       const id = await createTransfer(addr, src, FOLDER);

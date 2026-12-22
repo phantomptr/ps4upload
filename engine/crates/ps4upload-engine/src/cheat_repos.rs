@@ -171,6 +171,8 @@ pub fn tree_entry(path: &str, prefix: &str) -> Option<(String, &'static str)> {
 const FETCH_MAX: u64 = 64 << 20;
 /// An index or listing is read again after this long.
 const KEEP: Duration = Duration::from_secs(3600);
+/// And one of which a part could not be read.
+const KEEP_PART: Duration = Duration::from_secs(60);
 
 fn fetch(url: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
@@ -198,21 +200,25 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
 /// (filename, game title, format) of each file of one repository.
 type Listing = Arc<Vec<(String, String, String)>>;
 
-type Kept = Mutex<HashMap<String, (Instant, Listing)>>;
+/// When it was read, the listing, and what of it could not be read.
+type Kept = Mutex<HashMap<String, (Instant, Listing, Option<String>)>>;
 
 fn kept() -> &'static Kept {
     static K: OnceLock<Kept> = OnceLock::new();
     K.get_or_init(Default::default)
 }
 
-/// One repository's (filename, game title, format) list, from the cache while it is fresh.
-fn listing(repo: &Repo) -> Result<Listing, String> {
+/// One repository's (filename, game title, format) list, from the cache while it is fresh, and why
+/// a part of it is missing when one is.
+fn listing(repo: &Repo) -> Result<(Listing, Option<String>), String> {
     let key = format!("{}|{}", repo.id, repo.raw_base);
-    if let Some((at, v)) = kept().lock().unwrap().get(&key).cloned() {
-        if at.elapsed() < KEEP {
-            return Ok(v);
+    if let Some((at, v, missing)) = kept().lock().unwrap().get(&key).cloned() {
+        let keep = if missing.is_none() { KEEP } else { KEEP_PART };
+        if at.elapsed() < keep {
+            return Ok((v, missing));
         }
     }
+    let mut missing = None;
     let mut out = Vec::new();
     if repo.index_files.is_empty() {
         let bytes = fetch(&repo.tree_api)?;
@@ -220,6 +226,9 @@ fn listing(repo: &Repo) -> Result<Listing, String> {
         let nodes = v["tree"]
             .as_array()
             .ok_or_else(|| format!("{}: no tree in the answer", repo.id))?;
+        if v["truncated"] == true {
+            missing = Some("its list of files came only in part".to_string());
+        }
         for n in nodes {
             if n["type"].as_str() != Some("blob") {
                 continue;
@@ -233,7 +242,6 @@ fn listing(repo: &Repo) -> Result<Listing, String> {
         }
     } else {
         let mut read = 0;
-        let mut last_err = String::new();
         for idx in &repo.index_files {
             match fetch(&format!("{}{idx}", repo.raw_base)) {
                 Ok(b) => {
@@ -244,30 +252,34 @@ fn listing(repo: &Repo) -> Result<Listing, String> {
                         }
                     }
                 }
-                Err(e) => last_err = format!("{idx}: {e}"),
+                Err(e) => missing = Some(format!("{idx}: {e}")),
             }
         }
         if read == 0 {
-            return Err(last_err);
+            return Err(missing.unwrap_or_default());
         }
     }
     let v = Arc::new(out);
     kept()
         .lock()
         .unwrap()
-        .insert(key, (Instant::now(), Arc::clone(&v)));
-    Ok(v)
+        .insert(key, (Instant::now(), Arc::clone(&v), missing.clone()));
+    Ok((v, missing))
 }
 
 /// Every PS4 entry of every repository that `keep` takes, a file name once (its first
-/// repository), and the repositories that could not be read.
+/// repository), and the repositories that could not be read, or not all of.
 fn entries(keep: &dyn Fn(&Entry) -> bool) -> (Vec<Entry>, Vec<String>) {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     let mut failed = Vec::new();
     for repo in repos() {
         match listing(&repo) {
-            Ok(list) => {
+            Ok((list, missing)) => {
+                if let Some(e) = missing {
+                    ps4upload_core::clog!(Warn, "cheats", "repository {} in part: {e}", repo.id);
+                    failed.push(format!("{}: {e}", repo.id));
+                }
                 for (filename, game_title, format) in list.iter() {
                     let (title_id, game_version) = parse_filename(filename);
                     if !ps4_title(&title_id) {
@@ -527,6 +539,47 @@ pub async fn download(State(st): State<AppState>, Json(b): Json<DownloadBody>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One index that did not come is said, also while the rest is kept, and the rest still counts.
+    #[test]
+    fn an_index_that_did_not_come_is_not_an_empty_one() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for s in l.incoming() {
+                let mut s = s.unwrap();
+                let mut head = [0u8; 2048];
+                let n = s.read(&mut head).unwrap_or(0);
+                let body = "CUSA00004_01.07.json=Some Game\n";
+                let answer = if head[..n].starts_with(b"GET /json.txt") {
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                } else {
+                    "HTTP/1.1 503 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into()
+                };
+                s.write_all(answer.as_bytes()).ok();
+            }
+        });
+        let repo = |index: &[&str]| Repo {
+            id: "t".into(),
+            name: "t".into(),
+            url: String::new(),
+            raw_base: format!("http://{at}/"),
+            index_files: index.iter().map(|i| i.to_string()).collect(),
+            content_base: String::new(),
+            tree_api: String::new(),
+            tree_prefix: String::new(),
+        };
+        assert!(listing(&repo(&["shn.txt"])).is_err());
+        for _ in 0..2 {
+            let (list, missing) = listing(&repo(&["json.txt", "shn.txt"])).unwrap();
+            assert_eq!(list.len(), 1);
+            assert!(missing.unwrap().starts_with("shn.txt"));
+        }
+    }
 
     #[test]
     fn names_and_lines() {

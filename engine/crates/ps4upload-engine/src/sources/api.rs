@@ -637,13 +637,35 @@ pub async fn stat(remote: &str) -> Result<super::Entry, RemoteError> {
 
 /// Every file under a folder of a saved source, as (`remote://` path, entry), up to `limit`.
 pub async fn walk(remote: &str, limit: usize) -> Result<Vec<(String, super::Entry)>, RemoteError> {
+    walk_as(remote, limit, false).await
+}
+
+/// [`walk`] for a copy: an error when the server listed something that could not be read.
+pub async fn walk_whole(
+    remote: &str,
+    limit: usize,
+) -> Result<Vec<(String, super::Entry)>, RemoteError> {
+    walk_as(remote, limit, true).await
+}
+
+async fn walk_as(
+    remote: &str,
+    limit: usize,
+    whole: bool,
+) -> Result<Vec<(String, super::Entry)>, RemoteError> {
     let p = path::parse(remote)?;
     let r = global()?;
     let found = r
         .pool
         .with_fs(&r.store, &p.connection_id, |fs| {
             let at = p.path.clone();
-            async move { fs.walk(&at, limit).await }
+            async move {
+                let found = fs.walk(&at, limit).await?;
+                if whole {
+                    super::listed_whole(&*fs, &at, true)?;
+                }
+                Ok(found)
+            }
         })
         .await?;
     let base = format!(

@@ -756,6 +756,73 @@ describe("Play Rooms knocks over the hub", () => {
     expect(hub.signals("offer")).toHaveLength(1);
   });
 
+  it("a dropped connection knocks with its seat's token; a no to that is followed by the plain ask, once", async () => {
+    const plain = { knock: { via: "rooms", name: "Jo", device: "D", client: "web", ver: "13.0.0" } };
+    const c = knocker(null, null);
+    // One connection: let in with `token`, the channel open and joined.
+    const letIn = async (n: number, token: string) => {
+      const hub = FakeHub.all[n];
+      hub.say({ t: "signal", from: "host", data: { knock: "ok", token } });
+      await vi.advanceTimersByTimeAsync(0);
+      hub.say({ t: "signal", from: "host", data: answer() });
+      await vi.advanceTimersByTimeAsync(0);
+      const dc = FakePC.all[n].channel!;
+      dc.open();
+      expect(dc.texts[0]).toMatchObject({ hello: { resume: token } });
+      dc.recv(JSON.stringify({ stage: "joined", player: 2, token, hevc: false }));
+      return dc;
+    };
+    const knocks = async (n: number) => {
+      await vi.advanceTimersByTimeAsync(n === 0 ? 0 : 300);
+      const hub = FakeHub.all[n];
+      hub.open();
+      hub.say({ t: "joined", gid: `G${n}` });
+      await vi.advanceTimersByTimeAsync(0);
+      return hub;
+    };
+    const last = (hub: FakeHub) => hub.sent[hub.sent.length - 1];
+    expect(last(await knocks(0))).toEqual({ t: "signal", to: "host", data: plain });
+    (await letIn(0, "T1")).close();
+    // Back within the window: the seat's own token, the host not asked.
+    expect(last(await knocks(1))).toEqual({ t: "signal", to: "host", data: { knock: { resume: "T1" } } });
+    (await letIn(1, "T1")).close();
+    // The seat went meanwhile: the plain ask on the same connection, and the new seat's token.
+    const third = await knocks(2);
+    third.say({ t: "signal", from: "host", data: { knock: "no", why: "expired" } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last(third)).toEqual({ t: "signal", to: "host", data: plain });
+    expect(stages.some((s) => s.kind === "refused")).toBe(false);
+    await letIn(2, "T2");
+    expect(stages[stages.length - 1]).toEqual({ kind: "joined", player: 2, hevc: false });
+    c.stop();
+  });
+
+  it("a no to the plain ask after that is the host's answer", async () => {
+    const c = knocker(null, null);
+    await vi.advanceTimersByTimeAsync(0);
+    FakeHub.all[0].open();
+    FakeHub.all[0].say({ t: "joined", gid: "G0" });
+    await vi.advanceTimersByTimeAsync(0);
+    FakeHub.all[0].say({ t: "signal", from: "host", data: { knock: "ok", token: "T1" } });
+    await vi.advanceTimersByTimeAsync(0);
+    FakeHub.all[0].say({ t: "signal", from: "host", data: answer() });
+    await vi.advanceTimersByTimeAsync(0);
+    const dc = FakePC.all[0].channel!;
+    dc.open();
+    dc.recv(JSON.stringify({ stage: "joined", player: 2, token: "T1", hevc: false }));
+    dc.close();
+    await vi.advanceTimersByTimeAsync(300);
+    const hub = FakeHub.all[1];
+    hub.open();
+    hub.say({ t: "joined", gid: "G1" });
+    await vi.advanceTimersByTimeAsync(0);
+    hub.say({ t: "signal", from: "host", data: { knock: "no", why: "expired" } });
+    hub.say({ t: "signal", from: "host", data: { knock: "no" } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stages[stages.length - 1].kind).toBe("refused");
+    c.stop();
+  });
+
   it("a friend pass the host no longer knows is dropped and the knock goes again as a plain ask, once", async () => {
     let dropped = 0;
     const plain = { knock: { via: "friends", name: "Jo" } };

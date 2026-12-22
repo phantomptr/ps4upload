@@ -176,6 +176,28 @@ impl Live {
         crate::settings_store::write(file, &crate::settings_store::CHEATS_ON, &bytes)
     }
 
+    /// The PS4 at `from` is at `to` now: what is on goes there (console_move.rs). "moved", "none"
+    /// (nothing is on) or "refused": `to` has cheats of its own on.
+    pub(crate) fn move_console(&self, from: &str, to: &str) -> std::io::Result<&'static str> {
+        let (was, now) = (key_of(from), key_of(to));
+        {
+            let mut all = self.lock();
+            if all.consoles.get(&was).is_none_or(|c| c.on.is_empty()) {
+                return Ok("none");
+            }
+            if all.consoles.get(&now).is_some_and(|c| !c.on.is_empty()) {
+                return Ok("refused");
+            }
+            if let Some(c) = all.consoles.remove(&was) {
+                all.consoles.insert(now, c);
+            }
+        }
+        self.watched().remove(&was);
+        // (Writes the new address into it, and saves.)
+        self.change(to, |_| {})?;
+        Ok("moved")
+    }
+
     /// Keeps whether a cheat is on. Switching one by hand also ends a hold.
     fn set_on(&self, addr: &str, title: &str, cheat: On, on: bool) -> std::io::Result<()> {
         self.change(addr, |c| {
@@ -579,7 +601,9 @@ async fn game_files(
     dirs.push(NEXHEN_CHEATS.to_string());
     let mut out: Vec<GameFile> = Vec::new();
     for dir in dirs {
-        let mut names = names_in(c, addr, &dir).await;
+        let mut names = names_in(c, addr, &dir)
+            .await
+            .map_err(|e| Box::new(ava1_err(&e)))?;
         names.sort();
         for name in names {
             let Some(p) = parse_name(&name) else { continue };
