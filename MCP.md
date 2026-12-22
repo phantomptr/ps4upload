@@ -164,6 +164,9 @@ capability), the engine asks you before these run, whatever the agent decided: `
 tool and its arguments: which PS4 and what first, a long value by its start and its end, with how
 much is left out. A yes is good for that one call, once, for five minutes.
 
+If the client closes the question or can't show it, nothing runs, and the agent is told that nobody
+answered, not that you refused; the engine's log says what the client sent back.
+
 With an older client, or one that can't show a form, nothing changes: whether you are asked is up to
 the client. For an agent that runs with nobody there, start the engine with `PS4UPLOAD_MCP_ASK=0`.
 

@@ -40,6 +40,8 @@ Another check of the whole app found the problems below.
 - **With two PS4s streaming, friends on the first one keep their picture when they come back.**
 - **On an iPhone, the others are heard without turning your own microphone on.** Not tested on an
   iPhone yet.
+- **Room chat in PS4Upload Play:** a message you sent in the first moment after joining no longer
+  disappears from your own screen. Not tested on a PS4 yet.
 - **On a phone, the room says to keep the app open** while friends play.
 
 **Files, servers and packages**
@@ -74,6 +76,9 @@ Another check of the whole app found the problems below.
   says so.
 - **Scheduled tasks** are not run twice when a computer starts with the wrong date.
 - **Mesh Drive** says when the clocks are too far apart to empty its trash.
+- **AI agents: a question you never saw is no longer called your "no".** If your AI app closes the
+  question or can't show it, the agent is told that nobody answered. Nothing runs without your yes, as
+  before.
 
 ## 0.0.36
 
