@@ -185,6 +185,21 @@ pub fn running_sources(host: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether the install that was given the link `url` is over for good. Not one the PS4 stopped
+/// answering about: it may be in rest mode, and go on. False when the engine knows of none.
+pub fn over(url: &str) -> bool {
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|r| {
+            let r = r.lock().unwrap_or_else(|e| e.into_inner());
+            r.url.as_deref() == Some(url)
+                && (r.state == "done"
+                    || (r.state == "failed" && r.reason.as_deref() != Some("install_lost")))
+        })
+}
+
 /// The packages on the PS4 `host` (lower case) that an install the engine follows reads now:
 /// their paths on the PS4.
 pub fn installing_from(host: &str) -> Vec<String> {

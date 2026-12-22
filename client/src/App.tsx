@@ -121,13 +121,24 @@ function ConsoleTrees() {
   // used before any PS4 was added becomes the first PS4's: the setup steps adding it stay on show.
   const [kept, setKept] = useState<Tree[]>(() => [{ key: here, id: here, location }]);
   const [lastHere, setLastHere] = useState(here);
+  // How often there was no PS4 again: the tree without one is a new one each time, never the one
+  // that became a PS4 since taken off the list.
+  const [blanks, setBlanks] = useState(0);
+  // A PS4 taken off the list: its screens go, so that one added again at its address starts afresh.
+  const [lastSaved, setLastSaved] = useState(saved);
+  if (saved !== lastSaved) {
+    setLastSaved(saved);
+    if (kept.some((t) => gone(t, saved))) setKept((prev) => prev.filter((t) => !gone(t, saved)));
+  }
   if (here !== lastHere) {
     // During render, so the tree is handed over before anything would remount it.
     setLastHere(here);
+    if (here === NO_CONSOLE) setBlanks(blanks + 1);
     setKept((prev) => {
       const found = prev.find((t) => t.key === here);
       const blank = lastHere === NO_CONSOLE ? prev.find((t) => t.key === NO_CONSOLE) : undefined;
-      const tree = found ?? (blank ? { ...blank, key: here } : { key: here, id: here, location });
+      const id = here === NO_CONSOLE ? `${NO_CONSOLE}-${blanks + 1}` : here;
+      const tree = found ?? (blank ? { ...blank, key: here } : { key: here, id, location });
       return keepRecent(
         prev.filter((t) => t !== blank),
         { ...tree, location },
@@ -146,8 +157,6 @@ function ConsoleTrees() {
         .map(({ key, id, location: last }) => {
           const active = key === here;
           const addr = key === NO_CONSOLE ? "" : key;
-          // A console removed since: its hidden screens go with it.
-          if (!active && addr && !saved.some((c) => c.addr === addr)) return null;
           return (
             <Activity key={id} mode={active ? "visible" : "hidden"}>
               <ConsoleScope addr={addr}>
@@ -159,6 +168,11 @@ function ConsoleTrees() {
         })}
     </>
   );
+}
+
+/** Whether a tree is for a PS4 no longer on the list. */
+function gone(t: Tree, saved: readonly { addr: string }[]): boolean {
+  return t.key !== NO_CONSOLE && !saved.some((c) => c.addr === t.key);
 }
 
 const SCREEN_CLASS =

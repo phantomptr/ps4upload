@@ -5,7 +5,8 @@
  * A backup copies one title's pairs, for every user who has them, as they are, to
  * <root>/<title id>/<YYYYMMDD-HHMMSS>/<user>/ (the engine's layout), with backup.json beside the
  * user folders (its name, if one was given, and a number that only goes up: the PS4's clock can go
- * back to 1970, #157). The root is MINION_DATA_DIR/save-backups on the PS4, or
+ * back to 1970, #157). backup.json is written last: a folder without a whole one was cut off, is
+ * neither listed nor put back, and goes with the title's next backup. The root is MINION_DATA_DIR/save-backups on the PS4, or
  * /mnt/usbN/PS4Upload/save-backups on a USB drive (where new backups go is a choice); a put-back first keeps a copy of what the PS4 has now (<stamp>-before-restore), then
  * copies each pair back through temporary names in the save folder and renames them into place,
  * image then key. Only users that already have this game's save folder on the PS4 are written. */
@@ -85,7 +86,10 @@ typedef struct {
     long seq; /* 0: made before backups were numbered */
 } ms_entry_t;
 
-/* The backups of `tid` on every place there is, newest first (by number, then by name): how many,
+/* 1 while a backup, put-back or delete runs. Never waits. */
+int ms_busy(void);
+
+/* The whole backups of `tid` on every place there is, newest first (by number, then by name): how many,
  * at most max. */
 int ms_list(const char *tid, ms_entry_t *out, int max);
 
@@ -103,6 +107,8 @@ int ms_delete(const char *tid, int at, const char *stamp, ms_result_t *r);
 #ifdef MS_HOST_TEST
 /* What the "is a game running" check answers in the host test. */
 extern int ms_test_running;
+/* The helper "stops" once this many looks at it said no; -1 never. */
+extern int ms_test_stop_after;
 #endif
 
 #endif

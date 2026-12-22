@@ -10,7 +10,7 @@
  * type to filter by); the screens and the engine check what was picked.
  */
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { open as openFile } from "@tauri-apps/plugin-fs";
+import { open as openFile, remove as removeFile, type FileHandle } from "@tauri-apps/plugin-fs";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { EngineError } from "../api/engine";
 import { pickOnPhone, type PhonePick } from "../state/phonePicker";
@@ -112,6 +112,12 @@ export async function pickArchive(title: string, filterName: string): Promise<st
   return (await toLocalPaths([picked], { accept: ARCHIVE_PICK }))[0] ?? null;
 }
 
+/** The app has a folder window here. The iPhone app has none: its places to pick a folder show the
+ *  app's own (components/BrowseEngine). */
+export function canPickFolder(): boolean {
+  return isDesktopApp() && (!isPhoneApp() || canBrowsePhone());
+}
+
 /** Pick a folder to upload; [] when the dialog was closed. */
 export async function pickFolder(title: string): Promise<string[]> {
   const here = await browsePhone({ mode: "folder", title, multiple: true });
@@ -133,9 +139,44 @@ export async function pickSavePath(defaultName: string, title: string): Promise<
   return save({ defaultPath: defaultName, title });
 }
 
+/** Writes all of `buf`: one write may take only part of it (a disk that is almost full). */
+async function writeAll(file: Pick<FileHandle, "write">, buf: Uint8Array): Promise<void> {
+  for (let at = 0; at < buf.length; ) {
+    const n = await file.write(at ? buf.subarray(at) : buf);
+    if (!(n > 0)) throw new EngineError("http", "the disk took no more", undefined, "download_short");
+    at += n;
+  }
+}
+
+/** Takes away what a write that failed left at `path`. Where the app may not delete (a phone's
+ *  file window gives an address, not a file of ours), it is emptied instead. */
+async function dropPartial(path: string): Promise<void> {
+  try {
+    await removeFile(path);
+  } catch {
+    const file = await openFile(path, { write: true, truncate: true }).catch(() => null);
+    await file?.close().catch(() => undefined);
+  }
+}
+
+/** Runs `write` on a new file at `path`; one it does not finish does not stay. */
+async function writeNew<T>(path: string, write: (file: FileHandle) => Promise<T>): Promise<T> {
+  const file = await openFile(path, { write: true, create: true, truncate: true });
+  let whole = false;
+  try {
+    const out = await write(file);
+    whole = true;
+    return out;
+  } finally {
+    await file.close().catch(() => undefined);
+    if (!whole) await dropPartial(path);
+  }
+}
+
 /**
  * Fetch `url` and write it to `path` piece by piece (a big file never sits in memory whole).
- * `onProgress(done, total)` follows it; total is 0 when the engine didn't say.
+ * `onProgress(done, total)` follows it; total is 0 when the engine didn't say. One that fails, is
+ * stopped or ends short leaves no file.
  */
 export async function downloadToPath(
   url: string,
@@ -143,30 +184,15 @@ export async function downloadToPath(
   onProgress: (done: number, total: number) => void,
   signal?: AbortSignal,
 ): Promise<number> {
-  const res = await fetch(url, { signal });
-  if (!res.ok) {
-    let text = "";
-    let reason: string | undefined;
-    try {
-      const body = await res.text();
-      const json = JSON.parse(body) as { error?: unknown; reason?: unknown };
-      text = typeof json.error === "string" ? json.error : body.slice(0, 300);
-      if (typeof json.reason === "string" && json.reason) reason = json.reason;
-    } catch {
-      // No readable body: the status is enough.
-    }
-    // As the engine's other calls fail, so the screen words it the same way (lib/errorText.ts).
-    throw new EngineError("http", text || `HTTP ${res.status}`, res.status, reason);
-  }
-  const total = Number(res.headers.get("Content-Length")) || 0;
-  const file = await openFile(path, { write: true, create: true, truncate: true });
-  let done = 0;
-  try {
+  const { res, total } = await startDownload(url, signal);
+  return writeNew(path, async (file) => {
+    let done = 0;
     if (!res.body) {
       const buf = new Uint8Array(await res.arrayBuffer());
-      await file.write(buf);
+      await writeAll(file, buf);
       done = buf.length;
       onProgress(done, total);
+      wholeOrThrow(done, total);
       return done;
     }
     // Network pieces are small; gather them into WRITE_CHUNK before each write (fewer IPC calls).
@@ -183,7 +209,7 @@ export async function downloadToPath(
       }
       pending = [];
       pendingBytes = 0;
-      await file.write(buf);
+      await writeAll(file, buf);
       done += buf.length;
       onProgress(done, total);
     };
@@ -197,10 +223,46 @@ export async function downloadToPath(
       }
     }
     await flush();
+    wholeOrThrow(done, total);
     return done;
-  } finally {
-    await file.close();
+  });
+}
+
+/** Fetches `url` whole into memory, for what a phone's app saves by itself (lib/rpCapture). */
+export async function downloadBlob(url: string, signal?: AbortSignal): Promise<Blob> {
+  const { res, total } = await startDownload(url, signal);
+  const blob = await res.blob();
+  wholeOrThrow(blob.size, total);
+  return blob;
+}
+
+/** A download that ended before all of it came (`total` 0: the engine did not say) is no file. */
+function wholeOrThrow(done: number, total: number): void {
+  if (total > 0 && done !== total) {
+    throw new EngineError("http", `${done} of ${total} bytes arrived`, undefined, "download_short");
   }
+}
+
+/** Asks for `url`: the answer and its size (0 when the engine didn't say), or why there is none. */
+async function startDownload(url: string, signal?: AbortSignal): Promise<{ res: Response; total: number }> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) {
+    let text = "";
+    let reason: string | undefined;
+    try {
+      const body = await res.text();
+      const json = JSON.parse(body) as { error?: unknown; reason?: unknown };
+      text = typeof json.error === "string" ? json.error : body.slice(0, 300);
+      if (typeof json.reason === "string" && json.reason) reason = json.reason;
+    } catch {
+      // No readable body: the status is enough.
+    }
+    // As the engine's other calls fail, so the screen words it the same way (lib/errorText.ts).
+    throw new EngineError("http", text || `HTTP ${res.status}`, res.status, reason);
+  }
+  // (Of a packed answer it is the packed size, which says nothing here.)
+  const total = res.headers.get("Content-Encoding") ? 0 : Number(res.headers.get("Content-Length")) || 0;
+  return { res, total };
 }
 
 /** Save a small text file (a settings backup): the save dialog in the desktop app, a browser
@@ -218,12 +280,7 @@ export async function saveTextFile(defaultName: string, title: string, text: str
   }
   const path = await save({ defaultPath: defaultName, title });
   if (!path) return null;
-  const file = await openFile(path, { write: true, create: true, truncate: true });
-  try {
-    await file.write(new TextEncoder().encode(text));
-  } finally {
-    await file.close();
-  }
+  await writeNew(path, (file) => writeAll(file, new TextEncoder().encode(text)));
   return path;
 }
 
@@ -242,12 +299,8 @@ export async function saveBinaryFile(defaultName: string, title: string, data: B
   }
   const path = await save({ defaultPath: defaultName, title });
   if (!path) return null;
-  const file = await openFile(path, { write: true, create: true, truncate: true });
-  try {
-    await file.write(new Uint8Array(await data.arrayBuffer()));
-  } finally {
-    await file.close();
-  }
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  await writeNew(path, (file) => writeAll(file, bytes));
   return path;
 }
 

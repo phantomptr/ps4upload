@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendHelperTo, setHelperSendAsker } from "./helperSend";
+import { sendHelperTo, setHelperSendAsker, useLoaderHelp } from "./helperSend";
 import { useMeshStore } from "./mesh";
 import { usePairing } from "./pairing";
 
@@ -8,13 +8,16 @@ let calls: string[] = [];
 let status: unknown;
 let mesh: unknown;
 let confirmed = true;
+let loaderClosed = false;
 const confirm = vi.fn(async (o: { title: string }) => (void o, confirmed));
 const alert = vi.fn(async () => undefined);
 
 beforeEach(() => {
   calls = [];
   confirmed = true;
+  loaderClosed = false;
   mesh = {};
+  useLoaderHelp.setState({ ps4: null });
   confirm.mockClear();
   alert.mockClear();
   useMeshStore.setState({ byAddr: {} });
@@ -23,6 +26,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname;
     calls.push(`${init?.method ?? "GET"} ${path}`);
+    if (loaderClosed && path === "/api/payload/send")
+      return new Response(JSON.stringify({ error: "refused", reason: "loader_closed" }), { status: 502 });
     const body = path === "/api/version" ? { version: "0.0.9" } : path === "/api/ps4/status" ? status : path === "/api/mesh/state" ? mesh : {};
     return new Response(JSON.stringify(body), { status: 200 });
   });
@@ -74,6 +79,21 @@ describe("sending the helper", () => {
     expect(await send()).toBe(false);
     expect(sent()).toBe(false);
     expect(usePairing.getState().addr).toBe(A);
+  });
+
+  it("nothing on 9021: the shell shows how to start the loader, also over a running older helper (#188)", async () => {
+    status = { ok: true, version: "0.0.8", paired: true };
+    loaderClosed = true;
+    await expect(send()).rejects.toMatchObject({ reason: "loader_closed" });
+    expect(useLoaderHelp.getState().ps4).toEqual({ addr: A, name: "PS4" });
+  });
+
+  it("not where the screen shows it itself, nor for a send to 9090", async () => {
+    status = { ok: false };
+    loaderClosed = true;
+    await expect(sendHelperTo(A, "PS4", { how: "test", showsLoaderHelp: true })).rejects.toThrow();
+    await expect(sendHelperTo(A, "PS4", { how: "test", port: 9090 })).rejects.toThrow();
+    expect(useLoaderHelp.getState().ps4).toBeNull();
   });
 
   it("without the app's dialogs nothing that needs a question is sent", async () => {

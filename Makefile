@@ -242,7 +242,7 @@ dist: payload engine-release
 	@echo "Bundles: client/src-tauri/target/release/bundle/"
 
 # The phone projects (client/src-tauri/gen, gitignored), scaffolded and patched the way publish.yml
-# does it. android-init needs the Android SDK, an NDK and a JDK 17; ios-init needs Xcode. The
+# does it. android-init needs the Android SDK, an NDK and a JDK (25 LTS); ios-init needs Xcode. The
 # APK and IPA are built by publish.yml (build-android, build-ios) and ios.yml.
 .PHONY: android-init ios-init
 android-init:

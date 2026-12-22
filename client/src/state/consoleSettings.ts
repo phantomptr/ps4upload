@@ -10,7 +10,7 @@
  * Every reader asks for the PS4 it acts on, never the one on show.
  */
 import { create } from "zustand";
-import { getTransferSettings, setWakeForUploads } from "../api/engine";
+import { EngineError, getTransferSettings, moveConsole, setWakeForUploads, type MoveLeft } from "../api/engine";
 import { KEEP_PS4_AWAKE, type KeepPs4Awake } from "../lib/keepPs4Awake";
 import { registerSettingReload } from "../lib/liveSettings";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -87,6 +87,8 @@ interface State {
   set: (addr: string, patch: Own) => void;
   /** A PS4 that answers at a new address keeps its settings. */
   move: (from: string, to: string) => void;
+  /** One taken off the list keeps none. */
+  forget: (addr: string) => void;
 }
 
 function save(byConsole: Stored) {
@@ -106,6 +108,12 @@ export const useConsoleSettingsStore = create<State>((set, get) => ({
     const { [consoleKey(from)]: mine, ...rest } = get().byConsole;
     if (!mine || consoleKey(from) === consoleKey(to)) return;
     const byConsole = { ...rest, [consoleKey(to)]: mine };
+    save(byConsole);
+    set({ byConsole });
+  },
+  forget: (addr) => {
+    const { [consoleKey(addr)]: mine, ...byConsole } = get().byConsole;
+    if (!mine) return;
     save(byConsole);
     set({ byConsole });
   },
@@ -129,12 +137,30 @@ export function useConsoleSettings(addr: string | null | undefined): ConsoleSett
   return settingsOf(byConsole, addr, { restAfterJobs, keepPs4Awake });
 }
 
-/** Everything kept for a PS4 goes with it to its new address: what is here, and the engine's. */
-export function moveConsoleSettings(from: string, to: string): void {
+/** What the engine moves with a PS4 (api/engine.ts moveConsole). */
+export const ENGINE_STORES = ["save_backups", "schedules", "remote_play", "mesh_drives"] as const;
+const MOVE_MS = 10_000;
+
+/** The engine's part of a move alone: what of it stayed behind. Also asked again for what did (a
+ *  drive unlinked since), when the app's own settings went already. */
+export function moveEngineStores(from: string, to: string): Promise<MoveLeft[]> {
+  return moveConsole(from, to, { quiet: true, timeoutMs: MOVE_MS });
+}
+
+/** Everything kept for a PS4 goes with it to its new address: what is here, and the engine's.
+ *  Answers what of the engine's stayed behind. Throws with nothing moved where the engine refused:
+ *  `busy` (a backup of that PS4 runs; it can be tried again after), `other_console` (another PS4
+ *  answers there). */
+export async function moveConsoleSettings(from: string, to: string): Promise<MoveLeft[]> {
+  const quiet = { quiet: true, timeoutMs: MOVE_MS };
+  // Read before the move, set after it. No engine: the new address has the app's own choice.
+  const wake = await getTransferSettings(quiet, from).catch(() => null);
+  const left = await moveEngineStores(from, to).catch((e: unknown) => {
+    if (e instanceof EngineError && (e.reason === "busy" || e.reason === "other_console")) throw e;
+    // An engine from before the call: as it was, with nothing to say.
+    return e instanceof EngineError && e.status === 404 ? [] : ENGINE_STORES.map((store) => ({ store, why: "" }));
+  });
   useConsoleSettingsStore.getState().move(from, to);
-  void getTransferSettings({ quiet: true }, from)
-    .then((s) => setWakeForUploads(s.wakeForUploads, to, { quiet: true }))
-    .catch(() => {
-      // No engine: the new address has the app's own choice.
-    });
+  if (wake) await setWakeForUploads(wake.wakeForUploads, to, quiet).catch(() => undefined);
+  return left;
 }

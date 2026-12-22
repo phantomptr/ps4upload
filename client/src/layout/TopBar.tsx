@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useTr } from "../state/lang";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
+import { forgetConsole } from "../state/forgetConsole";
 import { lightColor, lightKey, recheckConsoles, useConsoleRuntime } from "../state/consoleStatus";
 import { isDarkTheme, resolveTheme, useSettings } from "../state/settings";
 import { useWorkRunning } from "../state/workRunning";
@@ -244,7 +245,6 @@ export function ConsoleTabs() {
   const selected = useConsolesStore((s) => s.selected);
   const select = useConsolesStore((s) => s.select);
   const add = useConsolesStore((s) => s.add);
-  const remove = useConsolesStore((s) => s.remove);
   const rename = useConsolesStore((s) => s.rename);
   const move = useConsolesStore((s) => s.move);
   const [menu, setMenu] = useState<{ addr: string; anchor: HTMLElement } | null>(null);
@@ -308,7 +308,7 @@ export function ConsoleTabs() {
                 confirmLabel: tr("remove"),
                 danger: true,
               });
-              if (ok) remove(menuConsole.addr);
+              if (ok) forgetConsole(menuConsole.addr);
             })(),
         },
       ]

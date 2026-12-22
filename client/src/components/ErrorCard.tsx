@@ -1,8 +1,13 @@
-import type { ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, RefreshCw, Sparkles } from "lucide-react";
 import { Link } from "react-router";
+import { getAiHelpText } from "../api/engine";
+import { recentAppLog } from "../lib/appLog";
+import { writeClipboard } from "../lib/clipboard";
 import { errorText } from "../lib/errorText";
+import { useConsoleStatusStore } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
+import { useSelectedAddr } from "../state/selectedConsole";
 import { Button } from "./Button";
 import { Callout } from "./Callout";
 
@@ -42,6 +47,47 @@ export function errorCardText(
   return { title: first, detail: rest.join("\n") };
 }
 
+/** Copies the error with the log around it, as a question to paste into an AI app. The engine
+ *  writes the text, with addresses and keys taken out; nothing is sent anywhere. */
+function CopyForAi({ title, detail }: { title: string; detail: string }) {
+  const tr = useTr();
+  const addr = useSelectedAddr();
+  const [state, setState] = useState<"idle" | "busy" | "copied" | "failed">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    setState("busy");
+    const status = addr ? useConsoleStatusStore.getState().byAddr[addr]?.status : undefined;
+    const ok = await getAiHelpText({
+      title,
+      detail,
+      appVersion: __APP_VERSION__,
+      platform: navigator.userAgent,
+      helperVersion: status?.helperVersion,
+      firmware: status?.firmware,
+      appLog: recentAppLog().slice(-100),
+    })
+      .then(writeClipboard)
+      .catch(() => false);
+    setState(ok ? "copied" : "failed");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState("idle"), 2000);
+  };
+  const label = state === "copied" ? "copied" : state === "failed" ? "logs_copy_failed" : "ai_help_copy";
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      leftIcon={state === "copied" ? <Check size={12} aria-hidden /> : <Sparkles size={12} aria-hidden />}
+      loading={state === "busy"}
+      title={tr("ai_help_hint")}
+      onClick={() => void copy()}
+    >
+      {tr(label)}
+    </Button>
+  );
+}
+
 /** A screen-level failure (a load, an action), announced at once. Pass the caught `error` and it
  *  is worded for the user; pass `onRetry` and there is a Retry button. Not for one field's
  *  problem: that sits next to the field. */
@@ -65,12 +111,11 @@ export function ErrorCard({ title, error, words, detail, onRetry, retrying = fal
       tone="error"
       title={text.title || tr("err_request_failed")}
       action={
-        retry || action ? (
-          <div className="flex flex-wrap gap-2">
-            {retry}
-            {action}
-          </div>
-        ) : undefined
+        <div className="flex flex-wrap gap-2">
+          {retry}
+          {action}
+          <CopyForAi title={text.title || tr("err_request_failed")} detail={text.detail} />
+        </div>
       }
       onDismiss={onDismiss}
     >

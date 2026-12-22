@@ -199,7 +199,7 @@ cannot update the installed app), the job warns, and the release has no APK. To 
 previous release's file over when a build has no IPA. Do not promote a release whose
 create-release warned "no altstore.json".
 
-The iPhone build (build-ios, ios.yml) runs on `macos-15`, GitHub's standard macOS runner. A
+The iPhone build (build-ios, ios.yml) runs on `macos-26`, GitHub's standard macOS runner. A
 larger runner with a newer Xcode needs a runner group this repository is allowed to use; then
 change `runs-on` in both files.
 

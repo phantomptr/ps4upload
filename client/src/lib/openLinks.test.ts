@@ -18,6 +18,13 @@ describe("ps4upload:// links", () => {
     expect(linkTarget("ps4upload://faq?item=fan")?.route).toBe("/faq?item=fan");
   });
 
+  it("a page can't start a game, or make this device a controller unasked", () => {
+    expect(linkTarget("ps4upload://play?launch=CUSA00001&mode=mine")?.route).toBe("/play?mode=mine");
+    expect(linkTarget("ps4upload://play/pad?url=ws%3A%2F%2F192.168.1.9%2Fapi%2Fpad%2Fws&name=PC&ask=0")?.route).toBe(
+      "/play/pad?url=ws%3A%2F%2F192.168.1.9%2Fapi%2Fpad%2Fws&name=PC&ask=1",
+    );
+  });
+
   it("ignores anything else", () => {
     expect(linkTarget("https://example.com/games")).toBeNull();
     expect(linkTarget("ps4upload://nowhere")).toBeNull();

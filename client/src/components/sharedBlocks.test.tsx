@@ -66,6 +66,11 @@ describe("Callout and ErrorCard", () => {
     expect(html).toContain("Retry");
   });
 
+  it("offers the error as a question for an AI app", () => {
+    expect(renderToStaticMarkup(<ErrorCard title="x" />)).toContain("Copy for an AI app");
+    expect(renderToStaticMarkup(<Callout tone="error" title="x" />)).not.toContain("Copy for an AI app");
+  });
+
   it("no Retry without onRetry", () => {
     expect(renderToStaticMarkup(<ErrorCard title="x" />)).not.toContain("Retry");
   });

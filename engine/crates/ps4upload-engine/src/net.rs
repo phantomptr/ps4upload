@@ -34,8 +34,10 @@
 //! by) counts only from a peer listed in `PS4UPLOAD_ALLOW_IP`, and its name is checked the same
 //! way.
 
+use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{header, HeaderMap, StatusCode, Uri};
@@ -310,6 +312,130 @@ pub async fn listen(addr: SocketAddr) -> std::io::Result<tokio::net::TcpListener
     tokio::net::TcpListener::bind(addr).await
 }
 
+/// `ip` stands for a whole container network, not for one computer: Docker Desktop's virtual
+/// machine, or the bridge's `gateway`, which everyone who comes in through a published port looks
+/// like. (With host networking the gateway is the home network's router, and no bridge's.)
+fn stands_for_many(ip: IpAddr, gateway: Option<IpAddr>) -> bool {
+    let ip = ip.to_canonical();
+    crate::room_env::is_container_bridge_ip(ip)
+        && (gateway == Some(ip) || matches!(ip, IpAddr::V4(v) if v.octets()[..2] == [192, 168]))
+}
+
+/// This engine's own container network's shared address, by [`stands_for_many`].
+fn is_shared_address(ip: IpAddr) -> bool {
+    crate::room_env::in_container() && stands_for_many(ip, crate::play_app::container_gateway())
+}
+
+/// The addresses everyone may look like in this container (none outside one).
+fn shared_addresses() -> Vec<IpAddr> {
+    [
+        Some(IpAddr::from([192, 168, 65, 1])),
+        crate::play_app::container_gateway(),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|ip| is_shared_address(*ip))
+    .collect()
+}
+
+/// The warning for an allow list with one of `shared` on it.
+fn shared_allowed(allow: &[AllowRule], shared: &[IpAddr]) -> Option<String> {
+    let ip = shared
+        .iter()
+        .find(|ip| allow.iter().any(|r| r.contains(**ip)))?;
+    Some(format!(
+        "{ALLOW_IP_ENV} lets {ip} in, which is Docker's own address: every device that reaches \
+         the published port looks like it, so all of them can use this engine. Use host \
+         networking (--network host, Linux), or publish the port on this computer only \
+         (-p 127.0.0.1:19310:19310); if it already is, this is fine."
+    ))
+}
+
+/// What a device that is not on the list is told.
+fn refusal(ip: IpAddr, shared: bool) -> String {
+    if shared {
+        return format!(
+            "this engine refused {ip}. That is Docker's own address: every device on your network \
+             looks like it here, so do not allow it as it is. Run the container with host \
+             networking (--network host, Linux) and allow your own computer. Or publish the port \
+             on this computer only (-p 127.0.0.1:19310:19310): then nobody else can look like it, \
+             and {ALLOW_IP_ENV}={ip} lets this computer in."
+        );
+    }
+    format!(
+        "this engine refused {ip}. To allow it, restart the engine with {ALLOW_IP_ENV}={ip} (or a \
+         range such as 192.168.1.0/24). Only do this on a network you trust: the engine has no \
+         password."
+    )
+}
+
+/// The log category of refused requests: whoever is on the network chooses what they say, so the
+/// text for an AI app leaves them out (ai_help.rs).
+pub(crate) const REFUSED_LOG: &str = "refused";
+/// One line per address in this long; the next one says how many there were meanwhile.
+const REFUSED_EVERY: Duration = Duration::from_secs(60);
+/// Addresses remembered at once.
+const REFUSED_MAX: usize = 1024;
+
+/// When each address had its last line, and its refusals since.
+#[derive(Default)]
+struct Refusals(HashMap<IpAddr, (Instant, u32)>);
+
+impl Refusals {
+    /// One more refusal of `ip`: None, no line for it now; else how many had none since the last.
+    fn note(&mut self, ip: IpAddr, now: Instant) -> Option<u32> {
+        let key = crate::join::limit_key(ip);
+        let due = |at: &Instant| now.saturating_duration_since(*at) >= REFUSED_EVERY;
+        if let Some((at, more)) = self.0.get_mut(&key) {
+            if !due(at) {
+                *more = more.saturating_add(1);
+                return None;
+            }
+            *at = now;
+            return Some(std::mem::take(more));
+        }
+        if self.0.len() >= REFUSED_MAX {
+            self.0.retain(|_, (at, _)| !due(at));
+            if self.0.len() >= REFUSED_MAX {
+                return None;
+            }
+        }
+        self.0.insert(key, (now, 0));
+        Some(0)
+    }
+}
+
+/// `path` as a log line shows it: at most 80 characters, none of them a control character.
+fn shown_path(path: &str) -> String {
+    let mut c = path.chars().filter(|c| !c.is_control());
+    let mut out: String = c.by_ref().take(80).collect();
+    if c.next().is_some() {
+        out.push('…');
+    }
+    out
+}
+
+/// Notes in the log that a request for `path` from `ip` was refused, and `why`.
+pub(crate) fn log_refused(ip: IpAddr, path: &str, why: &str) {
+    static SEEN: Mutex<Option<Refusals>> = Mutex::new(None);
+    let more = SEEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Refusals::default)
+        .note(ip, Instant::now());
+    let more = match more {
+        None => return,
+        Some(0) => String::new(),
+        Some(n) => format!(" ({n} more since its last line)"),
+    };
+    ps4upload_core::clog!(
+        Warn,
+        REFUSED_LOG,
+        "refused {} from {ip}: {why}{more}",
+        shown_path(path)
+    );
+}
+
 /// What the network side of the engine is set to.
 #[derive(Clone, Debug, Default)]
 pub struct NetConfig {
@@ -336,6 +462,8 @@ impl NetConfig {
                 invalid.join(", ")
             ));
         }
+        let allow = parse_allow_ips(&allow_raw);
+        warnings.extend(shared_allowed(&allow, &shared_addresses()));
         let base_raw = std::env::var(BASE_URL_ENV).unwrap_or_default();
         let base = normalize_base(&base_raw).unwrap_or_else(|| {
             warnings.push(format!(
@@ -354,7 +482,7 @@ impl NetConfig {
         let hosts = HostRules::parse(&std::env::var(ALLOW_HOST_ENV).unwrap_or_default());
         (
             NetConfig {
-                allow: parse_allow_ips(&allow_raw).into(),
+                allow: allow.into(),
                 base,
                 hosts: Arc::new(hosts),
                 trusted: parse_allow_ips(&trusted_raw).into(),
@@ -417,11 +545,11 @@ fn origin_authority(origin: &str) -> Option<String> {
     Some(rest.split('/').next().unwrap_or("").to_ascii_lowercase())
 }
 
-/// A name as the refusal shows it: no port, at most 100 characters.
+/// A name as the refusal and the log show it: no port, no control characters, at most 100.
 fn shown_name(host: &str) -> String {
     let name = name_of(host);
     let name = if name.is_empty() { host.trim() } else { &name };
-    name.chars().take(100).collect()
+    name.chars().filter(|c| !c.is_control()).take(100).collect()
 }
 
 /// The first `X-Forwarded-Host` value (`a, b`: `a` is what the client asked for).
@@ -517,11 +645,11 @@ fn foreign_page(below: &str, headers: &HeaderMap) -> bool {
 
 /// The 403 for a request a proxy passed on without saying, in a way that can be believed, who it
 /// is from.
-pub(crate) fn unknown_client(path: &str) -> Response {
-    ps4upload_core::clog!(
-        Warn,
-        "net",
-        "refused {path}: the proxy's X-Forwarded-For does not name a client"
+pub(crate) fn unknown_client(proxy: IpAddr, path: &str) -> Response {
+    log_refused(
+        proxy,
+        path,
+        "the proxy's X-Forwarded-For does not name a client",
     );
     crate::api_err(
         StatusCode::FORBIDDEN,
@@ -540,32 +668,21 @@ pub(crate) async fn guard(
     next: Next,
 ) -> Response {
     let Some(client) = client_ip(peer.ip(), req.headers(), &cfg.trusted) else {
-        return unknown_client(req.uri().path());
+        return unknown_client(peer.ip(), req.uri().path());
     };
     if !cfg.peer_allowed(client) && !guest_path(req.uri().path(), &cfg.base) {
-        let ip = client;
-        ps4upload_core::clog!(
-            Warn,
-            "net",
-            "refused {} from {ip}: not in {ALLOW_IP_ENV}",
-            req.uri().path()
-        );
+        log_refused(client, req.uri().path(), &format!("not in {ALLOW_IP_ENV}"));
         return crate::api_err(
             StatusCode::FORBIDDEN,
             "not_allowed",
-            format!(
-                "this engine refused {ip}. To allow it, restart the engine with \
-                 {ALLOW_IP_ENV}={ip} (or a range such as 192.168.1.0/24). Only do this on a \
-                 network you trust: the engine has no password."
-            ),
+            refusal(client, is_shared_address(client)),
         );
     }
     if let Some(name) = cfg.refused_host(peer.ip(), req.uri(), req.headers()) {
-        ps4upload_core::clog!(
-            Warn,
-            "net",
-            "refused {} for the name {name}: not in {ALLOW_HOST_ENV}",
-            req.uri().path()
+        log_refused(
+            client,
+            req.uri().path(),
+            &format!("the name {name} is not in {ALLOW_HOST_ENV}"),
         );
         return host_refusal(&name);
     }
@@ -789,6 +906,72 @@ mod tests {
         assert!(AllowRule::parse("0.0.0.0/0")
             .unwrap()
             .contains("8.8.8.8".parse().unwrap()));
+    }
+
+    #[test]
+    fn a_container_networks_own_address_is_never_offered_for_the_list() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        let bridge = Some(ip("172.17.0.1"));
+        for many in ["172.17.0.1", "::ffff:172.17.0.1", "192.168.65.1"] {
+            assert!(stands_for_many(ip(many), bridge), "{many}");
+        }
+        // Another container, a computer at home, and with host networking the router.
+        for one in ["172.17.0.5", "192.168.1.20", "10.0.0.7"] {
+            assert!(!stands_for_many(ip(one), bridge), "{one}");
+        }
+        assert!(!stands_for_many(ip("192.168.1.1"), Some(ip("192.168.1.1"))));
+
+        let said = refusal(ip("172.17.0.1"), true);
+        assert!(said.contains("--network host"), "{said}");
+        // Only once the port is published on this computer alone.
+        let (alone, allow) = (said.find("-p 127.0.0.1:"), said.find(ALLOW_IP_ENV));
+        assert!(alone.is_some() && alone < allow, "{said}");
+        let said = refusal(ip("192.168.1.20"), false);
+        assert!(said.contains("PS4UPLOAD_ALLOW_IP=192.168.1.20"), "{said}");
+
+        let shared = [ip("192.168.65.1"), ip("172.17.0.1")];
+        for wide in ["172.17.0.1", "192.168.1.0/24, 172.16.0.0/12", "0.0.0.0/0"] {
+            let w = shared_allowed(&parse_allow_ips(wide), &shared);
+            assert!(w.is_some_and(|w| w.contains("every device")), "{wide}");
+        }
+        assert_eq!(
+            shared_allowed(&parse_allow_ips("192.168.1.0/24"), &shared),
+            None
+        );
+        assert_eq!(shared_allowed(&parse_allow_ips("0.0.0.0/0"), &[]), None);
+    }
+
+    #[test]
+    fn refused_requests_get_a_line_a_minute_for_each_address() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        let mut seen = Refusals::default();
+        let t = Instant::now();
+        assert_eq!(seen.note(ip("192.168.1.20"), t), Some(0));
+        for s in 0..41 {
+            assert_eq!(
+                seen.note(ip("192.168.1.20"), t + Duration::from_secs(s)),
+                None
+            );
+        }
+        // Another address has its own line; the first says how many it had meanwhile.
+        assert_eq!(seen.note(ip("192.168.1.21"), t), Some(0));
+        assert_eq!(seen.note(ip("192.168.1.20"), t + REFUSED_EVERY), Some(41));
+        assert_eq!(seen.note(ip("192.168.1.20"), t + REFUSED_EVERY), None);
+        // Never more addresses than it remembers, and the old ones make room.
+        for i in 0..5000u32 {
+            seen.note(IpAddr::from(Ipv4Addr::from(0x0a00_0000 + i)), t);
+        }
+        assert_eq!(seen.0.len(), REFUSED_MAX);
+        assert_eq!(
+            seen.note(ip("192.168.1.22"), t + REFUSED_EVERY * 2),
+            Some(0)
+        );
+        assert!(seen.0.len() < REFUSED_MAX);
+
+        assert_eq!(shown_path("/api/a\u{1b}[31m\n"), "/api/a[31m");
+        let long = shown_path(&format!("/{}", "a".repeat(500)));
+        assert_eq!(long.chars().count(), 81);
+        assert!(long.ends_with('…'));
     }
 
     #[test]

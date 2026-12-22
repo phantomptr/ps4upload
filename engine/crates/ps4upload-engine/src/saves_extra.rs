@@ -230,7 +230,7 @@ pub(crate) async fn zip_to_drive(
     let names = crate::walk::list_all(c, addr, there)
         .await
         .map(|l| l.into_iter().filter(|e| !e.is_dir()).map(|e| e.name));
-    for old in names.map(|n| past_keep(n, keep)).unwrap_or_default() {
+    for old in names.map(|n| past_keep(n, keep, &name)).unwrap_or_default() {
         let args = json!({ "path": format!("{there}/{old}") }).to_string();
         if let Err(e) = c.job_run(addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
             ps4upload_core::clog!(
@@ -243,28 +243,30 @@ pub(crate) async fn zip_to_drive(
     Ok(true)
 }
 
-/// Of a folder's backup files `names`, the untagged ones older than the `keep` newest.
-fn past_keep(names: impl Iterator<Item = String>, keep: u32) -> Vec<String> {
+/// Of a folder's backup files `names`, the untagged ones older than the `keep` newest. `made`,
+/// the one just made, counts as the newest whatever the clock said when the others were made.
+fn past_keep(names: impl Iterator<Item = String>, keep: u32, made: &str) -> Vec<String> {
     let mut autos: Vec<String> = names
-        .filter(|n| matches!(parse_zip_name(n), Some((_, None))))
+        .filter(|n| n != made && matches!(parse_zip_name(n), Some((_, None))))
         .collect();
     autos.sort_by(|a, b| b.cmp(a));
-    autos.split_off((keep.max(1) as usize).min(autos.len()))
+    autos.split_off((keep.max(1) as usize - 1).min(autos.len()))
 }
 
-/// On the drive, keeps the `keep` newest automatic versions in the folder `title_dir` stands for
-/// (newest first by name: they start with their date and time).
+/// On the drive, keeps the `keep` newest automatic versions in the folder the one of `made` stands
+/// for (newest first by name: they start with their date and time), `made` itself always.
 pub(crate) async fn prune_drive(
     c: &Client,
     addr: &str,
     drive: &str,
     dir: &Path,
-    title_dir: &Path,
+    made: &Path,
     keep: u32,
 ) {
-    let Some(there) = drive_path(drive, dir, title_dir) else {
+    let Some(there) = made.parent().and_then(|t| drive_path(drive, dir, t)) else {
         return;
     };
+    let made = made.file_name().unwrap_or_default().to_string_lossy();
     let Ok(list) = crate::walk::list_all(c, addr, &there).await else {
         return;
     };
@@ -272,9 +274,10 @@ pub(crate) async fn prune_drive(
         .into_iter()
         .filter(|e| e.is_dir() && e.name.ends_with(crate::saves_auto::AUTO_SUFFIX))
         .map(|e| e.name)
+        .filter(|n| *n != made)
         .collect();
     autos.sort_by(|a, b| b.cmp(a));
-    for old in autos.into_iter().skip(keep.max(1) as usize) {
+    for old in autos.into_iter().skip(keep.max(1) as usize - 1) {
         let args = json!({ "path": format!("{there}/{old}") }).to_string();
         if let Err(e) = c.job_run(addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
             ps4upload_core::clog!(
@@ -499,12 +502,13 @@ pub(crate) async fn zip_folder(
     Ok(std::fs::metadata(zip).map(|m| m.len()).unwrap_or(0))
 }
 
-/// Keeps the `keep` newest untagged zips in `at`; tagged ones stay.
-pub(crate) fn prune_folder_backups(at: &Path, keep: u32) {
+/// Keeps the `keep` newest untagged zips in `at`, `made` (the one just made) always; tagged ones
+/// stay.
+pub(crate) fn prune_folder_backups(at: &Path, keep: u32, made: &Path) {
     for old in folder_backups(at)
         .into_iter()
-        .filter(|b| b.tag.is_none())
-        .skip(keep.max(1) as usize)
+        .filter(|b| b.tag.is_none() && at.join(&b.file) != made)
+        .skip(keep.max(1) as usize - 1)
     {
         let _ = std::fs::remove_file(at.join(&old.file));
     }
@@ -591,7 +595,8 @@ pub struct FolderListQuery {
 }
 
 /// `GET /api/ps4/saves/folders?addr=&from=local|drive` → `{folders:[{path, backups:[{file, stamp,
-/// size, tag}]}]}`: each chosen folder with its backups, newest first.
+/// size, tag}]}], console, console_id, console_name?}`: each chosen folder with its backups, newest
+/// first, and the PS4 they are of.
 pub async fn folder_list(State(st): State<AppState>, Query(q): Query<FolderListQuery>) -> Response {
     let s = st.saves_auto.settings();
     let Some(addr) = crate::need_addr(q.addr) else {
@@ -654,7 +659,16 @@ pub async fn folder_list(State(st): State<AppState>, Query(q): Query<FolderListQ
             )
         }
     }
-    Json(json!({ "folders": folders })).into_response()
+    // The label is its id, unless that was never known.
+    let id = (label != console_label(None, &addr)).then_some(label);
+    let of = json!({ "folders": folders, "console": addr, "console_id": id });
+    Json(crate::saves_auto::with_whose(
+        &st,
+        &of,
+        &addr,
+        id.as_deref(),
+    ))
+    .into_response()
 }
 
 #[derive(Deserialize)]
@@ -1028,9 +1042,12 @@ mod tests {
             "2026-12-09_093000.zip",
             "photo.zip",
         ];
-        let old = past_keep(names.iter().map(|n| n.to_string()), 2);
+        let old = past_keep(names.iter().map(|n| n.to_string()), 2, names[1]);
         assert_eq!(old, ["2026-12-08_093000.zip"]);
-        assert!(past_keep(names.iter().map(|n| n.to_string()), 5).is_empty());
+        assert!(past_keep(names.iter().map(|n| n.to_string()), 5, names[1]).is_empty());
+        // Made after the clock was set back: the newest one all the same.
+        let old = past_keep(names.iter().map(|n| n.to_string()), 1, names[0]);
+        assert_eq!(old, ["2026-12-10_093000.zip", "2026-12-09_093000.zip"]);
     }
 
     #[test]

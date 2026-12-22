@@ -80,6 +80,8 @@ export class EngineError extends Error {
   power?: string;
   /** Who is playing, when the engine refused to end their game (409 `friends_playing`). */
   friends?: string[];
+  /** What a helper send would cut off (409 `console_busy`): `upload`, `install`, `extract`, `saves`… */
+  running?: string[];
   constructor(
     kind: EngineErrorKind,
     message: string,
@@ -121,10 +123,10 @@ export interface RequestOptions {
   baseUrl?: string;
 }
 
-/** The names in the engine's "friends are playing" refusal. */
-function friendNames(body: string): string[] {
+/** A list of words in the engine's refusal: `friends` who are playing, what is `running`. */
+function wordsIn(body: string, field: "friends" | "running"): string[] {
   try {
-    const f = (JSON.parse(body) as { friends?: unknown }).friends;
+    const f = (JSON.parse(body) as Record<string, unknown>)[field];
     return Array.isArray(f) ? f.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
   } catch {
     return [];
@@ -268,7 +270,8 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     if (titleId) err.titleId = titleId;
     if (why) err.why = why;
     if (power) err.power = power;
-    if (res.status === 409 && code === "friends_playing") err.friends = friendNames(body);
+    if (res.status === 409 && code === "friends_playing") err.friends = wordsIn(body, "friends");
+    if (res.status === 409 && reason === "console_busy") err.running = wordsIn(body, "running");
     throw err;
   }
   if (!body.trim()) return {} as T;
@@ -356,6 +359,8 @@ export interface HelperBusy {
   uploads: number;
   install: boolean;
   extract: boolean;
+  /** Save backups and restores (0 from a helper that does not count them). */
+  saves: number;
   /** Nothing a restart would stop. */
   idle: boolean;
 }
@@ -364,11 +369,13 @@ export interface HelperBusy {
 export function parseHelperBusy(v: unknown): HelperBusy | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
   const o = v as Record<string, unknown>;
-  const uploads = typeof o.uploads === "number" ? Math.max(0, o.uploads) : 0;
+  const count = (k: string) => (typeof o[k] === "number" ? Math.max(0, o[k] as number) : 0);
+  const uploads = count("uploads");
+  const saves = count("saves");
   const on = (k: string) => o[k] === true || (typeof o[k] === "number" && (o[k] as number) > 0);
   const install = on("install");
   const extract = on("extract");
-  return { uploads, install, extract, idle: uploads === 0 && !install && !extract };
+  return { uploads, install, extract, saves, idle: uploads === 0 && !install && !extract && saves === 0 };
 }
 
 export interface ConsoleStatus {
@@ -611,8 +618,33 @@ export interface FoundConsole {
   /** The ID the PS4 gives itself on the network (from its network card), the same at any
    *  address. */
   hostId?: string;
+  /** Its firmware, like "9.00"; not known for one found by its helper alone. */
+  firmware?: string;
   /** Its helper answers (true) or does not (false); left out by an engine that does not look. */
   helperRunning?: boolean;
+}
+
+/** Something the engine keeps by address that did not go along to a PS4's new one. */
+export interface MoveLeft {
+  /** `save_backups`, `schedules`, `remote_play` or `mesh_drives`. */
+  store: string;
+  /** The Mesh Drive's name. */
+  name?: string;
+  /** `exists` (the new address has its own), `linked` or `not_checked` (a drive), or an error's text. */
+  why: string;
+}
+
+/** Tells the engine that the PS4 it knew at `from` answers at `to` now: what it keeps by address
+ *  (automatic backups, scheduled tasks, Remote Play pairings, Mesh Drive folders) goes along.
+ *  Answers what stayed behind, each with why. Refused (409), it moves nothing: `other_console`, or
+ *  `busy` during a save backup. */
+export async function moveConsole(from: string, to: string, opts?: RequestOptions): Promise<MoveLeft[]> {
+  const json = obj(await request("/api/consoles/move", { method: "POST", json: { from, to }, ...opts }));
+  return (Array.isArray(json.left) ? json.left : []).flatMap((l) => {
+    const o = obj(l);
+    const store = str(o, "store");
+    return store ? [{ store, name: str(o, "name"), why: str(o, "why") ?? "" }] : [];
+  });
 }
 
 /** Look for PS4s on the local network. */
@@ -643,6 +675,7 @@ export async function discoverConsoles(
       addr,
       name: str(o, "name", "host_name", "hostname"),
       hostId: str(o, "host_id", "hostId") || undefined,
+      ...(str(o, "firmware") ? { firmware: str(o, "firmware") } : {}),
       ...(typeof o.helper_running === "boolean" ? { helperRunning: o.helper_running } : {}),
     });
   }
@@ -1278,6 +1311,41 @@ export async function createBugReport(
     name: str(json, "name") ?? path.replace(/^.*[\\/]/, ""),
     bytes: num(json.bytes),
   };
+}
+
+/** An error as a question to paste into an AI app: the engine adds the log around it and takes
+ *  addresses, names and keys out. Nothing is sent anywhere. */
+export async function getAiHelpText(
+  input: {
+    title: string;
+    detail?: string;
+    appVersion?: string;
+    platform?: string;
+    helperVersion?: string;
+    firmware?: string;
+    appLog?: { ts: number; level: string; message: string }[];
+  },
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(
+    await request("/api/bugreport/ai-help", {
+      method: "POST",
+      json: {
+        title: input.title,
+        detail: input.detail,
+        app_version: input.appVersion,
+        platform: input.platform,
+        helper_version: input.helperVersion,
+        firmware: input.firmware,
+        app_log: input.appLog,
+      },
+      timeoutMs: 5000,
+      ...opts,
+    }),
+  );
+  const text = str(json, "text");
+  if (!text) throw new EngineError("bad_response", "/api/bugreport/ai-help: no text");
+  return text;
 }
 
 // ---------------------------------------------------------------- Logs
@@ -4126,17 +4194,39 @@ export interface SaveVersion {
   beforeRestore: boolean;
   /** The name someone gave it. */
   name?: string;
+  /** The address of the PS4 it was made on, then. */
   console: string;
+  /** That PS4's own ID, which stays when its address changes; not every backup has one. */
+  consoleId?: string;
+  /** Where that PS4 answers since, when it is another address. */
+  consoleNow?: string;
+  /** Its name on the list of saved PS4s, when the engine knows it. */
+  consoleName?: string;
   users: string[];
   files: number;
   bytes: number;
 }
 
-/** The backups in the engine's backup folder (one game's, or all), newest first. */
+/** A restore the engine stopped in the middle of, which it could neither finish nor undo: the save
+ *  may not load. */
+export interface CutOffRestore {
+  titleId: string;
+  /** The user's folder on the PS4. */
+  user: string;
+  save: string;
+  /** The PS4's address. */
+  console: string;
+  /** The folder with the save from before the restore. */
+  safetyBackup: string;
+  atMs: number;
+}
+
+/** The backups in the engine's backup folder (one game's, or all), newest first, and every restore
+ *  that was cut off. */
 export async function listSaveBackups(
   titleId?: string,
   opts?: RequestOptions,
-): Promise<{ dir: string; backups: SaveVersion[] }> {
+): Promise<{ dir: string; backups: SaveVersion[]; cutOff: CutOffRestore[] }> {
   const json = obj(
     await request(titleId ? `/api/ps4/saves/backups?title_id=${q(titleId)}` : "/api/ps4/saves/backups", opts),
   );
@@ -4150,12 +4240,31 @@ export async function listSaveBackups(
       beforeRestore: o.before_restore === true,
       name: str(o, "name") ?? undefined,
       console: str(o, "console") ?? "",
+      consoleId: str(o, "console_id"),
+      consoleNow: str(o, "console_now"),
+      consoleName: str(o, "console_name"),
       users: Array.isArray(o.users) ? o.users.filter((u): u is string => typeof u === "string") : [],
       files: num(o.files),
       bytes: num(o.bytes),
     };
   });
-  return { dir: str(json, "dir") ?? "", backups };
+  // Left out by an older engine.
+  const cutOff = (Array.isArray(json.cut_off) ? json.cut_off : []).flatMap((c) => {
+    const o = obj(c);
+    const titleId = str(o, "title_id");
+    if (!titleId) return [];
+    return [
+      {
+        titleId,
+        user: str(o, "user") ?? "",
+        save: str(o, "save") ?? "",
+        console: str(o, "console") ?? "",
+        safetyBackup: str(o, "safety_backup") ?? "",
+        atMs: num(o.at_ms),
+      },
+    ];
+  });
+  return { dir: str(json, "dir") ?? "", backups, cutOff };
 }
 
 /** Gives one of those backups a name ("" takes it away). */

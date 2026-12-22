@@ -34,7 +34,8 @@ It also offers:
 - **Resources:** `ps4upload://catalog` (every route), `ps4upload://openapi` (the whole OpenAPI
   document), `ps4upload://docs/api` (API.md) and `ps4upload://consoles/{addr}/status` (one PS4's
   helper status).
-- **Prompts:** `install_game`, `diagnose_connection`, `back_up_saves`, `play_session`, `free_up_space`.
+- **Prompts:** `install_game`, `explain_failed_install`, `diagnose_connection`, `back_up_saves`,
+  `play_session`, `free_up_space`, `tidy_library`.
 
 Paths: a `src`, `dest_file` or `dir` is a path on the computer the engine runs on; every other path
 is on the PS4. Pass your PS4's address when you ask for something, or let the agent find it on the
@@ -152,6 +153,19 @@ saves, power, the fan threshold, users and their account data, killing processes
 payload or stopping the helper, controller presses (with or without Remote Play) and typing, Go
 live, and the general `api_request`. The full table is in [API.md](API.md#ai-assistants-mcp). Most clients let you allow tools one by one: keep these on
 "ask".
+
+### The engine asks you itself
+
+With a client that speaks the 2026-07-28 protocol and can show you a form (the `elicitation`
+capability), the engine asks you before these run, whatever the agent decided: `files_delete`,
+`files_write`, `cleanup_apply`, `health_fix`, `saves_restore`, `user_delete`,
+`profile_activate`, `profile_restore`, `games_stop`, `games_uninstall`, `payloads_send`,
+`processes_kill`, `shell_run`, `power_control`, and `api_request` with anything but GET. You see the
+tool and its arguments: which PS4 and what first, a long value by its start and its end, with how
+much is left out. A yes is good for that one call, once, for five minutes.
+
+With an older client, or one that can't show a form, nothing changes: whether you are asked is up to
+the client. For an agent that runs with nobody there, start the engine with `PS4UPLOAD_MCP_ASK=0`.
 
 ### Read-only mode
 

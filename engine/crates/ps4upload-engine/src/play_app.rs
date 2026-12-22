@@ -947,7 +947,7 @@ fn nat_address(ip: IpAddr, gateway: Option<IpAddr>) -> bool {
 }
 
 /// The container's default gateway (Linux: `/proc/net/route`), read once.
-fn container_gateway() -> Option<IpAddr> {
+pub(crate) fn container_gateway() -> Option<IpAddr> {
     static GW: std::sync::OnceLock<Option<IpAddr>> = std::sync::OnceLock::new();
     *GW.get_or_init(|| {
         std::fs::read_to_string("/proc/net/route")

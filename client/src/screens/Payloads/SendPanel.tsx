@@ -4,19 +4,11 @@ import { BrowserPick } from "../../components/BrowserPick";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { EmptyState } from "../../components";
+import { PortFields, useLoaderPort } from "../../components/LoaderPortChoice";
 import { isDesktopApp, pickPayload } from "../../lib/desktop";
 import { formatBytes } from "../../lib/format";
 import { formatDate } from "../../lib/formatDate";
-import {
-  droppedPayload,
-  ELF_LOADER_PORT,
-  fileName,
-  GOLDHEN_PORT,
-  portChoice,
-  usePayloadsStore,
-  validPort,
-  type RecentPayload,
-} from "../../lib/payloads";
+import { droppedPayload, fileName, usePayloadsStore, type RecentPayload } from "../../lib/payloads";
 import { useLangStore, useTr } from "../../state/lang";
 import PlaylistsPanel from "./PlaylistsPanel";
 import type { PayloadSend, SendResult } from "./usePayloadSend";
@@ -30,24 +22,12 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
   const tr = useTr();
   const desktop = isDesktopApp();
   const recent = usePayloadsStore((s) => s.recent);
-  const setPort = usePayloadsStore((s) => s.setPort);
   const remove = usePayloadsStore((s) => s.remove);
-  const { port: savedPort, sending } = sender;
-  const [choice, setChoice] = useState(portChoice(savedPort));
-  const [custom, setCustom] = useState(choice === "custom" ? String(savedPort) : "");
+  const { sending } = sender;
+  const loader = useLoaderPort(addr);
+  const portOk = loader.problem === null;
   const [notice, setNotice] = useState<SendResult | null>(null);
   const [dragOver, setDragOver] = useState(false);
-
-  const customPort = Number(custom);
-  const port = choice === "9021" ? ELF_LOADER_PORT : choice === "9090" ? GOLDHEN_PORT : customPort;
-  const portOk = validPort(port);
-
-  const choose = (next: "9021" | "9090" | "custom") => {
-    setChoice(next);
-    if (next === "9021") setPort(addr, ELF_LOADER_PORT);
-    else if (next === "9090") setPort(addr, GOLDHEN_PORT);
-    else if (validPort(customPort)) setPort(addr, customPort);
-  };
 
   /** `once`: a copy made for this one send (a file picked in a browser), not kept in the list. */
   const send = async (path: string, once = false): Promise<boolean> => {
@@ -123,48 +103,7 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
       </Card>
 
       <Card title={tr("payloads_port")}>
-        <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="sr-only">{tr("payloads_port")}</legend>
-          {(
-            [
-              ["9021", "payloads_port_9021"],
-              ["9090", "payloads_port_9090"],
-              ["custom", "payloads_port_custom"],
-            ] as const
-          ).map(([value, key]) => (
-            <label key={value} className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="loader-port"
-                value={value}
-                checked={choice === value}
-                onChange={() => choose(value)}
-              />
-              <span>{tr(key)}</span>
-            </label>
-          ))}
-          {choice === "custom" && (
-            <label className="ms-6 flex max-w-48 flex-col gap-1">
-              <span className="text-[var(--color-muted)]">{tr("payloads_port_number")}</span>
-              <input
-                className={fieldClass}
-                inputMode="numeric"
-                dir="ltr"
-                value={custom}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/[^0-9]/g, "").slice(0, 5);
-                  setCustom(v);
-                  if (validPort(Number(v))) setPort(addr, Number(v));
-                }}
-              />
-            </label>
-          )}
-          {!portOk ? (
-            <p className="text-[var(--color-bad)]">{tr("payloads_port_invalid")}</p>
-          ) : (
-            <p className="text-[var(--color-muted)]">{tr("payloads_port_saved")}</p>
-          )}
-        </fieldset>
+        <PortFields port={loader} />
       </Card>
 
       <Card

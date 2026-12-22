@@ -72,6 +72,12 @@ export function linkTarget(link: string): LinkTarget | null {
     const url = params.get("url")?.trim() ?? "";
     return { route: "/send", packages: url && isPackageLink(url) ? [url] : [] };
   }
+  if (screen === "play") {
+    // What a page may not do by itself: start a game (and the stream with it), or make this device
+    // a controller (PadRemote asks first).
+    params.delete("launch");
+    if (parts.length > 1) params.set("ask", "1");
+  }
   const query = params.toString();
   return { route: `/${[screen, ...parts.slice(1)].join("/")}${query ? `?${query}` : ""}`, packages: [] };
 }

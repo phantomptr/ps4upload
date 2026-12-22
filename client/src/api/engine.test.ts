@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ENGINE_URL,
+  listSaveBackups,
+  moveConsole,
   LOCAL_ENGINE_URL,
   engineUrlFor,
   EngineError,
@@ -9,6 +11,7 @@ import {
   checkArchive,
   createArchiveTransfer,
   createBugReport,
+  getAiHelpText,
   createTransfer,
   deletePath,
   discoverConsoles,
@@ -576,6 +579,21 @@ describe("v0.1 routes", () => {
     expect(b.calls[0].body).toEqual({});
   });
 
+  it("an error as a question for an AI app", async () => {
+    const { calls, fetchImpl } = answering(200, '{"text":"I use PS4Upload"}');
+    await expect(
+      getAiHelpText({ title: "Failed", firmware: "9.00", appLog: [] }, { fetchImpl }),
+    ).resolves.toBe("I use PS4Upload");
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/bugreport/ai-help`,
+      method: "POST",
+      body: { title: "Failed", firmware: "9.00", app_log: [] },
+    });
+    await expect(
+      getAiHelpText({ title: "x" }, { fetchImpl: answering(200, "{}").fetchImpl }),
+    ).rejects.toThrow();
+  });
+
   it("recent engine log lines, with an unknown level read as info", async () => {
     const { calls, fetchImpl } = answering(
       200,
@@ -1081,6 +1099,38 @@ describe("save data", () => {
     const none = answering(400, '{"error":"nothing fits","reason":"nothing_to_restore"}');
     const e2 = await failure(restoreSaves("10.0.0.2", "CUSA07211", "/b", { fetchImpl: none.fetchImpl }));
     expect([e2.status, e2.reason]).toEqual([400, "nothing_to_restore"]);
+  });
+});
+
+describe("what the engine says of saves and a new address", () => {
+  it("listSaveBackups reads the restores that were cut off; none from an older engine", async () => {
+    const body = {
+      dir: "/b",
+      backups: [],
+      cut_off: [
+        { title_id: "CUSA07211", user: "10c8cf6e", save: "SAVE0", console: "10.0.0.2", safety_backup: "/b/CUSA07211/x", at_ms: 5, why: "stopped" },
+        { user: "no title" },
+      ],
+    };
+    const now = answering(200, JSON.stringify(body));
+    expect((await listSaveBackups(undefined, { fetchImpl: now.fetchImpl })).cutOff).toEqual([
+      { titleId: "CUSA07211", user: "10c8cf6e", save: "SAVE0", console: "10.0.0.2", safetyBackup: "/b/CUSA07211/x", atMs: 5 },
+    ]);
+    const older = answering(200, '{"dir":"/b","backups":[]}');
+    expect((await listSaveBackups(undefined, { fetchImpl: older.fetchImpl })).cutOff).toEqual([]);
+  });
+
+  it("moveConsole says what stayed, and why", async () => {
+    const { fetchImpl } = answering(200, '{"ok":true,"left":[{"store":"mesh_drives","name":"Saves","why":"linked"},{"store":"schedules","why":"exists"},{}]}');
+    expect(await moveConsole("10.0.0.2", "10.0.0.3", { fetchImpl })).toEqual([
+      { store: "mesh_drives", name: "Saves", why: "linked" },
+      { store: "schedules", name: undefined, why: "exists" },
+    ]);
+  });
+
+  it("a refused helper send says what runs there", async () => {
+    const { fetchImpl } = answering(409, '{"error":"busy","reason":"console_busy","running":["saves","extract"]}');
+    expect((await failure(sendHelper("10.0.0.2", { fetchImpl }))).running).toEqual(["saves", "extract"]);
   });
 });
 

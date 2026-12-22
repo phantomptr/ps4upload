@@ -168,6 +168,7 @@ fn reaches(path: &str, route: &str) -> bool {
 pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/audit"),
     ("POST", "/api/bugreport"),
+    ("POST", "/api/bugreport/ai-help"),
     ("GET", "/api/cheats/repos"),
     ("GET", "/api/cheats/repos/search"),
     ("GET", "/api/collection/check"),
@@ -185,6 +186,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/collection/settings"),
     ("PUT", "/api/collection/settings"),
     ("GET", "/api/consoles/discover"),
+    ("POST", "/api/consoles/move"),
     ("GET", "/api/consoles/shared"),
     ("PUT", "/api/consoles/shared"),
     ("GET", "/api/drive"),

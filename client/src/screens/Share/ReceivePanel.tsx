@@ -411,6 +411,7 @@ function endedText(tr: Tr, v: ReceiveView, from: string): string {
     case "refused":
       return refusedText(tr, v.error);
     default:
+      if (v.reason === "unverified_sender") return tr("err_unverified_sender");
       return tr("receive_failed", { why: v.error ?? "" }, "It didn't finish. {why}").trim();
   }
 }

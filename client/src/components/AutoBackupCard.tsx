@@ -19,9 +19,9 @@ import { Card } from "./Card";
 import { ErrorCard } from "./ErrorCard";
 import { SaveServerSection } from "./SaveServerSection";
 import { consoleOf, INTERVAL_CHOICES, intervalKey, isOnFor, KEEP_CHOICES, passWords } from "../lib/autoBackup";
-import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
+import { canPickFolder, pickSaveFolder } from "../lib/desktop";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { errorText, plainText } from "../lib/errorText";
+import { errorText, plainText, withDetails } from "../lib/errorText";
 import { logAction } from "../lib/appLog";
 import { useOnChange } from "../lib/useOnChange";
 import { useLangStore, useTr } from "../state/lang";
@@ -53,6 +53,8 @@ export function AutoBackupCard({ addr }: { addr: string }) {
   const [state, setState] = useState<AutoBackupState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The folder window did not open. (`error` goes with the next look that works.) */
+  const [pickError, setPickError] = useState<string | null>(null);
   const [dir, setDir] = useState("");
   const [declined, setDeclined] = useState(readDeclined);
   const [progressOpen, setProgressOpen] = useState(false);
@@ -137,7 +139,14 @@ export function AutoBackupCard({ addr }: { addr: string }) {
   };
 
   const chooseDir = async () => {
-    const picked = await pickSaveFolder(tr("auto_backup_pick_folder"), state?.dir).catch(() => null);
+    setPickError(null);
+    let picked: string | null;
+    try {
+      picked = await pickSaveFolder(tr("auto_backup_pick_folder"), state?.dir);
+    } catch (e) {
+      setPickError(withDetails(tr, "dialog_failed", e));
+      return;
+    }
     if (picked) await change({ dir: picked }, "folder");
   };
 
@@ -263,7 +272,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
               dir="ltr"
               spellCheck={false}
             />
-            {isDesktopApp() ? (
+            {canPickFolder() ? (
               <Button type="button" onClick={() => void chooseDir()} disabled={busy}>
                 <FolderOpen className="h-4 w-4" aria-hidden />
                 {tr("auto_backup_choose")}
@@ -338,6 +347,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
         )}
         <BackupRunBar runs={runs} running={!!mine?.running} onOpen={() => setProgressOpen(true)} onStarted={() => void load()} />
         <p className="text-xs text-[var(--color-muted)]">{tr("auto_backup_same_ps4")}</p>
+        {pickError && <ErrorCard words={pickError} onDismiss={() => setPickError(null)} />}
         {error && <ErrorCard words={error} onDismiss={() => setError(null)} />}
         {progressOpen && (
           <BackupProgressDialog onClose={() => setProgressOpen(false)} userName={(id) => userNames.get(id >>> 0)} />

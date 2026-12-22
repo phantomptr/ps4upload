@@ -58,9 +58,9 @@ pub enum Op {
     Endpoints { list: String },
 }
 
-/// The helper's own console-only ports: never forwarded over Tailscale (`tailnet_node.c`
-/// EXTRA_RESERVED). A range around one is fine (that port is skipped); naming one alone is refused.
-pub const EXTRA_RESERVED: [u16; 2] = [9131, 9132];
+/// The helper's own ports: "still running", the app API, and Minion with its package server.
+/// Never forwarded over Tailscale (`tailnet_node.c` EXTRA_RESERVED). A range around one is fine (that port is skipped); naming one alone is refused.
+pub const EXTRA_RESERVED: [u16; 4] = [9131, 9132, 9133, 9134];
 /// At most this many entries in the list (the core's TN_EXTRA_RANGES_MAX) ...
 pub const EXTRA_ENTRIES_MAX: usize = 32;
 /// ... naming at most this many ports in all; more is what "All TCP ports" is for.
@@ -91,7 +91,7 @@ pub fn normalize_ports(list: &str) -> Result<String> {
             bail!("{item:?}: the range must go from low to high");
         }
         if lo == hi && EXTRA_RESERVED.contains(&lo) {
-            bail!("port {lo} is one of PS4Upload's own console-only ports and is never shared");
+            bail!("port {lo} is one of PS4Upload's own ports on the PS4 and is never shared");
         }
         if out.contains(&(lo, hi)) {
             continue;
@@ -544,6 +544,8 @@ mod tests {
             "1-2-3",
             "9131",
             "9132",
+            "9133",
+            "9134",
             "1-1025",
             "123456",
             "2121;2122",

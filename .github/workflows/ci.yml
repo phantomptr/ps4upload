@@ -113,7 +113,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: 1.100.1 # rust-toolchain.toml
           components: rustfmt, clippy
@@ -174,7 +174,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: 1.100.1 # rust-toolchain.toml
           components: rustfmt, clippy
@@ -216,7 +216,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: cd client && npm ci
@@ -240,7 +240,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: cd client && npm ci --no-audit --no-fund
@@ -279,7 +279,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive # the tailnet core (the engine links it) builds third_party/ava1
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: 1.100.1 # rust-toolchain.toml
           components: clippy
@@ -290,7 +290,7 @@ jobs:
             librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev patchelf build-essential
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: client/package-lock.json
       - name: Tauri npm packages and Rust crates match (tauri build refuses otherwise)
@@ -341,7 +341,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
       - name: The app carries VERSION
         run: node scripts/check-play-version.mjs
       - name: Install clang, sanitizer runtimes and python cryptography
@@ -409,7 +409,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: cd client && npm ci --no-audit --no-fund
@@ -440,7 +440,7 @@ jobs:
           submodules: recursive
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
       - name: Which tests changed
         id: plan
         run: node scripts/stress-new-tests.mjs --base HEAD^1 --exclude client/src-tauri/ --list --github-output >> "$GITHUB_OUTPUT"
@@ -448,13 +448,13 @@ jobs:
         if: steps.plan.outputs.c == 'true'
         timeout-minutes: 20
         run: bash scripts/ci-apt.sh clang libclang-rt-18-dev zlib1g-dev
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         if: steps.plan.outputs.rust == 'true'
         with:
           toolchain: 1.100.1 # rust-toolchain.toml
       - name: Install cargo-nextest
         if: steps.plan.outputs.rust == 'true'
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-nextest
       - name: Install client deps
@@ -478,7 +478,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
       - name: Every locale translates every English string
         run: node scripts/i18n-coverage.mjs
       - name: Minion's strings in the engine match the locale files
@@ -494,7 +494,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
       - name: Every version file matches VERSION
         run: node scripts/update-version.js --check
       - name: Scripts' tests (release, CI, issue triage)
@@ -523,10 +523,10 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: 26
           check-latest: true
       - name: Install cargo-audit and cargo-deny
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-audit,cargo-deny
       - name: Install gitleaks (checksum-verified release)

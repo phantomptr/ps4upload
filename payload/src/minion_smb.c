@@ -66,11 +66,17 @@ static void set_err(char *err, size_t ecap, const char *tok) {
     if (err && ecap) snprintf(err, ecap, "%s", tok);
 }
 
-#ifndef MINION_SMB_HOST_TEST
 static uint64_t mono_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+#ifndef MINION_SMB_HOST_TEST
+static int64_t real_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    return (int64_t)ts.tv_sec * 1000 + (int64_t)ts.tv_nsec / 1000000;
 }
 
 static void nap_ms(unsigned ms) { usleep((useconds_t)ms * 1000u); }
@@ -909,6 +915,82 @@ int msmb_target_session(const char *target, uint32_t *session) {
     return 0;
 }
 
+/* ---- the packages served to the installer: their sessions ---- */
+
+/* A session nobody reads or keeps (msmb_serve_keep) goes after this long. */
+#define SERVE_IDLE_MS (5u * 60u * 1000u)
+
+typedef struct {
+    int used;
+    uint32_t id;
+    rec_t r; /* with the password, wiped when the session goes */
+    char rel[REL_MAX];
+    uint64_t size;
+    uint64_t furthest;
+    uint64_t last_ms;
+    int refs;  /* connections serving it now */
+    int ended; /* stopped: goes once refs is 0 */
+} sess_t;
+
+static pthread_mutex_t g_srv_mu = PTHREAD_MUTEX_INITIALIZER;
+static sess_t g_sess[MSMB_SERVE_MAX];
+
+/* Under g_srv_mu. */
+static sess_t *sess_find_locked(uint32_t id) {
+    int i;
+    for (i = 0; i < MSMB_SERVE_MAX; i++)
+        if (g_sess[i].used && g_sess[i].id == id) return &g_sess[i];
+    return NULL;
+}
+
+static void sess_free_locked(sess_t *s) {
+    LOG("serve %08x: ended, %llu of %llu bytes read", (unsigned)s->id, (unsigned long long)s->furthest,
+        (unsigned long long)s->size);
+    wipe(s, sizeof *s);
+}
+
+/* Sessions stopped, or neither read nor kept for too long, go (under g_srv_mu). */
+static void sess_expire_locked(uint64_t now) {
+    int i;
+    for (i = 0; i < MSMB_SERVE_MAX; i++) {
+        sess_t *s = &g_sess[i];
+        if (!s->used || s->refs) continue;
+        if (s->ended || now - s->last_ms >= SERVE_IDLE_MS) sess_free_locked(s);
+    }
+}
+
+void msmb_serve_keep(uint32_t session) {
+    sess_t *s;
+    pthread_mutex_lock(&g_srv_mu);
+    s = session ? sess_find_locked(session) : NULL;
+    if (s) s->last_ms = mono_ms();
+    pthread_mutex_unlock(&g_srv_mu);
+}
+
+#ifdef MINION_SMB_HOST_TEST
+void msmb_test_session(uint32_t id, unsigned idle_ms) {
+    int i;
+    pthread_mutex_lock(&g_srv_mu);
+    for (i = 0; i < MSMB_SERVE_MAX && g_sess[i].used; i++) {
+    }
+    if (i < MSMB_SERVE_MAX) {
+        g_sess[i].used = 1;
+        g_sess[i].id = id;
+        g_sess[i].last_ms = mono_ms() - idle_ms;
+    }
+    pthread_mutex_unlock(&g_srv_mu);
+}
+
+int msmb_test_session_there(uint32_t id, unsigned later_ms) {
+    int there;
+    pthread_mutex_lock(&g_srv_mu);
+    sess_expire_locked(mono_ms() + later_ms);
+    there = sess_find_locked(id) != NULL;
+    pthread_mutex_unlock(&g_srv_mu);
+    return there;
+}
+#endif
+
 /* ================= SMB (not in the host test) ================= */
 
 #ifndef MINION_SMB_HOST_TEST
@@ -1356,22 +1438,11 @@ long msmb_read(const char *id, const char *rel, uint64_t off, void *buf, size_t 
 
 #define SERVE_WORKERS 4
 #define SERVE_PENDING 8
-#define SERVE_IDLE_MS (5u * 60u * 1000u)
 #define SERVE_CHUNK (256u * 1024u)
+#define SERVE_WATCH_MS 5000u  /* how often the clocks are looked at */
+#define SERVE_BROKEN_MS 5000u /* a listener failing this long is bound again */
 #define REQ_MAX 8192
 #define IO_TIMEOUT_S 30
-
-typedef struct {
-    int used;
-    uint32_t id;
-    rec_t r; /* with the password, wiped when the session goes */
-    char rel[REL_MAX];
-    uint64_t size;
-    uint64_t furthest;
-    uint64_t last_ms;
-    int refs;  /* connections serving it now */
-    int ended; /* stopped: goes once refs is 0 */
-} sess_t;
 
 typedef struct {
     pthread_t thr;
@@ -1380,44 +1451,16 @@ typedef struct {
 } sworker_t;
 
 static pthread_mutex_t g_life_mu = PTHREAD_MUTEX_INITIALIZER; /* start and shutdown */
-static pthread_mutex_t g_srv_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_srv_cv = PTHREAD_COND_INITIALIZER;
 static int g_srv_started;
 static volatile int g_srv_stop;
 static volatile int g_accept_done;
-static int g_lfd = -1;
 static pthread_t g_accept_thr;
 static sworker_t g_sw[SERVE_WORKERS];
 static int g_pending[SERVE_PENDING];
 static int g_npending;
-static sess_t g_sess[MSMB_SERVE_MAX];
 
 static int stopping(void) { return __atomic_load_n(&g_srv_stop, __ATOMIC_ACQUIRE); }
-
-/* Under g_srv_mu. */
-static sess_t *sess_find_locked(uint32_t id) {
-    int i;
-    for (i = 0; i < MSMB_SERVE_MAX; i++)
-        if (g_sess[i].used && g_sess[i].id == id) return &g_sess[i];
-    return NULL;
-}
-
-static void sess_free_locked(sess_t *s) {
-    LOG("serve %08x: ended, %llu of %llu bytes read", (unsigned)s->id, (unsigned long long)s->furthest,
-        (unsigned long long)s->size);
-    wipe(s, sizeof *s);
-}
-
-/* Sessions stopped or idle too long go (under g_srv_mu). */
-static void sess_expire_locked(void) {
-    uint64_t now = mono_ms();
-    int i;
-    for (i = 0; i < MSMB_SERVE_MAX; i++) {
-        sess_t *s = &g_sess[i];
-        if (!s->used || s->refs) continue;
-        if (s->ended || now - s->last_ms >= SERVE_IDLE_MS) sess_free_locked(s);
-    }
-}
 
 static int send_all(int fd, const void *p, size_t n) {
     const char *c = p;
@@ -1650,27 +1693,81 @@ static void *sworker_main(void *arg) {
     return NULL;
 }
 
+/* The listener on 127.0.0.1 only, or -1. */
+static int serve_listen(void) {
+    struct sockaddr_in a;
+    int one = 1, e, fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    a.sin_port = htons((uint16_t)PS4UPLOAD_MINION_SERVE_PORT);
+    if (bind(fd, (struct sockaddr *)&a, sizeof a) != 0 || listen(fd, SERVE_PENDING) != 0) {
+        e = errno;
+        close(fd);
+        errno = e;
+        return -1;
+    }
+    return fd;
+}
+
+/* The listener (arg) is this thread's from here on: after rest mode (a clock gap), or when it keeps
+ * failing, it is bound again, as minion_server.c does; only this thread ever closes it. */
 static void *saccept_main(void *arg) {
-    (void)arg;
+    int lfd = (int)(intptr_t)arg, logged_fail = 0;
+    uint64_t err_since = 0, watch_at = mono_ms(), mono_prev = watch_at;
+    int64_t real_prev = real_ms();
     while (!stopping()) {
         struct pollfd pf;
-        int r, c;
-        pf.fd = g_lfd;
+        int r, c, broken = 0;
+        if (mono_ms() - watch_at >= SERVE_WATCH_MS) {
+            uint64_t m = mono_ms();
+            int64_t t = real_ms();
+            watch_at = m;
+            if ((t - real_prev) - (int64_t)(m - mono_prev) > 30000 && lfd >= 0) {
+                LOG("serve: resumed (clock gap); binding port %d again", (int)PS4UPLOAD_MINION_SERVE_PORT);
+                close(lfd);
+                lfd = -1;
+            }
+            mono_prev = m;
+            real_prev = t;
+        }
+        if (lfd < 0 && (lfd = serve_listen()) < 0) {
+            if (!logged_fail++) LOG("serve: 127.0.0.1:%d not bound again (errno %d); retrying", (int)PS4UPLOAD_MINION_SERVE_PORT, errno);
+            nap_ms(250);
+            continue;
+        }
+        logged_fail = 0;
+        pf.fd = lfd;
         pf.events = POLLIN;
         pf.revents = 0;
         r = poll(&pf, 1, 250);
         pthread_mutex_lock(&g_srv_mu);
-        sess_expire_locked();
+        sess_expire_locked(mono_ms());
         pthread_mutex_unlock(&g_srv_mu);
-        if (r <= 0) {
-            if (r < 0 && errno != EINTR) nap_ms(100);
+        if (r == 0) {
+            err_since = 0;
             continue;
         }
-        c = accept(g_lfd, NULL, NULL);
+        c = -1;
+        if (r < 0) broken = errno != EINTR;
+        else if (pf.revents & (POLLERR | POLLHUP | POLLNVAL)) broken = 1;
+        else if ((c = accept(lfd, NULL, NULL)) < 0)
+            broken = errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR && errno != ECONNABORTED && errno != EMFILE &&
+                     errno != ENFILE && errno != ENOBUFS && errno != ENOMEM;
         if (c < 0) {
+            if (broken && !err_since) err_since = mono_ms();
+            else if (broken && mono_ms() - err_since >= SERVE_BROKEN_MS) {
+                LOG("serve: listener failing; binding again");
+                close(lfd);
+                lfd = -1;
+                err_since = 0;
+            }
             nap_ms(50);
             continue;
         }
+        err_since = 0;
         pthread_mutex_lock(&g_srv_mu);
         if (g_npending >= SERVE_PENDING) {
             pthread_mutex_unlock(&g_srv_mu);
@@ -1681,35 +1778,26 @@ static void *saccept_main(void *arg) {
         pthread_cond_signal(&g_srv_cv);
         pthread_mutex_unlock(&g_srv_mu);
     }
+    if (lfd >= 0) close(lfd);
     __atomic_store_n(&g_accept_done, 1, __ATOMIC_RELEASE);
     return NULL;
 }
 
-/* The listener on 127.0.0.1 only: 0, or -1. Under g_life_mu. */
+/* The server's threads and its listener: 0, or -1. Under g_life_mu. */
 static int srv_start_locked(void) {
-    struct sockaddr_in a;
     pthread_attr_t attr;
-    int one = 1, i, fd;
+    int i, fd;
     if (g_srv_started) return 0;
-    fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd < 0) return -1;
-    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    memset(&a, 0, sizeof a);
-    a.sin_family = AF_INET;
-    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    a.sin_port = htons((uint16_t)PS4UPLOAD_MINION_SERVE_PORT);
-    if (bind(fd, (struct sockaddr *)&a, sizeof a) != 0 || listen(fd, SERVE_PENDING) != 0) {
+    fd = serve_listen();
+    if (fd < 0) {
         LOG("serve: 127.0.0.1:%d not bound (errno %d)", (int)PS4UPLOAD_MINION_SERVE_PORT, errno);
-        close(fd);
         return -1;
     }
-    g_lfd = fd;
     __atomic_store_n(&g_srv_stop, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&g_accept_done, 0, __ATOMIC_RELEASE);
     g_npending = 0;
     if (pthread_attr_init(&attr) != 0) {
         close(fd);
-        g_lfd = -1;
         return -1;
     }
     (void)pthread_attr_setstacksize(&attr, 256 * 1024);
@@ -1719,7 +1807,7 @@ static int srv_start_locked(void) {
         if (pthread_create(&g_sw[i].thr, &attr, sworker_main, &g_sw[i]) != 0)
             __atomic_store_n(&g_sw[i].running, 0, __ATOMIC_RELEASE);
     }
-    if (pthread_create(&g_accept_thr, &attr, saccept_main, NULL) != 0) {
+    if (pthread_create(&g_accept_thr, &attr, saccept_main, (void *)(intptr_t)fd) != 0) {
         pthread_attr_destroy(&attr);
         __atomic_store_n(&g_srv_stop, 1, __ATOMIC_RELEASE);
         pthread_mutex_lock(&g_srv_mu);
@@ -1732,7 +1820,6 @@ static int srv_start_locked(void) {
             else pthread_detach(g_sw[i].thr);
         }
         close(fd);
-        g_lfd = -1;
         return -1;
     }
     pthread_attr_destroy(&attr);
@@ -1784,7 +1871,7 @@ uint32_t msmb_serve_start(const char *id, const char *rel, char *url, size_t uca
         return 0;
     }
     pthread_mutex_lock(&g_srv_mu);
-    sess_expire_locked();
+    sess_expire_locked(mono_ms());
     for (i = 0; i < MSMB_SERVE_MAX && !s; i++)
         if (!g_sess[i].used) s = &g_sess[i];
     if (s) {
@@ -1864,8 +1951,6 @@ void msmb_shutdown(void) {
         for (i = 0; i < g_npending; i++) close(g_pending[i]);
         g_npending = 0;
         pthread_mutex_unlock(&g_srv_mu);
-        if (g_lfd >= 0) close(g_lfd);
-        g_lfd = -1;
         g_srv_started = 0;
     }
     pthread_mutex_lock(&g_srv_mu);

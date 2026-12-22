@@ -122,6 +122,32 @@ export function lastBackups(backups: readonly SaveVersion[], addr: string): Map<
   return out;
 }
 
+/** Where a backup comes from: the address its PS4 had, and that PS4's own ID when it is known. */
+export type MadeOn = Pick<SaveVersion, "console" | "consoleId" | "consoleNow" | "consoleName">;
+
+/** The own ID of the PS4 at `addr`, as its newest backup that says one has it. */
+export function ps4IdAt(backups: readonly SaveVersion[], addr: string): string | undefined {
+  let newest: SaveVersion | undefined;
+  for (const b of backups) {
+    if (b.consoleId && sameHost(b.console, addr) && b.created > (newest?.created ?? "")) newest = b;
+  }
+  return newest?.consoleId;
+}
+
+/** Whether a backup was made on another PS4 than the one at `addr` (whose ID is `id`, if known).
+ *  The ID decides where both have one: a PS4 keeps it at a new address. */
+export function madeElsewhere(from: MadeOn, addr: string, id: string | undefined): boolean {
+  if (from.consoleNow && sameHost(from.consoleNow, addr)) return false;
+  if (from.consoleId && id) return from.consoleId !== id;
+  return !!from.console && !sameHost(from.console, addr);
+}
+
+/** The PS4 a backup was made on, as the person knows it: its name and address. */
+export function madeOnLabel(from: MadeOn, saved: readonly { addr: string; name?: string }[]): string {
+  const name = saved.find((c) => sameHost(c.addr, from.console))?.name || from.consoleName;
+  return name && from.console ? `${name} (${from.console})` : name || from.console;
+}
+
 /** Where the last backup of a game went on this computer (localStorage key). */
 export function lastBackupKey(titleId: string): string {
   return `ps4upload.saves.lastBackup.${titleId}`;
@@ -145,15 +171,16 @@ export function restoreStartFolder(
 export type RestoreProgress =
   | { state: "running"; done: number; total: number; bytesDone: number; bytesTotal: number }
   | { state: "done" }
-  | { state: "failed"; errors: string[] };
+  | { state: "failed"; errors: string[]; reasons: string[] };
 
 /** Where a restore stands from its upload ids and the engine's transfer list: running while any
  *  is queued or running; then done, or failed when any failed, was cancelled or is gone from the
- *  list. `errors` holds the transfers' own words, each once. */
+ *  list. `errors` holds the transfers' own words and `reasons` the engine's tokens for them, each
+ *  once. */
 export function restoreProgress(
   ids: string[],
   transfers: (Pick<Transfer, "id" | "state" | "error"> &
-    Partial<Pick<Transfer, "bytesDone" | "bytesTotal">>)[],
+    Partial<Pick<Transfer, "bytesDone" | "bytesTotal" | "reason">>)[],
 ): RestoreProgress {
   const byId = new Map(transfers.map((t) => [t.id, t]));
   let done = 0;
@@ -162,6 +189,7 @@ export function restoreProgress(
   let failed = false;
   let open = false;
   const errors: string[] = [];
+  const reasons: string[] = [];
   for (const id of ids) {
     const t = byId.get(id);
     if (!t) {
@@ -176,8 +204,9 @@ export function restoreProgress(
     else {
       failed = true;
       if (t.error && !errors.includes(t.error)) errors.push(t.error);
+      if (t.reason && !reasons.includes(t.reason)) reasons.push(t.reason);
     }
   }
   if (open) return { state: "running", done, total: ids.length, bytesDone, bytesTotal };
-  return failed ? { state: "failed", errors } : { state: "done" };
+  return failed ? { state: "failed", errors, reasons } : { state: "done" };
 }

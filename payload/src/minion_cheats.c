@@ -149,11 +149,18 @@ static void keep_name(const char *file, void *arg) {
     mb_put(&c->out, "\n");
 }
 
+/* A download ends when Minion stops. */
+static int stopping(void *arg) {
+    (void)arg;
+    return minion_server_stopping();
+}
+
 static int fetch(const char *url, size_t max, const char *headers, char **body, size_t *len, char *err, size_t ecap) {
     net_fetch_opts_t o;
     memset(&o, 0, sizeof o);
     o.headers = headers;
     o.timeout_ms = FETCH_MS;
+    o.cancelled = stopping;
     minion_extend_deadline(FETCH_MS + 10000u);
     return net_fetch_mem(url, max, body, len, &o, err, ecap);
 }

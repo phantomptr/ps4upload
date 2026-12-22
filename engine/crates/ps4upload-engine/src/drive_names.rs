@@ -44,9 +44,11 @@ static CHANGING: Mutex<()> = Mutex::new(());
 
 fn load(dir: Option<&Path>) -> Names {
     dir.and_then(|d| {
-        crate::settings_store::read(&d.join(FILE), &crate::settings_store::DRIVE_NAMES).ok()
+        crate::settings_store::read_or_aside::<Value>(
+            &d.join(FILE),
+            &crate::settings_store::DRIVE_NAMES,
+        )
     })
-    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
     .and_then(|v| serde_json::from_value(v["names"].clone()).ok())
     .unwrap_or_default()
 }

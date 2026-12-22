@@ -77,6 +77,9 @@ int msmb_rel_normalize(const char *in, char *out, size_t cap);
 uint32_t msmb_serve_start(const char *id, const char *rel, char *url, size_t ucap, uint64_t *size, char *err,
                           size_t ecap);
 void msmb_serve_stop(uint32_t session);
+/* An install that is followed keeps its session, also while the PS4 has it paused or waiting: one
+ * neither read nor kept for 5 minutes goes. */
+void msmb_serve_keep(uint32_t session);
 /* Bytes the installer read so far (the session's furthest point), 0 when unknown. */
 uint64_t msmb_serve_read(uint32_t session);
 /* The helper's stop: the server's thread ends. */
@@ -86,6 +89,9 @@ void msmb_shutdown(void);
 /* Pure parts, for tests/minion_smb_selftest.c (no SMB in that build: a save skips the sign-in). */
 void msmb_test_dir(const char *dir);                     /* shares.json and its key go here */
 int msmb_test_password(const char *id, char *out, size_t cap); /* the saved password: 0, or -1 */
+/* A session last read `idle_ms` ago; and whether it is still there `later_ms` from now. */
+void msmb_test_session(uint32_t id, unsigned idle_ms);
+int msmb_test_session_there(uint32_t id, unsigned later_ms);
 /* "Range: bytes=..." value against size: 1 (*a..*b), 0 (no usable range: the whole), -1 (416). */
 int msmb_range_parse(const char *v, uint64_t size, uint64_t *a, uint64_t *b);
 int msmb_serve_url(uint32_t session, const char *rel, char *url, size_t cap);

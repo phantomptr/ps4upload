@@ -46,5 +46,6 @@ export function workText(tr: Tr, b: HelperBusy): string {
   if (b.uploads > 0) parts.push(tr("helper_work_transfer"));
   if (b.install) parts.push(tr("helper_work_install"));
   if (b.extract) parts.push(tr("helper_work_extract"));
+  if (b.saves > 0) parts.push(tr("helper_work_saves"));
   return parts.join(", ");
 }

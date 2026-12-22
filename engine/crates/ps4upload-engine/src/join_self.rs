@@ -1479,7 +1479,11 @@ fn note_started(console: &str, session: u64, device: &str) {
         st.started = Some(s.clone());
         st.last_started = Some(s.clone());
     });
-    crate::log_at!(Info, "together", "Play started from {device} on {console}");
+    crate::log_at!(
+        Info,
+        "together",
+        "Play started from the host's other device on {console}"
+    );
     tokio::spawn(watch_started(s));
 }
 

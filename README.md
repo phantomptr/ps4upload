@@ -23,10 +23,11 @@ images, not on a phone.
 
 ## What you need on the PS4
 
-- A jailbroken PS4 (tested on FW 9.00 with GoldHEN). The helper starts on the firmwares its
-  toolkit knows, up to 14.04, but it has not been tried on those yet.
-- Load `elfldr.elf` on the PS4 after the jailbreak. For the standard PS4Upload setup, keep the
-  ELF loader running on **TCP port 9021** before you select **Send helper**.
+- A jailbroken PS4 with GoldHEN or nexHEN (tested on FW 9.00). The helper starts on the firmwares
+  its toolkit knows, up to 14.04, but it has not been tried on those yet.
+- The ELF loader (`elfldr`) running on **port 9021**. nexHEN starts it by itself; with GoldHEN the
+  app can start it for you. [The FAQ](FAQ.md#how-do-i-get-it-working-with-goldhen-or-nexhen) has every
+  step, and says which version your firmware needs.
 
 ## On a computer (Mac, Windows, Linux)
 
@@ -100,7 +101,7 @@ make payload                      # payload/ps4upload.elf
 make engine                       # engine/target/debug/ps4upload-engine (and ps4upload-unrar)
 make client                       # the app's web UI; make run-client for the desktop dev app
 make test                         # engine + client checks
-make android-init                 # the Android project (needs the Android SDK, an NDK, JDK 17)
+make android-init                 # the Android project (needs the Android SDK, an NDK, JDK 25)
 make ios-init                     # the Xcode project (needs Xcode)
 ```
 

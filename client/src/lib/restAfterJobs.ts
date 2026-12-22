@@ -29,6 +29,8 @@ const KEEPS_AWAKE: ReadonlySet<ActivityKind> = new Set([
 /** How long to wait after the last job before resting: the next queued install starts in this
  *  time, and the person can still turn the setting off. */
 export const REST_DELAY_MS = 30_000;
+/** Looks in a row that can't tell whether the PS4 is in use, before it is left alone (10 minutes). */
+export const MAX_UNKNOWN = 20;
 
 /** The PS4 a finished entry should put to rest, or null. */
 export function restTrigger(entry: ActivityEntry, fallbackAddr: string | null): string | null {

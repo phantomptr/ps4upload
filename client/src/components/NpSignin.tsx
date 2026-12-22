@@ -3,6 +3,7 @@ import { LogIn, RefreshCw, Undo2 } from "lucide-react";
 import { EngineError, needsNewerHelper, type Ps4User } from "../api/engine";
 import { getHwInfo } from "../api/folderSizes";
 import { foregroundSlot, npCheck, npFetch, npRestore, npSignin, npState, type NpFileInfo, type NpState } from "../api/npSignin";
+import { BrowserPick } from "./BrowserPick";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { Dialog } from "./Dialog";
@@ -218,7 +219,9 @@ function SigninDialog({
 
   const pickFile = async () => {
     const path = await pickPayload(tr("np_pick_title"), tr("np_pick_filter"));
-    if (!path) return;
+    if (path) await checkPicked(path);
+  };
+  const checkPicked = async (path: string) => {
     setError("");
     try {
       const info = await npCheck(path);
@@ -252,6 +255,9 @@ function SigninDialog({
   };
 
   const wrong = picked?.info.wrong ?? null;
+  // A browser has no file window of the app's: its own sends the file to the engine first. Shown
+  // where the download gave none, or one that must not go to a PS4.
+  const pickInBrowser = !isDesktopApp() && phase === "ready" && (!picked || !!wrong);
   // Sent all the same when asked to (another payload may have changed what the PS4 says it is).
   const tooNew = !!picked?.info.knownGood && tooNewForSignIn14(firmware);
   return (
@@ -306,10 +312,14 @@ function SigninDialog({
                 {error}
               </p>
             )}
-            {/* Here (a browser, a phone) no file can be picked: the desktop app can. */}
-            {browserOnly && !isDesktopApp() && <p className="text-[var(--color-muted)]">{tr("np_web_pick")}</p>}
+            {pickInBrowser && (
+              <div className="flex flex-col gap-2">
+                <p className="text-[var(--color-muted)]">{tr("np_web_pick")}</p>
+                <BrowserPick accept=".elf,.ELF" onStaged={(s) => void (s.paths[0] && checkPicked(s.paths[0]))} />
+              </div>
+            )}
             <div className="flex flex-wrap justify-end gap-2">
-              {browserOnly && (
+              {(browserOnly || pickInBrowser) && (
                 <Button variant="ghost" onClick={() => void openLink(RELEASES_URL)}>
                   {tr("payloads_open_release")}
                 </Button>

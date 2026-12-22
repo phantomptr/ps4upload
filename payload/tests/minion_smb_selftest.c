@@ -241,12 +241,26 @@ static void test_url(void) {
     CHECK(msmb_target_session("/", &sid) == -1);
 }
 
+/* An install that is followed keeps its session; one nobody follows goes. */
+static void test_sessions(void) {
+    const unsigned min = 60u * 1000u;
+    msmb_test_session(1, 4 * min);
+    msmb_test_session(2, 4 * min);
+    CHECK(msmb_test_session_there(1, 0) && msmb_test_session_there(2, 0));
+    msmb_serve_keep(1);
+    msmb_serve_keep(0);
+    msmb_serve_keep(99);
+    CHECK(msmb_test_session_there(1, 2 * min) && !msmb_test_session_there(2, 2 * min));
+    CHECK(!msmb_test_session_there(1, 6 * min));
+}
+
 int main(void) {
     test_split();
     test_rel();
     test_shares();
     test_range();
     test_url();
+    test_sessions();
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

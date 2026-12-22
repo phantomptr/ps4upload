@@ -124,6 +124,17 @@ fn push(e: Entry) {
     }
 }
 
+/// The length of a request's body when it is known before it is read: what the client said, else
+/// what the body itself knows (the engine's own callers send no `Content-Length`).
+pub(crate) fn body_len(req: &Request) -> Option<u64> {
+    use axum::body::HttpBody as _;
+    req.headers()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok())
+        .or_else(|| req.body().size_hint().exact())
+}
+
 /// Who may name itself as the asker: the engine's own callers.
 fn is_via(v: &str) -> bool {
     matches!(v, "mcp" | "queue" | "schedule" | "minion")
@@ -167,12 +178,7 @@ pub async fn record(req: Request, next: Next) -> Response {
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("application/json"));
-    let small = req
-        .headers()
-        .get(header::CONTENT_LENGTH)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<usize>().ok())
-        .is_some_and(|n| n <= BODY_PEEK);
+    let small = body_len(&req).is_some_and(|n| n <= BODY_PEEK as u64);
     let req = if addr.is_none() && is_json && small {
         let (parts, body) = req.into_parts();
         match to_bytes(body, BODY_PEEK).await {
@@ -228,6 +234,39 @@ mod tests {
             assert!(is_via(v), "{v}");
         }
         assert!(!is_via("app") && !is_via("") && !is_via("someone"));
+    }
+
+    /// A schedule's or an assistant's call has no connection and no `Content-Length`: its PS4 is
+    /// in the log all the same, and the route still gets the whole body.
+    #[tokio::test]
+    async fn an_in_process_call_is_kept_with_its_ps4() {
+        use tower::ServiceExt as _;
+        install(None);
+        let app = axum::Router::new()
+            .route(
+                "/api/audit-in-process",
+                axum::routing::post(|body: String| async move { body }),
+            )
+            .layer(axum::middleware::from_fn(record));
+        let sent = r#"{"addr":"192.0.2.78"}"#;
+        let req = Request::post("/api/audit-in-process")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(VIA_HEADER, "schedule")
+            .body(Body::from(sent))
+            .unwrap();
+        assert!(!req.headers().contains_key(header::CONTENT_LENGTH));
+        let back = app.oneshot(req).await.unwrap().into_body();
+        assert_eq!(to_bytes(back, 1024).await.unwrap(), sent);
+        let g = LOG.lock().unwrap();
+        let e = g
+            .as_ref()
+            .unwrap()
+            .entries
+            .iter()
+            .find(|e| e.path == "/api/audit-in-process")
+            .unwrap();
+        assert_eq!(e.addr.as_deref(), Some("192.0.2.78"));
+        assert_eq!(e.via, "schedule");
     }
 
     #[test]

@@ -412,25 +412,7 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn read_stored(path: &std::path::Path) -> Vec<Item> {
-    let bytes = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(e) => {
-            ps4upload_core::clog!(Warn, "queue", "cannot read {}: {e}", path.display());
-            return Vec::new();
-        }
-    };
-    let Ok(stored) = serde_json::from_slice::<Stored>(&bytes) else {
-        // Kept for a person to look at; the queue must still start.
-        let aside = path.with_extension("json.corrupt");
-        ps4upload_core::clog!(
-            Warn,
-            "queue",
-            "{} is not readable, moved to {}",
-            path.display(),
-            aside.display()
-        );
-        let _ = std::fs::rename(path, aside);
+    let Some(stored) = crate::settings_store::read_kept_or_aside::<Stored>(path) else {
         return Vec::new();
     };
     stored
@@ -593,6 +575,16 @@ impl Queue {
     pub fn running_on(&self, addr: &str) -> bool {
         let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
         self.book().running_on(&key).is_some()
+    }
+
+    /// Whether an upload runs or waits its turn in this PS4's line.
+    pub fn uploads_on(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book().items.iter().any(|i| {
+            i.console == key
+                && i.kind != Kind::Install
+                && matches!(i.status, Status::Queued | Status::Running)
+        })
     }
 
     /// The PS4s whose helper does not answer while an upload is next in their line.

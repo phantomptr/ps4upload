@@ -2513,6 +2513,7 @@ mod cheat_repos;
 mod cheats_live;
 mod console_apps;
 mod console_copy;
+mod console_move;
 mod devices;
 mod events;
 mod health;
@@ -2523,6 +2524,7 @@ mod ops;
 mod payload_catalog;
 mod rp_page;
 mod rp_pair;
+mod save_pairs;
 mod saves;
 mod settings;
 mod sources;
@@ -3145,7 +3147,7 @@ fn the_queue_comes_back_after_a_restart() {
     // A file that does not read is set aside, and the queue starts empty.
     std::fs::write(&file, b"{not json").unwrap();
     let _ = queue::Queue::from_data_dir(Some(&dir));
-    assert!(dir.join("engine-queue.json.corrupt").exists());
+    assert!(dir.join("engine-queue.json.bad").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

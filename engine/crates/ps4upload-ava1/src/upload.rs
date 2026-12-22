@@ -37,7 +37,7 @@ pub const AWAY_LIMIT: Duration = Duration::from_secs(600);
 /// The most one try counts towards [`AWAY_LIMIT`]: a computer that slept for hours during it did
 /// not wait for the PS4 that long.
 const TRY_COUNTS: Duration = Duration::from_secs(30);
-/// "Busy" answers to the job's open in a row before it gives up.
+/// "Busy" answers to the session's or the job's open in a row before it gives up.
 pub const MAX_BUSY: u32 = 8;
 
 /// Why an upload ended without finishing.
@@ -495,6 +495,16 @@ pub(crate) async fn send(
         let tried = Instant::now();
         let session = match client.session(console).await {
             Ok(s) => s,
+            // Too many connections or devices there now: as a "busy" answer to the job's open.
+            Err(ava1::Ava1Error::Refused { code, message }) if code == gen::ERR_BUSY => {
+                busy += 1;
+                if busy > MAX_BUSY {
+                    return Err(fail("busy", format!("the PS4 stays busy: {message}")));
+                }
+                tokio::time::sleep(wait).await;
+                wait = (wait * 2).min(Duration::from_secs(4));
+                continue;
+            }
             Err(e) => {
                 let f = classify(&e);
                 // Only a PS4 that does not answer is worth waiting for; anything else is for the
@@ -710,6 +720,59 @@ mod tests {
     fn remote_joins() {
         assert_eq!(join_remote("/data/", "a.bin"), "/data/a.bin");
         assert_eq!(join_remote("/data", "a.bin"), "/data/a.bin");
+    }
+
+    /// A PS4 with too many connections or devices just now is waited for, as one that is busy with
+    /// other uploads is.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_ps4_with_no_room_for_a_session_is_asked_again() {
+        let node = TestNode::start().await;
+        let to = node.port();
+        let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = door.local_addr().unwrap().port();
+        // The first two are turned away, as the helper does it; the others go through.
+        tokio::spawn(async move {
+            let mut n = 0;
+            while let Ok((mut s, _)) = door.accept().await {
+                n += 1;
+                if n > 2 {
+                    tokio::spawn(async move {
+                        let mut on = tokio::net::TcpStream::connect(("127.0.0.1", to)).await?;
+                        tokio::io::copy_bidirectional(&mut s, &mut on).await
+                    });
+                    continue;
+                }
+                tokio::spawn(async move {
+                    let (r, w) = s.into_split();
+                    let _ = ava1::conn::FrameReader::new(r).recv().await;
+                    let no = gen::Error {
+                        code: gen::ERR_BUSY,
+                        message: "too many sessions".into(),
+                    };
+                    let mut w = ava1::conn::FrameWriter::new(w);
+                    let _ = w.send_msg(0, &no).await;
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                });
+            }
+        });
+        let file = node.local_file("a.bin", b"hello");
+        let tuning = Tuning {
+            backoff: Some(Duration::from_millis(5)),
+            ..Tuning::default()
+        };
+        upload(
+            &node.client_through(port),
+            "127.0.0.1",
+            [9; 16],
+            &file,
+            "/data",
+            Arc::default(),
+            Arc::default(),
+            &tuning,
+        )
+        .await
+        .unwrap();
+        assert_eq!(node.file("/data/a.bin").as_deref(), Some(&b"hello"[..]));
     }
 
     #[tokio::test(flavor = "multi_thread")]

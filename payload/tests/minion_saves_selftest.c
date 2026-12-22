@@ -172,6 +172,84 @@ static void test_places_names_delete(void) {
     CHECK(ms_where() == 0 && ms_list(TID, e, 8) == 1 && e[0].at == 0);
 }
 
+/* A backup that was cut off is neither listed nor put back, and the next one sweeps it; a folder
+ * without backup.json and without the mark is left alone. */
+static void test_cut_off(void) {
+    static const char CUT[] = "20200102-000000", OLD[] = "20200103-000000";
+    char p[1024], ua[1024], tdir[1024];
+    ms_result_t r;
+    ms_entry_t e[8];
+    struct stat st;
+    int i, rc = MS_ERR;
+    snprintf(p, sizeof p, "rm -rf '%s'", MS_BACKUPS);
+    if (system(p) != 0) fails++;
+    snprintf(ua, sizeof ua, MS_HOME "/" UA "/savedata/" TID);
+    mkdirs(ua);
+    put(ua, "sdimg_SAVE0", "image-now");
+    put(ua, "SAVE0.bin", "key-now");
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s/" UA, CUT);
+    mkdirs(p);
+    put(p, "sdimg_SAVE0", "ima");
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s", CUT);
+    put(p, "partial.tmp", "");
+    put(p, "backup.json", "{\"title_id\":\"" TID "\",\"us"); /* cut off in its last step */
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s/" UA, OLD);
+    mkdirs(p);
+    put(p, "sdimg_SAVE0", "old");
+    CHECK(ms_list(TID, e, 8) == 0);
+    CHECK(ms_restore(TID, 0, CUT, &r) == MS_ERR && strstr(r.why, "cut off"));
+    CHECK(ms_restore(TID, 0, OLD, &r) == MS_ERR && strstr(r.why, "cut off"));
+    CHECK(has(ua, "sdimg_SAVE0", "image-now") && has(ua, "SAVE0.bin", "key-now"));
+    CHECK(ms_backup(TID, NULL, &r) == MS_OK && !ms_busy());
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s", CUT);
+    CHECK(stat(p, &st) != 0);
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s", OLD);
+    CHECK(stat(p, &st) == 0);
+    CHECK(ms_list(TID, e, 8) == 1 && !strcmp(e[0].stamp, r.stamp));
+    snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s", r.stamp);
+    CHECK(has(p, "backup.json", NULL) && !has(p, "partial.tmp", NULL));
+    /* a whole one that still has the mark (cut off before it went) is whole */
+    put(p, "partial.tmp", "");
+    sleep(1);
+    CHECK(ms_backup(TID, NULL, &r) == MS_OK && ms_list(TID, e, 8) == 2);
+
+    /* The helper stops at each point of a put-back in turn: a save is all old or all new. */
+    put(ua, "sdimg_SAVE1", "image-now");
+    put(ua, "SAVE1.bin", "key-now");
+    sleep(1);
+    CHECK(ms_backup(TID, NULL, &r) == MS_OK);
+    snprintf(tdir, sizeof tdir, "%s", r.stamp);
+    for (i = 0; i < 60 && rc != MS_OK; i++) {
+        int k, was;
+        for (k = 0; k < 2; k++) {
+            put(ua, k ? "sdimg_SAVE1" : "sdimg_SAVE0", "image-new");
+            put(ua, k ? "SAVE1.bin" : "SAVE0.bin", "key-new");
+        }
+        snprintf(p, sizeof p, "rm -rf '" MS_BACKUPS "/" TID "/'*" MS_BEFORE); /* its second is free again */
+        if (system(p) != 0) fails++;
+        ms_test_stop_after = i;
+        rc = ms_restore(TID, 0, tdir, &r);
+        ms_test_stop_after = -1;
+        for (k = 0; k < 2; k++) {
+            was = has(ua, k ? "sdimg_SAVE1" : "sdimg_SAVE0", "image-new");
+            CHECK(has(ua, k ? "SAVE1.bin" : "SAVE0.bin", was ? "key-new" : "key-now"));
+            CHECK(was || has(ua, k ? "sdimg_SAVE1" : "sdimg_SAVE0", "image-now"));
+        }
+        CHECK(count_prefix(ua, ".minion-") == 0 && !ms_busy());
+    }
+    CHECK(rc == MS_OK && i > 10 && r.files == 4);
+    /* a stopped backup leaves nothing */
+    i = ms_list(TID, e, 8);
+    ms_test_stop_after = 3;
+    CHECK(ms_backup(TID, NULL, &r) == MS_ERR && strstr(r.why, "stopping"));
+    ms_test_stop_after = -1;
+    CHECK(ms_list(TID, e, 8) == i);
+    snprintf(tdir, sizeof tdir, MS_BACKUPS "/" TID);
+    CHECK(count_prefix(tdir, "2") == i + 1); /* and the unmarked folder */
+    (void)unlink(MS_HOME "/" UA "/savedata/" TID "/sdimg_SAVE1");
+    (void)unlink(MS_HOME "/" UA "/savedata/" TID "/SAVE1.bin");
+}
+
 /* A param.sfo with one text field, MAINTITLE = title, as a save's .sfo in savedata_meta. */
 static void put_sfo(const char *dir, const char *name, const char *title) {
     unsigned char b[256];
@@ -314,6 +392,7 @@ int main(void) {
         snprintf(p, sizeof p, MS_BACKUPS "/" TID "/20200101-000000/" UC);
         mkdirs(p);
         put(p, "sdimg_X", "x");
+        put(MS_BACKUPS "/" TID "/20200101-000000", "backup.json", "{\"files\":1}");
         CHECK(ms_restore(TID, 0, "20200101-000000", &r) == MS_NOTHING);
     }
     /* many saves of one game: all of them, or no backup at all */
@@ -341,6 +420,7 @@ int main(void) {
         snprintf(p, sizeof p, "rm -rf '%s'", MS_BACKUPS);
         if (system(p) != 0) fails++;
     }
+    test_cut_off();
     test_places_names_delete();
     test_save_title();
     snprintf(p, sizeof p, "rm -rf '%s' '%s' '%s' '%s'", MS_HOME, MS_BACKUPS, MS_USB_ROOT, MS_WHERE_FILE);

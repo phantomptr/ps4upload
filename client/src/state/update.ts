@@ -550,11 +550,22 @@ export const useUpdateStore = create<UpdateStore>((set, get) => {
       if (phase.kind !== "downloaded" || !phase.download.can_install || phase.download.needs_password) {
         return;
       }
-      if (phase.result.latest_version === get().skippedVersion) return;
-      while (get().autoInstallEnabled && !(await appIdle())) {
+      // Still this update, and still wanted: it can be skipped, dismissed or replaced by another
+      // channel's while this waits.
+      const version = phase.result.latest_version;
+      const wanted = () => {
+        const s = get();
+        return (
+          s.autoInstallEnabled &&
+          s.skippedVersion !== version &&
+          s.phase.kind === "downloaded" &&
+          s.phase.result.latest_version === version
+        );
+      };
+      while (wanted() && !(await appIdle())) {
         await new Promise((r) => setTimeout(r, IDLE_RECHECK_MS));
       }
-      if (!get().autoInstallEnabled) return;
+      if (!wanted()) return;
       pushNotification("info", { titleKey: "update_autoinstall_now", vars: { ver: phase.result.latest_version }, link: "/settings" });
       await get().install();
     } finally {
@@ -674,6 +685,8 @@ export const useUpdateStore = create<UpdateStore>((set, get) => {
     async install() {
       const phase = get().phase;
       if (phase.kind !== "downloaded" || !phase.download.can_install || get().installing || installStarting) return;
+      // Skipped: nothing installs it. (Settings still has its button, whose press takes the skip back.)
+      if (phase.result.latest_version === get().skippedVersion) return;
       // Held from here: a second click (or auto-install racing "Restart now") during the awaits
       // below would otherwise run update_install twice.
       installStarting = true;

@@ -148,18 +148,30 @@ pub struct Replaced {
     pub version: Option<String>,
     /// The other devices with work there (mesh_api.rs).
     pub others: Vec<Value>,
+    /// What the helper itself says it is in the middle of, whoever asked for it ([`cut_off`]).
+    pub busy: Vec<&'static str>,
+}
+
+/// The work in a helper's own `busy` that ends with it. (Uploads are not in it: this engine's
+/// are in [`running_on`], and others' are what `others` says.)
+fn cut_off(busy: &Value) -> Vec<&'static str> {
+    ["install", "extract", "saves"]
+        .into_iter()
+        .filter(|k| busy[*k].as_u64().is_some_and(|n| n > 0))
+        .collect()
 }
 
 /// What runs on `addr`, asked of its helper (bounded: a few seconds).
 async fn replaced(st: &AppState, addr: &str) -> Replaced {
-    let version = match &st.client {
-        Some(c) => c.node_status(addr).await.ok().map(|s| s.version),
+    let status = match &st.client {
+        Some(c) => c.node_status(addr).await.ok(),
         None => None,
     };
-    match version {
-        Some(_) => Replaced {
-            version,
+    match status {
+        Some(s) => Replaced {
             others: crate::mesh_api::others_busy(st, addr).await,
+            busy: crate::busy_of(&s).map(|b| cut_off(&b)).unwrap_or_default(),
+            version: Some(s.version),
         },
         // One that has not let this engine in still says its version.
         None => Replaced {
@@ -168,7 +180,7 @@ async fn replaced(st: &AppState, addr: &str) -> Replaced {
                 crate::find_helper::Ports::of(st),
             )
             .await,
-            others: Vec::new(),
+            ..Replaced::default()
         },
     }
 }
@@ -253,7 +265,7 @@ pub async fn check_route(
         "running_version": there.version,
         "our_version": ours,
         "downgrade": downgrade(there.version.as_deref(), ours.as_deref()),
-        "running": running_now(&st, &addr, up),
+        "running": running_with(&st, &addr, up, &there),
         "others": there.others,
         "cooldown_s": if up { gate().cooldown_left(&addr, cooldown()) } else { 0 },
     }))
@@ -267,6 +279,17 @@ fn running_now(st: &AppState, addr: &str, helper_up: bool) -> Vec<&'static str> 
         // Uploads and queue items notice by themselves within seconds, and may only have made
         // the helper slow to answer; the others are followed for minutes more.
         running.retain(|r| matches!(*r, "upload" | "queue"));
+    }
+    running
+}
+
+/// [`running_now`], and what the helper there says it does itself.
+fn running_with(st: &AppState, addr: &str, helper_up: bool, there: &Replaced) -> Vec<&'static str> {
+    let mut running = running_now(st, addr, helper_up);
+    for b in &there.busy {
+        if !running.contains(b) {
+            running.push(b);
+        }
     }
     running
 }
@@ -332,7 +355,7 @@ pub fn check_replacing(
     if pass == Pass::Confirmed {
         return Ok(());
     }
-    let running = running_now(st, addr, helper_up);
+    let running = running_with(st, addr, helper_up, there);
     let ours = ps4upload_core::payload::helper_version_in(image);
     let older = downgrade(there.version.as_deref(), ours.as_deref());
     let (reason, error) = if !running.is_empty() {
@@ -442,6 +465,16 @@ pub fn take_lines(buf: &mut Vec<u8>) -> Vec<String> {
     lines
 }
 
+/// Whether a line only says that a path somebody asked about is not there (`[ava1] rpc method 34
+/// -> status 12, 23 byte cause: fs_stat_failed_errno_2`): every look for something that may not
+/// exist writes one, and they filled the log.
+fn only_not_there(line: &str) -> bool {
+    line.starts_with("[ava1] rpc method ")
+        && line
+            .split_once(" byte cause: ")
+            .is_some_and(|(_, cause)| cause.ends_with("_errno_2") && !cause.contains(' '))
+}
+
 /// Starts mirroring `addr`'s helper log into the engine's log (`helper` lines), once per PS4.
 /// Only what the helper writes from now on is copied. Off with `PS4UPLOAD_HELPER_LOG_MIRROR=0`.
 pub fn mirror(st: &AppState, addr: &str) {
@@ -504,7 +537,8 @@ pub fn mirror(st: &AppState, addr: &str) {
                 {
                     at += r.data.len() as u64;
                     pending.extend_from_slice(&r.data);
-                    for line in take_lines(&mut pending) {
+                    let lines = take_lines(&mut pending);
+                    for line in lines.iter().filter(|l| !only_not_there(l)) {
                         ps4upload_core::clog!(Info, "helper", "{host}: {line}");
                     }
                     if pending.len() > 16 << 10 {
@@ -677,6 +711,23 @@ mod tests {
         assert!(b.is_empty());
         let mut none = b"partial".to_vec();
         assert!(take_lines(&mut none).is_empty());
+    }
+
+    #[test]
+    fn only_a_path_that_is_not_there_is_left_out_of_the_mirror() {
+        assert!(only_not_there(
+            "[ava1] rpc method 34 -> status 12, 22 byte cause: fs_stat_failed_errno_2"
+        ));
+        for kept in [
+            "[ava1] rpc method 34 -> status 12, 23 byte cause: fs_stat_failed_errno_28",
+            "[ava1] rpc method 34 -> status 12, 22 byte cause: fs_stat_failed_errno_5",
+            "[ava1] rpc method 34 -> status 12, 0 byte cause: ",
+            "[ava1] rpc method 34 -> status 12, 22 byte cause: fs_stat_failed_errno_2 [ava1] x",
+            "copy failed: fs_stat_failed_errno_2",
+            "",
+        ] {
+            assert!(!only_not_there(kept), "{kept}");
+        }
     }
 
     #[test]

@@ -3,8 +3,8 @@ import { droppedPayload, fileName, MAX_RECENT, parseStored, portChoice, validPor
 
 describe("payloads memory", () => {
   it("reads what it stored and drops what it can't read", () => {
-    expect(parseStored(null)).toEqual({ recent: [], ports: {} });
-    expect(parseStored("not json")).toEqual({ recent: [], ports: {} });
+    expect(parseStored(null)).toEqual({ recent: [], ports: {}, helperPorts: {} });
+    expect(parseStored("not json")).toEqual({ recent: [], ports: {}, helperPorts: {} });
     const got = parseStored(
       JSON.stringify({
         recent: [
@@ -21,6 +21,10 @@ describe("payloads memory", () => {
       { path: "/p/b.bin", lastSent: undefined, ok: undefined, port: undefined, bytes: undefined, error: "x" },
     ]);
     expect(got.ports).toEqual({ "10.0.0.2": 9090 });
+    // Never GoldHEN's for the helper; a port that was typed before it had its own goes on for it.
+    expect(got.helperPorts).toEqual({});
+    expect(parseStored(JSON.stringify({ ports: { a: 9100, b: 9090 } })).helperPorts).toEqual({ a: 9100 });
+    expect(parseStored(JSON.stringify({ ports: { a: 9100 }, helperPorts: { b: 9090 } })).helperPorts).toEqual({});
   });
 
   it("puts the last sent file first, once, and keeps a few", () => {

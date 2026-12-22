@@ -25,7 +25,7 @@ test.describe("a fresh app on a phone", () => {
     await expect(row.getByRole("button", { name: "Add" })).toBeFocused();
     await row.getByRole("button", { name: "Add" }).click();
     await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.");
-    await expect(page.getByLabel("The PS4 is jailbroken and GoldHEN is running")).toHaveCount(0);
+    await expect(page.getByLabel("The PS4 is jailbroken")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Send helper" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -55,7 +55,7 @@ test.describe("a fresh app on a phone", () => {
     });
     await page.goto("/");
     await page.getByTestId("found-consoles").getByRole("button", { name: "Add" }).click();
-    await expect(page.getByLabel("The PS4 is jailbroken and GoldHEN is running")).toBeVisible();
+    await expect(page.getByLabel("The PS4 is jailbroken")).toBeVisible();
   });
 
   test("waiting for another device's Allow gets in by itself", async ({ page }) => {

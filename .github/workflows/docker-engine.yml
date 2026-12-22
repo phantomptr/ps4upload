@@ -134,7 +134,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          if ! printf '%s' "$INPUT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if ! grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$INPUT_TAG"; then
             echo "::error::'$INPUT_TAG' is not a vX.Y.Z tag"
             exit 1
           fi
@@ -225,7 +225,9 @@ jobs:
           set -euo pipefail
           elf=payload/ps4upload.elf
           test -s "$elf"
-          file "$elf" | tee /dev/stderr | grep -q 'ELF 64-bit LSB'
+          kind="$(file "$elf")"
+          echo "$kind"
+          grep -q 'ELF 64-bit LSB' <<<"$kind"
           strings "$elf" | grep -F "$(cat VERSION)" >/dev/null || {
             echo "::error::the helper does not carry VERSION $(cat VERSION)"
             exit 1

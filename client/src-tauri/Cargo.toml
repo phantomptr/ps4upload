@@ -1,10 +1,10 @@
 [package]
 name = "ps4upload-desktop"
-version = "0.0.34"
+version = "0.0.35"
 description = "Fast, resumable uploads and package installs for a jailbroken PS4."
 license = "GPL-3.0-or-later"
 edition = "2021"
-rust-version = "1.87"
+rust-version = "1.100"
 
 [lib]
 name = "ps4upload_desktop_lib"

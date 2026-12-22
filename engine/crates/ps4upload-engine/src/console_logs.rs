@@ -79,6 +79,24 @@ pub async fn klog(State(st): State<AppState>, Query(q): Query<LogQuery>) -> Resp
     log_route(st, q, gen::METHOD_LOG_KLOG).await
 }
 
+/// `text` with each run of the same line as one, and how often it came.
+pub(crate) fn fold_repeats(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
+        let mut n = 1;
+        while lines.next_if_eq(&line).is_some() {
+            n += 1;
+        }
+        out.push_str(line);
+        if n > 1 && !line.is_empty() {
+            out.push_str(&format!(" (the same line {n} times)"));
+        }
+        out.push('\n');
+    }
+    out
+}
+
 #[derive(Deserialize)]
 pub struct AddrQuery {
     #[serde(alias = "host", alias = "console")]
@@ -141,6 +159,15 @@ pub async fn time_sync(State(st): State<AppState>, Json(q): Json<AddrQuery>) -> 
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn runs_of_one_line_are_folded_and_nothing_else() {
+        assert_eq!(
+            super::fold_repeats("a\na\na\nb\na\n\n\nc"),
+            "a (the same line 3 times)\nb\na\n\nc\n"
+        );
+        assert_eq!(super::fold_repeats(""), "");
+    }
     #[test]
     fn offsets() {
         assert_eq!(super::clock_offset(1_000, 900), 100);

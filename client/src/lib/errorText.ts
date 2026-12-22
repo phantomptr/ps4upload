@@ -40,6 +40,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   // Reached through Tailscale now, which does not carry this.
   tailnet_home_only: "tn_home_only",
   exists: "err_exists",
+  // A download to this device that ended before the whole file was written (lib/desktop.ts).
+  download_short: "err_download_short",
   // A copy between PS4s another device took over (engine remote_sends.rs).
   taken_over: "err_taken_over",
   // Two names that are one file where capitals do not count (a USB drive, most Mac and Windows disks).
@@ -51,6 +53,13 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   not_a_package: "install_err_not_a_package",
   bad_name: "err_bad_name",
   game_running: "err_game_running",
+  // Restoring saves (the engine's saves.rs, save_pairs.rs).
+  uploads_running: "err_uploads_running",
+  save_changed: "err_save_changed",
+  // A PS4's settings going to its new address (console_move.rs).
+  other_console: "err_other_console",
+  // Receiving a share (the engine's share/client.rs).
+  unverified_sender: "err_unverified_sender",
   nothing_to_restore: "err_nothing_to_restore",
   no_room: "err_no_space",
   no_room_here: "err_no_space_here",
@@ -375,11 +384,25 @@ export function remotePlayErrorText(tr: Tr, err: unknown): string {
   return plainText(tr, explainRemotePlayError(err));
 }
 
+/** What a refused helper send would cut off. Named where an unpacking or saves are part of it: the
+ *  general sentence speaks of uploads, installs and scans only. */
+const CUT_OFF_KEYS: Readonly<Record<string, string>> = {
+  upload: "helper_work_transfer",
+  queue: "helper_work_transfer",
+  install: "helper_work_install",
+  extract: "helper_work_extract",
+  saves: "helper_work_saves",
+};
+
 /** A helper send that failed, in words. The engine's "not now" answers get their own sentence
  *  and no details line: its text offers a "send with force" the app has no button for. */
 export function helperSendError(tr: Tr, err: unknown): string {
   if (err instanceof EngineError) {
     if (err.kind === "unreachable") return errorText(tr, err);
+    if (err.reason === "console_busy" && err.running?.some((r) => r === "extract" || r === "saves")) {
+      const work = [...new Set(err.running.flatMap((r) => (CUT_OFF_KEYS[r] ? [tr(CUT_OFF_KEYS[r])] : [])))];
+      return tr("helper_replace_console_busy_body", { work: work.join(", ") });
+    }
     if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only" || err.reason === "loader_closed") return tr(REASON_KEYS[err.reason]);
   }
   return withDetails(tr, "send_failed", err);

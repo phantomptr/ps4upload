@@ -31,9 +31,10 @@ describe("before a helper is replaced", () => {
     expect(busyText(tr, c!.busy)).toBe("MacBook: Upload Game.pkg 42%");
   });
   it("says what the PS4 itself is doing", () => {
-    const busy = { uploads: 1, install: true, extract: false, idle: false };
+    const busy = { uploads: 1, install: true, extract: false, saves: 0, idle: false };
     const c = replaceCheck({ helperUp: true, helperVersion: "0.0.8", busy }, null, "0.0.9");
     expect(workText(tr, c!.work!)).toBe("helper_work_transfer, helper_work_install");
     expect(replaceCheck({ helperUp: true, busy: { ...busy, idle: true } }, null, null)?.work).toBeNull();
+    expect(workText(tr, { ...busy, uploads: 0, install: false, saves: 2 })).toBe("helper_work_saves");
   });
 });

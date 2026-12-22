@@ -11,10 +11,10 @@
 //! * Who may open the pages: this computer, `PS4UPLOAD_ALLOW_IP`, and with Minion on, its PS4
 //!   (and any `allow` entries). The PS4 is let into the pages only, never into the API: the
 //!   pages have their own gate ([`gate`]) and call the API in-process.
-//! * Where: on a self-hosted engine (listening on the network, the Docker images) on the
-//!   engine's own address. The app's engine listens on loopback only, so with Minion on it also
-//!   listens on this computer's address toward the PS4 (the same port, else [`FALLBACK_PORT`]),
-//!   serving the pages and nothing else.
+//! * Where: on the engine's own address: it listens on every interface unless
+//!   `PS4UPLOAD_BIND` says otherwise. One held to this computer (`127.0.0.1`) also listens, with
+//!   Minion on, on this computer's address toward the PS4 (the same port, else
+//!   [`FALLBACK_PORT`]), serving the pages and nothing else.
 //! * Every change is a POST form with the session's token (a cookie the page gets and a hidden
 //!   field derived from it), and anything that removes or replaces something asks first on a page
 //!   of its own. Passwords of network sources are never shown (the API never gives them out).
@@ -174,8 +174,7 @@ impl Minion {
         let file = data_dir.map(|d| d.join(FILE));
         let saved: MinionSettings = file
             .as_deref()
-            .and_then(|f| crate::settings_store::read(f, &crate::settings_store::MINION).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|f| crate::settings_store::read_or_aside(f, &crate::settings_store::MINION))
             .unwrap_or_default();
         if saved.enabled {
             ps4upload_core::clog!(Info, "minion", "Minion is on for {}", saved.console);
@@ -449,8 +448,8 @@ impl Minion {
         ))
     }
 
-    /// Starts, moves or stops the pages' own listener to match the settings. Only the app's
-    /// engine (listening on loopback) has one; a self-hosted engine serves the pages itself.
+    /// Starts, moves or stops the pages' own listener to match the settings. Only an
+    /// engine held to this computer (`PS4UPLOAD_BIND=127.0.0.1`) has one.
     pub(crate) async fn apply(&self) {
         let want = match (self.main_addr(), self.settings()) {
             (Some(main), s) if s.enabled && main.ip().is_loopback() => {
@@ -846,18 +845,13 @@ pub(crate) async fn gate(
     }
     // Who asks, as the API's guard sees it: behind a proxy, not the proxy.
     let Some(ip) = crate::net::client_ip(peer.ip(), req.headers(), &ctx.net.trusted) else {
-        return crate::net::unknown_client(req.uri().path());
+        return crate::net::unknown_client(peer.ip(), req.uri().path());
     };
     // The pages read it too: which PS4 they act on ([`Minion::console_for`]).
     req.extensions_mut()
         .insert(ConnectInfo(SocketAddr::new(ip, peer.port())));
     if !(ctx.net.peer_allowed(ip) || ctx.minion.peer_allowed(ip)) {
-        ps4upload_core::clog!(
-            Warn,
-            "minion",
-            "refused {} from {ip}: Minion does not let it in",
-            req.uri().path()
-        );
+        crate::net::log_refused(ip, req.uri().path(), "Minion does not let it in");
         return (
             StatusCode::FORBIDDEN,
             [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
@@ -871,12 +865,10 @@ pub(crate) async fn gate(
     // The same name check as the API's guard: Minion's PS4 opens the pages by the computer's
     // address, which passes; a page that re-pointed its own name at this computer does not.
     if let Some(name) = ctx.net.refused_host(peer.ip(), req.uri(), req.headers()) {
-        ps4upload_core::clog!(
-            Warn,
-            "minion",
-            "refused {} for the name {name}: not in {}",
+        crate::net::log_refused(
+            ip,
             req.uri().path(),
-            crate::net::ALLOW_HOST_ENV
+            &format!("the name {name} is not in {}", crate::net::ALLOW_HOST_ENV),
         );
         return crate::net::host_refusal(&name);
     }

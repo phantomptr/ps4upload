@@ -23,6 +23,9 @@
 #define LOCK_TTL_DEFAULT_S 60u
 #define LOCK_TTL_MAX_S 600u
 #define PRUNE_EVERY_MS (3600u * 1000u)
+/* 2020-01-01: a last-seen time before it is from a clock that was not set (a PS4's can go back to
+ * 1970), and says nothing about how long ago that was. */
+#define PRUNE_CLOCK_SET_MS 1577836800000ull
 #define VIA_MAX 12
 #define JUST_REMOVED_MS 30000
 #define REMOVED_MAX 64 /* keys someone removed: they ask before they come back */
@@ -1082,7 +1085,8 @@ static int prune_locked(uint64_t t, const mesh_online_t *on, int non, uint8_t ou
     if (!M.prune_days || t < age) return 0;
     for (i = 0; i < MESH_MAX_DEVICES && n < max; i++) {
         device_t *d = &M.dev[i];
-        if (!d->used || d->blocked || is_online(d->key, on, non) || d->last + age > t) continue;
+        if (!d->used || d->blocked || is_online(d->key, on, non) || d->last < PRUNE_CLOCK_SET_MS || d->last + age > t)
+            continue;
         memcpy(out[n++], d->key, 32);
         d->used = 0;
     }

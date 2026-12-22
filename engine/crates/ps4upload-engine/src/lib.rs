@@ -31,6 +31,7 @@ macro_rules! log_warn {
 }
 
 pub mod accounts;
+mod ai_help;
 pub mod api;
 mod app_icon;
 pub mod archives;
@@ -48,6 +49,7 @@ pub mod collection;
 pub mod console_backup;
 pub mod console_copy;
 pub mod console_logs;
+mod console_move;
 pub mod console_packages;
 mod console_pad;
 pub mod console_tools;
@@ -138,6 +140,7 @@ pub(crate) mod rp_page;
 pub mod rp_replay;
 pub(crate) mod rp_users;
 pub mod rp_ws;
+mod save_pairs;
 pub mod saves;
 pub mod saves_auto;
 pub mod saves_extra;
@@ -487,6 +490,7 @@ pub fn router(state: AppState) -> Router {
             get(logs::level_get).post(logs::level_set),
         )
         .route("/api/consoles/discover", get(discover))
+        .route("/api/consoles/move", post(console_move::post))
         .route(
             "/api/consoles/shared",
             get(shared_consoles::get).put(shared_consoles::put),
@@ -962,6 +966,7 @@ pub fn router(state: AppState) -> Router {
             "/api/bugreport",
             post(api::bugreport).layer(DefaultBodyLimit::max(24 << 20)),
         )
+        .route("/api/bugreport/ai-help", post(ai_help::ai_help))
         .route(
             "/api/payload/send",
             post(payload_send).layer(DefaultBodyLimit::max(
@@ -1417,6 +1422,8 @@ pub async fn serve_with(
         // Installs an earlier engine was in the middle of go on.
         state.pkg_host.go_on().await;
         install_runs::go_on(&state);
+        // Saves it was in the middle of putting back are finished, or undone.
+        save_pairs::go_on(&state);
         keep_awake::start(state.clone());
         // Cheats that are on are applied when their game starts.
         state.cheats_live.start(state.clone());
@@ -1856,7 +1863,8 @@ pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
         .and_then(|c| c.get("model"))
         .and_then(|p| p.as_str())
         .map(str::to_string);
-    json!({
+    let busy = busy_of(s);
+    let mut v = json!({
         "ok": true,
         // A status answer means this engine is trusted by the helper.
         "helper_running": true,
@@ -1874,7 +1882,18 @@ pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
         "max_transfer_streams": s.max_transfer_streams,
         "prior_instance": s.prior_instance,
         "caps": caps,
-    })
+    });
+    if let Some(busy) = busy {
+        v["busy"] = busy;
+    }
+    v
+}
+
+/// What the helper says runs there now (`{"uploads","install","extract","saves"}`, 0: no); None
+/// for a helper that does not say.
+pub(crate) fn busy_of(s: &gen::NodeStatus) -> Option<serde_json::Value> {
+    let caps: serde_json::Value = serde_json::from_str(s.caps.as_deref()?).ok()?;
+    caps.get("busy").filter(|b| b.is_object()).cloned()
 }
 
 /// `POST /api/ps4/shutdown?addr=` — asks the helper to exit.

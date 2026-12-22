@@ -6,7 +6,7 @@ import { Button } from "./Button";
 import { Card } from "./Card";
 import { ProgressBar } from "./ProgressBar";
 import { logAction } from "../lib/appLog";
-import { canShowInFolder, isDesktopApp, pickSaveFolder, showInFolder } from "../lib/desktop";
+import { canPickFolder, canShowInFolder, pickSaveFolder, showInFolder } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
 import { formatBytes } from "../lib/format";
@@ -133,7 +133,7 @@ export function ConsoleBackup({ addr }: { addr: string }) {
           <span className="min-w-0 break-all">
             {folder ? tr("auto_backup_folder_now", { folder }) : tr("cbackup_folder_default")}
           </span>
-          {isDesktopApp() ? (
+          {canPickFolder() ? (
             <Button disabled={running} onClick={() => void chooseFolder()}>
               <FolderOpen className="h-4 w-4" aria-hidden />
               {tr("auto_backup_choose")}

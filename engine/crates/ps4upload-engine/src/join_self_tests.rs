@@ -1149,3 +1149,184 @@ async fn e2e_self_play_fixture() {
     *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
     sp::test_reset();
 }
+
+/// The host's own device plays in a private session on `console` (no Play Room): its guest id.
+fn private_session(console: &str) -> u64 {
+    let mut p = Party::new_private(console, 1, "Desk".into(), settings());
+    let meta = Meta {
+        self_play: true,
+        ..Meta::default()
+    };
+    let (id, _) = p.admit_owner("Car", meta, Instant::now()).unwrap();
+    p.attach(id, 1, mpsc::channel(16).0);
+    with_parties(|m| m.insert(host_key(console), p));
+    id
+}
+
+/// A friend with a pass never walks into the host's private session, to play or to watch and
+/// whatever the approvals say: a Play Room opens for the ask, the host sees it and answers, and a
+/// second ask meanwhile waits too. After a no the session is private again, the device still in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_friend_asks_the_host_and_never_walks_into_the_private_session() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live = LIVE_TEST_LOCK.lock().await;
+    sp::test_reset();
+    let console = "10.77.0.78";
+    let url = serve().await;
+    set_live(console, 1);
+    let _session = test_live::Session::start(console);
+    for friends in [true, false] {
+        for role in ["player", "viewer"] {
+            let mut s = self_settings();
+            s.internet_invites = false;
+            s.room.approval.friends = friends;
+            *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s);
+            let car = private_session(console);
+            let (_, pass) = crate::join_friends::issue(console, "Sam", None).unwrap();
+            let hello = serde_json::json!({"hello": {"again": pass, "role": role}});
+            let what = format!("{role}, friends without asking: {friends}");
+
+            let mut sam = guest(&url, hello.clone()).await;
+            assert_eq!(next(&mut sam).await["stage"], "asking", "{what}");
+            let mut twice = guest(&url, hello).await;
+            assert_eq!(next(&mut twice).await["stage"], "asking", "{what}: a second ask");
+            let st = host_state(console).await;
+            assert_eq!(st["open"], true, "{what}: {st}");
+            assert_eq!(st["pending"].as_array().unwrap().len(), 2, "{what}: {st}");
+            assert_eq!(st["pending"][0]["came"], "again", "{what}: {st}");
+
+            allow_next(console, false).await;
+            assert_eq!(next(&mut sam).await["why"], "denied", "{what}");
+            allow_next(console, false).await;
+            assert_eq!(next(&mut twice).await["why"], "denied", "{what}");
+            until("private again, the device still in", || {
+                with_party(&host_key(console), |p| {
+                    p.private && p.guests.iter().any(|g| g.id == car && g.active())
+                })
+                .unwrap_or(false)
+            })
+            .await;
+            assert_eq!(host_state(console).await["open"], false, "{what}");
+        }
+    }
+
+    // The host's yes makes it a room like any other: the next friend gets in without asking.
+    let mut s = self_settings();
+    s.internet_invites = false;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s);
+    private_session(console);
+    let watch = |name: &str| {
+        let (_, pass) = crate::join_friends::issue(console, name, None).unwrap();
+        serde_json::json!({"hello": {"again": pass, "role": "viewer"}})
+    };
+    let mut sam = guest(&url, watch("Sam")).await;
+    assert_eq!(next(&mut sam).await["stage"], "asking");
+    allow_next(console, true).await;
+    assert_eq!(next(&mut sam).await["stage"], "joined");
+    let mut kim = guest(&url, watch("Kim")).await;
+    assert_eq!(next(&mut kim).await["stage"], "joined");
+    with_parties(|m| m.remove(&host_key(console)));
+    set_live(console, 0);
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// With the saved room Public and shown on this network, someone near finds nothing to join while
+/// only the private session runs: not by asking, not by signalling, and no invite can be made.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn nobody_near_finds_the_private_session() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live = LIVE_TEST_LOCK.lock().await;
+    sp::test_reset();
+    let mut s = self_settings();
+    s.internet_invites = false;
+    s.room.visibility = crate::join_room::Visibility::Public;
+    s.room.nearby = true;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s);
+    let console = "10.77.0.79";
+    let url = serve().await;
+    set_live(console, 1);
+    let _session = test_live::Session::start(console);
+    private_session(console);
+    for role in ["player", "viewer"] {
+        for knock in [serde_json::json!({"via": "nearby"}), serde_json::Value::Null] {
+            let mut ned = guest(
+                &url,
+                serde_json::json!({"hello": {"name": "Ned", "proto": 2, "role": role, "knock": knock}}),
+            )
+            .await;
+            let r = next(&mut ned).await;
+            assert_eq!((&r["stage"], &r["why"]), (&"refused".into(), &"closed".into()), "{r}");
+        }
+    }
+    assert!(!together_open(), "a home-network join has nothing to signal with");
+    assert_eq!(make_invite(console, false, false, true).status(), StatusCode::CONFLICT);
+    assert_eq!(make_owner_link(console).status(), StatusCode::CONFLICT);
+    let left = with_party(&host_key(console), |p| (p.pending.len(), p.invite.is_none()));
+    assert_eq!(left, Some((0, true)));
+    with_parties(|m| m.remove(&host_key(console)));
+    set_live(console, 0);
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// The host's own device adds a second controller to its private session with its own token: in
+/// at once (nobody would see an ask), on a pad of its own, and gone with the device. A guest's
+/// token from the room before, and the device's name alone, open nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_the_hosts_device_adds_a_controller_to_its_private_session() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live = LIVE_TEST_LOCK.lock().await;
+    sp::test_reset();
+    let mut s = self_settings();
+    s.internet_invites = false;
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s);
+    let console = "10.77.0.80";
+    let f = Arc::new(FakeHelper::default());
+    f.vpads.store(true, Ordering::Relaxed);
+    set_helper(console, f.clone());
+    ask_pads(console).await;
+    let url = serve().await;
+    set_live(console, 1);
+    let _session = test_live::Session::start(console);
+    let car = private_session(console);
+    spawn_watch(host_key(console));
+    // A Play Room meanwhile, with a friend in it; the host closes it and the device plays on.
+    open_party(console).await.ok().unwrap();
+    let (friend, own) = with_party(&host_key(console), |p| {
+        let id = p.admit("Sam", 2, Instant::now()).unwrap().id;
+        p.attach(id, 2, mpsc::channel(16).0);
+        let token = |id| p.guests.iter().find(|g| g.id == id).unwrap().token.clone();
+        (token(id), token(car))
+    })
+    .unwrap();
+    assert_eq!(group_leader(&friend).unwrap().0, console);
+    assert!(close_party(console));
+    assert!(with_party(&host_key(console), |p| p.private).unwrap());
+
+    for hello in [
+        serde_json::json!({"group": friend, "name": "Sam 2", "media": false}),
+        serde_json::json!({"group": "made-up", "name": "Car", "media": false}),
+        serde_json::json!({"name": "Car", "media": false}),
+    ] {
+        let mut g = guest(&url, serde_json::json!({ "hello": hello })).await;
+        assert_eq!(next(&mut g).await["stage"], "refused", "{hello}");
+    }
+
+    let hello = serde_json::json!({"hello": {"group": own, "name": "Second pad", "media": false}});
+    let mut second = guest(&url, hello).await;
+    let j = next(&mut second).await;
+    assert_eq!((&j["stage"], &j["player"]), (&"joined".into(), &2.into()), "{j}");
+    assert!(with_party(&host_key(console), |p| p.private && p.pending.is_empty()).unwrap());
+    assert_eq!(host_state(console).await["open"], false);
+
+    // The device ends: the controller beside it does not stay in a session nobody sees.
+    let fx = with_party(&host_key(console), |p| p.leave(car, "ended", Instant::now())).unwrap();
+    apply(console, fx);
+    assert_eq!(next_with(&mut second, "bye").await["bye"], "closed");
+    until("the private session goes", || {
+        with_party(&host_key(console), |_| ()).is_none()
+    })
+    .await;
+    set_live(console, 0);
+    link::TEST_PORTS.lock().unwrap().take();
+    *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}

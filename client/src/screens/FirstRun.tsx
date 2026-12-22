@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
 import { CheckCircle2, Loader2, Plus, RefreshCw, Send } from "lucide-react";
@@ -9,16 +9,21 @@ import { FindButton, FoundConsoles } from "../components/FoundConsoles";
 import { PairButton } from "../components/PairingDialog";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { errorText, helperSendError } from "../lib/errorText";
-import { ELF_LOADER_PORT, GOLDHEN_PORT, usePayloadsStore } from "../lib/payloads";
+import { usePayloadsStore } from "../lib/payloads";
 import { firstRunStep } from "../lib/firstRun";
 import { faqLink } from "../lib/faq";
 import { showLoaderHelp } from "../lib/loaderStart";
+import { GoldhenAutoRun } from "../components/GoldhenAutoRun";
 import { LoaderClosedCard } from "../components/LoaderClosedCard";
+import { NexhenLine } from "../components/NexhenLine";
 import { useConsolesStore } from "../state/consoles";
 import { useConsoleRuntime } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
+import { changeSetupAddress, endSetup, setUpPs4, useFirstRunSetup } from "../state/firstRunSetup";
 import { sendHelperTo } from "../state/helperSend";
 import { useTr } from "../state/lang";
+import { useLoaderChoice } from "../state/ps4Firmware";
+import { useSelectedAddr } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
 
 const fieldClass =
@@ -43,6 +48,11 @@ type HelperState =
   /** The send found nothing on port 9021: how to start the ELF loader. */
   | { kind: "loader_closed" };
 
+/** What the person says runs on the PS4: the app can't tell before the helper runs. */
+type Runs = "goldhen" | "nexhen" | "unsure";
+/** Names, the same in every language. */
+const RUNS_NAMES: Partial<Record<Runs, string>> = { goldhen: "GoldHEN", nexhen: "nexHEN" };
+
 function helperFrom(s: ConsoleStatus): HelperState {
   if (!s.helperUp) return { kind: "not_running" };
   return s.paired === false ? { kind: "pairing" } : { kind: "running", version: s.helperVersion };
@@ -51,19 +61,27 @@ function helperFrom(s: ConsoleStatus): HelperState {
 /**
  * Setting a PS4 up: it looks for PS4s on the network by itself, and one press adds one (or its
  * address is typed). A PS4 whose helper already runs is ready then: nothing is sent to it. For
- * any other, the steps follow: the jailbreak and GoldHEN (the person says so; the app cannot
- * tell), the loader port, sending the helper once, and checking that it answers. Can be run
- * again at any time (Connection links to it); the app opens on it while no PS4 is added.
+ * any other, the steps follow: the jailbreak, and GoldHEN or nexHEN (the person says so; the app
+ * cannot tell), sending the helper once, and checking that it answers. Can be run again at any time (Connection links to it); the app opens on it while no PS4 is added.
  */
 export default function FirstRun() {
   const tr = useTr();
-  const add = useConsolesStore((s) => s.add);
   const [jailbroken, setJailbroken] = useState(false);
-  const [port, setPort] = useState<number>(ELF_LOADER_PORT);
-  const [addr, setAddr] = useState<string | null>(null);
-  const [helper, setHelper] = useState<HelperState>({ kind: "idle" });
+  const [runs, setRuns] = useState<Runs | null>(null);
+  // The PS4 being set up, while it is the one these screens are for (App.tsx keeps screens per PS4).
+  const setup = useFirstRunSetup();
+  const selected = useSelectedAddr();
+  const addr = setup.addr === selected ? setup.addr : null;
+  // What is known of its helper, with the PS4 it is about: a late answer about another says nothing.
+  const [got, setGot] = useState<{ addr: string; state: HelperState } | null>(null);
+  const setHelper = useCallback((about: string, state: HelperState) => {
+    if (useFirstRunSetup.getState().addr === about) setGot({ addr: about, state });
+  }, []);
+  const helper: HelperState = addr === null ? { kind: "idle" } : got?.addr === addr ? got.state : { kind: "checking" };
+  const helperPort = usePayloadsStore((s) => s.helperPortFor(addr ?? ""));
+  const runsGroup = useId();
   // Found with its helper running: the steps to start one stay away unless it says otherwise.
-  const [expectHelper, setExpectHelper] = useState(false);
+  const { expectHelper } = setup;
   useAutoScan(!useTvMode() && addr === null);
   // Leaving the screen stops nothing (the look for the helper ends by itself after a minute): it is
   // kept, and shows how it went when it is back.
@@ -76,17 +94,28 @@ export default function FirstRun() {
 
   const check = useCallback(
     async (a: string) => {
-      setHelper({ kind: "checking" });
+      setHelper(a, { kind: "checking" });
       try {
         const s = await getConsoleStatus(a);
-        if (!s.helperUp) setExpectHelper(false);
-        setHelper(helperFrom(s));
+        if (!s.helperUp && useFirstRunSetup.getState().addr === a) useFirstRunSetup.setState({ expectHelper: false });
+        setHelper(a, helperFrom(s));
       } catch (e) {
-        setHelper({ kind: "error", from: "check", text: errorText(tr, e) });
+        setHelper(a, { kind: "error", from: "check", text: errorText(tr, e) });
       }
     },
-    [tr],
+    [tr, setHelper],
   );
+
+  // One just added is asked at once; coming back to this screen asks nothing again.
+  const asked = useRef<string | null>(null);
+  useEffect(() => {
+    if (addr !== null && asked.current !== addr) void check(addr);
+    asked.current = addr;
+  }, [addr, check]);
+
+  // Left when it is ready: the next visit is for another PS4.
+  const ready = helper.kind === "running";
+  useEffect(() => (ready && addr ? () => endSetup(addr) : undefined), [ready, addr]);
 
   // The shell sees it too: the helper came up, or let this device in, meanwhile.
   const { light } = useConsoleRuntime(addr);
@@ -108,10 +137,7 @@ export default function FirstRun() {
 
   const onAdded = (a: string, name?: string, helperRunning = false) => {
     adding.current = true;
-    add(a, name);
-    setAddr(a);
-    setExpectHelper(helperRunning);
-    void check(a);
+    setUpPs4(a, name, helperRunning);
   };
 
   /** After a send: ask every few seconds until the helper answers, for about a minute. */
@@ -120,33 +146,32 @@ export default function FirstRun() {
       try {
         const s = await getConsoleStatus(a);
         if (s.helperUp) {
-          setHelper(helperFrom(s));
+          setHelper(a, helperFrom(s));
           return;
         }
       } catch {
         // Not up yet: the PS4 is busy starting it.
       }
       if (left > 1) poll(a, left - 1);
-      else setHelper({ kind: "no_answer" });
+      else setHelper(a, { kind: "no_answer" });
     }, POLL_MS);
   };
 
   const send = async () => {
     if (!addr) return;
-    setHelper({ kind: "sending" });
-    // The loader port goes with the PS4: Payloads and every later helper send use it.
-    usePayloadsStore.getState().setPort(addr, port);
+    setHelper(addr, { kind: "sending" });
+    const port = usePayloadsStore.getState().helperPortFor(addr);
     try {
-      const sent = await sendHelperTo(addr, undefined, { port, how: `setup, port ${port}` });
+      const sent = await sendHelperTo(addr, undefined, { port, how: `setup, ${runs ?? "not said"}`, showsLoaderHelp: true });
       if (!sent) {
         void check(addr);
         return;
       }
-      setHelper({ kind: "waiting" });
+      setHelper(addr, { kind: "waiting" });
       poll(addr, POLL_TRIES);
     } catch (e) {
-      if (showLoaderHelp(e, port)) setHelper({ kind: "loader_closed" });
-      else setHelper({ kind: "error", from: "send", text: helperSendError(tr, e) });
+      if (showLoaderHelp(e, port)) setHelper(addr, { kind: "loader_closed" });
+      else setHelper(addr, { kind: "error", from: "send", text: helperSendError(tr, e) });
     }
   };
 
@@ -172,6 +197,13 @@ export default function FirstRun() {
                 {addr}
               </span>
             </p>
+            {!answers && helper.kind !== "sending" && helper.kind !== "waiting" && (
+              <div>
+                <Button size="sm" variant="ghost" onClick={changeSetupAddress} data-testid="firstrun-change-address">
+                  {tr("firstrun_change_addr")}
+                </Button>
+              </div>
+            )}
             {helper.kind === "checking" && <StatusDot tone="idle" label={tr("checking")} />}
             {checkFailed && (
               <>
@@ -183,7 +215,7 @@ export default function FirstRun() {
             )}
           </div>
         ) : (
-          <AddPs4 onAdded={onAdded} />
+          <AddPs4 key={setup.draft?.addr} draft={setup.draft} onAdded={onAdded} />
         )}
       </Step>
 
@@ -205,35 +237,25 @@ export default function FirstRun() {
           </Step>
 
           <Step n={3} title={tr("firstrun_loader_title")} state={step < 4 ? "later" : "current"}>
-            <p className="text-sm text-[var(--color-muted)]">
-              {tr(port === ELF_LOADER_PORT ? "guide_step_loader" : "firstrun_loader_text")}
-            </p>
-            {port === ELF_LOADER_PORT && (
-              <p className="mt-2 text-sm text-[var(--color-muted)]" data-testid="firstrun-loader-goldhen">
-                {tr("firstrun_loader_goldhen")}{" "}
-                <Link to={faqLink("loader")} className="font-medium text-[var(--color-accent-bright)] underline">
-                  {tr("loader_closed_help")}
-                </Link>
-              </p>
-            )}
             <fieldset
-              className="mt-3 flex flex-col gap-2 text-sm"
+              className="flex flex-col gap-2 text-sm"
               disabled={step < 4 || helper.kind === "sending" || helper.kind === "waiting"}
             >
               <legend className="sr-only">{tr("firstrun_loader_title")}</legend>
-              {[ELF_LOADER_PORT, GOLDHEN_PORT].map((p) => (
-                <label key={p} className="flex items-center gap-3">
+              {(["goldhen", "nexhen", "unsure"] as const).map((r) => (
+                <label key={r} className="flex items-center gap-3">
                   <input
                     type="radio"
-                    name="loader-port"
+                    name={runsGroup}
                     className="h-4 w-4 accent-[var(--color-accent)]"
-                    checked={port === p}
-                    onChange={() => setPort(p)}
+                    checked={runs === r}
+                    onChange={() => setRuns(r)}
                   />
-                  <span>{tr(p === ELF_LOADER_PORT ? "payloads_port_9021" : "payloads_port_9090")}</span>
+                  <span>{RUNS_NAMES[r] ?? tr("firstrun_runs_unsure")}</span>
                 </label>
               ))}
             </fieldset>
+            {addr && runs && <RunsSteps addr={addr} runs={runs} />}
           </Step>
 
           <Step n={4} title={tr("firstrun_send_title")} state={step < 4 ? "later" : "current"}>
@@ -242,7 +264,7 @@ export default function FirstRun() {
                 {(helper.kind === "not_running" || helper.kind === "error" || helper.kind === "sending" || helper.kind === "loader_closed") && (
                   <>
                     <p className="text-sm text-[var(--color-muted)]">
-                      {tr("firstrun_send_text", { send: tr("send_helper"), port })}
+                      {tr("firstrun_send_text", { send: tr("send_helper"), port: helperPort })}
                     </p>
                     <div>
                       <Button variant="primary" onClick={() => void send()} disabled={helper.kind === "sending"}>
@@ -273,8 +295,9 @@ export default function FirstRun() {
                 {helper.kind === "loader_closed" && addr && (
                   <LoaderClosedCard
                     addr={addr}
+                    nexhen={runs === "nexhen"}
                     onSent={() => {
-                      setHelper({ kind: "waiting" });
+                      setHelper(addr, { kind: "waiting" });
                       poll(addr, POLL_TRIES);
                     }}
                   />
@@ -309,6 +332,9 @@ export default function FirstRun() {
               label={helper.version ? tr("helper_running_version", { version: helper.version }) : tr("helper_running")}
             />
             <p className="text-sm">{tr("firstrun_ready")}</p>
+            {/* What starts it at every boot: nexHEN's switch shows by itself where nexHEN is. */}
+            {addr && runs !== "goldhen" && <NexhenLine addr={addr} ready />}
+            {addr && runs === "goldhen" && <GoldhenAutoRun addr={addr} />}
             <div className="flex flex-wrap gap-2">
               <Link
                 to="/home"
@@ -326,6 +352,33 @@ export default function FirstRun() {
           </div>
         )}
       </Step>
+    </div>
+  );
+}
+
+/** What to do on the PS4 before the helper is sent, for what runs there and its firmware. */
+function RunsSteps({ addr, runs }: { addr: string; runs: Runs }) {
+  const tr = useTr();
+  const { choice } = useLoaderChoice(addr);
+  const send = tr("send_helper");
+  const lines =
+    runs === "nexhen"
+      ? [tr("firstrun_nexhen", { send })]
+      : runs === "unsure"
+        ? [tr("firstrun_unsure_help")]
+        : choice.kind === "none"
+          ? [tr("loader_need_nexhen")]
+          : [tr("goldhen_binloader"), tr("firstrun_goldhen_send", { send, start: tr("loader_closed_start") })];
+  return (
+    <div className="mt-3 flex flex-col gap-2 text-sm" data-testid="firstrun-runs">
+      {lines.map((l) => (
+        <p key={l} className="text-[var(--color-muted)]">
+          {l}
+        </p>
+      ))}
+      <Link to={faqLink("goldhen")} className="font-medium text-[var(--color-accent-bright)] underline">
+        {tr("loader_closed_help")}
+      </Link>
     </div>
   );
 }
@@ -369,10 +422,17 @@ function Step({
 }
 
 /** Step 1: the PS4s found on the network, or the address typed. */
-function AddPs4({ onAdded }: { onAdded: (addr: string, name?: string, helperRunning?: boolean) => void }) {
+function AddPs4({
+  draft,
+  onAdded,
+}: {
+  /** An address to correct. */
+  draft: { addr: string; name: string } | null;
+  onAdded: (addr: string, name?: string, helperRunning?: boolean) => void;
+}) {
   const tr = useTr();
-  const [addr, setAddr] = useState("");
-  const [name, setName] = useState("");
+  const [addr, setAddr] = useState(draft?.addr ?? "");
+  const [name, setName] = useState(draft?.name ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const submit = (e: FormEvent) => {

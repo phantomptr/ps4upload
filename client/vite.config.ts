@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { oneLangPerSelector } from "./vite.pagePlugins";
+import { oneLangPerSelector } from "./vite.pagePlugins.ts";
 
 /**
  * The What's new screen shows the repo-root CHANGELOG.md, read at build time. A virtual module rather

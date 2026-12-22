@@ -113,6 +113,8 @@ static void ops(const char *dir) {
     /* never the helper's own console-only ports */
     CHECK(call("{\"op\":\"ports\",\"extra_ports\":\"9131\"}") > 0 && has("reserved_port"));
     CHECK(call("{\"op\":\"ports\",\"extra_ports\":\"9132\"}") > 0 && has("reserved_port"));
+    CHECK(call("{\"op\":\"ports\",\"extra_ports\":\"9133\"}") > 0 && has("reserved_port"));
+    CHECK(call("{\"op\":\"ports\",\"extra_ports\":\"9134\"}") > 0 && has("reserved_port"));
     CHECK(call("{\"op\":\"ports\",\"extra_ports\":\"2121\"}") > 0 && has("\"list\":\"2121\""));
     CHECK(call("{\"op\":\"ports\",\"extra_ports\":\"\"}") > 0 && has("\"on\":false"));
 }

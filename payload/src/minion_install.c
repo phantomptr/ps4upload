@@ -578,7 +578,8 @@ static void package(mpg_t *pg) {
         d.len = 0;
         if (d.p) d.p[0] = 0;
         if (statfs("/user", &st) == 0) {
-            uint64_t avail = (uint64_t)st.f_bavail * (uint64_t)st.f_bsize;
+            /* (below zero on a drive filled into its reserve) */
+            uint64_t avail = (int64_t)st.f_bavail > 0 ? (uint64_t)st.f_bavail * (uint64_t)st.f_bsize : 0;
             const char *vars[] = { "need", sz, "free", free_t, NULL };
             mh_size_text(avail, free_t);
             mp_tf(&d, pg, "minion_check_space_line", "Needs {need}, {free} free", vars);

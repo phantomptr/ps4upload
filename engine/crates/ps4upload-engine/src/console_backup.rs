@@ -342,11 +342,25 @@ async fn run(
     mkdirs(folder)?;
     let mut manifest = json!({ "console": addr, "created": crate::saves::chrono_like_stamp(), "engine": crate::VERSION });
 
-    // 1. The local users and their account keys (read only).
-    let users =
-        crate::api::text_call_value(st, Some(addr.to_string()), gen::METHOD_USER_LIST, json!({}))
+    // 1. The local users and their account keys (read only). After a reset nothing else says
+    // them: asked for twice, and said when they are not in it.
+    let mut users = None;
+    for _ in 0..2 {
+        let to = Some(addr.to_string());
+        users = crate::api::text_call_value(st, to, gen::METHOD_USER_LIST, json!({}))
             .await
-            .ok();
+            .ok()
+            .filter(|u| u["users"].as_array().is_some_and(|l| !l.is_empty()));
+        if users.is_some() {
+            break;
+        }
+    }
+    if users.is_none() {
+        update(id, |j| {
+            j.skipped
+                .push("users and their account IDs (the PS4 did not say them)".into())
+        });
+    }
     let slots: Vec<u32> = users
         .as_ref()
         .and_then(|u| u["users"].as_array())
@@ -378,6 +392,12 @@ async fn run(
                 .unwrap_or_default(),
             )
             .map_err(|e| e.to_string())?;
+            if !r.complete {
+                update(id, |j| {
+                    j.skipped
+                        .push("registry (part of it could not be read)".into())
+                });
+            }
         }
         Err(_) => update(id, |j| {
             j.skipped
@@ -517,6 +537,35 @@ mod tests {
             base.join("system_data").join("priv").join("app.db")
         );
         assert!(local_of(base, "/user/../../x").is_err());
+    }
+
+    /// A backup made before a reset says it when the users' account IDs are not in it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn users_that_could_not_be_read_are_said() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.put("/user/home/10000001/a.txt", b"x".to_vec());
+        let st = crate::tests::state(Some(node.client.clone()));
+        let backup = |id: &'static str, refusals: usize| {
+            let (st, c, node) = (st.clone(), node.client.clone(), &node);
+            let folder = node.scratch().join(id);
+            async move {
+                node.refuse(gen::METHOD_USER_LIST, refusals, gen::ERR_BUSY);
+                let job = Job {
+                    state: "running",
+                    ..Job::default()
+                };
+                let all = || jobs().lock().unwrap();
+                all().insert(id.into(), (job, Arc::default()));
+                run(&st, &c, "127.0.0.1", &folder, id, &AtomicBool::new(false))
+                    .await
+                    .unwrap();
+                let (j, _) = all().remove(id).unwrap();
+                j.skipped.iter().any(|s| s.starts_with("users"))
+            }
+        };
+        assert!(!backup("cb-fine", 0).await);
+        assert!(!backup("cb-once", 1).await, "it is asked again");
+        assert!(backup("cb-never", 9).await);
     }
 
     #[tokio::test]

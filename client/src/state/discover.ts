@@ -29,6 +29,15 @@ interface DiscoverState {
 
 export const useDiscoverStore = create<DiscoverState>(() => ({ busy: false, found: null, error: null, at: 0 }));
 
+// One just added is known by its ID from the last look at once: it was not saved when that ended,
+// and there may be no other look before the PS4 moves to another address.
+useConsolesStore.subscribe((now, was) => {
+  if (now.consoles === was.consoles) return;
+  const { found } = useDiscoverStore.getState();
+  const added = found?.filter((f) => !was.consoles.some((c) => c.addr === f.addr));
+  if (added?.length) rememberHostIds(added, now.consoles.map((c) => c.addr));
+});
+
 const openedAt = Date.now();
 let running: Promise<void> | null = null;
 

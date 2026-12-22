@@ -12,7 +12,7 @@
 //! helper's own folder or save data. Symbolic links below a folder are left out.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -36,6 +36,10 @@ pub struct CopyFrom {
     pub overwrite: bool,
     /// The checks before the first byte passed: a resumed copy has its room already.
     cleared: Arc<AtomicBool>,
+    /// What it was sending last ([`listing`]).
+    sent: Arc<Mutex<Option<String>>>,
+    /// What is there was seen to be its own: it goes on over it.
+    placed: Arc<AtomicBool>,
 }
 
 impl CopyFrom {
@@ -44,15 +48,35 @@ impl CopyFrom {
             addr,
             overwrite,
             cleared: Arc::default(),
+            sent: Arc::default(),
+            placed: Arc::default(),
         }
     }
 
-    /// One an earlier engine left unfinished, `cleared` as it was then: its own empty folder on
-    /// the PS4 copied to is not somebody else's.
-    pub fn kept(addr: String, overwrite: bool, cleared: bool) -> CopyFrom {
-        let from = CopyFrom::new(addr, overwrite);
-        from.cleared.store(cleared, Ordering::Relaxed);
-        from
+    /// One an earlier engine left unfinished, as it was then: its own empty folder on the PS4
+    /// copied to, or its own finished copy, is not somebody else's.
+    pub fn kept(
+        addr: String,
+        overwrite: bool,
+        cleared: bool,
+        sent: Option<String>,
+        placed: bool,
+    ) -> CopyFrom {
+        CopyFrom {
+            addr,
+            overwrite,
+            cleared: Arc::new(cleared.into()),
+            sent: Arc::new(Mutex::new(sent)),
+            placed: Arc::new(placed.into()),
+        }
+    }
+
+    pub fn sent(&self) -> Option<String> {
+        self.sent.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn is_placed(&self) -> bool {
+        self.placed.load(Ordering::Relaxed)
     }
 
     pub fn is_cleared(&self) -> bool {
@@ -323,11 +347,56 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<CopyToBody>) -> Res
     }
 }
 
+/// What a copy holds, in short: each file's place and size. (A copy's times are its own.)
+fn listing(m: &ava1::manifest::Manifest) -> String {
+    let mut lines: Vec<String> = m
+        .entries
+        .iter()
+        .filter(|e| e.kind == gen::ENTRY_FILE)
+        .map(|e| format!("{}:{}\n", e.path, e.size))
+        .collect();
+    lines.sort();
+    blake3::hash(lines.concat().as_bytes()).to_hex().to_string()
+}
+
+/// Whether what is at `target` is what the resumed copy `from` put there itself: the empty folder
+/// that keeps the name until a folder is done, or the whole of what it sent or is about to send. (A
+/// copy can end as failed with everything in place: the source changed meanwhile, or the PS4 went
+/// away before it said "done".)
+async fn made_here(
+    client: &Arc<Client>,
+    to: &str,
+    target: &str,
+    from: &CopyFrom,
+    c: &Contents,
+) -> Result<bool, UploadError> {
+    if from.is_placed() {
+        return Ok(true);
+    }
+    let there = copy::contents(client.clone(), to, target, Arc::default())
+        .await
+        .map_err(|e| UploadError {
+            reason: TO_GONE,
+            message: format!(
+                "what is on the PS4 copied to could not be looked at: {}",
+                e.message
+            ),
+            source: None,
+        })?;
+    if there.is_dir && there.links == 0 && there.manifest.entries.is_empty() {
+        return Ok(true);
+    }
+    let has = listing(&there.manifest);
+    let ours = has == listing(&c.manifest) || Some(has) == from.sent();
+    from.placed.store(ours, Ordering::Relaxed);
+    Ok(ours)
+}
+
 /// The checks of a copy about to send its first byte: nothing there it may not replace (looked
 /// at again: the transfer may have waited a while), and room for it. A resumed copy asks again about
-/// the first: until it is done, all of its own there is the empty folder that keeps the name.
+/// the first, and goes on over what it made there itself ([`made_here`]).
 pub(crate) async fn clear(
-    client: &Client,
+    client: &Arc<Client>,
     to: &str,
     target: &str,
     from: &CopyFrom,
@@ -361,21 +430,15 @@ pub(crate) async fn clear(
         let may = if from.overwrite {
             replaceable(kind, t)
         } else {
-            resumed
-                && c.is_dir
-                && t == gen::ENTRY_DIR
-                && client
-                    .fs_list(to, target, 0, 1)
-                    .await
-                    .map_err(gone)?
-                    .entries
-                    .is_empty()
+            resumed && replaceable(kind, t) && made_here(client, to, target, from, c).await?
         };
         if !may {
             return Err(refuse("exists", exists().to_string()));
         }
     }
+    let sends = Some(listing(&c.manifest));
     if resumed {
+        *from.sent.lock().unwrap_or_else(|e| e.into_inner()) = sends;
         return Ok(());
     }
     let usable = client.fs_freespace(to, target).await.map_err(gone)?.usable;
@@ -389,6 +452,7 @@ pub(crate) async fn clear(
             ),
         ));
     }
+    *from.sent.lock().unwrap_or_else(|e| e.into_inner()) = sends;
     from.cleared.store(true, Ordering::Relaxed);
     Ok(())
 }
@@ -396,6 +460,42 @@ pub(crate) async fn clear(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ps4upload_ava1::test_node::TestNode;
+
+    /// A copy whose files all arrived and that ended as failed goes on over them with Retry; what
+    /// somebody else put there meanwhile stays.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_retry_goes_over_its_own_copy_and_no_other() {
+        let node = TestNode::start().await;
+        let (other, both) = node.start_second().await;
+        let (a, b) = ("127.0.0.1", "localhost");
+        let of = |path: &'static str| {
+            let both = both.clone();
+            async move { copy::contents(both, a, path, Arc::default()).await.unwrap() }
+        };
+        for (path, file) in [("/data/g.pkg", "/data/g.pkg"), ("/data/G", "/data/G/a.bin")] {
+            node.put(file, vec![1; 1000]);
+            let c = of(path).await;
+            let from = CopyFrom::new(a.into(), false);
+            clear(&both, b, path, &from, &c).await.unwrap();
+            // All of it arrived; the answer did not.
+            other.put(file, vec![1; 1000]);
+            clear(&both, b, path, &from, &c).await.unwrap();
+            // The source changed since: still its own copy, over a restart too.
+            node.put(file, vec![2; 2000]);
+            let c = of(path).await;
+            let kept = || CopyFrom::kept(a.into(), false, true, from.sent(), false);
+            clear(&both, b, path, &kept(), &c).await.unwrap();
+            // Somebody else's.
+            let e = clear(&both, b, path, &CopyFrom::new(a.into(), false), &c)
+                .await
+                .unwrap_err();
+            assert_eq!(e.reason, "exists", "{path}");
+            other.put(file, vec![3; 777]);
+            let e = clear(&both, b, path, &kept(), &c).await.unwrap_err();
+            assert_eq!(e.reason, "exists", "{path}");
+        }
+    }
 
     #[test]
     fn only_like_replaces_like() {

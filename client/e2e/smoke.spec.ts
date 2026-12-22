@@ -540,7 +540,7 @@ test("the setup steps add a PS4, send the helper to the picked port and see it a
   await mockEngine(page, (path, req) => {
     if (path === "/api/payload/send") {
       sent = req.url();
-      return { body: { ok: true, bytes: 1000, port: 9090 } };
+      return { body: { ok: true, bytes: 1000, port: 9021 } };
     }
     if (path === "/api/ps4/status" && !sent) {
       return { status: 502, body: { error: "nothing answers on port 9130", reason: "helper_not_running" } };
@@ -554,21 +554,16 @@ test("the setup steps add a PS4, send the helper to the picked port and see it a
   await expect(page.getByText("Added:")).toBeVisible();
   // Nothing can be sent before the PS4 is said to be jailbroken.
   await expect(page.getByRole("button", { name: "Send helper" })).toHaveCount(0);
-  await page.getByLabel("The PS4 is jailbroken and GoldHEN is running").check();
-  await page.getByLabel("9090: GoldHEN (one shared process)").check();
+  await page.getByLabel("The PS4 is jailbroken").check();
 
   await page.getByRole("button", { name: "Send helper" }).click();
   await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.", { timeout: 15000 });
-  expect(new URL(sent).searchParams.get("port")).toBe("9090");
+  expect(new URL(sent).searchParams.get("port")).toBe("9021");
   expect(new URL(sent).searchParams.get("host")).toBe(TEST_PS4.addr);
 
-  // The PS4 and its loader port are kept.
-  const saved = await page.evaluate(() => [
-    window.localStorage.getItem("ps4upload.consoles.v1"),
-    window.localStorage.getItem("ps4upload.payloads.v1"),
-  ]);
-  expect(JSON.parse(saved[0] ?? "{}")).toMatchObject({ selected: TEST_PS4.addr });
-  expect(JSON.parse(saved[1] ?? "{}")).toMatchObject({ ports: { [TEST_PS4.addr]: 9090 } });
+  // The PS4 is kept.
+  const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
+  expect(JSON.parse(saved ?? "{}")).toMatchObject({ selected: TEST_PS4.addr });
   await page.getByRole("link", { name: "Go to Home" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
   expect(errors).toEqual([]);

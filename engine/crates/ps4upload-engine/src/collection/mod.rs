@@ -16,7 +16,7 @@ pub mod check;
 pub mod group;
 pub mod online;
 pub mod rename;
-mod server_copy;
+pub(crate) mod server_copy;
 
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -70,12 +70,11 @@ fn memory_settings() -> &'static Mutex<Settings> {
 
 pub fn load_settings(data_dir: Option<&Path>) -> Settings {
     match data_dir {
-        Some(d) => {
-            crate::settings_store::read(&d.join(SETTINGS_FILE), &crate::settings_store::COLLECTION)
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or_default()
-        }
+        Some(d) => crate::settings_store::read_or_aside(
+            &d.join(SETTINGS_FILE),
+            &crate::settings_store::COLLECTION,
+        )
+        .unwrap_or_default(),
         None => memory_settings()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -761,8 +760,8 @@ fn move_to_trash(_p: &Path) -> Result<(), String> {
 
 /// `POST /api/collection/extras/remove` `{paths, for_good?}` → `{mode, removed, failed, freed}`:
 /// moves extra copies to this computer's trash (or deletes them, with `for_good`). Only copies the
-/// extras list names now: never the copy kept, and a same-package copy only while it is the same
-/// file as the one kept.
+/// extras list names now: never the copy kept, one a job uses or waits to, and a same-package copy
+/// only while it is the same file as the one kept.
 pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>) -> Response {
     if req.paths.is_empty() {
         return api_err(StatusCode::BAD_REQUEST, "bad_request", "paths is empty");
@@ -779,7 +778,11 @@ pub async fn post_remove(State(st): State<AppState>, Json(req): Json<RemoveReq>)
         Err(r) => return *r,
     };
     let sets = group::extra_sets(&b.titles);
+    let used = server_copy::InUse::now(&st);
     remove_copies(req, b.settings.folders, Gone::default(), move |path| {
+        if used.has(path) {
+            return Some("a job uses it, or waits to".into());
+        }
         removal_refused(path, &sets)
     })
     .await
