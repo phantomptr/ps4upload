@@ -352,6 +352,9 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   notes on the fan controller — how the fan threshold is set (`/dev/icc_fan`, the ioctl numbers,
   byte 5 of the profile, 79 °C as the PS4's own), which `payload/src/fan.c` implements itself; no
   code is taken from them
+* [elfldr](https://github.com/ps4-payload-dev/elfldr) (John Törnblom, GPL-3.0-or-later) — the PS4's
+  ELF loader; PS4Upload carries [its own build](third_party/elfldr) for the firmwares its releases
+  don't start on
 * [Alembic](https://github.com/fthdgn-gh/Alembic) (fthdgn-gh, GPL-3.0-or-later) and
   [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (maxton, LGPL-3.0) — how a PS4 fake package
   is read and written, which `engine/crates/ps4upload-fpkg` follows (by way of PS5Upload's package

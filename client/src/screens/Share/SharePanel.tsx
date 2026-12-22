@@ -434,6 +434,7 @@ export function ShareMade({
   const tr = useTr();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const live = isLive(share);
   const id = share.id;
 
@@ -454,10 +455,11 @@ export function ShareMade({
 
   const act = async (f: () => Promise<ShareView>) => {
     setBusy(true);
+    setError(null);
     try {
       onChange(await f());
-    } catch {
-      /* the next read shows the state */
+    } catch (e) {
+      setError(errorText(tr, e));
     } finally {
       setBusy(false);
     }
@@ -567,6 +569,11 @@ export function ShareMade({
             onDecline={() => void act(() => shareDecide(id, r.request, false))}
           />
         ))}
+        {error && (
+          <p role="alert" className="text-sm text-[var(--color-bad)]" data-testid="share-act-error">
+            {error}
+          </p>
+        )}
       </section>
 
       <Footer slot={footerSlot}>

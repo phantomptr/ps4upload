@@ -9,6 +9,7 @@ import { RoomVoice } from "./roomVoice";
 
 let voice: RoomVoice | null = null;
 let unwatch: (() => void) | null = null;
+let unlisten: (() => void) | null = null;
 
 /** The host's voice (made on first use). */
 export function hostVoice(): RoomVoice {
@@ -16,6 +17,7 @@ export function hostVoice(): RoomVoice {
   const v = new RoomVoice({ sendBinary: (b) => hostRoom.sendBinary(b), mic: (m) => hostRoom.mic(m) });
   voice = v;
   hostRoom.onVoice = (d) => v.onBundle(d);
+  unlisten = v.soundOnTap();
   // The engine's word on the room's voice and this host's rate, whoever is on screen.
   const follow = () => {
     const s = hostRoom.snap();
@@ -51,6 +53,8 @@ export function endHostVoice(): void {
   if (!voice) return;
   unwatch?.();
   unwatch = null;
+  unlisten?.();
+  unlisten = null;
   hostRoom.onVoice = null;
   onHostSocketChange(null);
   voice.close();

@@ -1125,6 +1125,50 @@ async fn limit_connections_per_v6_site() {
     }
 }
 
+/// One IPv6 /48 can't hold every room of the hub: the rooms its hosts left behind count too, and
+/// another /48 and IPv4 are not counted with it.
+#[tokio::test]
+async fn limit_rooms_per_v6_site() {
+    let t = start(Config {
+        trusted_proxies: vec!["127.0.0.1".parse::<Cidr>().unwrap()],
+        max_rooms_per_v6_site: 2,
+        ..cfg()
+    })
+    .await;
+    let open = |n: u32, xff: &'static str| {
+        let t = &t;
+        async move {
+            let mut ws = connect_with(t, None, Some(xff)).await;
+            send(
+                &mut ws,
+                json!({"v":1,"t":"host","room":room(n),"secret":secret(n)}),
+            )
+            .await;
+            ws
+        }
+    };
+    let mut a = open(60, "2001:db8:1:1::1").await;
+    assert_eq!(recv(&mut a).await["t"], "hosted");
+    let mut b = open(61, "2001:db8:1:2::1").await;
+    assert_eq!(recv(&mut b).await["t"], "hosted");
+    // The first host is gone, its room waits for it.
+    drop(a);
+    let mut c = open(62, "2001:db8:1:3::1").await;
+    expect_fatal(&mut c, "too_many_rooms").await;
+    // It comes back to its own room, and other blocks have theirs.
+    let mut a = open(60, "2001:db8:1:1::1").await;
+    assert_eq!(recv(&mut a).await["t"], "hosted");
+    let mut d = open(63, "2001:db8:2:1::1").await;
+    assert_eq!(recv(&mut d).await["t"], "hosted");
+    let mut e = open(64, "203.0.113.9").await;
+    assert_eq!(recv(&mut e).await["t"], "hosted");
+    // Closed for good: the place is free.
+    send(&mut b, json!({"t":"leave"})).await;
+    assert_eq!(recv_close(&mut b).await, Some(1000));
+    let mut c = open(62, "2001:db8:1:3::1").await;
+    assert_eq!(recv(&mut c).await["t"], "hosted");
+}
+
 #[tokio::test]
 async fn a_socket_without_a_role_is_closed() {
     let t = start(Config {

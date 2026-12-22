@@ -94,6 +94,12 @@ export function driveDetailText(
         a,
         "Too many files for a drive folder on a second console.",
       );
+    case "clocks_differ":
+      return tr(
+        "drive_detail_clocks_differ",
+        a,
+        "This device's clock and the console's are more than a day apart, so the drive's trash isn't emptied. Set the date and time on both.",
+      );
     default:
       return fallback;
   }

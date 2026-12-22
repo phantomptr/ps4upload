@@ -169,6 +169,9 @@ pub struct ConsoleState {
     /// Which PS4 answered at this address at its last pass ([`ps4_id`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ps4_id: Option<String>,
+    /// Its automatic backups fail since a pass that was said ([`AutoBackup::newly_failed`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub failing: bool,
     /// Console folder → what it held at its last backup.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub folders: BTreeMap<String, String>,
@@ -572,6 +575,9 @@ impl AutoBackup {
                     crate::messages::show(c, &addr, &text).await;
                 }
             }
+            if let Some(why) = me.newly_failed(&key, &trigger, &pass) {
+                crate::events::notify("warn", "save_backup_failed", Some(&addr), &why);
+            }
             {
                 let mut stored = me.lock();
                 let c = stored.consoles.entry(key.clone()).or_default();
@@ -589,6 +595,27 @@ impl AutoBackup {
                 .remove(&key);
         });
         true
+    }
+
+    /// What to say of a pass that failed and was not started by hand: only of the first in a row.
+    /// A PS4 that is off, or went off meanwhile, says nothing about its backups, neither way.
+    fn newly_failed(&self, key: &str, trigger: &str, p: &Pass) -> Option<String> {
+        let away = |why: Option<&str>| why.is_some_and(crate::transfers::went_away);
+        if away(p.reason.as_deref()) || p.waiting.iter().any(|w| away(w["why"].as_str())) {
+            return None;
+        }
+        let why = failure(p);
+        let mut stored = self.lock();
+        let c = stored.consoles.entry(key.to_string()).or_default();
+        let Some(why) = why else {
+            c.failing = false;
+            return None;
+        };
+        if c.failing || matches!(trigger, "manual" | "continue" | "retry") {
+            return None;
+        }
+        c.failing = true;
+        Some(format!("the automatic save backup failed: {why}"))
     }
 
     /// One pass: what changed is backed up, old versions past `keep` go. `only`: just these
@@ -1275,6 +1302,21 @@ fn titles_being_written(transfers: &[crate::transfers::View], addr: &str) -> Has
             (saves::is_user_dir(user) && savedata == "savedata").then(|| tid.to_string())
         })
         .collect()
+}
+
+/// Why a pass failed, or the first of what it could not back up. None: nothing failed (saves that
+/// wait for a game to close did not).
+fn failure(p: &Pass) -> Option<String> {
+    if p.error.is_some() || p.reason.is_some() {
+        return p.error.clone().or_else(|| p.reason.clone());
+    }
+    let w = p.waiting.iter().find(|w| w["why"] != "game_open")?;
+    let text = |k: &str| w[k].as_str().filter(|t| !t.is_empty());
+    let why = text("error").or(text("why")).unwrap_or("unknown");
+    Some(match text("title_id") {
+        Some(t) => format!("{t}: {why}"),
+        None => why.to_string(),
+    })
 }
 
 /// What the PS4 shows when a check ends. None when there is nothing to say there: the PS4 could not
@@ -1979,8 +2021,8 @@ pub struct VersionsQuery {
 
 /// `GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,
 /// before_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes}],
-/// cut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores the
-/// app stopped in the middle of that could be neither finished nor undone): the backups in the backup folder (automatic,
+/// cut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores that
+/// were cut off and could be neither finished nor undone, or not yet after an hour): the backups in the backup folder (automatic,
 /// made by hand, and the copies made before a restore), newest first; with another folder chosen
 /// for backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.
 pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>) -> Response {
@@ -2273,6 +2315,42 @@ mod tests {
         assert!(open(Some(gen::ERR_BUSY)).await);
         node.set_game(Some("CUSA00001"));
         assert!(open(None).await);
+    }
+
+    /// A backup that fails is said once, not with each pass, until one went well again; a PS4 that
+    /// is off, a game that is open and what the person started are no news.
+    #[test]
+    fn a_failed_backup_is_said_once_in_a_row() {
+        let a = AutoBackup::quick(None);
+        let broken = |reason: &str| Pass {
+            error: Some("the folder can't be written".into()),
+            reason: Some(reason.into()),
+            ..Pass::default()
+        };
+        let waits = |w: Value| Pass {
+            waiting: vec![w],
+            ..Pass::default()
+        };
+        let full = waits(json!({"title_id": "CUSA00001", "why": "no_space", "error": "disk full"}));
+        let open = waits(json!({"title_id": "CUSA00001", "why": "game_open"}));
+        let off = broken(ps4upload_ava1::client::UNREACHABLE);
+        let left = waits(json!({"title_id": "CUSA00001", "why": "unreachable"}));
+        for (trigger, pass, said) in [
+            ("manual", broken("internal"), None),
+            ("interval", off.clone(), None),
+            ("interval", broken("internal"), Some("can't be written")),
+            ("closed", full.clone(), None),
+            ("interval", off, None),
+            ("interval", left, None),
+            ("auto", broken("internal"), None),
+            ("manual", open, None),
+            ("interval", full, Some("CUSA00001: disk full")),
+            ("interval", Pass::default(), None),
+        ] {
+            let got = a.newly_failed("192.0.2.10", trigger, &pass);
+            assert_eq!(got.is_some(), said.is_some(), "{trigger} {pass:?}: {got:?}");
+            assert!(said.is_none_or(|s| got.unwrap().contains(s)));
+        }
     }
 
     #[test]

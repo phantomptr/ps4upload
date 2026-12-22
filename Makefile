@@ -28,6 +28,7 @@ help:
 	@echo "PS4Upload $(VERSION)"
 	@echo "  make install-sdk     PS4 Payload SDK (+ macOS LLVM folder with ld.lld)"
 	@echo "  make setup           npm ci for the client; fetch the engine's crates"
+	@echo "  make elfldr          our own build of the PS4 ELF loader (checked in; third_party/elfldr)"
 	@echo "  make payload         payload/ps4upload.elf (SDK: $(or $(PS4_PAYLOAD_SDK),not found))"
 	@echo "  make preflight       check the helper's libraries and imports against the SDK"
 	@echo "  make send-payload PS4_HOST=<ip>   send the helper to the PS4's loader ($(PS4_PORT))"
@@ -68,6 +69,14 @@ setup:
 payload:
 	@test -n "$(PS4_PAYLOAD_SDK)" || { echo "PS4 Payload SDK not found: run make install-sdk"; exit 1; }
 	$(MAKE) -C payload
+
+# PS4Upload's own build of the ELF loader (third_party/elfldr/README.md). Its ELF is checked in:
+# rebuild it only after changing the sources there.
+.PHONY: elfldr
+elfldr:
+	@test -n "$(PS4_PAYLOAD_SDK)" || { echo "PS4 Payload SDK not found: run make install-sdk"; exit 1; }
+	$(MAKE) -C third_party/elfldr
+	scripts/ps4-preflight.sh third_party/elfldr/elfldr-ps4.elf
 
 preflight: payload
 	scripts/ps4-preflight.sh payload/ps4upload.elf

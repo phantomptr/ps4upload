@@ -60,12 +60,18 @@ impl Bucket {
 
     /// Takes one token, or says how long until one is there.
     pub fn take(&mut self, rule: Rule, now: Instant) -> Result<(), Duration> {
+        self.take_n(rule, now, 1.0)
+    }
+
+    /// Takes `n` tokens (never more than the bucket holds), or says how long until they are there.
+    pub fn take_n(&mut self, rule: Rule, now: Instant, n: f64) -> Result<(), Duration> {
+        let n = n.min(rule.burst);
         self.refill(rule, now);
-        if self.tokens >= 1.0 {
-            self.tokens -= 1.0;
+        if self.tokens >= n {
+            self.tokens -= n;
             return Ok(());
         }
-        let need = (1.0 - self.tokens) / rule.per_sec.max(1e-9);
+        let need = (n - self.tokens) / rule.per_sec.max(1e-9);
         Err(Duration::from_secs_f64(need.min(86_400.0)))
     }
 

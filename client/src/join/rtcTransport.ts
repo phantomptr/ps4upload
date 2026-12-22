@@ -326,6 +326,9 @@ export function rtcTransport(inv: InternetInvite, o: RtcTransportOptions = {}): 
   const PC = o.PeerConnection ?? (typeof RTCPeerConnection === "undefined" ? undefined : RTCPeerConnection);
   const iceTimeout = o.iceTimeoutMs ?? ICE_TIMEOUT_MS;
   const log = o.log ?? (() => {});
+  /** The seat a knock got (its token): a dropped connection knocks again with it, and the host is
+   *  not asked a second time (PROTOCOL.md Knocks, `resume`). */
+  let seat: string | null = null;
 
   class RtcSocket implements JoinSocket {
     static readonly CONNECTING = 0;
@@ -367,6 +370,10 @@ export function rtcTransport(inv: InternetInvite, o: RtcTransportOptions = {}): 
     private knocking = false;
     /** The friend pass was refused as unknown: the plain ask (`knock.stale`) is running. */
     private knockStale = false;
+    /** The knock with the seat's token is out: a no to it is followed by the plain one, once. */
+    private resuming = false;
+    /** The knock sent last: what goes again past the hub's limit. */
+    private lastKnock: Record<string, unknown> = {};
     private gid = "";
     /** The seat the host's engine holds for a let-in knock: the hello resumes it. */
     private knockToken: string | null = null;
@@ -446,7 +453,8 @@ export function rtcTransport(inv: InternetInvite, o: RtcTransportOptions = {}): 
           this.gid = m.gid ?? "";
           if (o.knock) {
             this.knocking = true;
-            this.signal(o.knock.hello);
+            this.resuming = seat !== null;
+            this.knock(this.resuming ? { knock: { resume: seat } } : o.knock.hello);
             return;
           }
           void this.sendOffer();
@@ -467,7 +475,7 @@ export function rtcTransport(inv: InternetInvite, o: RtcTransportOptions = {}): 
           if (this.knocking && m.why === "rate_limited") {
             const retry = Math.max(1, Math.min(300, Number((m as { retry_s?: unknown }).retry_s) || 5));
             setTimeout(() => {
-              if (this.knocking && this.readyState === 0 && o.knock) this.signal(o.knock.hello);
+              if (this.knocking && this.readyState === 0) this.signal(this.lastKnock);
             }, retry * 1000 * (1 + 0.3 * Math.random()));
             return;
           }
@@ -491,17 +499,32 @@ export function rtcTransport(inv: InternetInvite, o: RtcTransportOptions = {}): 
       }
     }
 
+    private knock(data: Record<string, unknown>): void {
+      this.lastKnock = data;
+      this.signal(data);
+    }
+
     /** A knock answer from the host. */
     private async onKnock(d: Record<string, unknown>): Promise<void> {
       const r = readKnockReply(d);
       if (!r || !o.knock) return;
+      // The seat is gone (kept too long), or the host's engine takes no such knock: a plain ask.
+      if (this.resuming) {
+        this.resuming = false;
+        if (r.kind === "no") {
+          seat = null;
+          log("knock: the seat is not held any more; asking again");
+          this.knock(o.knock.hello);
+          return;
+        }
+      }
       // The host no longer knows this device's friend pass (forgotten, or taken back): the pass
       // is dropped and the knock goes again as a plain ask, once.
       if (r.kind === "no" && d.why === "friend" && o.knock.stale && !this.knockStale) {
         this.knockStale = true;
         o.knock.stale.drop();
         log("knock: the friend pass is not known there any more; asking without it");
-        this.signal(o.knock.stale.hello);
+        this.knock(o.knock.stale.hello);
         return;
       }
       const secret = this.knockStale ? (o.knock.stale?.secret ?? null) : o.knock.secret;
@@ -519,6 +542,7 @@ export function rtcTransport(inv: InternetInvite, o: RtcTransportOptions = {}): 
         case "ok":
           this.knocking = false;
           this.knockToken = r.token;
+          seat = r.token;
           // The host's own ways (lan, ts) are not used yet: the join stays on WebRTC (ICE keeps it
           // on a shared network all the same).
           log(`knock: let in${r.lan || r.ts ? ` (host ways:${r.lan ? " lan" : ""}${r.ts ? " ts" : ""})` : ""}`);

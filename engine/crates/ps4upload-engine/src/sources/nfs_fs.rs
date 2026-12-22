@@ -28,6 +28,7 @@ const MNT: u32 = 1;
 const EXPORT: u32 = 5;
 const GETATTR: u32 = 1;
 const LOOKUP: u32 = 3;
+const READLINK: u32 = 5;
 const READ: u32 = 6;
 const WRITE: u32 = 7;
 const RENAME: u32 = 14;
@@ -37,6 +38,9 @@ const FSSTAT: u32 = 18;
 const FSINFO: u32 = 19;
 const COMMIT: u32 = 21;
 const TYPE_DIR: u32 = 2;
+const TYPE_LINK: u32 = 5;
+/// Links followed one after another at most: more is a circle.
+const MAX_LINKS: usize = 8;
 const NOT_SUPPORTED: u32 = 10004;
 const STALE: u32 = 70;
 const STEP: Duration = Duration::from_secs(30);
@@ -197,6 +201,16 @@ fn fattr3(i: &mut In) -> Attr {
     i.skip(4);
     i.skip(8); // ctime
     Attr { kind, size, mtime }
+}
+
+/// What a listing or a lookup says of `name`.
+fn entry(name: String, a: &Attr) -> Entry {
+    Entry {
+        name,
+        is_dir: a.kind == TYPE_DIR,
+        size: a.size,
+        mtime: (a.mtime != 0).then_some(a.mtime),
+    }
 }
 
 fn post_op_attr(i: &mut In) -> Option<Attr> {
@@ -637,6 +651,27 @@ fn export_children(exports: &[String], dir: &str) -> Vec<String> {
     names.into_iter().collect()
 }
 
+/// Where the link at `link` (a path inside `export`) leads, as a path inside the export: `text` is
+/// what it holds, from its own folder or from the server's `/`. `None` outside the export.
+fn link_target(export: &str, link: &str, text: &str) -> Option<String> {
+    let export = split(export);
+    let mut at: Vec<&str> = Vec::new();
+    if !text.starts_with('/') {
+        at.extend(&export);
+        at.extend(split(link));
+        at.pop();
+    }
+    for part in split(text) {
+        if part == ".." {
+            at.pop();
+        } else {
+            at.push(part);
+        }
+    }
+    (at.len() >= export.len() && at[..export.len()] == export[..])
+        .then(|| joined(&at[export.len()..]))
+}
+
 /// The export a path is in: the longest that it starts with.
 fn export_of(exports: &[String], path: &str) -> Option<String> {
     let p = split(path);
@@ -801,6 +836,7 @@ impl Inner {
                     proc,
                     GETATTR
                         | LOOKUP
+                        | READLINK
                         | READ
                         | WRITE
                         | READDIR
@@ -999,23 +1035,90 @@ impl Inner {
         Ok((handle, attr))
     }
 
-    /// The handle of a place inside an export.
+    /// The handle of a place inside an export. Folders on the way are kept; the last name is
+    /// always asked for, as a handle stays with its file: when the server renames it and puts
+    /// another file under the name, a kept handle would still read the old one.
     async fn resolve(&self, export: &str, rel: &str) -> Result<Vec<u8>, RemoteError> {
-        let key = format!("{export}\0{rel}");
-        if let Some(h) = self.state.lock().await.handles.get(&key) {
-            return Ok(h.clone());
+        let parts = split(rel);
+        let key = |n: usize| format!("{export}\0{}", joined(&parts[..n]));
+        let mut from = parts.len().saturating_sub(1);
+        let mut kept = None;
+        {
+            let s = self.state.lock().await;
+            while from > 0 {
+                kept = s.handles.get(&key(from)).cloned();
+                if kept.is_some() {
+                    break;
+                }
+                from -= 1;
+            }
         }
-        let mut handle = self.mount(export).await?;
-        for part in split(rel) {
-            handle = self.lookup(&handle, part).await?.0;
+        let mut handle = match kept {
+            Some(h) => h,
+            None => self.mount(export).await?,
+        };
+        for i in from..parts.len() {
+            let (found, attr) = self.lookup(&handle, parts[i]).await?;
+            handle = found;
+            if i + 1 < parts.len() || attr.is_some_and(|a| a.kind == TYPE_DIR) {
+                let mut s = self.state.lock().await;
+                // Enough for a walk through a big library; a stale one clears them all.
+                if s.handles.len() > 4096 {
+                    s.handles.clear();
+                }
+                s.handles.insert(key(i + 1), handle.clone());
+            }
         }
-        let mut s = self.state.lock().await;
-        // Enough for a walk through a big library; a stale one clears them all.
-        if s.handles.len() > 4096 {
-            s.handles.clear();
-        }
-        s.handles.insert(key, handle.clone());
         Ok(handle)
+    }
+
+    /// What the link `handle` holds.
+    async fn readlink(&self, handle: &[u8]) -> Result<String, RemoteError> {
+        let reply = self
+            .nfs_call(READLINK, Xdr::default().opaque(handle))
+            .await?;
+        let mut i = In::new(&reply);
+        let status = i.u32();
+        if status != 0 {
+            return Err(status_error("reading a link", status));
+        }
+        post_op_attr(&mut i);
+        let text = i.text();
+        if i.bad {
+            return Err(RemoteError::Io("NFS: malformed reply".to_string()));
+        }
+        Ok(text)
+    }
+
+    /// The handle and details of a place inside an export; for a link, of what it leads to.
+    async fn follow(&self, export: &str, rel: &str) -> Result<(Vec<u8>, Attr), RemoteError> {
+        let mut at = rel.to_string();
+        for _ in 0..=MAX_LINKS {
+            let handle = self.resolve(export, &at).await?;
+            let a = self.getattr(&handle).await?;
+            if a.kind != TYPE_LINK {
+                return Ok((handle, a));
+            }
+            let text = self.readlink(&handle).await?;
+            at = link_target(export, &at, &text).ok_or_else(|| {
+                RemoteError::Unsupported(format!(
+                    "{rel} is a link to {text}, which is outside this shared folder"
+                ))
+            })?;
+        }
+        Err(RemoteError::Unsupported(format!(
+            "{rel} is a link that leads back to itself"
+        )))
+    }
+
+    /// [`Self::follow`] for a path of this connection.
+    async fn found(&self, path: &str) -> Result<(Vec<u8>, Attr), RemoteError> {
+        let Some((export, rel)) = self.place(path).await? else {
+            return Err(RemoteError::NotFound(format!(
+                "{path} is above the exports"
+            )));
+        };
+        self.follow(&export, &rel).await
     }
 
     async fn forget_handles(&self) {
@@ -1089,15 +1192,15 @@ impl Inner {
         Ok(a)
     }
 
-    /// A folder's entries, without `.` and `..`.
-    async fn read_dir(&self, handle: &[u8]) -> Result<Vec<Entry>, RemoteError> {
+    /// A folder's entries and their kinds, without `.` and `..`.
+    async fn read_dir(&self, handle: &[u8]) -> Result<Vec<(Entry, u32)>, RemoteError> {
         match self.read_dir_plus(handle).await {
             Err(RemoteError::Unsupported(_)) => self.read_dir_plain(handle).await,
             other => other,
         }
     }
 
-    async fn read_dir_plus(&self, handle: &[u8]) -> Result<Vec<Entry>, RemoteError> {
+    async fn read_dir_plus(&self, handle: &[u8]) -> Result<Vec<(Entry, u32)>, RemoteError> {
         let mut out = Vec::new();
         let (mut cookie, mut verf) = (0u64, [0u8; 8]);
         loop {
@@ -1139,12 +1242,7 @@ impl Inner {
                             }
                         }
                     };
-                    out.push(Entry {
-                        name,
-                        is_dir: a.kind == TYPE_DIR,
-                        size: a.size,
-                        mtime: (a.mtime != 0).then_some(a.mtime),
-                    });
+                    out.push((entry(name, &a), a.kind));
                 }
             }
             let eof = i.u32() != 0;
@@ -1162,7 +1260,7 @@ impl Inner {
         }
     }
 
-    async fn read_dir_plain(&self, handle: &[u8]) -> Result<Vec<Entry>, RemoteError> {
+    async fn read_dir_plain(&self, handle: &[u8]) -> Result<Vec<(Entry, u32)>, RemoteError> {
         let mut names = Vec::new();
         let (mut cookie, mut verf) = (0u64, [0u8; 8]);
         loop {
@@ -1208,12 +1306,7 @@ impl Inner {
                 Some(a) => a,
                 None => self.getattr(&h).await?,
             };
-            out.push(Entry {
-                name,
-                is_dir: a.kind == TYPE_DIR,
-                size: a.size,
-                mtime: (a.mtime != 0).then_some(a.mtime),
-            });
+            out.push((entry(name, &a), a.kind));
         }
         Ok(out)
     }
@@ -1233,14 +1326,28 @@ impl Inner {
                 .collect());
         };
         let handle = self.resolve(&export, &rel).await?;
-        let listed = self.read_dir(&handle).await;
+        let mut listed = self.read_dir(&handle).await;
         // A folder moved or deleted on the server since it was looked up.
         if matches!(&listed, Err(RemoteError::Io(m)) if m.contains(&status_text(STALE))) {
             self.forget_handles().await;
             let handle = self.resolve(&export, &rel).await?;
-            return self.read_dir(&handle).await;
+            listed = self.read_dir(&handle).await;
         }
-        listed
+        let mut out = Vec::new();
+        for (mut e, kind) in listed? {
+            // A listing describes a link itself: its size is the length of the path it holds. One
+            // to a file is listed as its file, which is what opening it reads; one to a folder, or
+            // to nothing, stays as listed.
+            if kind == TYPE_LINK {
+                let at = format!("{}/{}", rel.trim_end_matches('/'), e.name);
+                match self.follow(&export, &at).await {
+                    Ok((_, a)) if a.kind != TYPE_DIR => e = entry(e.name, &a),
+                    _ => {}
+                }
+            }
+            out.push(e);
+        }
+        Ok(out)
     }
 
     /// READ calls pipelined on the NFS connection, with one reconnect when the server dropped
@@ -1421,19 +1528,12 @@ impl RemoteFs for NfsFs {
                 mtime: None,
             });
         }
-        let handle = self.inner.handle_of(path).await?;
-        let a = self.inner.getattr(&handle).await?;
-        Ok(Entry {
-            name,
-            is_dir: a.kind == TYPE_DIR,
-            size: a.size,
-            mtime: (a.mtime != 0).then_some(a.mtime),
-        })
+        let (_, a) = self.inner.found(path).await?;
+        Ok(entry(name, &a))
     }
 
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError> {
-        let handle = self.inner.handle_of(path).await?;
-        let a = self.inner.getattr(&handle).await?;
+        let (handle, a) = self.inner.found(path).await?;
         if a.kind == TYPE_DIR {
             return Err(RemoteError::Io(format!("{path} is a folder")));
         }
@@ -1484,7 +1584,8 @@ impl RemoteFs for NfsFs {
 
     async fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
         // NFS's RENAME replaces what it lands on, which this must never do.
-        match self.stat(to).await {
+        // Asked for the name itself: a link that leads nowhere has it too.
+        match self.inner.handle_of(to).await {
             Ok(_) => return Err(RemoteError::Exists(format!("{to} already exists"))),
             Err(RemoteError::NotFound(_)) => {}
             Err(e) => return Err(e),
@@ -1653,13 +1754,22 @@ mod tests {
         /// The export holds one file named in Latin-1 (`LATIN1_NAME`, not UTF-8), listed
         /// without its attributes, so the client must look it up by the exact bytes.
         latin1: bool,
+        /// The files directly in the export, by name; more than none makes it answer from them.
+        files: Arc<std::sync::Mutex<Vec<FakeFile>>>,
     }
+
+    /// (name, handle, kind, size, what a link holds)
+    type FakeFile = (&'static str, &'static str, u32, u64, &'static str);
 
     const LATIN1_NAME: &[u8] = b"caf\xE9.bin";
 
     impl Fake {
         /// The accept_stat and results for a call, PROG_UNAVAIL for a program it doesn't serve.
         fn answer(&self, program: u32, proc: u32, args: &[u8]) -> (u32, Vec<u8>) {
+            let files = self.files.lock().unwrap().clone();
+            if program == NFS && !files.is_empty() {
+                return (0, Self::from_files(&files, proc, args));
+            }
             match program {
                 PORTMAP if !self.map.is_empty() && proc == GETPORT => {
                     let mut i = In::new(args);
@@ -1740,6 +1850,39 @@ mod tests {
                 NFS if self.nfs => (0, Xdr::default().u32(NOT_SUPPORTED).0),
                 _ => (1, Vec::new()),
             }
+        }
+
+        fn from_files(files: &[FakeFile], proc: u32, args: &[u8]) -> Vec<u8> {
+            let attr = |x: Xdr, kind: u32, size: u64| {
+                x.u32(kind).fixed(&[0; 16]).u64(size).fixed(&[0; 56])
+            };
+            let mut i = In::new(args);
+            let handle = i.opaque(64);
+            let by_handle = files.iter().find(|f| f.1.as_bytes() == handle);
+            let ok = Xdr::default().u32(0);
+            let gone = Xdr::default().u32(2); // NFS3ERR_NOENT
+            let answer = match (proc, by_handle) {
+                (GETATTR, Some(f)) => attr(ok, f.2, f.3),
+                (GETATTR, None) => attr(ok, TYPE_DIR, 0),
+                (READLINK, Some(f)) if f.2 == TYPE_LINK => ok.u32(0).opaque(f.4.as_bytes()),
+                (LOOKUP, _) => {
+                    let name = i.opaque(255);
+                    match files.iter().find(|f| f.0.as_bytes() == name) {
+                        Some(f) => attr(ok.opaque(f.1.as_bytes()).u32(1), f.2, f.3),
+                        None => gone,
+                    }
+                }
+                (READDIRPLUS, _) => {
+                    let mut x = ok.u32(0).fixed(&[0; 8]);
+                    for (n, f) in files.iter().enumerate() {
+                        x = x.u32(1).u64(1).opaque(f.0.as_bytes()).u64(n as u64 + 1);
+                        x = attr(x.u32(1), f.2, f.3).u32(0);
+                    }
+                    x.u32(0).u32(1)
+                }
+                _ => Xdr::default().u32(NOT_SUPPORTED),
+            };
+            answer.0
         }
 
         fn reply(&self, call: &[u8]) -> Vec<u8> {
@@ -1878,6 +2021,79 @@ mod tests {
         assert_eq!(super::super::name_bytes::encode(&entry.name), LATIN1_NAME);
         let found = fs.stat(&format!("/{}", entry.name)).await.unwrap();
         assert_eq!(found.size, 5);
+    }
+
+    async fn serving(files: &[FakeFile]) -> (Fake, NfsFs) {
+        let fake = Fake {
+            mount: true,
+            nfs: true,
+            files: Arc::new(std::sync::Mutex::new(files.to_vec())),
+            ..Fake::default()
+        };
+        let port = fake.clone().tcp().await;
+        let fs = NfsFs::connect_via(&nfs_conn(port), closed_port().await)
+            .await
+            .unwrap();
+        (fake, fs)
+    }
+
+    /// Another file put under a name while the session lasts is the one that is read: the old
+    /// file's handle still worked, and the old file was sent.
+    #[tokio::test]
+    async fn a_name_given_to_another_file_is_that_file() {
+        let (fake, fs) = serving(&[("game.pkg", "one", 1, 5, "")]).await;
+        assert_eq!(fs.open("/game.pkg").await.unwrap().size(), 5);
+        *fake.files.lock().unwrap() =
+            vec![("old.pkg", "one", 1, 5, ""), ("game.pkg", "two", 1, 9, "")];
+        assert_eq!(fs.stat("/game.pkg").await.unwrap().size, 9);
+        assert_eq!(fs.open("/game.pkg").await.unwrap().size(), 9);
+    }
+
+    /// A link to a file is its file, wherever in the export it is; one that leads out of the export
+    /// or round in a circle is named in words, and its name still counts as taken.
+    #[tokio::test]
+    async fn a_link_is_followed_inside_the_export() {
+        let (_, fs) = serving(&[
+            ("game.pkg", "one", 1, 500, ""),
+            ("latest.pkg", "l1", TYPE_LINK, 8, "game.pkg"),
+            ("whole.pkg", "l2", TYPE_LINK, 17, "/PS4 NFS/game.pkg"),
+            ("away.pkg", "l3", TYPE_LINK, 12, "../other.pkg"),
+            ("round.pkg", "l4", TYPE_LINK, 9, "round.pkg"),
+        ])
+        .await;
+        let sizes: Vec<u64> = fs
+            .list("/", None)
+            .await
+            .unwrap()
+            .entries
+            .iter()
+            .map(|e| e.size)
+            .collect();
+        assert_eq!(sizes, [500, 500, 500, 12, 9]);
+        assert_eq!(fs.open("/latest.pkg").await.unwrap().size(), 500);
+        for (name, why) in [("/away.pkg", "outside"), ("/round.pkg", "itself")] {
+            let e = fs.stat(name).await.unwrap_err();
+            assert!(
+                matches!(&e, RemoteError::Unsupported(m) if m.contains(why)),
+                "{e}"
+            );
+        }
+        assert!(matches!(
+            fs.rename("/game.pkg", "/away.pkg").await,
+            Err(RemoteError::Exists(_))
+        ));
+    }
+
+    #[test]
+    fn a_links_target_is_a_path_in_the_export() {
+        let at = |link: &str, text: &str| link_target("/vol/games", link, text);
+        assert_eq!(at("/a/l", "b.pkg").as_deref(), Some("/a/b.pkg"));
+        assert_eq!(at("/a/l", "../c/./b.pkg").as_deref(), Some("/c/b.pkg"));
+        assert_eq!(at("/a/l", "/vol/games/x").as_deref(), Some("/x"));
+        assert_eq!(at("/a/l", "../../games/x").as_deref(), Some("/x"));
+        assert_eq!(at("/a/l", "../../x"), None);
+        assert_eq!(at("/a/l", "/vol/x"), None);
+        assert_eq!(link_target("/", "/l", "/any/x").as_deref(), Some("/any/x"));
     }
 
     /// #796: NFS at 2049 and the mount service on a port of its own, which only the portmapper

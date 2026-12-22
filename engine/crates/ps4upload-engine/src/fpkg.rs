@@ -58,6 +58,8 @@ use ps4upload_fpkg::source::SourceTree;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::sources::pool::{is_transient, Backoff, Remote};
+use crate::sources::{RemoteError, RemoteFs};
 use crate::{api_err, AppState};
 
 /// Finished builds kept for the app and agents to read how they ended.
@@ -1696,9 +1698,11 @@ fn finish(job: &Build, outcome: Result<Made, ps4upload_fpkg::Error>) {
             );
             // A stopped move says where the checked result was kept.
             let moving = Stage::of(job.stage.load(Ordering::Relaxed)) == Stage::Move;
+            // And one whose files could not be removed from the server says that.
+            let left = job.server.is_some() && !matches!(e, ps4upload_fpkg::Error::Cancelled);
             Finished {
                 state: if cancelled { "cancelled" } else { "failed" },
-                error: (!cancelled || moving).then(|| e.to_string()),
+                error: (!cancelled || moving || left).then(|| e.to_string()),
                 size: None,
                 files: None,
                 took,
@@ -2133,7 +2137,13 @@ async fn build_to_server(
             async move {
                 let mut name = base.clone();
                 let mut n = 2;
-                while fs.stat(&server_join(&dir, &name)).await.is_ok() {
+                loop {
+                    // Only "not there" is a free name: a server that can't say isn't.
+                    match fs.stat(&server_join(&dir, &name)).await {
+                        Ok(_) => {}
+                        Err(crate::sources::RemoteError::NotFound(_)) => break,
+                        Err(e) => return Err(e),
+                    }
                     if !keep_both || n > 999 {
                         return Ok(Err(name));
                     }
@@ -2223,10 +2233,7 @@ async fn build_to_server(
     std::thread::spawn(move || {
         ps4upload_fpkg::workshop::set_gentle(gentle);
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let fs = handle
-                .block_on(r.pool.fs(&r.store, &id))
-                .map_err(|e| ps4upload_fpkg::Error::Format(e.to_string()))?;
-            make_folder_on_server(&run, tree, &handle, fs)
+            make_folder_on_server(&run, tree, &handle, &r, &id)
         }))
         .unwrap_or_else(|_| {
             Err(ps4upload_fpkg::Error::Format(
@@ -2246,35 +2253,141 @@ async fn build_to_server(
         .into_response()
 }
 
+/// One step on the saved server `id`. When the connection is what failed, it is done again on a new
+/// sign-in: at once, then after each of the waits a read gets too. The session is the pool's at
+/// each step, so one the server closed while a large file was read or sent is not used again.
+fn on_server<T, F, Fut>(
+    handle: &tokio::runtime::Handle,
+    r: &Remote,
+    id: &str,
+    cancel: &AtomicBool,
+    step: F,
+) -> Result<T, RemoteError>
+where
+    F: Fn(Arc<dyn RemoteFs>) -> Fut,
+    Fut: std::future::Future<Output = Result<T, RemoteError>>,
+{
+    handle.block_on(async {
+        let mut last = r.pool.with_fs(&r.store, id, &step).await;
+        for wait in Backoff::standard().0 {
+            match &last {
+                Err(e) if is_transient(e) && !cancel.load(Ordering::Relaxed) => {}
+                _ => break,
+            }
+            tokio::time::sleep(wait).await;
+            last = r.pool.with_fs(&r.store, id, &step).await;
+        }
+        last
+    })
+}
+
+/// Sends `temp` to the server as `part`.
+fn send_part(
+    handle: &tokio::runtime::Handle,
+    r: &Remote,
+    id: &str,
+    cancel: &AtomicBool,
+    temp: &Path,
+    part: &str,
+) -> Result<u64, RemoteError> {
+    let again = std::cell::Cell::new(false);
+    on_server(handle, r, id, cancel, |fs| {
+        let again = again.replace(true);
+        async move {
+            if again {
+                // What the try that broke off left is in the way of some servers' writes.
+                let _ = fs.remove_file(part).await;
+            }
+            fs.put_file(part, temp).await
+        }
+    })
+}
+
+/// Names `part`, whole there with `size` bytes, `to`. Never over a file that is there.
+fn name_part(
+    handle: &tokio::runtime::Handle,
+    r: &Remote,
+    id: &str,
+    cancel: &AtomicBool,
+    (part, to): (&str, &str),
+    size: u64,
+) -> Result<(), RemoteError> {
+    let again = std::cell::Cell::new(false);
+    on_server(handle, r, id, cancel, |fs| {
+        let again = again.replace(true);
+        async move {
+            // The try before may have named it, with only the server's answer lost.
+            if again
+                && matches!(fs.stat(part).await, Err(RemoteError::NotFound(_)))
+                && fs.stat(to).await.is_ok_and(|e| !e.is_dir && e.size == size)
+            {
+                return Ok(());
+            }
+            fs.rename(part, to).await
+        }
+    })
+}
+
+/// Removes `written` from the server. False when some may still be there: a server that is away
+/// is not asked for each of thousands of files.
+fn remove_written(
+    handle: &tokio::runtime::Handle,
+    r: &Remote,
+    id: &str,
+    written: &[String],
+) -> bool {
+    let mut all = true;
+    for p in written.iter().rev() {
+        let gone = handle.block_on(
+            r.pool
+                .with_fs(&r.store, id, |fs| async move { fs.remove_file(p).await }),
+        );
+        match gone {
+            Ok(()) | Err(RemoteError::NotFound(_)) => {}
+            Err(e) => {
+                all = false;
+                if is_transient(&e) {
+                    break;
+                }
+            }
+        }
+    }
+    all
+}
+
 /// Writes the source's files to the folder `job.output` on the server: each through a temporary
 /// file on this computer, under a `.part` name there, renamed and its size read back;
-/// `eboot.bin` and `sce_sys/param.sfo` last. On a failure or a stop the files it wrote there are
-/// removed (the folders stay).
+/// `eboot.bin` and `sce_sys/param.sfo` last. A connection lost on the way is made again. On a
+/// failure or a stop the files it wrote there are removed (the folders stay); when they can't
+/// be, the error says so.
 fn make_folder_on_server(
     job: &Build,
     mut tree: Box<dyn SourceTree>,
     handle: &tokio::runtime::Handle,
-    fs: Arc<dyn crate::sources::RemoteFs>,
+    r: &Remote,
+    id: &str,
 ) -> Result<Made, ps4upload_fpkg::Error> {
     use std::io::Write;
     const PIECE: u64 = 4 << 20;
     let root = job.output.to_string_lossy().into_owned();
-    let say = |e: crate::sources::RemoteError| ps4upload_fpkg::Error::Format(e.to_string());
+    let say = |e: RemoteError| ps4upload_fpkg::Error::Format(e.to_string());
+    let make_dir = |dir: &str| {
+        on_server(handle, r, id, &job.cancel, |fs| async move {
+            crate::sources::create_dir_all(&*fs, dir).await
+        })
+        .map_err(say)
+    };
     let temp = std::env::temp_dir().join(format!("ps4upload-{}.part", job.id));
     let mut written: Vec<String> = Vec::new();
     let mut files = tree.files().to_vec();
     // The files a game starts from go last: a folder cut short is never a game.
     files.sort_by_key(|f| starts_from(&f.path));
     let mut run = || -> Result<Made, ps4upload_fpkg::Error> {
-        handle
-            .block_on(crate::sources::create_dir_all(&*fs, &root))
-            .map_err(say)?;
+        make_dir(&root)?;
         for d in tree.empty_dirs().to_vec() {
             let d = d.trim_matches('/');
             inside(Path::new("/"), d)?;
-            handle
-                .block_on(crate::sources::create_dir_all(&*fs, &format!("{root}/{d}")))
-                .map_err(say)?;
+            make_dir(&format!("{root}/{d}"))?;
         }
         let mut made = std::collections::HashSet::new();
         let mut done = 0u64;
@@ -2282,12 +2395,7 @@ fn make_folder_on_server(
             inside(Path::new("/"), &f.path)?;
             if let Some((parent, _)) = f.path.rsplit_once('/') {
                 if made.insert(parent.to_string()) {
-                    handle
-                        .block_on(crate::sources::create_dir_all(
-                            &*fs,
-                            &format!("{root}/{parent}"),
-                        ))
-                        .map_err(say)?;
+                    make_dir(&format!("{root}/{parent}"))?;
                 }
             }
             // The file, read out of the source into the temporary file.
@@ -2318,10 +2426,19 @@ fn make_folder_on_server(
             let to = format!("{root}/{}", f.path);
             let part = format!("{to}.part");
             written.push(part.clone());
-            let sent = handle.block_on(fs.put_file(&part, &temp)).map_err(say)?;
-            handle.block_on(fs.rename(&part, &to)).map_err(say)?;
-            written.push(to.clone());
-            let there = handle.block_on(fs.stat(&to)).map_err(say)?;
+            let sent = send_part(handle, r, id, &job.cancel, &temp, &part).map_err(say)?;
+            // A name asked for may be there though the answer never came: `to` is this run's to
+            // remove from here on, unless the server says the name was taken.
+            let named = name_part(handle, r, id, &job.cancel, (&part, &to), sent);
+            if !matches!(named, Err(RemoteError::Exists(_))) {
+                written.push(to.clone());
+            }
+            named.map_err(say)?;
+            let there = on_server(handle, r, id, &job.cancel, |fs| {
+                let to = to.as_str();
+                async move { fs.stat(to).await }
+            })
+            .map_err(say)?;
             if there.size != f.size || sent != f.size {
                 return Err(ps4upload_fpkg::Error::Format(format!(
                     "{to} is {} bytes on the server where {} were written",
@@ -2338,12 +2455,15 @@ fn make_folder_on_server(
     };
     let outcome = run();
     let _ = std::fs::remove_file(&temp);
-    if outcome.is_err() {
-        for p in written.iter().rev() {
-            let _ = handle.block_on(fs.remove_file(p));
+    match outcome {
+        Err(e) if !remove_written(handle, r, id, &written) => {
+            Err(ps4upload_fpkg::Error::Format(format!(
+                "{e}. Some files are still in {root} on the server: delete that folder there \
+                 before you try again"
+            )))
         }
+        outcome => outcome,
     }
-    outcome
 }
 
 /// Files listed for a package at most.
@@ -2573,7 +2693,7 @@ mod tests {
 
     #[test]
     fn a_game_folder_goes_to_a_server_with_what_it_starts_from_last() {
-        use crate::sources::RemoteFs;
+        use crate::sources::store::{conn, Protocol, Secret};
         let root =
             std::env::temp_dir().join(format!("ps4upload-fpkg-server-{}", std::process::id()));
         for (p, n) in [
@@ -2588,12 +2708,20 @@ mod tests {
         }
         let rt = tokio::runtime::Runtime::new().unwrap();
         let mem = Arc::new(crate::sources::MemFs::new(&[]));
+        let r = crate::sources::pool::testing::remote_with_shared(mem.clone(), None);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
         let tree = ps4upload_fpkg::source::open(&root).unwrap();
         let made = make_folder_on_server(
             &job("/games/CUSA00001-app", Some("nas")),
             tree,
             rt.handle(),
-            mem.clone(),
+            &r,
+            &id,
         )
         .unwrap();
         assert_eq!((made.files, made.size), (4, 8047));
@@ -2621,14 +2749,70 @@ mod tests {
         stopped.cancel();
         let tree = ps4upload_fpkg::source::open(&root).unwrap();
         assert!(matches!(
-            make_folder_on_server(&stopped, tree, rt.handle(), mem.clone()),
+            make_folder_on_server(&stopped, tree, rt.handle(), &r, &id),
             Err(ps4upload_fpkg::Error::Cancelled)
         ));
         let left = rt
             .block_on(mem.walk("/games/CUSA00001-app (2)", 100))
             .unwrap_or_default();
         assert!(left.is_empty(), "{left:?}");
+
+        // A connection lost while a file is sent, and an answer lost after one was named: the
+        // folder is still made, whole.
+        let run = |dir: &str| {
+            let tree = ps4upload_fpkg::source::open(&root).unwrap();
+            make_folder_on_server(&job(dir, Some("nas")), tree, rt.handle(), &r, &id)
+        };
+        mem.fail_next_writes(1);
+        mem.lose_next_rename();
+        assert_eq!(run("/games/lost").unwrap().files, 4);
+        let listed = rt.block_on(mem.walk("/games/lost", 100)).unwrap();
+        assert_eq!(listed.len(), 4, "{listed:?}");
+        assert!(listed.iter().all(|(p, _)| !p.ends_with(".part")));
+
+        // A name taken there is refused, stays as it is, and nothing else is left.
+        mem.add(&[("/games/taken/eboot.bin", b"theirs")]);
+        assert!(run("/games/taken").is_err());
+        let listed = rt.block_on(mem.walk("/games/taken", 100)).unwrap();
+        assert_eq!(listed.len(), 1, "{listed:?}");
+        assert_eq!(listed[0].1.size, 6);
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Files that can't be removed from a server that is away are said to be there still, also
+    /// for a build that was stopped.
+    #[test]
+    fn what_stays_on_a_server_is_said() {
+        use crate::sources::store::{conn, Protocol, Secret};
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let mem = Arc::new(crate::sources::MemFs::new(&[
+            ("/g/a", b"a"),
+            ("/g/b", b"b"),
+        ]));
+        let r = crate::sources::pool::testing::remote_with_shared(mem.clone(), None);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let written = ["/g/a".to_string(), "/g/b".into(), "/g/gone".into()];
+        mem.fail_next_writes(2);
+        assert!(!remove_written(rt.handle(), &r, &id, &written));
+        assert!(remove_written(rt.handle(), &r, &id, &written));
+        assert!(rt.block_on(mem.stat("/g/a")).is_err());
+
+        let stopped = job("/games/x", Some("nas"));
+        stopped.cancel();
+        finish(
+            &stopped,
+            Err(ps4upload_fpkg::Error::Format(
+                "files are still there".into(),
+            )),
+        );
+        let v = stopped.status();
+        assert_eq!(v["state"], "cancelled");
+        assert_eq!(v["error"], "files are still there");
     }
 
     #[test]

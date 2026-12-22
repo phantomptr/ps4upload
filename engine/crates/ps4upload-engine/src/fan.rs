@@ -46,14 +46,15 @@ fn load(path: Option<&Path>) -> BTreeMap<String, i64> {
     }
 }
 
-fn store(path: Option<&Path>, all: &BTreeMap<String, i64>) {
+fn store(path: Option<&Path>, all: &BTreeMap<String, i64>) -> std::io::Result<()> {
     match path {
         Some(p) => {
             let body = serde_json::to_vec(all).unwrap_or_default();
-            let _ = crate::settings_store::write(p, &crate::settings_store::FAN, &body);
+            crate::settings_store::write(p, &crate::settings_store::FAN, &body)?;
         }
         None => *memory().lock().unwrap_or_else(|e| e.into_inner()) = all.clone(),
     }
+    Ok(())
 }
 
 /// The saved setting for a PS4, if any.
@@ -68,7 +69,30 @@ fn set_saved(st: &AppState, addr: &str, celsius: Option<i64>) {
         Some(c) => all.insert(addr.to_string(), c),
         None => all.remove(addr),
     };
-    store(path.as_deref(), &all);
+    let _ = store(path.as_deref(), &all);
+}
+
+fn same_ps4(a: &str, b: &str) -> bool {
+    let host = ps4upload_ava1::client::host_of;
+    host(a).eq_ignore_ascii_case(&host(b))
+}
+
+/// Whether a setting is saved for the PS4 at `addr`.
+pub(crate) fn has(st: &AppState, addr: &str) -> bool {
+    load(file(st).as_deref()).keys().any(|k| same_ps4(k, addr))
+}
+
+/// The PS4 at `from` is at `to` now: its setting goes there (console_move.rs).
+pub(crate) fn move_console(st: &AppState, from: &str, to: &str) -> std::io::Result<()> {
+    let path = file(st);
+    let (theirs, mut all): (BTreeMap<_, _>, BTreeMap<_, _>) = load(path.as_deref())
+        .into_iter()
+        .partition(|(k, _)| same_ps4(k, from));
+    let Some(c) = theirs.into_values().next() else {
+        return Ok(());
+    };
+    all.insert(to.to_string(), c);
+    store(path.as_deref(), &all)
 }
 
 /// The helper's answer to `hw.fan_threshold`, `{ok:true,...}` or an HTTP error.
@@ -218,7 +242,7 @@ mod tests {
         let path = dir.join(FILE);
         let mut all = BTreeMap::new();
         all.insert("10.0.0.5".to_string(), 65);
-        store(Some(&path), &all);
+        store(Some(&path), &all).unwrap();
         assert_eq!(load(Some(&path)).get("10.0.0.5"), Some(&65));
         let _ = std::fs::remove_dir_all(&dir);
         const { assert!(MIN_C < MAX_C && MAX_C == DEFAULT_C) };

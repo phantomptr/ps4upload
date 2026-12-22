@@ -1,5 +1,5 @@
 /** Which port to send to: the loader port of Payloads › Send payload, and the helper's own on a
- *  PS4's card on Connection. Saved for that PS4 as it is chosen. */
+ *  PS4's card on Connection. Saved for that PS4 as it is chosen; a number, once it is typed. */
 import { useId, useState } from "react";
 import { ELF_LOADER_PORT, GOLDHEN_PORT, portChoice, usePayloadsStore, validHelperPort, validPort } from "../lib/payloads";
 import { useTr } from "../state/lang";
@@ -16,25 +16,29 @@ export interface PortPick {
   problem: string | null;
   choose: (next: Choice) => void;
   type: (text: string) => void;
+  /** Typed to its end (Enter, or the field is left): saved, when it is a port to send to. */
+  typed: () => void;
 }
 
 function usePortPick(saved: number, save: (port: number) => void, choices: readonly Choice[], ok: (port: number) => boolean): PortPick {
-  const [text, setText] = useState<string | null>(null);
-  // What is typed counts until another port is saved elsewhere.
-  const typed = text !== null && (!ok(Number(text)) || Number(text) === saved) ? text : null;
+  const [text, setText] = useState<{ value: string; over: number } | null>(null);
+  // What is typed counts until another port is saved.
+  const typed = text?.over === saved ? text.value : null;
   return {
     choices,
     choice: typed !== null ? "custom" : portChoice(saved),
     custom: typed ?? String(saved),
     problem: typed === null || ok(Number(typed)) ? null : validPort(Number(typed)) ? "helper_port_9090" : "payloads_port_invalid",
     choose: (next) => {
-      setText(next === "custom" ? "" : null);
+      setText(next === "custom" ? { value: "", over: saved } : null);
       if (next !== "custom") save(next === "9021" ? ELF_LOADER_PORT : GOLDHEN_PORT);
     },
-    type: (raw) => {
-      const v = raw.replace(/[^0-9]/g, "").slice(0, 5);
-      setText(v);
-      if (ok(Number(v))) save(Number(v));
+    // Not saved key by key: 9090 is 909 on its way, and that stayed as the port when 9090 is refused.
+    type: (raw) => setText({ value: raw.replace(/[^0-9]/g, "").slice(0, 5), over: saved }),
+    typed: () => {
+      if (typed === null || !ok(Number(typed))) return;
+      setText(null);
+      save(Number(typed));
     },
   };
 }
@@ -74,6 +78,10 @@ export function PortFields({ port }: { port: PortPick }) {
             dir="ltr"
             value={port.custom}
             onChange={(e) => port.type(e.target.value)}
+            onBlur={port.typed}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") port.typed();
+            }}
           />
         </label>
       )}

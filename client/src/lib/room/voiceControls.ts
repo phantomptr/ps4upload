@@ -97,7 +97,8 @@ export function answers(voice: RoomVoice, id: symbol): boolean {
   return !!list && list[list.length - 1] === id;
 }
 
-/** Wires a room view's keys and controller chords to its voice and chat while `on`. */
+/** Wires a room view's keys and controller chords to its voice and chat while `on`. Returns the talk
+ *  keys, for a button of the view that is held to talk. */
 export function useVoiceControls(o: {
   on: boolean;
   voice: RoomVoice;
@@ -106,7 +107,7 @@ export function useVoiceControls(o: {
   mayTalk: boolean;
   start: () => Promise<void>;
   onChat: () => void;
-}): void {
+}): VoiceKeys {
   const { on, voice, bus, mayTalk } = o;
   const startRef = useRef(o.start);
   const chatRef = useRef(o.onChat);
@@ -152,4 +153,5 @@ export function useVoiceControls(o: {
       if (!owners.has(voice)) setPttKeyInUse(null);
     };
   }, [on, mayTalk, voice, keys, id]);
+  return keys;
 }

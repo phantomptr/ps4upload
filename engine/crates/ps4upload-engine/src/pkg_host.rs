@@ -41,6 +41,45 @@ const CHUNK: usize = 1 << 20;
 /// A read from a network source asks for this much at a time (fewer round trips).
 const REMOTE_CHUNK: usize = 4 << 20;
 
+/// Pieces of a file on this computer read while the PS4 still takes the ones before them.
+const AHEAD: usize = 4;
+
+/// `len` bytes from `start` on, `read(at, left)` a piece at a time: up to `ahead` pieces wait to be
+/// sent while the next is read, so a disk (or a server) and the network work at the same time. Ends
+/// early where a read gives nothing, and stops reading once nobody takes the pieces.
+fn read_ahead<F, R>(
+    start: u64,
+    len: u64,
+    ahead: usize,
+    read: F,
+) -> impl futures_util::Stream<Item = std::io::Result<axum::body::Bytes>> + Send + 'static
+where
+    F: Fn(u64, u64) -> R + Send + 'static,
+    R: std::future::Future<Output = std::io::Result<axum::body::Bytes>> + Send + 'static,
+{
+    let (tx, rx) = tokio::sync::mpsc::channel(ahead);
+    tokio::spawn(async move {
+        let (mut at, mut left) = (start, len);
+        while left > 0 {
+            let piece = tokio::select! {
+                p = read(at, left) => p,
+                _ = tx.closed() => return,
+            };
+            let n = match &piece {
+                Ok(b) if b.is_empty() => return,
+                Ok(b) => b.len() as u64,
+                Err(_) => left,
+            };
+            if tx.send(piece).await.is_err() {
+                return;
+            }
+            at += n;
+            left = left.saturating_sub(n);
+        }
+    });
+    futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|p| (p, rx)) })
+}
+
 /// What the installer needs from a package's header (offsets checked on a real PS4 package).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PkgInfo {
@@ -550,33 +589,19 @@ async fn serve(
     let path = match src {
         Src::Local(path) => path,
         Src::Remote(file, _) => {
-            // Read from the source as the PS4 asks: one piece at a time, the next one only once
-            // the PS4 has taken the last.
-            let stream = futures_util::stream::unfold((start, len), move |(at, left)| {
+            // One piece is on its way from the source while the PS4 takes the one before.
+            let stream = read_ahead(start, len, 1, move |at, left| {
                 let file = Arc::clone(&file);
                 async move {
-                    if left == 0 {
-                        return None;
-                    }
-                    let want = (REMOTE_CHUNK as u64).min(left);
-                    match file.read_at(at, want).await {
-                        Ok(b) if b.is_empty() => None,
-                        Ok(b) => {
-                            let n = b.len() as u64;
-                            Some((
-                                Ok::<_, std::io::Error>(axum::body::Bytes::from(b)),
-                                (at + n, left.saturating_sub(n)),
-                            ))
-                        }
-                        Err(e) => {
-                            ps4upload_core::clog!(
-                                Warn,
-                                "install",
-                                "reading the package from its source failed: {e}"
-                            );
-                            Some((Err(std::io::Error::other(e.to_string())), (at, 0)))
-                        }
-                    }
+                    let got = file.read_at(at, (REMOTE_CHUNK as u64).min(left)).await;
+                    got.map(axum::body::Bytes::from).map_err(|e| {
+                        ps4upload_core::clog!(
+                            Warn,
+                            "install",
+                            "reading the package from its source failed: {e}"
+                        );
+                        std::io::Error::other(e.to_string())
+                    })
                 }
             })
             .inspect(move |r| host.touch(&token, r.as_ref().map_or(0, |b| b.len() as u64)));
@@ -593,23 +618,17 @@ async fn serve(
     if f.seek(std::io::SeekFrom::Start(start)).await.is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    let stream = futures_util::stream::unfold((f, len), |(mut f, left)| async move {
-        if left == 0 {
-            return None;
-        }
-        // More left than a usize holds (over 4 GiB on a 32-bit phone) is a whole piece, never
-        // its low 32 bits: those being zero ended the answer early.
-        let mut buf = vec![0u8; CHUNK.min(usize::try_from(left).unwrap_or(usize::MAX))];
-        match f.read(&mut buf).await {
-            Ok(0) => None,
-            Ok(n) => {
-                buf.truncate(n);
-                Some((
-                    Ok::<_, std::io::Error>(axum::body::Bytes::from(buf)),
-                    (f, left - n as u64),
-                ))
-            }
-            Err(e) => Some((Err(e), (f, 0))),
+    f.set_max_buf_size(CHUNK);
+    let f = Arc::new(tokio::sync::Mutex::new(f));
+    let stream = read_ahead(start, len, AHEAD, move |_, left| {
+        let f = Arc::clone(&f);
+        async move {
+            // More left than a usize holds (over 4 GiB on a 32-bit phone) is a whole piece, never
+            // its low 32 bits: those being zero ended the answer early.
+            let mut buf = vec![0u8; CHUNK.min(usize::try_from(left).unwrap_or(usize::MAX))];
+            let n = f.lock().await.read(&mut buf).await?;
+            buf.truncate(n);
+            Ok(axum::body::Bytes::from(buf))
         }
     })
     .inspect(move |r| host.touch(&token, r.as_ref().map_or(0, |b| b.len() as u64)));
@@ -1114,6 +1133,46 @@ mod tests {
         b[0x78..0x7c].copy_from_slice(&flags.to_be_bytes());
         b[0x430..0x438].copy_from_slice(&size.to_be_bytes());
         b
+    }
+
+    /// The next pieces are read while one is being sent, no more than `ahead` of them (and the one
+    /// in hand), and reading stops with the one who takes them.
+    #[tokio::test]
+    async fn a_package_is_read_a_little_ahead() {
+        use futures_util::StreamExt as _;
+        let reads = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let of = |ahead: usize, len: u64| {
+            let reads = Arc::clone(&reads);
+            read_ahead(100, len, ahead, move |at, left| {
+                reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let piece = vec![(at % 251) as u8; left.min(10) as usize];
+                async move { Ok(axum::body::Bytes::from(piece)) }
+            })
+        };
+        let settle = || tokio::time::sleep(Duration::from_millis(60));
+        let mut s = Box::pin(of(2, 1000));
+        let first = s.next().await.unwrap().unwrap();
+        assert_eq!((first.len(), first[0]), (10, 100));
+        settle().await;
+        let n = reads.load(std::sync::atomic::Ordering::SeqCst);
+        assert!((3..=4).contains(&n), "{n} reads");
+        drop(s);
+        settle().await;
+        let after = reads.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(after <= n + 1, "{after} reads after nobody listens");
+        // Whole, in order, to the last byte.
+        let all: Vec<_> = of(3, 95).map(|b| b.unwrap()).collect().await;
+        assert_eq!(all.iter().map(|b| b.len()).sum::<usize>(), 95);
+        assert_eq!(all.last().unwrap()[0], 190);
+        // A failed read is the last thing it says.
+        let bad = read_ahead(0, 50, 2, |at, _| async move {
+            match at {
+                0 => Ok(axum::body::Bytes::from_static(b"0123456789")),
+                _ => Err(std::io::Error::other("gone")),
+            }
+        });
+        let said: Vec<_> = bad.map(|r| r.is_ok()).collect().await;
+        assert_eq!(said, [true, false]);
     }
 
     /// A package an install may still ask for is in use however long ago it last did; one whose

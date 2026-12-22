@@ -76,6 +76,64 @@ describe("room voice mic", () => {
   });
 });
 
+describe("hearing the room", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("with the mic never on: the sound starts from a tap, and what was said before is let go", async () => {
+    vi.useFakeTimers();
+    const win = Object.assign(new EventTarget(), { isSecureContext: true });
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+    // An iPhone's: suspended until a resume from a tap.
+    let tapped = false;
+    const started: number[] = [];
+    class Context extends FakeContext {
+      state = "suspended";
+      currentTime = 0;
+      async resume() {
+        if (tapped) this.state = "running";
+      }
+      createBuffer() {
+        return { copyToChannel() {} };
+      }
+      createBufferSource() {
+        return { buffer: null, connect() {}, start: (at: number) => started.push(at) };
+      }
+    }
+    vi.stubGlobal("AudioContext", Context);
+    class OpusDecoder {
+      ready = Promise.resolve();
+      decodeFrame() {
+        return { channelData: [new Float32Array(320)], samplesDecoded: 320 };
+      }
+      free() {}
+    }
+    const voice = new RoomVoice({ sendBinary: () => true, mic: () => true }, async () => ({ OpusDecoder }) as never);
+    const undo = voice.soundOnTap();
+    // [0x0B][count] and one speaker's frame: speaker, u16 sequence, length, Opus.
+    let seq = 0;
+    const say = async (frames: number) => {
+      for (let i = 0; i < frames; i++, seq++) {
+        voice.onBundle(Uint8Array.from([0x0b, 1, 2, seq >> 8, seq & 0xff, 1, 7]).buffer);
+        await vi.advanceTimersByTimeAsync(20);
+      }
+    };
+    await say(50);
+    expect(started).toEqual([]);
+    tapped = true;
+    win.dispatchEvent(new Event("pointerup"));
+    await say(5);
+    expect(started.length).toBeGreaterThan(0);
+    // Now, not after the second that was said before the tap.
+    expect(started[0]).toBeLessThan(0.1);
+    undo();
+    voice.close();
+  });
+});
+
 describe("push-to-talk key", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

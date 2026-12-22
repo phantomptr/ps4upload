@@ -108,10 +108,11 @@ pub(crate) fn package_key(content_id: &str, passcode: &str, index: u32) -> [u8; 
     sha256(&buf)
 }
 
-/// The keys of an outer PFS and whether its superblock's signature holds: tweak and data keys are
-/// `HMAC(base, LE32(1) ‖ seed)`, where base is the image key, or `HMAC(image key, seed)` in newer
-/// packages; the signature is keyed by `HMAC(image key, LE32(2) ‖ seed)`.
-fn outer_keys(ekpfs: &[u8; 32], new_crypt: bool, sb: &[u8]) -> (XtsKeys, bool) {
+/// The keys of an outer PFS, the key its blocks are signed with, and whether its superblock's
+/// signature holds: tweak and data keys are `HMAC(base, LE32(1) ‖ seed)`, where base is the image
+/// key, or `HMAC(image key, seed)` in newer packages; the signature is keyed by
+/// `HMAC(base, LE32(2) ‖ seed)`.
+fn outer_keys(ekpfs: &[u8; 32], new_crypt: bool, sb: &[u8]) -> (XtsKeys, [u8; 32], bool) {
     let seed = &sb[SEED_AT..SEED_AT + 16];
     let base = if new_crypt {
         hmac_sha256(ekpfs, &[seed])
@@ -127,7 +128,29 @@ fn outer_keys(ekpfs: &[u8; 32], new_crypt: bool, sb: &[u8]) -> (XtsKeys, bool) {
     let mut data = [0u8; 16];
     tweak.copy_from_slice(&keys[..16]);
     data.copy_from_slice(&keys[16..]);
-    (XtsKeys { tweak, data }, ok)
+    (XtsKeys { tweak, data }, sign, ok)
+}
+
+/// What a read of a package whose data isn't what its maker signed says.
+const DAMAGED: &str = "this package is damaged: part of its data isn't what it was when the \
+     package was made. Copy it or get it again";
+
+/// A block of the outer image as an inode or an indirect block names it.
+#[derive(Clone, Copy)]
+struct Signed {
+    index: u32,
+    /// The first 8 bytes of its signature, enough to find damage; 0 when there is none.
+    sig: u64,
+}
+
+impl Signed {
+    /// The digest and the block number at `at`.
+    fn read(b: &[u8], at: usize) -> Self {
+        Self {
+            index: le32(b, at + 32),
+            sig: le64(b, at),
+        }
+    }
 }
 
 struct Outer {
@@ -135,9 +158,28 @@ struct Outer {
     at: u64,
     blocks: u32,
     xts: Option<Xts>,
+    /// The key the blocks' signatures are made with.
+    sign: [u8; 32],
+    /// A block that doesn't match its signature is damaged. Off until a block known to be good
+    /// matched its own: a package signed in another way can't be checked, and still opens.
+    checks: bool,
 }
 
 impl Outer {
+    /// What [`Signed::sig`] says for a block of these bytes.
+    fn sig_of(&self, block: &[u8]) -> u64 {
+        le64(&hmac_sha256(&self.sign, &[block]), 0)
+    }
+
+    /// A block, checked against its signature when it can be.
+    fn signed_block(&mut self, b: Signed) -> Result<Vec<u8>> {
+        let block = self.block(b.index)?;
+        if self.checks && b.sig != 0 && self.sig_of(&block) != b.sig {
+            return format_err(DAMAGED);
+        }
+        Ok(block)
+    }
+
     fn block(&mut self, index: u32) -> Result<Vec<u8>> {
         if index >= self.blocks {
             return format_err("the PS4 package's PFS points outside its image");
@@ -159,7 +201,7 @@ impl Outer {
     }
 
     /// A file's data blocks: twelve direct pointers, then trees of depth 1 to 5.
-    fn file_blocks(&mut self, inode: &[u8]) -> Result<Vec<u32>> {
+    fn file_blocks(&mut self, inode: &[u8]) -> Result<Vec<Signed>> {
         let wanted = le32(inode, 0x60);
         if wanted > self.blocks {
             return format_err(
@@ -170,15 +212,15 @@ impl Outer {
         let mut out = Vec::with_capacity(wanted);
         for k in 0..12 {
             if out.len() < wanted {
-                out.push(le32(inode, DIRECT_AT + k * SIG_STRIDE + 32));
+                out.push(Signed::read(inode, DIRECT_AT + k * SIG_STRIDE));
             }
         }
         for level in 0..5 {
             if out.len() >= wanted {
                 break;
             }
-            let root = le32(inode, INDIRECT_AT + level * SIG_STRIDE + 32);
-            if root as i32 > 0 {
+            let root = Signed::read(inode, INDIRECT_AT + level * SIG_STRIDE);
+            if root.index as i32 > 0 {
                 self.walk(root, level + 1, wanted, &mut out)?;
             }
         }
@@ -188,16 +230,22 @@ impl Outer {
         Ok(out)
     }
 
-    fn walk(&mut self, root: u32, depth: usize, wanted: usize, out: &mut Vec<u32>) -> Result<()> {
-        let node = self.block(root)?;
+    fn walk(
+        &mut self,
+        root: Signed,
+        depth: usize,
+        wanted: usize,
+        out: &mut Vec<Signed>,
+    ) -> Result<()> {
+        let node = self.signed_block(root)?;
         for i in 0..BLOCK as usize / SIG_STRIDE {
             if out.len() >= wanted {
                 break;
             }
-            let child = le32(&node, i * SIG_STRIDE + 32);
+            let child = Signed::read(&node, i * SIG_STRIDE);
             if depth == 1 {
                 out.push(child);
-            } else if child as i32 > 0 {
+            } else if child.index as i32 > 0 {
                 self.walk(child, depth - 1, wanted, out)?;
             } else {
                 return format_err("a block tree in the PS4 package has a missing child");
@@ -210,7 +258,7 @@ impl Outer {
 /// One file of the outer PFS as seekable bytes.
 struct OuterStream {
     outer: Outer,
-    blocks: Vec<u32>,
+    blocks: Vec<Signed>,
     len: u64,
     pos: u64,
     cached: Option<(usize, Vec<u8>)>,
@@ -225,7 +273,7 @@ impl Read for OuterStream {
         if !matches!(&self.cached, Some((i, _)) if *i == index) {
             let block = self
                 .outer
-                .block(self.blocks[index])
+                .signed_block(self.blocks[index])
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
             self.cached = Some((index, block));
         }
@@ -576,7 +624,7 @@ pub fn zero_passcode_image(file: &mut PkgFile, len: u64, content_id: &str) -> Re
         return Ok(Some(false));
     }
     let ekpfs = package_key(content_id, crate::crypto::DEFAULT_PASSCODE, 1);
-    Ok(Some(outer_keys(&ekpfs, flags & NEW_CRYPT != 0, &sb).1))
+    Ok(Some(outer_keys(&ekpfs, flags & NEW_CRYPT != 0, &sb).2))
 }
 
 /// A PS4 package's kind and `param.sfo`, from its container alone (a few KiB, no keys needed).
@@ -623,11 +671,25 @@ pub fn is_ps4_magic(magic: &[u8]) -> bool {
 }
 
 impl Ps4Package {
+    /// The package in `reader`. What is read of its image is checked against the signatures its
+    /// maker wrote, so a damaged package is an error rather than wrong bytes.
     pub fn open(
         reader: Box<dyn ReadSeek>,
         len: u64,
         passcode: &str,
         label: String,
+    ) -> Result<Self> {
+        Self::open_as(reader, len, passcode, label, true)
+    }
+
+    /// [`Self::open`], for a caller that compares every byte itself when `check` is false: the
+    /// signatures are not checked too.
+    pub(crate) fn open_as(
+        reader: Box<dyn ReadSeek>,
+        len: u64,
+        passcode: &str,
+        label: String,
+        check: bool,
     ) -> Result<Self> {
         let mut file = PkgFile::from_reader(reader, len);
         let c = cnt::read(&mut file, 0)?;
@@ -657,7 +719,7 @@ impl Ps4Package {
             return format_err("this PS4 package uses 64-bit PFS inodes, which can't be read here");
         }
         let ekpfs = package_key(&c.content_id, passcode, 1);
-        let (keys, signature_ok) = outer_keys(&ekpfs, flags & NEW_CRYPT != 0, &sb);
+        let (keys, sign, signature_ok) = outer_keys(&ekpfs, flags & NEW_CRYPT != 0, &sb);
         if !signature_ok {
             return format_err(
                 "this PS4 package isn't made with the usual all-zero passcode, or it is damaged, \
@@ -672,6 +734,8 @@ impl Ps4Package {
             at,
             blocks,
             xts,
+            sign,
+            checks: false,
         };
 
         // The inode table, after the superblock and its indirect signature blocks.
@@ -706,11 +770,14 @@ impl Ps4Package {
             return format_err("the PS4 package's root folder is too large");
         }
         let mut dir = Vec::new();
+        let mut root_signed = true;
         for b in outer.file_blocks(uroot)? {
             if dir.len() as u64 >= le64(uroot, 8) {
                 break;
             }
-            dir.extend(outer.block(b)?);
+            let block = outer.block(b.index)?;
+            root_signed &= outer.sig_of(&block) == b.sig;
+            dir.extend(block);
         }
         let dir_len = (le64(uroot, 8) as usize).min(dir.len());
         let mut image = None;
@@ -730,6 +797,9 @@ impl Ps4Package {
         let image = image.ok_or_else(|| {
             Error::Format("the PS4 package's image has no pfs_image.dat".to_string())
         })?;
+        // The root folder read as one, so its bytes are right. When its signature matches them the
+        // package is signed as this reader knows, and any other mismatch is damage.
+        outer.checks = check && root_signed;
         let data = outer.file_blocks(image)?;
         let stored = (data.len() as u64) * BLOCK;
         let mut stream = OuterStream {
@@ -986,6 +1056,88 @@ pub(crate) mod tests {
         .expect("refused")
         .to_string();
         assert!(e.contains("all-zero passcode"), "{e}");
+    }
+
+    /// The first block of a package's inode table, changed by `change`.
+    fn with_inodes(name: &str, change: impl Fn(&mut [u8])) -> Vec<u8> {
+        let mut bytes = fixture(name);
+        let at = be64(&bytes, 0x410) as usize;
+        let sb = &bytes[at..at + BLOCK as usize];
+        let cid = String::from_utf8(bytes[0x40..0x64].to_vec()).unwrap();
+        let ekpfs = package_key(&cid, crate::crypto::DEFAULT_PASSCODE, 1);
+        let (keys, _, ok) = outer_keys(&ekpfs, false, sb);
+        assert!(ok);
+        let xts = Xts::new(&keys);
+        let block = &mut bytes[at + BLOCK as usize..at + 2 * BLOCK as usize];
+        for (s, sector) in block.chunks_mut(SECTOR).enumerate() {
+            xts.decrypt(16 + s as u64, sector);
+        }
+        change(block);
+        for (s, sector) in block.chunks_mut(SECTOR).enumerate() {
+            xts.encrypt(16 + s as u64, sector);
+        }
+        bytes
+    }
+
+    fn read_all(bytes: Vec<u8>) -> Result<()> {
+        let len = bytes.len() as u64;
+        let mut p = Ps4Package::open(
+            Box::new(std::io::Cursor::new(bytes)),
+            len,
+            crate::crypto::DEFAULT_PASSCODE,
+            "t".into(),
+        )?;
+        for f in p.files().to_vec() {
+            p.read(&f.path)?;
+        }
+        Ok(())
+    }
+
+    /// A byte changed in the game's data is an error, not a file with wrong bytes in it.
+    #[test]
+    fn damaged_data_is_refused() {
+        for name in ["synthetic", "update", "addon"] {
+            read_all(fixture(name)).unwrap();
+            // Every block of the image that holds something and is read back.
+            let whole = fixture(name);
+            let at = be64(&whole, 0x410) as usize;
+            let last = whole[at..]
+                .chunks(BLOCK as usize)
+                .rposition(|b| b.iter().any(|x| *x != 0))
+                .unwrap();
+            let mut bad = whole;
+            bad[at + last * BLOCK as usize + 100] ^= 1;
+            let e = read_all(bad).expect_err("refused").to_string();
+            assert!(e.contains("damaged"), "{name}: {e}");
+        }
+    }
+
+    /// Signatures that say nothing refuse nothing: none at all, or a package whose root folder,
+    /// which reads well, doesn't match its own either.
+    #[test]
+    fn a_package_that_cannot_be_checked_still_reads() {
+        let slot = |inode: usize, k: usize| inode * INODE + DIRECT_AT + k * SIG_STRIDE;
+        let (root, image) = (2, 3);
+        let wrong_image = |t: &mut [u8]| {
+            for k in 0..12 {
+                t[slot(image, k)..slot(image, k) + 32].fill(0xAA);
+            }
+        };
+        let e = read_all(with_inodes("update", wrong_image))
+            .expect_err("refused")
+            .to_string();
+        assert!(e.contains("damaged"), "{e}");
+        read_all(with_inodes("update", |t| {
+            wrong_image(t);
+            t[slot(root, 0)..slot(root, 0) + 32].fill(0xBB);
+        }))
+        .unwrap();
+        read_all(with_inodes("update", |t| {
+            for k in 0..12 {
+                t[slot(image, k)..slot(image, k) + 32].fill(0);
+            }
+        }))
+        .unwrap();
     }
 
     /// A fixture package of tests/fixtures/ps4 (see its README), unzipped.

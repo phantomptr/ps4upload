@@ -91,17 +91,18 @@ pub fn folder_for(f: &FileName) -> String {
     }
 }
 
-pub(crate) async fn names_in(c: &Client, addr: &str, dir: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut offset = 0u32;
-    while let Ok(r) = c.fs_list(addr, dir, offset, 500).await {
-        offset += r.entries.len() as u32;
-        out.extend(r.entries.into_iter().map(|e| e.name));
-        if r.more == 0 {
-            break;
-        }
+/// The names in a PS4 folder; none when it is not there. Any other failure is one: a list that did
+/// not come back must not read as "no cheat files".
+pub(crate) async fn names_in(
+    c: &Client,
+    addr: &str,
+    dir: &str,
+) -> Result<Vec<String>, ava1::Ava1Error> {
+    match crate::walk::list_all(c, addr, dir).await {
+        Ok(l) => Ok(l.into_iter().map(|e| e.name).collect()),
+        Err(e) if crate::is_missing(&e) => Ok(Vec::new()),
+        Err(e) => Err(e),
     }
-    out
 }
 
 #[derive(Deserialize)]
@@ -137,14 +138,22 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<CheatsQuery>) -> R
     };
     let mut files: Vec<(FileName, String)> = Vec::new();
     for f in FORMATS {
-        for n in names_in(&c, &addr, &format!("{ROOT}/cheats/{f}")).await {
+        let names = match names_in(&c, &addr, &format!("{ROOT}/cheats/{f}")).await {
+            Ok(n) => n,
+            Err(e) => return ava1_err(&e),
+        };
+        for n in names {
             if let Some(p) = parse_name(&n) {
                 files.push((p, n));
             }
         }
     }
     // nexHEN's own folder: the same names; one shown once when both have it.
-    for n in names_in(&c, &addr, NEXHEN_CHEATS).await {
+    let names = match names_in(&c, &addr, NEXHEN_CHEATS).await {
+        Ok(n) => n,
+        Err(e) => return ava1_err(&e),
+    };
+    for n in names {
         if files.iter().any(|(_, have)| *have == n) {
             continue;
         }
@@ -153,7 +162,11 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<CheatsQuery>) -> R
         }
     }
     let mut patches = std::collections::HashSet::new();
-    for n in names_in(&c, &addr, &format!("{ROOT}/patches/xml")).await {
+    let names = match names_in(&c, &addr, &format!("{ROOT}/patches/xml")).await {
+        Ok(n) => n,
+        Err(e) => return ava1_err(&e),
+    };
+    for n in names {
         if let Some(p) = parse_name(&n) {
             patches.insert(p.title_id);
         }
@@ -263,7 +276,11 @@ pub async fn remove(State(st): State<AppState>, Json(b): Json<RemoveBody>) -> Re
     dirs.push(format!("{ROOT}/patches/xml"));
     let mut removed = Vec::new();
     for dir in dirs {
-        for n in names_in(&c, &addr, &dir).await {
+        let names = match names_in(&c, &addr, &dir).await {
+            Ok(n) => n,
+            Err(e) => return ava1_err(&e),
+        };
+        for n in names {
             if !of_this_game(&n) {
                 continue;
             }
@@ -350,6 +367,22 @@ pub async fn queue(st: &AppState, addr: String, src: std::path::PathBuf) -> Resp
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder that is not there holds nothing; one that could not be listed is an error, not a
+    /// game without cheats.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_list_that_did_not_come_back_is_not_an_empty_one() {
+        use ps4upload_ava1::gen;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.put("/data/GoldHEN/cheats/json/CUSA00004_01.07.json", vec![1]);
+        let (c, addr) = (node.client.clone(), node.console());
+        let dir = format!("{ROOT}/cheats/json");
+        node.refuse(gen::METHOD_FS_LIST, 1, gen::ERR_BUSY);
+        assert!(names_in(&c, &addr, &dir).await.is_err());
+        let names = names_in(&c, &addr, &dir).await.unwrap();
+        assert_eq!(names, ["CUSA00004_01.07.json"]);
+        assert!(names_in(&c, &addr, NEXHEN_CHEATS).await.unwrap().is_empty());
+    }
 
     #[test]
     fn names() {

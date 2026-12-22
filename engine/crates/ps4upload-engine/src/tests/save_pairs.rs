@@ -243,3 +243,157 @@ async fn a_restore_that_can_be_neither_is_said() {
     let _a = start(st.clone()).await;
     until("forgotten", || kept(&st).is_empty()).await;
 }
+
+/// An image never goes under a game; the key of one that is there already does, as long as the old
+/// key is still next to it.
+#[tokio::test(flavor = "multi_thread")]
+async fn only_the_key_of_an_image_that_arrived_goes_under_a_game() {
+    let node = TestNode::start().await;
+    let st = with_folder(&node);
+    let p = pair(&node).await;
+    let ask = |key: bool| {
+        let look = save_pairs::guard(&node.client, st.data_dir.clone(), &p, key);
+        async move { look().await.err().map(|e| e.reason) }
+    };
+    node.set_game(Some("CUSA00001"));
+    let (game, changed) = (
+        Some(save_pairs::GAME_RUNNING),
+        Some(save_pairs::SAVE_CHANGED),
+    );
+    for (image, key, wanted) in [
+        ("backup image", "own key", None),
+        ("backup image", "backup key", game),
+        ("backup image", "played on", changed),
+        ("own image", "own key", changed),
+        ("played on", "own key", changed),
+    ] {
+        put(&node, image.as_bytes(), key.as_bytes());
+        assert_eq!(ask(true).await, wanted, "{image}, {key}");
+        assert_eq!(ask(false).await, game, "{image}, {key}: the image");
+    }
+}
+
+/// A restore whose image is on the PS4 and is not known to have arrived, with a game that was
+/// opened since. The image's transfer, once the engine knows what is there.
+async fn cut_by_a_game(node: &TestNode, st: &AppState, p: Pair) -> String {
+    node.set_game(Some("CUSA00001"));
+    let dir = st.data_dir.clone();
+    save_pairs::put(dir.as_deref(), &p).unwrap();
+    let c = node.client.clone();
+    let sent = save_pairs::send(&st.transfers, &c, dir.as_deref(), p).unwrap();
+    let image = sent.image_id.clone();
+    tokio::spawn(save_pairs::watch(st.transfers.clone(), c, dir, vec![sent]));
+    image
+}
+
+/// The transfer that puts the image from before back.
+fn going_back(st: &AppState) -> Option<transfers::View> {
+    let all = st.transfers.list();
+    all.into_iter().find(|t| t.src.contains("safety"))
+}
+
+/// The image from before goes back once the game is closed, and neither half of the backup is sent
+/// again over it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_old_image_goes_back_when_the_game_is_closed() {
+    let node = TestNode::start().await;
+    put(&node, b"backup image", b"own key");
+    let st = with_folder(&node);
+    let image = cut_by_a_game(&node, &st, pair(&node).await).await;
+    until("refused under the game", || {
+        going_back(&st).is_some_and(|t| t.reason == Some(save_pairs::GAME_RUNNING))
+    })
+    .await;
+    assert_eq!(on_ps4(&node).0, b"backup image");
+    assert_eq!(
+        st.transfers.retry(node.client.clone(), &image),
+        transfers::Change::NotNow(transfers::State::Failed),
+        "the backup's image alone can be sent again"
+    );
+    node.set_game(None);
+    until("the save from before", || {
+        on_ps4(&node) == (b"own image".to_vec(), b"own key".to_vec())
+    })
+    .await;
+    until("settled", || kept(&st).is_empty()).await;
+}
+
+/// Neither half can go any more: it is said, and the game's saves are backed up again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_stuck_while_the_engine_runs_is_said() {
+    let node = TestNode::start().await;
+    put(&node, b"backup image", b"own key");
+    let st = with_folder(&node);
+    let dir = st.data_dir.clone();
+    cut_by_a_game(&node, &st, pair(&node).await).await;
+    until("refused under the game", || {
+        going_back(&st).is_some_and(|t| t.state == transfers::State::Failed)
+    })
+    .await;
+    assert!(save_pairs::cut_off(dir.as_deref()).is_empty(), "too soon");
+    assert_eq!(
+        save_pairs::titles_under_way(dir.as_deref(), PS4),
+        ["CUSA00001"]
+    );
+    put(&node, b"backup image", b"played on");
+    node.set_game(None);
+    until("said", || save_pairs::cut_off(dir.as_deref()).len() == 1).await;
+    assert!(save_pairs::titles_under_way(dir.as_deref(), PS4).is_empty());
+    assert_eq!(
+        on_ps4(&node),
+        (b"backup image".to_vec(), b"played on".to_vec())
+    );
+}
+
+/// Both halves are there and only the last answers were lost: the save is whole, nothing goes back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_save_that_arrived_whole_is_not_undone() {
+    let node = TestNode::start().await;
+    put(&node, b"backup image", b"backup key");
+    let st = with_folder(&node);
+    cut_by_a_game(&node, &st, pair(&node).await).await;
+    until("settled", || kept(&st).is_empty()).await;
+    assert!(going_back(&st).is_none());
+    assert_eq!(
+        on_ps4(&node),
+        (b"backup image".to_vec(), b"backup key".to_vec())
+    );
+}
+
+/// The PS4 had no such save: there is nothing to put back, so it is finished.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_save_cut_in_the_middle_is_finished() {
+    let node = TestNode::start().await;
+    node.put(&format!("{SAVE}/sdimg_S"), b"backup image".to_vec());
+    let st = with_folder(&node);
+    let mut p = pair(&node).await;
+    (p.image.old_hash, p.key.old_hash) = (None, None);
+    cut_by_a_game(&node, &st, p).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let key = || node.file(&format!("{SAVE}/S.bin"));
+    assert!(key().is_none());
+    node.set_game(None);
+    until("whole", || key().as_deref() == Some(&b"backup key"[..])).await;
+    until("settled", || kept(&st).is_empty()).await;
+}
+
+/// A restore cut in the middle goes to the PS4's new address, known to be the same PS4 or not (its
+/// helper seldom runs yet), and is shown when it waits long.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_in_the_middle_follows_its_ps4() {
+    let node = TestNode::start().await;
+    let mut st = with_folder(&node);
+    st.client = None;
+    let dir = st.data_dir.clone();
+    let mut p = pair(&node).await;
+    save_pairs::put(dir.as_deref(), &p).unwrap();
+    let a = start(st.clone()).await;
+    let b = body(json!({"from": PS4, "to": "192.0.2.61"}));
+    let (code, v) = req(a, "POST", "/api/consoles/move", &b).await;
+    assert_eq!((code, &v["ok"]), (200, &json!(true)), "{v}");
+    assert_eq!(kept(&st)[0].addr, "192.0.2.61");
+    assert!(save_pairs::cut_off(dir.as_deref()).is_empty());
+    p.at_ms -= 2 * 3600 * 1000;
+    save_pairs::put(dir.as_deref(), &p).unwrap();
+    assert_eq!(save_pairs::cut_off(dir.as_deref())[0]["save"], "S");
+}

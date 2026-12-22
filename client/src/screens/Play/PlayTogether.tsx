@@ -7,7 +7,10 @@ import { OpenConnectionLink } from "../../components/ErrorCard";
 import { formatCode, playerColor } from "../../lib/joinProtocol";
 import { useTr } from "../../state/lang";
 import { useRemotePlayStore } from "../../state/remotePlay";
+import { isMobile } from "../../lib/platform";
+import { isTauriEnv } from "../../lib/tauriEnv";
 import { FriendsPs4s } from "./FriendsPs4s";
+import { inAppPhoneEngine } from "./GoLivePanel";
 import { PictureHereToggle } from "./PictureHere";
 import { usePictureHere } from "../../state/pictureHere";
 import { QrCode } from "./PhonePads";
@@ -660,6 +663,12 @@ function RoomPanel({
             undefined,
             "Share your room link or room code, or make the room Public so people can find it.",
           )}
+        </p>
+      )}
+
+      {state.open && inAppPhoneEngine({ tauri: isTauriEnv(), mobile: isMobile() }) && (
+        <p className="text-xs text-[var(--color-muted)]" data-testid="pt-phone-note">
+          {tr("room_phone_keep_open", undefined, "This phone runs your Play Room. Keep PS4Upload open on screen while friends play: their game can stop if the app goes to the background or the phone locks.")}
         </p>
       )}
 

@@ -1,6 +1,6 @@
 //! The router's port for internet play: UPnP-IGD first, then PCP / NAT-PMP. The mapped address is
 //! one more candidate (a peer whose own NAT is strict can still reach it). Best effort, within
-//! [`BUDGET`]: a router that says nothing costs a join nothing.
+//! [`BUDGET`] for each of the two: a router that says nothing costs a join nothing.
 //!
 //! Both sides use it: the host's engine while an internet room is open (rtc.rs), and a guest that
 //! joins through its own engine (bridge.rs) for as long as that join lasts, so one open side is
@@ -26,7 +26,7 @@ use igd_next::aio::tokio::Tokio;
 use igd_next::aio::Gateway;
 use igd_next::{PortMappingProtocol, SearchOptions};
 
-/// How long a mapping may take to make.
+/// How long a mapping may take to make, by UPnP and then by PCP / NAT-PMP.
 #[cfg(not(test))]
 pub(crate) const BUDGET: Duration = Duration::from_secs(2);
 /// The self-tests' fake router is on this machine and answers in milliseconds, but a throttled
@@ -35,6 +35,12 @@ pub(crate) const BUDGET: Duration = Duration::from_secs(2);
 pub(crate) const BUDGET: Duration = Duration::from_secs(5);
 /// The lease asked for; renewed at half of it.
 pub(crate) const LEASE: Duration = Duration::from_secs(3600);
+/// A keeper looks at the clock this often: the lease runs out on the router by the time of day,
+/// also while this computer sleeps, when a timer of half the lease stands still.
+const LOOK_EVERY: Duration = Duration::from_secs(60);
+/// A port the router let go of (it restarted, say) is asked for again at each look, this many
+/// times, then every half lease as on a router that never gave one.
+const LOST_TRIES: u32 = 10;
 /// How the mapping shows on the router's page.
 const DESCRIPTION: &str = "PS4Upload Play Together";
 
@@ -80,8 +86,21 @@ impl Mapping {
     }
 }
 
+/// The first way's answer, else the second's, each within `budget`. (One budget over both was
+/// used up by a UPnP search nobody answered, so PCP and NAT-PMP were never asked.)
+async fn one_then_other<T>(
+    budget: Duration,
+    one: impl std::future::Future<Output = Option<T>>,
+    other: impl std::future::Future<Output = Option<T>>,
+) -> Option<T> {
+    if let Ok(Some(m)) = tokio::time::timeout(budget, one).await {
+        return Some(m);
+    }
+    tokio::time::timeout(budget, other).await.ok().flatten()
+}
+
 /// Maps `local` (an IPv4 address on this computer and the ICE socket's port) on the router, within
-/// [`BUDGET`].
+/// [`BUDGET`] for each way.
 pub(crate) async fn map(local: SocketAddr, search: &Search) -> Option<Mapping> {
     let IpAddr::V4(ip) = local.ip() else {
         return None;
@@ -90,18 +109,14 @@ pub(crate) async fn map(local: SocketAddr, search: &Search) -> Option<Mapping> {
     if (ip.is_loopback() && !cfg!(test)) || ip.is_unspecified() {
         return None;
     }
-    let r = tokio::time::timeout(BUDGET, async {
-        if let Some(m) = upnp(local, search.ssdp).await {
-            return Some(m);
-        }
+    let r = one_then_other(BUDGET, upnp(local, search.ssdp), async {
         if search.pmp {
-            return pmp(local).await;
+            pmp(local).await
+        } else {
+            None
         }
-        None
     })
-    .await
-    .ok()
-    .flatten();
+    .await;
     if let Some(m) = &r {
         crate::log_at!(
             Info,
@@ -669,6 +684,12 @@ impl Drop for Running {
     }
 }
 
+/// Whether a mapping made or renewed at `at` is due for a renewal at `now` (Unix seconds): after
+/// half the lease, or when the clock was set back.
+fn renewal_due(at: u64, now: u64) -> bool {
+    now < at || now - at >= LEASE.as_secs() / 2
+}
+
 /// Keeps the router open for the engine's UDP port while `want` says so: `v4` (the socket toward
 /// the home network) mapped within the budget, each of `v6` (public IPv6 sockets) let through
 /// the router's firewall where it speaks PCP, both renewed at half the lease, and everything taken
@@ -714,6 +735,8 @@ pub(crate) async fn keep(
     if !v6.is_empty() {
         on(Change::Pinhole(!holes.is_empty()));
     }
+    let mut at = unix_now();
+    let mut tries = 0u32;
     loop {
         tokio::select! {
             r = want.changed() => {
@@ -722,24 +745,41 @@ pub(crate) async fn keep(
                 }
             }
             _ = stop.changed() => break,
-            _ = tokio::time::sleep(LEASE / 2) => {
-                match &mut m {
-                    Some(mm) => {
-                        if !renew(mm).await {
-                            m = None;
-                            on(Change::Lost);
-                        }
-                    }
-                    None => {
-                        if let Some(a) = v4 {
-                            m = map(a, &search).await;
-                        }
-                        if let Some(mm) = &m {
+            _ = tokio::time::sleep(LOOK_EVERY) => {
+                let due = renewal_due(at, unix_now());
+                if !due && tries == 0 {
+                    continue;
+                }
+                let had = m.is_some();
+                let kept = match &mut m {
+                    Some(mm) => renew(mm).await,
+                    None => false,
+                };
+                if !kept {
+                    // Not renewed (the router restarted, or this computer slept past the lease):
+                    // asked for anew at once, not half a lease later.
+                    m = match v4 {
+                        Some(a) => map(a, &search).await,
+                        None => None,
+                    };
+                    match &m {
+                        Some(mm) => {
                             note_mapped(mm);
                             on(told(mm));
                         }
+                        None if had => on(Change::Lost),
+                        None => {}
                     }
                 }
+                tries = match (&m, had) {
+                    (Some(_), _) => 0,
+                    (None, true) => LOST_TRIES,
+                    (None, false) => tries.saturating_sub(1),
+                };
+                if !due {
+                    continue; // only the lost port was asked for again
+                }
+                at = unix_now();
                 if !v6.is_empty() {
                     let mut kept = Vec::new();
                     for mut h in holes.drain(..) {
@@ -783,7 +823,7 @@ pub(crate) async fn release_all() {
         return;
     }
     STOP.send_modify(|n| *n += 1);
-    let until = tokio::time::Instant::now() + BUDGET + Duration::from_millis(500);
+    let until = tokio::time::Instant::now() + BUDGET * 2 + Duration::from_millis(500);
     while ACTIVE.load(Ordering::SeqCst) > 0 && tokio::time::Instant::now() < until {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
@@ -961,6 +1001,36 @@ pub(crate) mod tests {
                 "delete UDP 41234".to_string(),
             ]
         );
+    }
+
+    /// A router that is silent on UPnP is still asked by the other way, with time of its own.
+    #[tokio::test]
+    async fn a_silent_first_way_leaves_the_second_its_own_time() {
+        let budget = Duration::from_millis(500);
+        let silent = || std::future::pending::<Option<&'static str>>();
+        let slow = async {
+            tokio::time::sleep(budget / 10).await;
+            Some("nat-pmp")
+        };
+        assert_eq!(
+            one_then_other(budget, silent(), slow).await,
+            Some("nat-pmp")
+        );
+        let first = async { Some("upnp") };
+        assert_eq!(one_then_other(budget, first, silent()).await, Some("upnp"));
+        assert_eq!(one_then_other(budget, silent(), silent()).await, None);
+    }
+
+    /// The lease is reckoned by the clock: due after half of it, also when the computer slept
+    /// through that, and at once when the clock went back.
+    #[test]
+    fn a_lease_is_renewed_by_the_time_of_day() {
+        let half = LEASE.as_secs() / 2;
+        assert!(!renewal_due(1_000, 1_000));
+        assert!(!renewal_due(1_000, 1_000 + half - 1));
+        assert!(renewal_due(1_000, 1_000 + half));
+        assert!(renewal_due(1_000, 1_000 + 9 * half));
+        assert!(renewal_due(1_000, 999));
     }
 
     #[tokio::test]

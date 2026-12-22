@@ -544,9 +544,10 @@ impl Transfers {
         true
     }
 
-    /// Runs again what failed because its PS4 went away, where the PS4 is back.
+    /// Runs again what failed because its PS4 went away, where the PS4 is back (for a copy between
+    /// two, both: a try while the one it is read from is still off would be used up for nothing).
     pub async fn bring_back(self: &Arc<Self>, probe: &Probe) {
-        let away: Vec<(String, String, Arc<Client>)> = {
+        let away: Vec<(String, Vec<String>, Arc<Client>)> = {
             let items = self.items();
             items
                 .iter()
@@ -560,19 +561,29 @@ impl Transfers {
                                 == (&i.view.addr, &i.view.src, &i.view.dest)
                         })
                 })
-                .map(|(_, i)| (i.view.id.clone(), i.view.addr.clone(), i.client.clone()))
+                .map(|(_, i)| {
+                    let ps4s = [Some(i.view.addr.clone()), i.view.from_addr.clone()];
+                    let ps4s = ps4s.into_iter().flatten().collect();
+                    (i.view.id.clone(), ps4s, i.client.clone())
+                })
                 .collect()
         };
         let mut answers: HashMap<String, bool> = HashMap::new();
-        for (id, addr, client) in away {
-            let up = match answers.get(&addr) {
-                Some(up) => *up,
-                None => {
-                    let up = probe(addr.clone()).await;
-                    answers.insert(addr.clone(), up);
-                    up
+        for (id, ps4s, client) in away {
+            let mut up = true;
+            for addr in ps4s {
+                up = match answers.get(&addr) {
+                    Some(up) => *up,
+                    None => {
+                        let up = probe(addr.clone()).await;
+                        answers.insert(addr.clone(), up);
+                        up
+                    }
+                };
+                if !up {
+                    break;
                 }
-            };
+            }
             if up {
                 if let Some(i) = self.items().iter_mut().find(|i| i.view.id == id) {
                     i.came_back.0 += 1;
@@ -680,11 +691,12 @@ impl Transfers {
             .collect()
     }
 
-    /// A transfer that is not over reads `src`, or something in it.
+    /// A transfer that is not over reads `src`, something in it, or a folder it is in.
     pub fn reads(&self, src: &str) -> bool {
+        let src = std::path::Path::new(src);
         self.items().iter().any(|i| {
-            !i.view.state.ended()
-                && (i.view.src == src || std::path::Path::new(&i.view.src).starts_with(src))
+            let theirs = std::path::Path::new(&i.view.src);
+            !i.view.state.ended() && (theirs.starts_with(src) || src.starts_with(theirs))
         })
     }
 
@@ -1752,6 +1764,13 @@ mod tests {
         );
         t.bring_back(&says(false)).await;
         assert_eq!(t.get(&id).unwrap().state, State::Failed);
+        // A copy waits for the PS4 it is read from as well.
+        t.items()[0].view.from_addr = Some("192.0.2.9".into());
+        let only_here: Probe =
+            Arc::new(|a: String| Box::pin(async move { !a.starts_with("192.0.2.9") }));
+        t.bring_back(&only_here).await;
+        assert_eq!(t.get(&id).unwrap().state, State::Failed);
+        t.items()[0].view.from_addr = None;
         t.bring_back(&says(true)).await;
         until(&t, &id, |v| v.state == State::Done).await;
         // One that failed for another reason is the person's.

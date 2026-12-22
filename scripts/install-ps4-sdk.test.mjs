@@ -42,6 +42,22 @@ test("a download that is not the pinned SDK is refused", () => {
   assert.equal(r.installed, false);
 });
 
+test("a folder that holds something else is never replaced", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-sdk-mine-"));
+  fs.writeFileSync(path.join(dir, "mine.txt"), "mine");
+  const r = run({ PS4_SDK_DIR: dir });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /not empty and is not the SDK/);
+  assert.equal(r.asked, "");
+  assert.equal(fs.readFileSync(path.join(dir, "mine.txt"), "utf8"), "mine");
+  // An empty one, or an SDK installed before, goes on to the download.
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-sdk-empty-"));
+  assert.match(run({ PS4_SDK_DIR: empty }).asked, /ps4-payload-sdk\.zip/);
+  fs.mkdirSync(path.join(empty, "target", "lib"), { recursive: true });
+  fs.writeFileSync(path.join(empty, "target", "lib", "crt1.o"), "");
+  assert.match(run({ PS4_SDK_DIR: empty }).asked, /ps4-payload-sdk\.zip/);
+});
+
 test("another version needs its own checksum", () => {
   const r = run({ PS4_SDK_VERSION: "latest" });
   assert.equal(r.status, 1);

@@ -36,6 +36,14 @@ pub fn jobs(st: &AppState) -> Vec<Job> {
             ..Job::default()
         });
     }
+    // Friends play in a room held here: a phone put to sleep would freeze their game.
+    if crate::join::together_open() {
+        out.push(Job {
+            id: "room".into(),
+            kind: "job",
+            ..Job::default()
+        });
+    }
     for b in st.fpkg.list() {
         let v = b.status();
         if v["state"] == "running" {

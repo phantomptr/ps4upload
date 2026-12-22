@@ -91,7 +91,8 @@ fn in_urls(text: &str) -> String {
 }
 
 /// Where a `name=value` value ends, from its first byte. A quoted one goes to its closing quote,
-/// past any quote escaped inside it; `\"...\"` is a quoted one in JSON kept as text.
+/// past any quote escaped inside it, or, cut off before one, to the end of its line; `\"...\"` is a
+/// quoted one in JSON kept as text.
 fn value_end(text: &str, start: usize) -> usize {
     let b = text.as_bytes();
     let escaped = b.get(start) == Some(&b'\\');
@@ -106,8 +107,8 @@ fn value_end(text: &str, start: usize) -> usize {
                 _ => i += 1,
             }
         }
-        // Cut off before its closing quote: the rest is the value.
-        return b.len();
+        // Cut off before its closing quote: the rest of its line, not of the whole log.
+        return text[open..].find('\n').map_or(b.len(), |n| open + n);
     }
     let mut i = start;
     while i < b.len() {
@@ -347,6 +348,12 @@ mod tests {
             (format!(r#"password="a\"{S}" ok=1"#), "password=•••• ok=1"),
             (format!("token='a {S}' ok=1"), "token=•••• ok=1"),
             (format!(r#"token="a {S}"#), "token=••••"),
+            // Over lines when it is closed, and no further than its own when it is not.
+            (format!("token=\"a\n{S}\" ok=1"), "token=•••• ok=1"),
+            (
+                format!("token=\"a {S}\nthe next line"),
+                "token=••••\nthe next line",
+            ),
         ] {
             assert_eq!(gone(&line), want);
         }

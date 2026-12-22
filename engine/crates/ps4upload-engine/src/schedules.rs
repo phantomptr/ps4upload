@@ -37,6 +37,9 @@ const DAY_MS: i64 = 86_400_000;
 /// A task's times further ahead than this are from a clock that was wrong then. (A run dealt with
 /// today can be a little over a day ahead: the person's clock moved west, [`moved_due`].)
 const WRONG_CLOCK_MS: u64 = 2 * DAY_MS as u64;
+/// 2026-12-01, before there was a PS4Upload: an earlier time is from a clock not set yet (a small
+/// computer starts at 1970 until it has asked the network), and says nothing about any task.
+const CLOCK_SET_MS: u64 = 1_796_083_200_000;
 /// The longest a task's work is followed (a big cleanup scan, a long backup).
 const MAX_RUN: Duration = Duration::from_secs(2 * 60 * 60);
 
@@ -325,6 +328,9 @@ impl Schedules {
 
     /// Starts every task that came due, and marks the ones too late as missed.
     fn tick_once(self: &Arc<Self>, st: &AppState, now: u64) {
+        if now < CLOCK_SET_MS {
+            return;
+        }
         let mut to_run = Vec::new();
         let mut changed = false;
         {
@@ -925,6 +931,13 @@ mod tests {
         s.tick_once_at(&st, at(20, 0));
         let now = s.lock().tasks[0].clone();
         assert_eq!((now.last_due_ms, now.missed_ms), (at(10, 0), None));
+        // Not set yet, after a start: today's run is neither forgotten nor missed once it is.
+        t.last_due_ms = at(10, 0);
+        t.armed_ms = at(9, 0);
+        s.lock().tasks = vec![t.clone()];
+        s.tick_once_at(&st, 12 * 3_600_000);
+        s.tick_once_at(&st, at(20, 0));
+        assert_eq!(s.lock().tasks[0], t);
         t.last_due_ms = at(10, 0) + DAY_MS as u64;
         t.armed_ms = 0;
         s.lock().tasks = vec![t.clone()];

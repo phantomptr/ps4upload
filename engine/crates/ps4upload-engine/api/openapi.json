@@ -10287,7 +10287,7 @@
     },
     "/api/consoles/move": {
       "post": {
-        "description": "`POST /api/consoles/move {from, to}` → `{ok, from, to, stores:{save_backups, schedules,\nremote_play, mesh_drives}, left:[{store, name?, why}]}`: each of `stores` is `moved`, `none`\n(nothing there), `refused` (it stays) or `failed`, and `left` says why for each that stays:\n`exists` (`to` has its own), `linked` or `not_checked` (a drive, with its `name`), or the error.\n`ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing\nmoved then.",
+        "description": "`POST /api/consoles/move {from, to}` → `{ok, from, to, stores:{save_backups, schedules,\nremote_play, fan, cheats, drive_names, queue, mesh_drives}, left:[{store, name?, why}]}`: each of\n`stores` is `moved`, `none` (nothing there), `refused` (it stays) or `failed`, and `left` says why\nfor each that stays: `exists` (`to` has its own), `running` (an item of the queue runs at the old\naddress: again when it ended), `linked` or `not_checked` (a drive, with its `name`), or the error.\n`ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing\nmoved then.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -18723,6 +18723,59 @@
           }
         },
         "summary": "Known PS4 payloads, with their project and release pages (links only)",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/payloads/elf-loader": {
+      "post": {
+        "description": "`POST /api/payloads/elf-loader` → `{path, size, sha256}`: PS4Upload's own build of the ELF\nloader as a file on this computer, to send with `POST /api/ps4/payloads/send`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "PS4Upload's own build of the ELF loader, as a file to send",
         "tags": [
           "payloads"
         ],
@@ -32604,7 +32657,7 @@
     },
     "/api/ps4/saves/backups": {
       "get": {
-        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes}],\ncut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores the\napp stopped in the middle of that could be neither finished nor undone): the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
+        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes}],\ncut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores that\nwere cut off and could be neither finished nor undone, or not yet after an hour): the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
         "parameters": [
           {
             "in": "query",

@@ -5,7 +5,7 @@
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Result};
@@ -437,16 +437,57 @@ fn new_job() -> Result<[u8; 16]> {
     Ok(ava1::keys::random_bytes()?)
 }
 
-/// What an unfinished upload left on this device to resume from: a pass starts a new job instead.
+/// What an unfinished upload left on this device to resume from, where a pass starts a new job
+/// instead.
 fn forget_job(c: &Client, job: &[u8; 16]) {
     let dir = c.dir().join("send").join(ps4upload_ava1::upload::hex(job));
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Uploads of single files that broke off, by what was sent where, and their jobs: the same file
+/// sent again goes on from what the PS4 holds instead of from its start. Kept while the engine
+/// runs, the last [`UNFINISHED_MAX`].
+static UNFINISHED: Mutex<Vec<(String, [u8; 16])>> = Mutex::new(Vec::new());
+const UNFINISHED_MAX: usize = 32;
+
+/// What `src` is now, on its way to `dest_dir` on `addr`: a file changed since is another one.
+fn upload_key(addr: &str, src: &Path, dest_dir: &str) -> Option<String> {
+    let m = std::fs::metadata(src).ok()?;
+    let at = m.modified().ok()?;
+    Some(format!(
+        "{addr}\n{dest_dir}\n{}\n{}\n{at:?}",
+        src.display(),
+        m.len()
+    ))
+}
+
+fn unfinished() -> std::sync::MutexGuard<'static, Vec<(String, [u8; 16])>> {
+    UNFINISHED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The job to go on with for `key`, taken: a job that fails for another reason than a lost
+/// connection is not tried a second time.
+fn take_unfinished(key: &str) -> Option<[u8; 16]> {
+    let mut l = unfinished();
+    let at = l.iter().position(|(k, _)| k == key)?;
+    Some(l.remove(at).1)
+}
+
+/// Keeps `job` for the next try. Returns the one that has to make room for it.
+fn keep_unfinished(key: String, job: [u8; 16]) -> Option<[u8; 16]> {
+    let mut l = unfinished();
+    l.push((key, job));
+    (l.len() > UNFINISHED_MAX).then(|| l.remove(0).1)
+}
+
 /// The file `src` of this device into the PS4 folder `dest_dir`, under its own name.
 pub fn upload_file(addr: &str, src: &Path, dest_dir: &str, cancel: Arc<AtomicBool>) -> Result<()> {
     let (io, c) = client()?;
-    let job = new_job()?;
+    let key = upload_key(addr, src, dest_dir);
+    let job = match key.as_deref().and_then(take_unfinished) {
+        Some(job) => job,
+        None => new_job()?,
+    };
     let r = io.rt.block_on(ps4upload_ava1::upload::upload(
         &c,
         addr,
@@ -458,7 +499,15 @@ pub fn upload_file(addr: &str, src: &Path, dest_dir: &str, cancel: Arc<AtomicBoo
         &tuning(),
     ));
     if let Err(e) = r {
-        forget_job(&c, &job);
+        // The connection broke, or the pass was stopped (its PS4 went to rest, say).
+        let cut = crate::transfers::went_away(e.reason) || e.reason == "cancelled";
+        let over = match key.filter(|_| cut) {
+            Some(key) => keep_unfinished(key, job),
+            None => Some(job),
+        };
+        if let Some(job) = over {
+            forget_job(&c, &job);
+        }
         return Err(call_error(e.reason, e.message));
     }
     Ok(())
@@ -553,6 +602,26 @@ pub(crate) mod test {
             .as_ref()?
             .get(addr)
             .cloned()
+    }
+
+    /// A file that broke off goes on with its job, once, and a file changed since does not.
+    #[test]
+    fn a_broken_off_upload_goes_on_with_its_job() {
+        let dir = std::env::temp_dir().join(format!("ps4u-unfinished-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("big.bin");
+        std::fs::write(&f, b"0123456789").unwrap();
+        let key = || super::upload_key("192.0.2.77", &f, "/data/d").unwrap();
+        let first = key();
+        assert_eq!(super::take_unfinished(&first), None);
+        super::keep_unfinished(first.clone(), [7; 16]);
+        assert_eq!(super::take_unfinished(&key()), Some([7; 16]));
+        assert_eq!(super::take_unfinished(&first), None, "taken");
+        super::keep_unfinished(first, [8; 16]);
+        std::fs::write(&f, b"0123456789+").unwrap();
+        assert_eq!(super::take_unfinished(&key()), None);
+        assert!(super::upload_key("192.0.2.77", &dir.join("none"), "/data/d").is_none());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

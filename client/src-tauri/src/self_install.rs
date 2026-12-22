@@ -247,6 +247,20 @@ echo "$$ $(date +%s)" > "$marker" 2>/dev/null"#,
     )
 }
 
+/// The end of the Mac script, however it comes (a restart or a log-out ends it early too): with the
+/// app gone from its place the old one goes back, and nothing it made stays.
+const MAC_TIDY: &str = r#"tidy() {
+  if [ -n "$old" ] && [ -e "$old" ]; then
+    if [ -e "$app" ]; then rm -rf "$old"; else mv "$old" "$app"; fi
+  fi
+  if [ -n "$new" ]; then rm -rf "$new"; fi
+  if [ -n "$mnt" ] && [ -d "$mnt" ]; then
+    hdiutil detach "$mnt" -force -quiet 2>/dev/null
+    rmdir "$mnt" 2>/dev/null
+  fi
+  rm -f "$marker"
+}"#;
+
 /// The script that carries `plan` out once process `pid` has quit, logging its steps to `log`.
 /// With `relaunch`, every path ends by starting the app, new or old; without it (an install on
 /// quit) nothing is started. None for the Windows plans: the setup is started directly and the
@@ -270,6 +284,9 @@ pub fn script_for(plan: &Plan, pid: u32, relaunch: bool, log: &Path) -> Option<S
 pid={pid}
 dmg={dmg}
 app={app}
+new= old= mnt=
+{MAC_TIDY}
+trap tidy EXIT
 n=0
 while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.5; n=$((n+1)); done
 # Still running after 30 s: it hung on the way out. Replacing a running app and opening it
@@ -333,6 +350,9 @@ fi"#
 pid={pid}
 zip={zip}
 target={target}
+dir=
+# Ended early (a restart, a log-out): nothing half made stays.
+trap 'rm -rf "$target.new.$$" "$dir"; rm -f "$marker"' EXIT
 n=0
 while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.5; n=$((n+1)); done
 # Still running after 30 s: it hung on the way out.
@@ -742,6 +762,13 @@ pub fn clean_leftovers() {
         if let (Some(dir), Some(name)) = (exe.parent(), exe.file_name().and_then(|n| n.to_str())) {
             clean_swap_leftovers(dir, name);
         }
+        let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
+        match restart_for(std::env::consts::OS, &exe, appimage.as_deref()) {
+            Restart::MacBundle(app) | Restart::AppImage(app) => {
+                clean_script_leftovers(&app, &pid_alive)
+            }
+            Restart::Exe(_) => {}
+        }
     }
     if let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) {
         for e in entries.flatten() {
@@ -769,6 +796,44 @@ fn clean_swap_leftovers(dir: &Path, exe_name: &str) {
         {
             let _ = std::fs::remove_file(e.path());
         }
+    }
+}
+
+/// The PID in `<app_name>.new.<pid>` or `<app_name>.old.<pid>`: what a Mac or AppImage update
+/// script (`script_for`) puts beside the app while it works. None for any other name.
+fn script_leftover_pid(name: &str, app_name: &str) -> Option<u32> {
+    let rest = name.strip_prefix(app_name)?;
+    let pid = rest
+        .strip_prefix(".new.")
+        .or_else(|| rest.strip_prefix(".old."))?;
+    if !pid.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    pid.parse().ok()
+}
+
+/// Delete what an update script that was killed left beside `app`. One still running (`alive`)
+/// keeps its files.
+fn clean_script_leftovers(app: &Path, alive: &dyn Fn(u32) -> bool) {
+    let (Some(dir), Some(app_name)) = (app.parent(), app.file_name().and_then(|n| n.to_str()))
+    else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let name = e.file_name();
+        let pid = name.to_str().and_then(|n| script_leftover_pid(n, app_name));
+        if pid.is_none_or(alive) {
+            continue;
+        }
+        // The app itself is a folder on a Mac; a link is removed, never followed.
+        let _ = if e.file_type().is_ok_and(|t| t.is_dir()) {
+            std::fs::remove_dir_all(e.path())
+        } else {
+            std::fs::remove_file(e.path())
+        };
     }
 }
 
@@ -2189,6 +2254,78 @@ mod tests {
             .collect();
         left.sort();
         assert_eq!(left, ["PS4Upload.exe", "settings.json"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn what_a_killed_update_script_left_beside_the_app_is_cleaned() {
+        let app = "PS4Upload.app";
+        assert_eq!(script_leftover_pid("PS4Upload.app.new.12", app), Some(12));
+        assert_eq!(script_leftover_pid("PS4Upload.app.old.7", app), Some(7));
+        for other in [
+            "PS4Upload.app",
+            "PS4Upload.app.old.",
+            "PS4Upload.app.old.+7",
+            "PS4Upload.app.old.7x",
+            "PS4Upload.app.backup.7",
+            "Other.app.old.7",
+        ] {
+            assert_eq!(script_leftover_pid(other, app), None, "{other}");
+        }
+        let d = scratch("script-left");
+        for n in [
+            "PS4Upload.app",
+            "PS4Upload.app.old.77",
+            "PS4Upload.app.new.78",
+            "Other.app.old.77",
+        ] {
+            std::fs::create_dir_all(d.join(n).join("Contents")).unwrap();
+        }
+        // 78 still works: its copy stays.
+        clean_script_leftovers(&d.join(app), &|pid| pid == 78);
+        let mut left: Vec<_> = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            ["Other.app.old.77", "PS4Upload.app", "PS4Upload.app.new.78"]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The Mac script ended between moving the old app aside and putting the new one in place:
+    /// the old one goes back. With the app in its place, what is beside it goes.
+    #[cfg(unix)]
+    #[test]
+    fn a_mac_script_ended_halfway_leaves_an_app_in_its_place() {
+        let d = scratch("mac tidy");
+        let tidy = || {
+            let status = std::process::Command::new("/bin/sh")
+                .arg("-c")
+                .arg(format!(
+                    "app=App.app new=App.app.new.1 old=App.app.old.1 mnt= marker=installing\n{MAC_TIDY}\ntidy"
+                ))
+                .current_dir(&d)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        };
+        let names = || contents(&d).into_keys().collect::<Vec<_>>();
+        for n in ["App.app.old.1", "App.app.new.1", "installing"] {
+            std::fs::write(d.join(n), n).unwrap();
+        }
+        tidy();
+        assert_eq!(names(), ["App.app"]);
+        assert_eq!(
+            std::fs::read_to_string(d.join("App.app")).unwrap(),
+            "App.app.old.1"
+        );
+        std::fs::write(d.join("App.app.old.1"), b"old").unwrap();
+        tidy();
+        assert_eq!(names(), ["App.app"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -562,7 +562,8 @@ sufficient). Then:
    **Ask for a seat** shows on the host's panel.
 6. **Leaving and dropping.** Leave from the Room menu: the host sees the guest leave at once.
    Turn the hotspot off for 20 s mid-game: the PS5 shows the last picture, then comes back with
-   its token over the same way within the resume window (a new hub introduction and knock).
+   its token over the same way within the resume window (a new hub introduction, and a knock that
+   names its seat: the host is not asked again).
 7. **The PS5 at home on LAN** with the host on the same network: the direct way still wins (the
    log says `route: picked lan`) and the hub is not used.
 

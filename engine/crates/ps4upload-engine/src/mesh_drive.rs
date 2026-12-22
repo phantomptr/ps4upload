@@ -527,6 +527,15 @@ impl Status {
         self.say(Said::default());
     }
 
+    /// In sync; what else a person should know of it.
+    fn say_idle(&mut self, clocks_differ: bool) {
+        self.say(if clocks_differ {
+            clocks_said()
+        } else {
+            Said::default()
+        });
+    }
+
     fn said(&self) -> Said {
         Said {
             text: self.detail.clone(),
@@ -607,6 +616,16 @@ fn said_err(code: &str, args: &[(&str, &str)], text: impl Into<String>) -> anyho
     anyhow::Error::new(SaidError(Said::coded(code, args, text)))
 }
 
+/// Why the drive's trash only grows.
+fn clocks_said() -> Said {
+    Said::coded(
+        "clocks_differ",
+        &[],
+        "This device's clock and the console's are more than a day apart, so the drive's trash isn't \
+         emptied. Set the date and time on both.",
+    )
+}
+
 fn too_many_files() -> anyhow::Error {
     said_err(
         "too_many_files",
@@ -628,6 +647,8 @@ struct Runtime {
     side_rev: Option<u64>,
     /// Home console reads that failed in a row (failover waits for two).
     home_misses: u32,
+    /// This device's clock and the console's were days apart at the last full pass.
+    clocks_differ: bool,
 }
 
 impl Runtime {
@@ -2344,10 +2365,11 @@ impl Pass<'_> {
                 && rt.last_full.is_some_and(|t| t.elapsed() < FULL_SCAN)
         });
         if quiet {
+            let clocks_differ = with_runtime(member_id, |rt| rt.clocks_differ);
             set_status(member_id, |s| {
                 if s.state != "error" && s.state != "confirm" {
                     s.state = "idle".into();
-                    s.say_nothing();
+                    s.say_idle(clocks_differ);
                     s.last_ok = now_ms();
                 }
             });
@@ -2461,6 +2483,26 @@ impl Pass<'_> {
         let stamp = date_parts(now).1;
         let ps4_now = self.hub.clock();
         let today = trash_day(now, ps4_now);
+        let clocks_differ = ps4_now.is_some_and(|t| !clocks_agree(now, t));
+        let differed = with_runtime(member_id, |rt| {
+            std::mem::replace(&mut rt.clocks_differ, clocks_differ)
+        });
+        if clocks_differ && !differed {
+            let said = clocks_said();
+            ps4upload_core::clog!(
+                Warn,
+                "mesh",
+                "mesh drive {}: {}",
+                self.drive.name,
+                said.text
+            );
+            crate::events::notify(
+                "warn",
+                "drive_clocks_differ",
+                self.hub.console(),
+                &said.text,
+            );
+        }
         let (mut up, mut down, mut del, mut conf) = (0, 0, 0, 0);
         let mut base_saved_at = 0;
         let mut hub_changed = false;
@@ -2809,7 +2851,7 @@ impl Pass<'_> {
                 ));
             } else {
                 s.state = "idle".into();
-                s.say_nothing();
+                s.say_idle(clocks_differ);
                 s.last_ok = now_ms();
             }
         });
@@ -6189,6 +6231,20 @@ mod tests {
                 let emptied = side.emptied.lock().unwrap().clone();
                 assert_eq!(!emptied.is_empty(), empties, "{ps4:?}: {emptied:?}");
             }
+            // It is said, also after a pass that finds nothing new, until the clocks agree.
+            let said = if ps4.is_some() && !empties {
+                "clocks_differ"
+            } else {
+                ""
+            };
+            r.pass().unwrap();
+            r.pass().unwrap();
+            let st = r.status();
+            assert_eq!((st.state.as_str(), st.detail_code.as_str()), ("idle", said));
+            r.hub.clock = Some(now);
+            r.look_again();
+            r.pass().unwrap();
+            assert_eq!(r.status().detail_code, "", "{ps4:?}");
         }
         // This device's clock back at 1970: the console's day.
         assert_eq!(trash_day(60, Some(now)), date_parts(now).0);

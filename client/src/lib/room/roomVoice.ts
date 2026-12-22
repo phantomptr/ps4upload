@@ -27,6 +27,9 @@ export function micAvailability(): "ok" | "insecure" | "unsupported" {
   return "ok";
 }
 
+/** The presses a browser lets sound start from (as pad/watchPlayer). */
+const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
+
 type OpusDec = { decodeFrame(d: Uint8Array): { channelData: Float32Array[]; samplesDecoded: number }; ready: Promise<void>; free(): void };
 
 interface Speaker {
@@ -253,8 +256,39 @@ export class RoomVoice {
   }
 
   private audio(): AudioContext {
-    this.ctx ??= new AudioContext({ sampleRate: VOICE_RATE, latencyHint: "interactive" });
+    if (!this.ctx) {
+      this.ctx = new AudioContext({ sampleRate: VOICE_RATE, latencyHint: "interactive" });
+      this.wake();
+    }
     return this.ctx;
+  }
+
+  /** Starts the sound that waits for a tap, or that a call or another tab stopped. */
+  private wake(): void {
+    const ctx = this.ctx;
+    if (ctx && ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {});
+  }
+
+  /** The others are heard with the mic never on: an iPhone's browser starts sound only from a tap
+   *  or a key, so each of those starts it here, and coming back to the page does. Returns the undo. */
+  soundOnTap(): () => void {
+    if (typeof window === "undefined" || !window.addEventListener || typeof document === "undefined" || !document.addEventListener) return () => {};
+    const tap = () => {
+      if (this.talk.room === "off" || typeof AudioContext === "undefined") return;
+      this.audio();
+      this.wake();
+    };
+    const back = () => {
+      if (document.visibilityState !== "hidden") this.wake();
+    };
+    for (const e of GESTURES) window.addEventListener(e, tap, true);
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      for (const e of GESTURES) window.removeEventListener(e, tap, true);
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+    };
   }
 
   /** A bundle from the engine (kind 7). */
@@ -308,11 +342,18 @@ export class RoomVoice {
     const d = this.decoder;
     if (!d) return;
     const ctx = this.audio();
+    // Not started yet, or stopped meanwhile: what is said now is let go. Kept, it would all play
+    // once the sound starts, and everything after it late.
+    const on = ctx.state === "running";
     let any = false;
     for (const s of this.speakers.values()) {
       const f = s.jitter.pop();
       if (f == null) continue;
       any = true;
+      if (!on) {
+        s.playhead = 0;
+        continue;
+      }
       if (!s.gain) {
         s.gain = ctx.createGain();
         s.gain.gain.value = personGain(s.pct, s.muted);

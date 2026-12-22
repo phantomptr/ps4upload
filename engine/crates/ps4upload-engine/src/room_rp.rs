@@ -632,8 +632,16 @@ struct Fan {
     test_away: Mutex<Option<Instant>>,
 }
 
-/// The fan of the session being played (one at a time, as the PS4 serves one).
-static FAN: Mutex<Option<Arc<Fan>>> = Mutex::new(None);
+/// The fans of the running sessions: one session per PS4, and two PS4s may stream at once.
+static FANS: Mutex<Vec<Arc<Fan>>> = Mutex::new(Vec::new());
+
+fn fans() -> Vec<Arc<Fan>> {
+    #[cfg(test)]
+    if let Some(f) = test_fan() {
+        return vec![f];
+    }
+    FANS.lock().map(|g| g.clone()).unwrap_or_default()
+}
 
 fn tagged(kind: u8, payload: &[u8]) -> Bytes {
     let mut v = Vec::with_capacity(1 + payload.len());
@@ -893,13 +901,26 @@ fn fan() -> Option<Arc<Fan>> {
     if let Some(f) = test_fan() {
         return Some(f);
     }
-    let s = live()?;
-    let mut g = FAN.lock().ok()?;
-    if let Some(f) = g.as_ref().filter(|f| f.session == s.id) {
+    fan_of(&live()?)
+}
+
+/// The fan of the session running for `host`, whatever other PS4 streams too.
+fn fan_on(host: &str) -> Option<Arc<Fan>> {
+    #[cfg(test)]
+    if let Some(f) = test_fan() {
+        return Some(f).filter(|f| same_console(&f.host, host));
+    }
+    fan_of(&session_on(host)?)
+}
+
+/// The fan of `s`, made (and fed) on first use.
+fn fan_of(s: &Arc<Session>) -> Option<Arc<Fan>> {
+    let mut g = FANS.lock().ok()?;
+    if let Some(f) = g.iter().find(|f| f.session == s.id) {
         return Some(f.clone());
     }
     let f = Arc::new(Fan::new(&s.addr, s.id, Some(s.shared.clone())));
-    *g = Some(f.clone());
+    g.push(f.clone());
     drop(g);
     let rx = s.shared.subscribe();
     if let Ok(rt) = tokio::runtime::Handle::try_current() {
@@ -910,7 +931,12 @@ fn fan() -> Option<Arc<Fan>> {
 
 /// Feeds the session's records to its guests until it ends.
 async fn feed(f: Arc<Fan>, mut rx: broadcast::Receiver<Out>) {
+    // It ended before `rx` listened: nobody will say so again.
+    let over = f.shared.as_ref().is_some_and(|s| s.phase() == Phase::Idle);
     loop {
+        if over {
+            break;
+        }
         match rx.recv().await {
             Ok(Out::Bin(b)) | Ok(Out::Audio(b, _)) => {
                 if let Some((kind, flags, payload)) = split_record(&b) {
@@ -943,10 +969,8 @@ async fn feed(f: Arc<Fan>, mut rx: broadcast::Receiver<Out>) {
     if let Ok(mut g) = f.spectators.lock() {
         g.clear();
     }
-    if let Ok(mut g) = FAN.lock() {
-        if g.as_ref().is_some_and(|x| Arc::ptr_eq(x, &f)) {
-            *g = None;
-        }
+    if let Ok(mut g) = FANS.lock() {
+        g.retain(|x| !Arc::ptr_eq(x, &f));
     }
 }
 
@@ -972,7 +996,7 @@ pub(crate) fn add_player(
     timing: bool,
     watch: Arc<WatchOnly>,
 ) -> Option<PlayerFeed> {
-    let f = fan().filter(|f| same_console(&f.host, host))?;
+    let f = fan_on(host)?;
     let (tx, other) = mpsc::channel(SPECTATOR_QUEUE);
     let depth = video_queue.max(2);
     let (vtx, video) = mpsc::channel(depth.max(VIEWER_QUEUE));
@@ -1006,7 +1030,7 @@ pub(crate) fn add_player(
 
 /// A player's picture waits for a keyframe: ask the PS4 for one, within the guests' limits.
 pub(crate) fn request_keyframe(host: &str, spectator: u64) {
-    if let Some(f) = fan().filter(|f| same_console(&f.host, host)) {
+    if let Some(f) = fan_on(host) {
         f.guest_key_ask(spectator, Instant::now());
     }
 }
@@ -1014,27 +1038,21 @@ pub(crate) fn request_keyframe(host: &str, spectator: u64) {
 /// A Play Together player's link falls behind the stream on `host` (join.rs: it skipped pictures
 /// to a keyframe): the PS4 sends a lighter picture for a while rather than the picture jumping.
 pub(crate) fn link_behind(host: &str) {
-    if let Some(s) = fan()
-        .filter(|f| same_console(&f.host, host))
-        .and_then(|f| f.shared.clone())
-    {
+    if let Some(s) = fan_on(host).and_then(|f| f.shared.clone()) {
         s.link_behind();
     }
 }
 
 /// A watcher's picture needs a keyframe.
 pub(crate) fn request_spectator_keyframe(id: u64) {
-    if let Some(f) = fan() {
+    for f in fans() {
         f.guest_key_ask(id, Instant::now());
     }
 }
 
 /// A watcher left.
 pub(crate) fn remove_spectator(id: u64) {
-    let f = FAN.lock().ok().and_then(|g| g.clone());
-    #[cfg(test)]
-    let f = f.or_else(test_fan);
-    if let Some(f) = f {
+    for f in fans() {
         f.remove(id);
     }
 }
@@ -1069,7 +1087,10 @@ pub(crate) fn is_keyframe(au: &[u8], hevc: bool) -> bool {
 
 /// Play Together for a bug report: the guests' feeds now.
 pub(crate) fn diag_summary() -> serde_json::Value {
-    let f = FAN.lock().ok().and_then(|g| g.clone());
+    let f = FANS
+        .lock()
+        .ok()
+        .and_then(|g| g.iter().max_by_key(|f| f.session).cloned());
     serde_json::json!({
         "live": f.map(|f| {
             let g = f.spectators.lock();
@@ -1227,6 +1248,40 @@ pub(crate) mod test_live {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two PS4s stream at once: each session keeps its own guests' feed (the friends on the one
+    /// started first got no picture as they came back), and it goes with its session.
+    #[tokio::test]
+    async fn two_streaming_ps4s_have_a_feed_each() {
+        let _turn = LIVE_TEST_LOCK.lock().await;
+        let session = |id: u64, addr: &str| {
+            let (tx, _) = std::sync::mpsc::channel();
+            let cfg = ps4upload_rp::StreamConfig::default();
+            Arc::new(Session::new(
+                id,
+                addr,
+                cfg,
+                Arc::new(Shared::new()),
+                tx,
+                None,
+            ))
+        };
+        let a = session(u64::MAX - 1, "10.77.9.4");
+        let b = session(u64::MAX, "10.77.9.5");
+        let (fa, fb) = (fan_of(&a).unwrap(), fan_of(&b).unwrap());
+        assert!(!Arc::ptr_eq(&fa, &fb));
+        assert!(Arc::ptr_eq(&fa, &fan_of(&a).unwrap()), "still the first's");
+        let has = |f: &Arc<Fan>| FANS.lock().unwrap().iter().any(|x| Arc::ptr_eq(x, f));
+        a.shared.finish(None);
+        for _ in 0..500 {
+            if !has(&fa) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(!has(&fa) && has(&fb));
+        b.shared.finish(None);
+    }
 
     /// "Play from another device": the host's page and their other device both drive the one
     /// controller; a friend never gets or keeps it meanwhile; an ended device's late input never

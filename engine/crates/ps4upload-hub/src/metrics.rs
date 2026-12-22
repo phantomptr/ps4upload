@@ -149,6 +149,10 @@ pub enum Limit {
     Rooms,
     /// Rooms per client.
     RoomsPerClient,
+    /// Rooms per IPv6 /48.
+    RoomsPerV6Site,
+    /// Signal bytes per client.
+    SignalBytes,
     /// Guests of one client in one room.
     SeatsPerClient,
     /// Guests of one IPv6 /48 in one room.
@@ -156,7 +160,7 @@ pub enum Limit {
 }
 
 impl Limit {
-    pub const ALL: [Limit; 13] = [
+    pub const ALL: [Limit; 15] = [
         Limit::JoinRate,
         Limit::RoomClients,
         Limit::ClientBudget,
@@ -168,6 +172,8 @@ impl Limit {
         Limit::Connections,
         Limit::Rooms,
         Limit::RoomsPerClient,
+        Limit::RoomsPerV6Site,
+        Limit::SignalBytes,
         Limit::SeatsPerClient,
         Limit::SeatsPerV6Site,
     ];
@@ -185,6 +191,8 @@ impl Limit {
             Limit::Connections => "connections",
             Limit::Rooms => "rooms",
             Limit::RoomsPerClient => "rooms_per_client",
+            Limit::RoomsPerV6Site => "rooms_per_v6_site",
+            Limit::SignalBytes => "signal_bytes",
             Limit::SeatsPerClient => "seats_per_client",
             Limit::SeatsPerV6Site => "seats_per_v6_site",
         }

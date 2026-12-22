@@ -70,8 +70,10 @@ export function RoomOverlay({
   useEffect(() => {
     if (!own) return;
     link.onVoice = (d) => own.onBundle(d);
+    const unlisten = own.soundOnTap();
     return () => {
       link.onVoice = null;
+      unlisten();
       own.close();
     };
   }, [link, own]);
@@ -114,7 +116,7 @@ export function RoomOverlay({
     setBar(false);
     setOpen((o) => !o);
   }, []);
-  useVoiceControls({ on: shown && (chatOn || voiceOn), voice, bus: link.chords, mayTalk: micOn, start: startMic, onChat });
+  const keys = useVoiceControls({ on: shown && (chatOn || voiceOn), voice, bus: link.chords, mayTalk: micOn, start: startMic, onChat });
   // Enter opens the chat bar (a computer): before the game's own key handling, never while typing.
   useEffect(() => {
     if (!shown || !chatOn || touch || bar || open) return;
@@ -149,6 +151,18 @@ export function RoomOverlay({
   const pad = useRoomPad(strip, shown && touch);
   // (Under the touchpad it is away from the bar, which then keeps its whole width.)
   useRoomStripWidth(strip, shown && pad?.at !== "under");
+  // The drawer takes the focus when it opens (Esc and Tab are then its own), and gives it back.
+  const drawer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = drawer.current;
+    if (!open || !el) return;
+    const before = document.activeElement as HTMLElement | null;
+    el.focus({ preventScroll: true });
+    return () => {
+      // Closed with the focus in it: the page has it now. Elsewhere, it stays where it is.
+      if (!document.activeElement || document.activeElement === document.body) before?.focus?.({ preventScroll: true });
+    };
+  }, [open]);
   // A swipe down on the phone's sheet closes it.
   const swipe = useRef<number | null>(null);
   if (!shown) return null;
@@ -173,10 +187,6 @@ export function RoomOverlay({
     if (live) return voice.stop();
     await startMic();
   };
-  const holdDown = async () => {
-    if (!live) await startMic();
-    if (voice.getState() === "live") voice.hold(true);
-  };
   // A phone: one big mic button (tap: on/off; push to talk: press and hold), a red dot while it
   // sends. With the on-screen controller it is part of the strip, clear of the buttons (#1236).
   const bigMic = micOn && touch && !open && (
@@ -185,13 +195,14 @@ export function RoomOverlay({
       className={`pointer-events-auto ${pad ? "relative h-11 w-11 shrink-0" : "absolute end-3 top-1/3 z-30 h-14 w-14"} flex select-none items-center justify-center rounded-full text-white shadow-lg [-webkit-touch-callout:none] ${onAir ? "bg-red-600" : live ? "bg-black/70 ring-2 ring-white/60" : "bg-black/60"}`}
       onPointerDown={(e) => {
         e.stopPropagation();
-        if (ptt) void holdDown();
+        // Let go before the mic was ready (the permission prompt was up): nothing is sent.
+        if (ptt) void keys.talkDown();
       }}
       onPointerUp={(e) => {
         e.stopPropagation();
-        if (ptt) voice.hold(false);
+        if (ptt) keys.talkUp();
       }}
-      onPointerCancel={() => ptt && voice.hold(false)}
+      onPointerCancel={() => ptt && keys.talkUp()}
       onClick={(e) => {
         e.stopPropagation();
         if (!ptt) void toggleMic();
@@ -347,10 +358,15 @@ export function RoomOverlay({
       )}
       {open && (
         <div
+          ref={drawer}
+          // Not modal: the game goes on beside it.
+          role="dialog"
+          aria-label={room?.name ?? tr("room_title", undefined, "Play Room")}
+          tabIndex={-1}
           className={
             touch
-              ? "anim-sheet pointer-events-auto absolute inset-x-0 bottom-0 z-50 max-h-[80%] space-y-3 overflow-y-auto rounded-t-2xl bg-neutral-950/95 p-4 pt-2 text-white"
-              : "pointer-events-auto absolute inset-y-0 end-0 z-40 w-full max-w-sm space-y-3 overflow-y-auto bg-neutral-950/95 p-4 text-white"
+              ? "anim-sheet pointer-events-auto absolute inset-x-0 bottom-0 z-50 max-h-[80%] space-y-3 overflow-y-auto rounded-t-2xl bg-neutral-950/95 p-4 pt-2 text-white outline-none"
+              : "pointer-events-auto absolute inset-y-0 end-0 z-40 w-full max-w-sm space-y-3 overflow-y-auto bg-neutral-950/95 p-4 text-white outline-none"
           }
           data-testid="room-drawer"
           data-sheet={touch ? "" : undefined}

@@ -81,6 +81,11 @@ const REFUSE_GAP: Duration = Duration::from_secs(1);
 const VOICE_REFUSE_GAP: Duration = Duration::from_secs(5);
 /// Who speaks is looked at this often while anyone does.
 const SPEAKING_EVERY: Duration = Duration::from_millis(250);
+/// A guest's mic turned on: this many times at once, then so many a second. Each on or off tells
+/// everyone in the room its whole voice state, so a script flipping it filled everyone's link.
+/// (Off always goes through.)
+const MIC_BURST: f64 = 10.0;
+const MIC_PER_S: f64 = 0.5;
 
 /// What a room allows for voice (host setting).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -199,6 +204,9 @@ struct Person {
     adapt: Adapt,
     chat_bucket: Bucket,
     frames_bucket: Bucket,
+    mic_bucket: Bucket,
+    /// Their device (SHA-256 of its tag), when it said one ([`Room::on_device`]).
+    device: Option<String>,
     refused_at: HashMap<&'static str, Instant>,
     /// Their last frame forwarded (speaking), and their last that passed the checks (talking,
     /// heard or not: the room's budget compares those).
@@ -260,6 +268,8 @@ impl Person {
             adapt: Adapt::default(),
             chat_bucket: Bucket::new(join_chat::CHAT_BURST, join_chat::CHAT_PER_S, now),
             frames_bucket: Bucket::new(join_voice::FRAMES_BURST, join_voice::FRAMES_PER_S, now),
+            mic_bucket: Bucket::new(MIC_BURST, MIC_PER_S, now),
+            device: None,
             refused_at: HashMap::new(),
             last_frame: None,
             last_try: None,
@@ -774,6 +784,9 @@ impl Room {
                 if p.muted_voice {
                     return Err(Refusal::Muted);
                 }
+                if !p.mic_on && !p.host {
+                    p.mic_bucket.take(now).map_err(Refusal::SlowDown)?;
+                }
                 p.mic_on = true;
                 if word == "ptt_down" {
                     p.ptt_down = true;
@@ -804,6 +817,36 @@ impl Room {
             p.say(&self.voice_json(p, now));
         }
         Ok(())
+    }
+
+    /// Guest `pid` is on `device`. Someone who left and was let in again is a new guest: what the
+    /// host muted on that device stays muted, until the host says otherwise.
+    fn on_device(&mut self, pid: u64, device: &str, now: Instant) {
+        let before = self
+            .people
+            .iter()
+            .rev()
+            .find(|(id, q)| **id != pid && !q.host && q.device.as_deref() == Some(device))
+            .map(|(_, q)| (q.muted_voice, q.muted_chat));
+        let Some(p) = self
+            .people
+            .get_mut(&pid)
+            .filter(|p| !p.host && p.device.is_none())
+        else {
+            return; // the same guest, back: their own mutes are kept already
+        };
+        p.device = Some(device.to_string());
+        let (voice, chat) = before.unwrap_or_default();
+        if (voice && !p.muted_voice) || (chat && !p.muted_chat) {
+            p.muted_voice |= voice;
+            p.muted_chat |= chat;
+            if p.muted_voice {
+                p.mic_on = false;
+                p.ptt_down = false;
+            }
+            p.say(&Room::muted_json(p));
+            self.voice_to_all(now);
+        }
     }
 
     fn accept(&mut self, pid: u64, version: u32, now: Instant) -> Result<(), Refusal> {
@@ -1353,6 +1396,12 @@ pub(crate) fn set_role(console: &str, pid: u64, viewer: bool, talk: bool, player
         }
         r.voice_to_all(now);
     });
+}
+
+/// The device guest `pid` came with (join.rs; the hash of its tag, never the tag):
+/// [`Room::on_device`].
+pub(crate) fn on_device(console: &str, pid: u64, device: &str) {
+    with_room(console, |r| r.on_device(pid, device, Instant::now()));
 }
 
 /// Whom a host mute is for.

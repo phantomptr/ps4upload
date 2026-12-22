@@ -72,10 +72,14 @@ pub(crate) struct InUse {
     served: Vec<String>,
     builds: Vec<String>,
     queued: Vec<String>,
+    /// What they send: a copy can be in a folder on its way.
+    folders: Vec<String>,
 }
 
 impl InUse {
     pub(crate) fn now(st: &AppState) -> InUse {
+        let items = st.queue.items();
+        let queued = || items.iter().filter(|i| i.status.active());
         InUse {
             st: st.clone(),
             served: st.pkg_host.sources_in_use(crate::pkg_rename::IN_USE_FOR),
@@ -88,13 +92,10 @@ impl InUse {
                 .flat_map(|v| ["source", "update"].map(|k| v[k].as_str().map(str::to_string)))
                 .flatten()
                 .collect(),
-            queued: st
-                .queue
-                .items()
-                .iter()
-                .filter(|i| i.status.active())
-                .map(|i| i.request.to_string())
+            folders: queued()
+                .filter_map(|i| i.request["src"].as_str().map(str::to_string))
                 .collect(),
+            queued: queued().map(|i| i.request.to_string()).collect(),
         }
     }
 
@@ -109,6 +110,10 @@ impl InUse {
             || super::check::running_on(listed)
             || self.st.transfers.reads(listed)
             || self.builds.iter().any(|s| Path::new(s).starts_with(listed))
+            || self
+                .folders
+                .iter()
+                .any(|s| Path::new(listed).starts_with(s))
             || self
                 .queued
                 .iter()

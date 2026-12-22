@@ -8,7 +8,8 @@
  *      for again as an install over it, see install_over)
  *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
  *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
- *     (err game_running while that title runs: its files are never taken from under it)
+ *     (err game_running while that title runs: its files are never taken from under it;
+ *      "gone":"1": a game whose files are gone and whose home screen entry stayed, see uninstall)
  *   {"op":"uninstall_addon","title_id","label"} -> {ok:true, title_id, label, path}
  *     | {ok:false, err: bad_request|not_installed|game_running|unavailable|refused|still_there, code}
  *     (one installed add-on, see uninstall_addon; the probe says "addon":true where this helper has it)
@@ -390,13 +391,16 @@ static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t
 }
 
 /* {"op":"uninstall","title_id":"CUSA12345","what":"game"|"patch"}: the game (with its patch and
- * add-ons, as the home screen's Delete does) or only its patch. */
+ * add-ons, as the home screen's Delete does) or only its patch. "gone":"1" (Health): the caller
+ * looked and its files are on no drive, only its entry is left; the installer says that there is no
+ * such game, which is no reason to keep the entry. */
 static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
-    char tid[16], what[8];
-    int rc, exists = 0, patch;
+    char tid[16], what[8], gone_s[4];
+    int rc, exists = 0, patch, gone;
     if (apps_json_str(body, len, "title_id", tid, sizeof tid) != 0 || !apps_title_id_ok(tid))
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     patch = apps_json_str(body, len, "what", what, sizeof what) == 0 && strcmp(what, "patch") == 0;
+    gone = apps_json_str(body, len, "gone", gone_s, sizeof gone_s) == 0 && gone_s[0] == '1';
     /* Never from under the running game (the home screen's Delete closes it first; this call
      * does not). A process table that cannot be read: as before. */
     if (proc_title_running(tid) == 1) {
@@ -410,7 +414,7 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
     }
     /* An update can be left behind by a game that is gone: the installer then has no such game, and
      * asking about it here refused the only way to remove that update. */
-    if (!patch && sceAppInstUtilAppExists(tid, &exists) == 0 && !exists) {
+    if (!patch && !gone && sceAppInstUtilAppExists(tid, &exists) == 0 && !exists) {
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_installed\"}");
     }

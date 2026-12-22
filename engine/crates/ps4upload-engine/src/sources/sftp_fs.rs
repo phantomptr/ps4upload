@@ -262,6 +262,10 @@ struct SftpFile {
     host: String,
     path: String,
     size: u64,
+    /// The file as the last read left it, and where that was. A read that goes on from there keeps
+    /// it: the library asks for the bytes ahead of a reader, and closing the file after every
+    /// read threw nearly as many away as it brought.
+    open: StdMutex<Option<(russh_sftp::client::fs::File, u64)>>,
 }
 
 #[async_trait::async_trait]
@@ -276,18 +280,27 @@ impl RemoteFile for SftpFile {
         }
         let len = len.min(self.size - offset) as usize;
         let host = self.host.as_str();
-        let mut f = timed(host, "a read", async {
-            let mut f = self
-                .sftp
-                .open(self.path.clone())
-                .await
-                .map_err(|e| sftp_err(host, e))?;
-            f.seek(std::io::SeekFrom::Start(offset))
-                .await
-                .map_err(|e| RemoteError::Io(format!("{host}: {e}")))?;
-            Ok(f)
-        })
-        .await?;
+        let kept = {
+            let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
+            open.take_if(|(_, at)| *at == offset)
+        };
+        let mut f = match kept {
+            Some((f, _)) => f,
+            None => {
+                timed(host, "a read", async {
+                    let mut f = self
+                        .sftp
+                        .open(self.path.clone())
+                        .await
+                        .map_err(|e| sftp_err(host, e))?;
+                    f.seek(std::io::SeekFrom::Start(offset))
+                        .await
+                        .map_err(|e| RemoteError::Io(format!("{host}: {e}")))?;
+                    Ok(f)
+                })
+                .await?
+            }
+        };
         let mut out = vec![0u8; len];
         let mut got = 0;
         // The limit is on the server going quiet, per answer, not on the 4 to 8 MiB a caller asks
@@ -305,6 +318,10 @@ impl RemoteFile for SftpFile {
             got += n;
         }
         out.truncate(got);
+        let at = offset + got as u64;
+        if got == len && at < self.size {
+            *self.open.lock().unwrap_or_else(|e| e.into_inner()) = Some((f, at));
+        }
         Ok(out)
     }
 }
@@ -354,6 +371,7 @@ impl RemoteFs for SftpFs {
             host: self.host.clone(),
             path: under(&self.home, path),
             size: e.size,
+            open: StdMutex::new(None),
         }))
     }
 

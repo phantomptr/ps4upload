@@ -72,6 +72,25 @@ fn key_of(addr: &str, drive_id: &str) -> Option<String> {
     Some(id.to_ascii_lowercase())
 }
 
+/// Whether the own storage of the PS4 at `addr` has a name. (A drive's name goes by the drive.)
+pub(crate) fn has(dir: &Path, addr: &str) -> bool {
+    key_of(addr, "internal").is_some_and(|k| load(Some(dir)).contains_key(&k))
+}
+
+/// The PS4 at `from` is at `to` now: the name of its own storage goes along (console_move.rs).
+pub(crate) fn move_console(dir: &Path, from: &str, to: &str) -> std::io::Result<()> {
+    let _one = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut names = load(Some(dir));
+    let (Some(was), Some(now)) = (key_of(from, "internal"), key_of(to, "internal")) else {
+        return Ok(());
+    };
+    let Some(name) = names.remove(&was) else {
+        return Ok(());
+    };
+    names.insert(now, name);
+    store(dir, &names)
+}
+
 /// The name as kept: trimmed, no control characters, single spaces, at most [`NAME_MAX`]
 /// characters. Empty: no name.
 fn clean_name(raw: &str) -> String {

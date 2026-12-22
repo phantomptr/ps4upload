@@ -7892,6 +7892,15 @@ async fn play<S: GuestSocket>(
     // Play Rooms chat and voice (join_comms.rs): after the joined message, on this socket.
     let mut comms =
         crate::join_comms::attach(&console, id, &name, (!viewer).then_some(player), false);
+    // What the host muted on this device before stays muted (they left and were let in again).
+    let device = with_party(&key, |p| {
+        let g = p.guests.iter().find(|g| g.id == id)?;
+        g.meta.who.tag_sha256.clone()
+    })
+    .flatten();
+    if let Some(d) = device {
+        crate::join_comms::on_device(&console, id, &d);
+    }
     // A viewer listens and may chat; their voice goes only when the host lets them talk.
     crate::join_comms::set_role(&console, id, viewer, may_talk, (!viewer).then_some(player));
     let mut tick = tokio::time::interval(STATUS_EVERY);
@@ -9686,6 +9695,10 @@ async fn apply_settings(mut b: SettingsBody) -> Response {
     for (console, fx) in fx {
         apply(&console, fx);
     }
+    // The room's lobby follows: off the hub (and out of its list) when invites work on the Wi-Fi
+    // only, on the hub that is set now, back when they work anywhere again. And the router's port.
+    crate::join_net::lobby::changed();
+    crate::join_net::rtc::settings_changed();
     if !s.internet_invites {
         // The phone link's internet link too (phones already in keep playing).
         crate::pad_link::internet_off();

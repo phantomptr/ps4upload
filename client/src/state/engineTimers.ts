@@ -25,6 +25,9 @@ function seen(key = SEEN_KEY): Record<string, number> {
   }
 }
 
+/** The games each PS4's last pass could not back up: said once, not with every pass. */
+const failing = new Map<string, string>();
+
 /** New passes since the last look, as Activity entries. Exported for tests. */
 export function notePasses(state: AutoBackupState, before: Record<string, number>, first: boolean): Record<string, number> {
   const after = { ...before };
@@ -36,13 +39,20 @@ export function notePasses(state: AutoBackupState, before: Record<string, number
     // The first look after the app opened only learns where things are.
     if (was === undefined && first) continue;
     if (was !== undefined && last.atMs <= was) continue;
-    if (!last.error && last.backedUp.length === 0) continue;
+    const failed = last.waiting
+      .filter((w) => w.why !== "game_open")
+      .map((w) => `${w.titleId}:${w.why}`)
+      .sort()
+      .join(",");
+    const news = failed !== "" && failed !== failing.get(c.addr);
+    if (!last.error) failing.set(c.addr, failed);
+    if (!last.error && !news && last.backedUp.length === 0) continue;
     const { start, finish } = useActivity.getState();
     const id = start("save_backup", tr("auto_backup_activity"), { addr: c.addr });
     const words = passWords(last)
       .map((w) => plainText(tr, w))
       .join("\n");
-    if (last.error) finish(id, "failed", { error: words });
+    if (last.error || news) finish(id, "failed", { error: words });
     else finish(id, "done", { detail: words });
   }
   return after;

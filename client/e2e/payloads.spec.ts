@@ -74,6 +74,7 @@ test("the loader port is kept for this PS4, and a wrong one is refused", async (
   await number.fill("0");
   await expect(page.getByText("Enter a port from 1 to 65535.")).toBeVisible();
   await number.fill("9025");
+  await number.press("Enter");
   await expect(page.getByText("The port is saved for this PS4.")).toBeVisible();
   await expect.poll(async () => (await stored(page)).ports?.[TEST_PS4.addr]).toBe(9025);
   await page.reload();

@@ -1184,6 +1184,22 @@ void test_knock_ways()
         // the code never goes in the clear (the hub forwards this part): only that there is one
         CHECK(w2.ok() && std::strstr(k, "{\"via\":\"code\",") && std::strstr(k, "\"code\":true") &&
               !std::strstr(k, "K7P2Q9") && !std::strstr(k, "password"));
+        // let in before: only the seat's token
+        json::Writer w3(k, sizeof k);
+        knock_resume_object(w3, "seat-1");
+        CHECK(w3.ok() && !std::strcmp(k, "{\"resume\":\"seat-1\"}"));
+        // an "ok" names the seat held now: the token from before is replaced (its seat is gone)
+        json::Token t[8];
+        json::Doc d(t, 8);
+        char token[80] = "seat-1";
+        const char *ok = R"({"knock":"ok","token":"seat-2"})";
+        CHECK(d.parse(ok, std::strlen(ok)));
+        read_knock_seat(d, 0, token, sizeof token);
+        CHECK(!std::strcmp(token, "seat-2"));
+        const char *none = R"({"knock":"ok"})";
+        CHECK(d.parse(none, std::strlen(none)));
+        read_knock_seat(d, 0, token, sizeof token);
+        CHECK(!std::strcmp(token, "seat-2"));
     }
     route::Candidate w[4];
     int n = knock_ways("192.168.1.20:19310", "100.101.102.103:19310", w, 4);
@@ -1904,6 +1920,42 @@ void test_guest_host_goes_quiet()
         net::sleep_ms(5);
     }
     CHECK(back && sinks.ends.load() >= 1 && pc.said(1, "\"resume\":\"seat-token-1\""));
+    g.leave();
+    g.join();
+    pc.stop();
+}
+
+// Back to a room from Rooms, through this home's PS4Upload: the knock names the seat held for this
+// guest, and when that is gone it knocks once more as a new guest. A no to that is the answer.
+void test_guest_knocks_for_its_seat()
+{
+    static Mute pc;
+    CHECK(pc.start(R"({"knock":"no","why":"expired"})"));
+    static std::uint8_t buf[64 * 1024];
+    static NoSinks sinks;
+    static Guest g(sinks, buf, sizeof buf);
+    JoinExtras x;
+    std::snprintf(x.resume, sizeof x.resume, "%s", "seat-token-1");
+    std::snprintf(x.via, sizeof x.via, "%s", "rooms");
+    g.set_extras(x);
+    route::Candidate c;
+    c.kind = route::Kind::internet;
+    c.way = route::Way::bridge;
+    c.lobby = true;
+    std::snprintf(c.addr, sizeof c.addr, "%s", "127.0.0.1");
+    c.port = pc.port;
+    std::snprintf(c.room, sizeof c.room, "%s", "AbCdEfGhIjKlMnOpQrStUv");
+    g.set_routes(&c, 1);
+    CHECK(g.start("127.0.0.1", pc.port, "", "Sam", "13.0.6"));
+    bool refused = false;
+    for (int i = 0; i < 1000 && !refused; ++i)
+    {
+        refused = g.view().phase == GuestView::refused && pc.conns.load() >= 2;
+        net::sleep_ms(5);
+    }
+    CHECK(refused && pc.conns.load() == 2);
+    CHECK(pc.said(0, "\"knock\":{\"resume\":\"seat-token-1\"}") && !pc.said(0, "\"via\""));
+    CHECK(pc.said(1, "\"via\":\"rooms\"") && !pc.said(1, "seat-token-1"));
     g.leave();
     g.join();
     pc.stop();
@@ -3206,6 +3258,7 @@ int main()
     test_quiet();
     test_companion_computer_goes_quiet();
     test_guest_host_goes_quiet();
+    test_guest_knocks_for_its_seat();
     test_waiting_room_hub_goes_quiet();
     test_stay();
     test_names_shown();

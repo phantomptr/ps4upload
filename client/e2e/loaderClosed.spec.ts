@@ -1,7 +1,7 @@
 // Send helper finds nothing on port 9021 (the engine's 502 `loader_closed`), against the made-up
 // engine (fixtures/engine.ts): every place that sends it says how to start the ELF loader, "Start the
 // ELF loader with GoldHEN" sends the one for the PS4's firmware to 9090, then the helper to 9021,
-// and where no release knows the firmware it points to nexHEN. No engine runs and no PS4 is
+// where no release knows the firmware it is PS4Upload's own build, and past that it points to nexHEN. No engine runs and no PS4 is
 // contacted.
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { TEST_PS4, bodyOf, mockEngine, openScreen, seedConsole, watchErrors, type Answer } from "./fixtures/engine";
@@ -16,6 +16,8 @@ const elfldr = (tag: string) => ({
   current: { tag, file: "elfldr.elf", path: `/data/payloads/elfldr/${tag}/elfldr.elf`, size: 40960, downloaded_at: 1767225600 },
   versions: [],
 });
+/** PS4Upload's own build, where the engine puts it. */
+const OWN = "/data/elf-loader/elfldr.elf";
 const portOf = (req: Request) => new URL(req.url()).searchParams.get("port");
 
 interface Ps4 {
@@ -31,7 +33,7 @@ interface Ps4 {
 
 /** A PS4 with nothing on 9021 until an ELF loader went to 9090. */
 async function closedPs4(page: Page, ps4: Ps4) {
-  const seen = { helper: [] as (string | null)[], loader: [] as Record<string, unknown>[], downloads: [] as unknown[] };
+  const seen = { helper: [] as (string | null)[], loader: [] as Record<string, unknown>[], downloads: [] as unknown[], own: 0 };
   await mockEngine(page, (path, req): Answer | undefined => {
     if (path === "/api/version") return { body: { name: "ps4upload-engine", version: "0.0.36" } };
     if (path === "/api/ps4/status") return { body: ps4.status ?? { ok: false } };
@@ -47,6 +49,10 @@ async function closedPs4(page: Page, ps4: Ps4) {
       const tag = bodyOf(req).tag as string | undefined;
       seen.downloads.push(tag ?? null);
       return { body: elfldr(tag ?? "v0.7") };
+    }
+    if (path === "/api/payloads/elf-loader") {
+      seen.own += 1;
+      return { body: { path: OWN, size: 199984, sha256: "" } };
     }
     if (path === "/api/ps4/payloads/send") {
       if (ps4.no9090) return CLOSED;
@@ -107,6 +113,9 @@ test("Connection: a firmware that is not known is asked for, never guessed", asy
   await expect(card(page).getByTestId("loader-firmware")).toContainText("Which firmware is on the PS4?");
   await expect(start(page)).toHaveCount(0);
   await card(page).getByRole("button", { name: "13.52 – 14.04" }).click();
+  await expect(card(page)).toContainText("the app uses its own build of it");
+  await expect(start(page)).toBeEnabled();
+  await card(page).getByRole("button", { name: "Another firmware" }).click();
   await expect(card(page).getByTestId("loader-needs-nexhen")).toBeVisible();
   await expect(start(page)).toHaveCount(0);
   await card(page).getByRole("button", { name: "6.50 – 13.50" }).click();
@@ -144,11 +153,27 @@ for (const where of ["the update banner", "Connection"] as const) {
     expect(errors).toEqual([]);
   });
 
-  test(`An older helper on firmware 14.00: ${where} points to nexHEN and sends nothing`, async ({ page }) => {
+  test(`An older helper on firmware 14.00: ${where} starts our own ELF loader`, async ({ page }) => {
     const { errors, allow } = watchErrors(page);
     allow(/status of 502/);
     await seedConsole(page);
     const seen = await closedPs4(page, { status: { ok: true, version: "0.0.33", paired: true, firmware: "14.00" }, kept: "v0.7" });
+    await sendFrom(page);
+    await expect(card(page)).toContainText("It has not been tried on this firmware yet");
+    await start(page).click();
+    await expect(card(page)).toHaveCount(0, { timeout: 15000 });
+    expect(seen.own).toBe(1);
+    expect(seen.downloads).toEqual([]);
+    expect(seen.loader).toMatchObject([{ path: OWN, port: 9090 }]);
+    expect(seen.helper).toEqual(["9021", "9021"]);
+    expect(errors).toEqual([]);
+  });
+
+  test(`An older helper on firmware 14.50: ${where} points to nexHEN and sends nothing`, async ({ page }) => {
+    const { errors, allow } = watchErrors(page);
+    allow(/status of 502/);
+    await seedConsole(page);
+    const seen = await closedPs4(page, { status: { ok: true, version: "0.0.33", paired: true, firmware: "14.50" }, kept: "v0.7" });
     await sendFrom(page);
     await expect(card(page).getByTestId("loader-needs-nexhen")).toContainText("Use nexHEN instead");
     await expect(start(page)).toHaveCount(0);

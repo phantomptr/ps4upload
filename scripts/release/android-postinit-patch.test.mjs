@@ -137,6 +137,8 @@ test("MainActivity pins the text size and asks for the local network at launch",
     for (const code of ["needs-permission", "signed-differently", "not-an-app", "different-app", "not-downloaded", "no-dialog"]) {
       assert.ok(updater.includes(`"${code}"`), code);
     }
+    // A signer Android does not name is for Android to judge; a known, different one is refused.
+    assert.match(updater, /if \(a\.isEmpty\(\) \|\| b\.isEmpty\(\)\) return null\n\s*if \(a != b\) return "signed-differently"/);
     for (const state of ["idle", "writing", "confirm", "done", "cancelled", "failed"]) {
       assert.ok(updater.includes(`"${state}"`), state);
     }

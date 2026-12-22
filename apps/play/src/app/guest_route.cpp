@@ -180,13 +180,18 @@ bool Guest::route_open(net::WsClient &ws, int way, int *status) noexcept
     }
     char m[512];
     json::Writer w(m, sizeof m);
+    // Let in before: the knock names the seat held for this guest (as the app's own way does).
+    bool resuming = c.lobby && token_[0] && !knock_plain_;
     if (c.lobby)
     {
         // A room from Rooms (docs/ROOMS.md): the bridge knocks on the host's lobby for us; the
         // knock's answers come back here (a challenge is sealed here, the password never goes
         // to the bridge in the clear), then "open".
         w.raw("{\"bridge\":{\"v\":2,\"lobby\":").str(c.room).raw(",\"knock\":");
-        knock_json(w);
+        if (resuming)
+            knock_resume_object(w, token_);
+        else
+            knock_json(w);
         w.raw("}}");
     }
     else
@@ -215,6 +220,17 @@ bool Guest::route_open(net::WsClient &ws, int way, int *status) noexcept
         const int k = d.get(0, "knock");
         if (k >= 0)
         {
+            if (resuming && d.str_is(k, "no"))
+            {
+                // The seat is gone, and the bridge's try ends with a no: one more, as a new guest.
+                log("route: the seat is not held any more; asking the host again");
+                ws.close();
+                knock_plain_ = true;
+                const bool ok = route_open(ws, way, status);
+                knock_plain_ = false;
+                return ok;
+            }
+            resuming = false;
             // the lobby knock's answers, relayed (PROTOCOL.md "Knocks"); a challenge is sealed with
             // the bridge's own id on the hub (`gid`)
             char gid[40] = {};

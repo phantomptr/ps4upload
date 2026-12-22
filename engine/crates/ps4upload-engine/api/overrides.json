@@ -373,6 +373,7 @@
   "POST /api/net/speed-test": { "summary": "Measure the speed to and from a PS4 with a test file" },
   "POST /api/net/speed-test/{id}/cancel": { "summary": "Stop a speed test (its files are removed)" },
   "POST /api/payload/send": { "summary": "Send an ELF, or the helper built into the engine, to the PS4's loader (502 loader_closed: nothing answered on the port)" },
+  "POST /api/payloads/elf-loader": {"summary": "PS4Upload's own build of the ELF loader, as a file to send"},
   "POST /api/payloads/sources": {"summary": "Add a payload source: a catalog entry or a GitHub/Gitea repository"},
   "POST /api/payloads/sources/{id}/download": {"summary": "Download a release's payload file to this computer (it becomes current)"},
   "POST /api/payloads/sources/{id}/rollback": {"summary": "Make the kept copy before the current one current again"},

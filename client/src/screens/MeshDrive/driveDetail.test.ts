@@ -43,6 +43,7 @@ describe("driveDetailText", () => {
       "console_list_unreadable",
       "link_record_damaged",
       "too_many_for_console",
+      "clocks_differ",
     ]) {
       const said = driveDetailText(
         ((key: string, _: unknown, fallback: string) => `${key}|${fallback}`) as never,

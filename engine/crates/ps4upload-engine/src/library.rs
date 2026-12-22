@@ -284,7 +284,8 @@ pub async fn read_remote_icon(p: &Package) -> Result<Vec<u8>, String> {
 
 /// A package on a saved network source (`remote://<id>/<path>`), read through the cache: read
 /// again when its size or time changed. `stamp` is what a walk already said (size, time); without
-/// it the source is asked.
+/// it the source is asked. A failure is not kept: a server that was away for a moment would
+/// leave its packages unreadable until the engine starts again.
 pub async fn remote_package(
     cache: &std::sync::Arc<LibraryCache>,
     remote: &str,
@@ -317,11 +318,9 @@ pub async fn remote_package(
         p.modified = stamp.1;
         p
     });
-    cache
-        .by_path
-        .lock()
-        .unwrap()
-        .insert(key, (stamp, r.clone()));
+    if r.is_ok() {
+        cache.keep(&key, stamp, &r);
+    }
     r
 }
 
@@ -366,6 +365,9 @@ pub(crate) async fn console_package(
     r
 }
 
+/// What the first read of a package on a server brings.
+const HEAD: u64 = 64 << 10;
+
 async fn read_file(
     file: std::sync::Arc<dyn crate::sources::RemoteFile>,
     name: String,
@@ -375,10 +377,22 @@ async fn read_file(
     let path = remote.to_string();
     let handle = tokio::runtime::Handle::current();
     tokio::task::spawn_blocking(move || {
+        let fetch = |off: u64, len: u64| {
+            handle
+                .block_on(file.read_at(off, len))
+                .map_err(|e| e.to_string())
+        };
+        let mut head: Vec<u8> = Vec::new();
         let mut read = |off: u64, len: usize| -> Result<Vec<u8>, String> {
-            let b = handle
-                .block_on(file.read_at(off, len as u64))
-                .map_err(|e| e.to_string())?;
+            if off == 0 {
+                head = fetch(0, (len as u64).max(HEAD).min(size))?;
+            }
+            // The entry table sits soon after the header: brought with it, it is one request less.
+            let at = usize::try_from(off).unwrap_or(usize::MAX);
+            if let Some(b) = head.get(at..at.saturating_add(len)) {
+                return Ok(b.to_vec());
+            }
+            let b = fetch(off, len as u64)?;
             if b.len() != len {
                 return Err(CUT_SHORT.to_string());
             }
@@ -434,7 +448,8 @@ pub fn local_pkg(raw: Option<&str>) -> Result<PathBuf, Box<Response>> {
     Ok(path)
 }
 
-/// A package read through the cache (read again when its size or time changed).
+/// A package read through the cache (read again when its size or time changed, or when it could
+/// not be read).
 pub fn cached_package(cache: &LibraryCache, p: &Path) -> Result<Package, String> {
     let stamp = stamp_of(p).unwrap_or((0, 0));
     let hit = cache
@@ -449,11 +464,9 @@ pub fn cached_package(cache: &LibraryCache, p: &Path) -> Result<Package, String>
             pkg.modified = stamp.1;
             pkg
         });
-        cache
-            .by_path
-            .lock()
-            .unwrap()
-            .insert(p.to_path_buf(), (stamp, r.clone()));
+        if r.is_ok() {
+            cache.keep(p, stamp, &r);
+        }
         r
     })
 }
@@ -1068,6 +1081,45 @@ mod tests {
             "new name: {}",
             crate::pkg_rename::file_name(crate::pkg_rename::DEFAULT_PATTERN, &p)
         );
+    }
+
+    /// A package that could not be read once is read again the next time it is asked for.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_failed_read_is_not_kept() {
+        let dir = fixture::temp_dir("notkept");
+        let bytes = fixture::bytes(&fixture::Pkg::default());
+        let path = dir.join("a.pkg");
+        let cache = std::sync::Arc::new(LibraryCache::default());
+        std::fs::write(&path, vec![0u8; bytes.len()]).unwrap();
+        assert!(cached_package(&cache, &path).is_err());
+        let first = std::fs::metadata(&path).unwrap().modified().unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(first)
+            .unwrap();
+        assert!(cached_package(&cache, &path).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // The same for one on a server, whose size and time stay as they were.
+        let r = crate::sources::pool::testing::install_global(&[]);
+        let id = r
+            .store
+            .add(
+                crate::sources::store::conn("NAS", crate::sources::store::Protocol::Smb),
+                crate::sources::store::Secret::None,
+            )
+            .unwrap()
+            .conn
+            .id;
+        let at = format!("remote://{id}/not-kept/a.pkg");
+        let stamp = Some((bytes.len() as u64, 7));
+        assert!(remote_package(&cache, &at, stamp).await.is_err());
+        crate::sources::pool::testing::install_global(&[("/not-kept/a.pkg", bytes.as_slice())]);
+        let p = remote_package(&cache, &at, stamp).await.unwrap();
+        assert_eq!((p.title_id.as_str(), p.modified), ("CUSA33878", 7));
     }
 
     #[test]
