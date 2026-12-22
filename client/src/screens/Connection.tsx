@@ -401,7 +401,7 @@ function ConsoleCard({
     setSendResult(null);
     setLoaderClosed(false);
     try {
-      if (!(await sendHelperTo(c.addr, c.name, { how: "connection" }))) {
+      if (!(await sendHelperTo(c.addr, c.name, { how: "connection", showsLoaderHelp: true }))) {
         void refresh(true);
         return;
       }
@@ -664,7 +664,7 @@ function ConsoleCard({
             </div>
           </div>
         )}
-        {loaderClosed && !helperUp && <LoaderClosedCard addr={c.addr} name={c.name} onSent={helperSent} />}
+        {loaderClosed && (!helperUp || helperOld) && <LoaderClosedCard addr={c.addr} name={c.name} onSent={helperSent} />}
         {sendResult && (
           <p
             role="status"

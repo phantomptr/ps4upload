@@ -73,6 +73,37 @@ test("Connection: or the helper goes to GoldHEN's 9090", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+// #188: an update, so an older helper answers, and only GoldHEN's 9090 is open.
+for (const where of ["the update banner", "Connection"] as const) {
+  test(`An older helper runs: ${where} offers the loader help, and 9090 takes the update`, async ({ page }) => {
+    const { errors, allow } = watchErrors(page);
+    allow(/status of 502/);
+    await seedConsole(page);
+    const helperPorts: (string | null)[] = [];
+    await mockEngine(page, (path, req) => {
+      if (path === "/api/version") return { body: { name: "ps4upload-engine", version: "0.0.35" } };
+      if (path === "/api/ps4/status") return { body: { ok: true, version: "0.0.33", paired: true, firmware: "14.00" } };
+      if (path === "/api/payload/send") {
+        helperPorts.push(portOf(req));
+        return portOf(req) === "9090" ? { body: { ok: true, bytes: 1, helper: true } } : CLOSED;
+      }
+      return undefined;
+    });
+    if (where === "Connection") {
+      await openScreen(page, "/connection", "Connection");
+      await page.getByRole("button", { name: "Send helper" }).click();
+    } else {
+      await openScreen(page, "/files", "Files");
+      await page.getByTestId("helper-update-now").click();
+    }
+    await page.getByTestId("loader-closed").getByRole("button", { name: /^Or send the helper to 9090/ }).click();
+    await expect(page.getByTestId("loader-closed")).toHaveCount(0);
+    await expect(page.getByText("Helper sent", { exact: false }).first()).toBeVisible();
+    expect(helperPorts).toEqual(["9021", "9090"]);
+    expect(errors).toEqual([]);
+  });
+}
+
 test("Setup: the loader step says what to do with GoldHEN only, and a closed 9021 shows the card", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   allow(/status of 502/);

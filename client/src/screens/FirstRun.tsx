@@ -137,7 +137,7 @@ export default function FirstRun() {
     // The loader port goes with the PS4: Payloads and every later helper send use it.
     usePayloadsStore.getState().setPort(addr, port);
     try {
-      const sent = await sendHelperTo(addr, undefined, { port, how: `setup, port ${port}` });
+      const sent = await sendHelperTo(addr, undefined, { port, how: `setup, port ${port}`, showsLoaderHelp: true });
       if (!sent) {
         void check(addr);
         return;

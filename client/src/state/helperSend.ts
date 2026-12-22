@@ -3,12 +3,14 @@
  * is checked first (lib/helperGuard), and asked in the app's own dialog
  * (components/HelperSendDialogs). A helper is sent only when the person pressed for it.
  */
+import { create } from "zustand";
 import { EngineError, getConsoleStatus, getEngineVersion, sendHelper } from "../api/engine";
 import { meshAnnounce } from "../api/mesh";
 import type { AlertOptions, ConfirmOptions } from "../components/ConfirmDialog";
 import { logAction } from "../lib/appLog";
 import { helperSendError } from "../lib/errorText";
 import { busyText, replaceCheck, workText } from "../lib/helperGuard";
+import { showLoaderHelp } from "../lib/loaderStart";
 import { usePayloadsStore } from "../lib/payloads";
 import { track } from "./activity";
 import { recheckSoon } from "./consoleStatus";
@@ -37,7 +39,16 @@ export interface SendOptions {
   how: string;
   /** The person was already told it restarts the helper for the device using it. */
   explained?: boolean;
+  /** The screen shows LoaderClosedCard itself when nothing answers on the ELF loader's port. */
+  showsLoaderHelp?: boolean;
 }
+
+/** The PS4 whose ELF loader did not answer a send: the shell then shows how to start it
+ *  (components/HelperSendDialogs), whichever button was pressed. */
+export const useLoaderHelp = create<{ ps4: { addr: string; name?: string } | null; close: () => void }>((set) => ({
+  ps4: null,
+  close: () => set({ ps4: null }),
+}));
 
 /** How long a send waits to hear what other devices do on the PS4. */
 const MESH_WAIT_MS = 4000;
@@ -115,6 +126,7 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
   try {
     await send(may === "confirmed");
   } catch (e) {
+    if (showLoaderHelp(e, port) && !opts.showsLoaderHelp) useLoaderHelp.setState({ ps4: { addr, name } });
     // The engine knows of something this app did not see just before (another device started, a
     // newer helper): the same question, then once more.
     const refused = e instanceof EngineError && e.status === 409 && (e.reason === "helper_newer" || e.reason === "console_busy");

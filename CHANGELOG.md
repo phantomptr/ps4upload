@@ -9,6 +9,10 @@ What's new in PS4Upload, written for humans.
 - **The app and its helper programs are built with newer tools and libraries.** Nothing should look
   or work differently. If something that worked in 0.0.35 stopped working, please make a report on
   the Bug Report page. Not tested on a PS4 yet.
+- **Updating the helper with only GoldHEN's loader open (#188).** When nothing answers on port 9021,
+  every place that sends the helper now offers to start the ELF loader or to use port 9090. Before,
+  the update banner, Home and Play only showed the error, and Connection showed nothing when an
+  older helper was running. Not tested on a PS4 yet.
 - **Retrying an upload sends the files that are missing.** If an upload stopped or failed, and you
   deleted some of its finished files on the PS4 before you pressed Retry, those files stayed
   missing. Now they are sent again. Needs the updated helper. Not tested on a PS4 yet.

@@ -21,7 +21,18 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * the ELF loader is started by sending it to GoldHEN's loader on 9090, then the helper goes to
  * 9021. Or the helper goes to 9090 itself. Nothing here probes a loader port: each press is a send.
  */
-export function LoaderClosedCard({ addr, name, onSent }: { addr: string; name?: string; onSent: () => void }) {
+export function LoaderClosedCard({
+  addr,
+  name,
+  onSent,
+  onHelp,
+}: {
+  addr: string;
+  name?: string;
+  onSent: () => void;
+  /** The Help link was followed: a dialog around the card goes out of the way. */
+  onHelp?: () => void;
+}) {
   const tr = useTr();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   // Leaving the screen stops nothing: it is kept, and shows how the send went when it is back.
@@ -30,7 +41,7 @@ export function LoaderClosedCard({ addr, name, onSent }: { addr: string; name?: 
   const sendHelper = async (port: number) => {
     setPhase({ kind: "busy", step: "helper" });
     try {
-      const sent = await sendHelperTo(addr, name, { port, how: `loader help, port ${port}` });
+      const sent = await sendHelperTo(addr, name, { port, how: `loader help, port ${port}`, showsLoaderHelp: true });
       setPhase({ kind: "idle" });
       if (sent) onSent();
     } catch (e) {
@@ -93,7 +104,7 @@ export function LoaderClosedCard({ addr, name, onSent }: { addr: string; name?: 
       </div>
       <p>
         {tr("loader_closed_nexhen")}{" "}
-        <Link to={faqLink("loader")} className="font-medium text-[var(--color-accent-bright)] underline">
+        <Link to={faqLink("loader")} onClick={onHelp} className="font-medium text-[var(--color-accent-bright)] underline">
           {tr("loader_closed_help")}
         </Link>
       </p>
