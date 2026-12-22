@@ -48,6 +48,22 @@ static int yes(void *ctx) {
     return 1;
 }
 
+/* How many snapshots `tag` has, and how many of them are marked partial. */
+static int count(const char *tag, int *partial) {
+    char list[4096], mark[PATH_MAX + 128];
+    const char *p = list;
+    int n = 0;
+    *partial = 0;
+    if (backup_list(tag, list, sizeof list) <= 0) return -1;
+    while ((p = strstr(p, "\"timestamp\":"))) {
+        p += 12;
+        n++;
+        snprintf(mark, sizeof mark, "%s/backups/%s/%lld/.partial", root, tag, atoll(p));
+        *partial += access(mark, F_OK) == 0;
+    }
+    return n;
+}
+
 int main(void) {
     char tmpl[PATH_MAX], list[4096], small[64], cmd[PATH_MAX + 32], bk[PATH_MAX + 64];
     const char *tmp = getenv("TMPDIR");
@@ -135,6 +151,38 @@ int main(void) {
         snprintf(last, sizeof last, "\"timestamp\":%lld,", (long long)r2.timestamp);
         CHECK(strstr(list, last) != NULL);
         CHECK(strstr(list, "\"files\":2,\"bytes\":7}") != NULL);
+    }
+    /* A snapshot with a file that could not be kept is partial: it never pushes out a whole one,
+     * and only one is kept beside the five. */
+    {
+        backup_result_t whole;
+        int part;
+        CHECK(count("keep", &part) == 5 && part == 0);
+        put(at("src/bad\nname"), "x");
+        CHECK(backup_snapshot("keep", at("src"), NULL, &r2) == BACKUP_OK && r2.failed == 1 && r2.files == 2);
+        CHECK(count("keep", &part) == 6 && part == 1);
+        CHECK(backup_snapshot("keep", at("src"), NULL, &r2) == BACKUP_OK);
+        CHECK(count("keep", &part) == 6 && part == 1);
+        /* what it has goes back like any other's */
+        put(at("src/a/b_c"), "changed");
+        CHECK(backup_restore("keep", r2.timestamp, NULL, &whole) == BACKUP_OK && whole.files == 2 && whole.skipped == 0);
+        CHECK(holds(at("src/a/b_c"), "mine"));
+        /* a whole one pushes the partial out first, then the oldest */
+        unlink(at("src/bad\nname"));
+        CHECK(backup_snapshot("keep", at("src"), NULL, &r2) == BACKUP_OK && r2.failed == 0);
+        CHECK(count("keep", &part) == 5 && part == 0);
+        /* a delete takes the mark with it */
+        put(at("src/bad\nname"), "x");
+        CHECK(backup_snapshot("part", at("src"), NULL, &whole) == BACKUP_OK && count("part", &part) == 1 && part == 1);
+        CHECK(backup_delete("part", whole.timestamp) == 0 && access(at("backups/part"), F_OK) != 0);
+        unlink(at("src/bad\nname"));
+        /* a folder whose list breaks off is a failure, not its end */
+        mkdir(at("two"), 0777);
+        put(at("two/f"), "1");
+        backup_test_fail_reads(1);
+        CHECK(backup_snapshot("cut", at("two"), NULL, &whole) == BACKUP_FAILED && whole.failed == 1);
+        backup_test_fail_reads(0);
+        CHECK(access(at("backups/cut"), F_OK) != 0);
     }
     /* A full list says so and stays inside the buffer. */
     i = backup_list(NULL, small, sizeof small);

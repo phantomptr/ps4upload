@@ -53,6 +53,8 @@
 #include "ava1_trust.h"
 #include "config.h"
 #include "minion_conf.h"
+#include "minion_queue.h"
+#include "minion_saves.h"
 #include "fan.h"
 #include "fs_delete.h"
 #include "zip_extract.h"
@@ -125,14 +127,16 @@ static int node_info(uint8_t *out, size_t cap, size_t *out_len) {
 }
 
 /* node.status: PS5Upload's NodeStatus. `ps5_kernel` (the schema's name) carries the PS4 firmware
- * ("9.00"); the `caps` extension says which console this is and what this helper serves. */
+ * ("9.00"); the `caps` extension says which console this is, what this helper serves, and in `busy`
+ * what runs here that a newer helper in its place would cut off (Minion's work, an extract: no
+ * device's own job shows it). Only atomics are read for it: a status never waits for a drive. */
 int sceKernelIsAuthenticNeo(void);
 
 static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     static const char version[] = PS4UPLOAD_VERSION;
     ava1_node_status_t st;
     ava1_w_t w;
-    char caps[160];
+    char caps[256];
     memset(&st, 0, sizeof st);
     st.version = (const uint8_t *)version;
     st.version_len = (uint16_t)(sizeof version - 1);
@@ -145,8 +149,9 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     st.ucred_elevated = (uint8_t)(G.elevated ? 1 : 0);
     st.max_transfer_streams = 4;
     /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
-    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1,\"cheats\":1,\"shell\":1,\"minion\":1}", G.firmware,
-             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4");
+    snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1,\"cheats\":1,\"shell\":1,\"minion\":1,"
+             "\"busy\":{\"uploads\":0,\"install\":%d,\"extract\":%d,\"saves\":%d}}", G.firmware,
+             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4", mq_needs_helper(), zip_extract_busy(), ms_busy());
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
     st.caps_len = (uint16_t)strlen(caps);

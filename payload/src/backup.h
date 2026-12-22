@@ -1,7 +1,9 @@
 /* Console snapshots (PS5Upload's tag-based backup): files and folders copied into
  * /data/ps4upload/backups/<tag>/<unix time>/ on the PS4 itself, and put back from there.
  *
- * A snapshot is a flat folder: a .manifest ("<name>\t<original path>" per file) and the files.
+ * A snapshot is a flat folder: a .manifest ("<name>\t<original path>" per file) and the files, and a
+ * .partial when not all of it could be kept (what is there is listed and put back like any other).
+ * A partial one never pushes out a whole one, and is the first to go.
  * job.run BACKUP_SNAPSHOT {"tag","path"} and BACKUP_RESTORE {"tag","timestamp"} answer a JSON
  * result; backup.list and backup.delete are plain calls.
  *
@@ -14,7 +16,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Files' Snapshots says both: SNAPSHOTS_KEPT_PER_NAME and SNAPSHOT_MAX_DEPTH. */
+/* Files' Snapshots says both: SNAPSHOTS_KEPT_PER_NAME and SNAPSHOT_MAX_DEPTH. (One partial
+ * snapshot may be kept beside five whole ones.) */
 #define BACKUPS_KEEP_PER_TAG 5
 #define BACKUP_MAX_DEPTH 8
 
@@ -51,6 +54,8 @@ int backup_list(const char *tag_filter, char *buf, size_t cap);
 
 #ifdef BACKUP_HOST_TEST
 void backup_test_root(const char *root);
+/* Reading a folder fails at its first name (a drive pulled out). */
+void backup_test_fail_reads(int on);
 #else
 /* backup.list {"tag"?} and backup.delete {"tag","timestamp"}: 0 with the JSON in out, or -1. */
 int backup_list_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);

@@ -122,6 +122,10 @@ extern const mroute_t minion_routes_collection[]; /* minion_collection.c: /colle
 extern const mroute_t minion_routes_cheats[];     /* minion_cheats.c: /cheats... */
 extern const mroute_t minion_routes_payloads[];   /* minion_payloads.c: /payloads... */
 
+/* The helper's stop, after minion_server_stop: waits up to `ms` for a look through the Collection's
+ * folders to end (it sees the stop between two packages). 1 none runs any more. */
+int minion_collection_wait(int ms);
+
 /* The request's route (minion_pages.c): the server calls it after its checks. */
 void minion_route(const mh_req_t *req, const char *body, size_t body_len, int fd);
 

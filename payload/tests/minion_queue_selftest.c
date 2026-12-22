@@ -37,6 +37,7 @@ enum { ST_DONE_AFTER_3 = 0, ST_NEVER, ST_ERROR, ST_REFUSED };
 static int g_status_mode, g_status_calls, g_start_already, g_cancelled, g_installed;
 /* Set by the queue's worker thread, read here. */
 static volatile int g_serve_stopped;
+static int g_kept, g_needed_at_start; /* __atomic */
 
 static void logit(const char *s) {
     pthread_mutex_lock(&g_mu);
@@ -74,6 +75,7 @@ int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
     int calls;
     if (apps_json_str(body, len, "op", op, sizeof op) != 0) return put(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     logit(body);
+    if (!strcmp(op, "uninstall")) CHECK(mq_needs_helper());
     if (!strcmp(op, "uninstall")) return put(out, cap, out_len, "{\"ok\":true,\"title_id\":\"CUSA12345\"}");
     if (!strcmp(op, "start") || !strcmp(op, "start_url")) {
         if (g_start_already) {
@@ -137,11 +139,15 @@ uint32_t msmb_serve_start(const char *id, const char *rel, char *url, size_t uca
     (void)id;
     (void)err;
     (void)ecap;
+    __atomic_store_n(&g_needed_at_start, mq_needs_helper(), __ATOMIC_RELEASE);
     snprintf(url, ucap, "http://127.0.0.1:9134/5/%s", strrchr(rel, '/') + 1);
     *size = FAKE_SIZE;
     return 5;
 }
 void msmb_serve_stop(uint32_t session) { g_serve_stopped = (int)session; }
+void msmb_serve_keep(uint32_t session) {
+    if (session == 5) (void)__atomic_add_fetch(&g_kept, 1, __ATOMIC_ACQ_REL);
+}
 
 int net_fetch_mem(const char *url, size_t max, char **body, size_t *len, const net_fetch_opts_t *o, char *err,
                   size_t ecap) {
@@ -306,6 +312,8 @@ static void test_runs(void) {
                     "\",\"type\":\"PS4GD\",\"size\":\"98304\",\"patch\":\"0\""));
     CHECK(found_log("\"op\":\"status\",\"task\":\"7\""));
     CHECK(wait_serve_stopped(5));
+    /* its session was kept with every look at the install, and the helper said it was needed */
+    CHECK(__atomic_load_n(&g_kept, __ATOMIC_ACQUIRE) == 3 && __atomic_load_n(&g_needed_at_start, __ATOMIC_ACQUIRE));
     CHECK(mq_get(id, &it) && !strcmp(it.label, "Fake Game") && !strcmp(it.title_id, "CUSA12345") &&
           !strcmp(it.version, "01.00") && it.done == it.size && it.size == 300);
 

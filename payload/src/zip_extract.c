@@ -46,6 +46,10 @@ typedef struct {
     uint8_t buf[COPY_BUF];
 } x_t;
 
+static int g_live; /* __atomic: extracts running */
+
+int zip_extract_busy(void) { return __atomic_load_n(&g_live, __ATOMIC_ACQUIRE) > 0; }
+
 static int rd_at(void *ctx, uint64_t off, void *buf, size_t n) {
     x_t *x = ctx;
     size_t got = 0;
@@ -267,6 +271,7 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
         ava1_op_message(c, "zip_oom");
         return AVA1_ERR_INTERNAL;
     }
+    (void)__atomic_add_fetch(&g_live, 1, __ATOMIC_ACQ_REL);
     x->c = c;
     x->zfd = -1;
     x->out_fd = -1;
@@ -366,6 +371,7 @@ out:
     if (x->zfd >= 0) close(x->zfd);
     if (x->out_fd >= 0) close(x->out_fd);
     free(x);
+    (void)__atomic_sub_fetch(&g_live, 1, __ATOMIC_ACQ_REL);
     return rc;
 }
 

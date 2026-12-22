@@ -18,5 +18,7 @@
 #define PS4UPLOAD_ZIP_EXTRACT_H
 
 void zip_extract_register(void);
+/* 1 while an extract runs. Never waits. */
+int zip_extract_busy(void);
 
 #endif

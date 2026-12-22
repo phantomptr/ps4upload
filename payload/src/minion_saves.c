@@ -51,14 +51,38 @@
 #define MS_TMP_IMAGE ".minion-put-image"
 #define MS_TMP_KEY ".minion-put-key"
 #define MS_TMP_OLD ".minion-put-old"
+/* In a backup's folder while it is being made or removed: with it and no whole backup.json, the
+ * folder is what a power cut, a pulled drive or a stop left behind. */
+#define MS_PARTIAL "partial.tmp"
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_busy; /* __atomic: g_lock is held */
+
+static int take(void) {
+    if (pthread_mutex_trylock(&g_lock) != 0) return 0;
+    __atomic_store_n(&g_busy, 1, __ATOMIC_RELEASE);
+    return 1;
+}
+
+static void let_go(void) {
+    __atomic_store_n(&g_busy, 0, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&g_lock);
+}
+
+int ms_busy(void) { return __atomic_load_n(&g_busy, __ATOMIC_ACQUIRE); }
 
 #ifdef MS_HOST_TEST
 int ms_test_running;
+int ms_test_stop_after = -1;
 static void keep_alive(void) {}
+static int stop_now(void) {
+    if (ms_test_stop_after > 0) ms_test_stop_after--;
+    else return ms_test_stop_after == 0;
+    return 0;
+}
 #else
 static void keep_alive(void) { minion_extend_deadline(30000); }
+static int stop_now(void) { return minion_server_stopping(); }
 #endif
 
 /* ---- pure parts ---- */
@@ -281,8 +305,8 @@ static int find_file(const files_t *f, const char *name) {
 }
 
 /* Copies the regular file src (never through a link) to a new file dst (one left there is
- * replaced), synced. 0, or -1 with r->why. */
-static int copy_file(const char *src, const char *dst, uint8_t *buf, ms_result_t *r) {
+ * replaced), synced; `whole`: to its end even while the helper stops. 0, or -1 with r->why. */
+static int copy_file(const char *src, const char *dst, uint8_t *buf, int whole, ms_result_t *r) {
     int in, out, rc = 0;
     struct stat st;
     in = open(src, O_RDONLY | O_NOFOLLOW);
@@ -299,7 +323,13 @@ static int copy_file(const char *src, const char *dst, uint8_t *buf, ms_result_t
         return -1;
     }
     for (;;) {
-        ssize_t got = read(in, buf, MS_CHUNK), at = 0;
+        ssize_t got, at = 0;
+        if (!whole && stop_now()) {
+            set_why(r, "the helper is stopping");
+            rc = -1;
+            break;
+        }
+        got = read(in, buf, MS_CHUNK);
         if (got == 0) break;
         if (got < 0) {
             if (errno == EINTR) continue;
@@ -334,10 +364,37 @@ static int copy_file(const char *src, const char *dst, uint8_t *buf, ms_result_t
     return rc;
 }
 
-/* Removes one of our own backup folders (files and user folders, two levels, no links). */
+/* The mark of a backup that is not whole, on the drive: 0, or -1 with errno. */
+static int put_mark(const char *dir) {
+    char p[PATH_MAX];
+    int fd, ok, e;
+    if ((size_t)snprintf(p, sizeof p, "%s/" MS_PARTIAL, dir) >= sizeof p) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if ((fd = open(p, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644)) < 0) return -1;
+    ok = fsync(fd) == 0;
+    e = errno;
+    close(fd);
+    errno = e;
+    return ok ? 0 : -1;
+}
+
+/* A name in the backup folder dir, removed. */
+static void drop_name(const char *dir, const char *name) {
+    char p[PATH_MAX];
+    if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, name) < sizeof p) (void)unlink(p);
+}
+
+/* Removes one of our own backup folders (files and user folders, two levels, no links). Marked
+ * first, backup.json next and the mark last: what a cut leaves is never taken for a whole one, and
+ * the next backup sweeps it. */
 static void remove_backup(const char *dir) {
-    DIR *d = opendir(dir);
+    DIR *d;
     struct dirent *e;
+    (void)put_mark(dir);
+    drop_name(dir, "backup.json");
+    d = opendir(dir);
     if (d) {
         while ((e = readdir(d)) != NULL) {
             char p[PATH_MAX];
@@ -357,12 +414,13 @@ static void remove_backup(const char *dir) {
                     closedir(u);
                 }
                 (void)rmdir(p);
-            } else if (!S_ISDIR(st.st_mode)) {
+            } else if (!S_ISDIR(st.st_mode) && strcmp(e->d_name, MS_PARTIAL) != 0) {
                 (void)unlink(p);
             }
         }
         closedir(d);
     }
+    drop_name(dir, MS_PARTIAL);
     (void)rmdir(dir);
 }
 
@@ -451,7 +509,8 @@ static int make_root(const char *root) {
 static uint64_t free_on(const char *path) {
     struct statfs st;
     if (statfs(path, &st) != 0) return 0;
-    return (uint64_t)st.f_bavail * (uint64_t)st.f_bsize;
+    /* (below zero on a drive filled into its reserve) */
+    return (int64_t)st.f_bavail > 0 ? (uint64_t)st.f_bavail * (uint64_t)st.f_bsize : 0;
 }
 
 static void make_stamp(char *out, size_t cap, const char *suffix) {
@@ -482,16 +541,16 @@ static int users_with(const char *tid, char users[][9], int max, char (*only)[9]
     return n;
 }
 
-/* The backup itself (g_lock held). */
-/* What backup.json says: its name and number (none: "" and 0). */
-static void read_meta(const char *bdir, char *label, size_t cap, long *seq) {
-    char p[PATH_MAX], t[512], *a;
+/* What backup.json says: its name and number (none: "" and 0). 1 when the backup is whole: the
+ * file is written last and says how many files there are. */
+static int read_meta(const char *bdir, char *label, size_t cap, long *seq) {
+    char p[PATH_MAX], t[2048], *a;
     int fd;
     ssize_t n = 0;
     if (cap) label[0] = 0;
     *seq = 0;
     if ((size_t)snprintf(p, sizeof p, "%s/backup.json", bdir) >= sizeof p || (fd = open(p, O_RDONLY | O_NOFOLLOW)) < 0)
-        return;
+        return 0;
     n = read(fd, t, sizeof t - 1);
     close(fd);
     t[n > 0 ? n : 0] = 0;
@@ -504,6 +563,31 @@ static void read_meta(const char *bdir, char *label, size_t cap, long *seq) {
             label[e - (a + 9)] = 0;
             if (!ms_label_ok(label)) label[0] = 0;
         }
+    }
+    return strstr(t, "\"files\":") != NULL;
+}
+
+/* Removes what backups of tid that were cut off left behind, wherever they are: only a folder with
+ * the mark and no whole backup.json (g_lock held: none is being made). */
+static void sweep_partial(const char *tid) {
+    int at;
+    for (at = 0; at < MS_AT_MAX; at++) {
+        char root[PATH_MAX], tdir[PATH_MAX];
+        DIR *d;
+        struct dirent *e;
+        if (!ms_root(at, root, sizeof root)) continue;
+        if ((size_t)snprintf(tdir, sizeof tdir, "%s/%s", root, tid) >= sizeof tdir || !(d = opendir(tdir))) continue;
+        while ((e = readdir(d)) != NULL) {
+            char b[PATH_MAX], m[PATH_MAX], label[MS_LABEL_MAX + 1];
+            struct stat st;
+            long s;
+            if (!ms_stamp_ok(e->d_name) || (size_t)snprintf(b, sizeof b, "%s/%s", tdir, e->d_name) >= sizeof b ||
+                (size_t)snprintf(m, sizeof m, "%s/" MS_PARTIAL, b) >= sizeof m || lstat(b, &st) != 0 ||
+                !S_ISDIR(st.st_mode) || lstat(m, &st) != 0 || read_meta(b, label, sizeof label, &s))
+                continue;
+            remove_backup(b);
+        }
+        closedir(d);
     }
 }
 
@@ -521,7 +605,7 @@ static long next_seq(const char *tid) {
             char b[PATH_MAX], label[MS_LABEL_MAX + 1];
             long s;
             if (!ms_stamp_ok(e->d_name) || (size_t)snprintf(b, sizeof b, "%s/%s", tdir, e->d_name) >= sizeof b) continue;
-            read_meta(b, label, sizeof label, &s);
+            (void)read_meta(b, label, sizeof label, &s);
             if (s > top) top = s;
         }
         closedir(d);
@@ -529,6 +613,7 @@ static long next_seq(const char *tid) {
     return top + 1;
 }
 
+/* The backup itself (g_lock held). */
 static int backup_locked(const char *tid, int at, const char *label, const char *suffix, char (*only)[9], int n_only,
                          ms_result_t *r) {
     char users[MS_USERS_MAX][9], tdir[PATH_MAX], sdir[PATH_MAX], root[PATH_MAX];
@@ -537,6 +622,7 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
     uint8_t *buf = NULL;
     FILE *js;
     int rc = MS_ERR;
+    sweep_partial(tid);
     nu = users_with(tid, users, MS_USERS_MAX, only, n_only);
     if (!(f = malloc(sizeof *f)) || !(buf = malloc(MS_CHUNK))) {
         snprintf(r->why, sizeof r->why, "out of memory");
@@ -584,6 +670,11 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
         }
         sleep(1);
     }
+    if (put_mark(sdir) != 0) {
+        set_why(r, "the backup folder can't be written (%s)", strerror(errno));
+        remove_backup(sdir);
+        goto out;
+    }
     for (i = 0; i < nu; i++) {
         char from[PATH_MAX], to[PATH_MAX];
         if (!ms_save_dir(users[i], tid, from, sizeof from)) continue;
@@ -600,7 +691,7 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
         for (k = 0; k < f->n; k++) {
             char a[PATH_MAX], b[PATH_MAX];
             if ((size_t)snprintf(a, sizeof a, "%s/%s", from, f->name[k]) >= sizeof a ||
-                (size_t)snprintf(b, sizeof b, "%s/%s", to, f->name[k]) >= sizeof b || copy_file(a, b, buf, r) != 0) {
+                (size_t)snprintf(b, sizeof b, "%s/%s", to, f->name[k]) >= sizeof b || copy_file(a, b, buf, 0, r) != 0) {
                 /* a backup that is not whole is not kept */
                 remove_backup(sdir);
                 r->files = 0;
@@ -625,7 +716,8 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
                     next_seq(tid));
             if (label && label[0] && ms_label_ok(label)) fprintf(js, ",\"label\":\"%s\"", label);
             fprintf(js, "}\n");
-            jrc = ferror(js) ? -1 : 0;
+            /* on the drive before the mark goes */
+            jrc = fflush(js) != 0 || ferror(js) || fsync(fileno(js)) != 0 ? -1 : 0;
             if (fclose(js) != 0) jrc = -1;
         }
         /* Its name, number and users are in it: a backup without it is not whole either. */
@@ -635,6 +727,7 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
             r->files = 0;
             goto out;
         }
+        drop_name(sdir, MS_PARTIAL);
     }
     rc = MS_OK;
 out:
@@ -650,14 +743,14 @@ int ms_backup(const char *tid, const char *label, ms_result_t *r) {
         snprintf(r->why, sizeof r->why, "not a title ID");
         return MS_ERR;
     }
-    if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
+    if (!take()) return MS_BUSY;
     if (label && !ms_label_ok(label)) {
-        pthread_mutex_unlock(&g_lock);
+        let_go();
         snprintf(r->why, sizeof r->why, "the name can't be used");
         return MS_ERR;
     }
     rc = backup_locked(tid, ms_where(), label, "", NULL, 0, r);
-    pthread_mutex_unlock(&g_lock);
+    let_go();
     return rc;
 }
 
@@ -680,20 +773,27 @@ static int game_running(const char *tid) {
 
 /* Puts one save back in dir: image then key, each through a temporary name; a key that can't be
  * put in place after its image was brings the image the PS4 had back (from `old`, the copy made
- * first). 0, or -1 with r->why. */
+ * first). A stop of the helper is seen before the first rename or not at all: never an image
+ * without its key. 0, or -1 with r->why. */
 static int put_pair(const char *dir, const char *bdir, const char *image, const char *key, const char *old,
                     uint8_t *buf, ms_result_t *r) {
     char ti[PATH_MAX], tk[PATH_MAX], di[PATH_MAX], dk[PATH_MAX], s[PATH_MAX];
     snprintf(ti, sizeof ti, "%s/" MS_TMP_IMAGE, dir);
     snprintf(tk, sizeof tk, "%s/" MS_TMP_KEY, dir);
     if (image) {
-        if ((size_t)snprintf(s, sizeof s, "%s/%s", bdir, image) >= sizeof s || copy_file(s, ti, buf, r) != 0) return -1;
+        if ((size_t)snprintf(s, sizeof s, "%s/%s", bdir, image) >= sizeof s || copy_file(s, ti, buf, 0, r) != 0) return -1;
     }
     if (key) {
-        if ((size_t)snprintf(s, sizeof s, "%s/%s", bdir, key) >= sizeof s || copy_file(s, tk, buf, r) != 0) {
+        if ((size_t)snprintf(s, sizeof s, "%s/%s", bdir, key) >= sizeof s || copy_file(s, tk, buf, 0, r) != 0) {
             (void)unlink(ti);
             return -1;
         }
+    }
+    if (stop_now()) {
+        set_why(r, "the helper is stopping");
+        (void)unlink(ti);
+        (void)unlink(tk);
+        return -1;
     }
     if (image) {
         snprintf(di, sizeof di, "%s/%s", dir, image);
@@ -716,7 +816,7 @@ static int put_pair(const char *dir, const char *bdir, const char *image, const 
                 ms_result_t scratch;
                 memset(&scratch, 0, sizeof scratch);
                 snprintf(to, sizeof to, "%s/" MS_TMP_OLD, dir);
-                if (copy_file(old, to, buf, &scratch) == 0 && rename(to, di) != 0) (void)unlink(to);
+                if (copy_file(old, to, buf, 1, &scratch) == 0 && rename(to, di) != 0) (void)unlink(to);
             }
             return -1;
         }
@@ -726,11 +826,12 @@ static int put_pair(const char *dir, const char *bdir, const char *image, const 
 }
 
 int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
-    char bdir[PATH_MAX], users[MS_USERS_MAX][9], safety[PATH_MAX], root[PATH_MAX];
+    char bdir[PATH_MAX], users[MS_USERS_MAX][9], safety[PATH_MAX], root[PATH_MAX], label[MS_LABEL_MAX + 1];
     struct stat st;
     DIR *d;
     struct dirent *e;
-    int nu = 0, i, k, rc = MS_ERR;
+    int nu = 0, i, k, stopped = 0, rc = MS_ERR;
+    long seq;
     uint64_t need = 0;
     files_t *f = NULL;
     uint8_t *buf = NULL;
@@ -742,8 +843,12 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         snprintf(r->why, sizeof r->why, "no such backup");
         return MS_ERR;
     }
-    if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
+    if (!take()) return MS_BUSY;
     r->at = at;
+    if (!read_meta(bdir, label, sizeof label, &seq)) {
+        set_why(r, "this backup was cut off before it was finished, so it can't be put back");
+        goto out;
+    }
     if (game_running(tid)) {
         rc = MS_RUNNING;
         goto out;
@@ -804,7 +909,7 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         if (b == MS_OK) snprintf(safety, sizeof safety, MS_BACKUPS "/%s/%s", tid, s.stamp);
         else safety[0] = 0;
     }
-    for (i = 0; i < nu; i++) {
+    for (i = 0; i < nu && !stopped; i++) {
         char from[PATH_MAX], dir[PATH_MAX];
         int wrote = 0;
         if (!ms_save_dir(users[i], tid, dir, sizeof dir)) continue;
@@ -817,6 +922,7 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
             const char *nm = f->name[k], *image = NULL, *key = NULL;
             char other[220], old[PATH_MAX];
             int has_old = 0;
+            if ((stopped = stop_now())) break;
             if (strncmp(nm, "sdimg_", 6) == 0) {
                 image = nm;
                 snprintf(other, sizeof other, "%s.bin", nm + 6);
@@ -842,8 +948,12 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         snprintf(r->stamp, sizeof r->stamp, "%s", sl ? sl + 1 : "");
     }
     rc = r->files > 0 || r->failed == 0 ? MS_OK : MS_ERR;
+    if (stopped || (r->failed && stop_now())) { /* (a stop within the last save) */
+        set_why(r, "the helper is stopping: not every save was put back");
+        rc = MS_ERR;
+    }
 out:
-    pthread_mutex_unlock(&g_lock);
+    let_go();
     free(f);
     free(buf);
     return rc;
@@ -859,9 +969,9 @@ int ms_delete(const char *tid, int at, const char *stamp, ms_result_t *r) {
         snprintf(r->why, sizeof r->why, "no such backup");
         return MS_ERR;
     }
-    if (pthread_mutex_trylock(&g_lock) != 0) return MS_BUSY;
+    if (!take()) return MS_BUSY;
     remove_backup(bdir);
-    pthread_mutex_unlock(&g_lock);
+    let_go();
     if (lstat(bdir, &st) == 0) {
         snprintf(r->why, sizeof r->why, "the backup could not be deleted (%s)", strerror(errno));
         return MS_ERR;
@@ -894,7 +1004,7 @@ int ms_list(const char *tid, ms_entry_t *out, int max) {
             it.at = at;
             if (strlen(e->d_name) >= sizeof it.stamp) continue; /* (ms_stamp_ok: never) */
             memcpy(it.stamp, e->d_name, strlen(e->d_name) + 1);
-            read_meta(b, it.label, sizeof it.label, &it.seq);
+            if (!read_meta(b, it.label, sizeof it.label, &it.seq)) continue; /* cut off: not a backup */
             /* keep the newest `max`, newest first */
             for (i = 0; i < n && entry_newer(&out[i], &it); i++) {}
             if (i >= max) continue;

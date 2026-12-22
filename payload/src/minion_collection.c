@@ -50,6 +50,8 @@ static struct {
     int generation; /* a change of folders makes a running scan's result stale */
 } g_scan;
 
+static int g_scanning; /* __atomic: the scan's thread runs, to its last line */
+
 static int64_t mono_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -235,20 +237,34 @@ static void *scan_thread(void *arg) {
     pthread_mutex_unlock(&g_mu);
     free(s.c);
     free(f);
+    __atomic_store_n(&g_scanning, 0, __ATOMIC_RELEASE);
     return NULL;
+}
+
+int minion_collection_wait(int ms) {
+    int on;
+    while ((on = __atomic_load_n(&g_scanning, __ATOMIC_ACQUIRE)) && ms > 0) {
+        usleep(50 * 1000);
+        ms -= 50;
+    }
+    return !on;
 }
 
 /* Under g_mu: starts a scan unless one runs. */
 static void scan_start_locked(void) {
     pthread_t t;
     pthread_attr_t a;
-    if (g_scan.running) return;
+    if (g_scan.running || __atomic_load_n(&g_scanning, __ATOMIC_ACQUIRE)) return;
     g_scan.running = 1;
+    __atomic_store_n(&g_scanning, 1, __ATOMIC_RELEASE);
     g_scan.found = 0;
     pthread_attr_init(&a);
     pthread_attr_setstacksize(&a, 256 * 1024);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    if (pthread_create(&t, &a, scan_thread, NULL) != 0) g_scan.running = 0;
+    if (pthread_create(&t, &a, scan_thread, NULL) != 0) {
+        g_scan.running = 0;
+        __atomic_store_n(&g_scanning, 0, __ATOMIC_RELEASE);
+    }
     pthread_attr_destroy(&a);
 }
 

@@ -39,6 +39,8 @@ static const tn_serve SERVE[] = {
 static const uint16_t EXTRA_RESERVED[] = {
     PS4UPLOAD_LIFE_PORT,    /* the "still running" port */
     PS4UPLOAD_APP_API_PORT, /* PS4Upload Play's app API (app_api.h) */
+    PS4UPLOAD_MINION_PORT,  /* Minion's pages: only this PS4's unless "other devices" is on */
+    PS4UPLOAD_MINION_SERVE_PORT, /* a share's package for the PS4's installer (minion_smb.c) */
 };
 #define EXTRA_FTP_PORT 2121    /* the console's usual FTP server (ftpsrv) */
 #define EXTRA_LIST_PORTS 1024  /* ports a list may name in all; more: "All TCP ports" */

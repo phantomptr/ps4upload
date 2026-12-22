@@ -205,6 +205,12 @@ static void payloads(mpg_t *pg) {
 
 /* ---- download ---- */
 
+/* A download ends when Minion stops. */
+static int stopping(void *arg) {
+    (void)arg;
+    return minion_server_stopping();
+}
+
 static void fetch_words(mb_t *b, const mpg_t *pg, const char *err) {
     if (!strcmp(err, "unreachable") || !strcmp(err, "timeout"))
         mp_t(b, pg, "minion_net_unreachable",
@@ -305,6 +311,7 @@ static void payload_get(mpg_t *pg) {
     }
     memset(&o, 0, sizeof o);
     o.timeout_ms = 30000;
+    o.cancelled = stopping;
     minion_extend_deadline(40000);
     err[0] = 0;
     if (net_fetch_mem(url, RELEASES_MAX, &json, &len, &o, err, sizeof err) != 0) {
@@ -334,6 +341,7 @@ static void payload_get(mpg_t *pg) {
     snprintf(path, sizeof path, "%s/%s", dir, name);
     memset(&o, 0, sizeof o);
     o.timeout_ms = 5u * 60u * 1000u;
+    o.cancelled = stopping;
     minion_extend_deadline(o.timeout_ms + 10000u);
     if (net_fetch_file(a->url, tmp, MPAY_MAX_BYTES, &o, err, sizeof err) != 0) {
         unlink(tmp);

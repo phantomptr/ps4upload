@@ -496,7 +496,8 @@ static void drive_card(mb_t *b, const mpg_t *pg, const char *path, const char *l
     uint64_t total, avail;
     if (statfs(path, &st) != 0) return;
     total = (uint64_t)st.f_blocks * (uint64_t)st.f_bsize;
-    avail = (uint64_t)st.f_bavail * (uint64_t)st.f_bsize;
+    /* (below zero on a drive filled into its reserve) */
+    avail = (int64_t)st.f_bavail > 0 ? (uint64_t)st.f_bavail * (uint64_t)st.f_bsize : 0;
     if (!total) return;
     mh_size_text(avail, free_t);
     mh_size_text(total, total_t);

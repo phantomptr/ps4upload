@@ -59,6 +59,11 @@ int mq_clear(void);
 /* A short signature of what is listed (ids and states): a page reloads when it changes. */
 void mq_sig(char out[24]);
 
+/* 1 while an install would not go on without this helper: it serves a share's package to the
+ * installer, or removes the old copy first (a file or a link the PS4 installs by itself). Never
+ * waits. */
+int mq_needs_helper(void);
+
 /* One item as a row, as the Queue page and Home show it: its name, its state in words (element
  * id "s-<id>") and a bar while it installs ("p-<id>"), the ids /queue.json's items use; with
  * `buttons`, the row's actions (move, remove, retry, stop). */

@@ -269,7 +269,8 @@ int apps_volumes(uint8_t *out, size_t cap, size_t *out_len) {
                      "%s{\"path\":\"%s\",\"fs\":\"%s\",\"total\":%llu,\"free\":%llu,\"writable\":%s,\"device\":\"%s\","
                      "\"drive\":\"%s\",\"drive_id\":\"%s\",\"drive_id_why\":\"%s\"}",
                      i ? "," : "", on, m[i].f_fstypename, (unsigned long long)(bs * (uint64_t)m[i].f_blocks),
-                     (unsigned long long)(bs * (uint64_t)m[i].f_bavail),
+                     /* below zero on a drive filled into its reserve */
+                     (unsigned long long)(m[i].f_bavail > 0 ? bs * (uint64_t)m[i].f_bavail : 0),
                      (m[i].f_flags & MNT_RDONLY) || !path_may_write(inside) ? "false" : "true", m[i].f_mntfromname, disk,
                      ids[i], whys[i]);
         if (w < 0 || (size_t)w >= cap - at) goto done;

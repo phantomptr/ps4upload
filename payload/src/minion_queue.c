@@ -42,6 +42,7 @@ static mq_item_t g_q[MQ_MAX];
 static int g_n, g_paused, g_loaded;
 static uint32_t g_next = 1;
 static uint32_t g_uninstalling; /* the item whose old copy is being removed now */
+static int g_needs_helper;      /* __atomic: see mq_needs_helper */
 static char g_file[512] = MINION_DATA_DIR "/queue.json";
 static unsigned g_tick = 1000;
 static int g_quit, g_running, g_started;
@@ -76,6 +77,8 @@ static int quit_cb(void *arg) {
     (void)arg;
     return quit_now();
 }
+
+int mq_needs_helper(void) { return __atomic_load_n(&g_needs_helper, __ATOMIC_ACQUIRE); }
 
 /* ---- the file ---- */
 
@@ -560,6 +563,7 @@ static void run(const mq_item_t *it) {
         pthread_mutex_lock(&g_mu);
         g_uninstalling = it->id;
         pthread_mutex_unlock(&g_mu);
+        __atomic_store_n(&g_needs_helper, 1, __ATOMIC_RELEASE);
         snprintf(body, sizeof body, "{\"op\":\"uninstall\",\"title_id\":\"%s\",\"what\":\"%s\"}", info.h.title_id,
                  info.kind == MPK_UPDATE ? "patch" : "game");
         if (call_install(body, r, 1024) != 0) {
@@ -579,6 +583,7 @@ static void run(const mq_item_t *it) {
                 goto out;
             }
         }
+        __atomic_store_n(&g_needs_helper, 0, __ATOMIC_RELEASE);
         pthread_mutex_lock(&g_mu);
         g_uninstalling = 0;
         if ((i = find_locked(it->id)) >= 0) {
@@ -596,6 +601,7 @@ static void run(const mq_item_t *it) {
         break;
     case MPK_SRC_SMB: {
         uint64_t ssize = 0;
+        __atomic_store_n(&g_needs_helper, 1, __ATOMIC_RELEASE);
         session = msmb_serve_start(s.id, s.rel, url, sizeof url, &ssize, err, sizeof err);
         if (!session) {
             failf(it->id, "the share could not be read (%s)", err);
@@ -642,6 +648,7 @@ static void run(const mq_item_t *it) {
         char code[24] = "";
         nap(g_tick);
         if (quit_now() || !still(it->id, MQ_INSTALLING)) break; /* the helper stops, or the user stopped it */
+        if (session) msmb_serve_keep(session); /* also while the PS4 has it paused or waiting */
         if (call_install(body, r, 1024) != 0 || !reply_ok(r)) {
             mg_game_t g;
             if (++fails < LOST_AFTER) continue;
@@ -675,6 +682,7 @@ static void run(const mq_item_t *it) {
     }
 out:
     if (session) msmb_serve_stop(session);
+    __atomic_store_n(&g_needs_helper, 0, __ATOMIC_RELEASE);
     pthread_mutex_lock(&g_mu);
     if (g_uninstalling == it->id) g_uninstalling = 0;
     pthread_mutex_unlock(&g_mu);

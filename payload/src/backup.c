@@ -27,8 +27,21 @@
 #define BK_LINE_CAP 4096
 
 static const char *g_root = PS4UPLOAD_ROOT "/backups";
+/* In a snapshot's folder until all of it is kept: one with files that failed, or that was cut off,
+ * keeps it. */
+#define BK_PARTIAL ".partial"
 #ifdef BACKUP_HOST_TEST
 void backup_test_root(const char *root) { g_root = root; }
+static int g_fail_reads;
+void backup_test_fail_reads(int on) { g_fail_reads = on; }
+static struct dirent *next_entry(DIR *d) {
+    struct dirent *e = readdir(d);
+    if (!e || !g_fail_reads || e->d_name[0] == '.') return e;
+    errno = EIO;
+    return NULL;
+}
+#else
+static struct dirent *next_entry(DIR *d) { return readdir(d); }
 #endif
 
 /* One snapshot, restore, list or delete at a time. */
@@ -178,7 +191,7 @@ static int kept_name(const char *snap, const char *src, char *name, size_t ncap,
     for (k = 0; k < BK_NAME_TRIES; k++) {
         int n = k == 0 ? snprintf(name, ncap, "%s", base) : snprintf(name, ncap, "%s~%d", base, k);
         if (n < 0 || (size_t)n >= ncap) return -1;
-        if (strcmp(name, ".manifest") == 0) continue;
+        if (strcmp(name, ".manifest") == 0 || strcmp(name, BK_PARTIAL) == 0) continue;
         n = snprintf(dst, dcap, "%s/%s", snap, name);
         if (n < 0 || (size_t)n >= dcap) return -1;
         if (lstat(dst, &st) != 0) return errno == ENOENT ? 0 : -1;
@@ -230,7 +243,12 @@ static int keep_tree(const char *snap, const char *dir, int depth, dev_t dev, co
         r->failed++;
         return BACKUP_OK;
     }
-    while (rc == BACKUP_OK && (e = readdir(d))) {
+    while (rc == BACKUP_OK) {
+        errno = 0; /* a drive pulled out ends the list as its end does, but for this */
+        if (!(e = next_entry(d))) {
+            if (errno) r->failed++;
+            break;
+        }
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         if (stopped(h)) {
             rc = BACKUP_CANCELLED;
@@ -251,38 +269,50 @@ static int keep_tree(const char *snap, const char *dir, int depth, dev_t dev, co
     return rc;
 }
 
+static int is_partial(const char *snap) {
+    char p[BK_PATH + 64];
+    struct stat st;
+    return snprintf(p, sizeof p, "%s/" BK_PARTIAL, snap) < (int)sizeof p && lstat(p, &st) == 0;
+}
+
 /* Keeps the newest BACKUPS_KEEP_PER_TAG of a tag; the one just made always stays, whatever the
- * clock says of it. */
-static void prune(const char *tagdir, int64_t keep) {
+ * clock says of it. Partial ones go first; one that is itself `partial` pushes out only those, so
+ * at most one is kept beside the whole ones. */
+static void prune(const char *tagdir, int64_t keep, int partial) {
     char path[BK_PATH];
     for (;;) {
         DIR *d = opendir(tagdir);
         struct dirent *e;
         long long oldest = 0;
-        int count = 0, have = 0;
+        int count = 0, have = 0, have_partial = 0;
         if (!d) return;
         while ((e = readdir(d))) {
             long long ts;
+            int part;
             if (!is_time_name(e->d_name)) continue;
             count++;
             ts = atoll(e->d_name);
-            if (ts != keep && (!have || ts < oldest)) {
+            if (ts == keep) continue;
+            snprintf(path, sizeof path, "%s/%lld", tagdir, ts);
+            part = is_partial(path);
+            if (!have || part > have_partial || (part == have_partial && ts < oldest)) {
                 oldest = ts;
                 have = 1;
+                have_partial = part;
             }
         }
         closedir(d);
-        if (count <= BACKUPS_KEEP_PER_TAG || !have) return;
+        if (count <= BACKUPS_KEEP_PER_TAG || !have || (partial && !have_partial)) return;
         snprintf(path, sizeof path, "%s/%lld", tagdir, oldest);
         if (remove_snapshot(path) != 0) return; /* it would come round for ever */
     }
 }
 
 int backup_snapshot(const char *tag, const char *src, const backup_hooks_t *h, backup_result_t *out) {
-    char tagdir[BK_PATH], snap[BK_PATH + 32], real[PATH_MAX], real_root[PATH_MAX];
+    char tagdir[BK_PATH], snap[BK_PATH + 32], mark[BK_PATH + 64], real[PATH_MAX], real_root[PATH_MAX];
     struct stat st;
     long long stamp;
-    int i, rc = BACKUP_FAILED;
+    int i, fd, rc = BACKUP_FAILED;
     memset(out, 0, sizeof *out);
     if (backup_validate_tag(tag) != 0 || !may_change(src)) return BACKUP_REFUSED;
     if (lstat(src, &st) != 0 || (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode))) return BACKUP_FAILED;
@@ -313,11 +343,17 @@ int backup_snapshot(const char *tag, const char *src, const backup_hooks_t *h, b
         goto unlock;
     }
     out->timestamp = stamp;
-    rc = S_ISDIR(st.st_mode) ? keep_tree(snap, src, 0, st.st_dev, h, out) : keep_one(snap, src, h, out);
+    snprintf(mark, sizeof mark, "%s/" BK_PARTIAL, snap);
+    fd = open(mark, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
+    if (fd < 0) rc = errno == ENOSPC ? BACKUP_NO_SPACE : BACKUP_FAILED;
+    else {
+        close(fd);
+        rc = S_ISDIR(st.st_mode) ? keep_tree(snap, src, 0, st.st_dev, h, out) : keep_one(snap, src, h, out);
+    }
     if (rc == BACKUP_OK && stopped(h)) rc = BACKUP_CANCELLED;
     if (rc == BACKUP_OK && out->files == 0) rc = BACKUP_FAILED;
     if (rc == BACKUP_OK) {
-        prune(tagdir, stamp);
+        prune(tagdir, stamp, out->failed > 0 || unlink(mark) != 0);
     } else { /* half a snapshot is worse than none */
         (void)remove_snapshot(snap);
         (void)rmdir(tagdir);

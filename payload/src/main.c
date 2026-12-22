@@ -30,6 +30,7 @@
 #include "heap.h"
 #include "app_api.h"
 #include "minion_queue.h"
+#include "minion_saves.h"
 #include "minion_server.h"
 #include "minion_smb.h"
 #include "klog_relay.h"
@@ -254,6 +255,14 @@ int main(void) {
     app_api_stop();
     minion_server_stop(); /* the pages first, then what they use */
     mq_shutdown();
+    if (!minion_collection_wait(15000)) start_trace("MINION collection scan still busy at the stop; left to finish");
+    {
+        /* A backup or put-back sees the stop between two pieces: waited for, so that a save's image
+         * and key are never left from two different times. */
+        int i;
+        for (i = 0; i < 150 && ms_busy(); i++) usleep(100 * 1000);
+        if (ms_busy()) start_trace("MINION saves still busy at the stop; left to finish");
+    }
     msmb_shutdown();
     tailnet_node_shutdown(); /* its threads end here, before this code can go away */
     {

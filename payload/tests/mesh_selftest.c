@@ -312,6 +312,19 @@ static void test_persist_and_prune(void) {
     g_now += 91ull * 86400000ull;
     CHECK(!has(call(MESH_STATE, 1, "{}"), "Kitchen") && g_nforgot == 1);
     CHECK(admit(2, "Pixel", HOME) == 1); /* only old, not removed */
+
+    /* seen while the PS4's clock said 1970: not old once the clock is set */
+    {
+        uint64_t set = g_now;
+        g_now = 86400000ull;
+        start();
+        online(1, HOME);
+        call(MESH_HELLO, 1, "{\"name\":\"Mac\",\"app\":\"0.0.9\"}");
+        CHECK(admit(2, "Pixel", HOME) == 1);
+        g_now = set;
+        g_nforgot = 0;
+        CHECK(has(call(MESH_STATE, 1, "{}"), "\"name\":\"Pixel\"") && g_nforgot == 0);
+    }
 }
 
 static void test_events(void) {
