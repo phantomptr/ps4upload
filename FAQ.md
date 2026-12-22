@@ -12,14 +12,15 @@ PS4Upload is free and open source (GPLv3).
 
 ## What do I need on the PS4?
 
-- A **jailbroken PS4**. It is tested on firmware 9.00. The helper starts on the firmwares its
-  toolkit knows, up to 14.04, but it has not been tried on those yet.
-- Load `elfldr.elf` on the PS4 after the jailbreak. The standard setup sends the helper to the
-  ELF loader on **TCP port 9021**. Keep the loader running and make sure PS4Upload can reach
-  that port before sending the helper.
-- The ELF loader's latest release (v0.7) knows firmware up to 13.50, so on 13.52 and newer it may
-  not start yet. nexHEN (its page lists firmware 4.74 to 14.04) starts its own ELF loader on 9021.
-- The PS4 and the computer on the **same network**.
+- A **jailbroken PS4** with **GoldHEN** or **nexHEN**. PS4Upload is tested on firmware 9.00. The
+  helper starts on the firmwares its toolkit knows, up to 14.04, but it has not been tried on those
+  yet.
+- The **ELF loader** (`elfldr`) running on the PS4, on **port 9021**. The helper is sent to it.
+  nexHEN starts it by itself; with GoldHEN you start it once, then it can start by itself too.
+- The PS4 and the computer or phone on the **same network**.
+
+[Getting it working with GoldHEN or nexHEN](#how-do-i-get-it-working-with-goldhen-or-nexhen) has
+every step.
 
 PS4Upload does not jailbreak your PS4 and cannot help with setting a jailbreak up.
 
@@ -40,38 +41,91 @@ You can check a download against `SHA256SUMS` on the same page.
 
 ## How do I connect the first time?
 
-1. Load `elfldr.elf` on the jailbroken PS4 and make sure the ELF loader is listening on **TCP port 9021**.
+1. Jailbreak the PS4 and get the **ELF loader running on port 9021**: see
+   [GoldHEN or nexHEN](#how-do-i-get-it-working-with-goldhen-or-nexhen).
 2. Open PS4Upload. On the **Connection** screen, press **Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
 3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
 
-If port 9021 is closed, check that the ELF loader is running on the PS4 and that PS4Upload
-can reach that port from the device running the app or Docker engine.
+Send the helper only once per PS4 start. If it does not answer, wait about two minutes before
+trying again. Sending it again and again while it is starting can make the PS4 stop answering.
 
-Send the helper only once per PS4 start. If it does not answer, wait a minute before trying again.
-Sending it again and again while it is starting can make the PS4 stop answering.
+## How do I get it working with GoldHEN or nexHEN?
+
+PS4Upload's helper goes to an **ELF loader on port 9021**. That is the one thing that has to run on
+the PS4 first. Use GoldHEN or nexHEN, not both at once.
+
+**First, look up your firmware** (on the PS4: Settings > System > System Information):
+
+| Firmware | With GoldHEN | With nexHEN |
+|---|---|---|
+| 6.50 to 13.50 | The ELF loader's newest release (**v0.7**) | Works by itself |
+| 5.05, 5.50, 5.55, 5.56, 6.00, 6.20 | The ELF loader **v0.4**: newer ones are reported not to start there | Works by itself |
+| 13.52, 14.00, 14.02, 14.04 | No release of the ELF loader knows these yet: use nexHEN | Works by itself |
+
+nexHEN's page lists firmware 4.74 to 14.04. This table is made from the projects' own pages and
+source code; PS4Upload itself is only tested on 9.00.
+
+### With nexHEN
+
+1. Run your jailbreak and load nexHEN. It starts the ELF loader on port 9021 by itself.
+2. Wait until its notifications stop, then press **Send helper** in PS4Upload.
+3. Once the helper runs, turn on **Start PS4Upload's helper with nexHEN** in the PS4's settings in
+   the app. From then on nexHEN starts it each time, and you no longer send it.
+
+Port 9021 closed? On the PS4, open Settings > ★ nexHEN Toolbox > Configuration > Services and turn
+on **ELF Loader**.
+
+### With GoldHEN
+
+1. Run your jailbreak and load GoldHEN.
+2. In GoldHEN's settings, under **Server Settings**, turn on the **BinLoader** server (newer
+   versions call it the payload loader). It listens on port 9090 and is only used to start the ELF
+   loader.
+3. In PS4Upload, press **Send helper**. If nothing answers on port 9021, the app offers **Start the
+   ELF loader with GoldHEN**: it downloads the ELF loader, sends it to port 9090, waits a few
+   seconds, then sends the helper to port 9021.
+
+You do this again after each PS4 restart, unless GoldHEN starts the ELF loader for you:
+
+1. Download `elfldr.elf` from the [ELF loader's releases](https://github.com/ps4-payload-dev/elfldr/releases)
+   (the version for your firmware, from the table above).
+2. Copy it to `/data/payloads/` on the PS4, with **Files** in PS4Upload or over FTP. A `payloads`
+   folder on a USB drive works too.
+3. On the PS4, open GoldHEN > **LaunchPad**, highlight `elfldr.elf`, press **Square** and choose
+   **Add to AutoRun queue**. This needs a recent GoldHEN (2.4b18.10 or newer).
+
+### Good to know
+
+- **Don't send the helper itself to port 9090.** Every payload there shares one process, so one that
+  crashes takes the others with it. Use port 9021.
+- **Don't test ports 9021 and 9090 with a port scanner.** The loader takes any connection for a
+  payload and may stop listening until the PS4 restarts.
+- **Restarted the PS4?** The jailbreak, the ELF loader and the helper are all gone and have to start
+  again, in that order. After rest mode they usually keep running.
 
 ## The helper won't send or won't start
 
-**"Nothing answered on port 9021"**: no ELF loader runs on the PS4. The helper goes to the ELF
-loader, so start it first:
+**"Nothing answered on port 9021"**: no ELF loader runs on the PS4.
 
-- **GoldHEN**: on **Connection**, press **Start the ELF loader with GoldHEN**. The app sends the
-  ELF loader (elfldr) to GoldHEN's loader on port 9090, waits a few seconds, then sends the helper
-  to 9021. You can also send `elfldr.elf` from GoldHEN's payload loader yourself, or set GoldHEN to
-  load it after the jailbreak.
-- **nexHEN**: it starts the ELF loader on 9021 by itself. Send the helper once nexHEN is running.
-- Or send the helper to GoldHEN's port **9090**: it starts there too, but every payload shares one
-  process.
+- **GoldHEN**: press **Start the ELF loader with GoldHEN** in the message.
+- **nexHEN**: wait until it has finished starting, then send the helper again. Still closed? Turn on
+  **ELF Loader** in ★ nexHEN Toolbox > Configuration > Services.
+
+**"Nothing answered on port 9090 either"**: GoldHEN's BinLoader server is off, or it stopped
+listening. Turn it off and on again in GoldHEN's Server Settings, or restart the PS4 and run the
+jailbreak again.
+
+**The ELF loader was sent, but port 9021 stays closed**: that version of the ELF loader does not
+know your firmware. [The table above](#how-do-i-get-it-working-with-goldhen-or-nexhen) says which
+one to use, or whether you need nexHEN.
 
 **The helper was sent but never answers**: on a firmware its toolkit does not know, it stops at
-once (the PS4 may say "Unsupported firmware"). It knows firmware up to 14.04, but it has not been
-tried on firmware newer than 9.00 yet. The ELF loader's latest release (v0.7) knows firmware up to
-13.50: on 13.52 and newer use nexHEN (its page lists firmware 4.74 to 14.04), or wait for a newer
-ELF loader release.
+once (the PS4 may say "Unsupported firmware"). It knows firmware up to 14.04.
 
-Still nothing? Check that the PS4 and this computer are on the same network. Send the helper once,
-then wait about two minutes before sending it again.
+Still nothing? Check that the PS4 and this computer are on the same network and that the IP address
+is right. Restart the PS4, start everything once in order, and send the helper once. If it still
+fails, make a report on the **Bug Report** page.
 
 ## The app asks for a code from the TV. What is that?
 
