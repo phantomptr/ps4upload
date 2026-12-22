@@ -124,7 +124,7 @@ test("GoldHEN on a firmware no ELF loader knows: the step says to use nexHEN", a
   const { errors } = watchErrors(page);
   await mockEngine(page, (path) => {
     if (path === "/api/ps4/status") return { body: { ok: false } };
-    if (path === "/api/consoles/discover") return { body: { consoles: [{ addr: TEST_PS4.addr, name: "PS4-123", firmware: "14.02", helper_running: false }] } };
+    if (path === "/api/consoles/discover") return { body: { consoles: [{ addr: TEST_PS4.addr, name: "PS4-123", firmware: "14.50", helper_running: false }] } };
     return undefined;
   });
   await addTyped(page);
