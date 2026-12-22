@@ -218,7 +218,7 @@ struct Book {
     /// PS4s with a driver task.
     drivers: HashSet<String>,
     /// When a PS4's last item ended.
-    last_ended: HashMap<String, Instant>,
+    last_ended: HashMap<String, (Instant, Kind)>,
     /// Numbers the saves, so an older one never lands after a newer one.
     generation: u64,
 }
@@ -692,9 +692,9 @@ impl Queue {
     async fn next_step(self: &Arc<Self>, console: &str) -> Step {
         let (head, addr) = {
             let mut book = self.book();
-            let Some(head) = book
+            let Some((head, kind)) = book
                 .next_on(console)
-                .map(|i| (i.id.clone(), i.addr.clone()))
+                .map(|i| ((i.id.clone(), i.addr.clone()), i.kind))
             else {
                 // Under the lock: an item added from now on starts a new driver.
                 book.drivers.remove(console);
@@ -704,7 +704,11 @@ impl Queue {
             let settled = book
                 .last_ended
                 .get(console)
-                .is_none_or(|t| t.elapsed() >= self.timing.settle);
+                // (The PS4's installer takes one package right after the other.)
+                .is_none_or(|(t, last)| {
+                    (*last, kind) == (Kind::Install, Kind::Install)
+                        || t.elapsed() >= self.timing.settle
+                });
             if !settled {
                 return Step::Wait(Some(WaitingFor::Settle));
             }
@@ -798,7 +802,9 @@ impl Queue {
             let Some(at) = book.find(id) else { return };
             let intent = book.items[at].intent.take();
             let console = book.items[at].console.clone();
-            book.last_ended.insert(console.clone(), Instant::now());
+            let kind = book.items[at].kind;
+            book.last_ended
+                .insert(console.clone(), (Instant::now(), kind));
             if intent == Some(Intent::Remove) {
                 book.items.remove(at);
             } else {
@@ -1153,8 +1159,9 @@ impl Queue {
             crate::mcp::encode_component(task)
         );
         let mut failures = 0u32;
+        let mut pace = Pace::new(self.timing.install_poll);
         loop {
-            tokio::time::sleep(self.timing.install_poll).await;
+            tokio::time::sleep(pace.next()).await;
             let (status, s) = self.call(Method::GET, &path, None).await;
             // Cancelled: the PS4 may not know it any more, or show it where it stopped for ever.
             let number = task.parse::<i64>().ok();
@@ -1184,6 +1191,7 @@ impl Queue {
                     .unwrap_or(0)
             };
             let (transferred, length) = (num("transferred"), num("length"));
+            pace.saw(Instant::now(), transferred, length);
             let preparing = s.get("preparing").is_some_and(|p| {
                 p == &json!(true) || p == &json!(1) || p == &json!("1") || p == &json!("true")
             });
@@ -1212,6 +1220,41 @@ impl Queue {
                 return End::with_status(Status::Done);
             }
         }
+    }
+}
+
+/// How long to wait before the next look at an install: short at first (a small update is over in
+/// a second or two) and when it is about to end, so that the next one starts right after it.
+struct Pace {
+    usual: Duration,
+    next: Duration,
+    seen: Option<(Instant, u64)>,
+}
+
+impl Pace {
+    fn new(usual: Duration) -> Pace {
+        Pace {
+            usual,
+            next: usual / 8,
+            seen: None,
+        }
+    }
+
+    fn next(&self) -> Duration {
+        self.next
+    }
+
+    /// What a look said, `now`.
+    fn saw(&mut self, now: Instant, transferred: u64, length: u64) {
+        let before = self.seen.replace((now, transferred));
+        self.next = (self.next * 2).min(self.usual);
+        let Some((then, had)) = before else { return };
+        let (took, got) = ((now - then).as_secs_f64(), transferred.saturating_sub(had));
+        if got == 0 || took <= 0.0 || length <= transferred {
+            return;
+        }
+        let left = Duration::try_from_secs_f64((length - transferred) as f64 / (got as f64 / took));
+        self.next = left.unwrap_or(self.usual).clamp(self.usual / 8, self.next);
     }
 }
 
@@ -1936,6 +1979,36 @@ mod tests {
             intent: None,
             came_back: (0, 0),
         }
+    }
+
+    /// Looks come often at first and near the end, and at the usual pace in between.
+    #[test]
+    fn an_install_about_to_end_is_looked_at_soon() {
+        let usual = Duration::from_secs(2);
+        let mut p = Pace::new(usual);
+        let mut now = Instant::now();
+        let mut got = 0;
+        assert_eq!(p.next(), Duration::from_millis(250));
+        // 100 MB/s of 1.02 GB, from the second look on.
+        for _ in 0..4 {
+            p.saw(now, got, 1_020_000_000);
+            now += p.next();
+            got += (p.next().as_secs_f64() * 100e6) as u64;
+        }
+        assert_eq!(p.next(), usual);
+        while got < 900_000_000 {
+            p.saw(now, got, 1_020_000_000);
+            assert_eq!(p.next(), usual);
+            now += p.next();
+            got += 200_000_000;
+        }
+        p.saw(now, got, 1_020_000_000);
+        assert!(p.next() < Duration::from_millis(1300), "{:?}", p.next());
+        // Nothing moves (a paused install): the usual pace.
+        for _ in 0..4 {
+            p.saw(now, got, 1_020_000_000);
+        }
+        assert_eq!(p.next(), usual);
     }
 
     #[test]
