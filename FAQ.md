@@ -321,7 +321,7 @@ Not tested in a car yet.
 
 ## What does the offline sign-in change, and how do I undo it?
 
-**Accounts › Sign in to PlayStation Network (offline)** makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. On the desktop app you can also pick a file yourself.
+**Accounts › Sign in to PlayStation Network (offline)** makes the PS4 treat the user using it now as signed in, without a real sign-in. The user must be activated first. It uses a separate payload by earthonion. The app downloads its newest PS4 build when you start, keeps it under Payloads, and shows its version, size and SHA-256 before anything is sent. You can also pick a file yourself: in the desktop and phone apps at any time, in a web browser when the download gave no file to use.
 
 Before it is sent, the PS4 saves everything the sign-in changes: its account settings for that user and for the first user's slot (the sign-in writes there too), and four files in the user's folders. The app keeps a copy of that backup on this computer.
 
@@ -329,7 +329,7 @@ Afterwards: restart the PS4, run the jailbreak again, send the helper again, the
 
 Undo sign-in puts the saved settings and files back. Settings that could not be read before the sign-in are left as it wrote them; the app says how many. You can also sign out on the PS4: Settings › Account Management › Sign Out.
 
-Its 1.4 build was made with a PS4 toolkit that knows firmware up to 13.50, so on 13.52 and newer it does not start until its author makes a new build. Its site may give the file to web browsers only: then download the PS4 file on its release page and, in the desktop app, pick it with Use a file instead…. Not tested on a PS4 yet.
+Its 1.4 build was made with a PS4 toolkit that knows firmware up to 13.50, so on 13.52 and newer it does not start until its author makes a new build. Its site may give the file to web browsers only: then download the PS4 file on its release page and pick it in the sign-in window (in the desktop and phone apps with Use a file instead…). Not tested on a PS4 yet.
 
 ## How do I know a newer version is out?
 

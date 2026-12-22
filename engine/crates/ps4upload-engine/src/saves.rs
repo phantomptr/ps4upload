@@ -20,7 +20,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
 
-use crate::{api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, AppState};
+use crate::{
+    api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, save_pairs as pairs, AppState,
+};
 
 pub(crate) const HOME: &str = "/user/home";
 
@@ -532,9 +534,13 @@ async fn write_backup(
             }
         }
     }
+    // Which PS4 it was, whatever its address becomes.
+    let id = c.session(addr).await.ok();
+    let id = id.map(|s| crate::saves_auto::ps4_id(&s.peer_key()));
     let manifest = json!({
         "title_id": tid,
         "console": addr,
+        "console_id": id,
         "created": stamp,
         "titles": titles,
         "note": "PS4 save data as stored on the console (encrypted image + key). It goes back to the same PS4 and user.",
@@ -599,8 +605,10 @@ pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
 /// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,
 /// transfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the
 /// PS4's own saves of that title (each user folder that already has saves for it). First a
-/// safety backup of what the PS4 has now. Refused while a game runs (409 `game_running`).
-/// Follow the uploads in `/api/transfers`.
+/// safety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while
+/// uploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in
+/// `/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed
+/// since is left alone (`save_changed`; save_pairs.rs).
 pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -641,6 +649,15 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     let Some(c) = st.client.clone() else {
         return no_client();
     };
+    // Behind them the saves would go over what is played until their turn comes.
+    if pairs::uploads_on(&st, &addr) {
+        return api_err(
+            StatusCode::CONFLICT,
+            "uploads_running",
+            "uploads to this PS4 are running or waiting: restore the saves when they are done (or \
+             pause them)",
+        );
+    }
     // A running game may have its save open: never write under it.
     match c
         .call(
@@ -709,57 +726,74 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         );
     }
     let mut ids = Vec::new();
-    let mut pairs = Vec::new();
+    let mut watched = Vec::new();
     let internal =
         |e: std::io::Error| api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
     for (user, files) in plan {
         let dest = format!("{HOME}/{user}/savedata/{tid}");
+        let kept = safety.join(&user);
         for (name, image, key) in save_pairs(files) {
+            let in_two = image.is_some() && key.is_some();
+            let mut halves = Vec::new();
+            for (f, n) in [
+                (image, format!("sdimg_{name}")),
+                (key, format!("{name}.bin")),
+            ] {
+                if let Some(f) = f {
+                    match pairs::half(f, kept.join(&n)).await {
+                        Ok(h) => halves.push((n, h)),
+                        Err(e) => return internal(e),
+                    }
+                }
+            }
+            if !in_two {
+                for (n, h) in halves {
+                    let guard = pairs::guard_file(&c, &addr, format!("{dest}/{n}"), h.clone());
+                    let (to, dest) = (addr.clone(), dest.clone());
+                    match st
+                        .transfers
+                        .add_guarded(Arc::clone(&c), to, h.new, dest, None, guard)
+                    {
+                        Ok(id) => ids.push(id),
+                        Err(e) => return internal(e),
+                    }
+                }
+                continue;
+            }
+            let (Some((_, key)), Some((_, image))) = (halves.pop(), halves.pop()) else {
+                continue;
+            };
             // The image first and its key only once the image is there: an image that does not
             // arrive leaves the PS4's own save as it was, both halves.
-            let add = |f: PathBuf| {
-                st.transfers
-                    .add(std::sync::Arc::clone(&c), addr.clone(), f, dest.clone())
+            let pair = pairs::Pair {
+                id: ava1::hex::encode(&ava1::keys::random_bytes::<8>().unwrap_or_default()),
+                addr: addr.clone(),
+                title_id: tid.clone(),
+                user: user.clone(),
+                save: name,
+                dest: dest.clone(),
+                image,
+                key,
+                safety: safety.clone(),
+                at_ms: crate::logs::now_ms(),
+                problem: None,
             };
-            match (image, key) {
-                (Some(image), Some(key)) => {
-                    let image_id = match add(image) {
-                        Ok(id) => id,
-                        Err(e) => return internal(e),
-                    };
-                    let key_id = match st.transfers.add_after(
-                        std::sync::Arc::clone(&c),
-                        addr.clone(),
-                        key,
-                        dest.clone(),
-                        &image_id,
-                    ) {
-                        Ok(id) => id,
-                        Err(e) => return internal(e),
-                    };
-                    ids.extend([image_id.clone(), key_id.clone()]);
-                    pairs.push(RestoredPair {
-                        old_image: safety.join(&user).join(format!("sdimg_{name}")),
-                        dest: dest.clone(),
-                        image_id,
-                        key_id,
-                    });
+            match pairs::send(&st.transfers, &c, st.data_dir.as_deref(), pair) {
+                Ok(sent) => {
+                    ids.extend([sent.image_id.clone(), sent.key_id.clone()]);
+                    watched.push(sent);
                 }
-                (Some(f), None) | (None, Some(f)) => match add(f) {
-                    Ok(id) => ids.push(id),
-                    Err(e) => return internal(e),
-                },
-                (None, None) => {}
+                Err(e) => return internal(e),
             }
         }
         users.push(user);
     }
-    if !pairs.is_empty() {
-        tokio::spawn(keep_pairs_whole(
-            std::sync::Arc::clone(&st.transfers),
-            std::sync::Arc::clone(&c),
-            addr.clone(),
-            pairs,
+    if !watched.is_empty() {
+        tokio::spawn(pairs::watch(
+            Arc::clone(&st.transfers),
+            Arc::clone(&c),
+            st.data_dir.clone(),
+            watched,
         ));
     }
     ps4upload_core::clog!(
@@ -778,16 +812,6 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         "skipped": skipped,
     }))
     .into_response()
-}
-
-/// A save's two files as a restore sends them.
-struct RestoredPair {
-    /// The image the PS4 had before the restore, in the safety backup (there when it had one).
-    old_image: PathBuf,
-    /// The save folder on the PS4.
-    dest: String,
-    image_id: String,
-    key_id: String,
 }
 
 /// A user folder's save files by save: `(name, image, key)`, in name order.
@@ -810,71 +834,6 @@ fn save_pairs(files: Vec<PathBuf>) -> Vec<(String, Option<PathBuf>, Option<PathB
         .into_iter()
         .map(|(name, (image, key))| (name, image, key))
         .collect()
-}
-
-/// How often a restore's transfers are looked at.
-const PAIR_TICK: std::time::Duration = std::time::Duration::from_millis(400);
-
-/// Watches a restore's saves until each is whole: a key waits for its image
-/// ([`crate::transfers::Transfers::add_after`]), so the one way left to a mixed save is an
-/// image that arrived and a key that then failed or was cancelled. The PS4's own image then
-/// goes back from the safety backup, and the key's transfer ends for good with words that say
-/// so. Ends once every pair is done, undone or gone from the list.
-async fn keep_pairs_whole(
-    transfers: std::sync::Arc<crate::transfers::Transfers>,
-    c: std::sync::Arc<Client>,
-    addr: String,
-    mut pairs: Vec<RestoredPair>,
-) {
-    use crate::transfers::State as T;
-    while !pairs.is_empty() {
-        tokio::time::sleep(PAIR_TICK).await;
-        pairs.retain(|p| {
-            let (Some(image), Some(key)) = (transfers.get(&p.image_id), transfers.get(&p.key_id))
-            else {
-                return false;
-            };
-            if key.state == T::Done {
-                return false;
-            }
-            if image.state != T::Done || !matches!(key.state, T::Failed | T::Cancelled) {
-                return true;
-            }
-            if !p.old_image.is_file() {
-                // The PS4 had no such save before: nothing to put back. A retry of the key
-                // completes it.
-                ps4upload_core::clog!(
-                    Warn,
-                    "saves",
-                    "restore: {} has its image and not its key ({})",
-                    p.dest,
-                    p.key_id
-                );
-                return false;
-            }
-            let why = key.error.unwrap_or_else(|| "it was cancelled".into());
-            let back = transfers.add(
-                std::sync::Arc::clone(&c),
-                addr.clone(),
-                p.old_image.clone(),
-                p.dest.clone(),
-            );
-            let said = match &back {
-                Ok(id) => format!(
-                    "this save's key did not arrive ({why}), so the image the PS4 had before \
-                     is going back (transfer {id}). Restore the backup again when that is done"
-                ),
-                Err(e) => format!(
-                    "this save's key did not arrive ({why}), and the image the PS4 had before \
-                     could not be sent back ({e}): it is in {}",
-                    p.old_image.display()
-                ),
-            };
-            ps4upload_core::clog!(Warn, "saves", "restore into {}: {said}", p.dest);
-            transfers.void(&p.key_id, said);
-            false
-        });
-    }
 }
 
 /// A restore from `folder`, a copy made only for it (a friend's save, a USB drive's, another

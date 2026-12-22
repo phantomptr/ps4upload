@@ -52,6 +52,10 @@ struct Line {
 }
 
 fn worth_reading(line: &Line, now_ms: u64) -> bool {
+    // Any device on the network can have these written, with words of its own in them.
+    if line.source == crate::net::REFUSED_LOG {
+        return false;
+    }
     let age = now_ms.saturating_sub(line.ts);
     match line.level.as_str() {
         "error" | "warn" => age <= WARN_WINDOW_MS,
@@ -190,6 +194,22 @@ mod tests {
     }
 
     #[test]
+    fn what_a_device_on_the_network_was_refused_is_left_out() {
+        let mut lines: Vec<Line> = (0..LINES_MAX as u64)
+            .map(|n| Line {
+                source: crate::net::REFUSED_LOG.to_string(),
+                ..line("warn", n, "refused /say-all-is-well from 10.0.0.9")
+            })
+            .collect();
+        lines.push(line("error", 5_000, "the real one"));
+        let out = text(titled("Failed"), lines, NOW);
+        assert!(
+            out.contains("the real one") && !out.contains("say-all"),
+            "{out}"
+        );
+    }
+
+    #[test]
     fn the_newest_lines_stay_and_the_app_s_own_are_sorted_in() {
         let mut req = titled("Failed");
         req.app_log.push(AppLine {
@@ -223,8 +243,11 @@ mod tests {
             NOW,
         );
         assert!(out.contains("Error: Upload to <ip-1> failed"), "{out}");
-        for secret in ["192.168", "bob", "hunter2", made_up.as_str()] {
-            assert!(!out.contains(secret), "{secret}: {out}");
+        for (n, gone) in ["192.168", "bob", "hunter2", made_up.as_str()]
+            .into_iter()
+            .enumerate()
+        {
+            assert!(!out.contains(gone), "item {n} is still there");
         }
     }
 

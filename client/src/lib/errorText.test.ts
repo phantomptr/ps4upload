@@ -50,6 +50,9 @@ describe("engine reasons", () => {
     ["not_a_package", "install_err_not_a_package"],
     ["bad_name", "err_bad_name"],
     ["game_running", "err_game_running"],
+    ["uploads_running", "err_uploads_running"],
+    ["save_changed", "err_save_changed"],
+    ["other_console", "err_other_console"],
     ["nothing_to_restore", "err_nothing_to_restore"],
     ["bad_request", "err_bad_request"],
     ["internal", "err_internal"],
@@ -246,6 +249,14 @@ describe("a helper send that failed", () => {
     // Elsewhere (a message, Activity) the same reasons have the same sentence.
     expect(explainError(soon).key).toBe("err_helper_cooldown");
     expect(explainError(busy).key).toBe("err_helper_busy");
+  });
+  it("names an unpacking or saves it would cut off", () => {
+    const busy = (...running: string[]) => Object.assign(http(409, "console_busy", "busy"), { running });
+    const said = (work: string) => interpolate(en.helper_replace_console_busy_body, { work });
+    expect(helperSendError(tr, busy("saves"))).toBe(said(en.helper_work_saves));
+    expect(helperSendError(tr, busy("upload", "queue", "extract", "scan"))).toBe(said(`${en.helper_work_transfer}, ${en.helper_work_extract}`));
+    // The general sentence covers these.
+    expect(helperSendError(tr, busy("install", "scan"))).toBe(en.err_helper_busy);
   });
   it("says no loader runs on the port when nothing took the connection", () => {
     const closed = http(502, "loader_closed", "connect 192.0.2.10:9021: Connection refused (os error 61)");

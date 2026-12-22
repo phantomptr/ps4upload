@@ -50,6 +50,18 @@ fn read(dir: &Path) -> std::io::Result<Doc> {
     }
 }
 
+/// The name the saved list has for the PS4 at `addr`.
+pub(crate) fn name_of(dir: &Path, addr: &str) -> Option<String> {
+    let host = ps4upload_ava1::client::host_of;
+    read(dir)
+        .ok()?
+        .consoles
+        .into_iter()
+        .find(|c| host(&c.addr).eq_ignore_ascii_case(&host(addr)))?
+        .name
+        .filter(|n| !n.trim().is_empty())
+}
+
 /// The PS4s paired for Remote Play here, `(address, name)`: those on the saved list first, in its
 /// order (the name is empty when it has none). For "Play from another device" (join_self.rs).
 pub(crate) fn rp_paired_list() -> Vec<(String, String)> {

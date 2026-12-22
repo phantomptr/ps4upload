@@ -159,9 +159,10 @@ live, and the general `api_request`. The full table is in [API.md](API.md#ai-ass
 With a client that speaks the 2026-07-28 protocol and can show you a form (the `elicitation`
 capability), the engine asks you before these run, whatever the agent decided: `files_delete`,
 `files_write`, `cleanup_apply`, `health_fix`, `saves_restore`, `user_delete`,
-`profile_activate`, `profile_restore`, `games_stop`, `games_uninstall`, `processes_kill`,
-`shell_run`, `power_control`, and `api_request` with anything but GET. You see the tool and its
-arguments. A yes is good for that one call, once, for five minutes.
+`profile_activate`, `profile_restore`, `games_stop`, `games_uninstall`, `payloads_send`,
+`processes_kill`, `shell_run`, `power_control`, and `api_request` with anything but GET. You see the
+tool and its arguments: which PS4 and what first, a long value by its start and its end, with how
+much is left out. A yes is good for that one call, once, for five minutes.
 
 With an older client, or one that can't show a form, nothing changes: whether you are asked is up to
 the client. For an agent that runs with nobody there, start the engine with `PS4UPLOAD_MCP_ASK=0`.

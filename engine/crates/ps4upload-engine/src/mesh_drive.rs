@@ -408,28 +408,28 @@ fn load_config() -> LocalConfig {
 
 /// None when it could not be read: that says nothing about which folders are in it.
 fn read_config() -> Option<LocalConfig> {
-    let p = state_dir()?.join("config.json");
-    serde_json::from_slice(&std::fs::read(&p).ok()?).ok()
+    config_file().ok().flatten()
+}
+
+/// The file: none when there is none (or it was damaged, and is now set aside), an error when it
+/// cannot be read now, so that nothing is saved over what it holds.
+fn config_file() -> Result<Option<LocalConfig>> {
+    let dir = state_dir().ok_or_else(|| anyhow!("no data directory"))?;
+    crate::settings_store::read_kept(&dir.join("config.json"))
+        .context("this device's drive folders cannot be read now")
 }
 
 fn save_config(c: &LocalConfig) -> Result<()> {
     let dir = state_dir().ok_or_else(|| anyhow!("no data directory"))?;
-    std::fs::create_dir_all(&dir)?;
-    write_atomic(&dir.join("config.json"), &serde_json::to_vec_pretty(c)?)
+    crate::settings_store::write_atomic(&dir.join("config.json"), &serde_json::to_vec_pretty(c)?)?;
+    Ok(())
 }
 
 fn edit_config(f: impl FnOnce(&mut LocalConfig)) -> Result<()> {
     let _g = config_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let mut c = load_config();
+    let mut c = config_file()?.unwrap_or_default();
     f(&mut c);
     save_config(&c)
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)?;
-    Ok(())
 }
 
 fn base_path(drive: &str, member: &str) -> Option<PathBuf> {
@@ -450,20 +450,31 @@ fn base_file_name(drive: &str, member: &str) -> Option<String> {
     (id(drive, b"") && id(member, b"@")).then(|| format!("{drive}-{member}.json"))
 }
 
-fn load_base(drive: &str, member: &str) -> Base {
-    base_path(drive, member)
-        .and_then(|p| std::fs::read(p).ok())
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+/// Empty when there is none yet. One that cannot be read is an error, never "nothing agreed on":
+/// a pass from there brings deleted files back.
+fn load_base(drive: &str, member: &str) -> Result<Base> {
+    let Some(p) = base_path(drive, member) else {
+        return Ok(Base::default());
+    };
+    let bytes = match std::fs::read(&p) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Base::default()),
+        Err(e) => return Err(e).with_context(|| format!("read {}", p.display())),
+    };
+    serde_json::from_slice(&bytes).map_err(|e| {
+        anyhow!(
+            "the record of what this folder last synced is damaged ({}: {e}). Take the folder \
+             out of the drive and add it again: its files stay, and are compared",
+            p.display()
+        )
+    })
 }
 
 fn save_base(drive: &str, member: &str, base: &Base) -> Result<()> {
     let p = base_path(drive, member)
         .ok_or_else(|| anyhow!("no data directory, or the drive's id is not one"))?;
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d)?;
-    }
-    write_atomic(&p, &serde_json::to_vec(base)?)
+    crate::settings_store::write_atomic(&p, &serde_json::to_vec(base)?)?;
+    Ok(())
 }
 
 // ---- status ----
@@ -1130,6 +1141,15 @@ fn hub_stat(addr: &str, path: &str) -> Option<Meta> {
     })
 }
 
+/// Whether the file at `path` is there. A console that did not say is an error, not "no".
+fn hub_has(addr: &str, path: &str) -> Result<bool> {
+    match fs_ops::fs_stat(addr, path) {
+        Ok(s) => Ok(s.kind == "file"),
+        Err(e) if fs_ops::is_not_found(&format!("{e:#}")) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 fn local_path(root: &Path, rel: &str) -> PathBuf {
     rel.split('/').fold(root.to_path_buf(), |p, c| p.join(c))
 }
@@ -1552,6 +1572,20 @@ fn prune_console_dir(addr: &str, root: &str, rel: &str, today: &str) -> bool {
     }
 }
 
+/// Whether this device's clock and the console's say the same day, more or less (Unix seconds).
+fn clocks_agree(now: i64, ps4: i64) -> bool {
+    (now - ps4).abs() <= 86_400
+}
+
+/// The day folder of the trash for what is deleted now. When the two clocks disagree, the later
+/// day: which one is wrong is not known, and a day long past would be emptied at once.
+fn trash_day(now: i64, ps4: Option<i64>) -> String {
+    let at = ps4
+        .filter(|t| !clocks_agree(now, *t))
+        .map_or(now, |t| t.max(now));
+    date_parts(at).0
+}
+
 /// The folders `deleted` files lay in, deepest first, without the drive's root.
 fn emptied_folders<'a>(deleted: impl Iterator<Item = &'a String>) -> Vec<String> {
     let mut dirs = std::collections::BTreeSet::new();
@@ -1574,7 +1608,8 @@ fn emptied_folders<'a>(deleted: impl Iterator<Item = &'a String>) -> Vec<String>
 trait Side {
     /// For messages: the folder, and where it is.
     fn describe(&self) -> String;
-    fn has_marker(&self) -> bool;
+    /// An error when this side did not say.
+    fn has_marker(&self) -> Result<bool>;
     fn walk(&self) -> Result<Walk>;
     fn stat(&self, rel: &str) -> Option<Meta>;
     fn exists(&self, rel: &str) -> bool;
@@ -1613,6 +1648,10 @@ trait Side {
     fn case_insensitive(&self) -> bool;
     /// The console this side is on, when it is one (a link's far end, or the hub).
     fn console(&self) -> Option<&str> {
+        None
+    }
+    /// The time there (Unix seconds), when this side is a console that says it.
+    fn clock(&self) -> Option<i64> {
         None
     }
     /// An install is running where this side is (installs read the disk hard: syncing waits).
@@ -1666,8 +1705,8 @@ impl Side for LocalSide {
     fn describe(&self) -> String {
         self.root.display().to_string()
     }
-    fn has_marker(&self) -> bool {
-        self.root.join(MARKER).is_file()
+    fn has_marker(&self) -> Result<bool> {
+        Ok(self.root.join(MARKER).is_file())
     }
     fn walk(&self) -> Result<Walk> {
         walk_local(&self.root)
@@ -1772,7 +1811,7 @@ impl Side for LocalSide {
         }
     }
     fn load_base(&self, drive: &str, member: &str) -> Result<Option<Base>> {
-        Ok(Some(load_base(drive, &self.base_key(member))))
+        load_base(drive, &self.base_key(member)).map(Some)
     }
     fn save_base(&self, drive: &str, member: &str, base: &Base) -> Result<()> {
         save_base(drive, &self.base_key(member), base)
@@ -2011,14 +2050,17 @@ impl Side for ConsoleSide {
     fn console(&self) -> Option<&str> {
         Some(&self.addr)
     }
+    fn clock(&self) -> Option<i64> {
+        fs_ops::clock(&self.addr)
+    }
     fn installing(&self) -> bool {
         console_installing(&self.addr)
     }
     fn away(&self, e: &anyhow::Error) -> Option<(String, AwayWhy)> {
         Some((self.addr.clone(), confirm_away(&self.addr, e)?))
     }
-    fn has_marker(&self) -> bool {
-        hub_stat(&self.addr, &self.path(MARKER)).is_some()
+    fn has_marker(&self) -> Result<bool> {
+        hub_has(&self.addr, &self.path(MARKER))
     }
     fn walk(&self) -> Result<Walk> {
         walk_hub(&self.addr, &self.root)
@@ -2241,7 +2283,7 @@ impl Pass<'_> {
     fn run(&self) -> Result<Changed> {
         let member_id = self.member_id.as_str();
         // Markers: both sides must be there.
-        if !self.side.has_marker() {
+        if !self.side.has_marker()? {
             set_status(member_id, |s| {
                 s.state = "offline".into();
                 let path = self.side.describe();
@@ -2253,7 +2295,7 @@ impl Pass<'_> {
             });
             return Ok(Changed::default());
         }
-        if !self.hub.has_marker() {
+        if !self.hub.has_marker()? {
             set_status(member_id, |s| {
                 s.state = "offline".into();
                 s.say(Said::coded(
@@ -2416,7 +2458,9 @@ impl Pass<'_> {
                 shown.join(", ")
             );
         }
-        let (today, stamp) = date_parts(now);
+        let stamp = date_parts(now).1;
+        let ps4_now = self.hub.clock();
+        let today = trash_day(now, ps4_now);
         let (mut up, mut down, mut del, mut conf) = (0, 0, 0, 0);
         let mut base_saved_at = 0;
         let mut hub_changed = false;
@@ -2769,10 +2813,13 @@ impl Pass<'_> {
                 s.last_ok = now_ms();
             }
         });
-        // Trash folders are named by day; the ones older than TRASH_DAYS go. Best effort.
-        let cutoff = date_parts(now - TRASH_DAYS * 86_400).0;
-        self.side.empty_trash(&cutoff);
-        self.hub.empty_trash(&cutoff);
+        // Trash folders are named by day; the ones older than TRASH_DAYS go. Best effort. The
+        // trash is every device's: one whose clock is not the console's too empties nothing.
+        if ps4_now.is_some_and(|t| clocks_agree(now, t)) {
+            let cutoff = date_parts(now - TRASH_DAYS * 86_400).0;
+            self.side.empty_trash(&cutoff);
+            self.hub.empty_trash(&cutoff);
+        }
         Ok(Changed {
             hub: hub_changed,
             side: side_changed,
@@ -3067,7 +3114,8 @@ fn failover(lm: &LocalMember, running: &RunningPass) -> Result<()> {
         };
         let seed = base_path(&lm.drive, &side.base_key(&lm.member))
             .filter(|p| !p.exists())
-            .map(|_| load_base(&lm.drive, &lm.member));
+            .map(|_| load_base(&lm.drive, &lm.member))
+            .transpose()?;
         let Some(r) = pass_on(
             b,
             drive,
@@ -3490,7 +3538,7 @@ fn report(
     if !hub_changed && !news && now.saturating_sub(seen.reported) < REPORT_EVERY_MS {
         return Ok(());
     }
-    let base = load_base(&drive.id, member_id);
+    let base = load_base(&drive.id, member_id)?;
     let stats = DriveStats {
         files: base.len() as u64,
         bytes: base.values().map(|e| e.h.size).sum(),
@@ -4266,6 +4314,90 @@ fn add_local(addr: &str, drive: &str, member: &str, path: &str, name: &str) -> R
             paused: false,
         });
     })
+}
+
+fn same_console(a: &str, b: &str) -> bool {
+    let host = ps4upload_ava1::client::host_of;
+    host(a).eq_ignore_ascii_case(&host(b))
+}
+
+/// Whether this device keeps a folder synced through the console at `addr`.
+pub(crate) fn has_folders_at(addr: &str) -> bool {
+    load_config()
+        .members
+        .iter()
+        .any(|m| same_console(&m.console, addr))
+}
+
+/// The console at `from` is at `to` now: this device's folders synced through it go on there
+/// (console_move.rs). Answers the drives that stay, with why. `checked`: it is known to be the
+/// same console; one without the drive would have the folder forgotten.
+pub(crate) fn move_console(
+    from: &str,
+    to: &str,
+    checked: bool,
+) -> Result<Vec<(String, &'static str)>> {
+    // Which drives are linked is on the console: what is known here is from the last pass, and none
+    // runs since it left its address.
+    let linked_now = if checked && has_links_at(from) {
+        doc_read(to).ok().flatten().map(|(_, doc)| doc)
+    } else {
+        None
+    };
+    move_folders(from, to, checked, linked_now.as_ref())
+}
+
+fn has_links_at(addr: &str) -> bool {
+    load_config()
+        .members
+        .iter()
+        .any(|m| same_console(&m.console, addr) && !m.links.is_empty())
+}
+
+/// [`move_console`], with the drives as the console has them now, where it was asked.
+fn move_folders(
+    from: &str,
+    to: &str,
+    checked: bool,
+    doc: Option<&DriveDoc>,
+) -> Result<Vec<(String, &'static str)>> {
+    let mut stay = Vec::new();
+    edit_config(|c| {
+        let there: Vec<String> = c
+            .members
+            .iter()
+            .filter(|m| same_console(&m.console, to))
+            .map(|m| m.drive.clone())
+            .collect();
+        for m in c.members.iter_mut() {
+            if !same_console(&m.console, from) {
+                continue;
+            }
+            if let Some(d) = doc.and_then(|doc| doc.drives.iter().find(|d| d.id == m.drive)) {
+                m.links = d.links.iter().map(|l| l.console.clone()).collect();
+            }
+            let why = if !checked {
+                Some("not_checked")
+            } else if there.contains(&m.drive) {
+                Some("exists")
+            } else if !m.links.is_empty() {
+                Some("linked")
+            } else {
+                None
+            };
+            if let Some(why) = why {
+                stay.push((m.name.clone(), why));
+                continue;
+            }
+            m.console = to.to_string();
+        }
+        for p in c.pending.iter_mut().filter(|_| checked) {
+            if same_console(&p.console, from) {
+                p.console = to.to_string();
+            }
+        }
+    })?;
+    Ok(stay)
 }
 
 /// Forgets this device's folders of `drive` kept through `console`.
@@ -5123,7 +5255,7 @@ pub async fn resolve(Json(req): Json<ResolveReq>) -> Response {
             "Settling a conflict",
             claim,
         );
-        let today = date_parts(now_ms() as i64 / 1000).0;
+        let today = trash_day(now_ms() as i64 / 1000, fs_ops::clock(&addr));
         let r: Result<String> = (|| match req.action.as_str() {
             "keep_original" => {
                 trash_on(&addr, &d.hub, &req.copy, &today)?;
@@ -5758,6 +5890,11 @@ mod tests {
         no_marker: bool,
         installs: bool,
         unread: Vec<String>,
+        /// The time it says it is.
+        clock: Option<i64>,
+        /// The cutoffs its trash was emptied by, and the day something last went into it.
+        emptied: Mutex<Vec<String>>,
+        day: Mutex<String>,
     }
 
     impl MemSide {
@@ -5775,8 +5912,8 @@ mod tests {
         fn describe(&self) -> String {
             "/mem".into()
         }
-        fn has_marker(&self) -> bool {
-            !self.no_marker
+        fn has_marker(&self) -> Result<bool> {
+            Ok(!self.no_marker)
         }
         fn walk(&self) -> Result<Walk> {
             Ok(Walk {
@@ -5827,16 +5964,22 @@ mod tests {
             self.store.put(to, &bytes);
             Ok(())
         }
-        fn trash(&self, rel: &str, _today: &str) -> Result<()> {
+        fn trash(&self, rel: &str, today: &str) -> Result<()> {
             self.failing()?;
             self.store.remove(rel);
+            *self.day.lock().unwrap() = today.to_string();
             self.store.trashed.lock().unwrap().push(rel.to_string());
             Ok(())
         }
         fn prune(&self, _rel: &str, _today: &str) -> bool {
             true
         }
-        fn empty_trash(&self, _cutoff: &str) {}
+        fn empty_trash(&self, cutoff: &str) {
+            self.emptied.lock().unwrap().push(cutoff.to_string());
+        }
+        fn clock(&self) -> Option<i64> {
+            self.clock
+        }
         fn load_base(&self, _drive: &str, member: &str) -> Result<Option<Base>> {
             Ok(self.store.bases.lock().unwrap().get(member).cloned())
         }
@@ -6018,6 +6161,110 @@ mod tests {
         assert_eq!(r.hub.store.get("doc.txt").unwrap(), b"second, longer");
         assert_eq!(r.side.store.names(), ["doc.txt"]);
         assert_eq!(r.status().conflicts, 0);
+    }
+
+    /// The trash is everyone's: a device whose clock is far from the console's (or that cannot ask
+    /// it) empties nothing, and what it deletes is not filed under a day that is long over.
+    #[test]
+    fn a_wrong_clock_empties_no_trash() {
+        let now = now_ms() as i64 / 1000;
+        let day = 86_400;
+        for (ps4, empties) in [
+            (None, false),
+            (Some(now + 300), true),
+            (Some(now - 40 * day), false),
+            (Some(now + 40 * day), false),
+        ] {
+            let mut r = Rig::new();
+            r.hub.clock = ps4;
+            r.side.store.put("a.txt", b"x");
+            r.pass().unwrap();
+            r.side.store.remove("a.txt");
+            r.look_again();
+            r.pass().unwrap();
+            assert_eq!(r.hub.store.trashed.lock().unwrap().len(), 1);
+            let wanted = date_parts(now.max(ps4.filter(|t| *t > now + day).unwrap_or(now))).0;
+            assert_eq!(*r.hub.day.lock().unwrap(), wanted, "{ps4:?}");
+            for side in [&r.hub, &r.side] {
+                let emptied = side.emptied.lock().unwrap().clone();
+                assert_eq!(!emptied.is_empty(), empties, "{ps4:?}: {emptied:?}");
+            }
+        }
+        // This device's clock back at 1970: the console's day.
+        assert_eq!(trash_day(60, Some(now)), date_parts(now).0);
+    }
+
+    /// A PS4 at a new address: its drives go there one by one, a linked one once it is unlinked
+    /// (the PS4 says so, not what this device last read), and none over the same drive there.
+    #[test]
+    fn drives_follow_a_console_to_its_new_address() {
+        let (from, to) = ("192.0.2.91", "192.0.2.92");
+        let _rig = AwayRig::new("moved", from);
+        for d in ["d1", "d2", "d3"] {
+            add_local(from, d, &format!("m-{d}"), &format!("/{d}"), d).unwrap();
+        }
+        add_local(to, "d3", "m-other", "/other", "d3").unwrap();
+        edit_config(|c| c.members[1].links = vec!["192.0.2.99".into()]).unwrap();
+        let at = |d: &str| {
+            let c = load_config();
+            c.members
+                .iter()
+                .find(|m| m.drive == d)
+                .unwrap()
+                .console
+                .clone()
+        };
+        // Not known to be the same PS4: nothing moves.
+        assert_eq!(move_folders(from, to, false, None).unwrap().len(), 3);
+        assert_eq!(at("d1"), from);
+        let stay = move_folders(from, to, true, None).unwrap();
+        assert_eq!(
+            stay,
+            [("d2".to_string(), "linked"), ("d3".to_string(), "exists")]
+        );
+        assert_eq!((at("d1").as_str(), at("d2").as_str()), (to, from));
+        // Unlinked on the PS4 since.
+        let doc: DriveDoc = serde_json::from_value(json!({
+            "drives": [{ "id": "d2", "name": "d2", "hub": "/data/d2" }]
+        }))
+        .unwrap();
+        let stay = move_folders(from, to, true, Some(&doc)).unwrap();
+        assert_eq!(stay, [("d3".to_string(), "exists")]);
+        assert_eq!(at("d2"), to);
+    }
+
+    /// The list of folders here, or what one last synced, that cannot be read is not "none".
+    #[test]
+    fn an_unreadable_record_is_never_taken_for_none() {
+        let rig = AwayRig::new("unreadable", "192.0.2.91");
+        let state = rig.dir.join("state");
+        add_local("192.0.2.91", "d1", "m1", "/here", "Saves").unwrap();
+        save_base("d1", "m1", &Base::new()).unwrap();
+        assert!(load_base("d1", "m1").unwrap().is_empty());
+        assert!(load_base("d1", "never").unwrap().is_empty());
+        // A folder in its place: there, and not to be read.
+        std::fs::remove_file(state.join("d1-m1.json")).unwrap();
+        std::fs::create_dir(state.join("d1-m1.json")).unwrap();
+        assert!(load_base("d1", "m1").is_err());
+        std::fs::remove_dir(state.join("d1-m1.json")).unwrap();
+        std::fs::write(state.join("d1-m1.json"), b"{cut").unwrap();
+        let side = LocalSide {
+            root: rig.dir.join("folder"),
+            via: String::new(),
+        };
+        assert!(side.load_base("d1", "m1").is_err());
+        let config = state.join("config.json");
+        let held = state.join("held");
+        std::fs::rename(&config, &held).unwrap();
+        std::fs::create_dir(&config).unwrap();
+        assert!(add_local("192.0.2.91", "d2", "m2", "/there", "More").is_err());
+        std::fs::remove_dir(&config).unwrap();
+        std::fs::rename(&held, &config).unwrap();
+        assert_eq!(load_config().members.len(), 1, "nothing was saved over it");
+        // A damaged one is kept beside the new one.
+        std::fs::write(&config, b"{cut").unwrap();
+        add_local("192.0.2.91", "d2", "m2", "/there", "More").unwrap();
+        assert!(state.join("config.json.bad").is_file());
     }
 
     fn rig_with_files(n: usize) -> Rig {
@@ -7389,7 +7636,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_folder_and_its_home_on_a_ps4_are_kept_the_same() {
         let node = ps4upload_ava1::test_node::TestNode::start().await;
-        io::start(crate::tests::state(Some(node.client.clone())));
+        let _mine = io::start_pinned(crate::tests::state(Some(node.client.clone())));
         // 127.0.0.1 in a spelling no other test installs on: a pass waits for an install.
         let addr = "127.1";
         Arc::new(FakeConsole::default()).at(addr);
@@ -7474,7 +7721,12 @@ mod tests {
             );
             // Deleted here: on the PS4 it goes to the drive's trash.
             std::fs::remove_file(local_path(&root, "sub/b.txt")).unwrap();
-            assert_eq!(pass().deleted, 1);
+            let st = pass();
+            assert_eq!(
+                st.deleted, 1,
+                "{} {:?} held {} up {} down {}",
+                st.state, st.detail, st.held_deletes, st.uploaded, st.downloaded
+            );
             assert!(on_hub("sub/b.txt").is_none());
             let today = date_parts(now_ms() as i64 / 1000).0;
             assert_eq!(

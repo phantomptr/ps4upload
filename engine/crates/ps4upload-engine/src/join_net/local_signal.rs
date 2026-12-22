@@ -9,8 +9,12 @@
 //! against the link's `fp`), and the invite key still goes only inside the data channel. Nothing
 //! here sees or needs the key.
 //!
+//! A share's room works the same way (share/client.rs): the friend's app checks the answer's
+//! certificate against the link's before it says or takes anything.
+//!
 //! Guest → engine `{"v":1,"t":"join","room"}` → `{"t":"joined","gid"}`, or `{"t":"error","why":
-//! "no_room"}` (not a room this engine has open) and the socket closes. Then `{"t":"signal","to":
+//! "no_room","shares":true}` (not a room this engine has open; `shares`: it would know a share's,
+//! which an engine before 0.0.36 does not) and the socket closes. Then `{"t":"signal","to":
 //! "host","data":…}` both ways (from the engine `{"t":"signal","from":"host","data":…}`), and
 //! `{"t":"leave"}`. The socket lives at most [`SIGNAL_FOR`]: once the data channel is open the
 //! page leaves it, as it leaves the hub.
@@ -83,12 +87,14 @@ fn join_room(v: &serde_json::Value) -> Option<String> {
 }
 
 /// One guest's signalling socket. `open` says whether a room is one of this engine's open Play
-/// Together rooms; `from`, the guest's address; `lan_open`, whether a Play Together is open at all (a home-network join).
+/// Together rooms; `from`, the guest's address; `lan_open`, whether a Play Together is open at all (a
+/// home-network join); `share`, whether a room is a share's that takes friends.
 pub(crate) async fn session(
     mut s: WebSocket,
     from: std::net::IpAddr,
     open: impl Fn(&str) -> bool,
     lan_open: impl Fn() -> bool,
+    share: impl Fn(&str) -> bool,
 ) {
     let first = tokio::time::timeout(HELLO_WAIT, async {
         loop {
@@ -105,9 +111,10 @@ pub(crate) async fn session(
     let Some(join) = first.as_deref().and_then(join_of) else {
         return;
     };
-    let no_room = || frame(serde_json::json!({"t": "error", "why": "no_room"}));
+    let no_room = || frame(serde_json::json!({"t": "error", "why": "no_room", "shares": true}));
+    let shared = matches!(&join, Join::Room(r) if share(r));
     let allowed = match &join {
-        Join::Room(r) => open(r),
+        Join::Room(r) => shared || open(r),
         Join::Lan => lan_open(),
     };
     if !allowed {
@@ -118,18 +125,17 @@ pub(crate) async fn session(
         let _ = s.send(no_room()).await;
         return;
     };
-    // A home-network join: a room of its own in the driver while this socket lives (no router
-    // mapping, no STUN: the peer is on this engine's network). The peer outlives it.
+    // A home-network join, or a share's: a room of its own in the driver while this socket lives
+    // (no router mapping, no STUN: the peer is on this engine's network). The peer outlives it.
     let local_room = match join {
-        Join::Lan => match super::random_b64(9) {
+        _ if shared || join == Join::Lan => match super::random_b64(9) {
             Some(r) => Some(format!("{HOME_ROOM}{r}")),
             None => return,
         },
-        Join::Room(_) => None,
+        _ => None,
     };
     let room = match (&join, &local_room) {
-        (Join::Room(r), _) => r.clone(),
-        (_, Some(r)) => r.clone(),
+        (_, Some(r)) | (Join::Room(r), None) => r.clone(),
         _ => return,
     };
     if let Some(r) = &local_room {
@@ -137,7 +143,11 @@ pub(crate) async fn session(
         let many = from.is_loopback() || crate::play_app::container_nat_peer(from);
         let _ = net.cmd.send(Cmd::RoomOpenLocal(
             r.clone(),
-            super::Kind::Join,
+            if shared {
+                super::Kind::Share
+            } else {
+                super::Kind::Join
+            },
             (!many).then_some(from),
         ));
     }

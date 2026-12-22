@@ -1,5 +1,6 @@
 //! What the two sides of a share say to each other, over a WebRTC data channel labelled
-//! `"share"` (the hub only introduced them) or, on the home network, the sender's
+//! `"share"` (the hub, or the sender's engine on the home network, only introduced them) or, for
+//! the browser page and apps from before 0.0.36 on the home network, the sender's
 //! `/api/share/ws`. Text messages are JSON; the file data goes as binary messages.
 //!
 //! Receiver → sender:
@@ -269,6 +270,30 @@ async fn next_text<S: GuestSocket>(s: &mut S, wait: Duration) -> Result<Value, &
     }
 }
 
+/// Whether the friend is still there while a person decides (what to take, or Allow). On the home
+/// network's socket a device that vanished without closing (out of Wi-Fi range) would else stay
+/// among those who ask until the link expires; a data channel knows by itself.
+struct Alive {
+    ping: tokio::time::Interval,
+    quiet: u32,
+}
+
+impl Alive {
+    fn new() -> Alive {
+        let every = crate::room_rp::PEER_PING_EVERY;
+        Alive {
+            ping: tokio::time::interval_at(tokio::time::Instant::now() + every, every),
+            quiet: 0,
+        }
+    }
+
+    /// One more ping is due: whether the ones before it had nothing at all back.
+    fn gone(&mut self) -> bool {
+        self.quiet += 1;
+        self.quiet > crate::room_rp::PEER_QUIET_PINGS
+    }
+}
+
 /// What the sending side's session needs of the share registry (share/mod.rs implements it;
 /// so do the tests).
 pub(crate) trait Shares: Send + Sync + 'static {
@@ -292,6 +317,8 @@ pub(crate) trait Shares: Send + Sync + 'static {
     fn sending(&self, id: &str, rid: u64, session: u64, total: u64) -> Result<(), &'static str>;
     fn progress(&self, id: &str, rid: u64, session: u64, done: u64);
     fn done(&self, id: &str, rid: u64, session: u64);
+    /// The friend asked for a file they can't have (`why`): whether that was one too many.
+    fn refused(&self, id: &str, rid: u64, why: &str) -> bool;
     fn gone(&self, id: &str, rid: u64, session: u64, cancelled: bool, why: &str);
     /// Where the connection goes (`lan`, `tailscale`, `internet`), for the panel.
     fn path(&self, id: &str, rid: u64, path: Option<&'static str>);
@@ -347,8 +374,17 @@ pub(crate) async fn sender_session<S: GuestSocket, R: Shares>(
             return;
         }
         // Their choice, or they leave.
+        let lan = s.net().is_none();
+        let mut alive = Alive::new();
         let wants: Vec<String> = loop {
             let m = tokio::select! {
+                _ = alive.ping.tick(), if lan => {
+                    if alive.gone() {
+                        return;
+                    }
+                    let _ = s.send(Message::Ping(Vec::new().into())).await;
+                    continue;
+                }
                 _ = reg.changed(&id) => {
                     // Cancelled, expired or used up while they looked.
                     if let Err(why) = reg.hello(&id) {
@@ -359,6 +395,7 @@ pub(crate) async fn sender_session<S: GuestSocket, R: Shares>(
                 }
                 m = s.recv() => m,
             };
+            alive.quiet = 0;
             let v: Value = match m {
                 Some(Ok(Message::Text(t))) if t.len() <= TEXT_MAX => {
                     serde_json::from_str(t.as_str()).unwrap_or_default()
@@ -395,6 +432,7 @@ pub(crate) async fn sender_session<S: GuestSocket, R: Shares>(
         // they are not called one who left without a word.
         let told = s.send(text(json!({"asked": {}}))).await.is_ok();
         // The answer. Meanwhile the receiver may cancel or go.
+        alive.quiet = 0;
         loop {
             match reg.state(&id, rid) {
                 Some((ReqState::Allowed, _)) => break,
@@ -415,7 +453,14 @@ pub(crate) async fn sender_session<S: GuestSocket, R: Shares>(
             }
             tokio::select! {
                 _ = reg.changed(&id) => {}
-                m = s.recv() => match m {
+                _ = alive.ping.tick(), if lan => {
+                    if alive.gone() {
+                        reg.gone(&id, rid, sess, false, "lost");
+                        return;
+                    }
+                    let _ = s.send(Message::Ping(Vec::new().into())).await;
+                }
+                m = s.recv() => { alive.quiet = 0; match m {
                     Some(Ok(Message::Text(t))) => {
                         if t.contains("\"cancel\"") {
                             reg.gone(&id, rid, sess, true, "receiver");
@@ -427,7 +472,7 @@ pub(crate) async fn sender_session<S: GuestSocket, R: Shares>(
                         return;
                     }
                     _ => {}
-                }
+                } }
             }
         }
         (rid, sess)
@@ -486,6 +531,15 @@ async fn serve<S: GuestSocket, R: Shares>(
     let still = |reg: &R| {
         matches!(reg.state(id, rid), Some((ReqState::Sending, _))) && reg.current(id, rid, sess)
     };
+    // A refusal said: ends the request (its token too) after too many of them.
+    let too_many = async |s: &mut S, why: &str| {
+        let over = reg.refused(id, rid, why);
+        if over {
+            reg.gone(id, rid, sess, true, "refused");
+            let _ = s.send(text(json!({"cancelled": {}}))).await;
+        }
+        over
+    };
     loop {
         let v = match next_text(s, IDLE_WAIT).await {
             Ok(v) => v,
@@ -519,17 +573,14 @@ async fn serve<S: GuestSocket, R: Shares>(
         let (item, f) = match manifest::lookup(&items, &wants, item_id, path) {
             Ok(x) => (x.0.clone(), x.1.clone()),
             Err(r) => {
-                crate::log_at!(
-                    Info,
-                    "together",
-                    "share: refused a request outside the share ({})",
-                    r.word()
-                );
                 if s.send(text(json!({"error": {"n": n, "why": r.word()}})))
                     .await
                     .is_err()
                 {
                     reg.gone(id, rid, sess, false, "lost");
+                    return;
+                }
+                if too_many(s, r.word()).await {
                     return;
                 }
                 continue;
@@ -546,16 +597,21 @@ async fn serve<S: GuestSocket, R: Shares>(
                     let _ = s
                         .send(text(json!({"error": {"n": n, "why": "changed"}})))
                         .await;
+                    if too_many(s, "changed").await {
+                        return;
+                    }
                     break;
                 }
                 Err(e) => {
                     let why = if e == "symlink" || e == "changed" || e == "unsafe_path" {
-                        e
+                        e.as_str()
                     } else {
-                        crate::log_at!(Info, "together", "share: a read failed: {e}");
-                        "read".to_string()
+                        "read"
                     };
                     let _ = s.send(text(json!({"error": {"n": n, "why": why}}))).await;
+                    if too_many(s, &e).await {
+                        return;
+                    }
                     break;
                 }
             };
@@ -704,6 +760,8 @@ pub(crate) struct RxShared {
     pub received: Vec<(String, PathBuf)>,
     pub token: Option<String>,
     pub dest: Option<PathBuf>,
+    /// A stable word beside `error`, for a failure the app has its own words for.
+    pub reason: Option<&'static str>,
 }
 
 /// What the person does about the offer.
@@ -1374,6 +1432,10 @@ impl Link for MemLink {
             match self.rx.recv().await? {
                 Message::Text(t) => return Some(In::Text(t.to_string())),
                 Message::Binary(b) => return Some(In::Binary(b.to_vec())),
+                // As a WebSocket does by itself while it is read.
+                Message::Ping(p) => {
+                    let _ = self.tx.send(Message::Pong(p)).await;
+                }
                 _ => continue,
             }
         }

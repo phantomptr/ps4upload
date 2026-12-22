@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backedUpGames, convertTargets, filterSaves, sortSaves, groupSaves, lastBackups, saveUserName, lastBackupKey, restoreProgress, restoreStartFolder } from "./saves";
+import { backedUpGames, convertTargets, filterSaves, sortSaves, groupSaves, lastBackups, madeElsewhere, madeOnLabel, ps4IdAt, saveUserName, lastBackupKey, restoreProgress, restoreStartFolder } from "./saves";
 
 describe("groupSaves", () => {
   it("puts each game's users together and adds up the sizes", () => {
@@ -80,12 +80,12 @@ describe("restoreProgress", () => {
       restoreProgress(
         ["t1", "t2", "t3", "t4"],
         [
-          { id: "t1", state: "failed", error: "PS4 stopped answering" },
-          { id: "t2", state: "failed", error: "PS4 stopped answering" },
+          { id: "t1", state: "failed", error: "PS4 stopped answering", reason: "save_changed" },
+          { id: "t2", state: "failed", error: "PS4 stopped answering", reason: "save_changed" },
           { id: "t3", state: "cancelled" },
         ],
       ),
-    ).toEqual({ state: "failed", errors: ["PS4 stopped answering"] });
+    ).toEqual({ state: "failed", errors: ["PS4 stopped answering"], reasons: ["save_changed"] });
   });
 
   it("no uploads is done", () => {
@@ -163,5 +163,33 @@ describe("backedUpGames", () => {
       ["B", 1, "20261203-000000"],
       ["A", 2, "20261202-000000"],
     ]);
+  });
+});
+
+describe("which PS4 made a backup", () => {
+  const v = (created: string, console: string, consoleId?: string) => ({
+    titleId: "CUSA00001", folder: created, created, auto: true, beforeRestore: false, console, consoleId, users: [], files: 1, bytes: 1,
+  });
+  it("goes by the PS4's own ID, which a new address does not change", () => {
+    const list = [v("20261220-100000", "10.0.0.6", "aa"), v("20261201-100000", "10.0.0.5", "aa"), v("20261210-100000", "10.0.0.6", "old")];
+    const id = ps4IdAt(list, "10.0.0.6:9130");
+    expect(id).toBe("aa");
+    expect(madeElsewhere(list[1], "10.0.0.6", id)).toBe(false);
+    // Another PS4 that had this address before.
+    expect(madeElsewhere(list[2], "10.0.0.6", id)).toBe(true);
+  });
+  it("goes by the address where an ID is missing, and says nothing about one that names no PS4", () => {
+    expect(madeElsewhere(v("1", "10.0.0.5"), "10.0.0.6", "aa")).toBe(true);
+    expect(madeElsewhere(v("1", "10.0.0.6"), "10.0.0.6", "aa")).toBe(false);
+    expect(madeElsewhere(v("1", ""), "10.0.0.6", undefined)).toBe(false);
+  });
+  it("goes by where the engine says that PS4 is now", () => {
+    expect(madeElsewhere({ console: "10.0.0.5", consoleNow: "10.0.0.6" }, "10.0.0.6", undefined)).toBe(false);
+  });
+  it("is named as in the app, else as the engine knows it, else by its address", () => {
+    const saved = [{ addr: "10.0.0.5", name: "Bedroom" }, { addr: "10.0.0.7" }];
+    expect(madeOnLabel({ console: "10.0.0.5" }, saved)).toBe("Bedroom (10.0.0.5)");
+    expect(madeOnLabel({ console: "10.0.0.7", consoleName: "Den" }, saved)).toBe("Den (10.0.0.7)");
+    expect(madeOnLabel({ console: "10.0.0.9" }, saved)).toBe("10.0.0.9");
   });
 });

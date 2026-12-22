@@ -88,6 +88,8 @@ export interface ReceiveView {
   bytes_done: number;
   bytes_total: number;
   error: string | null;
+  /** Why it failed, where the engine has a word for it (`unverified_sender`). */
+  reason?: string | null;
   /** lan | tailscale | internet */
   path: string | null;
   dest: string | null;

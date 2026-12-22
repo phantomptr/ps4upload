@@ -793,11 +793,10 @@ pub(crate) async fn assign_sel(
             g.slot_open,
             g.pad_token.clone(),
             console,
-            name,
         )))
     })
     .flatten();
-    let (id, player, had_pad, token, console, name) = match given {
+    let (id, player, had_pad, token, console) = match given {
         None => return Err("no_guest"),
         Some(Err(e)) => return Err(e),
         Some(Ok(v)) => v,
@@ -805,7 +804,7 @@ pub(crate) async fn assign_sel(
     crate::log_at!(
         Info,
         "together",
-        "join: the host gave Player {player} (guest {id}) on {console} the user {name}"
+        "join: the host gave Player {player} (guest {id}) on {console} the user {user:#010x}"
     );
     if had_pad {
         // Their user signed out mid-game and the host gave another one: the pad is made again in
@@ -881,7 +880,7 @@ pub(crate) async fn host_user_sel(addr: &str, user: u32) -> Result<(u32, String)
     crate::log_at!(
         Info,
         "together",
-        "join: the host's own user on {addr} is {name}"
+        "join: the host's own user on {addr} is {user:#010x}"
     );
     Ok((user, name))
 }

@@ -38,8 +38,10 @@ import { helperStoppedByHand } from "../state/bringUp";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleRuntime, lightFor } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
+import { forgetConsole } from "../state/forgetConsole";
 import { sendHelperTo } from "../state/helperSend";
 import { LoaderClosedCard } from "../components/LoaderClosedCard";
+import { PortFields, useHelperPort } from "../components/LoaderPortChoice";
 import { showLoaderHelp } from "../lib/loaderStart";
 import { usePayloadsStore } from "../lib/payloads";
 import { useTr } from "../state/lang";
@@ -340,7 +342,6 @@ function ConsoleCard({
   const tr = useTr();
   const selected = useConsolesStore((s) => s.selected === c.addr);
   const select = useConsolesStore((s) => s.select);
-  const remove = useConsolesStore((s) => s.remove);
   const rename = useConsolesStore((s) => s.rename);
   const [renaming, setRenaming] = useState(false);
   const { confirm, ask, dialog } = useConfirm();
@@ -407,7 +408,7 @@ function ConsoleCard({
       }
       helperSent();
     } catch (e) {
-      if (showLoaderHelp(e, usePayloadsStore.getState().portFor(c.addr))) {
+      if (showLoaderHelp(e, usePayloadsStore.getState().helperPortFor(c.addr))) {
         setLoaderClosed(true);
         return;
       }
@@ -431,7 +432,7 @@ function ConsoleCard({
     });
     if (!ok) return;
     logAction("forget a saved PS4");
-    remove(c.addr);
+    forgetConsole(c.addr);
     void useTailnetStore.getState().run("forget", { host: c.addr }).catch(() => undefined);
   };
 
@@ -637,6 +638,8 @@ function ConsoleCard({
 
         <NexhenLine addr={c.addr} ready={helperUp && !needsPairing} />
 
+        <HelperPortRow addr={c.addr} />
+
         {helperUp && !needsPairing && (
           <StopHelperButton
             addr={c.addr}
@@ -680,6 +683,23 @@ function ConsoleCard({
       {dialog}
       {inviting && <InviteSheet addr={c.addr} name={shownName} onClose={() => setInviting(false)} />}
     </Card>
+  );
+}
+
+/** The port its helper is sent to, and the choice of another one. */
+function HelperPortRow({ addr }: { addr: string }) {
+  const tr = useTr();
+  const port = useHelperPort(addr);
+  const saved = usePayloadsStore((s) => s.helperPortFor(addr));
+  return (
+    <details className="text-sm" data-testid="loader-port-row">
+      <summary className="cursor-pointer text-[var(--color-muted)]">
+        {tr("payloads_port")}: <span dir="ltr">{saved}</span>
+      </summary>
+      <div className="mt-2">
+        <PortFields port={port} />
+      </div>
+    </details>
   );
 }
 

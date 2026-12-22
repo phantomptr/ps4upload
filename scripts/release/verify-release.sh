@@ -4,7 +4,7 @@
 #
 #   scripts/release/verify-release.sh vX.Y.Z            # check only
 #   scripts/release/verify-release.sh vX.Y.Z --deep     # also SHA256SUMS and the provenance record
-#   scripts/release/verify-release.sh vX.Y.Z --promote  # check, then make it the latest release
+#   scripts/release/verify-release.sh vX.Y.Z --promote  # check as --deep does, then make it the latest
 #
 # Checks that the release exists, is not a draft, and carries every file in
 # scripts/release/expected-assets.sh, none of them empty. The optional files (the phone apps,
@@ -19,8 +19,10 @@
 # build provenance publish.yml recorded for it (a gh too old for that command is reported, not
 # failed).
 #
-# --promote runs `gh release edit vX.Y.Z --prerelease=false --latest` once every check passes, and
-# refuses a version older than the current latest release (that would move everyone back).
+# --promote runs the --deep checks too, and `gh release edit vX.Y.Z --prerelease=false --latest` once
+# every check passes. It needs altstore.json on the release (iPhone source users read it from the
+# latest one, and would get a 404), and refuses a version older than the current latest release
+# (that would move everyone back).
 # Promote only after the release was tried on a real PS4 (TESTING.md, "On a PS4").
 
 set -euo pipefail
@@ -32,7 +34,7 @@ promote=0
 deep=0
 case "${2:-}" in
   "") ;;
-  --promote) promote=1 ;;
+  --promote) promote=1; deep=1 ;;
   --deep) deep=1 ;;
   *) usage ;;
 esac
@@ -79,7 +81,9 @@ present_optional=""
 while IFS= read -r name; do
   [[ -n "$name" ]] || continue
   size="$(awk -F'\t' -v n="$name" '$1 == n { print $2 }' <<<"$assets")"
-  if [[ -z "$size" ]]; then
+  if [[ -z "$size" && "$name" == altstore.json ]] && (( promote )); then
+    echo "FAIL  missing: $name (a promoted release without it is a 404 for every iPhone source user)"; fail=1
+  elif [[ -z "$size" ]]; then
     echo "note  no $name (optional: that build failed or was skipped)"
   elif [[ "$size" == 0 ]]; then
     echo "FAIL  empty: $name"; fail=1
@@ -149,7 +153,7 @@ if (( deep )) && (( ! fail )); then
     fi
     while IFS= read -r name; do
       [[ -n "$name" && "$name" != SHA256SUMS ]] || continue
-      if ! awk '{ sub(/^\*/, "", $2); print $2 }' "$work/SHA256SUMS" | grep -qxF "$name"; then
+      if ! awk '{ sub(/^\*/, "", $2); print $2 }' "$work/SHA256SUMS" | grep -xF "$name" >/dev/null; then
         echo "FAIL  SHA256SUMS does not list $name"; fail=1
       fi
     done < <(printf '%s\n%s' "$expected" "$present_optional")

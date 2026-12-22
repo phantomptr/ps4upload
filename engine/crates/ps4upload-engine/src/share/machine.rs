@@ -8,6 +8,11 @@ use std::time::{Duration, Instant};
 
 /// Friends asking at once on one share; more are told it is busy.
 pub(crate) const MAX_ASKING: usize = 4;
+/// Files outside what they accepted, or that can't be read, that one friend may ask for: an app
+/// asks only for what the listing names and stops at the first refusal.
+pub(crate) const REFUSED_MAX: u32 = 20;
+/// One log line for them in this long.
+const REFUSED_LINE_EVERY: Duration = Duration::from_secs(60);
 /// Requests kept on one share (ended ones included) before the oldest ended ones go.
 const MAX_REQUESTS: usize = 32;
 
@@ -86,6 +91,11 @@ pub(crate) struct Request {
     pub session: u64,
     pub asked_at: Instant,
     pub why: Option<String>,
+    /// What they asked for and could not have, over every connection of the request; how many of
+    /// those no log line told yet, and when the last line was.
+    refused: u32,
+    unsaid: u32,
+    said_at: Option<Instant>,
 }
 
 /// Why a step was refused (the API's and the friend's word).
@@ -186,6 +196,9 @@ impl Machine {
             session: 1,
             asked_at: now,
             why: None,
+            refused: 0,
+            unsaid: 0,
+            said_at: None,
         });
         Ok(rid)
     }
@@ -281,6 +294,22 @@ impl Machine {
         if let Some(r) = self.request_mut(rid).filter(|r| r.session == session) {
             r.bytes_done = done.min(r.bytes_total.max(done));
         }
+    }
+
+    /// The friend asked for a file they can't have: how many a log line tells now (None: no line
+    /// yet), and whether that was one too many.
+    pub(crate) fn refused(&mut self, rid: u64, now: Instant) -> Option<(Option<u32>, bool)> {
+        let r = self.request_mut(rid)?;
+        r.refused += 1;
+        r.unsaid += 1;
+        let due = r
+            .said_at
+            .is_none_or(|t| now.saturating_duration_since(t) >= REFUSED_LINE_EVERY);
+        let line = due.then(|| {
+            r.said_at = Some(now);
+            std::mem::take(&mut r.unsaid)
+        });
+        Some((line, r.refused >= REFUSED_MAX))
     }
 
     /// The friend has everything.
@@ -391,6 +420,23 @@ mod tests {
         s.done(rid, 1).unwrap();
         assert_eq!(s.request(rid).unwrap().state, ReqState::Done);
         assert!(s.finished(now));
+    }
+
+    #[test]
+    fn refusals_get_a_line_a_minute_and_an_end() {
+        let (mut s, now) = m(true);
+        let rid = s.ask(now, "Alex", &ids(&["a"])).unwrap();
+        assert_eq!(s.refused(rid, now), Some((Some(1), false)));
+        for _ in 0..4 {
+            assert_eq!(s.refused(rid, now), Some((None, false)));
+        }
+        let later = now + REFUSED_LINE_EVERY;
+        assert_eq!(s.refused(rid, later), Some((Some(5), false)));
+        for _ in 6..REFUSED_MAX - 1 {
+            assert_eq!(s.refused(rid, later), Some((None, false)));
+        }
+        assert_eq!(s.refused(rid, later), Some((None, true)));
+        assert_eq!(s.refused(99, later), None);
     }
 
     #[test]

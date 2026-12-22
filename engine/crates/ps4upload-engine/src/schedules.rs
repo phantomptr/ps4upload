@@ -34,6 +34,9 @@ pub const CATCH_UP_MS: u64 = 15 * 60 * 1000;
 const MAX_TASKS: usize = 100;
 const MAX_LABEL_CHARS: usize = 100;
 const DAY_MS: i64 = 86_400_000;
+/// A task's times further ahead than this are from a clock that was wrong then. (A run dealt with
+/// today can be a little over a day ahead: the person's clock moved west, [`moved_due`].)
+const WRONG_CLOCK_MS: u64 = 2 * DAY_MS as u64;
 /// The longest a task's work is followed (a big cleanup scan, a long backup).
 const MAX_RUN: Duration = Duration::from_secs(2 * 60 * 60);
 
@@ -134,6 +137,13 @@ impl Default for Schedules {
     }
 }
 
+fn for_ps4(t: &Task, addr: &str) -> bool {
+    let host = ps4upload_ava1::client::host_of;
+    t.addr
+        .as_deref()
+        .is_some_and(|a| host(a).eq_ignore_ascii_case(&host(addr)))
+}
+
 /// Parses `HH:MM`.
 pub fn parse_time(t: &str) -> Option<(i64, i64)> {
     let (h, m) = t.trim().split_once(':')?;
@@ -205,8 +215,7 @@ impl Schedules {
     pub fn build(file: Option<PathBuf>, tick: Duration, poll: Duration) -> Schedules {
         let stored = file
             .as_ref()
-            .and_then(|f| std::fs::read(f).ok())
-            .and_then(|b| serde_json::from_slice::<Stored>(&b).ok())
+            .and_then(|f| crate::settings_store::read_kept_or_aside::<Stored>(f))
             .unwrap_or_default();
         Schedules {
             file,
@@ -244,16 +253,33 @@ impl Schedules {
     }
 
     fn save(&self) {
-        let Some(f) = &self.file else { return };
+        if let Err(e) = self.try_save() {
+            ps4upload_core::clog!(Warn, "schedule", "cannot save {FILE}: {e}");
+        }
+    }
+
+    fn try_save(&self) -> std::io::Result<()> {
+        let Some(f) = &self.file else { return Ok(()) };
         // One save at a time, what it writes read inside: a run's end and a removal save at the
         // same moment, and the older list written last brought the removed task back.
         let _saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         let bytes = serde_json::to_vec_pretty(&*self.lock()).unwrap_or_default();
         // Its own temporary file each time: the runner and a request save at the same moment, and
         // one shared name let the file be renamed into place half written.
-        if let Err(e) = crate::settings_store::write_atomic(f, &bytes) {
-            ps4upload_core::clog!(Warn, "schedule", "cannot save {}: {e}", f.display());
+        crate::settings_store::write_atomic(f, &bytes)
+    }
+
+    /// Whether a task is for the PS4 at `addr`.
+    pub fn has(&self, addr: &str) -> bool {
+        self.lock().tasks.iter().any(|t| for_ps4(t, addr))
+    }
+
+    /// The PS4 at `from` is at `to` now: its tasks go there.
+    pub fn move_console(&self, from: &str, to: &str) -> std::io::Result<()> {
+        for t in self.lock().tasks.iter_mut().filter(|t| for_ps4(t, from)) {
+            t.addr = Some(to.to_string());
         }
+        self.try_save()
     }
 
     fn note_offset(&self, offset: Option<i32>) {
@@ -305,6 +331,16 @@ impl Schedules {
             let mut s = self.lock();
             let off = s.tz_offset_min;
             for t in s.tasks.iter_mut().filter(|t| t.enabled) {
+                // Written while this computer's clock was days ahead: they would hold the task
+                // back until it got there.
+                let ahead = |at: u64| at > now + WRONG_CLOCK_MS;
+                let set_back = ahead(t.last_due_ms) || ahead(t.armed_ms);
+                if ahead(t.armed_ms) {
+                    t.armed_ms = 0;
+                }
+                if ahead(t.last_due_ms) {
+                    t.last_due_ms = 0;
+                }
                 let Some(due) = latest_due(t, now, off) else {
                     continue;
                 };
@@ -314,7 +350,10 @@ impl Schedules {
                 t.last_due_ms = due;
                 changed = true;
                 if now - due > CATCH_UP_MS {
-                    t.missed_ms = Some(due);
+                    // (Whether that one ran, before the clock was set back, is not known.)
+                    if !set_back {
+                        t.missed_ms = Some(due);
+                    }
                 } else {
                     to_run.push((t.id.clone(), due));
                 }
@@ -852,6 +891,45 @@ mod tests {
             assert!(kept.tasks.is_empty(), "a removed task came back");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The app sends its clock's offset every time it looks: that must not save an empty list over
+    /// one that could not be read.
+    #[test]
+    fn a_list_that_cannot_be_read_is_kept_aside() {
+        let dir = std::env::temp_dir().join(format!("ps4upload-schedbad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("schedules.json");
+        std::fs::write(&file, b"{\"tasks\": [cut").unwrap();
+        let s = Schedules::build(Some(file.clone()), Duration::ZERO, Duration::ZERO);
+        s.note_offset(Some(60));
+        let aside = std::fs::read(dir.join("schedules.json.bad")).unwrap();
+        assert_eq!(aside, b"{\"tasks\": [cut");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Times written while the computer's clock was far ahead do not hold a task back; the run of
+    /// today on a clock that moved west does.
+    #[tokio::test]
+    async fn a_clock_that_was_ahead_does_not_stop_a_task() {
+        let s = Arc::new(Schedules::quick());
+        let st = crate::tests::state(None);
+        let mut t = task(Repeat::Daily, "10:00", vec![]);
+        t.last_due_ms = at(10, 0) + 300 * DAY_MS as u64;
+        t.armed_ms = t.last_due_ms;
+        s.lock().tasks = vec![t.clone()];
+        s.tick_once_at(&st, at(10, 1));
+        assert_eq!(s.lock().tasks[0].last_due_ms, at(10, 0));
+        // Set right in the evening: today's is not called missed (it may have run).
+        s.lock().tasks = vec![t.clone()];
+        s.tick_once_at(&st, at(20, 0));
+        let now = s.lock().tasks[0].clone();
+        assert_eq!((now.last_due_ms, now.missed_ms), (at(10, 0), None));
+        t.last_due_ms = at(10, 0) + DAY_MS as u64;
+        t.armed_ms = 0;
+        s.lock().tasks = vec![t.clone()];
+        s.tick_once_at(&st, at(10, 1));
+        assert_eq!(s.lock().tasks[0].last_due_ms, t.last_due_ms);
     }
 
     #[test]

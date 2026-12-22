@@ -365,3 +365,75 @@ test("the backups here can be seen with no PS4, and not put back", async ({ page
   await expect(dialog).toContainText("/b/CUSA00002/20261208-093000");
   await expect(dialog.getByRole("button", { name: "Put back" })).toHaveCount(0);
 });
+
+test("each backup says which PS4 made it, and another one's is asked about", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const row = (folder: string, more: object) => ({ title_id: "CUSA07211", folder, created: "20261220-100000", auto: true, users: ["10c8cf6e"], files: 2, bytes: 1, ...more });
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/saves/backups") {
+      return {
+        body: {
+          dir: "/backups",
+          backups: [
+            row("/backups/CUSA07211/a", { console: "192.0.2.10", console_id: "aa" }),
+            row("/backups/CUSA07211/b", { console: "192.0.2.11", console_id: "bb", console_name: "Bedroom" }),
+            // This PS4, before its address changed.
+            row("/backups/CUSA07211/c", { console: "192.0.2.12", console_id: "aa" }),
+          ],
+        },
+      };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Save Data");
+  const ask = async (n: number) => {
+    await page.getByRole("button", { name: "Versions" }).first().click();
+    const versions = page.getByRole("dialog", { name: "Backups of Game One" });
+    await expect(versions.getByTestId("version-from")).toHaveText(["Made on Living room (192.0.2.10)", "Made on Bedroom (192.0.2.11)", "Made on 192.0.2.12"]);
+    await versions.getByRole("button", { name: "Put back" }).nth(n).click();
+    return page.getByRole("dialog", { name: "Restore saves" });
+  };
+  const other = await ask(1);
+  await expect(other.getByRole("alert")).toContainText("This backup was made on another PS4: Bedroom (192.0.2.11)");
+  await other.getByRole("button", { name: "Cancel" }).click();
+  for (const n of [0, 2]) {
+    const own = await ask(n);
+    await expect(own).toContainText("Backup:");
+    await expect(own.getByRole("alert")).toHaveCount(0);
+    await own.getByRole("button", { name: "Cancel" }).click();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a restore that was cut off is said, with the way to the saves from before", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/saves/backups") {
+      const safety = "/backups/CUSA07211/before";
+      return {
+        body: {
+          dir: "/backups",
+          backups: [{ title_id: "CUSA07211", folder: safety, created: "20261220-100000", auto: false, before_restore: true, console: "192.0.2.10", users: ["10c8cf6e"], files: 2, bytes: 1 }],
+          cut_off: [{ title_id: "CUSA07211", user: "10c8cf6e", save: "SAVE0", console: "192.0.2.10", safety_backup: safety, at_ms: 1797760800000, why: "the app stopped" }],
+        },
+      };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Save Data");
+  await expect(page.getByText("A restore was cut off")).toBeVisible();
+  const item = page.getByTestId("saves-cut-off").getByRole("listitem");
+  await expect(item).toContainText("Game One");
+  await expect(item).toContainText("SAVE0");
+  await expect(item).toContainText("/backups/CUSA07211/before");
+  await item.getByRole("button", { name: "Versions" }).click();
+  await page.getByRole("dialog", { name: "Backups of Game One" }).getByRole("button", { name: "Put back" }).click();
+  await expect(page.getByRole("dialog", { name: "Restore saves" })).toContainText("/backups/CUSA07211/before");
+  expect(errors).toEqual([]);
+});

@@ -27,12 +27,20 @@ export interface RecentPayload {
 
 export interface PayloadsStored {
   recent: RecentPayload[];
-  /** Loader port per PS4 address. */
+  /** Loader port per PS4 address: where Payloads sends. */
   ports: Record<string, number>;
+  /** The helper's own port per PS4 address, where the person typed another one than the ELF
+   *  loader's (Connection). Never GoldHEN's: there every payload shares one process. */
+  helperPorts: Record<string, number>;
 }
 
 export function validPort(n: unknown): n is number {
   return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 65535;
+}
+
+/** A port the helper may go to. */
+export function validHelperPort(n: unknown): n is number {
+  return validPort(n) && n !== GOLDHEN_PORT;
 }
 
 /** Which of the port choices `port` is. */
@@ -42,7 +50,7 @@ export function portChoice(port: number): "9021" | "9090" | "custom" {
 
 /** The stored state, with anything unreadable left out. */
 export function parseStored(raw: string | null): PayloadsStored {
-  const empty: PayloadsStored = { recent: [], ports: {} };
+  const empty: PayloadsStored = { recent: [], ports: {}, helperPorts: {} };
   if (!raw) return empty;
   try {
     const p = JSON.parse(raw) as Partial<Record<keyof PayloadsStored, unknown>>;
@@ -62,13 +70,10 @@ export function parseStored(raw: string | null): PayloadsStored {
           }))
           .slice(0, MAX_RECENT)
       : [];
-    const ports: Record<string, number> = {};
-    if (p.ports && typeof p.ports === "object") {
-      for (const [addr, port] of Object.entries(p.ports as Record<string, unknown>)) {
-        if (validPort(port)) ports[addr] = port;
-      }
-    }
-    return { recent, ports };
+    const portsOf = (v: unknown, ok: (n: unknown) => n is number): Record<string, number> =>
+      Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter((e): e is [string, number] => ok(e[1])));
+    // Before 0.0.36 one port was for both: one the person typed goes on for the helper too.
+    return { recent, ports: portsOf(p.ports, validPort), helperPorts: portsOf(p.helperPorts ?? p.ports, validHelperPort) };
   } catch {
     return empty;
   }
@@ -94,13 +99,25 @@ interface PayloadsState extends PayloadsStored {
   /** The loader port for a PS4 (9021 unless one was saved). */
   portFor: (addr: string) => number;
   setPort: (addr: string, port: number) => void;
+  /** Where the helper goes: the ELF loader, unless another port was typed for it. */
+  helperPortFor: (addr: string) => number;
+  setHelperPort: (addr: string, port: number) => void;
+  /** A PS4 that answers at a new address keeps its ports. */
+  movePorts: (from: string, to: string) => void;
+  /** Back to the defaults (the PS4 is taken off the list). */
+  forgetPorts: (addr: string) => void;
   /** Puts the file first, with how its last send went. */
   record: (entry: RecentPayload) => void;
   remove: (path: string) => void;
 }
 
 function save(s: PayloadsStored) {
-  safeSetItem(PAYLOADS_STORAGE_KEY, JSON.stringify({ recent: s.recent, ports: s.ports }));
+  safeSetItem(PAYLOADS_STORAGE_KEY, JSON.stringify({ recent: s.recent, ports: s.ports, helperPorts: s.helperPorts }));
+}
+
+function without(ports: Record<string, number>, addr: string): Record<string, number> {
+  const { [addr]: _gone, ...rest } = ports;
+  return rest;
 }
 
 export const usePayloadsStore = create<PayloadsState>((set, get) => ({
@@ -109,17 +126,38 @@ export const usePayloadsStore = create<PayloadsState>((set, get) => ({
   setPort: (addr, port) => {
     if (!validPort(port)) return;
     const ports = { ...get().ports, [addr]: port };
-    save({ recent: get().recent, ports });
+    save({ ...get(), ports });
     set({ ports });
+  },
+  helperPortFor: (addr) => get().helperPorts[addr] ?? ELF_LOADER_PORT,
+  setHelperPort: (addr, port) => {
+    if (!validHelperPort(port)) return;
+    const helperPorts = { ...get().helperPorts, [addr]: port };
+    save({ ...get(), helperPorts });
+    set({ helperPorts });
+  },
+  movePorts: (from, to) => {
+    const { ports, helperPorts } = get();
+    const next = {
+      ports: ports[from] ? { ...without(ports, from), [to]: ports[from] } : ports,
+      helperPorts: helperPorts[from] ? { ...without(helperPorts, from), [to]: helperPorts[from] } : helperPorts,
+    };
+    save({ ...get(), ...next });
+    set(next);
+  },
+  forgetPorts: (addr) => {
+    const next = { ports: without(get().ports, addr), helperPorts: without(get().helperPorts, addr) };
+    save({ ...get(), ...next });
+    set(next);
   },
   record: (entry) => {
     const recent = withRecent(get().recent, entry);
-    save({ recent, ports: get().ports });
+    save({ ...get(), recent });
     set({ recent });
   },
   remove: (path) => {
     const recent = get().recent.filter((r) => r.path !== path);
-    save({ recent, ports: get().ports });
+    save({ ...get(), recent });
     set({ recent });
   },
 }));

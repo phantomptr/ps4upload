@@ -61,6 +61,7 @@ async fn another_devices_work_or_a_newer_helper_stops_a_send() {
     let there = |version: &str, others: serde_json::Value| Replaced {
         version: Some(version.to_string()),
         others: others.as_array().cloned().unwrap_or_default(),
+        ..Default::default()
     };
     let busy = json!([{"id": "bb", "name": "Desk", "kind": "desktop",
                        "items": [{"kind": "Upload", "title": "A"}]}]);
@@ -116,6 +117,48 @@ async fn another_devices_work_or_a_newer_helper_stops_a_send() {
     crate::helper_send::after_send_for_test(ps4);
     let (code, _) = status_and_json(*yes(&there("9.0.0", busy)).unwrap_err()).await;
     assert_eq!(code, 429);
+}
+
+/// What the helper says it does itself stops a send too; uploads there are not counted twice, and
+/// a helper that does not say changes nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn work_the_helper_says_it_does_stops_a_send() {
+    use crate::helper_send::{check_replacing, Pass, Replaced};
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.lifecycle = Arc::new(ps4upload_core::payload::Lifecycle {
+        helper_port: node.port(),
+        ..Default::default()
+    });
+    let a = start(st.clone()).await;
+    let status = || req(a, "GET", "/api/ps4/status?addr=127.0.0.1", b"");
+    let check = || req(a, "GET", "/api/ps4/helper/check?addr=127.0.0.1", b"");
+    let (_, v) = status().await;
+    assert_eq!((&v["ok"], v.get("busy")), (&json!(true), None), "{v}");
+    let (_, v) = check().await;
+    assert!(
+        !v["running"].as_array().unwrap().contains(&json!("saves")),
+        "{v}"
+    );
+    let busy = json!({"uploads": 2, "install": 0, "extract": 1, "saves": 1});
+    node.set_busy(busy.clone());
+    let (_, v) = status().await;
+    assert_eq!(v["busy"], busy, "{v}");
+    let (_, v) = check().await;
+    let running = v["running"].as_array().unwrap();
+    assert!(
+        running.contains(&json!("extract")) && running.contains(&json!("saves")),
+        "{v}"
+    );
+    let there = Replaced {
+        busy: vec!["extract"],
+        ..Default::default()
+    };
+    let r = check_replacing(&st, "10.99.0.9", HELPER, Pass::No, true, &there).unwrap_err();
+    let (code, v) = status_and_json(*r).await;
+    assert_eq!((code, &v["running"]), (409, &json!(["extract"])), "{v}");
+    let yes = check_replacing(&st, "10.99.0.9", HELPER, Pass::Confirmed, true, &there);
+    assert!(yes.is_ok());
 }
 
 #[tokio::test(flavor = "multi_thread")]

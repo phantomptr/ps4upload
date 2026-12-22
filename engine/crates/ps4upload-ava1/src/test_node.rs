@@ -71,6 +71,10 @@ struct NodeState {
     devices: bool,
     /// What `rp.request` and `rp.cancel` were asked.
     rp_calls: Vec<serde_json::Value>,
+    /// Methods it refuses: how many times more, and with which code ([`TestNode::refuse`]).
+    refused: std::collections::HashMap<u16, (usize, u16)>,
+    /// What runs there, as `node.status` says it in its caps; None, a helper that does not say.
+    busy: Option<serde_json::Value>,
     /// The game in front (`cheats.status`), the `cheats.toggle` bodies it took, and how it refuses.
     game: Option<String>,
     cheat_calls: Vec<serde_json::Value>,
@@ -729,9 +733,12 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 _ => text(json!({ "ok": false, "err": "bad_request" })),
             }
         }
-        // No game runs on the stand-in (a save restore checks this first).
+        // A save restore checks this first: a game runs when one is set ([`TestNode::set_game`]).
         gen::METHOD_APP_LIFECYCLE => match b["op"].as_str() {
-            Some("running") => text(json!({ "ok": true, "running": false, "app_id": 0 })),
+            Some("running") => {
+                let runs = state.lock().unwrap().game.is_some();
+                text(json!({ "ok": true, "running": runs, "app_id": u32::from(runs) }))
+            }
             Some("stop") => text(json!({ "ok": true, "stopped": false })),
             _ => text(json!({ "ok": false, "err": "bad_request" })),
         },
@@ -1042,16 +1049,22 @@ fn handle(
         return r;
     }
     match method {
-        gen::METHOD_NODE_STATUS => ok(gen::NodeStatus {
-            version: NODE_VERSION.into(),
-            ps5_kernel: "9.00".into(),
-            instance_id: 42,
-            ucred_elevated: 1,
-            caps: Some(r#"{"platform":"ps4","fw":"9.00","data":1}"#.into()),
-            ..Default::default()
+        gen::METHOD_NODE_STATUS => {
+            let mut caps = serde_json::json!({"platform": "ps4", "fw": "9.00", "data": 1});
+            if let Some(busy) = &state.lock().unwrap().busy {
+                caps["busy"] = busy.clone();
+            }
+            ok(gen::NodeStatus {
+                version: NODE_VERSION.into(),
+                ps5_kernel: "9.00".into(),
+                instance_id: 42,
+                ucred_elevated: 1,
+                caps: Some(caps.to_string()),
+                ..Default::default()
+            }
+            .to_bytes()
+            .unwrap())
         }
-        .to_bytes()
-        .unwrap()),
         gen::METHOD_NODE_SHUTDOWN => {
             shutdowns.fetch_add(1, Ordering::SeqCst);
             ok(Vec::new())
@@ -1345,6 +1358,12 @@ impl TestNode {
                 if m == gen::METHOD_FS_LIST {
                     lists.wait();
                 }
+                if let Some((left, code)) = state.lock().unwrap().refused.get_mut(&m) {
+                    if *left > 0 {
+                        *left -= 1;
+                        return err(*code, "stand_in_refused");
+                    }
+                }
                 handle(m, b, &root, &state, &shutdowns)
             })
         };
@@ -1421,7 +1440,18 @@ impl TestNode {
         self.state.lock().unwrap().minion.clone()
     }
 
-    /// The changes to the list (and presence) it was asked for.
+    /// The next `times` calls of `method` are refused with `code`.
+    pub fn refuse(&self, method: u16, times: usize, code: u16) {
+        let mut st = self.state.lock().unwrap();
+        st.refused.insert(method, (times, code));
+    }
+
+    /// What `node.status` says runs there, from now on.
+    pub fn set_busy(&self, busy: serde_json::Value) {
+        self.state.lock().unwrap().busy = Some(busy);
+    }
+
+    /// The game in front from now on; None: no game runs.
     pub fn set_game(&self, title: Option<&str>) {
         self.state.lock().unwrap().game = title.map(String::from);
     }

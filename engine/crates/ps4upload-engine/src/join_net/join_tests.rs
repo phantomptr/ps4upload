@@ -1449,7 +1449,7 @@ async fn a_home_network_guest_joins_over_webrtc_without_any_hub() {
             .unwrap()
             .unwrap()
             .unwrap();
-        assert_eq!(m.to_text().unwrap(), r#"{"t":"error","why":"no_room"}"#);
+        assert_eq!(m.to_text().unwrap(), r#"{"shares":true,"t":"error","why":"no_room"}"#);
     }
     let console = "10.77.0.48";
     set_helper(console, Arc::new(FakeHelper::default()));

@@ -801,15 +801,15 @@ async fn texts_until(link: &mut wire::MemLink, until: &str) -> Vec<String> {
     }
 }
 
-/// The app opening a link the hub can't reach falls back to the home network's socket.
+/// The app opening a link the hub can't reach asks the sender's engine on the home network.
 #[tokio::test]
 async fn a_link_with_only_a_home_network_hint_is_read() {
     let l =
         client::parse_link("http://192.168.1.10:19310/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
     assert!(l.hub.is_none());
     assert_eq!(
-        client::lan_ws(l.lan.as_deref().unwrap()).as_deref(),
-        Some("ws://192.168.1.10:19310/api/share/ws")
+        client::lan_signal(l.lan.as_deref().unwrap()).as_deref(),
+        Some("ws://192.168.1.10:19310/api/join/signal")
     );
 }
 
@@ -1256,16 +1256,6 @@ async fn cancel_is_heard_while_a_link_is_being_opened() {
     assert_eq!(state, "cancelled");
 }
 
-/// After a connection to the computer the link names, the home network's address (anyone's, on
-/// another network) is not tried.
-#[tokio::test]
-async fn a_proven_connection_is_never_taken_up_at_the_home_networks_address() {
-    let link =
-        client::parse_link("http://192.168.1.10:19310/share#room=AbCdEfGhIjKlMnOpQrStUv").unwrap();
-    let e = connect_any(&link, false).await.err();
-    assert_eq!(e.as_deref(), Some("The link can't be opened."));
-}
-
 /// Two receives from one friend accepted in the same second: each has its own folder, and a
 /// second press on one changes nothing.
 #[tokio::test]
@@ -1323,4 +1313,216 @@ async fn two_receives_accepted_at_once_never_share_a_folder() {
     assert_eq!(std::fs::read_dir(&base).unwrap().count(), 2);
     with_rx(|v| v.retain(|r| !ids.contains(&r.id)));
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A friend on the home network who vanishes while the sender decides (no close ever comes) does
+/// not stay among those who ask; one who is still there does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_friend_who_vanished_stops_asking() {
+    let b = create_body(json!([{"kind": "note", "text": "Hi"}]));
+    let items = build_all(None, &b, &tmp("st")).await.unwrap();
+    let v = register(&b, items, None, None, None).unwrap();
+    let (id, room) = (v["id"].as_str().unwrap().to_string(), v["room"].clone());
+    let mut links = Vec::new();
+    for _ in 0..2 {
+        let (sock, mut link) = wire::mem_pair();
+        tokio::spawn(wire::sender_session(sock, Arc::new(Registry), None));
+        link.raw(json!({"hello": {"v": 1, "room": room, "name": "Sam"}}))
+            .await;
+        link.raw(json!({"accept": {"items": ["i1"]}})).await;
+        links.push(link);
+    }
+    let states = || {
+        with_share(&id, |e| {
+            e.m.requests.iter().map(|r| r.state).collect::<Vec<_>>()
+        })
+        .unwrap()
+    };
+    // The first link is read (a socket that answers pings), the second never again.
+    let mut here = links.remove(0);
+    tokio::spawn(async move { while wire::Link::recv(&mut here).await.is_some() {} });
+    for _ in 0..200 {
+        if states().contains(&ReqState::Left) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let mut seen = states();
+    seen.sort_by_key(|s| s.word());
+    assert_eq!(seen, [ReqState::Asking, ReqState::Left]);
+    cancel(P(id)).await;
+}
+
+/// Internet invites turned off after a link was made: it leaves the hub and works on the home
+/// network only, under the same room.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_made_before_internet_invites_were_turned_off_leaves_the_hub() {
+    let hub = crate::join_net::tests::FakeHub::start().await;
+    let b = create_body(json!([{"kind": "note", "text": "Hi"}]));
+    let items = build_all(None, &b, &tmp("st")).await.unwrap();
+    let lan = Some("http://192.168.1.10:19310/share".to_string());
+    let v = register(&b, items, None, lan, Some(hub.url.clone())).unwrap();
+    let id = v["id"].as_str().unwrap().to_string();
+    let wait = |want: &'static str| {
+        let id = id.clone();
+        async move {
+            for _ in 0..200 {
+                let (_, v) = body(get_one(P(id.clone())).await).await;
+                if v["hub_state"] == want {
+                    return v;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            panic!("the room is never {want}");
+        }
+    };
+    let before = wait("hosted").await;
+    assert_eq!(before["works"], "anywhere");
+    with_share(&id, Entry::leave_internet);
+    let (_, now) = body(get_one(P(id.clone())).await).await;
+    assert_eq!(
+        (&now["works"], &now["url"]),
+        (&"wifi".into(), &now["lan_url"])
+    );
+    assert_eq!(
+        now["room"], before["room"],
+        "the home network's link still opens it"
+    );
+    let ended = || with_share(&id, |e| e.room.as_ref().is_some_and(|r| r.ended())).unwrap();
+    for _ in 0..200 {
+        if ended() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(ended(), "still on the hub");
+    cancel(P(id)).await;
+}
+
+/// The sender's signalling socket on the home network, on this computer. `old`: as an engine from
+/// before 0.0.36 answers a share's room.
+async fn home_signal(old: bool) -> String {
+    use axum::routing::get;
+    let route = if old {
+        get(|up: WebSocketUpgrade| async {
+            up.on_upgrade(|mut s| async move {
+                let _ = s.recv().await;
+                let _ = s
+                    .send(wire::text(json!({"t": "error", "why": "no_room"})))
+                    .await;
+            })
+        })
+    } else {
+        get(crate::join::signal)
+    };
+    let app = axum::Router::new().route("/api/join/signal", route);
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        let app = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
+        axum::serve(l, app).await.unwrap();
+    });
+    at.to_string()
+}
+
+/// With no hub at all: the home network's link names the sender's certificate, their engine
+/// introduces the two, and the files go only over a connection with that certificate.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_home_network_the_senders_certificate_is_checked() {
+    let app = shots();
+    let b = create_body(json!([media(&app)]));
+    let items = build_all(None, &b, &tmp("st")).await.unwrap();
+    let lan = Some("http://192.168.1.10:19310/share".to_string());
+    let v = register(&b, items, None, lan, None).unwrap();
+    let id = v["id"].as_str().unwrap().to_string();
+    let link = client::parse_link(v["url"].as_str().unwrap()).unwrap();
+    assert_eq!(link.fp, crate::join_net::fingerprint(), "{v}");
+    let open = |link: client::ShareLink, at: String| async move {
+        let tcp = tokio::net::TcpStream::connect(&at).await.unwrap();
+        client::introduce_at(&link, &format!("ws://{at}/api/join/signal"), tcp).await
+    };
+    let at = home_signal(false).await;
+
+    // Another computer's certificate: refused before a word is said.
+    let mut other = link.clone();
+    other.fp = Some(format!("00:{}", &link.fp.as_deref().unwrap()[3..]));
+    let e = open(other, at.clone()).await.err();
+    assert_eq!(e.as_deref(), Some(client::WRONG_CERTIFICATE));
+    // A room that isn't there is an ended link; an older engine can't show whose it is.
+    let mut gone = link.clone();
+    gone.room = "AbCdEfGhIjKlMnOpQrStUv".into();
+    let e = open(gone, at.clone()).await.err().unwrap();
+    assert!(e.contains("isn't open"), "{e}");
+    let e = open(link.clone(), home_signal(true).await).await.err();
+    assert_eq!(e.as_deref(), Some(client::UNVERIFIED));
+
+    let conn = open(link.clone(), at).await.ok().unwrap();
+    let sh = Arc::new(Mutex::new(RxShared::default()));
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let sh2 = sh.clone();
+    let t =
+        tokio::spawn(async move { wire::receive(conn, &link.room, "Alex", sh2, &mut rx).await });
+    until_rx(&sh, "offered").await;
+    tx.send(RxCmd::Accept {
+        items: vec!["i1".into()],
+        dest: tmp("home"),
+    })
+    .unwrap();
+    let rid = until_request(&id, "asking").await;
+    decide_on(&id, rid, true).await;
+    let end = tokio::time::timeout(Duration::from_secs(60), t)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(end, RxEnd::Done, "{:?}", sh.lock().unwrap().error);
+    let got = sh.lock().unwrap().received[0].1.clone();
+    same(&app, &got);
+    let _ = cancel(P(id)).await;
+}
+
+/// A home-network link from an older version names no certificate: said at once, with a word the
+/// app knows, and nothing is connected to.
+#[tokio::test]
+async fn a_link_that_names_no_certificate_is_refused_with_a_reason() {
+    let link = "http://192.168.1.10:19310/share#room=AbCdEfGhIjKlMnOpQrStUv".to_string();
+    let (s, v) = body(receive_open(Json(ShareOpenBody { link, name: None })).await).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(v["reason"], "unverified_sender", "{v}");
+    assert!(v["error"].as_str().unwrap().contains("older version"));
+}
+
+/// An allowed friend who keeps asking for files outside the share is let go, and the token that
+/// let them in works no more.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn asking_again_and_again_for_what_is_not_shared_ends_it() {
+    let (id, room) = share_of(json!([{"kind": "note", "text": "Hi"}]), true).await;
+    let (sock, mut link) = wire::mem_pair();
+    tokio::spawn(wire::sender_session(sock, Arc::new(Registry), None));
+    link.raw(json!({"hello": {"v": 1, "room": room, "name": "Eve"}}))
+        .await;
+    link.raw(json!({"accept": {"items": ["i1"]}})).await;
+    let rid = until_request(&id, "asking").await;
+    decide_on(&id, rid, true).await;
+    let told = texts_until(&mut link, "\"allowed\"").await;
+    let v: Value = serde_json::from_str(told.last().unwrap()).unwrap();
+    let token = v["allowed"]["token"].as_str().unwrap().to_string();
+    let get = |path: &str| json!({"get": {"n": 1, "item": "i1", "path": path, "offset": 0}});
+    // One refusal is no end: what is shared still goes.
+    link.raw(get("secret.txt")).await;
+    texts_until(&mut link, "not_in_manifest").await;
+    link.raw(get("note.txt")).await;
+    texts_until(&mut link, "\"eof\"").await;
+    for _ in 1..machine::REFUSED_MAX {
+        link.raw(get("secret.txt")).await;
+    }
+    let said = texts_until(&mut link, "\"cancelled\"").await;
+    let refused = said
+        .iter()
+        .filter(|t| t.contains("not_in_manifest"))
+        .count();
+    assert_eq!(refused as u32, machine::REFUSED_MAX - 1);
+    until_request(&id, "cancelled").await;
+    let r = with_share(&id, |e| e.m.resume(Instant::now(), &token)).unwrap();
+    assert!(r.is_err(), "{r:?}");
 }

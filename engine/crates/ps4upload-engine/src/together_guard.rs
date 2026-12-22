@@ -141,12 +141,7 @@ async fn addr_of(req: axum::extract::Request) -> (axum::extract::Request, Option
             _ => {}
         }
     }
-    let small = req
-        .headers()
-        .get(axum::http::header::CONTENT_LENGTH)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<usize>().ok())
-        .is_some_and(|n| n <= PEEK);
+    let small = crate::audit::body_len(&req).is_some_and(|n| n <= PEEK as u64);
     if addr.is_some() || !small {
         return (req, addr, confirm);
     }
@@ -243,6 +238,34 @@ pub(crate) mod tests {
         assert!(v["friends"].as_array().unwrap().contains(&json!("Mia")));
         crate::join::test_close_party(console);
         assert!(check(Some(console), &HeaderMap::new(), false).is_none());
+    }
+
+    /// The engine's own callers (a schedule, an assistant, Minion) send no `Content-Length`: the
+    /// PS4 they name and their yes are read all the same.
+    #[tokio::test]
+    async fn an_in_process_call_is_asked_about_its_own_ps4_only() {
+        use tower::ServiceExt as _;
+        let app = axum::Router::new()
+            .route("/api/ps4/power", axum::routing::post(|| async { "done" }))
+            .layer(axum::middleware::from_fn(ends_play));
+        let ask = |body: Value| {
+            let req = axum::extract::Request::post("/api/ps4/power")
+                .body(axum::body::Body::from(body.to_string()))
+                .unwrap();
+            let app = app.clone();
+            async move { app.oneshot(req).await.unwrap() }
+        };
+        crate::join::test_party_with_guest("10.0.91.5", "Mia");
+        let (status, v) = body_of(ask(json!({"addr": "10.0.91.5", "op": "rest"})).await).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(v["console"], "10.0.91.5");
+        for goes in [
+            json!({"addr": "10.0.91.6", "op": "rest"}),
+            json!({"addr": "10.0.91.5", "op": "rest", "confirm_friends": true}),
+        ] {
+            assert_eq!(ask(goes.clone()).await.status(), StatusCode::OK, "{goes}");
+        }
+        crate::join::test_close_party("10.0.91.5");
     }
 
     #[test]

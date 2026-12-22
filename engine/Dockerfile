@@ -10,8 +10,8 @@
 #
 # Settings (environment):
 #   PS4UPLOAD_ENGINE_PORT  the API's port (19310)
-#   PS4UPLOAD_BIND         where it listens: 0.0.0.0 here (every interface); the engine's own
-#                          default outside Docker is 127.0.0.1
+#   PS4UPLOAD_BIND         where it listens: every interface unless set (0.0.0.0 here too);
+#                          127.0.0.1 for this computer only
 #   PS4UPLOAD_ALLOW_IP     which other computers may use it: addresses or ranges, comma-separated.
 #                          Without it every other computer gets a 403 that names its address.
 #   PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy

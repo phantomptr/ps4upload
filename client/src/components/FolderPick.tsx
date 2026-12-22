@@ -1,6 +1,6 @@
 /**
  * One folder, picked: on this device (its own file window in the app, the engine's folders in a
- * browser) or on a PS4.
+ * browser and on an iPhone) or on a PS4.
  *
  *   const picker = useFolderPick();
  *   const path = await picker.pickHere(title);        // or picker.pickOnPs4(addr, title)
@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Folder, HardDrive, Loader2 } from "lucide-react";
 import { getVolumes, listDir, type FsEntry, type Volume } from "../api/engine";
-import { isDesktopApp, pickSaveFolder } from "../lib/desktop";
+import { canPickFolder, pickSaveFolder } from "../lib/desktop";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { join, parent } from "../lib/ps4Path";
@@ -47,7 +47,7 @@ export function useFolderPick(): {
     ask?.done(path);
     setAsk(null);
   };
-  const pickHere = useCallback((title: string) => (isDesktopApp() ? pickSaveFolder(title) : show(null, title)), [show]);
+  const pickHere = useCallback((title: string) => (canPickFolder() ? pickSaveFolder(title) : show(null, title)), [show]);
   const pickOnPs4 = useCallback((addr: string, title: string) => show(addr, title), [show]);
   return {
     pickHere,

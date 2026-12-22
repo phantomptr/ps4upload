@@ -231,6 +231,17 @@ function SendView({ addr }: { addr: string }) {
     }
   };
 
+  /** Pause, Resume or Move on the engine's queue; what it refuses is said. */
+  const change = async (job: Promise<unknown>) => {
+    try {
+      await job;
+      setNotice((n) => (n?.tone === "bad" ? null : n));
+    } catch (e) {
+      setNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+    await refresh();
+  };
+
   const sum = installSummary(items);
 
   return (
@@ -369,9 +380,9 @@ function SendView({ addr }: { addr: string }) {
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
                 onOver={() => installOver(item.id)}
-                onResume={() => void resumeQueueItem(item.id).then(refresh, refresh)}
-                onPause={() => void pauseQueueItem(item.id).then(refresh, refresh)}
-                onMove={(to) => void moveQueueItem(item.id, to).then(refresh, refresh)}
+                onResume={() => void change(resumeQueueItem(item.id))}
+                onPause={() => void change(pauseQueueItem(item.id))}
+                onMove={(to) => void change(moveQueueItem(item.id, to))}
                 move={moves(queue, item.id)}
                 onDetails={item.source === "computer" ? () => setDetails(item.path) : undefined}
               />

@@ -421,6 +421,17 @@ impl PkgHost {
             .any(|v| v.src.same_as(path) && v.last.elapsed() < within)
     }
 
+    /// Where the packages that may still be asked for are read from: each registration whose
+    /// install is not over (one paused, or a PS4 in rest mode, asks again hours later), or that
+    /// was read within `within`.
+    pub fn sources_in_use(&self, within: Duration) -> Vec<String> {
+        self.list()
+            .into_iter()
+            .filter(|s| s.idle_s < within.as_secs() || !crate::install_runs::over(&s.url))
+            .map(|s| s.src)
+            .collect()
+    }
+
     fn lookup(&self, token: &str) -> Option<(Src, u64)> {
         let mut e = self.entries.lock().unwrap();
         let v = e.get_mut(token)?;
@@ -1103,6 +1114,30 @@ mod tests {
         b[0x78..0x7c].copy_from_slice(&flags.to_be_bytes());
         b[0x430..0x438].copy_from_slice(&size.to_be_bytes());
         b
+    }
+
+    /// A package an install may still ask for is in use however long ago it last did; one whose
+    /// install is over, only for a moment.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_package_is_in_use_until_its_install_is_over() {
+        let st = crate::tests::state(None);
+        let host = PkgHost::default();
+        let token = host.register(Path::new("/games/a.pkg"), 10);
+        let url = format!("http://192.0.2.1:19311/pkg-host/{token}/a.pkg");
+        host.describe(&token, &url, "a");
+        let used = || host.sources_in_use(Duration::ZERO);
+        assert_eq!(used(), ["/games/a.pkg"]);
+        let begin = || {
+            let run = crate::install_runs::RunHandle::begin(&st, "192.0.2.77", "stream", "a");
+            run.update(|r| r.url = Some(url.clone()));
+            run
+        };
+        let run = begin();
+        run.fail("install_lost", "it stopped answering", None);
+        assert_eq!(used(), ["/games/a.pkg"], "the PS4 may be in rest mode");
+        begin().finish("in");
+        assert!(used().is_empty());
+        assert_eq!(host.sources_in_use(IDLE_LIMIT), ["/games/a.pkg"]);
     }
 
     /// A split package (`Game_0.pkg`, `Game_1.pkg`) streams as one: its header says the size of

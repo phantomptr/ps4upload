@@ -956,6 +956,18 @@ pub(crate) fn stored_for(data_dir: &Path, addr: &str) -> Vec<Stored> {
     v
 }
 
+/// The PS4 at `from` is at `to` now: its pairings go by that address (console_move.rs).
+pub(crate) fn move_stored(data_dir: &Path, from: &str, to: &str) -> std::io::Result<()> {
+    let k = key(from);
+    for (p, mut s) in all_stored(data_dir) {
+        if key(&s.addr) == k {
+            s.addr = to.trim().to_string();
+            write_stored(&p, &s)?;
+        }
+    }
+    Ok(())
+}
+
 /// The pairing for the PS4 at `addr`, if there is one: the chosen user's.
 pub fn load(data_dir: &Path, addr: &str) -> Option<Stored> {
     crate::rp_users::pick(data_dir, addr, None)
@@ -1304,7 +1316,7 @@ async fn complete_pairing(
         );
     }
     st.rp.note_attempt(addr, true, None, None);
-    ps4upload_core::clog!(Info, LOG, "paired with {addr} ({})", creds.nickname);
+    ps4upload_core::clog!(Info, LOG, "paired with {addr}");
     Json(json!({
         "ok": true,
         "nickname": creds.nickname,

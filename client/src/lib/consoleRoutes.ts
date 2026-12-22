@@ -32,6 +32,12 @@ export function rememberRoute(addr: string, route: string, now = Date.now()): vo
   safeSetItem(KEY, JSON.stringify(Object.fromEntries(kept)));
 }
 
+/** The console was taken off the list: added again, it starts where any new one does. */
+export function forgetRoute(addr: string): void {
+  const { [addr]: had, ...rest } = load();
+  if (had) safeSetItem(KEY, JSON.stringify(rest));
+}
+
 /** Where `addr` was left, or null the first time it is used here. */
 export function recallRoute(addr: string): string | null {
   if (!addr) return null;

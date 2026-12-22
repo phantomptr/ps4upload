@@ -1,12 +1,14 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { ArrowRightLeft } from "lucide-react";
-import { discoverConsoles } from "../api/engine";
+import { discoverConsoles, type MoveLeft } from "../api/engine";
 import { Button } from "../components/Button";
+import { Callout } from "../components/Callout";
 import { logAction } from "../lib/appLog";
+import { errorText } from "../lib/errorText";
 import { findMovedConsole, hostIdOf, moveHostId, rememberHostIds, shouldLook } from "../lib/movedConsole";
 import { usePayloadsStore } from "../lib/payloads";
-import { moveConsoleSettings } from "../state/consoleSettings";
+import { moveConsoleSettings, moveEngineStores } from "../state/consoleSettings";
 import { useConsolesStore } from "../state/consoles";
 import { useConsoleStatusStore } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
@@ -15,22 +17,127 @@ import { useTr } from "../state/lang";
  *  Switch, Dismiss, or another PS4 being picked. */
 interface MovedState {
   offer: { from: string; to: string } | null;
+  /** Switch, or Retry for what stayed behind, is at work. */
+  moving: boolean;
+  /** Why it did nothing yet: it can be pressed again. */
+  error: unknown;
+  /** What did not go along to `to`, until it is dismissed. */
+  left: MovedLeft | null;
   /** When each address was last looked for, so a PS4 that stays down is looked for at most
    *  every few minutes. */
   lastLookAt: Record<string, number>;
   looking: boolean;
 }
 
-const useMovedStore = create<MovedState>(() => ({ offer: null, lastLookAt: {}, looking: false }));
+interface MovedLeft {
+  from: string;
+  to: string;
+  stores: MoveLeft[];
+}
+
+/** For its test too. */
+export const useMovedStore = create<MovedState>(() => ({ offer: null, moving: false, error: null, left: null, lastLookAt: {}, looking: false }));
+
+/** The engine's parts in the words of the screens that show them. */
+const STORE_KEYS: Record<string, string> = {
+  save_backups: "auto_backup_title",
+  schedules: "schedules_title",
+  remote_play: "remote_play",
+  mesh_drives: "drive_title",
+};
+
+/** Moves everything kept for the PS4, then switches to it: its screens read the new address with
+ *  everything there already. */
+async function switchTo(from: string, to: string): Promise<void> {
+  if (useMovedStore.getState().moving) return;
+  useMovedStore.setState({ moving: true, error: null });
+  logAction(`console moved: ${from} -> ${to}`);
+  let stores: MoveLeft[];
+  try {
+    stores = await moveConsoleSettings(from, to);
+  } catch (error) {
+    useMovedStore.setState({ moving: false, error });
+    return;
+  }
+  moveHostId(from, to);
+  // The loader ports saved for it go with it.
+  usePayloadsStore.getState().movePorts(from, to);
+  useConsolesStore.getState().readdress(from, to);
+  useMovedStore.setState({ offer: null, moving: false, left: stores.length ? { from, to, stores } : null });
+}
+
+/** Asks the engine again for what stayed behind. The app's own settings went with Switch. */
+export async function retryLeft(): Promise<void> {
+  const { left, moving } = useMovedStore.getState();
+  if (!left || moving) return;
+  const { from, to } = left;
+  useMovedStore.setState({ moving: true, error: null });
+  logAction(`console moved: ${from} -> ${to} (again)`);
+  try {
+    const stores = await moveEngineStores(from, to);
+    // Dismissed meanwhile: it stays away.
+    const shown = useMovedStore.getState().left === left;
+    useMovedStore.setState({ moving: false, ...(shown ? { left: stores.length ? { from, to, stores } : null } : {}) });
+  } catch (error) {
+    useMovedStore.setState({ moving: false, error });
+  }
+}
+
+export function MovedConsoleLeftView({
+  left,
+  moving = false,
+  error = null,
+  onRetry,
+  onDismiss,
+}: {
+  left: MovedLeft;
+  moving?: boolean;
+  error?: string | null;
+  onRetry: () => void;
+  onDismiss: () => void;
+}) {
+  const tr = useTr();
+  // A linked drive has its own way to go on; the rest is set up again.
+  const linked = left.stores.filter((s) => s.why === "linked");
+  const label = (s: MoveLeft) => tr(STORE_KEYS[s.store] ?? "nav_settings") + (s.name ? ` (${s.name})` : "");
+  const what = [...new Set(left.stores.filter((s) => s.why !== "linked").map(label))].join(", ");
+  return (
+    <Callout
+      tone="warn"
+      className="mx-3 mt-3 md:mx-5"
+      title={tr("moved_console_title", { to: left.to })}
+      action={
+        <Button size="sm" loading={moving} onClick={onRetry}>
+          {tr("retry")}
+        </Button>
+      }
+      onDismiss={onDismiss}
+    >
+      <span data-testid="moved-console-left">
+        {what && <span className="block">{tr("moved_console_left", { what })}</span>}
+        {linked.length > 0 && (
+          <span className="block">
+            {tr("moved_console_linked", { names: linked.map((s) => s.name || tr("drive_title")).join(", "), screen: tr("drive_title"), unlink: tr("drive_unlink"), retry: tr("retry") })}
+          </span>
+        )}
+        {error && <span className="error-text mt-1 block text-[var(--color-bad)]">{error}</span>}
+      </span>
+    </Callout>
+  );
+}
 
 export function MovedConsoleBannerView({
   offer,
   selected,
+  moving = false,
+  error = null,
   onSwitch,
   onDismiss,
 }: {
   offer: { from: string; to: string } | null;
   selected: string | null;
+  moving?: boolean;
+  error?: string | null;
   onSwitch: (from: string, to: string) => void;
   onDismiss: () => void;
 }) {
@@ -48,13 +155,14 @@ export function MovedConsoleBannerView({
           <p className="text-sm">
             <span className="font-medium">{tr("moved_console_title", { to: offer.to })}</span>{" "}
             {tr("moved_console_body", { from: offer.from })}
+            {error && <span className="error-text mt-1 block text-[var(--color-bad)]">{error}</span>}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          <Button size="sm" variant="primary" onClick={() => onSwitch(offer.from, offer.to)}>
+          <Button size="sm" variant="primary" loading={moving} onClick={() => onSwitch(offer.from, offer.to)}>
             {tr("moved_console_switch", { to: offer.to })}
           </Button>
-          <Button size="sm" variant="ghost" onClick={onDismiss}>
+          <Button size="sm" variant="ghost" disabled={moving} onClick={onDismiss}>
             {tr("moved_console_dismiss")}
           </Button>
         </div>
@@ -67,20 +175,28 @@ export function MovedConsoleBannerView({
 export function MovedConsoleBanner() {
   const selected = useConsolesStore((s) => s.selected);
   const offer = useMovedStore((s) => s.offer);
+  const moving = useMovedStore((s) => s.moving);
+  const error = useMovedStore((s) => s.error);
+  const tr = useTr();
+  const left = useMovedStore((s) => s.left);
+  if (left && left.to === selected) {
+    return (
+      <MovedConsoleLeftView
+        left={left}
+        moving={moving}
+        error={error ? errorText(tr, error) : null}
+        onRetry={() => void retryLeft()}
+        onDismiss={() => useMovedStore.setState({ left: null, error: null })}
+      />
+    );
+  }
   return (
     <MovedConsoleBannerView
       offer={offer}
       selected={selected}
-      onSwitch={(from, to) => {
-        logAction(`console moved: ${from} -> ${to}`);
-        useMovedStore.setState({ offer: null });
-        moveHostId(from, to);
-        moveConsoleSettings(from, to);
-        // The loader port saved for it goes with it.
-        const payloads = usePayloadsStore.getState();
-        if (payloads.ports[from]) payloads.setPort(to, payloads.ports[from]);
-        useConsolesStore.getState().readdress(from, to);
-      }}
+      moving={moving}
+      error={error ? errorText(tr, error) : null}
+      onSwitch={(from, to) => void switchTo(from, to)}
       onDismiss={() => useMovedStore.setState({ offer: null })}
     />
   );
@@ -108,7 +224,7 @@ export function useMovedConsoleWatch(): void {
         // Still the PS4 on show, and still not answering.
         const stillDown = useConsoleStatusStore.getState().byAddr[addr]?.light === "down";
         if (to && useConsolesStore.getState().selected === addr && stillDown) {
-          useMovedStore.setState({ offer: { from: addr, to } });
+          useMovedStore.setState({ offer: { from: addr, to }, error: null });
         }
       } catch {
         // No answer from the network look: try again later.

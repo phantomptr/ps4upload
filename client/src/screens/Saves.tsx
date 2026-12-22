@@ -26,12 +26,15 @@ import {
   type Ps4User,
   type SaveBackupProgress,
   type SaveRestore,
+  type CutOffRestore,
+  type SaveVersion,
   type Transfer,
 } from "../api/engine";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Callout, EmptyState, ErrorCard, RateFigures } from "../components";
 import { Card, PageHeader } from "../components/Card";
+import { CutOffNotice } from "../components/CutOffNotice";
 import { Dialog } from "../components/Dialog";
 import { ProgressBar } from "../components/ProgressBar";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
@@ -39,8 +42,8 @@ import { AutoBackupCard } from "../components/AutoBackupCard";
 import { VersionsDialog } from "../components/VersionsDialog";
 import { logAction } from "../lib/appLog";
 import { errorWords, followTransfers, useActivity } from "../state/activity";
-import { isDesktopApp, pickSaveFolder, canShowInFolder, showInFolder } from "../lib/desktop";
-import { errorText, needsConnection } from "../lib/errorText";
+import { canPickFolder, isDesktopApp, pickSaveFolder, canShowInFolder, showInFolder } from "../lib/desktop";
+import { errorText, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -49,11 +52,15 @@ import {
   groupSaves,
   lastBackupKey,
   lastBackups,
+  madeElsewhere,
+  madeOnLabel,
+  ps4IdAt,
   restoreProgress,
   restoreStartFolder,
   SAVE_ORDERS,
   saveUserName,
   sortSaves,
+  type MadeOn,
   type SaveGroup,
   type SaveOrder,
 } from "../lib/saves";
@@ -61,6 +68,7 @@ import { OfflineBackups } from "../components/OfflineBackups";
 import { SavesConvertCard, SavesCopyCard, SavesUsbCard } from "../components/SavesElsewhere";
 import { formatAgo, formatDate } from "../lib/formatDate";
 import { useLangStore, useTr, type Translator } from "../state/lang";
+import { useConsolesStore } from "../state/consoles";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { ShareSave } from "./Share/ShareSave";
 
@@ -96,6 +104,8 @@ interface RestoreAsk {
   users: string[];
   /** The backup folder; "" in a browser until the user types it. */
   folder: string;
+  /** Where that backup was made, when it is known. */
+  from?: MadeOn;
 }
 
 const wait = (ms: number) =>
@@ -131,14 +141,12 @@ export default function Saves() {
   );
 }
 
-/** Where backups go: the folder picked on the desktop (remembered), or undefined for the
- *  engine's own data folder (the dialog closed, or no dialog in a browser). */
+/** Where backups go: the folder picked in the app (remembered), or undefined for the engine's own
+ *  data folder (the dialog closed, or none here: a browser, an iPhone). */
 async function chooseFolder(tr: Translator): Promise<string | undefined> {
-  if (!isDesktopApp()) return undefined;
+  if (!canPickFolder()) return undefined;
   const last = safeGetItem(LAST_FOLDER_KEY) ?? undefined;
-  const picked = await pickSaveFolder(tr("saves_pick_folder"), last).catch(
-    () => null,
-  );
+  const picked = await pickSaveFolder(tr("saves_pick_folder"), last);
   if (!picked) return undefined;
   safeSetItem(LAST_FOLDER_KEY, picked);
   return picked;
@@ -210,6 +218,9 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
   // Whose saves each user folder holds, and when each game was last backed up.
   const [users, setUsers] = useState<Ps4User[]>([]);
   const [backedUp, setBackedUp] = useState<ReadonlyMap<string, number> | null>(null);
+  const [backups, setBackups] = useState<readonly SaveVersion[]>([]);
+  const [cutOff, setCutOff] = useState<readonly CutOffRestore[]>([]);
+  const consoles = useConsolesStore((s) => s.consoles);
   const [query, setQuery] = useState("");
   const [user, setUser] = useState("");
   const [order, setOrder] = useState<SaveOrder>(() => SAVE_ORDERS.find((o) => o === safeGetItem(ORDER_KEY)) ?? "recent");
@@ -234,6 +245,8 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [running, setRunning] = useState(false);
   const [summary, setSummary] = useState("");
+  /** The folder window did not open. */
+  const [pickError, setPickError] = useState<string | null>(null);
   const [ask, setAsk] = useState<RestoreAsk | null>(null);
   /** The game whose backups are listed. */
   const [versionsOf, setVersionsOf] = useState<string | null>(null);
@@ -245,7 +258,11 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
   /** The backups on this computer: the "Backed up" of each row. */
   const loadBackups = useCallback(() => {
     listSaveBackups(undefined, { quiet: true }).then(
-      (r) => setBackedUp(lastBackups(r.backups, addr)),
+      (r) => {
+        setBackups(r.backups);
+        setCutOff(r.cutOff);
+        setBackedUp(lastBackups(r.backups, addr));
+      },
       () => undefined,
     );
   }, [addr]);
@@ -338,8 +355,15 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
   const run = async (titleIds: string[]) => {
     setRunning(true);
     setSummary("");
+    setPickError(null);
     try {
-      const dest = await chooseFolder(tr);
+      let dest: string | undefined;
+      try {
+        dest = await chooseFolder(tr);
+      } catch (e) {
+        setPickError(withDetails(tr, "dialog_failed", e));
+        return;
+      }
       const done = await backUp(titleIds, dest);
       if (titleIds.length > 1)
         setSummary(tr("saves_all_done", { done, total: titleIds.length }));
@@ -348,13 +372,19 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
     }
   };
 
-  /** Ask which backup to put back: the folder window on the desktop (opening at this game's last
-   *  backup), a typed path in a browser. Then the confirmation. */
   /** The users who have saves of this game on the PS4 now, in the list's order. */
   const usersWith = (titleId: string): string[] => [
     ...new Set((groups.find((g) => g.titleId === titleId)?.saves ?? []).map((s) => s.user)),
   ];
+  /** Ask which backup to put back: the folder window in the app (opening at this game's last
+   *  backup), the game's backups on an iPhone, which has no such window, a typed path in a browser.
+   *  Then the confirmation. */
   const askRestore = async (titleId: string) => {
+    setPickError(null);
+    if (isDesktopApp() && !canPickFolder()) {
+      setVersionsOf(titleId);
+      return;
+    }
     const name = games.get(titleId)?.name ?? titleId;
     const users = usersWith(titleId);
     if (!isDesktopApp()) {
@@ -372,10 +402,12 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
       safeGetItem(lastBackupKey(titleId)),
       safeGetItem(LAST_FOLDER_KEY),
     );
-    const picked = await pickSaveFolder(tr("saves_restore_pick"), start).catch(
-      () => null,
-    );
-    if (picked) setAsk({ titleId, name, users, folder: picked });
+    try {
+      const picked = await pickSaveFolder(tr("saves_restore_pick"), start);
+      if (picked) setAsk({ titleId, name, users, folder: picked });
+    } catch (e) {
+      setPickError(withDetails(tr, "dialog_failed", e));
+    }
   };
 
   const restore = async (titleId: string, folder: string) => {
@@ -435,7 +467,12 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
           }));
           void load();
         } else {
-          const why = p.errors.length ? ` (${p.errors.join("; ")})` : "";
+          // A save left alone on purpose says so in the app's words.
+          const known = [
+            ...(p.reasons.includes("game_running") ? [tr("saves_restore_game_running")] : []),
+            ...(p.reasons.includes("save_changed") ? [tr("err_save_changed")] : []),
+          ];
+          const why = known.length ? ` ${known.join(" ")}` : p.errors.length ? ` (${p.errors.join("; ")})` : "";
           setRows((r) => ({
             ...r,
             [titleId]: {
@@ -466,6 +503,13 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
 
   return (
     <>
+    <CutOffNotice
+      items={only ? cutOff.filter((c) => c.titleId === only) : cutOff}
+      nameOf={(id) => games.get(id)?.name ?? id}
+      userName={userName}
+      ps4Of={(c) => (madeElsewhere({ console: c.console }, addr, undefined) ? madeOnLabel({ console: c.console }, consoles) : "")}
+      onVersions={setVersionsOf}
+    />
     <Card
       title={
         only
@@ -506,6 +550,11 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
         <p role="status" className="mb-3 text-sm">
           {summary}
         </p>
+      )}
+      {pickError && (
+        <div className="mb-3">
+          <ErrorCard words={pickError} onDismiss={() => setPickError(null)} />
+        </div>
       )}
 
       {list.state === "loading" && (
@@ -609,8 +658,8 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
             setVersionsOf(null);
             loadBackups();
           }}
-          onRestore={(folder) => {
-            setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, users: usersWith(versionsOf), folder });
+          onRestore={(folder, from) => {
+            setAsk({ titleId: versionsOf, name: games.get(versionsOf)?.name ?? versionsOf, users: usersWith(versionsOf), folder, from });
             setVersionsOf(null);
           }}
         />
@@ -619,6 +668,10 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
         <RestoreDialog
           ask={ask}
           ps4={ps4Label}
+          otherPs4={(folder) => {
+            const from = ask.from ?? backups.find((b) => b.folder === folder);
+            return from && madeElsewhere(from, addr, ps4IdAt(backups, addr)) ? madeOnLabel(from, consoles) : null;
+          }}
           userName={userName}
           onCancel={() => setAsk(null)}
           onConfirm={(folder) => void restore(ask.titleId, folder)}
@@ -870,6 +923,7 @@ function SaveProgress({
 function RestoreDialog({
   ask,
   ps4,
+  otherPs4,
   userName,
   onCancel,
   onConfirm,
@@ -877,6 +931,8 @@ function RestoreDialog({
   ask: RestoreAsk;
   /** The PS4 the saves go to, as the person knows it: its name and address. */
   ps4: string;
+  /** The PS4 the backup in this folder was made on, when it is not that one; else null. */
+  otherPs4: (folder: string) => string | null;
   /** A user folder as the person knows it. */
   userName: (folder: string) => string;
   onCancel: () => void;
@@ -887,6 +943,7 @@ function RestoreDialog({
   const label =
     ask.name === ask.titleId ? ask.titleId : `${ask.name} (${ask.titleId})`;
   const ready = folder.trim() !== "";
+  const other = otherPs4(folder.trim());
   return (
     <Dialog title={tr("saves_restore_title")} onClose={onCancel}>
       <form
@@ -903,6 +960,11 @@ function RestoreDialog({
           <p className="text-sm" data-testid="restore-whose">
             {tr("saves_restore_whose", { users: ask.users.map((user) => tr("saves_user", { user: userName(user) })).join(", ") })}
           </p>
+        )}
+        {other && (
+          <Callout tone="error" title={tr("saves_restore_other_title", { other })}>
+            {tr("saves_restore_other_body", { other, ps4 })}
+          </Callout>
         )}
         <Callout tone="warn" title={tr("saves_restore_replaced")}>
           {tr("saves_restore_close_game")}

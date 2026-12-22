@@ -6,30 +6,80 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **The app and its helper programs are built with newer tools and libraries.** Nothing should look
-  or work differently. If something that worked in 0.0.35 stopped working, please make a report on
-  the Bug Report page. Not tested on a PS4 yet.
 - **Clear steps for GoldHEN and nexHEN (#188).** Setup asks which one you use and shows the steps for
-  it. The helper always goes to the ELF loader on port 9021. When nothing answers there, every
-  place that sends the helper now says how to start the loader; before, the update banner, Home and
-  Play only showed the error, and Connection showed nothing when an older helper was running. The
-  app picks the ELF loader version that knows your firmware, and says when you need nexHEN. Not
-  tested on a PS4 yet.
-- **Retrying an upload sends the files that are missing.** If an upload stopped or failed, and you
-  deleted some of its finished files on the PS4 before you pressed Retry, those files stayed
-  missing. Now they are sent again. Needs the updated helper. Not tested on a PS4 yet.
-- **Transfers:** a transfer that fails now tells the other side why, and a second upload into a
-  folder that is still being written is refused instead of mixing with it.
+  it. The helper always goes to the ELF loader on port 9021, unless you type another port for this
+  PS4 on Connection. When nothing answers there, every place that sends the helper says how to start
+  the loader; before, the update banner, Home and Play only showed the error, and Connection showed
+  nothing when an older helper was running. The app picks the ELF loader version that knows your
+  firmware, and says when you need nexHEN. Not tested on a PS4 yet.
 - **"Copy for an AI app" on errors.** It copies the error and the log around it as a ready question,
   to paste into the AI app you use. Addresses, passwords and keys are removed; nothing is sent by
   PS4Upload itself.
 - **AI agents: the engine asks you before the riskiest actions.** Before deleting, restoring a save,
-  uninstalling or stopping a game, running a command or changing the PS4's power, your AI app shows
-  you what will happen and asks. A yes counts once, for that action only. This needs an AI app that
-  supports the newest version of the standard (2026-07-28); others work as before.
-- **AI agents: two more ready-made tasks:** why an install failed, and tidy my library.
-- **Passwords and keys in quotes are always hidden in logs and bug reports.** Two rare forms of a
-  quoted value could leave all or part of it readable.
+  uninstalling or stopping a game, sending a payload, running a command or changing the PS4's power,
+  your AI app shows you what will happen and asks. A yes counts once, for that action only. This
+  needs an AI app that supports the newest version of the standard (2026-07-28); others work as
+  before. Two more ready-made tasks: why an install failed, and tidy my library.
+- **The app and its helper programs are built with newer tools and libraries.** Nothing should look
+  or work differently. If something that worked in 0.0.35 stopped working, please make a report on
+  the Bug Report page.
+
+Another check of the whole app found the problems below. The fixes pass the automated tests. Not
+tested on a PS4 yet.
+
+**Play Together**
+
+- **"Play from another device" is private again.** Someone you let into a room before could join it
+  on your home network or over Tailscale without you being asked. Now nobody gets in without your
+  yes. A second controller next to your own device works there too.
+- **A friend who vanished while asking for shared files no longer blocks the others,** and turning
+  internet invites off also ends share links over the internet.
+- **Receiving a share checks that it is the sender's computer** on the home network too. A link made
+  by an older version may be refused there: ask for a new one.
+
+**Saves**
+
+- **A restored save never goes over newer progress.** It no longer waits behind other uploads, and
+  right before it is written the app checks that no game runs and that the save did not change.
+- **A restore cut off by closing the app** is finished or undone the next time the PS4 answers.
+- **A save backup in Minion that was cut off** (power, USB drive, helper update) is no longer listed
+  as a good one and can't be put back.
+- **Automatic backups:** a new backup is never deleted because the computer's clock was wrong once.
+  The list of backups says which PS4 made each one.
+
+**PS4s and the helper**
+
+- **A PS4 with a new address keeps everything.** Switch now also takes its automatic backups,
+  scheduled tasks, Remote Play pairing and Mesh Drive folders along, and says what stayed.
+- **Updating the helper asks first** when Minion is backing up saves or installing from a network
+  share, or when an archive is being extracted.
+- **"Rest mode after uploads finish" waits** while you play over Remote Play, in a Play Room or on
+  the PS4 itself.
+- **Setup:** a wrong address can be changed, and adding a second PS4 goes on where you were.
+- **Removing a PS4 forgets its loader port and settings.** Play time and history stay.
+
+**Installs and files**
+
+- **Retrying an upload sends the files that are missing.** If an upload stopped or failed, and you
+  deleted some of its finished files on the PS4 before you pressed Retry, those files stayed
+  missing. Now they are sent again. Needs the updated helper.
+- **Installs from a network share in Minion** go on after a pause of more than five minutes.
+- **Remove extra copies, Rename and Organize** leave packages alone that are being sent, installed or
+  wait in the queue.
+- **Retrying a copy from one PS4 to another** no longer stops at "already there".
+- **More download links work:** some servers were wrongly told they can't send a file in pieces.
+- **Mesh Drive:** a device with a wrong clock no longer empties the trash for everyone.
+- **A drive that is full to the last byte** shows 0 free, not millions of TB.
+- **Task lists, the queue and Mesh Drive folders** are kept when their file can't be read once.
+
+**Phones and the app**
+
+- **Saving several captures at once works on phones,** and Restore on Saves works on iPhone.
+- **A skipped update is never installed,** and a download that was cut short leaves no broken file.
+- **App links from web pages** can no longer start a game, and ask before they turn your phone into a
+  controller.
+- **Bug reports** say more: repeated lines are folded, other people's names are left out, and
+  passwords or keys in quotes are always hidden.
 
 ## 0.0.35
 

@@ -9,6 +9,8 @@ import { stampToDate } from "../lib/autoBackup";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { madeOnLabel, type MadeOn } from "../lib/saves";
+import { useConsolesStore } from "../state/consoles";
 import { useLangStore, useTr } from "../state/lang";
 import { formatDate } from "../lib/formatDate";
 
@@ -21,12 +23,14 @@ export function VersionsDialog({
 }: {
   titleId: string;
   name: string;
-  /** Put this backup back (the restore asks first). Left out while no PS4 answers. */
-  onRestore?: (folder: string) => void;
+  /** Put this backup back (the restore asks first, and says so when another PS4 made it). Left out
+   *  while no PS4 answers. */
+  onRestore?: (folder: string, from: MadeOn) => void;
   onClose: () => void;
 }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
+  const consoles = useConsolesStore((s) => s.consoles);
   const [list, setList] = useState<SaveVersion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [onServer, setOnServer] = useState<ServerSaveVersion[]>([]);
@@ -75,7 +79,7 @@ export function VersionsDialog({
     try {
       const folder = await fetchServerSave(titleId, v);
       // Closed meanwhile: the copy stays in the list, and nothing is asked.
-      if (!closed.current) onRestore?.(folder);
+      if (!closed.current) onRestore?.(folder, v);
     } catch (e) {
       setServerError(errorText(tr, e));
     } finally {
@@ -171,6 +175,11 @@ export function VersionsDialog({
                       formatBytes(v.bytes),
                     ].join(" · ")}
                   </p>
+                  {madeOnLabel(v, consoles) && (
+                    <p className="text-xs text-[var(--color-muted)]" dir="auto" data-testid="version-from">
+                      {tr("versions_from", { ps4: madeOnLabel(v, consoles) })}
+                    </p>
+                  )}
                   <p className="truncate font-mono text-xs text-[var(--color-muted)]" dir="ltr" title={v.folder}>
                     {v.folder}
                   </p>
@@ -195,7 +204,7 @@ export function VersionsDialog({
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </Button>
                   {onRestore && (
-                    <Button onClick={() => onRestore(v.folder)} disabled={busy === v.folder}>
+                    <Button onClick={() => onRestore(v.folder, v)} disabled={busy === v.folder}>
                       <ArchiveRestore className="h-4 w-4" aria-hidden />
                       {tr("versions_restore")}
                     </Button>

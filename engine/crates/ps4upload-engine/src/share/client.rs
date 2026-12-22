@@ -2,11 +2,12 @@
 //! WebRTC data channel straight to the sender (this engine makes the offer, as the guest page does
 //! for Play Together). ICE ranks the home network's addresses first, then Tailscale's, then what
 //! the internet sees (STUN): the same order the sender's candidates have (rtc.rs). When the hub
-//! can't be reached and the link has a home-network hint, the sender's own `/api/share/ws` on the
-//! LAN is used instead.
+//! can't be reached and the link has a home-network hint, the sender's own `/api/join/signal` on
+//! the LAN introduces the two instead of the hub (join_net/local_signal.rs).
 //!
-//! The answer must carry the fingerprint the link names: a hub that tried to stand in the middle
-//! would have to answer with its own certificate, and is refused.
+//! Either way the answer must carry the fingerprint the link names: a hub that tried to stand in
+//! the middle, or another computer that has the sender's address on another network, would have to
+//! answer with its own certificate, and is refused.
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
@@ -37,6 +38,13 @@ const TO_SESSION: usize = 32;
 /// Somebody else answered the link.
 pub(crate) const WRONG_CERTIFICATE: &str =
     "The connection was refused: the sender's certificate isn't the one in the link.";
+/// Nothing says that the computer at the link's address is the sender's: the link names no
+/// certificate, or the PS4Upload there is too old to show its own on the home network.
+pub(crate) const UNVERIFIED: &str =
+    "PS4Upload can't check that this is the sender's computer: the link was made by an older \
+     version. Ask the sender to update PS4Upload and send a new link.";
+/// The API's word for [`UNVERIFIED`].
+pub(crate) const UNVERIFIED_REASON: &str = "unverified_sender";
 
 /// What a Share link says. None of it is secret: the room only lets someone ask, the sender
 /// still allows each friend.
@@ -152,65 +160,17 @@ fn hub_url(host: &str) -> String {
     crate::join_friends::hub_url(host)
 }
 
-/// The LAN socket for a home network's page: `http://ip:port[/prefix]/share` →
-/// `ws://ip:port[/prefix]/api/share/ws`, only a private address (pad_link's check).
-pub(crate) fn lan_ws(lan: &str) -> Option<String> {
+/// The signalling socket beside a home network's page: `http://ip:port[/prefix]/share` →
+/// `ws://ip:port[/prefix]/api/join/signal`, only a private address (pad_link's check).
+pub(crate) fn lan_signal(lan: &str) -> Option<String> {
     let base = lan.trim_end_matches('/');
     let base = base.strip_suffix("/share")?;
     let ws = if let Some(r) = base.strip_prefix("http://") {
-        format!("ws://{r}/api/share/ws")
+        format!("ws://{r}/api/join/signal")
     } else {
-        format!("wss://{}/api/share/ws", base.strip_prefix("https://")?)
+        format!("wss://{}/api/join/signal", base.strip_prefix("https://")?)
     };
-    crate::pad_link::lan_ws_target(&ws, "api/share/ws")
-}
-
-// ── The LAN socket ───────────────────────────────────────────────────────────────────────────────
-
-type LanWs = tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>;
-
-pub(crate) struct WsLink(LanWs);
-
-impl Link for WsLink {
-    async fn send_text(&mut self, t: String) -> Result<(), ()> {
-        self.0.send(TMsg::Text(t.into())).await.map_err(|_| ())
-    }
-    async fn recv(&mut self) -> Option<In> {
-        loop {
-            match self.0.next().await? {
-                Ok(TMsg::Text(t)) => return Some(In::Text(t.to_string())),
-                Ok(TMsg::Binary(b)) => return Some(In::Binary(b.to_vec())),
-                Ok(TMsg::Close(_)) | Err(_) => return None,
-                Ok(_) => continue,
-            }
-        }
-    }
-    fn path(&self) -> Option<&'static str> {
-        Some("lan")
-    }
-}
-
-/// Connects to the sender's `/api/share/ws` on the home network.
-pub(crate) async fn connect_lan(lan: &str) -> Result<WsLink, String> {
-    let target = lan_ws(lan).ok_or("the link's home-network address isn't a private one")?;
-    let uri: axum::http::Uri = target.parse().map_err(|_| "bad address".to_string())?;
-    if uri.scheme_str() != Some("ws") {
-        return Err("the home network's page must be http".into());
-    }
-    let host = uri.host().ok_or("bad address")?.to_string();
-    let port = uri.port_u16().unwrap_or(80);
-    let tcp = tokio::time::timeout(HUB_WAIT, crate::pad_link::connect_lan(&host, port))
-        .await
-        .map_err(|_| "timed out".to_string())?
-        .map_err(|_| "the sender's computer can't be reached on this network".to_string())?;
-    // No longer than the sender's own messages: a long text comes in parts.
-    let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
-        .max_message_size(Some(MSG_MAX))
-        .max_frame_size(Some(MSG_MAX));
-    let (ws, _) = tokio_tungstenite::client_async_with_config(target.as_str(), tcp, Some(config))
-        .await
-        .map_err(|e| format!("WebSocket: {e}"))?;
-    Ok(WsLink(ws))
+    crate::pad_link::lan_ws_target(&ws, "api/join/signal")
 }
 
 // ── The WebRTC data channel ──────────────────────────────────────────────────────────────────────
@@ -257,11 +217,11 @@ async fn next_hub(ws: &mut crate::join_net::hub::Ws) -> Result<serde_json::Value
     loop {
         let m = tokio::time::timeout(HUB_WAIT, ws.next())
             .await
-            .map_err(|_| "the hub did not answer".to_string())?
-            .ok_or("the hub closed the connection")?
-            .map_err(|e| format!("hub: {e}"))?;
+            .map_err(|_| "no answer in time".to_string())?
+            .ok_or("the connection was closed")?
+            .map_err(|e| format!("connection: {e}"))?;
         if let TMsg::Text(t) = m {
-            return serde_json::from_str(t.as_str()).map_err(|_| "hub: not JSON".to_string());
+            return serde_json::from_str(t.as_str()).map_err(|_| "not JSON".to_string());
         }
     }
 }
@@ -325,12 +285,65 @@ async fn stun_candidates(socks: &[(Arc<UdpSocket>, SocketAddr)]) -> Vec<Candidat
 /// Joins the link's room on the hub and opens a "share" data channel to the sender.
 pub(crate) async fn connect_rtc(link: &ShareLink) -> Result<RtcLink, String> {
     let host = link.hub.as_deref().ok_or("the link names no hub")?;
-    let want_fp = link
-        .fp
+    let hub = crate::join_net::hub::connect(&hub_url(host)).await?;
+    introduce(link, hub, Via::Hub).await
+}
+
+/// The same through the sender's own engine, at its address on the home network.
+pub(crate) async fn connect_lan(link: &ShareLink) -> Result<RtcLink, String> {
+    let target = link
+        .lan
         .as_deref()
-        .ok_or("the link has no fingerprint")?
-        .to_ascii_uppercase();
-    let mut hub = crate::join_net::hub::connect(&hub_url(host)).await?;
+        .and_then(lan_signal)
+        .ok_or("the link's home-network address isn't a private one")?;
+    let uri: axum::http::Uri = target.parse().map_err(|_| "bad address".to_string())?;
+    if uri.scheme_str() != Some("ws") {
+        return Err("the home network's page must be http".into());
+    }
+    let host = uri.host().ok_or("bad address")?.to_string();
+    let port = uri.port_u16().unwrap_or(80);
+    let tcp = tokio::time::timeout(HUB_WAIT, crate::pad_link::connect_lan(&host, port))
+        .await
+        .map_err(|_| "timed out".to_string())?
+        .map_err(|_| "the sender's computer can't be reached on this network".to_string())?;
+    introduce_at(link, &target, tcp).await
+}
+
+/// [`connect_lan`] once connected to `target`.
+pub(crate) async fn introduce_at(
+    link: &ShareLink,
+    target: &str,
+    tcp: tokio::net::TcpStream,
+) -> Result<RtcLink, String> {
+    let max = crate::join_net::local_signal::FRAME_MAX;
+    let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(max))
+        .max_frame_size(Some(max));
+    let io: Box<dyn crate::join_net::hub::Io> = Box::new(tcp);
+    let opening = tokio_tungstenite::client_async_with_config(target, io, Some(config));
+    let (ws, _) = tokio::time::timeout(HUB_WAIT, opening)
+        .await
+        .map_err(|_| "timed out".to_string())?
+        .map_err(|e| format!("WebSocket: {e}"))?;
+    introduce(link, ws, Via::Lan).await
+}
+
+/// Who introduces the two sides.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Via {
+    Hub,
+    /// The sender's own engine, on the home network.
+    Lan,
+}
+
+/// Joins the link's room over `hub` and opens a "share" data channel to the computer that has the
+/// link's certificate.
+async fn introduce(
+    link: &ShareLink,
+    mut hub: crate::join_net::hub::Ws,
+    via: Via,
+) -> Result<RtcLink, String> {
+    let want_fp = link.fp.as_deref().ok_or(UNVERIFIED)?.to_ascii_uppercase();
     let send = |v: serde_json::Value| TMsg::Text(v.to_string().into());
     hub.send(send(
         serde_json::json!({"v": 1, "t": "join", "room": link.room}),
@@ -341,6 +354,10 @@ pub(crate) async fn connect_rtc(link: &ShareLink) -> Result<RtcLink, String> {
         let m = next_hub(&mut hub).await?;
         match m["t"].as_str() {
             Some("joined") => break,
+            // An engine from before this way: it knows no share's room here, open or not.
+            Some("error") if via == Via::Lan && m["why"] == "no_room" && m["shares"] != true => {
+                return Err(UNVERIFIED.into())
+            }
             Some("error") | Some("closed") => {
                 return Err(
                     "The link isn't open: it may have expired or been cancelled, or the sender's \
@@ -364,7 +381,11 @@ pub(crate) async fn connect_rtc(link: &ShareLink) -> Result<RtcLink, String> {
     if socks.is_empty() {
         return Err("no network to receive on".into());
     }
-    let srflx = stun_candidates(&socks).await;
+    // On the home network no outside address is needed (and the internet may be out).
+    let srflx = match via {
+        Via::Hub => stun_candidates(&socks).await,
+        Via::Lan => Vec::new(),
+    };
     let mut rtc = Rtc::builder()
         .set_crypto_provider(crate::join_net::crypto::provider())
         .set_stats_interval(Some(Duration::from_secs(1)))
@@ -684,11 +705,11 @@ mod tests {
     #[test]
     fn the_lan_socket_is_only_a_private_address() {
         assert_eq!(
-            lan_ws("http://192.168.1.10:19310/share").as_deref(),
-            Some("ws://192.168.1.10:19310/api/share/ws")
+            lan_signal("http://192.168.1.10:19310/share").as_deref(),
+            Some("ws://192.168.1.10:19310/api/join/signal")
         );
-        assert!(lan_ws("http://8.8.8.8:19310/share").is_none());
-        assert!(lan_ws("http://192.168.1.10:19310/other").is_none());
+        assert!(lan_signal("http://8.8.8.8:19310/share").is_none());
+        assert!(lan_signal("http://192.168.1.10:19310/other").is_none());
     }
 
     #[test]

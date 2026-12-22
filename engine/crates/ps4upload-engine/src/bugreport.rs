@@ -493,7 +493,8 @@ pub async fn build(
         if status.is_some() {
             for (remote, name) in CONSOLE_LOGS {
                 if let Ok((_, b)) = console_tail(c, addr, remote, CONSOLE_LOG_MAX).await {
-                    let text = red.text(&String::from_utf8_lossy(&b));
+                    let text = String::from_utf8_lossy(&b);
+                    let text = red.text(&crate::console_logs::fold_repeats(&text));
                     console_files.push(*name);
                     files.push((name.to_string(), text.into_bytes()));
                 }
@@ -527,7 +528,8 @@ pub async fn build(
                 .await;
                 match got {
                     Ok(b) => {
-                        let text = red.text(&String::from_utf8_lossy(&b));
+                        let text = String::from_utf8_lossy(&b);
+                        let text = red.text(&crate::console_logs::fold_repeats(&text));
                         console_files.push(*name);
                         files.push((name.to_string(), text.into_bytes()));
                         logs_via = Some("ftp");

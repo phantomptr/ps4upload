@@ -31,7 +31,8 @@ describe("a helper that has not let this device in", () => {
 
 describe("what a restart would stop", () => {
   it("is read when the helper says", async () => {
-    expect((await ask(200, { ok: true, paired: true, busy: { uploads: 2, install: 1 } })).busy).toEqual({ uploads: 2, install: true, extract: false, idle: false });
+    expect((await ask(200, { ok: true, paired: true, busy: { uploads: 2, install: 1 } })).busy).toEqual({ uploads: 2, install: true, extract: false, saves: 0, idle: false });
+    expect((await ask(200, { ok: true, paired: true, busy: { uploads: 0, saves: 1 } })).busy).toEqual({ uploads: 0, install: false, extract: false, saves: 1, idle: false });
     expect((await ask(200, { ok: true, paired: true, busy: { uploads: 0 } })).busy?.idle).toBe(true);
     expect((await ask(200, { ok: true, paired: true })).busy).toBeUndefined();
   });

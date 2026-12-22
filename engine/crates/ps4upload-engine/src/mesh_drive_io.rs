@@ -27,6 +27,36 @@ static IO: RwLock<Option<Io>> = RwLock::new(None);
 
 /// Called once the engine serves (again, on a phone that came back).
 pub fn start(st: AppState) {
+    #[cfg(test)]
+    if PINNED.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    set(st);
+}
+
+/// A test that syncs with a stand-in PS4 of its own: until [`Pinned`] goes, no engine another test
+/// starts takes these calls to its PS4.
+#[cfg(test)]
+static PINNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
+pub struct Pinned;
+
+#[cfg(test)]
+impl Drop for Pinned {
+    fn drop(&mut self) {
+        PINNED.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+pub fn start_pinned(st: AppState) -> Pinned {
+    PINNED.store(true, std::sync::atomic::Ordering::SeqCst);
+    set(st);
+    Pinned
+}
+
+fn set(st: AppState) {
     let io = Io {
         st,
         rt: tokio::runtime::Handle::current(),
@@ -330,6 +360,16 @@ pub mod fs_ops {
             .block_on(c.fs_freespace(addr, path))
             .map(|f| f.usable)
             .map_err(|e| failed(addr, &e))
+    }
+
+    /// The time on the PS4 (Unix seconds). None: it did not say.
+    pub fn clock(addr: &str) -> Option<i64> {
+        let (io, c) = client().ok()?;
+        let r = io
+            .rt
+            .block_on(c.call(addr, gen::METHOD_TIME_GET, b"{}", Duration::from_secs(5)))
+            .ok()?;
+        serde_json::from_slice::<Value>(&r).ok()?["unix"].as_i64()
     }
 
     /// The file's BLAKE3, hex. Its bytes are read over the network (the PS4's helper has no hash

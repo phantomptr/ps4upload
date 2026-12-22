@@ -29,9 +29,11 @@ import {
   stepIndex,
   type CaptureSort,
 } from "../lib/captures";
-import { downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, canShowInFolder, showInFolder } from "../lib/desktop";
+import { downloadBlob, downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
+import { isPhoneApp } from "../lib/pickedFiles";
+import { saveCapture } from "../lib/rpCapture";
 import { errorWords, setStopper, useActivity } from "../state/activity";
 import { useLangStore, useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -58,6 +60,8 @@ interface Work {
   /** Where the downloads went (a folder, or the one file). */
   dest?: string;
   error?: string;
+  /** Where a phone's app put the last one ("Photos", an album, a file). */
+  saved?: string;
 }
 
 export default function Captures() {
@@ -180,12 +184,55 @@ function Gallery({ addr }: { addr: string }) {
     }
   };
 
+  /** In a phone's app several go one after another into Photos (or, where that is refused, the
+   *  app's folder): its page may not write into a folder. One that fails does not stop the rest. */
+  const phoneDownload = async (caps: Capture[]) => {
+    const totalBytes = caps.reduce((n, c) => n + c.size, 0);
+    logAction(`captures download: ${caps.length} on a phone`);
+    const { start, update, finish } = useActivity.getState();
+    const act = start("download", tr("captures_count", { n: caps.length }), { addr, totalBytes });
+    const abort = new AbortController();
+    setStopper(act, () => abort.abort());
+    setWork({ kind: "download", done: 0, total: caps.length, bytes: 0, totalBytes, finished: false });
+    let [saved, bytes, failed] = [0, 0, 0];
+    let where: string | undefined;
+    let failure: string | undefined;
+    for (const c of caps) {
+      try {
+        const blob = await downloadBlob(captureFileUrl(addr, c.path, true), abort.signal);
+        where = (await saveCapture(blob, c.name, true)).where ?? where;
+        saved++;
+        bytes += blob.size;
+      } catch (e) {
+        if (abort.signal.aborted) break;
+        failed++;
+        failure ??= errorText(tr, e);
+        // The engine or the PS4 is not answering: no point asking for the rest.
+        if (needsConnection(e)) {
+          failed = caps.length - saved;
+          break;
+        }
+      }
+      update(act, { bytes, totalBytes });
+      setWork((w) => (w ? { ...w, done: saved, bytes, saved: where } : w));
+    }
+    const stopped = abort.signal.aborted;
+    const error = stopped
+      ? tr("captures_download_stopped")
+      : failed
+        ? `${tr("captures_download_failed_some", { n: failed, total: caps.length })}\n${failure}`
+        : undefined;
+    finish(act, stopped ? "stopped" : failed ? "failed" : "done", { bytes, ...(failed && !stopped ? { error } : {}) });
+    setWork((w) => (w ? { ...w, finished: true, error } : w));
+  };
+
   const download = async (caps: Capture[]) => {
     if (!caps.length) return;
     if (!desktop) {
       browserDownload(caps);
       return;
     }
+    if (caps.length > 1 && isPhoneApp()) return phoneDownload(caps);
     // One file: where to save it; several: the folder they go to.
     let targets: { cap: Capture; dest: string }[];
     let destShown: string;
@@ -403,6 +450,8 @@ function Gallery({ addr }: { addr: string }) {
               <p role="alert" className="error-text text-sm text-[var(--color-bad)]">
                 {work.error}
               </p>
+            ) : work.finished && work.saved ? (
+              <p className="text-sm text-[var(--color-muted)]">{tr("saves_saved_to", { folder: work.saved })}</p>
             ) : (
               <ProgressBar
                 label={tr("captures_progress")}

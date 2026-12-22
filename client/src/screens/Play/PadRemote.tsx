@@ -22,9 +22,9 @@ export function relayUrl(engineUrl: string, target: string, link?: { key: string
 }
 
 /** This phone as the controller of a Remote Play session another device runs
- *  (/play/pad?url=<its pad socket>&name=<its name>[&t=<its link's key>][&w=1]): full screen and
- *  sideways. With a link's key (a QR code or link opened in the app) it is in without asking;
- *  with w=1 it watches. */
+ *  (/play/pad?url=<its pad socket>&name=<its name>[&t=<its link's key>][&w=1][&ask=1]): full screen
+ *  and sideways. With a link's key (a QR code or link opened in the app) it is in without asking;
+ *  with w=1 it watches; ask=1 is a link's without a key. */
 export default function PadRemote() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -34,7 +34,7 @@ export default function PadRemote() {
   const watch = params.get("w") === "1";
   // A link opened in the app (a ps4upload:// link from a page or message) connects only once the
   // user says so: the link could come from anyone on the network.
-  const [confirmed, setConfirmed] = useState(!key);
+  const [confirmed, setConfirmed] = useState(!key && params.get("ask") !== "1");
   if (!confirmed) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center p-6" data-testid="pad-link-confirm">

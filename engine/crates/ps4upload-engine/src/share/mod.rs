@@ -12,9 +12,10 @@
 //! engine listens there). No secret: the room only lets someone ask. The hub introduces the two
 //! sides (join_net/hub.rs, a room of [`Kind::Share`]); the data goes over a WebRTC data channel
 //! labelled `"share"`, DTLS-encrypted, ICE choosing the home network, then Tailscale, then the
-//! internet. With the hub out of reach a receiver on the same network uses the sender's
-//! `/api/share/ws` (the LAN hint) instead. [`wire`] has the messages; [`client`] the receiving
-//! side's connection.
+//! internet. With the hub out of reach the sender's own engine introduces a receiver on the same
+//! network (the LAN hint, `/api/join/signal`); the fingerprint is checked there too, and the home
+//! network's own link names it as well. `/api/share/ws` is the browser page's, and an app's from
+//! before 0.0.36. [`wire`] has the messages; [`client`] the receiving side's connection.
 //!
 //! **What the friend can read**: only the files on the lists of the items they accepted, by
 //! item id and path, each checked again when served ([`manifest`]).
@@ -113,6 +114,9 @@ pub(crate) struct Entry {
     pub m: Machine,
     /// The room on the hub (None when invites work only on the home network, or no hub).
     room: Option<crate::join_net::hub::Room>,
+    /// Internet invites were turned off since: the room leaves the hub, and only the home
+    /// network's link still works.
+    net_off: Arc<AtomicBool>,
     /// The room's name when there is no hub room.
     lan_room: String,
     /// The engine's page on the home network (`http://192.168.1.10:19310/share`).
@@ -134,6 +138,11 @@ impl Entry {
             .unwrap_or_else(|| self.lan_room.clone())
     }
 
+    fn leave_internet(&mut self) {
+        self.net_off.store(true, Ordering::Relaxed);
+        self.bump();
+    }
+
     fn bump(&self) {
         self.changed.send_modify(|n| *n += 1);
     }
@@ -141,12 +150,16 @@ impl Entry {
     /// The link, and the home network's.
     fn links(&self) -> (Option<String>, Option<String>, &'static str) {
         let room = self.room_id();
-        let lan_link = self.lan.as_ref().map(|l| format!("{l}#room={room}"));
+        let fp = crate::join_net::fingerprint();
+        let lan_link = self.lan.as_ref().map(|l| match &fp {
+            Some(fp) => format!("{l}#room={room}&fp={fp}"),
+            None => format!("{l}#room={room}"),
+        });
         let net = self.room.as_ref().and_then(|r| {
-            if r.offline() {
+            if r.offline() || self.net_off.load(Ordering::Relaxed) {
                 return None;
             }
-            let fp = crate::join_net::fingerprint()?;
+            let fp = fp.as_ref()?;
             let hub = crate::join_net::hub_host(r.url())?;
             let mut s = format!(
                 "{}#room={room}&fp={fp}&hub={hub}",
@@ -311,6 +324,25 @@ fn shares_dir() -> Option<PathBuf> {
     ps4upload_core::state_dir::state_dir().map(|d| d.join("shares"))
 }
 
+/// Internet invites were turned off ("Invites work: Only on my Wi-Fi"): the links made before
+/// stop working over the internet too. A friend already receiving carries on.
+pub(crate) fn internet_off() {
+    // The tests' shares are other tests' own.
+    if !cfg!(test) {
+        with_shares(|v| v.iter_mut().for_each(Entry::leave_internet));
+    }
+}
+
+/// `room` is a share's here that still takes friends (`/api/join/signal`, on the home network).
+pub(crate) fn signals(room: &str) -> bool {
+    let now = Instant::now();
+    with_shares(|v| {
+        v.iter_mut().any(|e| {
+            e.room_id() == room && matches!(e.m.tick(now), ShareState::Open | ShareState::Used)
+        })
+    })
+}
+
 /// The registry the sending sessions use.
 pub(crate) struct Registry;
 
@@ -414,6 +446,21 @@ impl wire::Shares for Registry {
         }
         settle(id);
     }
+    fn refused(&self, id: &str, rid: u64, why: &str) -> bool {
+        let Some((line, over)) = with_share(id, |e| e.m.refused(rid, Instant::now())).flatten()
+        else {
+            return true;
+        };
+        if let Some(n) = line {
+            crate::log_at!(
+                Info,
+                "together",
+                "share {id}: request {rid} asked for what it can't have ({why}): {n} time(s) since \
+                 the last line"
+            );
+        }
+        over
+    }
     fn gone(&self, id: &str, rid: u64, session: u64, cancelled: bool, why: &str) {
         // A connection a resume replaced: the newer one carries the request, so this says nothing.
         let current = with_share(id, |e| {
@@ -442,9 +489,11 @@ impl wire::Shares for Registry {
     }
 }
 
-/// A receiver's data channel (rtc.rs, a room of [`Kind::Share`]).
+/// A receiver's data channel (rtc.rs, a room of [`Kind::Share`]). One introduced on the home
+/// network has a room of its own there: its hello names the share's.
 pub(crate) async fn rtc_session(socket: crate::join_net::RtcSocket, _ip: IpAddr, room: String) {
-    wire::sender_session(socket, Arc::new(Registry), Some(room)).await;
+    let room = (!crate::join_net::local_signal::is_home_room(&room)).then_some(room);
+    wire::sender_session(socket, Arc::new(Registry), room).await;
 }
 
 // ── Making a share ──────────────────────────────────────────────────────────────────────────────
@@ -538,20 +587,22 @@ pub(crate) fn register(
         .clamp(MIN_TTL, MAX_TTL);
     let now = Instant::now();
     let item_ids = items.iter().map(|i| i.id.clone()).collect();
+    let net_off = Arc::new(AtomicBool::new(false));
     let room = if let Some(hub) = hub {
-        let sid = id.clone();
+        let (sid, off) = (id.clone(), net_off.clone());
         crate::join_net::hub::Room::start(
             Kind::Share,
             Box::new(move || {
-                with_share(&sid, |e| {
-                    matches!(
-                        e.m.tick(Instant::now()),
-                        ShareState::Open | ShareState::Used
-                    )
-                })
-                // Not in the registry yet (the room starts first): wanted. Once the share is
-                // gone, its room went with it.
-                .unwrap_or(true)
+                !off.load(Ordering::Relaxed)
+                    && with_share(&sid, |e| {
+                        matches!(
+                            e.m.tick(Instant::now()),
+                            ShareState::Open | ShareState::Used
+                        )
+                    })
+                    // Not in the registry yet (the room starts first): wanted. Once the share is
+                    // gone, its room went with it.
+                    .unwrap_or(true)
             }),
             hub,
         )
@@ -572,6 +623,7 @@ pub(crate) fn register(
         items: Arc::new(items),
         m: Machine::new(now, ttl, b.one_use.unwrap_or(true), item_ids),
         room,
+        net_off,
         lan_room,
         lan,
         staging,
@@ -832,6 +884,7 @@ impl Rx {
             "bytes_done": s.bytes_done,
             "bytes_total": s.bytes_total,
             "error": s.error,
+            "reason": s.reason,
             "path": s.path,
             "dest": s.dest,
             "received": s.received.iter().map(|(id, p)| {
@@ -863,8 +916,8 @@ fn default_dest() -> Option<PathBuf> {
         .or_else(|| ps4upload_core::state_dir::state_dir().map(|d| d.join("received")))
 }
 
-/// Opens a link: connects (the hub and a direct channel, or the home network's socket) and
-/// follows the transfer to its end, connecting again with the token when it drops mid-way.
+/// Opens a link: connects (the hub, or the sender's engine on the home network, introduces the two;
+/// then a direct channel) and follows the transfer to its end, connecting again with the token when it drops mid-way.
 async fn run_receive(
     link: client::ShareLink,
     name: String,
@@ -873,12 +926,9 @@ async fn run_receive(
     rx_id: String,
 ) {
     let mut tries = 0u32;
-    // It connected to the computer the link names (its certificate): the token that let it in is
-    // never sent to the home network's address instead, which on another network is anyone's.
-    let mut proven = false;
     loop {
         let conn = tokio::select! {
-            r = tokio::time::timeout(CONNECT_MAX, connect_any(&link, !proven)) => {
+            r = tokio::time::timeout(CONNECT_MAX, connect_any(&link)) => {
                 r.unwrap_or_else(|_| Err("The sender's computer did not answer in time.".into()))
             }
             // Cancel is heard here too.
@@ -889,11 +939,7 @@ async fn run_receive(
             }
         };
         let end = match conn {
-            Ok(Conn::Rtc(l)) => {
-                proven = true;
-                wire::receive(l, &link.room, &name, sh.clone(), &mut cmds).await
-            }
-            Ok(Conn::Lan(l)) => wire::receive(*l, &link.room, &name, sh.clone(), &mut cmds).await,
+            Ok(l) => wire::receive(l, &link.room, &name, sh.clone(), &mut cmds).await,
             Err(e) => {
                 let resumable = sh.lock().unwrap_or_else(|e| e.into_inner()).token.is_some();
                 if resumable && tries < RECONNECTS {
@@ -901,6 +947,7 @@ async fn run_receive(
                 } else {
                     let mut s = sh.lock().unwrap_or_else(|e| e.into_inner());
                     s.state = "failed";
+                    s.reason = (e == client::UNVERIFIED).then_some(client::UNVERIFIED_REASON);
                     s.error = Some(e);
                     RxEnd::Over
                 }
@@ -945,25 +992,22 @@ async fn cancelled(cmds: &mut mpsc::UnboundedReceiver<RxCmd>) {
     while !matches!(cmds.recv().await, Some(RxCmd::Cancel) | None) {}
 }
 
-enum Conn {
-    Rtc(client::RtcLink),
-    Lan(Box<client::WsLink>),
-}
-
-/// `lan`: the sender's address on the home network may be tried when the hub's way fails.
-async fn connect_any(link: &client::ShareLink, lan: bool) -> Result<Conn, String> {
+/// The hub's way, then the sender's address on the home network. Both check the certificate.
+async fn connect_any(link: &client::ShareLink) -> Result<client::RtcLink, String> {
     let mut first_err = None;
-    if link.hub.is_some() && link.fp.is_some() {
+    if link.hub.is_some() {
         match client::connect_rtc(link).await {
-            Ok(l) => return Ok(Conn::Rtc(l)),
+            Ok(l) => return Ok(l),
             // Somebody else answered: no second way round that check.
             Err(e) if e == client::WRONG_CERTIFICATE => return Err(e),
             Err(e) => first_err = Some(e),
         }
     }
-    if let Some(lan) = link.lan.as_ref().filter(|_| lan) {
-        match client::connect_lan(lan).await {
-            Ok(l) => return Ok(Conn::Lan(Box::new(l))),
+    if link.lan.is_some() {
+        match client::connect_lan(link).await {
+            Ok(l) => return Ok(l),
+            // Said also when the hub's way failed first: it is why this one was not taken.
+            Err(e) if e == client::WRONG_CERTIFICATE || e == client::UNVERIFIED => return Err(e),
             Err(e) => {
                 first_err.get_or_insert(e);
             }
@@ -1044,12 +1088,21 @@ pub struct ShareOpenBody {
 }
 
 /// `POST /api/share/receive {link, name}`: opens a Share link. Nothing is received until
-/// `accept`; the answer has the receive's id (GET it for the offer).
+/// `accept`; the answer has the receive's id (GET it for the offer). 400 `unverified_sender` for a
+/// link that doesn't say how to tell the sender's computer (an older version's, for the home
+/// network); a receive that fails for that has the same `reason`.
 pub async fn receive_open(Json(b): Json<ShareOpenBody>) -> Response {
     let link = match client::parse_link(&b.link) {
         Ok(l) => l,
         Err(e) => return bad(StatusCode::BAD_REQUEST, e),
     };
+    if link.fp.is_none() {
+        return crate::api_err(
+            StatusCode::BAD_REQUEST,
+            client::UNVERIFIED_REASON,
+            client::UNVERIFIED,
+        );
+    }
     let Some(id) = crate::join_net::random_b64(9) else {
         return bad(StatusCode::INTERNAL_SERVER_ERROR, "no_random");
     };

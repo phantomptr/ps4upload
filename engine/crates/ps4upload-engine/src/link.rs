@@ -97,15 +97,25 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|v| v.to_ascii_lowercase().contains("bytes"));
             if let Some(size) = len.filter(|n| *n > 0) {
-                return Ok(Probe {
+                let said = Probe {
                     size,
                     ranges,
                     modified: last_modified(r.headers()),
-                });
+                };
+                // Many a server that sends pieces does not say so to a HEAD: one byte tells.
+                if ranges {
+                    return Ok(said);
+                }
+                return Ok(one_byte(&a, url).unwrap_or(said));
             }
         }
     }
-    // No HEAD (or no length): one byte, whose Content-Range says the whole size.
+    // No HEAD (or no length).
+    one_byte(&a, url)
+}
+
+/// [`probe`] by asking for one byte, whose Content-Range says the whole size.
+fn one_byte(a: &ureq::Agent, url: &str) -> Result<Probe, RemoteError> {
     let r = a
         .get(url)
         .header("User-Agent", "ps4upload")
@@ -1446,6 +1456,23 @@ mod tests {
         assert_eq!(up.bytes, body.len() as u64);
         let got = std::fs::read(node.local_path("/data/Some Game.pkg")).unwrap();
         assert_eq!(got, body);
+    }
+
+    /// A server that sends pieces and does not say so to a HEAD is asked for one byte; one that
+    /// sends the whole file then really cannot.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_server_that_does_not_say_it_sends_pieces_is_tried() {
+        for whole in [false, true] {
+            let how = Serve {
+                whole,
+                ..Serve::default()
+            };
+            let o = origin(test_body(5000), how).await;
+            let url = o.url.clone();
+            let p = tokio::task::spawn_blocking(move || probe(&url)).await;
+            let p = p.unwrap().unwrap();
+            assert_eq!((p.size, p.ranges), (5000, !whole));
+        }
     }
 
     #[test]

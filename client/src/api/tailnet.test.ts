@@ -134,7 +134,9 @@ describe("the devices", () => {
 describe("what is typed", () => {
   it("ports: never the helper's own, and no nonsense", () => {
     expect(parseExtraPorts("2121, 2122-2130 2121")).toEqual({ ok: true, list: "2121,2122-2130" });
-    expect(parseExtraPorts("9132")).toMatchObject({ ok: false, err: "reserved", port: 9132 });
+    for (const port of [9131, 9132, 9133, 9134]) {
+      expect(parseExtraPorts(String(port))).toMatchObject({ ok: false, err: "reserved", port });
+    }
     expect(parseExtraPorts("70000")).toMatchObject({ ok: false, err: "bad" });
     expect(parseExtraPorts("1-2000")).toMatchObject({ ok: false, err: "too_many" });
   });

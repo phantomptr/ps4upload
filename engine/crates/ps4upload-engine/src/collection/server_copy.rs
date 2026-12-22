@@ -65,29 +65,60 @@ pub(super) fn watched(file: &path::RemotePath, folders: &[String]) -> bool {
     })
 }
 
-/// A job reads `listed` now, or waits to: the PS4 installs from it, it is being sent or checked,
-/// a package is being made from it, or it is in the queue.
+/// What jobs read now, or wait to: what the PS4 installs from, what is being sent, checked or made
+/// into a package, and what is in the queue. Taken once for a list of copies.
+pub(crate) struct InUse {
+    st: AppState,
+    served: Vec<String>,
+    builds: Vec<String>,
+    queued: Vec<String>,
+}
+
+impl InUse {
+    pub(crate) fn now(st: &AppState) -> InUse {
+        InUse {
+            st: st.clone(),
+            served: st.pkg_host.sources_in_use(crate::pkg_rename::IN_USE_FOR),
+            builds: st
+                .fpkg
+                .list()
+                .iter()
+                .map(|b| b.status())
+                .filter(|v| v["state"] == "running")
+                .flat_map(|v| ["source", "update"].map(|k| v[k].as_str().map(str::to_string)))
+                .flatten()
+                .collect(),
+            queued: st
+                .queue
+                .items()
+                .iter()
+                .filter(|i| i.status.active())
+                .map(|i| i.request.to_string())
+                .collect(),
+        }
+    }
+
+    pub(crate) fn has(&self, listed: &str) -> bool {
+        // The path itself, or one inside it (a whole game folder), in a queue item's request.
+        let quoted = serde_json::Value::from(listed).to_string();
+        let open = quoted.trim_end_matches('"');
+        let names = [quoted.clone(), format!("{open}/"), format!("{open}\\\\")];
+        self.served
+            .iter()
+            .any(|s| Path::new(s) == Path::new(listed))
+            || super::check::running_on(listed)
+            || self.st.transfers.reads(listed)
+            || self.builds.iter().any(|s| Path::new(s).starts_with(listed))
+            || self
+                .queued
+                .iter()
+                .any(|r| names.iter().any(|n| r.contains(n)))
+    }
+}
+
+/// [`InUse`] for one copy.
 pub(super) fn in_use(st: &AppState, listed: &str) -> bool {
-    // The path itself, or one inside it (a whole game folder), in a queue item's request.
-    let quoted = serde_json::Value::from(listed).to_string();
-    let open = quoted.trim_end_matches('"');
-    let names = [quoted.clone(), format!("{open}/"), format!("{open}\\\\")];
-    st.pkg_host
-        .served_within(Path::new(listed), crate::pkg_rename::IN_USE_FOR)
-        || super::check::running_on(listed)
-        || st.transfers.reads(listed)
-        || st.fpkg.list().iter().any(|b| {
-            let v = b.status();
-            v["state"] == "running"
-                && ["source", "update"]
-                    .iter()
-                    .filter_map(|k| v[*k].as_str())
-                    .any(|s| Path::new(s).starts_with(listed))
-        })
-        || st.queue.items().iter().any(|i| {
-            let r = i.request.to_string();
-            i.status.active() && names.iter().any(|n| r.contains(n))
-        })
+    InUse::now(st).has(listed)
 }
 
 /// Deletes the copy `listed` and says how big it was.

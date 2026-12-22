@@ -283,6 +283,9 @@ pub struct ServerVersion {
     pub version: String,
     /// `20261208-093000` (UTC).
     pub created: String,
+    /// Which PS4 that was, whatever its address, when the backup says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub console_id: Option<String>,
 }
 
 /// Folders looked into for PS4s at most: the backup folder can be a server's top folder.
@@ -326,7 +329,10 @@ pub async fn list_on(
             };
             let whole = format!("{game}/{}/backup.json", v.name);
             if fs.stat(&whole).await.is_ok() {
+                let says = read_all(fs, &whole, 4 << 20).await.ok();
+                let says = says.and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
                 out.push(ServerVersion {
+                    console_id: says.and_then(|m| m["console_id"].as_str().map(str::to_string)),
                     console: ps4.name.clone(),
                     title_id: title_id.to_string(),
                     created: created.to_string(),
@@ -431,7 +437,7 @@ pub struct ListQuery {
 }
 
 /// `GET /api/ps4/saves/server?title_id=` → `{configured, backups:[{console, title_id, version,
-/// created}]}`: one game's save backups on the server automatic backups also go to, newest
+/// created, console_id?, console_now?, console_name?}]}`: one game's save backups on the server automatic backups also go to, newest
 /// first. `configured` is false when no server is chosen.
 pub async fn list(
     axum::extract::State(st): axum::extract::State<crate::AppState>,
@@ -455,7 +461,13 @@ pub async fn list(
         })
         .await;
     match found {
-        Ok(list) => Json(json!({ "configured": true, "backups": list })).into_response(),
+        Ok(list) => {
+            let list: Vec<serde_json::Value> = list
+                .iter()
+                .map(|v| crate::saves_auto::with_whose(&st, v, &v.console, v.console_id.as_deref()))
+                .collect();
+            Json(json!({ "configured": true, "backups": list })).into_response()
+        }
         Err(e) => sources::api::remote_err(&e),
     }
 }

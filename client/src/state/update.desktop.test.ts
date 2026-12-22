@@ -115,6 +115,33 @@ describe("desktop updates", () => {
     expect(localStorage.getItem("ps4upload.update.skipped")).toBeNull();
   });
 
+  it("a version skipped while its automatic install waits for a job is not installed", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = await import("../api/update");
+      vi.mocked(api.updateDownload).mockResolvedValue(download());
+      const { useUpdateStore } = await import("./update");
+      engine.transfers = [{ state: "running" }];
+      useUpdateStore.setState({ phase: { kind: "available", result: result("10.2.0") } });
+      useUpdateStore.getState().setAutoInstallEnabled(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(useUpdateStore.getState().phase.kind).toBe("downloaded");
+      useUpdateStore.getState().skipVersion();
+      engine.transfers = [];
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(api.updateInstall).not.toHaveBeenCalled();
+      // Not by another way either.
+      await useUpdateStore.getState().install();
+      expect(api.updateInstall).not.toHaveBeenCalled();
+      useUpdateStore.getState().unskipVersion();
+      await useUpdateStore.getState().install();
+      expect(api.updateInstall).toHaveBeenCalledTimes(1);
+    } finally {
+      engine.transfers = [];
+      vi.useRealTimers();
+    }
+  });
+
   it("install on quit is on by default and arms only an idle, passwordless, unskipped download", async () => {
     const { useUpdateStore, installOnQuitTarget } = await import("./update");
     const s = useUpdateStore.getState();

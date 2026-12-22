@@ -17,6 +17,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::collection::server_copy::InUse;
 use crate::library::{cached_package, LibraryCache, Package};
 use crate::{api_err, AppState};
 
@@ -164,7 +165,7 @@ pub struct RenameItem {
     pub new_path: String,
     /// `rename` (it will be renamed), `same` (it already has this name), `exists` (another file
     /// has that name), `duplicate` (another package here would get the same name), `in_use` (the
-    /// PS4 is installing from it), `unreadable`, `not_allowed` (on a network source whose renaming
+    /// PS4 is installing from it, or another job reads it or waits to), `unreadable`, `not_allowed` (on a network source whose renaming
     /// is off); after `apply`: `renamed` or `failed`.
     pub state: &'static str,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -374,7 +375,7 @@ pub struct RenameBody {
 /// `{version}`, `{pkg_version}`, `{kind}`; default `{title} [{title_id}] [v{version}] [{kind}]`).
 /// Without `apply: true` nothing changes: the answer is the preview. A file already there is never
 /// replaced (`exists`), two packages never get one name (`duplicate`), and a package the PS4 is
-/// installing from this computer keeps its name (`in_use`). Only the name changes, in the same
+/// installing from this computer, or another job uses or waits for, keeps its name (`in_use`). Only the name changes, in the same
 /// folder.
 pub async fn rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Response {
     let pattern = b
@@ -413,8 +414,8 @@ pub async fn rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Re
             .map(|p| p.to_string_lossy().to_string())
             .filter(|p| seen.insert(p.clone()))
             .collect();
-        let host = st.pkg_host.clone();
-        let in_use = move |p: &Path| host.served_within(p, IN_USE_FOR);
+        let used = InUse::now(&st);
+        let in_use = move |p: &Path| used.has(&p.to_string_lossy());
         let mut items = crate::sources::rename::plan(&st.library, &list, &pattern, &in_use).await;
         if apply_it {
             crate::sources::rename::apply(&mut items).await;
@@ -422,11 +423,11 @@ pub async fn rename(State(st): State<AppState>, Json(b): Json<RenameBody>) -> Re
         items
     };
     let cache = st.library.clone();
-    let host = st.pkg_host.clone();
+    let used = InUse::now(&st);
     let pattern2 = pattern.clone();
     let folders = b.folders == Some(true);
     let done = tokio::task::spawn_blocking(move || {
-        let in_use = |p: &Path| host.served_within(p, IN_USE_FOR);
+        let in_use = |p: &Path| used.has(&p.to_string_lossy());
         let mut items = plan_with(&cache, &paths, &pattern2, folders, &in_use);
         if apply_it {
             apply(&mut items);

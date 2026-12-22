@@ -23,20 +23,27 @@ const KEY: &str = "confirm";
 const TTL: Duration = Duration::from_secs(300);
 /// Questions open at once; the oldest goes first.
 const OPEN_MAX: usize = 64;
-/// The arguments as shown in the question.
-const SHOWN_MAX: usize = 600;
+/// Said first in the question, whatever else the call carries: what decides what it does.
+const FIRST: [&str; 4] = ["console", "method", "path", "query"];
+/// The most of one value the question shows: its start and its end, so nothing hides behind a long
+/// beginning.
+const HEAD_MAX: usize = 200;
+const TAIL_MAX: usize = 120;
+/// Lines of values in the question; how many more there are is said.
+const VALUES_MAX: usize = 16;
 /// `0` leaves the asking to the AI app, for an agent that runs with nobody there.
 const ENV: &str = "PS4UPLOAD_MCP_ASK";
 
 /// The tools worth a question: what they take away does not come back by itself. Not every tool
 /// marked destructive: a question per button press would make Remote Play unusable.
-const ASKS: [&str; 13] = [
+const ASKS: [&str; 14] = [
     "cleanup_apply",
     "files_delete",
     "files_write",
     "games_stop",
     "games_uninstall",
     "health_fix",
+    "payloads_send",
     "power_control",
     "processes_kill",
     "profile_activate",
@@ -197,20 +204,61 @@ fn sorted(value: &Value) -> Value {
     }
 }
 
+/// The arguments as the question shows them, one a line: [`FIRST`], then the rest. An object (a
+/// request's body) is shown field by field, each shortened by itself.
 fn shown(arguments: &Map<String, Value>) -> String {
-    let mut text = String::new();
-    for (name, value) in arguments {
-        let value = match value {
-            Value::String(s) => s.clone(),
-            other => other.to_string(),
-        };
-        text.push_str(&format!("{name}: {}\n", value.replace(['\n', '\r'], " ")));
+    let first = FIRST
+        .iter()
+        .filter_map(|k| arguments.get_key_value(*k))
+        .collect::<Vec<_>>();
+    let rest = arguments
+        .iter()
+        .filter(|(k, _)| !FIRST.contains(&k.as_str()));
+    let mut lines = Vec::new();
+    for (name, value) in first.into_iter().chain(rest) {
+        match value {
+            Value::Object(fields) if !fields.is_empty() => {
+                for (field, value) in fields {
+                    lines.push(line(&format!("{name}.{field}"), value));
+                }
+            }
+            value => lines.push(line(name, value)),
+        }
     }
-    let text = text.trim_end();
-    match text.char_indices().nth(SHOWN_MAX) {
-        Some((cut, _)) => format!("{}… (cut: the call is longer)", &text[..cut]),
-        None => text.to_string(),
+    let more = lines.len().saturating_sub(VALUES_MAX);
+    lines.truncate(VALUES_MAX);
+    if more > 0 {
+        lines.push(format!("… and {more} more value(s), not shown"));
     }
+    lines.join("\n")
+}
+
+fn line(name: &str, value: &Value) -> String {
+    let value = match value {
+        Value::String(s) => shorten(s),
+        other => shorten(&other.to_string()),
+    };
+    format!("{}: {value}", shorten(name))
+}
+
+/// `text` on one line, with no character that hides or turns text around; a long one as its start
+/// and its end, with how much is left out between them.
+fn shorten(text: &str) -> String {
+    let c: Vec<char> = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .filter(|c| !crate::join_chat::invisible(*c))
+        .collect();
+    if c.len() <= HEAD_MAX + TAIL_MAX {
+        return c.into_iter().collect();
+    }
+    let (head, tail) = (&c[..HEAD_MAX], &c[c.len() - TAIL_MAX..]);
+    format!(
+        "{}… ({} characters left out) …{}",
+        head.iter().collect::<String>(),
+        c.len() - HEAD_MAX - TAIL_MAX,
+        tail.iter().collect::<String>()
+    )
 }
 
 fn random_id() -> String {
@@ -366,6 +414,38 @@ mod tests {
             let v = asks.check("api_request", "Call", &a, "me", &p);
             assert_eq!(matches!(v, Verdict::Ask(_)), asked, "{method}");
         }
+    }
+
+    #[test]
+    fn a_long_value_hides_nothing_that_decides() {
+        let of = |v: Value| shown(v.as_object().unwrap());
+        // A request with a long body: its method and path come first, and each field shows.
+        let text = of(json!({
+            "method": "POST", "path": "/api/ps4/fs/delete", "query": {"addr": "192.168.1.2"},
+            "body": {"a": "x".repeat(5000), "path": "/data/games", "z": "y".repeat(5000)},
+        }));
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "method: POST");
+        assert_eq!(lines[1], "path: /api/ps4/fs/delete");
+        assert_eq!(lines[2], "query.addr: 192.168.1.2");
+        assert!(text.contains("\nbody.path: /data/games\n"), "{text}");
+        assert!(text.contains("(4680 characters left out)"), "{text}");
+        // A long command shows how it ends.
+        let command = format!("echo {}; rm -rf /data/games", "a".repeat(3000));
+        let text = of(json!({"command": command, "console": "192.168.1.2"}));
+        assert!(
+            text.starts_with("console: 192.168.1.2\ncommand: echo aaa"),
+            "{text}"
+        );
+        assert!(text.ends_with("; rm -rf /data/games"), "{text}");
+        // Many small fields: how many are not shown is said.
+        let body: Map<String, Value> = (0..40).map(|i| (format!("f{i:02}"), json!(i))).collect();
+        let text = of(json!({"method": "POST", "path": "/api/x", "body": body}));
+        assert!(text.starts_with("method: POST\npath: /api/x\n"), "{text}");
+        assert!(text.ends_with("and 26 more value(s), not shown"), "{text}");
+        // One line each, whatever is in it.
+        let text = of(json!({"path": "/data/a\npath: /data/b\u{202e}"}));
+        assert_eq!(text, "path: /data/a path: /data/b");
     }
 
     #[test]

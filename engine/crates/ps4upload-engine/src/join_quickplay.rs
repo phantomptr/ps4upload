@@ -1125,8 +1125,7 @@ pub(crate) fn give_leftover(key: &str, console: &str, id: u64, player: u8) -> Op
     crate::log_at!(
         Info,
         "together",
-        "join: Player {player} on {console} is given {} ({:#010x}), {} (given automatically, no picker)",
-        seat.name,
+        "join: Player {player} on {console} is given the user {:#010x}, {} (given automatically, no picker)",
         seat.user,
         given_what(by)
     );

@@ -33,7 +33,7 @@ export function setHelperSendAsker(a: Asker): () => void {
 }
 
 export interface SendOptions {
-  /** The loader port; the one saved for this PS4 when left out. */
+  /** The ELF loader's port; the one typed for this PS4, if any, when left out. */
   port?: number;
   /** Where it was pressed, for the app's log. */
   how: string;
@@ -121,7 +121,7 @@ async function mayReplace(addr: string, explained: boolean): Promise<"no" | "yes
 export async function sendHelperTo(addr: string, name: string | undefined, opts: SendOptions): Promise<boolean> {
   const may = await mayReplace(addr, opts.explained === true);
   if (may === "no") return false;
-  const port = opts.port ?? usePayloadsStore.getState().portFor(addr);
+  const port = opts.port ?? usePayloadsStore.getState().helperPortFor(addr);
   const send = (confirmed: boolean) => track("helper", name || addr, { addr }, () => sendHelper(addr, undefined, port, confirmed));
   try {
     await send(may === "confirmed");

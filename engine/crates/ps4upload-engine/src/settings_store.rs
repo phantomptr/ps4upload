@@ -211,6 +211,28 @@ pub fn read_kept_or_aside<T: serde::de::DeserializeOwned>(path: &Path) -> Option
     })
 }
 
+/// [`read_kept_or_aside`] for a file with a history ([`read`]).
+pub fn read_or_aside<T: serde::de::DeserializeOwned>(path: &Path, spec: &Spec) -> Option<T> {
+    let mut tries = 0;
+    let bytes = loop {
+        match read(path, spec) {
+            Ok(b) => break b,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+            Err(_) if tries < 4 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            Err(e) => {
+                set_aside(path, &e.to_string());
+                return None;
+            }
+        }
+    };
+    serde_json::from_slice(&bytes)
+        .map_err(|e| set_aside(path, &e.to_string()))
+        .ok()
+}
+
 /// The file's object as JSON bytes, at this build's version and without the version key. A file
 /// that is not JSON (cut short, say) is set aside ([`set_aside`]) and reads as missing; JSON that
 /// is not an object comes back as it is (its reader decides what to do with it). Errors are

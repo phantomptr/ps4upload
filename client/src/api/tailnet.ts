@@ -276,7 +276,7 @@ export function allowList(st: Pick<TailnetStatus, "allow"> | null | undefined): 
 
 /** PS4Upload's own ports on the console that are never shared over Tailscale (the helper refuses
  *  them too). */
-export const EXTRA_PORTS_RESERVED = [9131, 9132];
+export const EXTRA_PORTS_RESERVED = [9131, 9132, 9133, 9134];
 const EXTRA_ENTRIES_MAX = 32;
 const EXTRA_PORTS_MAX = 1024;
 

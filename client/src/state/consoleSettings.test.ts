@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { storage, getTransferSettings, setWakeForUploads } = vi.hoisted(() => {
+const { storage, getTransferSettings, setWakeForUploads, moveConsole } = vi.hoisted(() => {
   const map = new Map<string, string>();
   return {
     storage: map,
     getTransferSettings: vi.fn(async () => ({ bandwidthCapMbps: null, wakeForUploads: false })),
     setWakeForUploads: vi.fn(async () => ({ bandwidthCapMbps: null, wakeForUploads: false })),
+    moveConsole: vi.fn(async (): Promise<{ store: string; name?: string; why: string }[]> => []),
   };
 });
 vi.mock("../lib/safeStorage", async (original) => ({
@@ -13,8 +14,9 @@ vi.mock("../lib/safeStorage", async (original) => ({
   safeGetItem: (k: string) => storage.get(k) ?? null,
   safeSetItem: (k: string, v: string) => void storage.set(k, v),
 }));
-vi.mock("../api/engine", async (original) => ({ ...(await original<typeof import("../api/engine")>()), getTransferSettings, setWakeForUploads }));
+vi.mock("../api/engine", async (original) => ({ ...(await original<typeof import("../api/engine")>()), getTransferSettings, setWakeForUploads, moveConsole }));
 
+import { EngineError } from "../api/engine";
 import { CONSOLE_SETTINGS_KEY, consoleSettings, moveConsoleSettings, parseConsoleSettings, useConsoleSettingsStore } from "./consoleSettings";
 import { useSettings } from "./settings";
 
@@ -54,10 +56,28 @@ describe("one PS4's own settings", () => {
 
   it("goes along to a PS4's new address, the engine's part too", async () => {
     useConsoleSettingsStore.getState().set(A, { autoBringUp: true });
-    moveConsoleSettings(A, B);
+    const quiet = expect.objectContaining({ quiet: true });
+    expect(await moveConsoleSettings(A, B)).toEqual([]);
     expect(consoleSettings(B).autoBringUp).toBe(true);
     expect(consoleSettings(A).autoBringUp).toBe(false);
-    await vi.waitFor(() => expect(setWakeForUploads).toHaveBeenCalledWith(false, B, { quiet: true }));
-    expect(getTransferSettings).toHaveBeenCalledWith({ quiet: true }, A);
+    expect(setWakeForUploads).toHaveBeenCalledWith(false, B, quiet);
+    expect(getTransferSettings).toHaveBeenCalledWith(quiet, A);
+    expect(moveConsole).toHaveBeenCalledWith(A, B, quiet);
+  });
+
+  it("says what the engine left behind; an engine from before the call says nothing", async () => {
+    moveConsole.mockResolvedValueOnce([{ store: "schedules", why: "exists" }]);
+    expect(await moveConsoleSettings(A, B)).toEqual([{ store: "schedules", why: "exists" }]);
+    moveConsole.mockRejectedValueOnce(new EngineError("http", "no such route", 404));
+    expect(await moveConsoleSettings(A, B)).toEqual([]);
+    moveConsole.mockRejectedValueOnce(new EngineError("unreachable", "x"));
+    expect((await moveConsoleSettings(A, B)).map((l) => l.store)).toEqual(["save_backups", "schedules", "remote_play", "mesh_drives"]);
+  });
+
+  it.each(["busy", "other_console"])("moves nothing where the engine refuses it: %s", async (reason) => {
+    useConsoleSettingsStore.getState().set(A, { autoBringUp: true });
+    moveConsole.mockRejectedValueOnce(new EngineError("http", "refused", 409, reason));
+    await expect(moveConsoleSettings(A, B)).rejects.toThrow();
+    expect(consoleSettings(A).autoBringUp).toBe(true);
   });
 });

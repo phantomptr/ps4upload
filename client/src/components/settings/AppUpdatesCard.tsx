@@ -199,6 +199,12 @@ function UpdatesPanel() {
   // again" only while that version is the one on offer.
   const failed = lastInstall && !lastInstall.installed ? lastInstall : null;
   const canRetry = failedInstall({ lastInstall }, resultForNotes?.latest_version) != null;
+  /** Pressed here: a skipped version is wanted after all (a skipped one is never installed). */
+  const installNow = async (how: () => Promise<void>) => {
+    if (!(await confirmInstall())) return;
+    if (skippedVersion && skippedVersion === resultForNotes?.latest_version) unskipVersion();
+    await how();
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -223,7 +229,7 @@ function UpdatesPanel() {
               <button
                 type="button"
                 disabled={installing || phase.kind === "downloading"}
-                onClick={() => void confirmInstall().then((go) => (go ? retryInstall() : undefined))}
+                onClick={() => void installNow(retryInstall)}
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-card)] bg-[image:var(--accent-fill)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-contrast)] disabled:opacity-60 max-md:min-h-11"
               >
                 {installing || phase.kind === "downloading" ? (
@@ -299,7 +305,7 @@ function UpdatesPanel() {
               <button
                 type="button"
                 disabled={installing}
-                onClick={() => void confirmInstall().then((go) => (go ? install() : undefined))}
+                onClick={() => void installNow(install)}
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-card)] bg-[image:var(--accent-fill)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-contrast)] disabled:opacity-60 max-md:min-h-11"
               >
                 {installing ? <Spinner size={12} tone="inherit" /> : <RefreshCw size={12} />}

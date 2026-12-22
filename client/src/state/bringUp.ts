@@ -134,7 +134,7 @@ async function tryNow(addr: string, what: "bring-up" | "helper"): Promise<void> 
     if (s.sleepMs > 0) await new Promise((r) => setTimeout(r, s.sleepMs));
   }
   try {
-    await sendHelper(addr, { quiet: true }, port);
+    await sendHelper(addr, { quiet: true }, usePayloadsStore.getState().helperPortFor(addr));
   } catch {
     return;
   }
@@ -158,7 +158,7 @@ async function updateNow(addr: string, version: string): Promise<void> {
   if (!status?.helperUp || !status.busy?.idle || status.helperVersion !== version) return;
   updated.set(addr, `${version}>${ours}`);
   try {
-    await sendHelper(addr, { quiet: true }, usePayloadsStore.getState().ports[addr] ?? ELF_LOADER_PORT);
+    await sendHelper(addr, { quiet: true }, usePayloadsStore.getState().helperPortFor(addr));
     logAction(`helper updated by itself: ${version} -> ${ours}`);
     pushNotice("success", tr("helper_auto_updated", { version: ours }));
     recheckSoon(addr);

@@ -156,6 +156,8 @@ struct Item {
     /// The transfer that must be done before this one starts (a save's key waits for its
     /// image): this one waits while that one has not ended well, and is cancelled with it.
     needs: Option<String>,
+    /// Looks at the PS4 before each run ([`Transfers::add_guarded`]).
+    guard: Option<Guard>,
     /// Ended for good ([`Transfers::void`]): a retry is refused.
     void: bool,
     /// An item of the engine's queue runs it: the queue keeps it over a restart and tries it
@@ -218,6 +220,7 @@ impl Item {
             format,
             copy,
             needs,
+            guard: None,
             void: false,
             queued: false,
             comes_back: false,
@@ -244,6 +247,11 @@ struct Kept {
     /// A copy whose checks before the first byte passed: what it put on the PS4 is its own.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     cleared: bool,
+    /// What it was sending, and whether that is in place there ([`CopyFrom`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sent: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    placed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     needs: Option<String>,
     /// It failed, and why in words.
@@ -263,6 +271,14 @@ struct KeptFile {
 
 /// Whether a PS4's helper answers.
 pub type Probe = crate::queue::Probe;
+
+/// A last look at the PS4, right before each run of a transfer sends anything: an error ends the
+/// run with nothing written.
+pub type Guard = Arc<
+    dyn Fn() -> futures_util::future::BoxFuture<'static, Result<(), ps4upload_ava1::UploadError>>
+        + Send
+        + Sync,
+>;
 
 /// What a press on a transfer found.
 #[derive(Debug, PartialEq, Eq)]
@@ -383,14 +399,9 @@ impl Transfers {
 
     /// Keeps what has not ended in `file`, and takes back what an earlier engine left there.
     pub fn with_kept_file(mut self, file: PathBuf, client: &Arc<Client>) -> Transfers {
-        let left = match std::fs::read(&file) {
-            Ok(b) => serde_json::from_slice::<KeptFile>(&b).unwrap_or_else(|e| {
-                // Kept aside, not written over: what was unfinished can still be looked up.
-                crate::settings_store::set_aside(&file, &e.to_string());
-                KeptFile::default()
-            }),
-            Err(_) => KeptFile::default(),
-        };
+        // One that cannot be read is kept aside, not written over: what was unfinished can still
+        // be looked up.
+        let left: KeptFile = crate::settings_store::read_kept_or_aside(&file).unwrap_or_default();
         self.next = AtomicU64::new(left.next);
         let items = self.items.get_mut().unwrap_or_else(|e| e.into_inner());
         for k in left.transfers {
@@ -399,7 +410,7 @@ impl Transfers {
             };
             let copy = k
                 .from
-                .map(|(addr, over)| CopyFrom::kept(addr, over, k.cleared));
+                .map(|(addr, over)| CopyFrom::kept(addr, over, k.cleared, k.sent, k.placed));
             let opts = OpenOptions {
                 excludes: k.excludes,
                 ..OpenOptions::default()
@@ -469,6 +480,8 @@ impl Transfers {
                 excludes: i.opts.excludes.clone(),
                 from: i.copy.as_ref().map(|c| (c.addr.clone(), c.overwrite)),
                 cleared: i.copy.as_ref().is_some_and(CopyFrom::is_cleared),
+                sent: i.copy.as_ref().and_then(CopyFrom::sent),
+                placed: i.copy.as_ref().is_some_and(CopyFrom::is_placed),
                 needs: i.needs.clone().filter(|n| !done(n)),
                 failed: (i.view.state == State::Failed)
                     .then(|| i.view.error.clone().unwrap_or_default()),
@@ -725,25 +738,67 @@ impl Transfers {
             None,
             None,
             held,
+            None,
         )
     }
 
-    /// [`Self::add`] for a file that belongs with another: it starts only once the transfer
-    /// `needs` is done, waits while that one failed or is paused (a retry of it lets this one
-    /// go), and is cancelled when that one is cancelled or forgotten.
-    pub fn add_after(
+    /// [`Self::add`] for one of a save's files: `guard` has its say before each run, Retry too.
+    /// With `needs` it starts only once that transfer is done, waits while that one failed or is
+    /// paused (a retry of it lets this one go), and is cancelled when that one is cancelled or
+    /// forgotten.
+    pub fn add_guarded(
         self: &Arc<Self>,
         client: Arc<Client>,
         addr: String,
         src: PathBuf,
         dest: String,
-        needs: &str,
+        needs: Option<&str>,
+        guard: Guard,
     ) -> std::io::Result<String> {
         let opts = OpenOptions::default();
-        let needs = Some(needs.to_string());
+        let needs = needs.map(str::to_string);
         self.push(
-            client, addr, src, dest, None, None, opts, None, needs, false,
+            client,
+            addr,
+            src,
+            dest,
+            None,
+            None,
+            opts,
+            None,
+            needs,
+            false,
+            Some(guard),
         )
+    }
+
+    /// Lists a transfer that never ran, as failed for good with `error` as its words.
+    pub fn add_failed(
+        &self,
+        client: Arc<Client>,
+        addr: String,
+        src: PathBuf,
+        dest: String,
+        error: String,
+    ) {
+        let id = format!("t{}", self.next.fetch_add(1, Ordering::Relaxed) + 1);
+        let src = src.to_string_lossy().into_owned();
+        let opts = OpenOptions::default();
+        let mut item = Item::new(
+            id.clone(),
+            client,
+            addr,
+            src,
+            dest,
+            [0; 16],
+            None,
+            opts,
+            None,
+            None,
+        );
+        item.view.state = State::Failed;
+        self.items().push(item);
+        self.void(&id, error);
     }
 
     /// Ends a transfer that did not finish as failed for good, with `error` as its words: a
@@ -812,6 +867,7 @@ impl Transfers {
             None,
             None,
             held,
+            None,
         )
     }
 
@@ -840,6 +896,7 @@ impl Transfers {
             Some(from),
             None,
             held,
+            None,
         )
     }
 
@@ -856,6 +913,7 @@ impl Transfers {
         copy: Option<CopyFrom>,
         needs: Option<String>,
         held: bool,
+        guard: Option<Guard>,
     ) -> std::io::Result<String> {
         let job_id: [u8; 16] = match job_id {
             Some(j) => {
@@ -885,6 +943,7 @@ impl Transfers {
             copy,
             needs,
         );
+        item.guard = guard;
         if held {
             item.view.state = State::Paused;
             item.view.paused_by = Some(PausedBy::User);
@@ -1192,13 +1251,14 @@ impl Transfers {
                 i.run,
                 i.view.archive.is_some().then(|| i.opts.clone()),
                 i.copy.clone(),
+                i.guard.clone(),
             )
         };
         let me = self.clone();
         tokio::spawn(async move {
-            let (id, client, addr, src, dest, job_id, cancel, run, archive, copy) = start;
+            let (id, client, addr, src, dest, job_id, cancel, run, archive, copy, guard) = start;
             me.run_one(
-                &id, &client, &addr, &src, &dest, job_id, cancel, run, archive, copy,
+                &id, &client, &addr, &src, &dest, job_id, cancel, run, archive, copy, guard,
             )
             .await;
             me.running
@@ -1225,6 +1285,7 @@ impl Transfers {
         archive: Option<OpenOptions>,
         // Some for a copy from another PS4.
         copy: Option<CopyFrom>,
+        guard: Option<Guard>,
     ) {
         ps4upload_core::clog!(
             Info,
@@ -1244,6 +1305,9 @@ impl Transfers {
         }
         let stall_after = self.stall_after.unwrap_or(STALL_AFTER);
         let fut = async {
+            if let Some(guard) = &guard {
+                guard().await?;
+            }
             match (archive, &copy) {
                 (None, Some(from)) => {
                     let path = src.to_string_lossy();
@@ -1438,7 +1502,8 @@ impl Transfers {
 
 /// Whether `dest` is among the PS4's saved games. What goes there goes now or not at all: it was
 /// asked for with no game running, and hours later the person may have played on. It never waits
-/// long for its PS4, goes on by itself or comes back after a restart; only Retry sends it again.
+/// long for its PS4, goes on by itself or comes back after a restart; only Retry sends it again,
+/// and each time the PS4 is looked at first (save_pairs.rs).
 fn into_saves(dest: &str) -> bool {
     dest.starts_with(crate::saves::HOME) && dest.contains("/savedata")
 }

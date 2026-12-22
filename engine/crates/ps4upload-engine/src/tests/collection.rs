@@ -269,6 +269,47 @@ async fn the_collection_groups_compares_and_tidies() {
     assert_eq!(code, 400);
 }
 
+/// A copy a job uses, or waits to, stays where it is and keeps its name: for "extra copies" and
+/// Library's Rename as for removing any copy.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_in_the_queue_is_neither_removed_nor_renamed() {
+    let work = TempDir::new("collection-used");
+    let dir = work.0.join("games");
+    fixture::write(&dir.join("a"), "re2.pkg", &fixture::Pkg::default());
+    fixture::write(&dir.join("b"), "re2 b.pkg", &fixture::Pkg::default());
+    let mut st = state(None);
+    st.data_dir = Some(work.0.join("data"));
+    let a = start(st.clone()).await;
+    let folders = json!({ "folders": [dir] });
+    let (code, _) = req(a, "PUT", "/api/collection/settings", &body(folders)).await;
+    assert_eq!(code, 200);
+    let (_, v) = req(a, "GET", "/api/collection/extras", b"").await;
+    let extra = v["sets"][0]["extra"][0]["path"].as_str().unwrap();
+    let job = json!({"addr": "192.0.2.10", "kind": "install", "paused": true,
+                     "request": {"src": extra}});
+    let (code, v) = req(a, "POST", "/api/queue", &body(job)).await;
+    assert_eq!(code, 201, "{v}");
+    let gone = json!({"paths": [extra], "for_good": true});
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/collection/extras/remove",
+        &body(gone.clone()),
+    )
+    .await;
+    assert_eq!((code, &v["removed"]), (200, &json!([])), "{v}");
+    assert!(std::path::Path::new(extra).is_file());
+    let name = json!({"paths": [extra], "apply": true, "folders": true});
+    let (_, v) = req(a, "POST", "/api/library/rename", &body(name)).await;
+    assert_eq!(v["items"][0]["state"], "in_use", "{v}");
+    assert!(std::path::Path::new(extra).is_file());
+    // Out of the queue, it goes.
+    let id = st.queue.items()[0].id.clone();
+    req(a, "POST", &format!("/api/queue/{id}/remove"), b"{}").await;
+    let (_, v) = req(a, "POST", "/api/collection/extras/remove", &body(gone)).await;
+    assert_eq!(v["removed"], json!([extra]), "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_same_copy_that_changed_is_not_removed() {
     let work = TempDir::new("collection-changed");
