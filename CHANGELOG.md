@@ -6,6 +6,12 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **The app and its helper programs are built with newer tools and libraries.** Nothing should look
+  or work differently. If something that worked in 0.0.35 stopped working, please make a report on
+  the Bug Report page. Not tested on a PS4 yet.
+
+## 0.0.35
+
 - **A Play Together picture that freezes on an iPhone starts again by itself.** If the picture
   stops moving for 3 seconds while the game keeps arriving, the page starts it again, and a
   paused picture plays again at once. The host's log now gets the guest page's picture report
