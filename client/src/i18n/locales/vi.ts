@@ -347,6 +347,8 @@ const vi: Translations = {
   logs_copy: "Sao chép",
   logs_copied: "Đã sao chép",
   logs_copy_failed: "Không sao chép được",
+  ai_help_copy: "Sao chép cho ứng dụng AI",
+  ai_help_hint: "Sao chép lỗi này và nhật ký xung quanh. Địa chỉ, mật khẩu và khóa đã được bỏ đi. Hãy xem lại trước khi dán.",
   logs_refresh: "Làm mới",
   logs_truncated: "chỉ hiển thị phần cuối",
   logs_helper_not_running: "Trình hỗ trợ chưa chạy trên PS4 này nên không đọc được nhật ký của nó.",

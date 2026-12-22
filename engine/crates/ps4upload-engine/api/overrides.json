@@ -354,6 +354,7 @@
   "DELETE /api/upload/stage/{id}": { "summary": "Remove files a browser sent" },
   "GET /mcp": { "summary": "No server-initiated stream here: always 405" },
   "POST /api/bugreport": { "summary": "Make a bug report zip" },
+  "POST /api/bugreport/ai-help": { "summary": "An error as a question to paste into an AI app, addresses and keys masked" },
   "POST /api/collection/check": { "summary": "Check copies against their own digests, one after another in the background" },
   "POST /api/collection/check/cancel": { "summary": "Stop a copy's check, or every check" },
   "POST /api/collection/copies/remove": { "summary": "Move packages of the collection to this computer's trash, or delete them for good" },

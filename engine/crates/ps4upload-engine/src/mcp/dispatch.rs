@@ -7,6 +7,7 @@
 
 use serde_json::{json, Map, Value};
 
+use super::ask::Verdict;
 use super::jsonrpc::{
     self, RpcError, LATEST_LEGACY_VERSION, META_CLIENT_CAPABILITIES, META_PROTOCOL_VERSION,
     META_SERVER_INFO, SUPPORTED_VERSIONS,
@@ -29,7 +30,10 @@ impl Era {
     fn finish(self, mut result: Value) -> Value {
         if self == Era::Modern {
             if let Some(object) = result.as_object_mut() {
-                object.insert("resultType".to_string(), json!("complete"));
+                // A question to the person (`ask.rs`) already says `input_required`.
+                object
+                    .entry("resultType")
+                    .or_insert_with(|| json!("complete"));
                 let meta = object.entry("_meta").or_insert_with(|| json!({}));
                 if let Some(meta) = meta.as_object_mut() {
                     meta.insert(META_SERVER_INFO.to_string(), server_info(false));
@@ -66,7 +70,8 @@ pub(crate) fn instructions(read_only: bool) -> String {
          - Destructive tools (their annotations say which: deleting, overwriting, uninstalling, \
          restoring saves, power, sending a payload, pressing buttons or typing through Remote \
          Play, api_request) need the user's confirmation \
-         before you call them. Say what will happen and on which PS4, and wait for a yes.\n\
+         before you call them. Say what will happen and on which PS4, and wait for a yes. The \
+         server may ask the user itself before the riskiest ones run; a no is final.\n\
          - Remote Play: rp_session says what streams. A PS4 has one Remote Play slot, so call \
          rp_start only when the user asked for a stream (in the app it is Remote Play › Start). \
          rp_frame takes the picture from the app's Remote Play screen when that shows the \
@@ -159,7 +164,7 @@ pub(crate) async fn call(
         ("server/discover", Era::Modern) => discover(state),
         ("initialize", Era::Legacy) => initialize(state, params),
         ("tools/list", _) => tools::list(state.read_only()),
-        ("tools/call", _) => call_tool(state, caller, params).await?,
+        ("tools/call", _) => call_tool(state, caller, era, params).await?,
         ("resources/list", _) => resources::list(),
         ("resources/templates/list", _) => resources::templates(),
         ("resources/read", _) => resources::read(state, caller, params).await?,
@@ -193,7 +198,12 @@ fn cache_hints(result: &mut Value) {
     }
 }
 
-async fn call_tool(state: &McpState, caller: &Caller, params: &Value) -> Result<Value, RpcError> {
+async fn call_tool(
+    state: &McpState,
+    caller: &Caller,
+    era: Era,
+    params: &Value,
+) -> Result<Value, RpcError> {
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return Err(RpcError::invalid_params(
             "tools/call needs a tool \"name\".",
@@ -211,6 +221,22 @@ async fn call_tool(state: &McpState, caller: &Caller, params: &Value) -> Result<
             ))
         }
     };
+    if era == Era::Modern && tools::refused(tool, state, &arguments).is_none() {
+        match state
+            .asks()
+            .check(name, tool.title, &arguments, &caller.address(), params)
+        {
+            Verdict::Run => {}
+            Verdict::Ask(question) => return Ok(question),
+            Verdict::Declined => {
+                return Ok(tools::ToolOutput::error(
+                    "The user said no, so nothing was done. Do not try it another way: ask what \
+                     they want instead.",
+                )
+                .to_result())
+            }
+        }
+    }
     let ctx = ToolCtx {
         state: state.clone(),
         caller: caller.clone(),

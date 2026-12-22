@@ -9,6 +9,19 @@ What's new in PS4Upload, written for humans.
 - **The app and its helper programs are built with newer tools and libraries.** Nothing should look
   or work differently. If something that worked in 0.0.35 stopped working, please make a report on
   the Bug Report page. Not tested on a PS4 yet.
+- **Retrying an upload sends the files that are missing.** If an upload stopped or failed, and you
+  deleted some of its finished files on the PS4 before you pressed Retry, those files stayed
+  missing. Now they are sent again. Needs the updated helper. Not tested on a PS4 yet.
+- **Transfers:** a transfer that fails now tells the other side why, and a second upload into a
+  folder that is still being written is refused instead of mixing with it.
+- **"Copy for an AI app" on errors.** It copies the error and the log around it as a ready question,
+  to paste into the AI app you use. Addresses, passwords and keys are removed; nothing is sent by
+  PS4Upload itself.
+- **AI agents: the engine asks you before the riskiest actions.** Before deleting, restoring a save,
+  uninstalling or stopping a game, running a command or changing the PS4's power, your AI app shows
+  you what will happen and asks. A yes counts once, for that action only. This needs an AI app that
+  supports the newest version of the standard (2026-07-28); others work as before.
+- **AI agents: two more ready-made tasks:** why an install failed, and tidy my library.
 - **Passwords and keys in quotes are always hidden in logs and bug reports.** Two rare forms of a
   quoted value could leave all or part of it readable.
 

@@ -31,6 +31,7 @@ macro_rules! log_warn {
 }
 
 pub mod accounts;
+mod ai_help;
 pub mod api;
 mod app_icon;
 pub mod archives;
@@ -962,6 +963,7 @@ pub fn router(state: AppState) -> Router {
             "/api/bugreport",
             post(api::bugreport).layer(DefaultBodyLimit::max(24 << 20)),
         )
+        .route("/api/bugreport/ai-help", post(ai_help::ai_help))
         .route(
             "/api/payload/send",
             post(payload_send).layer(DefaultBodyLimit::max(

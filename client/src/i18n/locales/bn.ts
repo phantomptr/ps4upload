@@ -347,6 +347,8 @@ const bn: Translations = {
   logs_copy: "কপি করুন",
   logs_copied: "কপি হয়েছে",
   logs_copy_failed: "কপি করা যায়নি",
+  ai_help_copy: "AI অ্যাপের জন্য কপি করুন",
+  ai_help_hint: "এই ত্রুটি ও এর আশপাশের লগ কপি করে। ঠিকানা, পাসওয়ার্ড ও কী সরিয়ে ফেলা হয়। পেস্ট করার আগে একবার দেখে নিন।",
   logs_refresh: "রিফ্রেশ করুন",
   logs_truncated: "শুধু শেষ অংশ দেখানো হচ্ছে",
   logs_helper_not_running: "এই PS4-এ হেল্পার চলছে না, তাই এর লগ পড়া যাচ্ছে না।",

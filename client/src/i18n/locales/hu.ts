@@ -347,6 +347,8 @@ const hu: Translations = {
   logs_copy: "Másolás",
   logs_copied: "Másolva",
   logs_copy_failed: "Nem sikerült másolni",
+  ai_help_copy: "Másolás MI-alkalmazáshoz",
+  ai_help_hint: "Kimásolja ezt a hibát és a hozzá tartozó naplórészt. A címek, jelszavak és kulcsok kimaradnak. Nézd át, mielőtt beilleszted.",
   logs_refresh: "Frissítés",
   logs_truncated: "csak a vége látszik",
   logs_helper_not_running: "A segéd nem fut ezen a PS4-en, ezért a naplói nem olvashatók.",

@@ -347,6 +347,8 @@ const zhCN: Translations = {
   logs_copy: "复制",
   logs_copied: "已复制",
   logs_copy_failed: "无法复制",
+  ai_help_copy: "复制给 AI 应用",
+  ai_help_hint: "复制此错误及其前后的日志。地址、密码和密钥会被移除。粘贴前请先看一遍。",
   logs_refresh: "刷新",
   logs_truncated: "只显示末尾部分",
   logs_helper_not_running: "这台 PS4 上的助手没有运行，所以无法读取它的日志。",

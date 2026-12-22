@@ -91,6 +91,7 @@ All of them are environment variables, read when the engine starts.
 | `PS4UPLOAD_ALLOW_HOST` | More names the engine answers to, for a reverse proxy on your own domain |
 | `PS4UPLOAD_BROWSE_ROOTS` | Folders that Files and the pickers offer first, separated by commas, such as `/pkgs` |
 | `PS4UPLOAD_MCP_READ_ONLY` | AI agents may only look (see [MCP.md](MCP.md)) |
+| `PS4UPLOAD_MCP_ASK` | `0`: the engine never asks you itself before an agent's risky action (see [MCP.md](MCP.md)) |
 | `PS4UPLOAD_HELPER_ELF` | A different helper to send instead of the one built in |
 
 A reverse proxy (a name, HTTPS, a path) is in [REVERSE_PROXY.md](REVERSE_PROXY.md).

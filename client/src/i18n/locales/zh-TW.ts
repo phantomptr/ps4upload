@@ -347,6 +347,8 @@ const zhTW: Translations = {
   logs_copy: "複製",
   logs_copied: "已複製",
   logs_copy_failed: "無法複製",
+  ai_help_copy: "複製給 AI 應用程式",
+  ai_help_hint: "複製此錯誤及其前後的記錄。位址、密碼和金鑰會被移除。貼上前請先看過一遍。",
   logs_refresh: "重新整理",
   logs_truncated: "只顯示結尾部分",
   logs_helper_not_running: "這台 PS4 上的小幫手沒有執行，所以無法讀取它的記錄。",

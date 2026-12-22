@@ -347,6 +347,8 @@ const ar: Translations = {
   logs_copy: "نسخ",
   logs_copied: "تم النسخ",
   logs_copy_failed: "تعذّر النسخ",
+  ai_help_copy: "نسخ لتطبيق ذكاء اصطناعي",
+  ai_help_hint: "ينسخ هذا الخطأ والسجل المحيط به. تُزال العناوين وكلمات المرور والمفاتيح. راجع النص قبل لصقه.",
   logs_refresh: "تحديث",
   logs_truncated: "يظهر الجزء الأخير فقط",
   logs_helper_not_running: "المساعد لا يعمل على جهاز PS4 هذا، لذلك لا يمكن قراءة سجلاته.",

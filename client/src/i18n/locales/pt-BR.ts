@@ -347,6 +347,8 @@ const ptBR: Translations = {
   logs_copy: "Copiar",
   logs_copied: "Copiado",
   logs_copy_failed: "Não foi possível copiar",
+  ai_help_copy: "Copiar para um app de IA",
+  ai_help_hint: "Copia este erro e o registro em torno dele. Endereços, senhas e chaves são removidos. Confira antes de colar.",
   logs_refresh: "Atualizar",
   logs_truncated: "só o final é mostrado",
   logs_helper_not_running: "O assistente não está rodando neste PS4, então os registros dele não podem ser lidos.",

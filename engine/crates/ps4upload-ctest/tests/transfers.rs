@@ -146,6 +146,47 @@ async fn a_cancelled_upload_resumes_without_resending_what_landed() {
 /// A cancel right after the start (nothing landed yet; the job may still be opening), then the
 /// same job again at once: the helper takes it (pause, then resume, at once in the app).
 #[tokio::test(flavor = "multi_thread")]
+async fn files_deleted_on_the_ps4_come_back_with_the_same_job() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let dest = h.dir("up-again");
+    let src = local_dir("Again");
+    for n in 0..12 {
+        std::fs::write(src.join(format!("{n}.bin")), data(3000 + n)).unwrap();
+    }
+    let job = id();
+    for again in [false, true] {
+        let up = upload(
+            &c,
+            CONSOLE,
+            job,
+            &src,
+            &dest,
+            Arc::default(),
+            Arc::default(),
+            &Tuning::default(),
+        )
+        .await
+        .expect("upload");
+        for n in 0..12 {
+            let name = format!("{n}.bin");
+            assert_eq!(
+                std::fs::read(format!("{dest}/Again/{name}")).ok(),
+                std::fs::read(src.join(&name)).ok(),
+                "{name}, again: {again}"
+            );
+        }
+        if again {
+            assert!(up.sent > 0 && up.sent < up.bytes, "sent {}", up.sent);
+        } else {
+            for n in 0..4 {
+                std::fs::remove_file(format!("{dest}/Again/{n}.bin")).unwrap();
+            }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_cancel_at_the_start_then_the_same_job_again_at_once() {
     let h = helper(Trust::Launcher);
     let c = h.client();

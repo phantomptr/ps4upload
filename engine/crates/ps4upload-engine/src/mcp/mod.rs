@@ -18,6 +18,7 @@
 //! twice.
 
 pub(crate) mod access;
+mod ask;
 pub(crate) mod catalog_routes;
 mod dispatch;
 mod http;
@@ -63,6 +64,8 @@ struct Inner {
     api: Router,
     /// Whether agents may change things (`access.rs`): read when each call runs.
     access: access::AgentAccess,
+    /// Questions put to the person before a tool that can lose something (`ask.rs`).
+    asks: ask::Asks,
 }
 
 impl McpState {
@@ -73,7 +76,11 @@ impl McpState {
     }
 
     fn build(api: Router, access: access::AgentAccess) -> Self {
-        Self(Arc::new(Inner { api, access }))
+        Self(Arc::new(Inner {
+            api,
+            access,
+            asks: ask::Asks::from_environment(),
+        }))
     }
 
     /// Agents may only look: anything that can change something is refused. Read at call time:
@@ -84,6 +91,10 @@ impl McpState {
 
     pub(crate) fn access(&self) -> &access::AgentAccess {
         &self.0.access
+    }
+
+    pub(crate) fn asks(&self) -> &ask::Asks {
+        &self.0.asks
     }
 
     /// The request for one call of the engine's API, or why it cannot be made.
@@ -345,6 +356,11 @@ pub(crate) struct Caller {
 }
 
 impl Caller {
+    /// The address a call came from, without its port.
+    pub(crate) fn address(&self) -> String {
+        self.peer.ip().to_string()
+    }
+
     /// This computer, as a local script addresses it. For a call no connection stands behind.
     pub(crate) fn local() -> Self {
         Self {

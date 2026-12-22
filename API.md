@@ -1498,6 +1498,7 @@ there.
 | Route | Answer |
 |---|---|
 | `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..], "since_ms"?: <unix ms: engine log lines from then on>}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+| `POST /api/bugreport/ai-help` `{"title":"...", "detail"?, "app_version"?, "platform"?, "helper_version"?, "firmware"?, "app_log"?: [{"ts":<unix ms>,"level":"error","message":"..."}]}` | `{"text":"..."}`: the error as a question to paste into an AI app, with the engine's and the app's log lines around it (at most 40), masked like a bug report. Nothing is sent anywhere. |
 
 The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
 (readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable
@@ -1655,7 +1656,8 @@ hash).
 
 Resources: `ps4upload://catalog` (every route), `ps4upload://openapi` (the document above),
 `ps4upload://docs/api` (this page) and `ps4upload://consoles/{addr}/status`. Prompts:
-`install_game`, `diagnose_connection`, `back_up_saves`, `play_session`, `free_up_space`. A `src`, `dest_file` or `dir` is a path on
+`install_game`, `explain_failed_install`, `diagnose_connection`,
+`back_up_saves`, `play_session`, `free_up_space`, `tidy_library`. A `src`, `dest_file` or `dir` is a path on
 the computer the engine runs on; every other path is on the PS4. `games_launch` and `games_stop`
 refuse (`experimental_off`) unless the owner turned launching games on in the app under Settings ›
 Experimental: a launch once crashed the PS4's home screen. An agent cannot turn it on.

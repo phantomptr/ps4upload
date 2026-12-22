@@ -214,6 +214,23 @@
         ],
         "type": "object"
       },
+      "AppLine": {
+        "description": "One of the app's own log lines.",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "ts": {
+            "description": "Milliseconds since 1970.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ApprovalSet": {
         "description": "The approvals a room change turns on or off (absent: as they are).",
         "properties": {
@@ -4945,59 +4962,6 @@
         ],
         "type": "object"
       },
-      "Request": {
-        "description": "What the request asked for.",
-        "properties": {
-          "addr": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "x-aliases": [
-              "host",
-              "console"
-            ]
-          },
-          "app_log": {
-            "items": {},
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "app_version": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "screenshots": {
-            "description": "Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],\neach at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.",
-            "items": {
-              "$ref": "#/components/schemas/Screenshot"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "since_ms": {
-            "description": "Unix milliseconds: keep only engine log lines from then on (\"when did it happen?\").\nLeft out: the end of the log, as before.",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "what_happened": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "type": "object"
-      },
       "ResolveReq": {
         "properties": {
           "action": {
@@ -7257,6 +7221,53 @@
         },
         "type": "object"
       },
+      "engine.ai_help.Request": {
+        "properties": {
+          "app_log": {
+            "description": "The app's own lines; the engine adds its own.",
+            "items": {
+              "$ref": "#/components/schemas/AppLine"
+            },
+            "type": "array"
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firmware": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "helper_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "description": "What the app runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The error as the app shows it.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "engine.api.AddrBody": {
         "properties": {
           "addr": {
@@ -7337,6 +7348,59 @@
             ]
           },
           "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "engine.bugreport.Request": {
+        "description": "What the request asked for.",
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "app_log": {
+            "items": {},
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screenshots": {
+            "description": "Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],\neach at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.",
+            "items": {
+              "$ref": "#/components/schemas/Screenshot"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "since_ms": {
+            "description": "Unix milliseconds: keep only engine log lines from then on (\"when did it happen?\").\nLeft out: the end of the log, as before.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "what_happened": {
             "type": [
               "string",
               "null"
@@ -9119,7 +9183,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Request"
+                "$ref": "#/components/schemas/engine.bugreport.Request"
               }
             }
           },
@@ -9168,6 +9232,54 @@
             "name": "addr",
             "required": false
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/bugreport/ai-help": {
+      "post": {
+        "description": "`POST /api/bugreport/ai-help {title, detail?, app_version?, platform?, helper_version?,\nfirmware?, app_log?: [{ts, level, message}]}` → `{text}`: an error as a question for an AI app,\nwith the log lines around it, masked like a bug report. Nothing is sent anywhere.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.ai_help.Request"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "An error as a question to paste into an AI app, addresses and keys masked",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }

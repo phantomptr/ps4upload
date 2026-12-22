@@ -347,6 +347,8 @@ const tr: Translations = {
   logs_copy: "Kopyala",
   logs_copied: "Kopyalandı",
   logs_copy_failed: "Kopyalanamadı",
+  ai_help_copy: "Yapay zekâ uygulaması için kopyala",
+  ai_help_hint: "Bu hatayı ve çevresindeki günlüğü kopyalar. Adresler, parolalar ve anahtarlar çıkarılır. Yapıştırmadan önce göz atın.",
   logs_refresh: "Yenile",
   logs_truncated: "yalnızca sonu gösteriliyor",
   logs_helper_not_running: "Bu PS4'te yardımcı çalışmıyor, bu yüzden günlükleri okunamıyor.",

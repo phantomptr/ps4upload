@@ -1280,6 +1280,41 @@ export async function createBugReport(
   };
 }
 
+/** An error as a question to paste into an AI app: the engine adds the log around it and takes
+ *  addresses, names and keys out. Nothing is sent anywhere. */
+export async function getAiHelpText(
+  input: {
+    title: string;
+    detail?: string;
+    appVersion?: string;
+    platform?: string;
+    helperVersion?: string;
+    firmware?: string;
+    appLog?: { ts: number; level: string; message: string }[];
+  },
+  opts?: RequestOptions,
+): Promise<string> {
+  const json = obj(
+    await request("/api/bugreport/ai-help", {
+      method: "POST",
+      json: {
+        title: input.title,
+        detail: input.detail,
+        app_version: input.appVersion,
+        platform: input.platform,
+        helper_version: input.helperVersion,
+        firmware: input.firmware,
+        app_log: input.appLog,
+      },
+      timeoutMs: 5000,
+      ...opts,
+    }),
+  );
+  const text = str(json, "text");
+  if (!text) throw new EngineError("bad_response", "/api/bugreport/ai-help: no text");
+  return text;
+}
+
 // ---------------------------------------------------------------- Logs
 
 export type LogLevel = "error" | "warn" | "info" | "debug" | "trace";

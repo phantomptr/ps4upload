@@ -347,6 +347,8 @@ const id: Translations = {
   logs_copy: "Salin",
   logs_copied: "Tersalin",
   logs_copy_failed: "Gagal menyalin",
+  ai_help_copy: "Salin untuk aplikasi AI",
+  ai_help_hint: "Menyalin galat ini dan log di sekitarnya. Alamat, kata sandi, dan kunci dihapus. Periksa dulu sebelum ditempel.",
   logs_refresh: "Muat ulang",
   logs_truncated: "hanya bagian akhir yang ditampilkan",
   logs_helper_not_running: "Helper tidak berjalan di PS4 ini, jadi log-nya tidak bisa dibaca.",

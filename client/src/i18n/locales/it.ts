@@ -347,6 +347,8 @@ const it: Translations = {
   logs_copy: "Copia",
   logs_copied: "Copiato",
   logs_copy_failed: "Impossibile copiare",
+  ai_help_copy: "Copia per un’app di IA",
+  ai_help_hint: "Copia questo errore e il registro attorno. Indirizzi, password e chiavi vengono rimossi. Controlla il testo prima di incollarlo.",
   logs_refresh: "Aggiorna",
   logs_truncated: "è mostrata solo la parte finale",
   logs_helper_not_running: "L'assistente non è attivo su questa PS4, quindi i suoi log non si possono leggere.",

@@ -349,6 +349,8 @@ const en: Translations = {
   logs_copy: "Copy",
   logs_copied: "Copied",
   logs_copy_failed: "Couldn't copy",
+  ai_help_copy: "Copy for an AI app",
+  ai_help_hint: "Copies this error and the log around it. Addresses, passwords and keys are removed. Look it over before you paste it.",
   logs_refresh: "Refresh",
   logs_truncated: "only the end is shown",
   logs_helper_not_running: "The helper isn't running on this PS4, so its logs can't be read.",

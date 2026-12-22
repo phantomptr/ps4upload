@@ -225,6 +225,69 @@ async fn a_modern_request_is_answered_as_one() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
+/// A `power_control` call from a client that can put a form to its user; its `result`.
+async fn ask_power(s: &Server, op: &str, reply: Value) -> Value {
+    let mut params = json!({
+        "name": "power_control",
+        "arguments": {"console": "192.168.1.2", "op": op},
+        "_meta": {
+            META_PROTOCOL_VERSION: MODERN_VERSION,
+            META_CLIENT_CAPABILITIES: {"elicitation": {"form": {}}},
+        },
+    });
+    for (key, value) in reply.as_object().unwrap() {
+        params[key.as_str()] = value.clone();
+    }
+    let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params});
+    let request = Request::post("/mcp")
+        .header(header::HOST, "127.0.0.1:19310")
+        .header("mcp-protocol-version", MODERN_VERSION)
+        .header("mcp-method", "tools/call")
+        .header("mcp-name", "power_control")
+        .body(Body::from(message.to_string()))
+        .unwrap();
+    let (status, answer) = s.send(request).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer["result"].clone()
+}
+
+#[tokio::test]
+async fn the_engine_asks_before_a_risky_tool_and_a_no_stops_it() {
+    let s = server();
+    let asked = ask_power(&s, "reboot", json!({})).await;
+    assert_eq!(asked["resultType"], "input_required", "{asked}");
+    let no = json!({
+        "requestState": asked["requestState"],
+        "inputResponses": {"confirm": {"action": "decline"}},
+    });
+    let refused = ask_power(&s, "reboot", no).await;
+    assert_eq!(refused["resultType"], "complete");
+    assert_eq!(refused["isError"], true);
+    assert!(text_of(&refused).contains("said no"), "{refused}");
+    assert!(s.asked().is_empty(), "nothing reached the engine's API");
+}
+
+#[tokio::test]
+async fn a_yes_runs_that_action_once_and_no_other() {
+    let s = server();
+    let yes = |asked: &Value| {
+        json!({
+            "requestState": asked["requestState"],
+            "inputResponses": {"confirm": {"action": "accept", "content": {"confirm": true}}},
+        })
+    };
+    let asked = ask_power(&s, "rest", json!({})).await;
+    let other = ask_power(&s, "off", yes(&asked)).await;
+    assert_eq!(other["resultType"], "input_required", "{other}");
+    // That try spent the ticket, so the first action needs a new yes too.
+    let again = ask_power(&s, "rest", yes(&asked)).await;
+    assert_eq!(again["resultType"], "input_required", "{again}");
+    assert!(s.asked().is_empty(), "nothing reached the engine's API");
+    let done = ask_power(&s, "rest", yes(&again)).await;
+    assert_eq!(done["resultType"], "complete", "{done}");
+    assert_eq!(s.asked().len(), 1);
+}
+
 #[tokio::test]
 async fn the_other_methods_and_a_foreign_page_get_what_the_protocol_says() {
     let s = server();

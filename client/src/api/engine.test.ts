@@ -9,6 +9,7 @@ import {
   checkArchive,
   createArchiveTransfer,
   createBugReport,
+  getAiHelpText,
   createTransfer,
   deletePath,
   discoverConsoles,
@@ -574,6 +575,21 @@ describe("v0.1 routes", () => {
       createBugReport({}, { fetchImpl: b.fetchImpl }),
     ).resolves.toMatchObject({ name: "y.zip" });
     expect(b.calls[0].body).toEqual({});
+  });
+
+  it("an error as a question for an AI app", async () => {
+    const { calls, fetchImpl } = answering(200, '{"text":"I use PS4Upload"}');
+    await expect(
+      getAiHelpText({ title: "Failed", firmware: "9.00", appLog: [] }, { fetchImpl }),
+    ).resolves.toBe("I use PS4Upload");
+    expect(calls[0]).toEqual({
+      url: `${ENGINE_URL}/api/bugreport/ai-help`,
+      method: "POST",
+      body: { title: "Failed", firmware: "9.00", app_log: [] },
+    });
+    await expect(
+      getAiHelpText({ title: "x" }, { fetchImpl: answering(200, "{}").fetchImpl }),
+    ).rejects.toThrow();
   });
 
   it("recent engine log lines, with an unknown level read as info", async () => {

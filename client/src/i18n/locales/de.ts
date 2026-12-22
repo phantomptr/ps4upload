@@ -347,6 +347,8 @@ const de: Translations = {
   logs_copy: "Kopieren",
   logs_copied: "Kopiert",
   logs_copy_failed: "Kopieren fehlgeschlagen",
+  ai_help_copy: "Für eine KI-App kopieren",
+  ai_help_hint: "Kopiert diesen Fehler und das Protokoll dazu. Adressen, Passwörter und Schlüssel werden entfernt. Sieh dir den Text an, bevor du ihn einfügst.",
   logs_refresh: "Aktualisieren",
   logs_truncated: "nur das Ende wird gezeigt",
   logs_helper_not_running: "Der Helfer läuft nicht auf dieser PS4, daher können seine Protokolle nicht gelesen werden.",

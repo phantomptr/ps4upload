@@ -347,6 +347,8 @@ const ko: Translations = {
   logs_copy: "복사",
   logs_copied: "복사됨",
   logs_copy_failed: "복사하지 못했습니다",
+  ai_help_copy: "AI 앱용으로 복사",
+  ai_help_hint: "이 오류와 전후 로그를 복사합니다. 주소, 비밀번호, 키는 제거됩니다. 붙여넣기 전에 내용을 확인하세요.",
   logs_refresh: "새로 고침",
   logs_truncated: "끝부분만 표시됩니다",
   logs_helper_not_running: "이 PS4에서 헬퍼가 실행되고 있지 않아 로그를 읽을 수 없습니다.",

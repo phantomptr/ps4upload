@@ -77,6 +77,29 @@ pub(crate) fn list() -> Value {
                     { "name": "console", "description": CONSOLE_ARGUMENT, "required": false },
                 ],
             },
+            {
+                "name": "explain_failed_install",
+                "title": "Why did my install fail?",
+                "description": "Find out why the last install on a PS4 failed and say what would \
+                                fix it. Changes nothing.",
+                "arguments": [
+                    {
+                        "name": "game",
+                        "description": "The game or package, if not the last one.",
+                        "required": false,
+                    },
+                    { "name": "console", "description": CONSOLE_ARGUMENT, "required": false },
+                ],
+            },
+            {
+                "name": "tidy_library",
+                "title": "Tidy my library",
+                "description": "Look for broken games and for leftovers, and suggest \
+                                what to do. Changes only what the user confirms.",
+                "arguments": [
+                    { "name": "console", "description": CONSOLE_ARGUMENT, "required": false },
+                ],
+            },
         ],
     })
 }
@@ -126,6 +149,11 @@ pub(crate) fn get(params: &Value) -> Result<Value, RpcError> {
             "Back up save data",
             back_up_saves(&console, argument("title")),
         ),
+        "explain_failed_install" => (
+            "Why did my install fail?",
+            explain_failed_install(&console, argument("game")),
+        ),
+        "tidy_library" => ("Tidy my library", tidy_library(&console)),
         other => {
             return Err(RpcError::invalid_params(format!("Unknown prompt: {other}")));
         }
@@ -223,6 +251,40 @@ fn back_up_saves(console: &str, title: Option<&str>) -> String {
     )
 }
 
+fn explain_failed_install(console: &str, game: Option<&str>) -> String {
+    let which = game.map_or("the last install that failed".to_string(), |g| {
+        format!("the install of {g}")
+    });
+    format!(
+        "Find out why {which} on {console} did not work, and tell me what to do about it. Only \
+         look: change nothing.\n\n\
+         1. Call install_history for the console and find it: read its `verdict`, `hint` and \
+         error.\n\
+         2. Call install_status. If an install is still running, it has not failed: say how far it \
+         is and stop.\n\
+         3. Check what usually stops one: consoles_status (does the helper answer), \
+         files_volumes (is there room on the drive it went to), and logs_recent for what was \
+         logged around that time.\n\
+         4. Say in plain words what went wrong, how sure you are, and the one next step that \
+         would help most. If you cannot tell, say so: I can make a Bug Report in the app.\n\n\
+         Do not install it again unless I ask."
+    )
+}
+
+fn tidy_library(console: &str) -> String {
+    format!(
+        "Help me tidy the games on {console}.\n\n\
+         1. Call games_list for the list, games_missing for game folders the home \
+         screen does not show, and health_scan for broken or damaged games.\n\
+         2. Call health_junk and cleanup_scan for leftovers that belong to no game.\n\
+         3. Show me one short list: what it is, what is wrong or left over, how big it is, and \
+         what you suggest. Leave out anything you cannot explain.\n\
+         4. Do only what I confirm by name, one thing at a time. Say first what is lost if it \
+         goes: a deleted game or save does not come back.\n\
+         5. Tell me at the end what changed."
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -283,6 +345,10 @@ mod tests {
             install_game("c", "s"),
             diagnose_connection("c"),
             back_up_saves("c", None),
+            free_up_space("c", None),
+            play_session("c", "g"),
+            explain_failed_install("c", None),
+            tidy_library("c"),
         ] {
             for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
                 let looks_like_a_tool = word.contains('_')
@@ -295,6 +361,8 @@ mod tests {
                         "logs_",
                         "files_",
                         "api_",
+                        "health_",
+                        "cleanup_",
                     ]
                     .iter()
                     .any(|family| word.starts_with(family));

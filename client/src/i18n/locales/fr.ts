@@ -347,6 +347,8 @@ const fr: Translations = {
   logs_copy: "Copier",
   logs_copied: "Copié",
   logs_copy_failed: "Copie impossible",
+  ai_help_copy: "Copier pour une appli d’IA",
+  ai_help_hint: "Copie cette erreur et le journal qui l’entoure. Les adresses, mots de passe et clés sont retirés. Relisez le texte avant de le coller.",
   logs_refresh: "Actualiser",
   logs_truncated: "seule la fin est affichée",
   logs_helper_not_running: "L'assistant n'est pas en marche sur cette PS4, ses journaux ne peuvent donc pas être lus.",

@@ -347,6 +347,8 @@ const pl: Translations = {
   logs_copy: "Kopiuj",
   logs_copied: "Skopiowano",
   logs_copy_failed: "Nie udało się skopiować",
+  ai_help_copy: "Kopiuj do aplikacji AI",
+  ai_help_hint: "Kopiuje ten błąd i fragment dziennika wokół niego. Adresy, hasła i klucze są usuwane. Przejrzyj tekst przed wklejeniem.",
   logs_refresh: "Odśwież",
   logs_truncated: "widać tylko koniec",
   logs_helper_not_running: "Pomocnik nie działa na tej PS4, więc nie można odczytać jego dzienników.",

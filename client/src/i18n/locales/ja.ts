@@ -347,6 +347,8 @@ const ja: Translations = {
   logs_copy: "コピー",
   logs_copied: "コピーしました",
   logs_copy_failed: "コピーできませんでした",
+  ai_help_copy: "AIアプリ用にコピー",
+  ai_help_hint: "このエラーと前後のログをコピーします。アドレス、パスワード、キーは取り除かれます。貼り付ける前に内容を確認してください。",
   logs_refresh: "更新",
   logs_truncated: "末尾だけを表示しています",
   logs_helper_not_running: "この PS4 でヘルパーが動いていないため、ログを読めません。",
