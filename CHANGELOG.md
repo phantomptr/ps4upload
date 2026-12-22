@@ -24,8 +24,10 @@ What's new in PS4Upload, written for humans.
   or work differently. If something that worked in 0.0.35 stopped working, please make a report on
   the Bug Report page.
 
-Another check of the whole app found the problems below. The fixes pass the automated tests. Not
-tested on a PS4 yet.
+Another check of the whole app found the problems below. The fixes pass the automated tests. Tested
+on a PS4 Pro (FW 9.00): the new helper, stopping an upload and going on with it, sending an upload
+again after deleting some of its files, installing a package, a save backup, and that Minion refuses
+a cut-off backup. The rest is not tested on a PS4 yet.
 
 **Play Together**
 
