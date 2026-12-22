@@ -174,8 +174,7 @@ impl Minion {
         let file = data_dir.map(|d| d.join(FILE));
         let saved: MinionSettings = file
             .as_deref()
-            .and_then(|f| crate::settings_store::read(f, &crate::settings_store::MINION).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|f| crate::settings_store::read_or_aside(f, &crate::settings_store::MINION))
             .unwrap_or_default();
         if saved.enabled {
             ps4upload_core::clog!(Info, "minion", "Minion is on for {}", saved.console);

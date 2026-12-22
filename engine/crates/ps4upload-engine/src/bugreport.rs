@@ -27,8 +27,8 @@ use serde_json::{json, Value};
 
 use ps4upload_ava1::Client;
 
-/// The most kept of each console log (its end).
-pub const CONSOLE_LOG_MAX: u64 = 1 << 20;
+/// The most kept of each console log (its end). Lines that repeat are folded into one after that.
+pub const CONSOLE_LOG_MAX: u64 = 4 << 20;
 /// The most kept of the engine log (its end).
 pub const ENGINE_LOG_MAX: u64 = 2 << 20;
 /// The newest crash reports (crash_reports.rs) a bug report takes, and the most of each.

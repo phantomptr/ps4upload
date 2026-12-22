@@ -72,7 +72,9 @@ a cut-off backup. The rest is not tested on a PS4 yet.
 - **More download links work:** some servers were wrongly told they can't send a file in pieces.
 - **Mesh Drive:** a device with a wrong clock no longer empties the trash for everyone.
 - **A drive that is full to the last byte** shows 0 free, not millions of TB.
-- **Task lists, the queue and Mesh Drive folders** are kept when their file can't be read once.
+- **Settings files that can't be read are kept.** A damaged list (your PS4s, tasks, the queue, Mesh
+  Drive folders, Collection folders, fan settings and others) was replaced by an empty one. The old
+  file is now kept beside the new one.
 
 **Phones and the app**
 
@@ -80,8 +82,8 @@ a cut-off backup. The rest is not tested on a PS4 yet.
 - **A skipped update is never installed,** and a download that was cut short leaves no broken file.
 - **App links from web pages** can no longer start a game, and ask before they turn your phone into a
   controller.
-- **Bug reports** say more: repeated lines are folded, other people's names are left out, and
-  passwords or keys in quotes are always hidden.
+- **Bug reports** say more: repeated lines are folded, the PS4's logs go four times further back,
+  other people's names are left out, and passwords or keys in quotes are always hidden.
 
 ## 0.0.35
 

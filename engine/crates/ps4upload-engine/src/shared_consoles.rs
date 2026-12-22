@@ -43,11 +43,8 @@ struct Doc {
 static TURN: Mutex<()> = Mutex::new(());
 
 fn read(dir: &Path) -> std::io::Result<Doc> {
-    match std::fs::read(dir.join(FILE)) {
-        Ok(b) => Ok(serde_json::from_slice(&b).unwrap_or_default()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Doc::default()),
-        Err(e) => Err(e),
-    }
+    // (A damaged one is kept beside the new one.)
+    Ok(crate::settings_store::read_kept(&dir.join(FILE))?.unwrap_or_default())
 }
 
 /// The name the saved list has for the PS4 at `addr`.
@@ -208,6 +205,18 @@ pub async fn put(State(st): State<AppState>, Json(b): Json<PutBody>) -> Response
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A damaged list is not an empty one: it is kept before the next save.
+    #[test]
+    fn a_damaged_list_is_kept_aside() {
+        let dir = std::env::temp_dir().join(format!("ps4u-consbad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(FILE), b"{\"consoles\": [cut").unwrap();
+        assert_eq!(read(&dir).unwrap(), Doc::default());
+        let kept = std::fs::read(dir.join(format!("{FILE}.bad"))).unwrap();
+        assert_eq!(kept, b"{\"consoles\": [cut");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn one_saved_ps4_is_the_default_and_two_or_none_are_not() {

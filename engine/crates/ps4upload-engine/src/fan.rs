@@ -39,10 +39,9 @@ fn memory() -> &'static Mutex<BTreeMap<String, i64>> {
 
 fn load(path: Option<&Path>) -> BTreeMap<String, i64> {
     match path {
-        Some(p) => crate::settings_store::read(p, &crate::settings_store::FAN)
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default(),
+        Some(p) => {
+            crate::settings_store::read_or_aside(p, &crate::settings_store::FAN).unwrap_or_default()
+        }
         None => memory().lock().unwrap_or_else(|e| e.into_inner()).clone(),
     }
 }

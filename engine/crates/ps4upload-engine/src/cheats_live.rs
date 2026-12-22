@@ -136,8 +136,9 @@ impl Live {
         let file = dir.map(|d| d.join(FILE));
         let stored = file
             .as_ref()
-            .and_then(|f| crate::settings_store::read(f, &crate::settings_store::CHEATS_ON).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|f| {
+                crate::settings_store::read_or_aside(f, &crate::settings_store::CHEATS_ON)
+            })
             .unwrap_or_default();
         Live {
             file,

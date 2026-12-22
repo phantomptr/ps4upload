@@ -70,12 +70,11 @@ fn memory_settings() -> &'static Mutex<Settings> {
 
 pub fn load_settings(data_dir: Option<&Path>) -> Settings {
     match data_dir {
-        Some(d) => {
-            crate::settings_store::read(&d.join(SETTINGS_FILE), &crate::settings_store::COLLECTION)
-                .ok()
-                .and_then(|b| serde_json::from_slice(&b).ok())
-                .unwrap_or_default()
-        }
+        Some(d) => crate::settings_store::read_or_aside(
+            &d.join(SETTINGS_FILE),
+            &crate::settings_store::COLLECTION,
+        )
+        .unwrap_or_default(),
         None => memory_settings()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
