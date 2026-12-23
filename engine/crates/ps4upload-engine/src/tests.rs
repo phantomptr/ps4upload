@@ -3191,6 +3191,98 @@ async fn the_queue_installs_over_a_game_on_request() {
     assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
 
+/// A game that does not install: its update and add-on wait for it, what is not its own goes on, and
+/// they follow once the game is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_waits_when_its_game_did_not_install() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let st = state(None);
+    let works = Arc::new(AtomicBool::new(false));
+    let started: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    // The game starts once the others are in line behind it.
+    let in_line = Arc::new(tokio::sync::Semaphore::new(0));
+    let (ok, seen, go) = (works.clone(), started.clone(), in_line.clone());
+    let begin = move |Json(b): Json<serde_json::Value>| {
+        let (ok, seen, go) = (ok.clone(), seen.clone(), go.clone());
+        async move {
+            drop(go.acquire().await.unwrap());
+            let src = b["src"].as_str().unwrap().to_string();
+            seen.lock().unwrap().push(src.clone());
+            if src == "/pc/game.pkg" && !ok.load(Ordering::SeqCst) {
+                let v = json!({ "error": "no room", "reason": "refused", "code": "0x80990039" });
+                return (StatusCode::CONFLICT, Json(v));
+            }
+            let game = src == "/pc/game.pkg";
+            let title = if src.contains("other") {
+                "CUSA00009"
+            } else {
+                "CUSA00001"
+            };
+            let v = json!({ "ok": true, "task": 7, "title_id": title,
+                            "type": if game { "PS4GD" } else { "PS4DP" }, "patch": !game });
+            (StatusCode::OK, Json(v))
+        }
+    };
+    let ended = || async {
+        Json(json!({"ok": true, "task": 7, "transferred": 9, "length": 9, "error": "0x00000000"}))
+    };
+    // What the PS4 has, and what each package is: the game is missing.
+    let checks = |Json(b): Json<serde_json::Value>| async move {
+        let items: Vec<_> = b["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                let path = p.as_str().unwrap();
+                let title = if path.contains("other") {
+                    "CUSA00009"
+                } else {
+                    "CUSA00001"
+                };
+                let checks = if path.contains("game") {
+                    json!([])
+                } else {
+                    json!([{ "check": "base_game", "state": "warn" }])
+                };
+                json!({ "path": path, "package": { "title_id": title }, "checks": checks })
+            })
+            .collect();
+        Json(json!({ "items": items }))
+    };
+    let api = Router::new()
+        .route("/api/ps4/install/stream", post(begin))
+        .route("/api/ps4/install/preflight", post(checks))
+        .route("/api/ps4/install/status", get(ended));
+    st.queue.attach(api, st.transfers.clone());
+    let a = start(st).await;
+    let mut ids = Vec::new();
+    for src in ["game", "update", "other", "addon"] {
+        let b = body(json!({"addr": "192.0.2.12", "kind": "install",
+                            "request": {"src": format!("/pc/{src}.pkg")}}));
+        let (code, v) = req(a, "POST", "/api/queue", &b).await;
+        assert_eq!(code, 201, "{v}");
+        ids.push(v["id"].as_str().unwrap().to_string());
+    }
+    in_line.add_permits(1);
+    let v = queue_wait(a, &ids[0], |v| v["status"] == "failed").await;
+    assert_eq!(v["ps4_code"], "0x80990039", "{v}");
+    queue_wait(a, &ids[2], |v| v["status"] == "done").await;
+    for id in [&ids[1], &ids[3]] {
+        let v = queue_item(a, id).await;
+        assert_eq!(v["status"], "paused", "{v}");
+        assert_eq!(v["code"], "game_not_installed", "{v}");
+    }
+    assert_eq!(*started.lock().unwrap(), ["/pc/game.pkg", "/pc/other.pkg"]);
+    // The game again, and it works: the two follow by themselves.
+    works.store(true, Ordering::SeqCst);
+    let (code, _) = req(a, "POST", &format!("/api/queue/{}/resume", ids[0]), b"").await;
+    assert_eq!(code, 200);
+    for id in [&ids[0], &ids[1], &ids[3]] {
+        let v = queue_wait(a, id, |v| v["status"] == "done").await;
+        assert!(v["code"].is_null(), "{v}");
+    }
+}
+
 /// An install cancelled on the PS4 ends in the queue as cancelled, though the PS4 goes on showing
 /// it where it stopped.
 #[tokio::test(flavor = "multi_thread")]
