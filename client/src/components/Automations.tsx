@@ -258,10 +258,12 @@ function LastRun({ task, time }: { task: ScheduledTask; time: string }) {
   const run = task.last;
   if (!run) return null;
   const lines = run.steps.length
-    ? run.steps.map((s) => ({
-        text: stepWords(s, task.label).map((w) => plainText(tr, w)).join(" "),
-        tone: s.ok ? "" : leftOn(s) ? "text-[var(--color-warn)]" : "text-[var(--color-bad)]",
-      }))
+    ? run.steps.flatMap((s) =>
+        stepWords(s, task.label).map((w) => ({
+          text: plainText(tr, w),
+          tone: s.ok ? "" : leftOn(s) ? "text-[var(--color-warn)]" : "text-[var(--color-bad)]",
+        })),
+      )
     : runWords(task, run).map((w) => ({ text: plainText(tr, w), tone: run.ok ? "" : "text-[var(--color-bad)]" }));
   return (
     <div className="text-xs" data-testid="last-run">
@@ -328,7 +330,7 @@ function AutomationForm({
   const step = (what: ScheduleStep["do"], hint?: string) => (
     <div>
       <label className="flex min-h-9 items-center gap-2">
-        <input type="checkbox" checked={d.does[what]} onChange={(e) => set({ does: { ...d.does, [what]: e.target.checked } })} />
+        <input type="checkbox" className="shrink-0" checked={d.does[what]} onChange={(e) => set({ does: { ...d.does, [what]: e.target.checked } })} />
         {tr(STEP_KEY[what])}
       </label>
       {d.does[what] && hint && <p className="ps-6 text-xs text-[var(--color-muted)]">{hint}</p>}

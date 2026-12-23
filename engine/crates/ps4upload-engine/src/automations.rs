@@ -125,6 +125,9 @@ fn good(code: &str, detail: impl Into<String>) -> StepResult {
     }
 }
 
+/// A step that ended before it did what it is for.
+type Ended = Box<StepResult>;
+
 fn bad(code: &str, detail: impl Into<String>) -> StepResult {
     StepResult {
         ok: false,
@@ -286,7 +289,7 @@ trait World: Send + Sync {
     /// could not be told.
     async fn in_use(&self) -> Result<Option<(&'static str, String)>, String>;
     async fn rest(&self) -> Result<(), No>;
-    async fn packages(&self, folder: &str, known: &BTreeSet<String>) -> Result<Found, StepResult>;
+    async fn packages(&self, folder: &str, known: &BTreeSet<String>) -> Result<Found, Ended>;
     /// Puts an install of `file` on the engine's queue: the item's id.
     async fn queue_install(&self, file: &Path) -> Result<String, No>;
     async fn queue_resume(&self, id: &str) -> Result<(), No>;
@@ -350,13 +353,13 @@ impl Job<'_> {
     }
 
     /// Until the next look; the step's end when there is none.
-    async fn next(&self, p: &mut Wait) -> Result<(), StepResult> {
+    async fn next(&self, p: &mut Wait) -> Result<(), Ended> {
         if self.stopped() {
-            return Err(bad("stopped", ""));
+            return Err(bad("stopped", "").into());
         }
         let now = self.w.now();
         if now.duration_since(p.since) >= p.limit {
-            return Err(bad("too_long", ""));
+            return Err(bad("too_long", "").into());
         }
         if now.duration_since(p.ticked) >= TICK_EVERY {
             p.ticked = now;
@@ -394,10 +397,10 @@ impl Job<'_> {
             Step::Rest => self.rest().await,
             Step::Reminder => Ok(good("reminder", self.label)),
         };
-        r.unwrap_or_else(|e| e)
+        r.unwrap_or_else(|e| *e)
     }
 
-    async fn wake(&mut self) -> Result<StepResult, StepResult> {
+    async fn wake(&mut self) -> Result<StepResult, Ended> {
         let mut seen = self.w.see().await;
         if seen == Seen::Helper {
             return Ok(good("awake_already", ""));
@@ -407,7 +410,7 @@ impl Job<'_> {
         if seen != Seen::On {
             if let Err(no) = self.w.wake().await {
                 if no.reason == "not_registered" {
-                    return Err(bad("not_paired", "").because(&no));
+                    return Err(bad("not_paired", "").because(&no).into());
                 }
                 // The sign-in after the wake can fail though the PS4 wakes.
                 said = no;
@@ -418,8 +421,8 @@ impl Job<'_> {
             match self.next(&mut p).await {
                 Ok(()) => {}
                 Err(e) if e.code != "too_long" => return Err(e),
-                Err(_) if seen == Seen::On => return Err(bad("no_helper", "")),
-                Err(_) => return Err(bad("no_wake", said.text.clone()).because(&said)),
+                Err(_) if seen == Seen::On => return Err(bad("no_helper", "").into()),
+                Err(_) => return Err(bad("no_wake", said.text.clone()).because(&said).into()),
             }
             seen = self.w.see().await;
             if seen == Seen::Helper {
@@ -428,7 +431,7 @@ impl Job<'_> {
         }
     }
 
-    async fn install_folder(&mut self, path: &str) -> Result<StepResult, StepResult> {
+    async fn install_folder(&mut self, path: &str) -> Result<StepResult, Ended> {
         // What an earlier run left on the queue when the engine stopped: still this automation's.
         self.settle();
         let known: BTreeSet<String> = self
@@ -460,7 +463,7 @@ impl Job<'_> {
         let mine: HashSet<String> = self.memory.queued.keys().cloned().collect();
         let ends = self.follow(&mine).await?;
         if let Some(no) = refused {
-            return Err(bad("some_failed", no.text.clone()).because(&no));
+            return Err(bad("some_failed", no.text.clone()).because(&no).into());
         }
         let new: Vec<Row> = ends
             .into_iter()
@@ -501,7 +504,7 @@ impl Job<'_> {
         }
     }
 
-    async fn run_queue(&mut self) -> Result<StepResult, StepResult> {
+    async fn run_queue(&mut self) -> Result<StepResult, Ended> {
         let rows = self.w.queue();
         let mine: HashSet<String> = rows
             .iter()
@@ -513,7 +516,7 @@ impl Job<'_> {
         }
         for r in rows.iter().filter(|r| r.status == "paused") {
             if let Err(no) = self.w.queue_resume(&r.id).await {
-                return Err(bad("some_failed", no.text.clone()).because(&no));
+                return Err(bad("some_failed", no.text.clone()).because(&no).into());
             }
         }
         let ends = self.follow(&mine).await?;
@@ -523,7 +526,7 @@ impl Job<'_> {
     /// Waits until none of the items `mine` waits or runs, and returns their ends. When the wait
     /// ends before they do, the installs this automation put there and that have not started are
     /// taken off again; one under way goes on.
-    async fn follow(&mut self, mine: &HashSet<String>) -> Result<Vec<Row>, StepResult> {
+    async fn follow(&mut self, mine: &HashSet<String>) -> Result<Vec<Row>, Ended> {
         let mut p = self.wait(WORK_WAIT, Duration::from_secs(5));
         loop {
             let rows: Vec<Row> = self
@@ -548,7 +551,7 @@ impl Job<'_> {
         }
     }
 
-    async fn back_up(&mut self) -> Result<StepResult, StepResult> {
+    async fn back_up(&mut self) -> Result<StepResult, Ended> {
         let mut p = self.wait(ONE_WAIT, Duration::from_secs(30));
         loop {
             match self.w.back_up().await {
@@ -558,7 +561,7 @@ impl Job<'_> {
         }
     }
 
-    async fn rest(&mut self) -> Result<StepResult, StepResult> {
+    async fn rest(&mut self) -> Result<StepResult, Ended> {
         // Asked, and if it can't be told, left on: never a guess. Work that ends by itself is
         // waited for: a PS4 still installing at night would otherwise stay on until morning.
         let mut p = self.wait(BUSY_WAIT, Duration::from_secs(30));
@@ -572,11 +575,11 @@ impl Job<'_> {
                         unsure = 0;
                         doing = what;
                     }
-                    Ok(Some((code, what))) => return Err(bad(code, what)),
+                    Ok(Some((code, what))) => return Err(bad(code, what).into()),
                     Err(e) => {
                         unsure += 1;
                         if unsure >= LOOKS {
-                            return Err(bad("left_on", e));
+                            return Err(bad("left_on", e).into());
                         }
                     }
                 },
@@ -586,24 +589,24 @@ impl Job<'_> {
                     unsure += 1;
                     if unsure >= LOOKS {
                         let on = other == Seen::On;
-                        return Err(bad(if on { "no_helper" } else { "no_answer" }, ""));
+                        return Err(bad(if on { "no_helper" } else { "no_answer" }, "").into());
                     }
                 }
             }
             match self.next(&mut p).await {
-                Err(e) if e.code == "too_long" => return Err(bad("busy", doing)),
+                Err(e) if e.code == "too_long" => return Err(bad("busy", doing).into()),
                 r => r?,
             }
         }
         match self.w.rest().await {
             Ok(()) => Ok(good("resting", "")),
-            Err(no) => Err(bad("no_rest", no.text.clone()).because(&no)),
+            Err(no) => Err(bad("no_rest", no.text.clone()).because(&no).into()),
         }
     }
 }
 
 /// How a set of queue items ended: a count, or the first that failed.
-fn say_ends(ends: &[Row]) -> Result<StepResult, StepResult> {
+fn say_ends(ends: &[Row]) -> Result<StepResult, Ended> {
     let done = ends.iter().filter(|e| e.status == "done").count();
     match ends.iter().find(|e| e.status != "done") {
         None => Ok(good("installed", done.to_string())),
@@ -617,7 +620,8 @@ fn say_ends(ends: &[Row]) -> Result<StepResult, StepResult> {
                     b.label,
                     why.map_or("", |s| s)
                 ),
-            ))
+            )
+            .into())
         }
     }
 }
@@ -954,7 +958,7 @@ impl World for Live<'_> {
         .map(drop)
     }
 
-    async fn packages(&self, folder: &str, known: &BTreeSet<String>) -> Result<Found, StepResult> {
+    async fn packages(&self, folder: &str, known: &BTreeSet<String>) -> Result<Found, Ended> {
         let lost = || bad("folder", "reading the folder stopped");
         let dir = PathBuf::from(folder.trim());
         let looked = tokio::task::spawn_blocking(move || {
@@ -1013,7 +1017,7 @@ impl World for Live<'_> {
         .map_err(|_| lost())?;
         // What is on the PS4 must be known first: nothing is installed over a game that is there.
         let Some(c) = &self.st.client else {
-            return Err(bad("no_answer", "the engine has no key"));
+            return Err(bad("no_answer", "the engine has no key").into());
         };
         match crate::games::installed(self.st, c, self.addr).await {
             Ok(games) => Ok(choose(pkgs, &games)),
@@ -1023,7 +1027,7 @@ impl World for Live<'_> {
                     .await
                     .unwrap_or_default();
                 let no = No::from_reply(status, &serde_json::from_slice(&body).unwrap_or_default());
-                Err(bad("games_unread", no.text.clone()).because(&no))
+                Err(bad("games_unread", no.text.clone()).because(&no).into())
             }
         }
     }

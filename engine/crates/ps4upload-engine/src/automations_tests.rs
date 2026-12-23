@@ -97,7 +97,7 @@ impl World for Fake {
         p.seen = Some(Seen::Rests);
         Ok(())
     }
-    async fn packages(&self, _: &str, known: &BTreeSet<String>) -> Result<Found, StepResult> {
+    async fn packages(&self, _: &str, known: &BTreeSet<String>) -> Result<Found, Ended> {
         let p = self.p();
         Ok(Found {
             take: p

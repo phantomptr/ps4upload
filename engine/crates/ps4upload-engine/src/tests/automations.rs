@@ -8,7 +8,11 @@ use std::sync::Mutex as StdMutex;
 const PS4: &str = "127.0.0.1";
 
 async fn add(a: SocketAddr, steps: serde_json::Value) -> String {
-    let task = json!({"label": "Night", "addr": PS4, "repeat": "daily", "time": "02:00",
+    add_for(a, PS4, steps).await
+}
+
+async fn add_for(a: SocketAddr, ps4: &str, steps: serde_json::Value) -> String {
+    let task = json!({"label": "Night", "addr": ps4, "repeat": "daily", "time": "02:00",
                       "tz": "Europe/Berlin", "steps": steps});
     let (code, v) = req(a, "POST", "/api/schedules", &body(task)).await;
     assert_eq!(code, 201, "{v}");
@@ -260,12 +264,14 @@ async fn a_running_one_can_be_stopped() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_ps4_that_is_not_paired_is_not_woken_and_nothing_else_is_tried() {
+    // Not 127.0.0.1: another test's stand-in may listen there on the helper's port.
+    const SILENT: &str = "127.0.0.9";
     let dir = TempDir::new("automation-wake");
     let mut st = state(None);
     st.data_dir = Some(dir.0.clone());
     let a = start(st.clone()).await;
     let steps = json!([{"do": "wake"}, {"do": "run_queue"}, {"do": "rest"}]);
-    let id = add(a, steps).await;
+    let id = add_for(a, SILENT, steps).await;
     run(a, &id).await;
     let t = schedule_ran(a, &id).await;
     assert_eq!(codes(&t), ["not_paired"], "{t}");
@@ -281,8 +287,9 @@ async fn a_ps4_that_is_not_paired_is_not_woken_and_nothing_else_is_tried() {
         "new.pkg",
         &package("UP0102-CUSA33878_00-SLUS007480000000", "gd"),
     );
-    let id = add(
+    let id = add_for(
         a,
+        SILENT,
         json!([{"do": "install_folder", "path": folder}, {"do": "rest"}]),
     )
     .await;

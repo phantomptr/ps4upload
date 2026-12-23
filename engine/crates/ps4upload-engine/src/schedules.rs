@@ -1119,19 +1119,25 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn a_run_the_engine_was_closed_in_is_said_and_not_done_again() {
+    #[tokio::test]
+    async fn a_run_the_engine_was_closed_in_is_said_and_not_done_again() {
         let dir = crate::library::fixture::temp_dir("schedules-cut");
-        let s = Schedules::from_data_dir(Some(&dir));
+        let st = crate::tests::state(None);
+        let s = Arc::new(Schedules::from_data_dir(Some(&dir)));
         let mut t = task(Repeat::Daily, "10:00", vec![]);
-        t.last_due_ms = at(10, 0);
-        t.started_ms = Some(at(10, 0));
+        t.action = Action::Rest;
+        t.addr = Some("192.0.2.10".into());
         s.lock().tasks = vec![t];
-        s.save();
-        let again = Schedules::from_data_dir(Some(&dir));
+        s.tick_once_at(&st, at(10, 0));
+        assert!(s.any_running());
+        // Closed there, and started again a minute later: still within the time a run may be late.
+        let again = Arc::new(Schedules::from_data_dir(Some(&dir)));
         let t = again.lock().tasks[0].clone();
         assert_eq!(t.last.unwrap().reason.as_deref(), Some("interrupted"));
         assert_eq!((t.started_ms, t.last_due_ms), (None, at(10, 0)));
+        again.tick_once_at(&st, at(10, 1));
+        assert!(!again.any_running());
+        assert_eq!(again.lock().tasks[0].missed_ms, None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
