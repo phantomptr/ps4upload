@@ -204,6 +204,9 @@ directly, since the API has no password.
   for `rp_start` only when you want a stream. `rp_frame` takes the picture from the app's Remote
   Play screen when it shows the stream, otherwise from the stream through Go live's ffmpeg when it
   is installed. Not tried on a PS4 yet.
+- **Alerts and Home Assistant.** An agent may read where alerts go and how the Home Assistant
+  connection is, without the addresses, tokens and password in them. Changing either, or sending a
+  test alert, is refused: do that in the app under **Settings**.
 - **Launching and closing games** (`games_launch`, `games_stop`) are refused unless you turned
   launching games on in the app under Settings › Experimental: a launch once crashed the PS4's home
   screen.

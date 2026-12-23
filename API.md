@@ -1265,7 +1265,7 @@ memory (the last 2000) and in `<data>/audit.jsonl`.
 
 | Route | Answer |
 |---|---|
-| `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule"\|"minion","status","ms"}]}`, newest first (`minion`: asked from the page in the PS4's browser) |
+| `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule"\|"home_assistant"\|"minion","status","ms"}]}`, newest first (`minion`: asked from the page in the PS4's browser) |
 
 ## Settings files, and their backup
 
@@ -1443,6 +1443,38 @@ nothing is uninstalled and the item fails with that reason.
 Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`.
+
+## Alerts on the owner's phone
+
+Messages the engine sends through ntfy, Discord, Telegram or a webhook, with no window open. Nothing
+is sent before a target is added. Agents may read the list; every change is refused to them.
+
+| Route | Answer |
+|---|---|
+| `GET /api/alerts` | `{"targets":[{"id","kind","name","enabled","events","texts","quiet"?}],"events":[..]}`: never an address or a token |
+| `POST /api/alerts` `{"kind":"ntfy"\|"discord"\|"telegram"\|"webhook","url"?,"token"?,"chat"?,"name"?,"events"?,"texts"?,"quiet"?:{"from_min","to_min","utc_offset_min"?,"zone"?}}` | the new target; what does not fit: 400 with `code` `url`, `ntfy`, `discord`, `token`, `access_token`, `chat`, `kind` or `too_many` |
+| `POST /api/alerts/{id}` | the same fields, each optional; `"quiet":null` turns quiet hours off. A new server is not sent the old one's token |
+| `POST /api/alerts/{id}/test` | sends a message now: `{"ok":true}`, or 502 `not_sent` with why |
+| `DELETE /api/alerts/{id}` | `{"ok":true}` |
+
+`events`: `install_done`, `install_failed`, `transfer_done`, `transfer_failed`, `backup_done`,
+`backup_failed`, `too_hot` (88 °C three minutes in a row; again only after 80 °C), `automation_done`,
+`automation_failed`, `reminder`, `friend_asks`. `texts` are the messages by event, with `{name}`,
+`{ps4}` and `{why}` in them. A webhook gets `{"source":"ps4upload","event","failed","text"}`. A
+target gets at most 15 messages in ten minutes; redirects are not followed. Kept in `alerts.json`
+in the data folder, its addresses and tokens encrypted.
+
+## Home Assistant
+
+| Route | Answer |
+|---|---|
+| `GET /api/home-assistant` | `{"enabled","host","port","user","has_password","control","connected","error","consoles":[names]}` |
+| `PUT /api/home-assistant` `{"enabled"?,"host"?,"port"?,"user"?,"password"?,"control"?,"words"?}` | the same, after the change; what is left out stays. A new `host` without a `password` drops the one kept |
+
+Over MQTT 3.1.1, with Home Assistant's discovery messages. The state of each PS4 is on
+`ps4upload/ps4_<id>/state`: `{"state":"on"\|"rest"\|"off"\|"unknown","game","cpu","soc"}`. With
+`control` on, `wake` or `rest` on `ps4upload/ps4_<id>/command` is done; rest mode only when nothing
+uses the PS4. Agents may read the settings; every change is refused to them.
 
 ## Scheduled tasks
 

@@ -414,6 +414,34 @@ fan louder and the PS4 cooler; the PS4 still protects itself from overheating. T
 setting when it loses power, so the app sets it again each time the helper starts. "Back to the
 PS4's own" undoes it. Not tested on a PS4 yet.
 
+## Can I get a message on my phone when an install is done?
+
+Yes: **Settings › Notifications › Alerts on your phone › Add alerts**. PS4Upload then sends a
+message through ntfy, Discord, Telegram or an address of your own when an install finishes or
+fails, an upload fails, a save backup fails or a PS4 runs hot, also when you are not at home. You
+pick what it tells you, and quiet hours in which only a hot PS4 is reported. **Send a test** shows
+at once whether it arrives.
+
+PS4Upload has to be running for it: the app on your computer, or the Docker image on a NAS. A
+message holds the game's name and the PS4's name, never an address or a file path. The addresses
+and tokens you enter are kept encrypted on the computer PS4Upload runs on and are never shown
+again. Not tested on a PS4 yet.
+
+## Can Home Assistant show my PS4?
+
+Yes, through an MQTT broker, such as the Mosquitto app of Home Assistant. Turn on the MQTT
+integration there, then enter the broker's address in **Settings › Home Assistant** and press
+**Connect**. Each PS4 saved in PS4Upload appears by itself: on, resting or off, the game that runs,
+and its temperatures while the helper runs.
+
+If you turn on **Let Home Assistant wake a PS4 and put it in rest mode**, two buttons appear there
+too. A PS4 with a game open, Remote Play or a Play Room running, or an upload, an install or a save
+copy going on is left on. Waking needs Remote Play paired with that PS4 in PS4Upload.
+
+A PS4 shows as "unknown" when its network discovery does not reach PS4Upload, as in a Docker
+container without host networking, and its helper does not answer. Broker connections are not
+encrypted, so use a broker on your own network. Not tested on a PS4 yet.
+
 ## Can I use PS4Upload from the PS4's own browser?
 
 Yes, with **Minion**: pages made for the controller that you open in the PS4's Internet Browser.
