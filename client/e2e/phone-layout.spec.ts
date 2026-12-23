@@ -76,7 +76,7 @@ test("what a finger presses is big enough: the bottom bar, the top bar and tabs"
   await check(page.locator("[data-bottom-nav] a"), 44, 44);
   // Help's tabs.
   await check(shown(page).getByRole("tab"), 44, 32);
-  // The phone's top bar: refresh, notifications, the console tabs and Add.
+  // The phone's top bar: the PS4 on show, refresh and notifications.
   await check(page.locator("[data-top-bar] button:visible"), 36, 36);
   expect(small).toEqual([]);
 });

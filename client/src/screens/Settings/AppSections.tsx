@@ -4,6 +4,7 @@ import { ALargeSmall, CheckCircle2, MonitorSmartphone, Moon, MoonStar, Sun, Sunr
 import { getTransferSettings, setWakeForUploads } from "../../api/engine";
 import { Select, Toggle } from "../../components";
 import type { LanguageCode } from "../../i18n";
+import { setSwitchMode, switchMode, type SwitchMode } from "../../lib/consoleRoutes";
 import { LANGUAGES, useLangStore, useTr } from "../../state/lang";
 import { UI_SCALE_STEPS, cleanStartFolder, useSettings, type ThemeChoice } from "../../state/settings";
 
@@ -107,6 +108,29 @@ export function TextSizePicker() {
           })}
         </div>
       </div>
+  );
+}
+
+/** Where switching to another PS4 lands (lib/consoleRoutes): kept on this device. */
+export function ConsoleSwitchSetting() {
+  const tr = useTr();
+  const [mode, setMode] = useState<SwitchMode>(switchMode);
+  return (
+    <Select
+      value={mode}
+      onChange={(e) => {
+        const next = e.target.value as SwitchMode;
+        setSwitchMode(next);
+        setMode(next);
+      }}
+      options={[
+        { value: "stay", label: tr("settings_console_switch_stay") },
+        { value: "last", label: tr("settings_console_switch_last") },
+      ]}
+      aria-label={tr("settings_console_switch")}
+      className="max-w-sm"
+      data-testid="console-switch-mode"
+    />
   );
 }
 

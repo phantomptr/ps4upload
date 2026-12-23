@@ -3,7 +3,7 @@ import { useEffect, type RefObject } from "react";
 /**
  * How far to fade each edge of a sideways-scrolling strip.
  *
- * A strip that clips its content with no cue (the console tabs cut mid-pill
+ * A strip that clips its content with no cue (a row of buttons cut mid-pill
  * beside the search field) reads as a layout bug and hides that there is more
  * to scroll to. `.fade-x` in index.css turns these two widths into a soft fade
  * on the clipped edge(s). "start" and "end" are in reading direction; the CSS

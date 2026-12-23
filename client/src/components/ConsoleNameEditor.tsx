@@ -5,19 +5,26 @@ import { useTr } from "../state/lang";
 
 /**
  * A saved PS4's name, edited in place. Enter or the check saves, Escape or the cross puts the old
- * name back. An empty field saves as the default name ("PS4"), which the field shows while empty.
+ * name back. An empty field saves as the default name ("PS4"), which the field shows while empty
+ * (`fallback`: how a list shows a PS4 without a name, when that says more).
  *
  * Leaving the field (a click elsewhere) also cancels: nothing is renamed without the person saying
  * so. The two buttons keep the field focused when pressed, so pressing one is not a leave.
  */
 export function ConsoleNameEditor({
   name,
+  fallback: listed,
   onSave,
   onCancel,
+  className = "",
+  testId,
 }: {
   name: string;
+  fallback?: string;
   onSave: (name: string) => void;
   onCancel: () => void;
+  className?: string;
+  testId?: string;
 }) {
   const tr = useTr();
   const [value, setValue] = useState(name);
@@ -40,14 +47,15 @@ export function ConsoleNameEditor({
     done.current = true;
     onCancel();
   };
-  const fallback = tr("ps4_default_name");
+  const fallback = listed ?? tr("ps4_default_name");
   // A pressed button keeps focus on the field (WebKit does not focus a pressed button, so a blur
   // would come first and cancel).
   const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--color-accent)] bg-[var(--color-surface)] py-0.5 ps-1 pe-0.5"
+      className={`inline-flex select-text items-center gap-1 rounded-full border border-[var(--color-accent)] bg-[var(--color-surface)] py-0.5 ps-1 pe-0.5 ${className}`}
+      data-testid={testId}
       onBlur={(e) => {
         if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
         cancel();

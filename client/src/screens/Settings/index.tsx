@@ -35,7 +35,7 @@ import { useTr } from "../../state/lang";
 import { useSelectedAddr } from "../../state/selectedConsole";
 import { trayPossible } from "../../state/tray";
 import { PlayAppInstall } from "../Play/PlayAppInstall";
-import { LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
+import { ConsoleSwitchSetting, LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
 import { Connecting, NoPs4, OnOtherScreens, Ps4Name, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
 import { SecureConnection } from "./SecureConnection";
 import { ArtworkCache, FolderSizesSetting, SystemFiles, UploadBehavior } from "./UploadSections";
@@ -87,6 +87,7 @@ export default function Settings() {
     setParams({ tab: "ps4" }, { replace: true });
   }, [tab, requested, selected, consoles, setParams]);
   const ps4 = settingsConsole(requested, consoles, selected);
+  const several = consoles.length > 1;
   const root = useRef<HTMLDivElement>(null);
   useScrollToSection(root, anchor, location.key);
 
@@ -94,7 +95,7 @@ export default function Settings() {
   const [search, setSearch] = useState({ text: "", at: "" });
   const query = anchor && search.at !== location.key ? "" : search.text;
   const searching = query.trim() !== "";
-  const groups = useMemo(() => [...appGroups(), ...(ps4 ? ps4Groups(ps4) : [])], [ps4]);
+  const groups = useMemo(() => [...appGroups(several), ...(ps4 ? ps4Groups(ps4) : [])], [ps4, several]);
   const shown = useMemo(
     () =>
       searching
@@ -188,7 +189,7 @@ export default function Settings() {
 }
 
 /** Settings › App: this device's preferences and the choices that are the same for every console. */
-function appGroups(): Group[] {
+function appGroups(several: boolean): Group[] {
   const tauri = isTauriEnv();
   const groups: Group[] = [
     {
@@ -199,6 +200,9 @@ function appGroups(): Group[] {
         { id: "language", titleKey: "language", full: true, node: <LanguagePicker /> },
         { id: "theme", titleKey: "theme_title", words: ["dark", "light", "theme"], node: <ThemePicker /> },
         { id: "scale", titleKey: "ui_scale_title", words: ["size", "zoom", "font"], node: <TextSizePicker /> },
+        ...(several
+          ? [{ id: "switch", titleKey: "settings_console_switch", words: ["switch", "console", "page"], node: <ConsoleSwitchSetting /> }]
+          : []),
         { id: "tv", titleKey: "tv_mode", words: ["tv", "controller", "couch"], node: <TvModeSettings /> },
         {
           id: "awake",

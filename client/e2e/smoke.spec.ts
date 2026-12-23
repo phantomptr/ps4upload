@@ -224,16 +224,15 @@ test("the sidebar switches between saved PS4s", async ({ page }) => {
   }, TEST_PS4);
   await mockEngine(page);
   await openScreen(page, "/console", "Hardware");
-  // The console card under the brand opens a menu of the saved PS4s.
-  const card = page.getByTestId("console-switcher");
-  await expect(card).toContainText(TEST_PS4.name);
-  await card.click();
-  await page.getByRole("menuitemradio", { name: /Office/ }).click();
-  await expect(card).toContainText("Office");
-  // The console tabs above the screen follow: Office is the one on show.
-  await expect(page.locator('[data-top-row] [aria-current="page"]')).toContainText("Office");
-  await page.locator('[data-top-row]').getByRole("button", { name: new RegExp(TEST_PS4.name) }).click();
-  await expect(card).toContainText(TEST_PS4.name);
+  // The list under the brand (all of it: console-switcher.spec.ts).
+  const list = page.getByRole("list", { name: "Your PS4s" });
+  await expect(list.locator("[aria-current]")).toContainText(TEST_PS4.name);
+  await list.getByRole("button", { name: /Office/ }).click();
+  await expect(list.locator("[aria-current]")).toContainText("Office");
+  // The screen is the same one, now about Office.
+  await expect(page).toHaveURL(/#\/console$/);
+  await list.getByRole("button", { name: new RegExp(TEST_PS4.name) }).click();
+  await expect(list.locator("[aria-current]")).toContainText(TEST_PS4.name);
   expect(errors).toEqual([]);
 });
 
