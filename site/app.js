@@ -127,7 +127,13 @@ document.getElementById("theme").addEventListener("click", () => {
   const dark = root.dataset.theme ? root.dataset.theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
   const next = dark ? "light" : "dark";
   store.set("ps4upload.site.theme", next);
-  applyTheme(next);
+  // The new look spreads out from the button, where the browser can and motion is welcome.
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return applyTheme(next);
+  const r = document.getElementById("theme").getBoundingClientRect();
+  const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+  root.style.setProperty("--spread-at", `${x}px ${y}px`);
+  root.style.setProperty("--spread-to", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+  document.startViewTransition(() => applyTheme(next));
 });
 
 // ── Everything it does ─────────────────────────────────────────────────────

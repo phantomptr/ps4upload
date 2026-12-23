@@ -19,6 +19,7 @@
   <link rel="canonical" id="canonical" href="https://ps4upload.phantomptr.com/" />
   <link rel="icon" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
   <!-- The language, decided before anything is drawn (the same list as app.js): the page waits
        for its words instead of flashing English, and right-to-left languages lay out that way
@@ -123,9 +124,7 @@
   <main id="main">
     <!-- Hero: what is tested first (sending and installing), with the rest of the app around it. -->
     <section class="hero">
-      <div class="hero-glow" aria-hidden="true"></div>
-      <div class="wrap hero-row">
-        <div class="hero-text">
+      <div class="wrap hero-head">
           <div class="hero-pills">
             <p class="eyebrow" id="hero-version" data-i18n="hero.eyebrow">Free and open source</p>
             <a class="hero-new" href="#rooms">
@@ -135,7 +134,10 @@
             </a>
           </div>
           <h1 data-i18n="hero.title2">Everything for your PS4, in <span class="grad">one app</span>.</h1>
+        <div class="hero-side">
           <p class="lead" data-i18n="hero.lead">An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong.</p>
+        </div>
+        <div class="hero-act">
           <div class="hero-cta">
             <a class="btn primary" id="hero-download" href="https://github.com/phantomptr/ps4upload/releases">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
@@ -152,23 +154,26 @@
           <p class="rooms-live" data-rooms-live hidden><span class="live-dot" aria-hidden="true"></span><a href="rooms/" data-rooms-live-text></a></p>
           <p class="fine" id="hero-fine">macOS · Windows · Linux · Android · iPhone · Docker</p>
         </div>
-        <div class="hero-stage">
-          <figure class="device laptop">
-            <div class="screen">
-              <picture>
-                <source srcset="assets/shots/home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home" />
-                <img src="assets/shots/home-light.webp" data-i18n-attr="alt:alt.home" alt="Home: the PS4 is connected, with its temperatures, free space and the games installed lately." width="1600" height="1000" data-theme-img="home" />
-              </picture>
-            </div>
-          </figure>
-          <figure class="device phone hero-phone">
-            <div class="screen">
-              <picture>
-                <source srcset="assets/shots/m-home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="m-home" />
-                <img src="assets/shots/m-home-light.webp" data-i18n-attr="alt:alt.m_home" alt="PS4Upload on a phone: Home with the Play card." width="390" height="844" data-theme-img="m-home" />
-              </picture>
-            </div>
-          </figure>
+      </div>
+      <!-- One game, live on two screens (hero.js), and a real picture of the app on the laptop. -->
+      <div class="hero-stage" data-hero-stage role="group" tabindex="0" data-i18n-attr="aria-label:hero.stage" aria-label="A racing game on a TV and a phone. Steer with the arrow keys.">
+        <canvas class="hero-glow" data-hero-glow width="48" height="27" aria-hidden="true"></canvas>
+        <div class="hero-tv" aria-hidden="true"><canvas data-hero-screen width="1200" height="675"></canvas></div>
+        <div class="hero-laptop">
+          <div class="hero-lid">
+            <picture>
+              <source srcset="assets/shots/home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home" />
+              <img src="assets/shots/home-light.webp" data-i18n-attr="alt:alt.home" alt="Home: the PS4 is connected, with its temperatures, free space and the games installed lately." width="1600" height="1000" data-theme-img="home" />
+            </picture>
+          </div>
+        </div>
+        <div class="hero-handheld" aria-hidden="true"><canvas data-hero-screen width="640" height="360"></canvas></div>
+        <div class="wrap hero-foot">
+          <p data-i18n="hero.steer">Go on, steer: mouse, finger or arrow keys.</p>
+          <button type="button" data-hero-pause>
+            <span class="when-running" data-i18n="hero.pause">Pause</span>
+            <span class="when-still" data-i18n="hero.run">Start the race</span>
+          </button>
         </div>
       </div>
       <ul class="wrap badges" data-i18n-attr="aria-label:badges.label" aria-label="At a glance">
@@ -182,7 +187,6 @@
     <!-- Play Rooms: friends join the PS4's Remote Play from a browser. A PS4 carries one controller
          over Remote Play, so one friend plays at a time (the app's own words, ps4_room_one_seat). -->
     <section class="section together" id="rooms" aria-labelledby="rooms-title">
-      <div class="together-glow" aria-hidden="true"></div>
       <div class="wrap together-head">
         <p class="kicker" data-i18n="rooms.kicker">A room for your game</p>
         <h2 id="rooms-title" data-i18n="rooms.title">Play Rooms: friends join your PS4 game</h2>
@@ -1070,6 +1074,7 @@
   </footer>
 
   <script src="platform.js" defer></script>
+  <script src="hero.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
