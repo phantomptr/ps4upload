@@ -5143,6 +5143,8 @@ const zhCN: Translations = {
   play_setup_play_body: "打开畅玩并点开始：应用会唤醒休眠的主机、登录并串流。出现第一帧画面时这一步就会打勾。",
   play_setup_start: "开始玩",
   play_setup_all_done: "畅玩已就绪",
+  play_setup_old_fw_title: "这台 PS4 的固件太旧，无法使用 Play",
+  play_setup_old_fw_body: "这台 PS4 的固件是 {firmware}。PS4Upload 的 Remote Play 适用于 8.00 及更新的固件：无论下面的步骤显示什么，更旧的 PS4 都会拒绝配对。PS4Upload 的其他功能照常可用。",
   play_setup_stock_title: "PS4 没有越狱？遥控游戏照样能用",
   play_setup_stock_body: "下面需要助手的步骤可以先不管。畅玩房间、从这里启动游戏以及主机自身的检查需要已越狱并运行助手的 PS4。",
   play_setup_user_gone_title: "{user} 已经不在 PS4 上了",

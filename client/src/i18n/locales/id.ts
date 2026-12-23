@@ -5143,6 +5143,8 @@ const id: Translations = {
   play_setup_play_body: "Buka Main dan tekan Mulai: aplikasi membangunkan konsol, masuk, dan men-stream. Langkah ini tercentang dengan gambar pertama.",
   play_setup_start: "Mulai main",
   play_setup_all_done: "Main siap",
+  play_setup_old_fw_title: "Firmware PS4 ini terlalu lama untuk Play",
+  play_setup_old_fw_body: "PS4 ini memakai firmware {firmware}. Remote Play di PS4Upload dibuat untuk firmware 8.00 dan yang lebih baru: PS4 yang lebih lama menolak dipasangkan, apa pun yang ditunjukkan langkah-langkah di bawah. Fitur lain di PS4Upload tetap berjalan seperti biasa.",
   play_setup_stock_title: "PS4 belum di-jailbreak? Remote Play tetap berfungsi",
   play_setup_stock_body: "Langkah di bawah yang butuh helper boleh tetap terbuka. Ruang Main, memulai game dari sini, dan pemeriksaan konsol sendiri butuh PS4 yang di-jailbreak dengan helper.",
   play_setup_user_gone_title: "{user} sudah tidak ada di PS4",

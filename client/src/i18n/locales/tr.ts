@@ -5143,6 +5143,8 @@ const tr: Translations = {
   play_setup_play_body: "Oyna'yı aç ve Başlat'a bas: uygulama dinlenmedeki konsolu uyandırır, oturum açar ve yayınlar. Bu adım ilk görüntüyle işaretlenir.",
   play_setup_start: "Oynamaya başla",
   play_setup_all_done: "Oyna hazır",
+  play_setup_old_fw_title: "Bu PS4'ün yazılımı Play için çok eski",
+  play_setup_old_fw_body: "Bu PS4'te {firmware} yazılımı var. PS4Upload'daki Remote Play, 8.00 ve daha yeni yazılımlar için yapıldı: daha eski bir PS4, aşağıdaki adımlar ne gösterirse göstersin eşleştirmeyi reddeder. PS4Upload'daki diğer her şey her zamanki gibi çalışır.",
   play_setup_stock_title: "PS4 jailbreak'li değil mi? Remote Play yine de çalışır",
   play_setup_stock_body: "Aşağıdaki yardımcı gerektiren adımlar açık kalabilir. Oyun Odası, oyunu buradan başlatma ve konsolun kendi kontrolleri, yardımcıyla jailbreak'li bir PS4 gerektirir.",
   play_setup_user_gone_title: "{user} artık PS4'te yok",

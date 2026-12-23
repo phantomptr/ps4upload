@@ -272,6 +272,8 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 ## How do I set up Remote Play?
 
+Your PS4 needs firmware **8.00 or newer**: an older one refuses to pair with PS4Upload.
+
 **Play › Set up** lists the steps and ticks each one it can read from the PS4. Home shows how far you are.
 
 - The helper is running: send it from Home after the jailbreak.

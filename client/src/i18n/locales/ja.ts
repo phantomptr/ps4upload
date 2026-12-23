@@ -5143,6 +5143,8 @@ const ja: Translations = {
   play_setup_play_body: "プレイを開いてスタートを押すと、アプリがレストモードの本体を起こし、サインインして配信します。最初の映像でこの手順にチェックが付きます。",
   play_setup_start: "プレイを始める",
   play_setup_all_done: "プレイの準備ができました",
+  play_setup_old_fw_title: "この PS4 のファームウェアは Play には古すぎます",
+  play_setup_old_fw_body: "この PS4 のファームウェアは {firmware} です。PS4Upload の リモートプレイ はファームウェア 8.00 以降向けに作られています。それより古い PS4 では、下の手順の表示にかかわらずペアリングが拒否されます。PS4Upload のほかの機能はいつもどおり使えます。",
   play_setup_stock_title: "脱獄していない PS4 でも、リモートプレイは使えます",
   play_setup_stock_body: "ヘルパーが必要な下の手順は未完了のままでかまいません。プレイルーム、ここからのゲーム起動、本体自体のチェックには、ヘルパーを動かした脱獄済み PS4 が必要です。",
   play_setup_user_gone_title: "{user} はもう PS4 にいません",

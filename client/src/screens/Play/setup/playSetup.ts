@@ -4,6 +4,7 @@
 
 import { signInThere, type NpState } from "../../../api/npSignin";
 import type { RpSignedIn } from "../../../api/remotePlay";
+import { firmwareNumber } from "../../../lib/loaderStart";
 
 export type SetupKey = "connect" | "user" | "account" | "signin" | "service" | "rest" | "pair" | "play";
 
@@ -56,6 +57,13 @@ export function setupStates(i: SetupInput): Record<SetupKey, SetupState> {
   const pair: SetupState = i.paired ? "ok" : service === "ok" ? "todo" : "wait";
   const play: SetupState = i.played ? "ok" : pair === "ok" ? "todo" : "wait";
   return { connect, user, account, signin, service, rest, pair, play };
+}
+
+/** Remote Play here speaks what a PS4 on firmware 8.00 or newer does; an older one refuses to pair
+ *  (80108bff), and nothing in the steps changes that. Not known: not said. */
+export function tooOldForPlay(firmware: string | null | undefined): boolean {
+  const fw = firmwareNumber(firmware);
+  return fw !== null && fw < 800;
 }
 
 /** The step to open: the first one that is not done (a manual one counts as not done, an

@@ -5143,6 +5143,8 @@ const hu: Translations = {
   play_setup_play_body: "Nyisd meg a Játékot, és nyomd meg a Start gombot: az alkalmazás felébreszti a konzolt, bejelentkezik és streamel. Ez a lépés az első képpel pipálódik ki.",
   play_setup_start: "Játék indítása",
   play_setup_all_done: "A Játék kész",
+  play_setup_old_fw_title: "Ennek a PS4-nek a firmware-e túl régi a Playhez",
+  play_setup_old_fw_body: "Ezen a PS4-en {firmware} firmware van. A PS4Upload Remote Play funkciója a 8.00-s és újabb firmware-hez készült: a régebbi PS4 elutasítja a párosítást, bármit mutatnak is a lenti lépések. A PS4Upload minden más része a megszokott módon működik.",
   play_setup_stock_title: "Nincs jailbreakelve a PS4? A Remote Play így is működik",
   play_setup_stock_body: "Az alábbi, segédet igénylő lépések nyitva maradhatnak. A Játékszobához, egy játék innen indításához és a konzol saját ellenőrzéseihez jailbreakelt PS4 és a segéd kell.",
   play_setup_user_gone_title: "{user} már nincs a PS4-en",

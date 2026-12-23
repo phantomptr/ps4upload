@@ -8,7 +8,10 @@ What's new in PS4Upload, written for humans.
 
 - **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
   sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by
-  the sign-in's files. Thanks to SzDredd for the report. Not tested on 5.05 yet.
+  the sign-in's files. Not tested on 5.05 yet.
+- **Play setup says when the PS4's firmware is too old for it.** Remote Play in PS4Upload is made for
+  firmware 8.00 and newer. An older PS4 refuses to pair, and the app never said why. Thanks to SzDredd for
+  both reports.
 - **Safer uploads: AVA1 1.0.23.** Many fixes in the part that moves your files. A file that changed while
   an upload was stopped can't end up half old and half new, files you removed meanwhile are not sent, and
   some uploads no longer hang. Tested on a PS4 Pro (FW 9.00): 950 MB and 3,000 small files, stopped,

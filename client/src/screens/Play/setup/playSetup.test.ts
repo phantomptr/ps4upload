@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { NpState } from "../../../api/npSignin";
 import type { RpSignedIn } from "../../../api/remotePlay";
-import { nextStep, playReady, setupProgress, setupStates, signInFacts, userFacts, type SetupInput } from "./playSetup";
+import { nextStep, playReady, setupProgress, setupStates, signInFacts, tooOldForPlay, userFacts, type SetupInput } from "./playSetup";
 
 const read = (o: Partial<RpSignedIn> = {}): RpSignedIn => ({
   signedIn: true,
@@ -73,6 +73,13 @@ describe("the steps of Play's setup", () => {
     expect(nextStep(setupStates({ ...all, restOk: false }))).toBeNull();
     expect(setupProgress(setupStates({ ...all, restOk: false }))).toEqual({ done: 7, total: 7 });
     expect(setupProgress(setupStates(all))).toEqual({ done: 8, total: 8 });
+  });
+});
+
+describe("a PS4 too old for Play", () => {
+  it("is told by its firmware, when that is known", () => {
+    for (const fw of ["5.05", "6.72", "7.55"]) expect(tooOldForPlay(fw), fw).toBe(true);
+    for (const fw of ["8.00", "9.00", "13.52", undefined, ""]) expect(tooOldForPlay(fw), String(fw)).toBe(false);
   });
 });
 

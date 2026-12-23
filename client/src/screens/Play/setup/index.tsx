@@ -24,7 +24,7 @@ import { PairedUsers } from "./PairedUsers";
 import { PinPairForm } from "./PinPairForm";
 import { SetupBar } from "./SetupBar";
 import { SignInCheckPanel } from "./SignInCheckPanel";
-import { SETUP_ORDER, signInFacts, userFacts, type SetupKey, type SetupState } from "./playSetup";
+import { SETUP_ORDER, signInFacts, tooOldForPlay, userFacts, type SetupKey, type SetupState } from "./playSetup";
 import { usePlaySetup } from "./usePlaySetup";
 
 /** A step's failure in the app's own words (shown as it is, not read as the engine's error). */
@@ -418,6 +418,11 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
           </div>
           <SetupBar done={done} total={total} color="var(--color-good)" />
         </div>
+        {tooOldForPlay(firmware) && (
+          <Callout tone="warn" title={tr("play_setup_old_fw_title")}>
+            <p data-testid="play-setup-old-firmware">{tr("play_setup_old_fw_body", { firmware: firmware ?? "" })}</p>
+          </Callout>
+        )}
         {showStock && (
           <Callout
             tone="info"
