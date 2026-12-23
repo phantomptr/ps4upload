@@ -36,6 +36,7 @@ Another check of the whole app found the problems below.
 - **Switching invites to "Wi-Fi only" takes an open room off the internet at once.**
 - **Internet rooms keep working after the computer changes network,** without starting PS4Upload again.
 - **More routers open the port by themselves** (those with NAT-PMP or PCP but without UPnP).
+- **The port a room opened on your router is closed even when the room ends in a crash.**
 - **A room takes as many players and viewers over the internet as it says.** It stopped at eight.
 - **With two PS4s streaming, friends on the first one keep their picture when they come back.**
 - **On an iPhone, the others are heard without turning your own microphone on.** Not tested on an

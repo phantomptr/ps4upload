@@ -124,9 +124,15 @@ jobs:
       # The RAR tests start the separate ps4upload-unrar program from target/debug.
       - name: Build the RAR helper (ps4upload-unrar)
         run: cd engine && cargo build -p ps4upload-unrar --locked
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-nextest
+      # Each test in a process of its own: the engine keeps its rooms, settings and router port once
+      # per process, so in one process a test met rooms and phones that others had open.
       # The Play Together hub has its own job (below), which runs whenever its lane is on.
       - name: tests
-        run: cd engine && cargo test --workspace --exclude ps4upload-hub --locked
+        run: cd engine && cargo nextest run --workspace --exclude ps4upload-hub --locked && cargo test --doc --workspace --exclude ps4upload-hub --locked
       # UnRAR's licence is GPL-incompatible, so only the separate ps4upload-unrar program may link
       # it (LICENSES/UnRAR-exception.md), and that program holds only our own code and UnRAR.
       - name: UnRAR stays out of the engine
@@ -159,7 +165,7 @@ jobs:
             > engine/crates/ps4upload-engine/webui/index.html
           cd engine
           cargo clippy -p ps4upload-engine --all-targets --features webui --locked -- -D warnings
-          cargo test -p ps4upload-engine --features webui --locked
+          cargo nextest run -p ps4upload-engine --features webui --locked
 
   # The Play Together hub (engine/crates/ps4upload-hub): no workspace crate depends on it and it
   # depends on none, so its own format, lint and tests are the whole check. Its lane is on for a

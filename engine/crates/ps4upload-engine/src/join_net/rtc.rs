@@ -1216,6 +1216,35 @@ pub(crate) fn same_v6_net(a: IpAddr, b: IpAddr) -> bool {
     }
 }
 
+/// An internet room the driver has open, closed again when this goes. However the task that holds it
+/// ends (a panic, its runtime going away), the router's port does not stay open behind it.
+pub(crate) struct OpenRoom {
+    cmd: mpsc::UnboundedSender<Cmd>,
+    room: String,
+}
+
+impl OpenRoom {
+    pub(crate) fn new(cmd: &mpsc::UnboundedSender<Cmd>, room: String, kind: Kind) -> OpenRoom {
+        let _ = cmd.send(Cmd::RoomOpen(room.clone(), kind));
+        OpenRoom {
+            cmd: cmd.clone(),
+            room,
+        }
+    }
+
+    pub(crate) fn id(&self) -> &str {
+        &self.room
+    }
+}
+
+impl Drop for OpenRoom {
+    fn drop(&mut self) {
+        let _ = self
+            .cmd
+            .send(Cmd::RoomClose(std::mem::take(&mut self.room)));
+    }
+}
+
 /// This engine's host candidates on `rtc`, the home network's first (their ICE priority follows
 /// the order: [`reach_rank`]).
 pub(crate) fn add_host_candidates(rtc: &mut Rtc, addrs: impl IntoIterator<Item = SocketAddr>) {
@@ -3296,6 +3325,20 @@ pub(crate) fn test_driver_alive() -> bool {
 #[cfg(test)]
 mod track_tests {
     use super::*;
+
+    /// A room's task that is cut short still closes the room: its router port would stay open.
+    #[tokio::test]
+    async fn a_room_closes_however_its_task_ends() {
+        let (cmd, mut rx) = mpsc::unbounded_channel();
+        let task = tokio::spawn(async move {
+            let _open = OpenRoom::new(&cmd, "r".into(), Kind::Join);
+            std::future::pending::<()>().await;
+        });
+        assert!(matches!(rx.recv().await, Some(Cmd::RoomOpen(r, _)) if r == "r"));
+        task.abort();
+        assert!(matches!(rx.recv().await, Some(Cmd::RoomClose(r)) if r == "r"));
+        assert!(rx.recv().await.is_none());
+    }
 
     #[test]
     fn the_default_route_address_comes_first_on_the_home_network() {
