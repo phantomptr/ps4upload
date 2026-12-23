@@ -163,7 +163,7 @@ $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 # sends it to the PS4's ELF loader when a pairing asks for it (src/rp_pair.c).
 $(B)/rppair.elf: rppair/main.c src/start_trace.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -Os -o $@ rppair/main.c src/start_trace.c -lpthread
+	$(CC) $(CFLAGS) -Os -o $@ rppair/main.c src/start_trace.c -lpthread -lSceUserService
 	$(STRIP) $@
 
 $(B)/rp_pair_elf.o: src/rp_pair_elf.S $(B)/rppair.elf

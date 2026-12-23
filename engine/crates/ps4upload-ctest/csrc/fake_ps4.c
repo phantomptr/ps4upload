@@ -888,6 +888,10 @@ int rp_request_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_
     return console_only(out, cap, out_len);
 }
 
+/* No PS4 here to make a pairing number. */
+int rp_pair_offered(void);
+int rp_pair_offered(void) { return 0; }
+
 int rp_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int rp_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     (void)body, (void)len;

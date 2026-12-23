@@ -9,6 +9,8 @@ const q = encodeURIComponent;
 
 /** Pairing waits for the PS4 (a search, then retries): longer than a usual call. */
 const REGIST_TIMEOUT_MS = 60_000;
+/** The PS4 makes the number first: the engine gives that 75 s. */
+const AUTO_PAIR_TIMEOUT_MS = 140_000;
 /** A wake is one message, but the name lookup may take a moment. */
 const WAKE_TIMEOUT_MS = 15_000;
 
@@ -172,7 +174,7 @@ export async function rpPairAuto(addr: string, turnOn = false, opts?: RequestOpt
     await request("/api/ps4/rp/pair", {
       method: "POST",
       json: { addr, ...(turnOn ? { turn_on_remote_play: true } : {}) },
-      timeoutMs: REGIST_TIMEOUT_MS,
+      timeoutMs: AUTO_PAIR_TIMEOUT_MS,
       ...opts,
     }),
   );

@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Pair for Remote Play with one press.** In **Play › Set up**, press **Pair**: the PS4 makes the number by
+  itself, and there is nothing to type. Your PS4 needs the new helper for it. If it doesn't work on yours,
+  the form for the PS4's PIN is still there. Tested on a PS4 Pro (FW 9.00) only.
 - **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
   sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by
   the sign-in's files. Not tested on 5.05 yet.

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "apps.h"
+#include "rp_pair.h"
 
 #define CALLS 4
 
@@ -90,7 +91,7 @@ int rp_probe_json(const rp_probe_ops_t *ops, const char *body, size_t len, char 
     if (apps_json_str(body, len, "look", want, sizeof want) == 0)
         for (i = 0; i < LIBS; i++)
             if (strcmp(want, g_libs[i].name) == 0) look(ops, &g_libs[i]);
-    if (put(out, cap, &at, "{\"ok\":true,\"auto_pair\":false,\"libs\":[") != 0) goto done;
+    if (put(out, cap, &at, "{\"ok\":true,\"auto_pair\":%s,\"libs\":[", rp_pair_offered() ? "true" : "false") != 0) goto done;
     for (i = 0; i < LIBS; i++) {
         const lib_t *l = &g_libs[i];
         if (put(out, cap, &at, "%s{\"lib\":\"%s\",\"file\":%s,\"state\":\"%s\"", i ? "," : "", l->name,

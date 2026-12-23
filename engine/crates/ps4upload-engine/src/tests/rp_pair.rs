@@ -1,9 +1,9 @@
-//! Pairing with a number the PS4 makes, against the stand-in helper: only when asked for.
+//! Pairing with a number the PS4 makes, against the stand-in helper: only where it says it can.
 
 use super::*;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_number_is_made_only_when_asked_for() {
+async fn a_number_is_made_only_where_the_helper_can() {
     let node = TestNode::start().await;
     let dir = TempDir::new("rp-pair");
     let mut st = state(Some(node.client.clone()));
@@ -17,7 +17,9 @@ async fn a_number_is_made_only_when_asked_for() {
         req(a, "POST", "/api/ps4/rp/pair", &body(b)).await
     };
 
-    // As the app asks: the number is typed.
+    // A helper that cannot (an older one, or a try there crashed): the number is typed.
+    let (_, v) = req(a, "GET", "/api/ps4/rp/status?addr=127.0.0.1", b"").await;
+    assert_eq!(v["auto_pair"], false, "{v}");
     let (code, v) = pair(json!({})).await;
     assert_eq!(
         (code, v["reason"].as_str()),
@@ -40,4 +42,19 @@ async fn a_number_is_made_only_when_asked_for() {
     assert!(v["steps"][0]["rc"].is_null());
     let asked = node.rp_calls().pop().unwrap();
     assert_eq!(asked, json!({ "experimental": true, "again": false }));
+
+    // One that can: said in the status, and tried as the app asks (this one hangs).
+    node.set_rp_auto_pair(true);
+    let (_, v) = req(a, "GET", "/api/ps4/rp/status?addr=127.0.0.1", b"").await;
+    assert_eq!(v["auto_pair"], true, "{v}");
+    let (code, v) = pair(json!({})).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (409, Some("pairing_failed")),
+        "{v}"
+    );
+    // It crashed or hung: what the helper can is asked anew, not taken as it was.
+    node.set_rp_auto_pair(false);
+    let (_, v) = req(a, "GET", "/api/ps4/rp/status?addr=127.0.0.1", b"").await;
+    assert_eq!(v["auto_pair"], false, "{v}");
 }
