@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { MonitorPlay, Play as PlayIcon, X } from "lucide-react";
+import { MonitorPlay, Play as PlayIcon, Users, X } from "lucide-react";
 
 import { gameIconUrl, listGames } from "../api/engine";
+import { SHARE_SCREEN_ROUTE } from "../lib/consoleRoutes";
 import { recentlyPlayed, usePlayTime } from "../state/playTime";
 import { usePlaySetupMarks } from "../state/playSetup";
 import { useRemotePlayStore } from "../state/remotePlay";
@@ -51,6 +52,13 @@ function PlayCardShown({ addr, name }: { addr: string; name: string }) {
     useStreamLaunch.getState().request(addr, { titleId: lastId, titleName: lastName });
     void navigate("/play");
   };
+
+  // The room's own page says what is missing, and starts it.
+  const share = (
+    <Button variant="secondary" leftIcon={<Users size={15} aria-hidden />} onClick={() => void navigate(SHARE_SCREEN_ROUTE)} data-testid="home-play-share">
+      {tr("friend_share_title", undefined, "Share your screen with a friend")}
+    </Button>
+  );
 
   const { done, total } = setup.progress;
   // Until the pairing is read: the setup's button does not flash by on a PS4 that is ready.
@@ -106,6 +114,7 @@ function PlayCardShown({ addr, name }: { addr: string; name: string }) {
           <Button variant="primary" leftIcon={<PlayIcon size={15} />} onClick={() => void navigate("/play")} data-testid="home-play-back">
             {tr("play_home_back", undefined, "Back to Play")}
           </Button>
+          {share}
         </div>
       ) : ready ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -134,6 +143,7 @@ function PlayCardShown({ addr, name }: { addr: string; name: string }) {
               </span>
             </button>
           )}
+          {share}
         </div>
       ) : (
         <div className="mt-4 space-y-2">
@@ -143,9 +153,12 @@ function PlayCardShown({ addr, name }: { addr: string; name: string }) {
               {tr("play_setup_progress", { done, total }, `${done} of ${total} done`)}
             </span>
           </div>
-          <Button variant="primary" onClick={() => void navigate("/play/setup")} data-testid="home-play-setup">
-            {tr("play_setup_title", undefined, "Set up Play")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => void navigate("/play/setup")} data-testid="home-play-setup">
+              {tr("play_setup_title", undefined, "Set up Play")}
+            </Button>
+            {share}
+          </div>
         </div>
       )}
       </div>

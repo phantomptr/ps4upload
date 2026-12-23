@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { Check, ChevronDown, ChevronRight, CircleDot, MonitorPlay, Play as PlayIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleDot, MonitorPlay, Play as PlayIcon, Users } from "lucide-react";
 
 import { activateUser } from "../../../api/engine";
 import { Button, Callout, PageHeader, Toggle } from "../../../components";
@@ -8,6 +8,7 @@ import { ConsoleLine, NeedConsole } from "../../../components/NeedConsole";
 import { NpSigninCard } from "../../../components/NpSignin";
 import { keptAccountId, keptIdLost } from "../../../lib/accountIdMemory";
 import { logAction } from "../../../lib/appLog";
+import { SHARE_SCREEN_ROUTE } from "../../../lib/consoleRoutes";
 import { errorText, remotePlayErrorText } from "../../../lib/errorText";
 import { accountIdToHex } from "../../../lib/remoteplay";
 import { signInCheck } from "../../../lib/signInCheck";
@@ -154,6 +155,10 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
       }}
     />
   );
+
+  // Came here to share the screen with a friend: that is what the end of the list leads to. The last
+  // step (a first picture) comes with it.
+  const forShare = params.get("for") === "share";
 
   const steps: Record<SetupKey, { title: string; body?: string; act?: ReactNode; always?: ReactNode }> = {
     connect: {
@@ -387,7 +392,7 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
         undefined,
         "Open Play and press Start: the app wakes the console if it is resting, signs in, and streams. This step ticks with the first picture.",
       ),
-      act: (
+      act: forShare ? undefined : (
         <Button size="sm" variant="primary" leftIcon={<PlayIcon size={14} />} onClick={() => void navigate("/play")}>
           {tr("play_setup_start", undefined, "Start playing")}
         </Button>
@@ -396,6 +401,11 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
   };
 
   const { done, total } = s.progress;
+  const goOn = forShare ? (
+    <Button size="sm" variant="primary" leftIcon={<Users size={14} aria-hidden />} onClick={() => void navigate(SHARE_SCREEN_ROUTE)} data-testid="play-setup-to-share">
+      {tr("friend_share_title", undefined, "Share your screen with a friend")}
+    </Button>
+  ) : null;
   return (
     <>
       {autoPair.dialog}
@@ -404,13 +414,14 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
       <InsecurePageHint />
       <div className="surface-panel space-y-4 p-5" data-testid="play-setup">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-medium">
-              {s.next === null
+              {s.next === null || (forShare && s.ready)
                 ? tr("play_setup_all_done", undefined, "Play is ready")
                 : tr("play_setup_progress", { done, total }, `${done} of ${total} done`)}
             </span>
-            {s.next === null && (
+            {forShare && s.ready && goOn}
+            {s.next === null && !forShare && (
               <Button size="sm" variant="primary" leftIcon={<PlayIcon size={14} />} onClick={() => void navigate("/play")}>
                 {tr("nav_play_short")}
               </Button>

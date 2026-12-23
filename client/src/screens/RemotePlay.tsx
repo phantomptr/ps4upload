@@ -9,7 +9,7 @@ import { RoomsOpenLine } from "../components/RoomsOpenLine";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { remotePlayErrorText } from "../lib/errorText";
 import type { LaunchTarget } from "../lib/useGameLaunch";
-import { PLAY_TAB_KEY } from "../lib/consoleRoutes";
+import { PLAY_TAB_KEY, SETUP_FOR_SHARING } from "../lib/consoleRoutes";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useJoinStore } from "../state/joinSession";
@@ -63,7 +63,7 @@ export default function RemotePlay() {
         // (It is about the stream here: the other tabs say what they are themselves.)
         description={lean || tv || mode !== "mine" ? undefined : tr("rp_play_description2", undefined, "Stream a PS4 into this app and play it with a controller, the keyboard or touch. It wakes a console in rest mode on its own, and keeps playing while you use other screens.")}
         right={
-          ps4 && <SetupButton key={ps4.addr} addr={ps4.addr} />
+          ps4 && <SetupButton key={ps4.addr} addr={ps4.addr} sharing={mode === "together"} />
         }
       />
       {!tv && !lean && (
@@ -77,6 +77,8 @@ export default function RemotePlay() {
       {ps4 ? (
         <>
           <div className="flex flex-col gap-4" hidden={roomMode} data-testid="play-stream-area">
+            {/* Above the picture, which fills the window. While playing, the picture's own bar has it. */}
+            {mode === "mine" && !tv && !streaming && <ShareScreenCard onOpen={() => setMode("together")} />}
             <PlayMine
               key={ps4.addr}
               ps4={ps4}
@@ -118,8 +120,38 @@ export default function RemotePlay() {
   );
 }
 
+/** "Share your screen with a friend", said where people look for it: on Play itself. The tab behind it
+ *  is called Rooms, a word that says nothing to someone who only wants a friend to see their game. */
+function ShareScreenCard({ onOpen }: { onOpen: () => void }) {
+  const tr = useTr();
+  return (
+    <section
+      className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4"
+      aria-labelledby="play-share-title"
+      data-testid="play-share"
+    >
+      <Users className="h-5 w-5 shrink-0 text-[var(--color-muted)]" aria-hidden />
+      <div className="min-w-0 flex-1 basis-[14rem]">
+        <h2 id="play-share-title" className="text-sm font-semibold">
+          {tr("friend_share_title", undefined, "Share your screen with a friend")}
+        </h2>
+        <p className="text-xs text-[var(--color-muted)]">
+          {tr("friend_share_short", undefined, "You send a link, they open it in any browser. Nothing to install.")}
+        </p>
+      </div>
+      <Button variant="secondary" onClick={onOpen} className="max-sm:w-full" data-testid="play-share-open">
+        {tr("friend_share_button", undefined, "Share my screen")}
+      </Button>
+    </section>
+  );
+}
+
 /** Set up, easy to find: a filled button with the progress while setup isn't done. */
-function SetupButton({ addr }: { addr: string }) {
+function SetupButton({ addr, sharing }: {
+  addr: string;
+  /** "Share your screen with a friend" is on show: it has the filled button itself. */
+  sharing: boolean;
+}) {
   const tr = useTr();
   const navigate = useNavigate();
   const { paired } = useRpPairing(addr);
@@ -128,9 +160,9 @@ function SetupButton({ addr }: { addr: string }) {
   const done = paired === null || setup.ready;
   return (
     <Button
-      variant={done ? "secondary" : "primary"}
+      variant={done || sharing ? "secondary" : "primary"}
       leftIcon={<ListChecks size={16} aria-hidden />}
-      onClick={() => void navigate("/play/setup")}
+      onClick={() => void navigate(sharing && !done ? SETUP_FOR_SHARING : "/play/setup")}
       data-testid="play-setup-button"
     >
       {done

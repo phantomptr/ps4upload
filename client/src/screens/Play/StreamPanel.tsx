@@ -1947,8 +1947,8 @@ export function StreamPanel({
         </Callout>
       )}
 
-      {/* Play Room says so too: its Open room is greyed out. */}
-      {pairing.paired === false && !running && (
+      {/* (Sharing the screen says it in its own card.) */}
+      {pairing.paired === false && !running && !togetherOpen && (
         <Callout
           tone="info"
           title={tr("play_not_ready", undefined, "Set up Play for this console first")}

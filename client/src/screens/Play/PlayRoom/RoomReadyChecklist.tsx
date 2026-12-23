@@ -1,14 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
-import { AlertTriangle, Check, UserRound } from "lucide-react";
+import { AlertTriangle, UserRound } from "lucide-react";
 
 import { rpStatus } from "../../../api/remotePlay";
 import { Button, Select } from "../../../components";
 import { useTr } from "../../../state/lang";
 import { joinApi, type ProfilesState } from "../playTogetherState";
-import { SeatsNote } from "./CreateRoom";
-import { AdvancedFold } from "./roomControls";
-import { consoleUsers, readyChecks, type ConsoleUserFacts, type ReadyChecks } from "./roomSetup";
+import { consoleUsers, type ConsoleUserFacts, type ReadyChecks } from "./roomSetup";
 
 type Tr = ReturnType<typeof useTr>;
 
@@ -122,112 +119,36 @@ function SwitchBackSteps({ you }: { you: string }) {
           {w.power} › {w.switch} › {you}
         </>,
       ]}
-      after={tr("room_line_turns_green", undefined, "This line turns green by itself.")}
+      after={tr("friend_share_front_after", undefined, "This note goes away by itself.")}
     />
   );
 }
 
 /** The words of the "who is in front" line. */
-export function frontText(tr: Tr, f: NonNullable<ReadyChecks["front"]>): string {
-  switch (f.kind) {
-    case "ok":
-      return tr("room_need_front_ok", { name: f.name }, `You (${f.name}) are in front on the PS4.`);
-    case "switch":
-      return f.other
-        ? tr("room_need_front_other", { other: f.other, name: f.name }, `${f.other} is in front on the PS4. Switch back to ${f.name}:`)
-        : tr("room_need_front_nobody", { name: f.name }, `Nobody is in front on the PS4. Switch to ${f.name}:`);
-    case "unknown":
-      return tr("room_need_front_unknown", undefined, "Choose your PS4 user below.");
-  }
+export function frontText(tr: Tr, f: { name: string; other: string | null }): string {
+  return f.other
+    ? tr("room_need_front_other", { other: f.other, name: f.name }, `${f.other} is in front on the PS4. Switch back to ${f.name}:`)
+    : tr("room_need_front_nobody", { name: f.name }, `Nobody is in front on the PS4. Switch to ${f.name}:`);
 }
 
-
-/** One line of "What you need": ✓ or ✗, what is wrong and the one thing to do next. */
-function NeedLine({ ok, text, testId, children }: { ok: boolean; text: string; testId: string; children?: ReactNode }) {
-  const Icon = ok ? Check : AlertTriangle;
-  return (
-    <li className="space-y-1.5" data-testid={testId} data-ok={ok ? "yes" : "no"}>
-      <div className="flex items-start gap-2 text-sm">
-        <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${ok ? "text-[var(--color-good)]" : "text-[var(--color-warn)]"}`} />
-        <span className="min-w-0 flex-1">{text}</span>
-      </div>
-      {!ok && children}
-    </li>
-  );
-}
-
-/**
- * "What you need": Remote Play set up, and how friends play on this PS4 (each with a controller
- * of their own, or one at a time). The line ticks by itself (read every 3 s); not done, it says
- * the one thing to do. Nothing here blocks opening.
- */
-export function RoomReadyChecklist({ host, ready, most }: { host: string; ready: Readiness; most: number }) {
+/** Someone else is in front on the PS4 (or nobody): who, and how to switch back. Remote Play starts
+ *  as the host, so it is worth doing first; nothing here blocks opening. */
+export function FrontUserNeed({ front }: { front: Extract<NonNullable<ReadyChecks["front"]>, { kind: "switch" }> }) {
   const tr = useTr();
-  const navigate = useNavigate();
-  if (!ready.read || ready.unread) return <p className="text-xs text-[var(--color-muted)]">…</p>;
-  const users = ready.join ? consoleUsers(ready.join) : null;
-  const c = readyChecks(ready.paired, users);
-  const me = users?.find((u) => u.host) ?? null;
   return (
-    <div className="space-y-3" data-testid="room-setup-checklist">
-      <section className="space-y-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3" data-testid="room-setup-need">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <h4 className="text-sm font-semibold">{tr("room_need_title", undefined, "What you need")}</h4>
-          <span
-            className={`text-xs font-medium ${c.left === 0 ? "text-[var(--color-good)]" : "text-[var(--color-warn)]"}`}
-            data-testid="room-setup-left"
-          >
-            {c.left === 0
-              ? tr("room_need_ready", undefined, "Ready")
-              : c.left === 1
-                ? tr("room_need_left_one", undefined, "1 thing left")
-                : tr("room_need_left", { n: c.left }, `${c.left} things left`)}
-          </span>
-        </div>
-        <ul className="space-y-2.5">
-          <NeedLine
-            ok={c.remotePlay}
-            testId="room-setup-check-rp"
-            text={
-              c.remotePlay
-                ? tr("room_need_rp_ok", undefined, "Remote Play is set up.")
-                : tr("room_need_rp_todo", undefined, "Remote Play isn't set up for this PS4. Set it up first:")
-            }
-          >
-            <div className="ps-6">
-              <Button size="sm" variant="secondary" onClick={() => void navigate("/play")} data-testid="room-setup-check-rp-go">
-                {tr("room_setup_check_rp_go", undefined, "Set up Remote Play")}
-              </Button>
-            </div>
-          </NeedLine>
-          {c.front && (
-            <NeedLine ok={c.front.kind === "ok"} testId="room-setup-check-front" text={frontText(tr, c.front)}>
-              {c.front.kind === "switch" && <SwitchBackSteps you={c.front.name} />}
-            </NeedLine>
-          )}
-        </ul>
-        {users && most > 2 && (
-          <>
-            <p className="text-xs text-[var(--color-muted)]" data-testid="room-setup-users-tip">
-              {tr("room_users_tip", undefined, "Optional: make a user per friend if you want their saves kept.")}
-            </p>
-            <AdvancedFold testId="room-setup-users-howto">
-              <AddUserSteps />
-            </AdvancedFold>
-          </>
-        )}
-        <div className="pt-2">
-          <SeatsNote most={most} />
-        </div>
-      </section>
-      {users && <HostUserPick host={host} users={users} me={me} confirmedId={ready.join?.hostUser?.id ?? null} reload={ready.reload ?? (async () => {})} />}
+    <div className="space-y-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3" data-testid="room-setup-check-front">
+      <div className="flex items-start gap-2 text-sm">
+        <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0 text-[var(--color-warn)]" />
+        <span className="min-w-0 flex-1">{frontText(tr, front)}</span>
+      </div>
+      <SwitchBackSteps you={front.name} />
     </div>
   );
 }
 
 /** "You are Player 1": the host's own user, chosen among the signed-in ones (preselected: the
  *  Remote Play account's), confirmed, and then never given to a player. */
-function HostUserPick({
+export function HostUserPick({
   host,
   users,
   me,
