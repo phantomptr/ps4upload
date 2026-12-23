@@ -89,7 +89,6 @@ test("no games yet, and no activity yet, are each said so", async ({ page }) => 
   await openScreen(page, "/home", "Home");
   await expect(page.getByText("No games or apps installed yet.")).toBeVisible();
   await expect(page.getByText("Nothing yet. Uploads, installs and sends show up here.")).toBeVisible();
-  await expect(page.getByText("Nothing is running right now.")).toBeVisible();
   await expect(page.getByText("No notifications.")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -156,3 +155,46 @@ test("Home greets the user, and a game, a server and the bell are a press away",
   await expect.poll(() => asked.includes("/api/sources/browse")).toBe(true);
   expect(errors).toEqual([]);
 });
+
+for (const width of [1280, 390])
+  test(`while something runs, Home starts with it: its game, one large number, and Stop goes with it (${width}px)`, async ({ page }) => {
+    const { errors } = watchErrors(page);
+    await page.setViewportSize({ width, height: 844 });
+    await seedConsole(page);
+    let bytes = 42e8;
+    let state = "running";
+    await mockEngine(page, (path) => {
+      if (path === "/api/ps4/games") return GAMES;
+      if (path === "/api/ps4/saves") return { body: { titles: [{ user: "10c8cf6e", title_id: "CUSA07211", size: 2048, saves: [{ name: "SAVE0", size: 2048, complete: true }] }] } };
+      if (path === "/api/ps4/saves/backups") return { body: { dir: "/b", backups: [{ title_id: "CUSA07211", folder: "/b/CUSA07211/20261208-093000", created: "20261208-093000", console: "192.0.2.10", users: ["10c8cf6e"], files: 2, bytes: 10 }] } };
+      if (path === "/api/ps4/saves/restore") return { body: { title_id: "CUSA07211", safety_backup: "/kept", transfers: ["t1"], users: [], skipped: [] } };
+      if (path === "/api/transfers") return { body: { transfers: [{ id: "t1", addr: "192.0.2.10", src: "/b", dest: "/d", state, bytes_done: bytes, bytes_total: 1e10 }] } };
+      return undefined;
+    });
+    await page.route("**/api/collection/games/*/cover?*", (route) =>
+      route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#8a3ffc"/><circle cx="256" cy="256" r="140" fill="#ffb000"/></svg>' }),
+    );
+    await openScreen(page, "/home", "Home");
+    await expect(page.getByTestId("home-play")).toBeVisible();
+    // Nothing runs: nothing is said about it.
+    await expect(page.getByTestId("home-now")).toHaveCount(0);
+    await page.evaluate(() => (window.location.hash = "#/saves"));
+    await page.getByRole("button", { name: "Restore…" }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Put back" }).click();
+    await page.getByRole("dialog", { name: "Restore saves" }).getByRole("button", { name: "Restore", exact: true }).click();
+    await page.evaluate(() => (window.location.hash = "#/home"));
+    const now = page.getByTestId("home-now");
+    await expect(now.getByRole("heading", { name: "Game One" })).toBeVisible();
+    await expect(now.getByTestId("home-now-pct")).toHaveText("42%");
+    await expect(now.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+    // The first thing on Home, above Play.
+    const top = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+    expect(await top("home-now")).toBeLessThan(await top("home-play"));
+    bytes = 1e10;
+    await expect(now.getByTestId("home-now-pct")).toHaveText("99%");
+    state = "done";
+    await expect(now).toHaveCount(0);
+    // In the history with its picture.
+    await expect(page.getByTestId("activity-art").first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });

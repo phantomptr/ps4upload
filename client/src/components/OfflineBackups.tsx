@@ -38,7 +38,7 @@ export function OfflineBackups({ only, onPs4, nameOf = (id) => id }: { only?: st
     <Card title={onPs4 ? tr("saves_missing_title", { n: games.length }, `Backed up, not on this PS4 (${games.length})`) : tr("saves_offline_title", { n: games.length })}>
       {onPs4 && (
         <p className="mb-2 text-sm text-[var(--color-muted)]">
-          {tr("saves_missing_hint", undefined, "To put one back, start the game on the PS4 and save once. It then shows in the list above, with Restore….")}
+          {tr("saves_missing_hint", undefined, "To put one back, start the game on the PS4 and save once. It then shows in the list above, with its Restore button.")}
         </p>
       )}
       <ul className="flex flex-col divide-y divide-[var(--color-border)]" data-testid={onPs4 ? "saves-missing" : "saves-offline"}>
