@@ -25,6 +25,12 @@ What's new in PS4Upload, written for humans.
 - **Android: a mouse belongs to the game in Remote Play.** With a mouse or a keyboard cover's touchpad, the
   tablet's own pointer no longer moves over the picture, and a double click no longer leaves full screen.
   The release shortcut gives the mouse back. Not tested on a tablet yet.
+- **AI agents: Accept works at once.** When PS4Upload asks you before something risky, "Allow it once" is
+  already ticked, so Accept is your yes and Decline your no. Before, Accept stayed blocked until you
+  ticked it. The question is shorter too, so nothing of it is cut off. Tried in Claude Code.
+- **AI agents: you are asked in three more cases:** before a game is uninstalled to install it again from
+  the queue, and before copying, moving or unpacking replaces files. And if the file that keeps "agents
+  can only look" is damaged, agents can only look; before, they could change things.
 - **"Make room" suggests uninstalling a game only when your Collection has its complete package.** A cut-off
   file, a missing part or a game folder no longer counts as a copy.
 - **Your PS4 got a new address:** when you switch to it, failed and stopped items in the queue go there too.

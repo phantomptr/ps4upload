@@ -244,8 +244,8 @@ async fn call_tool(
             Verdict::Declined => {
                 crate::log_info!("mcp: {name} did not run: the user said no");
                 return Ok(tools::ToolOutput::error(
-                    "The user said no, so nothing was done. Do not try it another way: ask what \
-                     they want instead.",
+                    "PS4Upload asked the user itself, in a form of their AI app, and the user said \
+                     no, so nothing was done. Do not try it another way: ask what they want instead.",
                 )
                 .to_result());
             }

@@ -185,7 +185,8 @@ fn env_says_yes(value: Option<&str>) -> bool {
     })
 }
 
-/// The saved switch; a missing or unreadable file is the default, full access.
+/// The saved switch. No file is the default, full access. One that is there and cannot be read may
+/// have said "only look", so that is what it means until the owner sets the switch again.
 fn load(file: &Path) -> bool {
     // Plain file, no schema version: an older engine must still read the owner's read-only
     // choice (it rejects unknown keys and would fall back to full access).
@@ -196,13 +197,22 @@ fn load(file: &Path) -> bool {
                 ps4upload_core::clog!(
                     Warn,
                     "mcp",
-                    "{} unreadable ({e}): agents can change things",
+                    "{} unreadable ({e}): agents can only look until the switch is set again",
                     file.display()
                 );
-                false
+                true
             }
         },
-        Err(_) => false,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => {
+            ps4upload_core::clog!(
+                Warn,
+                "mcp",
+                "{} could not be read ({e}): agents can only look until the switch is set again",
+                file.display()
+            );
+            true
+        }
     }
 }
 
@@ -310,8 +320,9 @@ mod tests {
         assert!(load(&file));
         access.set(false).unwrap();
         assert!(!load(&file));
+        // Damaged: it may have said "only look", so that is what it means.
         std::fs::write(&file, b"not json").unwrap();
-        assert!(!load(&file));
+        assert!(load(&file));
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir(&dir);
     }

@@ -567,6 +567,39 @@ async fn read_only_hides_and_refuses_what_changes_things() {
     assert_eq!(result["structuredContent"]["body"]["version"], "9.9.9");
 }
 
+/// What will be refused anyway is not asked about first.
+#[tokio::test]
+async fn a_refused_request_is_no_question_to_the_person() {
+    let s = server();
+    let call = |path: &'static str| {
+        let message = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "api_request",
+            "arguments": {"method": "POST", "path": path, "body": {}},
+            "_meta": {
+                META_PROTOCOL_VERSION: MODERN_VERSION,
+                META_CLIENT_CAPABILITIES: {"elicitation": {"form": {}}},
+            },
+        }});
+        Request::post("/mcp")
+            .header(header::HOST, "127.0.0.1:19310")
+            .header("mcp-protocol-version", MODERN_VERSION)
+            .header("mcp-method", "tools/call")
+            .header("mcp-name", "api_request")
+            .body(Body::from(message.to_string()))
+            .unwrap()
+    };
+    let (_, answer) = s.send(call("/api/ps4/power")).await;
+    assert_eq!(answer["result"]["resultType"], "input_required", "{answer}");
+    for path in ["/api/mcp/access", "/api/../x"] {
+        let (_, answer) = s.send(call(path)).await;
+        assert_eq!(answer["result"]["isError"], true, "{path}: {answer}");
+    }
+    s.access.set(true).unwrap();
+    let (_, answer) = s.send(call("/api/ps4/power")).await;
+    assert_eq!(answer["result"]["isError"], true, "{answer}");
+    assert!(s.asked().is_empty(), "nothing reached the engine's API");
+}
+
 #[tokio::test]
 async fn no_tool_reaches_the_switch_for_agents() {
     let s = server();

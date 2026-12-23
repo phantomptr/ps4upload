@@ -8,6 +8,10 @@
 //! An approval is a random ticket kept here, not signed data the client carries: it holds for one
 //! run of exactly the call that was shown (tool and arguments), from the same address, for five
 //! minutes.
+//!
+//! The box comes ticked: sending the form is the person's yes, and an app that wants the box
+//! touched before it lets anyone press Accept left them stuck. It is still required, and still has
+//! to come back as true: an app that says "accept" without having shown a form sends none.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -24,7 +28,7 @@ const TTL: Duration = Duration::from_secs(300);
 /// Questions open at once; the oldest goes first.
 const OPEN_MAX: usize = 64;
 /// Said first in the question, whatever else the call carries: what decides what it does.
-const FIRST: [&str; 4] = ["console", "method", "path", "query"];
+const FIRST: [&str; 3] = ["method", "path", "query"];
 /// The most of one value the question shows: its start and its end, so nothing hides behind a long
 /// beginning.
 const HEAD_MAX: usize = 200;
@@ -181,13 +185,12 @@ impl Asks {
                 "method": "elicitation/create",
                 "params": {
                     "mode": "form",
-                    "message": format!(
-                        "An AI agent wants to do this on your PS4: {title}.\n{}\nAllow it once?",
-                        shown(arguments)
-                    ),
+                    "message": message(title, arguments),
                     "requestedSchema": {
                         "type": "object",
-                        "properties": { KEY: { "type": "boolean", "title": "Allow it once" } },
+                        "properties": { KEY: {
+                            "type": "boolean", "title": "Allow it once", "default": true,
+                        } },
                         "required": [KEY],
                     },
                 },
@@ -197,6 +200,41 @@ impl Asks {
     }
 }
 
+/// What the person reads. Short, and the PS4 in its first line: an app may show only the first few.
+fn message(title: &str, arguments: &Map<String, Value>) -> String {
+    let mut rest = arguments.clone();
+    let console = rest.remove("console");
+    let on = match console.as_ref().and_then(Value::as_str) {
+        Some(console) => format!("your PS4 ({})", shorten(console)),
+        None => "your PS4".to_string(),
+    };
+    let loses = if says(arguments, "reinstall") {
+        " This uninstalls the game first."
+    } else if says(arguments, "overwrite") {
+        " Files already there are replaced."
+    } else {
+        ""
+    };
+    format!(
+        "An AI agent wants to do this on {on}: {title}.{loses}\n{}",
+        shown(&rest)
+    )
+    .trim_end()
+    .to_string()
+}
+
+fn says(arguments: &Map<String, Value>, flag: &str) -> bool {
+    arguments.get(flag).and_then(Value::as_bool) == Some(true)
+}
+
+/// Asked about only with this argument set: without it they take nothing away.
+const ASKS_WITH: [(&str, &str); 4] = [
+    ("files_copy", "overwrite"),
+    ("files_extract", "overwrite"),
+    ("files_move", "overwrite"),
+    ("queue_resume", "reinstall"),
+];
+
 /// `api_request` reaches every route, so anything but a read through it is asked about too.
 fn worth_asking(tool: &str, arguments: &Map<String, Value>) -> bool {
     if tool == "api_request" {
@@ -204,6 +242,9 @@ fn worth_asking(tool: &str, arguments: &Map<String, Value>) -> bool {
         return method.is_some_and(|m| !m.trim().eq_ignore_ascii_case("GET"));
     }
     ASKS.contains(&tool)
+        || ASKS_WITH
+            .iter()
+            .any(|(name, flag)| *name == tool && says(arguments, flag))
 }
 
 /// Whether this request's client can show a form. An empty `elicitation` object means form mode.
@@ -489,11 +530,8 @@ mod tests {
         assert!(text.contains("(4680 characters left out)"), "{text}");
         // A long command shows how it ends.
         let command = format!("echo {}; rm -rf /data/games", "a".repeat(3000));
-        let text = of(json!({"command": command, "console": "192.168.1.2"}));
-        assert!(
-            text.starts_with("console: 192.168.1.2\ncommand: echo aaa"),
-            "{text}"
-        );
+        let text = of(json!({ "command": command }));
+        assert!(text.starts_with("command: echo aaa"), "{text}");
         assert!(text.ends_with("; rm -rf /data/games"), "{text}");
         // Many small fields: how many are not shown is said.
         let body: Map<String, Value> = (0..40).map(|i| (format!("f{i:02}"), json!(i))).collect();
@@ -525,9 +563,46 @@ mod tests {
 
     #[test]
     fn every_tool_named_here_exists_and_is_destructive() {
-        for name in ASKS {
+        for name in ASKS.into_iter().chain(ASKS_WITH.map(|(name, _)| name)) {
             let tool = super::super::tools::find(name).unwrap_or_else(|| panic!("{name}"));
             assert!(tool.is_destructive(), "{name}");
         }
+        for (name, flag) in ASKS_WITH {
+            let tool = super::super::tools::find(name).unwrap();
+            assert_eq!(
+                tool.schema["properties"][flag]["type"], "boolean",
+                "{name}.{flag}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_replaces_or_uninstalls_is_asked_about_only_then() {
+        let of = |v: Value| v.as_object().unwrap().clone();
+        for (tool, flag) in ASKS_WITH {
+            assert!(worth_asking(tool, &of(json!({ flag: true }))), "{tool}");
+            assert!(!worth_asking(tool, &of(json!({ flag: false }))), "{tool}");
+            assert!(!worth_asking(tool, &of(json!({}))), "{tool}");
+        }
+    }
+
+    /// An app shows the first few lines: everything that decides fits in them, and nothing is
+    /// left to tick before Accept.
+    #[test]
+    fn the_question_is_short_and_comes_answered_with_yes() {
+        let a = json!({"console": "192.168.1.2", "title_id": "CUSA00001", "what": "game"});
+        let a = a.as_object().unwrap();
+        assert_eq!(
+            message("Uninstall from a PS4", a),
+            "An AI agent wants to do this on your PS4 (192.168.1.2): Uninstall from a PS4.\n\
+             title_id: CUSA00001\nwhat: game"
+        );
+        let a = json!({"id": "q1", "reinstall": true});
+        let text = message("Resume a queue item", a.as_object().unwrap());
+        assert!(text.contains("uninstalls the game first"), "{text}");
+        let q = ask(&Asks::new(true), &args("/data/a"));
+        let schema = &q["inputRequests"]["confirm"]["params"]["requestedSchema"];
+        assert_eq!(schema["properties"]["confirm"]["default"], true);
+        assert_eq!(schema["required"], json!(["confirm"]));
     }
 }

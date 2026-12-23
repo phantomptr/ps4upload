@@ -160,9 +160,11 @@ With a client that speaks the 2026-07-28 protocol and can show you a form (the `
 capability), the engine asks you before these run, whatever the agent decided: `files_delete`,
 `files_write`, `cleanup_apply`, `health_fix`, `saves_restore`, `user_delete`,
 `profile_activate`, `profile_restore`, `games_stop`, `games_uninstall`, `payloads_send`,
-`processes_kill`, `shell_run`, `power_control`, and `api_request` with anything but GET. You see the
-tool and its arguments: which PS4 and what first, a long value by its start and its end, with how
-much is left out. A yes is good for that one call, once, for five minutes.
+`processes_kill`, `shell_run`, `power_control`, and `api_request` with anything but GET. Also
+`files_copy`, `files_move` and `files_extract` with `overwrite`, and `queue_resume` with `reinstall`
+(it uninstalls the game first). You see which PS4, what, and its arguments, a long value by its start
+and its end, with how much is left out. **Allow it once** is already ticked, so **Accept** is your yes
+and **Decline** your no. A yes is good for that one call, once, for five minutes.
 
 If the client closes the question or can't show it, nothing runs, and the agent is told that nobody
 answered, not that you refused; the engine's log says what the client sent back.
@@ -183,6 +185,8 @@ To hold it on whatever the app says, set this in the engine's environment and re
 ```sh
 PS4UPLOAD_MCP_READ_ONLY=1
 ```
+
+If the file that keeps the app's switch is damaged, agents can only look until you set the switch again.
 
 ### What an agent can't change
 
