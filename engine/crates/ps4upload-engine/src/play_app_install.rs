@@ -19,7 +19,8 @@
 //!
 //! The installed version is the games list's (`GET /api/ps4/games`, app.db: `APP_VER`); the
 //! package's is VERSION in its PS4 form, `NN.NN`: major x 10 + minor, then the patch (`0.0.3` is
-//! `00.03`, as `apps/play/tools/ps4-build.sh` writes it). Both are compared as text.
+//! `00.03`; from 14.0.0 on see [`app_ver`]), as `apps/play/tools/ps4-build.sh` writes it. Both are
+//! compared as text.
 //!
 //! Routes (host only, as the rest of the host API), `<app>` is `play` or `minion`:
 //! * `GET /api/<app>/app/installed?addr=` -> `{title_id, bundled, installed, action}`. `bundled`:
@@ -103,8 +104,14 @@ pub(crate) fn app_ver(version: &str) -> Option<String> {
     else {
         return None;
     };
-    (major <= 9 && minor <= 9 && patch <= 99)
-        .then(|| format!("{:02}.{patch:02}", major * 10 + minor))
+    // PS4Upload went on from 0.0.37 to 14.0.0, PS5Upload's number: from there the first part starts
+    // at 14, so 15.0.0 still counts higher than any 14.x.
+    let first = match major {
+        0..=9 => major * 10 + minor,
+        10..=13 => return None,
+        _ => 14 + (major - 14) * 10 + minor,
+    };
+    (minor <= 9 && patch <= 99 && first <= 99).then(|| format!("{first:02}.{patch:02}"))
 }
 
 /// The release's package of `app` in `version`.
@@ -406,18 +413,37 @@ mod tests {
         assert_eq!(app_ver("1.0.0").as_deref(), Some("10.00"));
         assert_eq!(app_ver("9.9.99").as_deref(), Some("99.99"));
         assert_eq!(app_ver("0.0.3-beta.1").as_deref(), Some("00.03"));
+        // From 14.0.0 on, each counts higher than all before it.
+        let mut last = app_ver("0.0.99").unwrap();
+        for (v, want) in [
+            ("14.0.0", "14.00"),
+            ("14.0.1", "14.01"),
+            ("14.0.58", "14.58"),
+            ("14.1.0", "15.00"),
+            ("14.9.99", "23.99"),
+            ("15.0.0", "24.00"),
+            ("22.5.0", "99.00"),
+        ] {
+            let got = app_ver(v).unwrap();
+            assert_eq!(got, want, "{v}");
+            assert!(got > last, "{v}");
+            last = got;
+        }
         // No PS4 form: a patch over 99, a minor or major over 9, not X.Y.Z.
-        for v in ["0.0.100", "0.10.0", "10.0.0", "1.2", "1.2.3.4", "a.b.c", ""] {
+        for v in [
+            "0.0.100", "0.10.0", "10.0.0", "13.1.0", "14.10.0", "14.0.100", "22.6.0", "1.2",
+            "1.2.3.4", "a.b.c", "",
+        ] {
             assert_eq!(app_ver(v), None, "{v}");
         }
         assert!(app_ver(crate::VERSION).is_some(), "VERSION has no PS4 form");
         let script = include_str!("../../../../apps/play/tools/ps4-build.sh");
         assert!(script.contains(&format!("title_id={}", PLAY.title_id)));
-        assert!(script.contains("$1 * 10 + $2, $3"));
+        assert!(script.contains("$1 < 14 ? $1 * 10 + $2 : 14 + ($1 - 14) * 10 + $2"));
         // Minion's build: its title, and the same NN.NN rule.
         let script = include_str!("../../../../apps/minion/tools/build.sh");
         assert!(script.contains(&format!("title_id={}", MINION.title_id)));
-        assert!(script.contains("$1 * 10 + $2, $3"));
+        assert!(script.contains("$1 < 14 ? $1 * 10 + $2 : 14 + ($1 - 14) * 10 + $2"));
     }
 
     #[test]

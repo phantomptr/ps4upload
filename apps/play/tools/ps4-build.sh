@@ -22,9 +22,10 @@ title_id=FAKE99264
 content_id=UP9000-FAKE99264_00-PS4UPLOADPLAY000
 title='PS4Upload Play'
 # APP_VER/VERSION has two parts, NN.NN: major x 10 + minor, then the patch ("0.0.10" -> 00.10,
-# "0.0.30" -> 00.30, "0.1.2" -> 01.02, "1.0.0" -> 10.00), so every release counts up. (It was
-# major, then minor x 30 + patch, which stopped at 0.0.29: each release up to it maps the same.)
-app_ver=$(awk -F. '{ if ($1 > 9 || $2 > 9 || $3 > 99) exit 1; printf "%02d.%02d", $1 * 10 + $2, $3 }' "$root/../../VERSION") || {
+# "0.0.30" -> 00.30), so every release counts up. From 14.0.0 on, where PS4Upload went on from
+# 0.0.37 to PS5Upload's number, the first part starts at 14: "14.0.0" -> 14.00, "14.0.12" -> 14.12,
+# "14.1.0" -> 15.00, "15.0.0" -> 24.00. (There is no 10 to 13.)
+app_ver=$(awk -F. '{ n = $1 < 14 ? $1 * 10 + $2 : 14 + ($1 - 14) * 10 + $2; if (($1 > 9 && $1 < 14) || $2 > 9 || $3 > 99 || n > 99) exit 1; printf "%02d.%02d", n, $3 }' "$root/../../VERSION") || {
     echo "VERSION $(cat "$root/../../VERSION") has no PS4 APP_VER form (NN.NN)" >&2
     exit 2
 }

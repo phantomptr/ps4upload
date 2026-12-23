@@ -6,15 +6,71 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-- **Pair for Remote Play with one press.** In **Play › Set up**, press **Pair**: the PS4 makes the number by
-  itself, and there is nothing to type. Your PS4 needs the new helper for it. If it doesn't work on yours,
-  the form for the PS4's PIN is still there. Tested on a PS4 Pro (FW 9.00) only.
+PS4Upload and PS5Upload now share one design and one version number, so this version is 14.0.0. It also
+holds everything planned for 0.0.38. **Send the helper again after updating.**
+
+**New**
+
+- **Say what you want.** Press Ctrl+K (Cmd+K on a Mac) and type it: "how much space is left", "wake the
+  living room", "install Neon Drift". A card says what will happen, with one button to do it. It needs no
+  AI and understands all 21 languages.
+- **Share your screen with a friend.** Press it on Home or in Play, and you get a link to send. Your friend
+  opens it in any browser: nothing to install, for them or on your PS4. Rooms have had little testing on
+  real PS4s so far.
+- **Automations.** Under **Settings › Automations**, PS4Upload does things by itself at a set time: wake the
+  PS4, install new packages from a folder, back up its saves, then rest mode. It works with the window
+  closed. Your scheduled tasks are there too. Backups and rest mode were tested on a PS4 Pro (FW 9.00);
+  waking and installing were not yet.
+- **Alerts on your phone.** Get a message when an install finishes, an upload fails, saves are backed up or
+  a PS4 runs hot: over ntfy, Discord, Telegram or your own webhook, with quiet hours. Set it up under
+  **Settings › Notifications**.
+- **Save backups show the moment they were made:** a picture, what the game says about the save and how long
+  you had played. Tested on a PS4 Pro (FW 9.00).
+- **Your play time as a picture.** **Activity & Logs › Stats** shows how long you played each game, as a card
+  to save and share. PS4Upload counts it while it runs.
+- **Match another PS4.** **Backup & Restore › Match another PS4** copies over the games and saves your other
+  PS4 doesn't have. Nothing there is replaced or deleted. Not tested between two PS4s yet.
+- **Install a package from its parts, right on the PS4.** Choose **Install** on the first part in Files or
+  Minion (`Game.pkg.0`, `Game_0.pkg` or `Game.pkg.001` and so on). If a part is missing, PS4Upload says
+  which. Not tested on a PS4 yet.
+- **Home Assistant.** See your PS4s there: on, resting or off, the game that runs and the temperatures. If
+  you allow it, it can wake them and put them in rest mode. It needs an MQTT broker. Not tested with a PS4 yet.
+- **Remote Play on PS4s below firmware 8.00.** They speak an older language, which PS4Upload now knows too.
+  Not tested on such a PS4 yet. Thanks to SzDredd for the reports.
+- **Android: progress on the lock screen, and a widget** that shows whether your PS4s are on and what they
+  play. Not tested on a phone yet.
+
+**Easier**
+
+- **One place to switch PS4s.** A list with a colour, the name and what each PS4 is doing. One click
+  switches, and you stay on the page you are on.
+- **Send helper says each step and how it ended.** With GoldHEN, one press starts the ELF loader and sends
+  the helper. Not tested on a PS4 yet.
+- **Pair for Remote Play with one press.** The PS4 makes the number by itself. If that doesn't work on
+  yours, the form for the PS4's PIN is still there. Tested on a PS4 Pro (FW 9.00) only.
+- **A PS4 that doesn't answer** has buttons to look for it, wake it or send the helper. If its address
+  changed, one press switches to the new one.
+- **If your PS4 can't download from this computer,** you hear it before the install starts, and can copy the
+  package to the PS4 first instead. An update waits for its game instead of failing with it.
+- **A new look for Home:** what is running comes first, with the game's picture, and the card for Play takes
+  its colours from the game you played last.
+- **Better translations.** About 3,600 texts were corrected, some of which said the wrong thing. French,
+  Turkish and Indonesian now address you in one way.
+
+**Fixed**
+
+- **Screenshots know their game.** On a PS4, every picture was listed under the same wrong name, so the
+  filter and the link from a game's page didn't work.
+- **Nothing starts on a PS4 that is falling asleep.** It says it is in rest mode at once, but still answers
+  for a while. An automation or a save backup in that moment may have left a PS4 stuck.
+- **Scheduled rest mode is more careful:** the PS4 stays on while a game is open or someone uses Remote Play
+  or a room, and running work is waited for, also from another device.
+- **A room opens only when you press the button,** and its link works for as long as the room is open.
+- **"Uninstall and install again" checks the package first,** so a missing part no longer costs you the game.
+- **The fan card shows the PS4's real setting** instead of assuming 79 °C.
 - **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
   sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by
   the sign-in's files. Not tested on 5.05 yet.
-- **Play setup says when the PS4's firmware is too old for it.** Remote Play in PS4Upload is made for
-  firmware 8.00 and newer. An older PS4 refuses to pair, and the app never said why. Thanks to SzDredd for
-  both reports.
 - **Safer uploads: AVA1 1.0.23.** Many fixes in the part that moves your files. A file that changed while
   an upload was stopped can't end up half old and half new, files you removed meanwhile are not sent, and
   some uploads no longer hang. Tested on a PS4 Pro (FW 9.00): 950 MB and 3,000 small files, stopped,
