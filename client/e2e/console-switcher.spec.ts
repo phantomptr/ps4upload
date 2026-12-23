@@ -344,6 +344,36 @@ for (const [look, theme, lang, contrast] of [
   });
 }
 
+test.describe("a tablet", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+
+  test("a long press on another PS4 opens its menu and does not switch", async ({ page }) => {
+    await start(page, [A, B]);
+    const box = (await switcher(page, B).boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + 60, y: box.y + box.height / 2 }] });
+    await expect(menu(page)).toBeVisible();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    // Letting go neither closes it nor switches.
+    await page.waitForTimeout(400);
+    await expect(menu(page)).toBeVisible();
+    await expect(switcher(page, A)).toHaveAttribute("aria-current", "true");
+    await menu(page).getByRole("menuitem", { name: "Move up" }).tap();
+    await expect.poll(() => shownAddrs(page)).toEqual([B.addr, A.addr]);
+    await switcher(page, B).tap();
+    await expect(switcher(page, B)).toHaveAttribute("aria-current", "true");
+  });
+});
+
+test("a system contrast theme still frames the PS4 on show", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await start(page, [A, B]);
+  const outline = (c: Ps4) => page.locator(`[data-console-tab="${c.addr}"]:visible`).evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(await outline(A)).toBe("solid");
+  expect(await outline(B)).toBe("none");
+  await shot(page, "look-forced-colors");
+});
+
 test.describe("phone", () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
 

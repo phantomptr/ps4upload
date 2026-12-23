@@ -28,9 +28,8 @@ export function NeedConsole() {
   );
 }
 
-/** The PS4 a screen works with. The console tabs above every screen name it now (the one on
- *  show is the filled pill), so a screen no longer repeats it under its title; a screen reader
- *  still hears it. */
+/** The PS4 a screen works with. The console switcher names it beside every screen, so a screen does
+ *  not repeat it under its title; a screen reader still hears it. */
 export function ConsoleLine({ name, addr }: { name?: string; addr: string }) {
   const tr = useTr();
   return (

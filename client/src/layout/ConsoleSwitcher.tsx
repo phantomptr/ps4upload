@@ -181,6 +181,52 @@ function useDetails(addr: string): string {
   return [hostOf(addr), helper ? tr("status_helper_version", { version: helper }) : ""].filter(Boolean).join("\n");
 }
 
+/** How long a finger rests on a row before its menu opens. */
+const HOLD_MS = 500;
+
+/** A long press on a touch screen, by our own clock: an iPad's browser sends no `contextmenu`, and
+ *  where one comes too the menu must not open twice. The click a held finger may end with is not a
+ *  pick: ask `ended` first. */
+function useHold(open: () => void) {
+  const held = useRef<{ x: number; y: number; timer: number; done: boolean } | null>(null);
+  const stop = () => window.clearTimeout(held.current?.timer);
+  useEffect(() => stop, []);
+  return {
+    /** The browser's own long press or right-click. False: the menu is open already. */
+    native: () => {
+      stop();
+      if (held.current?.done) return false;
+      if (held.current) held.current.done = true;
+      return true;
+    },
+    /** Whether this click only ends a hold (a keyboard's click never does). */
+    ended: (e: MouseEvent) => e.detail > 0 && !!held.current?.done,
+    on: {
+      onPointerDown: (e: PointerEvent) => {
+        stop();
+        held.current = null;
+        if (e.pointerType !== "touch") return;
+        const at = {
+          x: e.clientX,
+          y: e.clientY,
+          done: false,
+          timer: window.setTimeout(() => {
+            at.done = true;
+            open();
+          }, HOLD_MS),
+        };
+        held.current = at;
+      },
+      onPointerMove: (e: PointerEvent) => {
+        const h = held.current;
+        if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) stop();
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+    },
+  };
+}
+
 function ConsoleRow({
   c,
   active,
@@ -207,18 +253,25 @@ function ConsoleRow({
   const ref = useRef<HTMLButtonElement | null>(null);
   const name = listedName(c, tr);
   const label = active ? name : tr("console_switch_to", { name });
+  const row = useRef<HTMLLIElement | null>(null);
+  const openMenu = () => {
+    if (row.current) onMenu(row.current, ref.current ?? row.current);
+  };
+  const hold = useHold(openMenu);
   return (
     <li
+      ref={row}
+      {...hold.on}
       data-console-tab={c.addr}
       className={`console-row ${active ? "is-active" : ""} ${dragging ? "opacity-60" : ""} ${dropHere ? "is-drop" : ""}`}
       onContextMenu={(e) => {
         e.preventDefault();
-        onMenu(e.currentTarget, ref.current ?? e.currentTarget);
+        if (hold.native()) openMenu();
       }}
       // The whole row picks, except its menu button. The button inside is for the keyboard: its
       // click comes here.
       onClick={(e: MouseEvent<HTMLElement>) => {
-        if (!(e.target as HTMLElement).closest("[data-console-menu]")) onPick();
+        if (!(e.target as HTMLElement).closest("[data-console-menu]") && !hold.ended(e)) onPick();
       }}
     >
       <button
