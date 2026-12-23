@@ -36,10 +36,15 @@ Another check of the whole app found the problems below.
 - **Switching invites to "Wi-Fi only" takes an open room off the internet at once.**
 - **Internet rooms keep working after the computer changes network,** without starting PS4Upload again.
 - **More routers open the port by themselves** (those with NAT-PMP or PCP but without UPnP).
+- **The port a room opened on your router is closed even when the room ends in a crash.**
 - **A room takes as many players and viewers over the internet as it says.** It stopped at eight.
 - **With two PS4s streaming, friends on the first one keep their picture when they come back.**
 - **On an iPhone, the others are heard without turning your own microphone on.** Not tested on an
   iPhone yet.
+- **Room chat in PS4Upload Play:** a message you sent in the first moment after joining no longer
+  disappears from your own screen. Not tested on a PS4 yet.
+- **PS4Upload Play's room chat** shows how often a line was repeated after you reconnect. Not tested on a
+  PS4 yet.
 - **On a phone, the room says to keep the app open** while friends play.
 
 **Files, servers and packages**
@@ -59,8 +64,20 @@ Another check of the whole app found the problems below.
   reads from was off for a while.
 - **Health and Cleanup leave uploads from your other computers alone** while they run.
 
+- **FTP and WebDAV: a folder that could not be read no longer blocks a copy after you delete it.**
+
 **The rest**
 
+- **On Linux, the app no longer uses a Docker copy of PS4Upload on the same computer as its own.** That
+  one can't see your files, so uploads failed. The two now run side by side.
+- **On Linux, starting PS4Upload a second time no longer breaks the one that runs** (the zip version).
+- **The Linux AppImage's window has its minimise and maximise buttons on Ubuntu,** as your desktop has them.
+- **On Linux without tray icons (GNOME with that extension off), closing the window no longer hides the
+  app** where you can't get it back.
+- **"Rest mode after uploads" still comes when a download or a copy was running** as the upload ended.
+- **The ELF loader's firmware list has the old firmwares too** (4.00 to 5.03, 5.07, 5.53 and 6.02), for when
+  the app can't tell which one your PS4 has. Not tested on them yet.
+- **A payload the ELF loader can't read is refused before it is sent.** It could stop the loader.
 - **When a PS4 gets a new address, its fan setting, cheats, storage name and waiting queue go with it.**
 - **"Rest mode after uploads" waits until nobody has played for five minutes.** It could come between
   two games.
@@ -74,6 +91,9 @@ Another check of the whole app found the problems below.
   says so.
 - **Scheduled tasks** are not run twice when a computer starts with the wrong date.
 - **Mesh Drive** says when the clocks are too far apart to empty its trash.
+- **AI agents: a question you never saw is no longer called your "no".** If your AI app closes the
+  question or can't show it, the agent is told that nobody answered. Nothing runs without your yes, as
+  before.
 
 ## 0.0.36
 

@@ -878,6 +878,15 @@ impl RemoteFs for WebdavFs {
         found.map(|f| if f.is_empty() { "/".into() } else { f.clone() })
     }
 
+    fn forget_unread(&self, path: &str) {
+        let top = normal(path);
+        let mut folders = self.unsized_in.lock().unwrap_or_else(|e| e.into_inner());
+        folders.retain(|f| {
+            !f.strip_prefix(top.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        });
+    }
+
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError> {
         let me = normal(path);
         let item = self.item(path).await?;

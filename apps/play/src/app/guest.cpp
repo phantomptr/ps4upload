@@ -477,14 +477,7 @@ void Guest::handle_room_text(const char *t, std::size_t n) noexcept
             // our own lines come back too (with the engine's id): keep the one already shown
             const bool mine = in.sid >= 0 && in.sid == view_.room.you_sid;
             if (mine && in.x <= 1)
-            {
-                for (int i = chat_.size() - 1; i >= 0; --i)
-                    if (chat_.at(i).mine && chat_.at(i).id < 0)
-                    {
-                        chat_.at(i).id = in.id;
-                        break;
-                    }
-            }
+                chat_.add_echo(in, net::now_us());
             else
                 chat_.add_line(in, net::now_us(), mine);
             view_.chat_unread = chat_.unread();

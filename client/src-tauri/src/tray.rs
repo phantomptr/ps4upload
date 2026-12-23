@@ -54,7 +54,7 @@ pub fn available() -> bool {
             "libappindicator3.so.1",
             "libappindicator3.so",
         ];
-        LIBS.iter().any(|name| {
+        let library = LIBS.iter().any(|name| {
             let Ok(c) = std::ffi::CString::new(*name) else {
                 return false;
             };
@@ -68,12 +68,54 @@ pub fn available() -> bool {
                     true
                 }
             }
-        })
+        });
+        library && !gnome_without_tray()
     }
     #[cfg(not(target_os = "linux"))]
     {
         true
     }
+}
+
+/// GNOME shows no tray icons of its own: an extension does (Ubuntu has it on), and with it off the
+/// icon goes nowhere. Other desktops may show it in ways the session bus doesn't tell of.
+#[cfg(target_os = "linux")]
+fn gnome_without_tray() -> bool {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    is_gnome(&desktop) && watcher_runs() == Some(false)
+}
+
+/// `XDG_CURRENT_DESKTOP` is a list: "ubuntu:GNOME", "GNOME-Classic:GNOME".
+#[cfg(any(target_os = "linux", test))]
+fn is_gnome(desktop: &str) -> bool {
+    desktop.split(':').any(|d| d.eq_ignore_ascii_case("gnome"))
+}
+
+/// Whether something on the session bus takes tray icons; None when the bus does not say in 2 s.
+#[cfg(target_os = "linux")]
+fn watcher_runs() -> Option<bool> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    // Not waited for on this thread's own runtime: the page's command may run on it.
+    tauri::async_runtime::spawn(async move {
+        let ask = async {
+            let bus = zbus::Connection::session().await?;
+            let name = "org.freedesktop.DBus";
+            let reply = bus
+                .call_method(
+                    Some(name),
+                    "/org/freedesktop/DBus",
+                    Some(name),
+                    "NameHasOwner",
+                    &("org.kde.StatusNotifierWatcher",),
+                )
+                .await?;
+            reply.body().deserialize::<bool>()
+        };
+        let _ = tx.send(ask.await.ok());
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(2))
+        .ok()
+        .flatten()
 }
 
 /// Brings the main window back (from the tray, a second launch, the Dock).
@@ -262,5 +304,20 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
             hide_main(window);
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_gnome;
+
+    #[test]
+    fn gnome_is_known_by_its_name_in_the_list() {
+        for d in ["GNOME", "ubuntu:GNOME", "GNOME-Classic:GNOME"] {
+            assert!(is_gnome(d), "{d}");
+        }
+        for d in ["", "KDE", "XFCE", "X-Cinnamon", "sway"] {
+            assert!(!is_gnome(d), "{d}");
+        }
     }
 }

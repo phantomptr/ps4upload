@@ -78,6 +78,8 @@ export function usePayloadSend(addr: string | null): PayloadSend {
   const tr = useTr();
   const port = usePayloadsStore((s) => (addr ? s.ports[addr] : undefined) ?? ELF_LOADER_PORT);
   const sending = useSending((s) => (addr ? s.byAddr[addr] : undefined) ?? null);
-  const send = async (path: string, once = false): Promise<SendResult | null> => (addr ? sendPayload(tr, addr, port, path, once) : null);
+  const send = async (path: string, once = false): Promise<SendResult | null> =>
+    // The port as saved now: one typed just before is saved as Send is pressed.
+    addr ? sendPayload(tr, addr, usePayloadsStore.getState().portFor(addr), path, once) : null;
   return { port, sending, send };
 }

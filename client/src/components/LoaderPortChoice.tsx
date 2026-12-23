@@ -57,6 +57,12 @@ export function useHelperPort(addr: string): PortPick {
   return usePortPick(saved, (p) => set(addr, p), ["9021", "custom"], validHelperPort);
 }
 
+/** Before a send: a field still being typed in is left, which saves its port. A button does not
+ *  take the focus from it everywhere (iPhone). */
+export function leaveField(): void {
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+}
+
 export function PortFields({ port }: { port: PortPick }) {
   const tr = useTr();
   const group = useId();

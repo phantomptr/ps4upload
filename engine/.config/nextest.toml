@@ -1,0 +1,7 @@
+# `make test-engine` where cargo-nextest is installed: each test in a process of its own, so that
+# a room or a router port one test leaves open can't fail the next one.
+
+# Measures how fast pictures go through: alone, or the other tests' load counts too.
+[[profile.default.overrides]]
+filter = 'test(track_bench::)'
+threads-required = 'num-test-threads'

@@ -35,6 +35,20 @@ pub fn engine_start_error() -> Option<String> {
 /// nothing answers, or something else does. A plain HTTP/1.0 request over TCP: the shell needs
 /// no HTTP client for one loopback probe.
 pub async fn version_on(port: u16) -> Option<String> {
+    Some(answer_on(port).await?.version)
+}
+
+/// What an engine says of itself.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Answer {
+    pub version: String,
+    /// It runs in a container (Docker): it sees other files than this app, and keeps its own
+    /// settings, so the app does not take it for its own.
+    pub container: bool,
+}
+
+/// [`version_on`], with the rest of the answer.
+pub async fn answer_on(port: u16) -> Option<Answer> {
     let attempt = async {
         let mut stream = TcpStream::connect((ENGINE_HOST, port)).await.ok()?;
         let req = format!(
@@ -44,14 +58,14 @@ pub async fn version_on(port: u16) -> Option<String> {
         let mut answer = Vec::new();
         // Not read_to_end's own error: what came before one still counts.
         let _ = stream.take(MAX_ANSWER).read_to_end(&mut answer).await;
-        engine_version(&answer)
+        engine_answer(&answer)
     };
     timeout(PROBE_TIMEOUT, attempt).await.ok().flatten()
 }
 
-/// The `version` in a 200 answer of our engine's `/api/version`
+/// What is in a 200 answer of our engine's `/api/version`
 /// (`{"name": "ps4upload-engine", "version": ...}`).
-fn engine_version(answer: &[u8]) -> Option<String> {
+fn engine_answer(answer: &[u8]) -> Option<Answer> {
     let text = String::from_utf8_lossy(answer);
     let (head, body) = text.split_once("\r\n\r\n")?;
     let mut status = head.split_whitespace();
@@ -62,7 +76,10 @@ fn engine_version(answer: &[u8]) -> Option<String> {
     if v["name"] != "ps4upload-engine" {
         return None;
     }
-    Some(v["version"].as_str()?.to_string())
+    Some(Answer {
+        version: v["version"].as_str()?.to_string(),
+        container: v["container"] == true,
+    })
 }
 
 #[cfg(test)]
@@ -72,7 +89,13 @@ mod tests {
     #[test]
     fn only_our_engines_answer_counts() {
         let ok = b"HTTP/1.0 200 OK\r\ncontent-type: application/json\r\n\r\n{\"name\":\"ps4upload-engine\",\"version\":\"0.0.8\"}";
-        assert_eq!(engine_version(ok).as_deref(), Some("0.0.8"));
+        let host = Answer {
+            version: "0.0.8".into(),
+            container: false,
+        };
+        assert_eq!(engine_answer(ok), Some(host));
+        let docker = b"HTTP/1.0 200 OK\r\n\r\n{\"name\":\"ps4upload-engine\",\"version\":\"0.0.8\",\"container\":true}";
+        assert!(engine_answer(docker).is_some_and(|a| a.container));
         // Another program on the port, even one that answers 200, and an engine that is not ready.
         for other in [
             &b"HTTP/1.1 200 OK\r\n\r\n<html>hello</html>"[..],
@@ -82,7 +105,7 @@ mod tests {
             b"SSH-2.0-OpenSSH",
             b"",
         ] {
-            assert_eq!(engine_version(other), None);
+            assert_eq!(engine_answer(other), None);
         }
     }
 

@@ -219,6 +219,7 @@ pub fn run() {
     // anything else starts a thread or the web view.
     #[cfg(target_os = "linux")]
     {
+        linux_gpu::restore_tmpdir();
         linux_gpu::reexec_with_system_libs();
         linux_gpu::apply();
     }
@@ -300,6 +301,10 @@ pub fn run() {
             window_state::on_window_event(_window, _event);
         })
         .setup(|_app| {
+            #[cfg(target_os = "linux")]
+            crash_hook::optional("the desktop's title bar buttons", || {
+                linux_gpu::use_desktop_title_buttons();
+            });
             // Tauri turns an error from setup into a panic with no explanation, and the app is
             // nothing without this window: end here and say why.
             #[cfg(desktop)]

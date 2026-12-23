@@ -4208,6 +4208,7 @@ dependencies = [
  "block2",
  "evdev",
  "futures-util",
+ "gtk",
  "hidapi",
  "jni 0.22.5",
  "libc",

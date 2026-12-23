@@ -55,6 +55,17 @@ describe("rest mode after the uploads", () => {
     expect(now.rested).toBe(1);
   });
 
+  it("waits for a download that goes on after the upload", async () => {
+    const { start, finish } = useActivity.getState();
+    const download = start("download", "Save.zip", { addr: A });
+    finishUpload();
+    await pass(5);
+    expect(now.rested).toBe(0);
+    finish(download, "done");
+    await pass();
+    expect(now.rested).toBe(1);
+  });
+
   it("does not come between two games", async () => {
     now.app = true;
     finishUpload();

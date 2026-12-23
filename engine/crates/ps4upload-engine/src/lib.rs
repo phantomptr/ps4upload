@@ -1550,6 +1550,8 @@ async fn version() -> Json<serde_json::Value> {
     Json(json!({
         "name": "ps4upload-engine",
         "version": VERSION,
+        // The desktop app uses no engine in a container as its own: it sees other files.
+        "container": net_doctor::in_container(),
         // The helper is built into this engine (build.rs); the Docker release checks it.
         "helper_bundled": bundled_helper().is_some(),
         // The web UI over HTTPS: its port and the certificate's SHA-256, for the "Open the secure
