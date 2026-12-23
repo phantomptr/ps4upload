@@ -427,6 +427,8 @@ static void uninstall(mpg_t *pg) {
         mp_result(pg, NAV_GAMES, "warn", mb_str(&t), "/games");
     } else if (!strcmp(err, "not_installed")) {
         mp_fail(pg, NAV_GAMES, "the PS4 says this game is not installed", "/games");
+    } else if (!strcmp(err, "still_there")) {
+        mp_fail(pg, NAV_GAMES, "the PS4 took the request, but the game's files are still there: look again later", "/games");
     } else {
         char why[64];
         if (apps_json_str((const char *)out, n, "code", code, sizeof code) != 0) code[0] = 0;

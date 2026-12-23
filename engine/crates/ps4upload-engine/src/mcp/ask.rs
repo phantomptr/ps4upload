@@ -8,6 +8,12 @@
 //! An approval is a random ticket kept here, not signed data the client carries: it holds for one
 //! run of exactly the call that was shown (tool and arguments), from the same address, for five
 //! minutes.
+//!
+//! The box comes ticked: sending the form is the person's yes, and an app that wants the box
+//! touched before it lets anyone press Accept left them stuck. It is still required, and still has
+//! to come back as true: an app that says "accept" without having shown a form sends none. One that
+//! fills the form in by itself could send it, though, so an answer nobody had the time to give
+//! ([`HUMAN`]) is nobody's: an app was seen to answer within a millisecond (PS5Upload #1315).
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -21,10 +27,12 @@ use super::jsonrpc::META_CLIENT_CAPABILITIES;
 /// The question's key in `inputRequests` and `inputResponses`.
 const KEY: &str = "confirm";
 const TTL: Duration = Duration::from_secs(300);
+/// Quicker than anyone reads the question and presses a key.
+const HUMAN: Duration = Duration::from_secs(1);
 /// Questions open at once; the oldest goes first.
 const OPEN_MAX: usize = 64;
 /// Said first in the question, whatever else the call carries: what decides what it does.
-const FIRST: [&str; 4] = ["console", "method", "path", "query"];
+const FIRST: [&str; 3] = ["method", "path", "query"];
 /// The most of one value the question shows: its start and its end, so nothing hides behind a long
 /// beginning.
 const HEAD_MAX: usize = 200;
@@ -60,6 +68,8 @@ struct Ticket {
 
 pub(crate) struct Asks {
     on: bool,
+    /// [`HUMAN`]; tests answer at once.
+    at_least: Duration,
     open: Mutex<HashMap<String, Ticket>>,
 }
 
@@ -70,8 +80,8 @@ pub(crate) enum Verdict {
     Run,
     /// The `input_required` result to answer with.
     Ask(Value),
-    /// The person said no.
-    Declined,
+    /// The person said no: how, for the log.
+    Declined(&'static str),
     /// An answer came back that is neither a yes nor a no, so nobody is known to have decided.
     Unanswered(NoAnswer),
 }
@@ -86,14 +96,19 @@ pub(crate) enum NoAnswer {
     Incomplete,
     /// No action the standard knows.
     Unreadable,
+    /// Sooner than a person can: the app answered by itself. What it said, for the log.
+    TooSoon(&'static str),
 }
 
 impl NoAnswer {
-    pub(crate) fn for_log(self) -> &'static str {
+    pub(crate) fn for_log(self) -> String {
         match self {
-            Self::Cancelled => "cancelled",
-            Self::Incomplete => "accepted without the \"confirm\" field",
-            Self::Unreadable => "not an answer the standard knows",
+            Self::Cancelled => "cancelled".into(),
+            Self::Incomplete => "accepted without the \"confirm\" field".into(),
+            Self::Unreadable => "not an answer the standard knows".into(),
+            Self::TooSoon(what) => {
+                format!("sent by the app itself, sooner than anyone could read it ({what})")
+            }
         }
     }
 }
@@ -103,23 +118,40 @@ fn verdict_of(answer: &Value) -> Verdict {
     match answer.get("action").and_then(Value::as_str) {
         Some("accept") => match answer.get("content").and_then(|c| c.get(KEY)) {
             Some(Value::Bool(true)) => Verdict::Run,
-            Some(Value::Bool(false)) => Verdict::Declined,
+            Some(Value::Bool(false)) => Verdict::Declined("accepted with the box not ticked"),
             _ => Verdict::Unanswered(NoAnswer::Incomplete),
         },
-        Some("decline") => Verdict::Declined,
+        Some("decline") => Verdict::Declined("declined"),
         Some("cancel") => Verdict::Unanswered(NoAnswer::Cancelled),
         _ => Verdict::Unanswered(NoAnswer::Unreadable),
     }
 }
 
+/// An answer that came `after` the question. None of a person's comes sooner than `at_least`.
+fn timed(verdict: Verdict, after: Duration, at_least: Duration) -> Verdict {
+    if after >= at_least {
+        return verdict;
+    }
+    match verdict {
+        Verdict::Run => Verdict::Unanswered(NoAnswer::TooSoon("accepted")),
+        Verdict::Declined(how) => Verdict::Unanswered(NoAnswer::TooSoon(how)),
+        other => other,
+    }
+}
+
 impl Asks {
     pub(crate) fn from_environment() -> Self {
-        Self::new(std::env::var(ENV).map_or(true, |v| v.trim() != "0"))
+        let at_least = if cfg!(test) { Duration::ZERO } else { HUMAN };
+        Self::new(
+            std::env::var(ENV).map_or(true, |v| v.trim() != "0"),
+            at_least,
+        )
     }
 
-    pub(crate) fn new(on: bool) -> Self {
+    pub(crate) fn new(on: bool, at_least: Duration) -> Self {
         Self {
             on,
+            at_least,
             open: Mutex::default(),
         }
     }
@@ -140,19 +172,21 @@ impl Asks {
         let answer = params.get("inputResponses").and_then(|r| r.get(KEY));
         let state = params.get("requestState").and_then(Value::as_str);
         if let (Some(answer), Some(state)) = (answer, state) {
-            if self.redeem(state, &digest) {
-                return verdict_of(answer);
+            if let Some(after) = self.redeem(state, &digest) {
+                return timed(verdict_of(answer), after, self.at_least);
             }
             // Spent, too old, or for another call: ask again.
         }
         Verdict::Ask(self.question(title, arguments, digest))
     }
 
-    /// Uses the ticket up, whatever the answer was.
-    fn redeem(&self, state: &str, digest: &[u8; 32]) -> bool {
+    /// Uses the ticket up, whatever the answer was: how long ago the question was asked, when it
+    /// was this one.
+    fn redeem(&self, state: &str, digest: &[u8; 32]) -> Option<Duration> {
         let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
-        open.remove(state)
-            .is_some_and(|t| t.digest == *digest && t.at.elapsed() < TTL)
+        let ticket = open.remove(state)?;
+        let after = ticket.at.elapsed();
+        (ticket.digest == *digest && after < TTL).then_some(after)
     }
 
     fn question(&self, title: &str, arguments: &Map<String, Value>, digest: [u8; 32]) -> Value {
@@ -181,13 +215,12 @@ impl Asks {
                 "method": "elicitation/create",
                 "params": {
                     "mode": "form",
-                    "message": format!(
-                        "An AI agent wants to do this on your PS4: {title}.\n{}\nAllow it once?",
-                        shown(arguments)
-                    ),
+                    "message": message(title, arguments),
                     "requestedSchema": {
                         "type": "object",
-                        "properties": { KEY: { "type": "boolean", "title": "Allow it once" } },
+                        "properties": { KEY: {
+                            "type": "boolean", "title": "Allow it once", "default": true,
+                        } },
                         "required": [KEY],
                     },
                 },
@@ -197,13 +230,57 @@ impl Asks {
     }
 }
 
+/// What the person reads. Short, and the PS4 in its first line: an app may show only the first few.
+fn message(title: &str, arguments: &Map<String, Value>) -> String {
+    let mut rest = arguments.clone();
+    let console = rest.remove("console");
+    let on = match console.as_ref().and_then(Value::as_str) {
+        Some(console) => format!("your PS4 ({})", shorten(console)),
+        None => "your PS4".to_string(),
+    };
+    let loses = if says(arguments, "reinstall") {
+        " This uninstalls the game first."
+    } else if arguments.get("keep").is_some_and(Value::is_u64) {
+        " Older automatic save backups past `keep` are deleted."
+    } else if says(arguments, "overwrite") {
+        " Files already there are replaced."
+    } else {
+        ""
+    };
+    format!(
+        "An AI agent wants to do this on {on}: {title}.{loses}\n{}",
+        shown(&rest)
+    )
+    .trim_end()
+    .to_string()
+}
+
+fn says(arguments: &Map<String, Value>, flag: &str) -> bool {
+    arguments.get(flag).and_then(Value::as_bool) == Some(true)
+}
+
+/// Asked about only with this argument set: without it they take nothing away.
+const ASKS_WITH: [(&str, &str); 4] = [
+    ("files_copy", "overwrite"),
+    ("files_extract", "overwrite"),
+    ("files_move", "overwrite"),
+    ("queue_resume", "reinstall"),
+];
+
 /// `api_request` reaches every route, so anything but a read through it is asked about too.
 fn worth_asking(tool: &str, arguments: &Map<String, Value>) -> bool {
     if tool == "api_request" {
         let method = arguments.get("method").and_then(Value::as_str);
         return method.is_some_and(|m| !m.trim().eq_ignore_ascii_case("GET"));
     }
-    ASKS.contains(&tool)
+    // Fewer versions kept: the older save backups go at the next one.
+    let prunes =
+        tool == "saves_auto_backup_set" && arguments.get("keep").is_some_and(Value::is_u64);
+    prunes
+        || ASKS.contains(&tool)
+        || ASKS_WITH
+            .iter()
+            .any(|(name, flag)| *name == tool && says(arguments, flag))
 }
 
 /// Whether this request's client can show a form. An empty `elicitation` object means form mode.
@@ -357,7 +434,7 @@ mod tests {
 
     #[test]
     fn a_yes_runs_the_call_that_was_shown_once() {
-        let asks = Asks::new(true);
+        let asks = Asks::new(true, Duration::ZERO);
         let a = args("/data/a");
         let q = ask(&asks, &a);
         assert_eq!(q["resultType"], "input_required");
@@ -381,7 +458,7 @@ mod tests {
 
     #[test]
     fn a_yes_is_not_for_another_path_or_caller() {
-        let asks = Asks::new(true);
+        let asks = Asks::new(true, Duration::ZERO);
         let a = args("/data/a");
         for (b, who) in [(args("/data/b"), "me"), (args("/data/a"), "someone else")] {
             let q = ask(&asks, &a);
@@ -400,13 +477,13 @@ mod tests {
     #[test]
     fn only_a_yes_runs_and_only_a_no_is_called_one() {
         use NoAnswer::{Cancelled, Incomplete, Unreadable};
-        let asks = Asks::new(true);
+        let asks = Asks::new(true, Duration::ZERO);
         let a = args("/data/a");
         for (answer, wanted) in [
-            (json!({"action": "decline"}), Verdict::Declined),
+            (json!({"action": "decline"}), Verdict::Declined("declined")),
             (
                 json!({"action": "accept", "content": {"confirm": false}}),
-                Verdict::Declined,
+                Verdict::Declined("accepted with the box not ticked"),
             ),
             (json!({"action": "cancel"}), Verdict::Unanswered(Cancelled)),
             (json!({"action": "accept"}), Verdict::Unanswered(Incomplete)),
@@ -437,9 +514,31 @@ mod tests {
         }
     }
 
+    /// An app that answers by itself, with the box as it came, approves nothing.
+    #[test]
+    fn an_answer_nobody_had_the_time_to_give_is_nobodys() {
+        let asks = Asks::new(true, HUMAN);
+        let a = args("/data/a");
+        for (answer, what) in [
+            (yes(), "accepted"),
+            (json!({"action": "decline"}), "declined"),
+        ] {
+            let q = ask(&asks, &a);
+            let v = reply(&asks, &a, "me", &q["requestState"], answer);
+            assert_eq!(v, Verdict::Unanswered(NoAnswer::TooSoon(what)));
+            assert!(NoAnswer::TooSoon(what).for_log().contains(what));
+        }
+        // A person's, a moment later.
+        assert_eq!(timed(Verdict::Run, HUMAN, HUMAN), Verdict::Run);
+        assert_eq!(
+            timed(Verdict::Declined("declined"), HUMAN * 3, HUMAN),
+            Verdict::Declined("declined")
+        );
+    }
+
     #[test]
     fn clients_that_cannot_ask_and_harmless_tools_run() {
-        let asks = Asks::new(true);
+        let asks = Asks::new(true, Duration::ZERO);
         let a = args("/data/a");
         for capability in [json!({}), json!({"elicitation": {"url": {}}})] {
             let p = params(json!({}), capability);
@@ -455,7 +554,7 @@ mod tests {
         ));
         assert_eq!(asks.check("files_list", "List", &a, "me", &p), Verdict::Run);
         assert_eq!(
-            Asks::new(false).check("files_delete", "Delete", &a, "me", &p),
+            Asks::new(false, Duration::ZERO).check("files_delete", "Delete", &a, "me", &p),
             Verdict::Run
         );
         for (method, asked) in [
@@ -489,11 +588,8 @@ mod tests {
         assert!(text.contains("(4680 characters left out)"), "{text}");
         // A long command shows how it ends.
         let command = format!("echo {}; rm -rf /data/games", "a".repeat(3000));
-        let text = of(json!({"command": command, "console": "192.168.1.2"}));
-        assert!(
-            text.starts_with("console: 192.168.1.2\ncommand: echo aaa"),
-            "{text}"
-        );
+        let text = of(json!({ "command": command }));
+        assert!(text.starts_with("command: echo aaa"), "{text}");
         assert!(text.ends_with("; rm -rf /data/games"), "{text}");
         // Many small fields: how many are not shown is said.
         let body: Map<String, Value> = (0..40).map(|i| (format!("f{i:02}"), json!(i))).collect();
@@ -516,7 +612,7 @@ mod tests {
             .unwrap()
             .clone();
         assert_eq!(digest_of("t", &a, "me"), digest_of("t", &b, "me"));
-        let asks = Asks::new(true);
+        let asks = Asks::new(true, Duration::ZERO);
         for i in 0..OPEN_MAX + 5 {
             ask(&asks, &args(&format!("/data/{i}")));
         }
@@ -525,9 +621,51 @@ mod tests {
 
     #[test]
     fn every_tool_named_here_exists_and_is_destructive() {
-        for name in ASKS {
+        for name in ASKS.into_iter().chain(ASKS_WITH.map(|(name, _)| name)) {
             let tool = super::super::tools::find(name).unwrap_or_else(|| panic!("{name}"));
             assert!(tool.is_destructive(), "{name}");
         }
+        for (name, flag) in ASKS_WITH {
+            let tool = super::super::tools::find(name).unwrap();
+            assert_eq!(
+                tool.schema["properties"][flag]["type"], "boolean",
+                "{name}.{flag}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_replaces_or_uninstalls_is_asked_about_only_then() {
+        let of = |v: Value| v.as_object().unwrap().clone();
+        for (tool, flag) in ASKS_WITH {
+            assert!(worth_asking(tool, &of(json!({ flag: true }))), "{tool}");
+            assert!(!worth_asking(tool, &of(json!({ flag: false }))), "{tool}");
+            assert!(!worth_asking(tool, &of(json!({}))), "{tool}");
+        }
+        let set = "saves_auto_backup_set";
+        assert!(worth_asking(set, &of(json!({"keep": 1}))));
+        assert!(!worth_asking(set, &of(json!({"enabled": true}))));
+        let text = message("Set up", &of(json!({"keep": 1})));
+        assert!(text.contains("are deleted"), "{text}");
+    }
+
+    /// An app shows the first few lines: everything that decides fits in them, and nothing is
+    /// left to tick before Accept.
+    #[test]
+    fn the_question_is_short_and_comes_answered_with_yes() {
+        let a = json!({"console": "192.168.1.2", "title_id": "CUSA00001", "what": "game"});
+        let a = a.as_object().unwrap();
+        assert_eq!(
+            message("Uninstall from a PS4", a),
+            "An AI agent wants to do this on your PS4 (192.168.1.2): Uninstall from a PS4.\n\
+             title_id: CUSA00001\nwhat: game"
+        );
+        let a = json!({"id": "q1", "reinstall": true});
+        let text = message("Resume a queue item", a.as_object().unwrap());
+        assert!(text.contains("uninstalls the game first"), "{text}");
+        let q = ask(&Asks::new(true, Duration::ZERO), &args("/data/a"));
+        let schema = &q["inputRequests"]["confirm"]["params"]["requestedSchema"];
+        assert_eq!(schema["properties"]["confirm"]["default"], true);
+        assert_eq!(schema["required"], json!(["confirm"]));
     }
 }

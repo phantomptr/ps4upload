@@ -622,6 +622,8 @@ export interface FoundConsole {
   firmware?: string;
   /** Its helper answers (true) or does not (false); left out by an engine that does not look. */
   helperRunning?: boolean;
+  /** The game or app open on it (its title id), as the PS4 itself says on the network. */
+  runningTitle?: string;
 }
 
 /** Something the engine keeps by address that did not go along to a PS4's new one. */
@@ -677,6 +679,7 @@ export async function discoverConsoles(
       hostId: str(o, "host_id", "hostId") || undefined,
       ...(str(o, "firmware") ? { firmware: str(o, "firmware") } : {}),
       ...(typeof o.helper_running === "boolean" ? { helperRunning: o.helper_running } : {}),
+      ...(str(o, "running_app_titleid") ? { runningTitle: str(o, "running_app_titleid") } : {}),
     });
   }
   return out;

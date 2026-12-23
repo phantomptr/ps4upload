@@ -1,5 +1,6 @@
 /* Remote Play pairing with nothing to type: the PS4 makes the number, the engine pairs with it.
- * Off unless the request asks for it: never run on a PS4 yet. (MgmtText JSON; rp_pair.c)
+ * Tested on a PS4 Pro (9.00). Only for a request that says so: an engine from before rp.status's
+ * `auto_pair` sends a bare one to ask. (MgmtText JSON; rp_pair.c)
  *
  *   rp.request (136) {"experimental":true,"stop_after"?:"load"|"init"|"clear"|"pin","again"?:true}
  *     -> {"ok":true,"account_id":"<b64>","steps":[{"call":"init","rc":"0x00000000"},..],"pin"?:"12345678"}
@@ -38,6 +39,8 @@ typedef struct {
 } rp_pair_ops_t;
 
 int rp_pair_request(const rp_pair_ops_t *ops, const char *body, size_t len, char *out, size_t cap, size_t *out_len);
+/* rp.status's `auto_pair`: no try on this PS4 crashed or hung. */
+int rp_pair_offered(void);
 int rp_pair_cancel(const rp_pair_ops_t *ops, const char *body, size_t len, char *out, size_t cap, size_t *out_len);
 
 /* The two methods on the console; 0, or -1 when the reply does not fit. */

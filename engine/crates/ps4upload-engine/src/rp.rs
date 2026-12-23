@@ -1337,7 +1337,7 @@ pub struct PairBody {
     turn_on_remote_play: bool,
     /// The name to list that user by; read from the PS4 when left out.
     user_name: Option<String>,
-    /// Let the helper make the number. Never tried on a PS4 yet, so left out it does not.
+    /// For testing: let the helper try whatever it says of itself.
     #[serde(default)]
     experimental: bool,
     /// With `experimental`, for testing: end after this step ("load", "init" or "clear"), before
@@ -1352,12 +1352,12 @@ pub struct PairBody {
 const PAIR_REQUEST_TIMEOUT: Duration = Duration::from_secs(75);
 
 /// `POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,
-/// users}`: pairs as the user signed in on the PS4 with nothing to type. The helper makes the
-/// number (`rp.request`); one that cannot answers 501 `unsupported`, and the number is typed
-/// instead (`POST /api/ps4/rp/regist`). Remote Play off: 409 `remote_play_off`; nobody signed in
-/// with an account: 409 `no_account`. The helper makes one only with `experimental`; then a try
-/// that fails is 409 `pairing_failed` with the helper's `err` and `steps`, and with `stop_after`
-/// the answer is `{ok, steps}`.
+/// users}`: pairs as the user signed in on the PS4 with nothing to type. The helper has the PS4
+/// make the number (`rp.request`); one that cannot (`auto_pair` of `rp/status` is false) answers
+/// 501 `unsupported`, and the number is typed instead (`POST /api/ps4/rp/regist`). Nobody signed in
+/// with an account: 409 `no_account`. A try that fails is 409 `pairing_failed` with the helper's
+/// `err` and `steps`. For testing: `experimental` tries whatever the helper says of itself, and
+/// with `stop_after` the answer is `{ok, steps}`.
 pub async fn pair(State(st): State<AppState>, Json(b): Json<PairBody>) -> Response {
     let addr = tri!(need(b.addr.clone()));
     let dir = tri!(data_dir(&st)).to_path_buf();
@@ -1367,76 +1367,44 @@ pub async fn pair(State(st): State<AppState>, Json(b): Json<PairBody>) -> Respon
         // One that is on already, or a helper that cannot: the request below says.
         let _ = call(gen::METHOD_RP_ENABLE, json!({ "scope": "service" })).await;
     }
-    if b.experimental {
-        return pair_experimental(&st, &dir, &addr, b).await;
-    }
-    let v = match call(gen::METHOD_RP_REQUEST, json!({})).await {
-        Ok(v) => v,
-        // The helper does not know the call (it answered), or did not answer at all.
-        Err(r) if r.status() == StatusCode::GATEWAY_TIMEOUT => return *r,
-        Err(r) => {
-            return if call(gen::METHOD_RP_READINESS, json!({})).await.is_ok() {
-                no_auto_pairing()
-            } else {
-                *r
-            }
-        }
-    };
-    let pin = match v["pin"].as_str() {
-        Some(p) => p.trim().to_string(),
-        None => v["pin"]
-            .as_u64()
-            .map(|n| format!("{n:08}"))
-            .unwrap_or_default(),
-    };
-    if v["ok"] != true || ps4upload_rp::parse_manual_pin(&pin).is_err() {
-        let reason = v["err"].as_str().unwrap_or("");
-        st.rp.note_attempt(&addr, false, Some(reason), None);
-        return match reason {
-            "remote_play_off" => (
-                StatusCode::CONFLICT,
-                Json(json!({
-                    "error": "Remote Play is off on this PS4.",
-                    "reason": "remote_play_off",
-                    "code": "remote_play_off",
-                    "service_off": v["service_off"] != false,
-                    "user_off": v["user_off"] == true,
-                })),
-            )
-                .into_response(),
-            "no_account" | "no_user" => api_err(
-                StatusCode::CONFLICT,
-                "no_account",
-                "Nobody with a PSN account is signed in on the PS4. Sign in with the user you \
-                 play as, then try again.",
-            ),
-            _ => no_auto_pairing(),
+    if !b.experimental && !can_pair_alone(&st, &addr).await {
+        // Told apart: a helper that cannot, and none that answers.
+        return match call(gen::METHOD_RP_READINESS, json!({})).await {
+            Ok(_) => no_auto_pairing(),
+            Err(r) => *r,
         };
     }
-    let account = match v["account_id"].as_str().filter(|a| !a.trim().is_empty()) {
-        Some(a) => a.to_string(),
-        None => {
-            let r = call(gen::METHOD_RP_READINESS, json!({})).await;
-            r.ok()
-                .and_then(|r| r["account_id"].as_str().map(str::to_string))
-                .unwrap_or_default()
-        }
+    pair_alone(&st, &dir, &addr, b).await
+}
+
+/// How long what a helper said of pairing by itself is taken as it was.
+const CAN_PAIR_FOR: Duration = Duration::from_secs(60);
+/// Longest a status waits to hear it.
+const CAN_PAIR_WAIT: Duration = Duration::from_millis(1500);
+
+type CanPair = std::collections::HashMap<String, (std::time::Instant, bool)>;
+static CAN_PAIR: std::sync::Mutex<Option<CanPair>> = std::sync::Mutex::new(None);
+
+fn can_pair_book<R>(f: impl FnOnce(&mut CanPair) -> R) -> R {
+    let mut g = CAN_PAIR.lock().unwrap_or_else(|e| e.into_inner());
+    f(g.get_or_insert_with(Default::default))
+}
+
+/// Whether the helper on `addr` can have the PS4 make the number (`rp.status`'s `auto_pair`). No
+/// answer is a no, and is not kept.
+async fn can_pair_alone(st: &AppState, addr: &str) -> bool {
+    let known = can_pair_book(|b| b.get(addr).copied());
+    if let Some((_, can)) = known.filter(|(at, _)| at.elapsed() < CAN_PAIR_FOR) {
+        return can;
+    }
+    let ask =
+        crate::api::text_call_raw(st, Some(addr.to_string()), gen::METHOD_RP_STATUS, json!({}));
+    let Ok(Ok(v)) = tokio::time::timeout(CAN_PAIR_WAIT, ask).await else {
+        return false;
     };
-    if account.trim().is_empty() {
-        let _ = call(gen::METHOD_RP_CANCEL, json!({})).await;
-        return api_err(
-            StatusCode::CONFLICT,
-            "no_account",
-            "The PS4 did not say which PSN account is signed in. Sign in on the PS4 with the \
-             user you play as, then try again.",
-        );
-    }
-    // Not `rp.status` meanwhile: on the PS4's side it would end the pairing being made.
-    let r = complete_pairing(&st, &dir, &addr, pin, account, b.user_name).await;
-    if !r.status().is_success() {
-        let _ = call(gen::METHOD_RP_CANCEL, json!({})).await;
-    }
-    r
+    let can = v["auto_pair"] == true;
+    can_pair_book(|b| b.insert(addr.to_string(), (std::time::Instant::now(), can)));
+    can
 }
 
 /// `GET /api/ps4/rp/capabilities?addr=` → `{ok, auto_pair, libs: [{lib, file, state, code?, have,
@@ -1473,7 +1441,7 @@ pub async fn look_up(State(st): State<AppState>, Json(b): Json<LookBody>) -> Res
 }
 
 /// Pairs with a number the helper has the PS4 make (payload/src/rp_pair.h).
-async fn pair_experimental(st: &AppState, dir: &Path, addr: &str, b: PairBody) -> Response {
+async fn pair_alone(st: &AppState, dir: &Path, addr: &str, b: PairBody) -> Response {
     let Some(c) = st.client.clone() else {
         return crate::no_client();
     };
@@ -1498,6 +1466,16 @@ async fn pair_experimental(st: &AppState, dir: &Path, addr: &str, b: PairBody) -
         let err = v["err"].as_str().unwrap_or("failed");
         st.rp.note_attempt(addr, false, Some(err), None);
         ps4upload_core::clog!(Info, LOG, "pairing without a number: {err}");
+        // One that crashed or hung is the last there: ask again what it can.
+        can_pair_book(|b| b.remove(addr));
+        if err == "no_account" {
+            return api_err(
+                StatusCode::CONFLICT,
+                "no_account",
+                "Nobody with a PSN account is signed in on the PS4. Sign in with the user you \
+                 play as, then try again.",
+            );
+        }
         return (
             StatusCode::CONFLICT,
             Json(json!({
@@ -1540,7 +1518,7 @@ fn no_auto_pairing() -> Response {
 
 /// `GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen,
 /// account_known}],
-/// session, error?}`.
+/// session, auto_pair, error?}`. `auto_pair`: `rp/pair` can pair with no number to type.
 pub async fn status(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Response {
     let addr = tri!(need(q.addr));
     let stored = st.data_dir.as_deref().and_then(|d| load(d, &addr));
@@ -1552,6 +1530,7 @@ pub async fn status(State(st): State<AppState>, Query(q): Query<AddrArg>) -> Res
             .map(|d| crate::rp_users::view(d, &addr))
             .unwrap_or_default(),
         "session": Phase::Idle.as_str(),
+        "auto_pair": can_pair_alone(&st, &addr).await,
     });
     if let Some(s) = stored {
         v["nickname"] = json!(s.creds.nickname);

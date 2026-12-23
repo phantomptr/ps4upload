@@ -186,9 +186,13 @@ pub(crate) fn refused(
             super::access::refusal(state.access().locked())
         )));
     }
-    check_arguments(&tool.schema, arguments)
-        .err()
-        .map(ToolOutput::error)
+    if let Err(problem) = check_arguments(&tool.schema, arguments) {
+        return Some(ToolOutput::error(problem));
+    }
+    match tool.kind {
+        Kind::Generic => api::refused(state, arguments),
+        _ => None,
+    }
 }
 
 /// Runs a tool: checks read-only mode and the arguments, then the tool itself.

@@ -5143,6 +5143,8 @@ const zhTW: Translations = {
   play_setup_play_body: "開啟暢玩並點開始：應用程式會喚醒休眠的主機、登入並串流。出現第一個畫面時這一步就會打勾。",
   play_setup_start: "開始玩",
   play_setup_all_done: "暢玩已就緒",
+  play_setup_old_fw_title: "這台 PS4 的韌體太舊，無法使用 Play",
+  play_setup_old_fw_body: "這台 PS4 的韌體是 {firmware}。PS4Upload 的 Remote Play 適用於 8.00 及更新的韌體：無論下面的步驟顯示什麼，較舊的 PS4 都會拒絕配對。PS4Upload 的其他功能照常可用。",
   play_setup_stock_title: "PS4 沒有越獄？遙控遊玩照樣能用",
   play_setup_stock_body: "下面需要小幫手的步驟可以先不管。暢玩房間、從這裡啟動遊戲以及主機本身的檢查需要已越獄並執行小幫手的 PS4。",
   play_setup_user_gone_title: "{user} 已經不在 PS4 上了",

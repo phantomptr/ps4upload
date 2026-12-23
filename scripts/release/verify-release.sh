@@ -72,7 +72,7 @@ while IFS= read -r name; do
   elif [[ "$size" == 0 ]]; then
     echo "FAIL  empty: $name"; fail=1
   # The whole Linux app is about 190 MB: a build tool was once packed in place of it.
-  elif [[ "$name" == PS4Upload-*linux*.@(AppImage|zip) ]] && (( size < 100 * 1024 * 1024 )); then
+  elif [[ "$name" == PS4Upload-*linux*.AppImage || "$name" == PS4Upload-*linux*.zip ]] && (( size < 100 * 1024 * 1024 )); then
     echo "FAIL  too small to hold the app ($(human "$size")): $name"; fail=1
   else
     printf 'ok    %10s  %s\n' "$(human "$size")" "$name"

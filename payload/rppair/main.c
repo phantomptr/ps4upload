@@ -1,14 +1,17 @@
 /* The helper's pairing program (src/rp_pair_wire.h): asks the PS4 for a Remote Play pairing number,
  * in a process of its own, so a call that crashes or never comes back does not take the helper
- * along. Never sent by hand: without the helper's slot filled in it does nothing. Not tested on a
- * PS4 yet.
+ * along. Never sent by hand: without the helper's slot filled in it does nothing.
  *
- * The calls, as PS5Upload's helper makes them on a PS5 (its remoteplay.c and rp_pair.c): that a
- * PS4 takes them the same way is not known, only that its libSceRemoteplay has them (9.00):
+ * The calls, as PS5Upload's helper makes them on a PS5 (its remoteplay.c and rp_pair.c). Seen to work
+ * on a PS4 Pro (9.00, 2026-12-23), after this one, which this process has to make itself: without it
+ * sceRemoteplayInitialize never comes back (2026-12-11):
+ *   int sceUserServiceInitialize(void *params)            (NULL); 0x80960003: it was already
  *   int sceRemoteplayInitialize(void *opt, size_t size)   (0, 0); 0x80FC0003: it was already
  *   int sceRemoteplayNotifyPinCodeError(int code)         1: a number made before is of no use now
  *   int sceRemoteplayGeneratePinCode(uint32_t *pin)
- * sceRemoteplayConfirmDeviceRegist is left out: the engine knows whether the pairing worked.
+ *   int sceRemoteplayConfirmDeviceRegist(uint32_t *status, uint32_t *error)   2 paired, 3 failed, 4 over
+ * The last one ends a pairing for the PS4, one that was called off too: until it is asked, Remote Play
+ * takes no session (port 9295 stays closed; seen on 9.00).
  * Nothing in the registry is read or written. Each call is logged in startup.log before it runs;
  * the number never is. */
 #include <arpa/inet.h>
@@ -31,7 +34,11 @@
 int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags, void *opt, int *res);
 int sceKernelDlsym(int handle, const char *symbol, void **addr);
 
+/* Linked, as apps.c links it: looked up in a copy loaded by hand, it crashed on 9.00. */
+int sceUserServiceInitialize(void *params);
+
 #define ALREADY_INITIALIZED ((int)0x80FC0003)
+#define USER_ALREADY_INITIALIZED ((int)0x80960003)
 
 __attribute__((used)) volatile rpp_slot_t rpp_slot = { RPP_MAGIC, 0, 0, "", "" };
 
@@ -116,6 +123,20 @@ static int wait_word(void) {
     return 0;
 }
 
+/* Asks until the PS4 says the pairing is over (5 s at most). */
+static void finish(int (*confirm)(uint32_t *, uint32_t *)) {
+    uint32_t status[8] = { 0 }, error[8] = { 0 }; /* room around, as for the number */
+    int rc = 0, i;
+    begin("confirm");
+    for (i = 0; i < 20; i++) {
+        rc = confirm(status, error);
+        if (rc != 0 || status[0] >= 2) break;
+        usleep(250 * 1000);
+    }
+    (void)ended("confirm", rc);
+    start_tracef("PAIR over: status %u error 0x%08x", (unsigned)status[0], (unsigned)error[0]);
+}
+
 /* The calls; the word that says how it went. */
 static const char *pair(const char *stop_after) {
     /* The number's own place, with room around it: a PS4 that writes more than 4 bytes there
@@ -127,8 +148,13 @@ static const char *pair(const char *stop_after) {
     int (*init)(void *, size_t) = NULL;
     int (*make)(uint32_t *) = NULL;
     int (*spoil)(int) = NULL;
+    int (*confirm)(uint32_t *, uint32_t *) = NULL;
     void *p;
     int lib, rc, i, more = 0;
+
+    begin("user");
+    rc = ended("user", sceUserServiceInitialize(NULL));
+    if (rc != 0 && rc != USER_ALREADY_INITIALIZED) return "init_failed";
 
     begin("load");
     lib = ended("load", sceKernelLoadStartModule("/system/common/lib/libSceRemoteplay.sprx", 0, NULL, 0, NULL, NULL));
@@ -136,7 +162,8 @@ static const char *pair(const char *stop_after) {
     if ((p = find(lib, "sceRemoteplayInitialize"))) memcpy(&init, &p, sizeof p);
     if ((p = find(lib, "sceRemoteplayGeneratePinCode"))) memcpy(&make, &p, sizeof p);
     if ((p = find(lib, "sceRemoteplayNotifyPinCodeError"))) memcpy(&spoil, &p, sizeof p);
-    if (!init || !make || !spoil) return "not_there";
+    if ((p = find(lib, "sceRemoteplayConfirmDeviceRegist"))) memcpy(&confirm, &p, sizeof p);
+    if (!init || !make || !spoil || !confirm) return "not_there";
     if (strcmp(stop_after, "load") == 0) return "ok";
 
     begin("init");
@@ -159,13 +186,17 @@ static const char *pair(const char *stop_after) {
         say("pin %08u", (unsigned)box.pin);
         rc = wait_word();
         start_tracef("PAIR the helper said %s", rc ? "paired" : "no more");
-        if (rc) return "ok";
+        if (rc) {
+            finish(confirm);
+            return "ok";
+        }
     } else {
         start_trace("PAIR what it wrote is not a number of 8 digits");
         rc = -1;
     }
     begin("clear");
     (void)ended("clear", spoil(1));
+    finish(confirm);
     return rc < 0 ? "bad_pin" : "ok";
 }
 

@@ -6,6 +6,48 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Pair for Remote Play with one press.** In **Play › Set up**, press **Pair**: the PS4 makes the number by
+  itself, and there is nothing to type. Your PS4 needs the new helper for it. If it doesn't work on yours,
+  the form for the PS4's PIN is still there. Tested on a PS4 Pro (FW 9.00) only.
+- **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
+  sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by
+  the sign-in's files. Not tested on 5.05 yet.
+- **Play setup says when the PS4's firmware is too old for it.** Remote Play in PS4Upload is made for
+  firmware 8.00 and newer. An older PS4 refuses to pair, and the app never said why. Thanks to SzDredd for
+  both reports.
+- **Safer uploads: AVA1 1.0.23.** Many fixes in the part that moves your files. A file that changed while
+  an upload was stopped can't end up half old and half new, files you removed meanwhile are not sent, and
+  some uploads no longer hang. Tested on a PS4 Pro (FW 9.00): 950 MB and 3,000 small files, stopped,
+  changed and resumed.
+- **PS4Upload's own ELF loader can't be stopped by a broken payload.** It refuses such a file and goes on.
+  Tested on a PS4 Pro (FW 9.00); still not tested on 13.52 to 14.04.
+- **Uninstall says it is done only when the game's files are gone.** Before, the space could still be
+  taken. If they are still there after 15 seconds, PS4Upload tells you.
+- **Nothing is sent to a PS4 by itself while a game is open on it.** If you turned on automatic bring-up,
+  reconnecting or helper updates, they wait until you close the game. Buttons you press work as before.
+- **Android: a mouse belongs to the game in Remote Play.** With a mouse or a keyboard cover's touchpad, the
+  tablet's own pointer no longer moves over the picture, and a double click no longer leaves full screen.
+  The release shortcut gives the mouse back. Not tested on a tablet yet.
+- **AI agents: Accept works at once.** When PS4Upload asks you before something risky, "Allow it once" is
+  already ticked, so Accept is your yes and Decline your no. Before, Accept stayed blocked until you
+  ticked it. The question is shorter too, so nothing of it is cut off. Tried in Claude Code.
+  An AI app that answers by itself, faster than anyone can read, approves nothing.
+- **AI agents: you are asked in more cases:** before a game is uninstalled to install it again from the
+  queue, before copying, moving or unpacking replaces files, and before fewer save backups are kept. And if the file that keeps "agents
+  can only look" is damaged, agents can only look; before, they could change things.
+- **"Make room" suggests uninstalling a game only when your Collection has its complete package.** A cut-off
+  file, a missing part or a game folder no longer counts as a copy.
+- **Your PS4 got a new address:** when you switch to it, failed and stopped items in the queue go there too.
+  The queue moves only when PS4Upload is sure it is the same PS4.
+- **Restoring a folder backup** no longer replaces a file on the PS4 that could not be backed up first.
+- **Less left on your computer:** removing an upload from the queue also removes the copy fetched from a
+  server for it, and a folder copy from a server that fails removes what it had written. A copy that two
+  uploads share stays until both are done.
+
+---
+
+## 0.0.37
+
 - **GoldHEN works on firmware 13.52 to 14.04 (#188, #190).** No release of the ELF loader starts there,
   so PS4Upload now brings its own build of it. Press "Start the ELF loader with GoldHEN" and the app
   sends it for you; nothing is downloaded. It is also used on some old firmwares that no release

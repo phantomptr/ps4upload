@@ -71,6 +71,8 @@ struct NodeState {
     devices: bool,
     /// What `rp.request` and `rp.cancel` were asked.
     rp_calls: Vec<serde_json::Value>,
+    /// What `rp.status` says of pairing with no number to type.
+    rp_auto_pair: bool,
     /// Methods it refuses: how many times more, and with which code ([`TestNode::refuse`]).
     refused: std::collections::HashMap<u16, (usize, u16)>,
     /// What runs there, as `node.status` says it in its caps; None, a helper that does not say.
@@ -470,6 +472,10 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             } else {
                 json!({ "ok": false, "err": "hung", "steps": [{ "call": "init", "rc": null }] })
             })
+        }
+        gen::METHOD_RP_STATUS => {
+            let can = state.lock().unwrap().rp_auto_pair;
+            text(json!({ "ok": true, "auto_pair": can, "libs": [] }))
         }
         gen::METHOD_RP_CANCEL => {
             state.lock().unwrap().rp_calls.push(json!({ "cancel": b }));
@@ -1454,6 +1460,10 @@ impl TestNode {
     /// The game in front from now on; None: no game runs.
     pub fn set_game(&self, title: Option<&str>) {
         self.state.lock().unwrap().game = title.map(String::from);
+    }
+
+    pub fn set_rp_auto_pair(&self, can: bool) {
+        self.state.lock().unwrap().rp_auto_pair = can;
     }
 
     pub fn rp_calls(&self) -> Vec<serde_json::Value> {

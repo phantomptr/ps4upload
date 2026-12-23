@@ -5143,6 +5143,8 @@ const ko: Translations = {
   play_setup_play_body: "플레이를 열고 시작을 누르세요: 앱이 휴식 중인 콘솔을 깨우고 로그인해 스트리밍합니다. 첫 화면이 나오면 이 단계가 표시됩니다.",
   play_setup_start: "플레이 시작",
   play_setup_all_done: "플레이 준비 완료",
+  play_setup_old_fw_title: "이 PS4의 펌웨어는 Play를 쓰기에 너무 오래되었습니다",
+  play_setup_old_fw_body: "이 PS4의 펌웨어는 {firmware}입니다. PS4Upload의 Remote Play는 펌웨어 8.00 이상용으로 만들어졌습니다. 그보다 오래된 PS4는 아래 단계의 표시와 관계없이 페어링을 거부합니다. PS4Upload의 다른 기능은 평소처럼 작동합니다.",
   play_setup_stock_title: "탈옥하지 않은 PS4인가요? 리모트 플레이는 그래도 됩니다",
   play_setup_stock_body: "헬퍼가 필요한 아래 단계는 열린 채로 두어도 됩니다. 플레이 룸, 여기서 게임 시작, 콘솔 자체 점검에는 헬퍼가 실행 중인 탈옥한 PS4가 필요합니다.",
   play_setup_user_gone_title: "{user}이(가) 더 이상 PS4에 없습니다",

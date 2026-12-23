@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { foregroundSlot, npState } from "../../api/npSignin";
+import { foregroundSlot, npState, signInThere } from "../../api/npSignin";
 import { Button } from "../../components";
 import { useConsoleRuntime } from "../../state/consoleStatus";
 import { useTr } from "../../state/lang";
@@ -19,7 +19,7 @@ export function useConsoleSignedIn(host: string | null, key: unknown): boolean |
     void (async () => {
       const slot = await foregroundSlot(host, { quiet: true }).catch(() => 0);
       const np = slot > 0 ? await npState(host, slot, { quiet: true }).catch(() => null) : null;
-      if (live) setSignedIn(np ? np.signedIn : null);
+      if (live) setSignedIn(np ? signInThere(np) : null);
     })();
     return () => {
       live = false;

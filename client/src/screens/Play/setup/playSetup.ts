@@ -2,8 +2,9 @@
 // done, from what the app can read. Pure, so the checklist, Home's Play card and the tests agree
 // on every state.
 
-import type { NpState } from "../../../api/npSignin";
+import { signInThere, type NpState } from "../../../api/npSignin";
 import type { RpSignedIn } from "../../../api/remotePlay";
+import { firmwareNumber } from "../../../lib/loaderStart";
 
 export type SetupKey = "connect" | "user" | "account" | "signin" | "service" | "rest" | "pair" | "play";
 
@@ -45,7 +46,7 @@ export function setupStates(i: SetupInput): Record<SetupKey, SetupState> {
   const account = after(user, r ? r.hasAccount : undefined);
   // Only after a restart: the sign-in writes its files at once, the PS4 uses them from the next
   // start.
-  const signin = after(account, i.np ? i.np.signedIn && !i.signInWaitsRestart : undefined);
+  const signin = after(account, i.np ? signInThere(i.np) && !i.signInWaitsRestart : undefined);
   // The app can't read this setting: ticked by hand, or a pairing shows it was on (the PS4 gives
   // the number to pair with only while it is).
   const service: SetupState = i.on || i.paired ? "ok" : signin === "ok" ? "manual" : "wait";
@@ -56,6 +57,13 @@ export function setupStates(i: SetupInput): Record<SetupKey, SetupState> {
   const pair: SetupState = i.paired ? "ok" : service === "ok" ? "todo" : "wait";
   const play: SetupState = i.played ? "ok" : pair === "ok" ? "todo" : "wait";
   return { connect, user, account, signin, service, rest, pair, play };
+}
+
+/** Remote Play here speaks what a PS4 on firmware 8.00 or newer does; an older one refuses to pair
+ *  (80108bff), and nothing in the steps changes that. Not known: not said. */
+export function tooOldForPlay(firmware: string | null | undefined): boolean {
+  const fw = firmwareNumber(firmware);
+  return fw !== null && fw < 800;
 }
 
 /** The step to open: the first one that is not done (a manual one counts as not done, an

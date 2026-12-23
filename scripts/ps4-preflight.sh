@@ -5,6 +5,8 @@
 #   - it is a dynamically linked ELF: it needs an ELF loader (the ELF loader on 9021, or GoldHEN's 9090)
 # Usage: scripts/ps4-preflight.sh [payload/ps4upload.elf]
 set -euo pipefail
+# sort and comm must agree on the order: another locale made comm report symbols that are there.
+export LC_ALL=C
 
 elf="${1:-payload/ps4upload.elf}"
 sdk="${PS4_PAYLOAD_SDK:-/opt/ps4-payload-sdk}"

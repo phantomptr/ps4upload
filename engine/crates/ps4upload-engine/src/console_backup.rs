@@ -267,7 +267,11 @@ async fn copy(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64, Stri
             break;
         }
     }
-    std::fs::write(to, &out).map_err(|e| format!("{}: {e}", to.display()))?;
+    if let Err(e) = std::fs::write(to, &out) {
+        // A full disk, most often: half a file in the backup would look like the whole one.
+        let _ = std::fs::remove_file(to);
+        return Err(format!("{}: {e}", to.display()));
+    }
     Ok(off)
 }
 

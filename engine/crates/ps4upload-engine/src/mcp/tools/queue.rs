@@ -95,7 +95,7 @@ pub(super) fn tools() -> Vec<ToolDef> {
                           already_installed uninstalls that game first (its saves stay): confirm \
                           with the user before that. `over: true` there installs a backport over \
                           that game instead, uninstalling nothing; the PS4 can still refuse.",
-            kind: Kind::Write { idempotent: false },
+            kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
                     "id": item_id(),

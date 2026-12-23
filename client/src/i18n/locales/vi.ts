@@ -5143,6 +5143,8 @@ const vi: Translations = {
   play_setup_play_body: "Mở Chơi và nhấn Bắt đầu: ứng dụng đánh thức máy nếu đang nghỉ, đăng nhập và truyền hình. Bước này được đánh dấu khi có hình đầu tiên.",
   play_setup_start: "Bắt đầu chơi",
   play_setup_all_done: "Chơi đã sẵn sàng",
+  play_setup_old_fw_title: "Firmware của PS4 này quá cũ cho Play",
+  play_setup_old_fw_body: "PS4 này dùng firmware {firmware}. Remote Play trong PS4Upload được làm cho firmware 8.00 trở lên: PS4 cũ hơn sẽ từ chối ghép đôi, dù các bước bên dưới hiển thị gì. Mọi thứ khác trong PS4Upload vẫn hoạt động như thường.",
   play_setup_stock_title: "PS4 chưa jailbreak? Remote Play vẫn hoạt động",
   play_setup_stock_body: "Các bước bên dưới cần trình hỗ trợ có thể để mở. Phòng chơi, mở game từ đây và các kiểm tra của chính máy cần PS4 đã jailbreak có trình hỗ trợ.",
   play_setup_user_gone_title: "{user} không còn trên PS4",

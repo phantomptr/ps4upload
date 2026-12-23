@@ -10,11 +10,14 @@
 //    pointer lock makes), so the cursor stays put and mousemove carries the mouse's deltas in
 //    movementX/movementY. Where the grab does nothing (Linux: tao has no grab) the cursor moves,
 //    and its screen position gives the deltas instead (captureDelta).
+//    The Android app too: its WebView never grants a lock, so the app itself holds the mouse
+//    (androidMouse.ts).
 //
-// The lock is asked for first; in the desktop app, with no lock LOCK_WAIT_MS later, the grab is
+// The lock is asked for first; in the app, with no lock LOCK_WAIT_MS later, the grab is
 // used. Every release puts the cursor back (grab off, visible) whatever state it was in, and never
 // throws: a cursor left grabbed or hidden would take the user's whole Mac.
 
+import { hasAndroidMouse, holdAndroidMouse } from "./androidMouse";
 import { isMacOrLinuxDesktop } from "./platform";
 import { isTauriEnv } from "./tauriEnv";
 
@@ -52,11 +55,20 @@ const tauriGrab: NativeGrab = async (on) => {
   if (bad) throw (bad as PromiseRejectedResult).reason;
 };
 
-let grabImpl: NativeGrab = tauriGrab;
+let androidStop: (() => void) | null = null;
+const androidGrab: NativeGrab = async (on) => {
+  const stop = androidStop;
+  androidStop = null;
+  stop?.();
+  if (on && state.el) androidStop = holdAndroidMouse(state.el);
+};
+
+const appGrab: NativeGrab = (on) => (hasAndroidMouse() ? androidGrab(on) : tauriGrab(on));
+let grabImpl: NativeGrab = appGrab;
 /** The app where the grab stands in for the lock: macOS (WKWebView never locks) and Linux
  *  (WebKitGTK may not). Windows' WebView2 locks; a lock it refuses (asked again right after Esc)
- *  stays refused there, as in Chrome. */
-const grabHere = () => isTauriEnv() && isMacOrLinuxDesktop();
+ *  stays refused there, as in Chrome. And the Android app, whose WebView never locks. */
+const grabHere = () => (isTauriEnv() && isMacOrLinuxDesktop()) || hasAndroidMouse();
 let desktopFn: () => boolean = grabHere;
 let state: CaptureState = { kind: "none", el: null, failed: false, engaged: null };
 const subs = new Set<() => void>();
@@ -238,7 +250,8 @@ export function captureDelta(e: Pick<MouseEvent, "movementX" | "movementY" | "sc
   lastScreen = { x: e.screenX, y: e.screenY };
   const mx = e.movementX || 0;
   const my = e.movementY || 0;
-  if (mx || my || !prev) return [mx, my];
+  // Held by the Android app the mouse has no place: a changed one is a finger's tap.
+  if (mx || my || !prev || androidStop) return [mx, my];
   return [e.screenX - prev.x, e.screenY - prev.y];
 }
 
@@ -246,7 +259,8 @@ export function captureDelta(e: Pick<MouseEvent, "movementX" | "movementY" | "sc
 export function _resetCaptureForTest(opts: { grab?: NativeGrab; desktop?: boolean } = {}): void {
   clearTimer();
   hideCursor(null);
-  grabImpl = opts.grab ?? tauriGrab;
+  grabImpl = opts.grab ?? appGrab;
+  androidStop = null;
   desktopFn = opts.desktop === undefined ? grabHere : () => !!opts.desktop;
   state = { kind: "none", el: null, failed: false, engaged: null };
   pending = null;

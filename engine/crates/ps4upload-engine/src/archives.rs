@@ -248,10 +248,17 @@ pub async fn add_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>) -
             ),
         );
     }
+    // A copy fetched from a network source goes once its upload is over (sources/fetch.rs).
+    let staged = crate::sources::fetch::staged_copy(&c.archive);
     match st.transfers.add_archive(
         c.client, c.addr, c.archive, c.format, c.opts, c.dest, job_id, held,
     ) {
-        Ok(id) => Json(json!({ "id": id })).into_response(),
+        Ok(id) => {
+            if let Some(dir) = staged {
+                crate::sources::fetch::release_after_transfer(st.clone(), id.clone(), dir);
+            }
+            Json(json!({ "id": id })).into_response()
+        }
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
     }
 }

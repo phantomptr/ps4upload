@@ -59,6 +59,8 @@
 #
 # 12) Controllers to the page (PS4UploadPad, client/src/lib/nativePad.ts): a controller the
 #     WebView does not deliver, and no Back or Home from its buttons while a game is played.
+#     And a mouse or a keyboard cover's touchpad while it plays the PS4 (PS4UploadMouse,
+#     client/src/lib/androidMouse.ts): the app holds it, so Android's pointer stays off the picture.
 #
 # 13) "Send to PS4Upload" in other apps' share menus, and opening a .pkg with the app
 #     (ShareIntake.kt, client/src/lib/incomingShare.ts).
@@ -169,7 +171,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 6\n"
+REV = "// ps4upload-patch-rev: 7\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -645,8 +647,18 @@ src = src.replace(anchor, anchor + '''    padWebView = webView
     }, "PS4UploadPad")
     // The controller's touchpad while the app holds the pointer (padCaptureUpdate).
     if (android.os.Build.VERSION.SDK_INT >= 26) {
-      webView.setOnCapturedPointerListener { _, event -> padTouchEvent(event) }
+      webView.setOnCapturedPointerListener { _, event -> mouseEvent(event) || touchpadMouse(event) || padTouchEvent(event) }
     }
+    // A mouse while it plays the PS4 (client/src/lib/androidMouse.ts).
+    webView.addJavascriptInterface(object {
+      @android.webkit.JavascriptInterface
+      fun setActive(active: Boolean) {
+        runOnUiThread {
+          mouseActive = active
+          padCaptureUpdate()
+        }
+      }
+    }, "PS4UploadMouse")
 ''', 1)
 members = '''
   // Controllers forwarded to the page (step 12 of android-postinit-patch.sh). UI thread only.
@@ -813,6 +825,15 @@ members = '''
   }
 
   override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+    if (mouseActive && event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+      // A mouse's side (or right) button, which Android also calls Back: never leaves the game.
+      if (hasSource(event.source, android.view.InputDevice.SOURCE_MOUSE)) return true
+      // A keyboard's Esc, where Android makes it Back (its scan code is still Esc's).
+      if (event.scanCode == 1) {
+        if (event.repeatCount == 0) mouseJs("{key:'Escape',down:${event.action == android.view.KeyEvent.ACTION_DOWN}}")
+        return true
+      }
+    }
     // A pad key the page did not use comes back from the WebView as Android's fallback for it
     // (WebViewClient.onUnhandledKeyEvent; measured: BUTTON_B moved the page back here even when
     // this function answered true for the key itself).
@@ -977,7 +998,7 @@ members = '''
   private fun padCaptureUpdate() {
     if (android.os.Build.VERSION.SDK_INT < 26) return
     val w = padWebView ?: return
-    if (padCaptureWanted()) {
+    if (mouseCaptureWanted() || padCaptureWanted()) {
       if (!w.hasPointerCapture()) {
         // Captured events go to the focused view.
         w.requestFocus()
@@ -988,6 +1009,108 @@ members = '''
       padCaptured = false
       if (w.hasPointerCapture()) w.releasePointerCapture()
     }
+  }
+
+  // A real mouse while it plays the PS4 (the page says when: PS4UploadMouse): the app holds the
+  // pointer (Android 8+), so Android shows none over the picture, and its movement, buttons and
+  // Shift go to the page (window.__ps4uMouse). Fingers go on working as they are.
+  private var mouseActive = false
+
+  private fun mouseJs(body: String) {
+    padWebView?.evaluateJavascript("window.__ps4uMouse&&window.__ps4uMouse($body)", null)
+  }
+
+  // A touchpad too (a tablet's keyboard cover): while one is connected Android would leave its
+  // pointer over the game. A held one says where its fingers are, which touchpadMouse turns into
+  // movement. A controller's touchpad is not a mouse.
+  private fun mouseCaptureWanted(): Boolean {
+    if (!mouseActive || !hasWindowFocus() || padWebView == null) return false
+    for (id in android.view.InputDevice.getDeviceIds()) {
+      val d = android.view.InputDevice.getDevice(id) ?: continue
+      if (d.isVirtual || d.vendorId == sonyVendor) continue
+      if (hasSource(d.sources, android.view.InputDevice.SOURCE_TOUCHPAD) ||
+        hasSource(d.sources, android.view.InputDevice.SOURCE_MOUSE)) return true
+    }
+    return false
+  }
+
+  private fun mouseMove(event: android.view.MotionEvent, dx: Float, dy: Float) {
+    val shift = (event.metaState and android.view.KeyEvent.META_SHIFT_ON) != 0
+    mouseJs("{dx:$dx,dy:$dy,b:${event.buttonState and 31},shift:$shift}")
+  }
+
+  private fun mouseEvent(event: android.view.MotionEvent): Boolean {
+    if (!mouseActive || !hasSource(event.source, android.view.InputDevice.SOURCE_MOUSE_RELATIVE)) return false
+    if (event.device?.vendorId == sonyVendor) return false
+    var dx = 0f
+    var dy = 0f
+    if (event.actionMasked == android.view.MotionEvent.ACTION_MOVE) {
+      dx = event.x
+      dy = event.y
+      // Several moves come as one event.
+      for (i in 0 until event.historySize) {
+        dx += event.getHistoricalX(i)
+        dy += event.getHistoricalY(i)
+      }
+    }
+    mouseMove(event, dx, dy)
+    return true
+  }
+
+  // A held touchpad's fingers as a mouse: they move it, and a press or a short tap clicks (a tap
+  // with two fingers: the right button). Distances are parts of the pad's width, so every pad
+  // moves alike.
+  private var touchpadFingers = 0
+  private var touchpadX = 0f
+  private var touchpadY = 0f
+  private var touchpadMoved = 0f
+  private var touchpadDownAt = 0L
+  private var touchpadMost = 0
+
+  private fun touchpadMouse(event: android.view.MotionEvent): Boolean {
+    if (!mouseActive || !hasSource(event.source, android.view.InputDevice.SOURCE_TOUCHPAD)) return false
+    if (event.device?.vendorId == sonyVendor) return false
+    val action = event.actionMasked
+    val range = event.device?.getMotionRange(android.view.MotionEvent.AXIS_X, event.source)
+    val scale = 1200f / (range?.range?.takeIf { it > 1f } ?: 1200f)
+    // The finger that leaves is still in the event; its place must not count.
+    val leaving = if (action == android.view.MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
+    var n = 0
+    var x = 0f
+    var y = 0f
+    if (action != android.view.MotionEvent.ACTION_UP && action != android.view.MotionEvent.ACTION_CANCEL) {
+      for (i in 0 until event.pointerCount) {
+        if (i == leaving) continue
+        n++
+        x += event.getX(i) * scale
+        y += event.getY(i) * scale
+      }
+    }
+    if (n > 0) {
+      x /= n
+      y /= n
+    }
+    if (action == android.view.MotionEvent.ACTION_DOWN) {
+      touchpadDownAt = event.eventTime
+      touchpadMoved = 0f
+      touchpadMost = 0
+    }
+    if (n > touchpadMost) touchpadMost = n
+    // Only between two events with the same fingers: one more or less moves their middle.
+    val same = n > 0 && n == touchpadFingers
+    val dx = if (same) x - touchpadX else 0f
+    val dy = if (same) y - touchpadY else 0f
+    touchpadMoved += Math.abs(dx) + Math.abs(dy)
+    mouseMove(event, dx, dy)
+    if (action == android.view.MotionEvent.ACTION_UP && event.buttonState == 0 &&
+      touchpadMoved < 12f && event.eventTime - touchpadDownAt < 250) {
+      mouseJs("{b:${if (touchpadMost >= 2) 2 else 1}}")
+      padWebView?.postDelayed({ mouseJs("{b:0}") }, 50)
+    }
+    touchpadFingers = n
+    touchpadX = x
+    touchpadY = y
+    return true
   }
 
   // Android lets the pointer go when the window loses focus: take it again on the way back.

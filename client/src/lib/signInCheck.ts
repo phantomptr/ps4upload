@@ -6,7 +6,7 @@
 // account lost its account ID. This reads them in that order. Pure, so the checklist and the
 // tests agree.
 
-import type { NpState } from "../api/npSignin";
+import { signInThere, type NpState } from "../api/npSignin";
 import type { RpSignedIn } from "../api/remotePlay";
 import { tooNewForSignIn14, type SignInMark, type SignInPhase } from "./signInMark";
 
@@ -39,7 +39,7 @@ export interface SignInCheckInput {
   /** Who uses the PS4 now, or null when unread. */
   read: RpSignedIn | null;
   /** The signed-in user's sign-in state now, or null when unread. */
-  np: Pick<NpState, "signedIn"> | null;
+  np: Pick<NpState, "signedIn" | "activated" | "files"> | null;
   /** The PS4's firmware ("13.52"), when known. */
   firmware?: string | null;
 }
@@ -60,12 +60,12 @@ export function signInCheck({ mark, connected, phase, read: r, np, firmware }: S
   const user = !read ? null : read.signedIn && (read.userId ?? 0) >>> 0 === mark.uid >>> 0;
   const account = !read || !read.signedIn ? null : read.hasAccount;
   // The state read is the signed-in user's: about the sign-in run only when that is its user.
-  const signedIn = restarted !== true || !np || user !== true ? null : np.signedIn;
+  const signedIn = restarted !== true || !np || user !== true ? null : signInThere(np);
   const rows = { helper: connected, restarted, user, account, signed_in: signedIn };
 
   const causes: SignInCause[] = [];
   // (A mark from before the app kept which build it was: 1.4 was the only one then.)
-  const neverRan = mark.build14 !== false && tooNewForSignIn14(firmware) && np?.signedIn !== true;
+  const neverRan = mark.build14 !== false && tooNewForSignIn14(firmware) && !(np && signInThere(np));
   if (!connected) causes.push("helper_away");
   // No restart, user or other file changes that: nothing else is worth trying.
   else if (neverRan) causes.push("firmware");

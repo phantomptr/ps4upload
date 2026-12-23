@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { NpState } from "../../../api/npSignin";
 import type { RpSignedIn } from "../../../api/remotePlay";
-import { nextStep, playReady, setupProgress, setupStates, signInFacts, userFacts, type SetupInput } from "./playSetup";
+import { nextStep, playReady, setupProgress, setupStates, signInFacts, tooOldForPlay, userFacts, type SetupInput } from "./playSetup";
 
 const read = (o: Partial<RpSignedIn> = {}): RpSignedIn => ({
   signedIn: true,
@@ -40,12 +40,21 @@ describe("the steps of Play's setup", () => {
     expect(nextStep(at({ read: null }))).toBe("user");
     expect(nextStep(at({ read: read({ signedIn: false, hasAccount: false }) }))).toBe("user");
     expect(nextStep(at({ read: read({ hasAccount: false }) }))).toBe("account");
-    expect(nextStep(at({ read: read(), np: np({ signedIn: false }) }))).toBe("signin");
+    expect(nextStep(at({ read: read(), np: np({ signedIn: false, files: { authDat: false, configDat: false, accountDat: false, tokenDat: false } }) }))).toBe("signin");
     expect(at({ read: read(), np: np() }).service).toBe("manual");
     expect(nextStep(at({ read: read(), np: np() }))).toBe("service");
     expect(nextStep(at({ read: read(), np: np(), on: true }))).toBe("pair");
     expect(nextStep(at({ read: read(), np: np(), paired: true }))).toBe("play");
     expect(nextStep(setupStates(all))).toBeNull();
+  });
+
+  it("take a sign-in whose online ID the PS4 leaves empty (firmware 5.05)", () => {
+    const noId = np({ signedIn: false, onlineId: "" });
+    expect(at({ read: read(), np: noId }).signin).toBe("ok");
+    expect(nextStep(at({ read: read(), np: noId }))).toBe("service");
+    expect(at({ read: read(), np: noId, signInWaitsRestart: true }).signin).toBe("todo");
+    expect(at({ read: read(), np: np({ signedIn: false, files: { ...noId.files, authDat: false } }) }).signin).toBe("todo");
+    expect(at({ read: read(), np: np({ signedIn: false, activated: false }) }).signin).toBe("todo");
   });
 
   it("hold the sign-in back until the PS4 has restarted", () => {
@@ -64,6 +73,13 @@ describe("the steps of Play's setup", () => {
     expect(nextStep(setupStates({ ...all, restOk: false }))).toBeNull();
     expect(setupProgress(setupStates({ ...all, restOk: false }))).toEqual({ done: 7, total: 7 });
     expect(setupProgress(setupStates(all))).toEqual({ done: 8, total: 8 });
+  });
+});
+
+describe("a PS4 too old for Play", () => {
+  it("is told by its firmware, when that is known", () => {
+    for (const fw of ["5.05", "6.72", "7.55"]) expect(tooOldForPlay(fw), fw).toBe(true);
+    for (const fw of ["8.00", "9.00", "13.52", undefined, ""]) expect(tooOldForPlay(fw), String(fw)).toBe(false);
   });
 });
 

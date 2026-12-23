@@ -429,7 +429,18 @@ static int c_launch(uint16_t port, const char *token, const char *stop_after) {
     return rc;
 }
 
-static const rp_pair_ops_t OPS = { c_account, c_launch, c_kill, c_log, PS4UPLOAD_ROOT "/rp-pair-try",
+/* Named for this program: the one before it hung on every PS4, which says nothing of this one. */
+#define TRY_FILE PS4UPLOAD_ROOT "/rp-pair-try-2"
+
+int rp_pair_offered(void) {
+    /* While one runs its file is there too: not a failed one. */
+    int busy = pthread_mutex_trylock(&g_mu) != 0, ok;
+    ok = busy || g_live.fd >= 0 || access(TRY_FILE, F_OK) != 0;
+    if (!busy) pthread_mutex_unlock(&g_mu);
+    return ok;
+}
+
+static const rp_pair_ops_t OPS = { c_account, c_launch, c_kill, c_log, TRY_FILE,
                                    8000, (RPP_CALL_S + 3) * 1000, (RPP_CALL_S + 3) * 1000 };
 
 int rp_request_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {

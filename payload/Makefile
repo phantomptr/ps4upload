@@ -163,7 +163,7 @@ $(MONO_OBJ): $(MONO_DIR)/monocypher.c $(MONO_DIR)/monocypher.h Makefile
 # sends it to the PS4's ELF loader when a pairing asks for it (src/rp_pair.c).
 $(B)/rppair.elf: rppair/main.c src/start_trace.c $(HEADERS) Makefile ../VERSION
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -Os -o $@ rppair/main.c src/start_trace.c -lpthread
+	$(CC) $(CFLAGS) -Os -o $@ rppair/main.c src/start_trace.c -lpthread -lSceUserService
 	$(STRIP) $@
 
 $(B)/rp_pair_elf.o: src/rp_pair_elf.S $(B)/rppair.elf
@@ -198,6 +198,8 @@ host-test:
 	./$(B)/host/apps_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/pkg_header_selftest tests/pkg_header_selftest.c src/pkg_header.c
 	./$(B)/host/pkg_header_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -o $(B)/host/elfldr_read_selftest tests/elfldr_read_selftest.c ../third_party/elfldr/elfread.c -lpthread
+	./$(B)/host/elfldr_read_selftest ../third_party/elfldr/elfldr-ps4.elf
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
 	./$(B)/host/proc_rules_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread

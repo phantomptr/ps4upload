@@ -175,6 +175,112 @@ async fn a_fetched_copy_is_removed_once_its_upload_is_done() {
     panic!("the copy {} was not removed", local.display());
 }
 
+/// The copy fetched for an item of the queue goes when the item is removed, whether it still waits
+/// or its upload failed, but not while another item reads it. One of an archive goes once that is
+/// extracted.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fetched_copy_goes_with_its_queue_item() {
+    let zip = {
+        use std::io::Write;
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        z.start_file("in.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        z.write_all(b"inside").unwrap();
+        z.finish().unwrap().into_inner()
+    };
+    crate::sources::pool::testing::install_global(&[("/queue-copy/a.zip", zip.as_slice())]);
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let form =
+        json!({ "source": {"name": "NAS", "protocol": "smb", "host": "10.0.0.8", "share": "g"} });
+    let (_, v) = req(a, "POST", "/api/sources", &body(form)).await;
+    let source = v["id"].as_str().unwrap().to_string();
+    let fetched = || async {
+        let b = body(json!({ "path": format!("remote://{source}/queue-copy/a.zip") }));
+        let (_, v) = req(a, "POST", "/api/sources/fetch", &b).await;
+        let local = std::path::PathBuf::from(v["local_path"].as_str().unwrap());
+        let id = v["id"].as_str().unwrap().to_string();
+        for _ in 0..200 {
+            let (_, f) = req(a, "GET", &format!("/api/sources/fetch/{id}"), b"").await;
+            if f["state"] == "done" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(local.is_file());
+        local
+    };
+    let add = |kind: &'static str, request: serde_json::Value, paused: bool| async move {
+        let b =
+            body(json!({"addr": "127.0.0.1", "kind": kind, "request": request, "paused": paused}));
+        let (code, v) = req(a, "POST", "/api/queue", &b).await;
+        assert_eq!(code, 201, "{v}");
+        v["id"].as_str().unwrap().to_string()
+    };
+    let remove = |id: String| async move {
+        let (code, v) = req(a, "POST", &format!("/api/queue/{id}/remove"), b"").await;
+        assert_eq!(code, 200, "{v}");
+    };
+
+    let local = fetched().await;
+    let one = add("upload", json!({"src": &local, "dest": "/data"}), true).await;
+    let two = add("archive", json!({"archive": &local, "dest": "/data"}), true).await;
+    remove(one).await;
+    assert!(local.is_file(), "the other item reads it");
+    remove(two).await;
+    assert!(!local.parent().unwrap().exists());
+
+    // The first of two that read it is done: it stays for the second.
+    let local = fetched().await;
+    let first = add(
+        "upload",
+        json!({"src": &local, "dest": "/data/first"}),
+        false,
+    )
+    .await;
+    let second = add(
+        "upload",
+        json!({"src": &local, "dest": "/data/second"}),
+        true,
+    )
+    .await;
+    queue_wait(a, &first, |v| v["status"] == "done").await;
+    tokio::time::sleep(Duration::from_millis(3000)).await;
+    assert!(local.is_file(), "the other item still needs it");
+    remove(second).await;
+    assert!(!local.parent().unwrap().exists());
+
+    let local = fetched().await;
+    let failed = add(
+        "upload",
+        json!({"src": &local, "dest": "/data/ps4upload/ava/no"}),
+        false,
+    )
+    .await;
+    let v = queue_wait(a, &failed, |v| v["status"] == "failed").await;
+    assert!(v["job"].is_string(), "its upload ran: {v}");
+    assert!(local.is_file(), "kept for a retry");
+    remove(failed).await;
+    assert!(!local.parent().unwrap().exists());
+
+    let local = fetched().await;
+    let done = add(
+        "archive",
+        json!({"archive": &local, "dest": "/data/x"}),
+        false,
+    )
+    .await;
+    queue_wait(a, &done, |v| v["status"] == "done").await;
+    assert_eq!(node.file("/data/x/in.txt").as_deref(), Some(&b"inside"[..]));
+    for _ in 0..100 {
+        if !local.parent().unwrap().exists() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the archive's copy {} was not removed", local.display());
+}
+
 /// Library's Rename on a source: refused while the source does not allow it, then done with the
 /// source's rename, never onto a name already there.
 #[tokio::test(flavor = "multi_thread")]

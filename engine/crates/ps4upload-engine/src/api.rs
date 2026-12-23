@@ -627,11 +627,7 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
     match st.transfers.add_job(c, addr, src, dest, job_id, b.paused) {
         Ok(id) => {
             if let Some(dir) = staged {
-                crate::sources::fetch::release_after_transfer(
-                    st.transfers.clone(),
-                    id.clone(),
-                    dir,
-                );
+                crate::sources::fetch::release_after_transfer(st.clone(), id.clone(), dir);
             }
             Json(json!({ "id": id })).into_response()
         }
@@ -816,10 +812,12 @@ pub(crate) async fn text_call_raw(
     })
 }
 
-/// How long the helper may take to answer: removing an add-on (`pkg.install` `uninstall_addon`)
-/// waits for the PS4's call and then up to 15 s for the add-on's folder to go.
+/// How long the helper may take to answer: removing a game or an add-on (`pkg.install` `uninstall`,
+/// `uninstall_addon`) waits for the PS4's call and then up to 15 s for its files to go.
 pub(crate) fn call_timeout(method: u16, body: &Value) -> std::time::Duration {
-    if method == gen::METHOD_PKG_INSTALL && body["op"] == "uninstall_addon" {
+    if method == gen::METHOD_PKG_INSTALL
+        && (body["op"] == "uninstall_addon" || body["op"] == "uninstall")
+    {
         std::time::Duration::from_secs(45)
     } else {
         ps4upload_ava1::CALL_TIMEOUT

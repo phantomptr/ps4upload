@@ -9,6 +9,7 @@ import { logAction } from "../../lib/appLog";
 import { errorText, needsConnection } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import { formatInstalled } from "../../lib/games";
+import { hasFullCopy } from "../../lib/spacePlan";
 import { errorWords, useActivity } from "../../state/activity";
 import { useLangStore, useTr } from "../../state/lang";
 import { CardTitle } from "./CardTitle";
@@ -38,7 +39,7 @@ export function OnThisPs4Card({
   if (!i) return null;
 
   const remove = async () => {
-    const noCopy = t.kind === "game" && !t.copies.some((c) => c.kind === "game");
+    const noCopy = t.kind === "game" && !hasFullCopy(t);
     const yes = await confirm({
       title: tr("installed_uninstall_confirm_title", { name: t.name }),
       body: (

@@ -1,4 +1,5 @@
 /* Host self-test for rp_probe.c: nothing is loaded unless asked, each library once. */
+#include "rp_pair.h"
 #include "rp_probe.h"
 
 #include <stdio.h>
@@ -21,6 +22,9 @@ static int t_load(const char *p) {
 static int t_look(int h, const char *n) { return h == 5 && strcmp(n, "sceRemoteplayGeneratePinCode") != 0; }
 static const rp_probe_ops_t OPS = { t_file, t_load, t_look };
 
+static int offered = 1;
+int rp_pair_offered(void) { return offered; }
+
 static char out[4096];
 static const char *ask(const char *body) {
     size_t n = 0;
@@ -33,7 +37,10 @@ static const char *ask(const char *body) {
 int main(void) {
     size_t n = 0;
     const char *r = ask("{}");
-    CHECK(loads == 0 && strstr(r, "\"auto_pair\":false") && strstr(r, "not_looked"));
+    CHECK(loads == 0 && strstr(r, "\"auto_pair\":true") && strstr(r, "not_looked"));
+    offered = 0;
+    CHECK(strstr(ask("{}"), "\"auto_pair\":false"));
+    offered = 1;
     CHECK(strstr(r, "\"lib\":\"keyboard\",\"file\":false"));
     (void)ask("{\"look\":\"nothing\"}");
     CHECK(loads == 0);

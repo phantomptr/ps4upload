@@ -8,9 +8,10 @@
 //! for a finished one.
 //!
 //! The engine's own copies are temporary: one whose upload is done or cancelled is removed
-//! ([`release_after_transfer`], started by `POST /api/transfers`), a failed upload keeps it for a
-//! retry, a fetch that failed or was stopped removes what it wrote, and at engine start
-//! [`sweep_staging`] removes any left from more than a day before.
+//! ([`release_after_transfer`], started by `POST /api/transfers` and `/api/transfers/archive`), a
+//! failed upload keeps it for a retry until its queue item is removed, a fetch that failed or was
+//! stopped removes what it wrote (nothing goes on with it), and at engine start [`sweep_staging`]
+//! removes any left from more than a day before.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -139,6 +140,11 @@ pub fn staging_dir_of(root: &Path, src: &Path) -> Option<PathBuf> {
     (id.starts_with('f') && rest.components().count() >= 2).then(|| root.join(id))
 }
 
+/// [`staging_dir_of`] this engine's own folder.
+pub fn staged_copy(src: &Path) -> Option<PathBuf> {
+    staging_dir_of(&staging_root()?, src)
+}
+
 /// An upload in this state no longer needs its copy: done, cancelled, or gone from the queue.
 /// A failed one can be retried, so its copy stays.
 pub fn releases(state: Option<crate::transfers::State>) -> bool {
@@ -155,13 +161,10 @@ fn holds() -> &'static Mutex<HashMap<PathBuf, usize>> {
 /// How often a held copy's upload is looked at.
 const HOLD_POLL: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// Removes the fetch folder `dir` once the upload `transfer` is done or cancelled (and no other
-/// upload reads it). A failed upload keeps it: a retry needs it.
-pub fn release_after_transfer(
-    transfers: Arc<crate::transfers::Transfers>,
-    transfer: String,
-    dir: PathBuf,
-) {
+/// Removes the fetch folder `dir` once the upload `transfer` is done or cancelled and nothing else
+/// reads it: another upload, or an item of the queue that waits or can be resumed. A failed upload
+/// keeps it: a retry needs it.
+pub fn release_after_transfer(st: crate::AppState, transfer: String, dir: PathBuf) {
     *holds()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -170,7 +173,7 @@ pub fn release_after_transfer(
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(HOLD_POLL).await;
-            if releases(transfers.get(&transfer).map(|v| v.state)) {
+            if releases(st.transfers.get(&transfer).map(|v| v.state)) {
                 break;
             }
         }
@@ -186,6 +189,9 @@ pub fn release_after_transfer(
             n == Some(0)
         };
         if last {
+            while dir.exists() && crate::browser_upload::still_needed(&st, &dir) {
+                tokio::time::sleep(HOLD_POLL).await;
+            }
             let _ = tokio::fs::remove_dir_all(&dir).await;
             ps4upload_core::clog!(Info, "sources", "copy {} removed", dir.display());
         }
@@ -390,8 +396,8 @@ pub async fn start(Json(b): Json<FetchBody>) -> Response {
     let base = src.trim_end_matches('/').to_string();
     let is_dir = entry.is_dir;
     let job = Arc::clone(&j);
-    // Our own folder is removed whole when the copy does not finish; a folder the caller gave is
-    // left as it is (only the cut-off file goes).
+    // Our own folder is removed whole when the copy does not finish; in a folder the caller gave,
+    // what this copy wrote goes (`copy_all`).
     let own = b.dest_dir.as_deref().is_none_or(|d| d.trim().is_empty());
     let own_dir = dest.clone();
     tokio::spawn(async move {
@@ -456,12 +462,41 @@ fn same_file(_: &std::fs::Metadata, _: &std::fs::Metadata) -> bool {
     true
 }
 
+/// Copies `files` to `local`. When it does not finish, what it wrote goes again: nothing takes such
+/// a copy up, a full disk would stay full, and the next try would find `local` there already.
 async fn copy_all(
     job: &Job,
     files: &[(String, super::Entry)],
     base: &str,
     is_dir: bool,
     local: &Path,
+) -> Result<(), String> {
+    let mut begun = Vec::new();
+    let r = copy_each(job, files, base, is_dir, local, &mut begun).await;
+    if r.is_err() && is_dir {
+        for (to, _) in begun.iter().filter(|(_, landed)| *landed) {
+            let _ = tokio::fs::remove_file(to).await;
+        }
+        for (to, _) in &begun {
+            // Only empty folders go: something else may have been put there meanwhile.
+            for dir in to.ancestors().skip(1).take_while(|d| d.starts_with(local)) {
+                if tokio::fs::remove_dir(dir).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    r
+}
+
+async fn copy_each(
+    job: &Job,
+    files: &[(String, super::Entry)],
+    base: &str,
+    is_dir: bool,
+    local: &Path,
+    // Each file's place here, and whether this copy put one there.
+    begun: &mut Vec<(PathBuf, bool)>,
 ) -> Result<(), String> {
     for (remote, _) in files {
         let to = if is_dir {
@@ -477,7 +512,11 @@ async fn copy_all(
         } else {
             local.to_path_buf()
         };
+        begun.push((to.clone(), false));
         copy_one(job, remote, &to).await?;
+        if let Some(last) = begun.last_mut() {
+            last.1 = true;
+        }
         job.view
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -736,6 +775,41 @@ mod tests {
         .await;
         let done = wait(v["id"].as_str().unwrap()).await;
         assert_eq!(done["state"], "failed", "{done}");
+    }
+
+    #[tokio::test]
+    async fn a_folder_copy_that_fails_leaves_nothing_in_the_folder_it_was_given() {
+        let r = install_global(&[
+            ("/fetch/broken/a.pkg", b"a"),
+            ("/fetch/broken/sub/b.bin", b"b"),
+            ("/fetch/broken/z:\\x.bat", b"x"),
+        ]);
+        let id = r
+            .store
+            .add(conn("NAS", Protocol::Smb), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let dest = crate::sources::test_dir("fetch-broken");
+        std::fs::write(dest.join("mine.txt"), b"mine").unwrap();
+        // Twice: what the first left would refuse the second as "already there".
+        for _ in 0..2 {
+            let (code, v) = body(
+                start(Json(FetchBody {
+                    path: format!("remote://{id}/fetch/broken"),
+                    dest_dir: Some(dest.display().to_string()),
+                }))
+                .await,
+            )
+            .await;
+            assert_eq!(code, StatusCode::OK, "{v}");
+            let done = wait(v["id"].as_str().unwrap()).await;
+            assert_eq!(done["state"], "failed", "{done}");
+            assert!(done["files_done"].as_u64().unwrap() > 0, "{done}");
+            assert!(!dest.join("broken").exists());
+        }
+        assert!(dest.join("mine.txt").exists());
+        let _ = std::fs::remove_dir_all(&dest);
     }
 
     #[tokio::test]

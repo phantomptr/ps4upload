@@ -5143,6 +5143,8 @@ const ptBR: Translations = {
   play_setup_play_body: "Abra Jogar e toque em Iniciar: o app acorda o console se estiver em repouso, entra e transmite. Este passo é marcado com a primeira imagem.",
   play_setup_start: "Começar a jogar",
   play_setup_all_done: "Jogar está pronto",
+  play_setup_old_fw_title: "O firmware deste PS4 é antigo demais para o Play",
+  play_setup_old_fw_body: "Este PS4 está no firmware {firmware}. O Remote Play no PS4Upload foi feito para o firmware 8.00 e mais novos: um PS4 mais antigo recusa o pareamento, não importa o que as etapas abaixo mostrem. Todo o resto do PS4Upload funciona como sempre.",
   play_setup_stock_title: "PS4 sem jailbreak? O Remote Play funciona mesmo assim",
   play_setup_stock_body: "Os passos abaixo que precisam do assistente podem ficar abertos. A Sala de jogo, iniciar um jogo daqui e as verificações do próprio console precisam de um PS4 com jailbreak e o assistente.",
   play_setup_user_gone_title: "{user} não está mais no PS4",

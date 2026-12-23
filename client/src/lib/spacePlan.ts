@@ -5,7 +5,7 @@
  * Only two kinds of step are ever proposed:
  *  - leftover:  an upload that never finished, or a package file whose game (or that version of
  *               its update) is installed already;
- *  - uninstall: a game whose package the Collection has, so it can be installed again.
+ *  - uninstall: a game whose whole package the Collection has, so it can be installed again.
  * A game with no copy is never proposed. (A PS4 moves a game between its drives only from its own
  * Settings, so there is no "move" step.)
  */
@@ -64,6 +64,12 @@ export function roomOn(volumes: readonly Volume[], drive: SpaceDrive): number | 
   return null;
 }
 
+/** Whether the Collection can install the game again: it has the game's own package, all of it. An
+ *  update or add-on, a cut-off file and a game folder (nothing installs that as it is) are not. */
+export function hasFullCopy(t: Pick<CollectionTitle, "copies">): boolean {
+  return t.copies.some((c) => c.kind === "game" && !c.folder && !c.incomplete);
+}
+
 export function spaceCandidates(o: {
   drive: SpaceDrive;
   /** The Clean Up scan's list. */
@@ -98,7 +104,7 @@ export function spaceCandidates(o: {
     }
   }
   left.sort((a, b) => b.bytes - a.bytes || a.id.localeCompare(b.id));
-  const owned = new Set(o.collection.filter((t) => t.copies.some((c) => c.kind === "game")).map((t) => t.titleId));
+  const owned = new Set(o.collection.filter(hasFullCopy).map((t) => t.titleId));
   const games: SpaceCandidate[] = o.games
     .filter((g) => g.location === o.drive && g.size > 0 && owned.has(g.titleId) && g.titleId !== o.running)
     .map((g) => ({

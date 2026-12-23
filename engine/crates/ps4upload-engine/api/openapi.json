@@ -4031,6 +4031,10 @@
             "description": "It carries an icon (icon0.png) that can be read.",
             "type": "boolean"
           },
+          "incomplete": {
+            "description": "The file is not as long as its header says (a copy that broke off, a part of a split package\nalone): it cannot be installed.",
+            "type": "boolean"
+          },
           "kind": {
             "description": "\"game\" | \"update\" | \"addon\" | \"other\"",
             "type": "string"
@@ -4082,6 +4086,7 @@
           "content_type",
           "has_icon",
           "folder",
+          "incomplete",
           "modified"
         ],
         "type": "object"
@@ -8378,7 +8383,7 @@
             "type": "boolean"
           },
           "experimental": {
-            "description": "Let the helper make the number. Never tried on a PS4 yet, so left out it does not.",
+            "description": "For testing: let the helper try whatever it says of itself.",
             "type": "boolean"
           },
           "stop_after": {
@@ -10287,7 +10292,7 @@
     },
     "/api/consoles/move": {
       "post": {
-        "description": "`POST /api/consoles/move {from, to}` → `{ok, from, to, stores:{save_backups, schedules,\nremote_play, fan, cheats, drive_names, queue, mesh_drives}, left:[{store, name?, why}]}`: each of\n`stores` is `moved`, `none` (nothing there), `refused` (it stays) or `failed`, and `left` says why\nfor each that stays: `exists` (`to` has its own), `running` (an item of the queue runs at the old\naddress: again when it ended), `linked` or `not_checked` (a drive, with its `name`), or the error.\n`ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing\nmoved then.",
+        "description": "`POST /api/consoles/move {from, to}` → `{ok, from, to, stores:{save_backups, schedules,\nremote_play, fan, cheats, drive_names, queue, mesh_drives}, left:[{store, name?, why}]}`: each of\n`stores` is `moved`, `none` (nothing there), `refused` (it stays) or `failed`, and `left` says why\nfor each that stays: `exists` (`to` has its own), `running` (an item of the queue runs at the old\naddress: again when it ended), `linked` (a drive, with its `name`), `not_checked` (a drive or the\nqueue: the PS4 at `to` could not be shown to be the same one), or the error.\n`ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing\nmoved then.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -16898,12 +16903,6 @@
                   "anyOf": [
                     {
                       "$ref": "#/components/schemas/Error"
-                    },
-                    {
-                      "properties": {
-                        "error": {}
-                      },
-                      "type": "object"
                     },
                     {
                       "properties": {
@@ -30612,7 +30611,7 @@
     },
     "/api/ps4/rp/pair": {
       "post": {
-        "description": "`POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,\nusers}`: pairs as the user signed in on the PS4 with nothing to type. The helper makes the\nnumber (`rp.request`); one that cannot answers 501 `unsupported`, and the number is typed\ninstead (`POST /api/ps4/rp/regist`). Remote Play off: 409 `remote_play_off`; nobody signed in\nwith an account: 409 `no_account`. The helper makes one only with `experimental`; then a try\nthat fails is 409 `pairing_failed` with the helper's `err` and `steps`, and with `stop_after`\nthe answer is `{ok, steps}`.",
+        "description": "`POST /api/ps4/rp/pair {addr, turn_on_remote_play?}` → `{ok, nickname, mac, user_name,\nusers}`: pairs as the user signed in on the PS4 with nothing to type. The helper has the PS4\nmake the number (`rp.request`); one that cannot (`auto_pair` of `rp/status` is false) answers\n501 `unsupported`, and the number is typed instead (`POST /api/ps4/rp/regist`). Nobody signed in\nwith an account: 409 `no_account`. A try that fails is 409 `pairing_failed` with the helper's\n`err` and `steps`. For testing: `experimental` tries whatever the helper says of itself, and\nwith `stop_after` the answer is `{ok, steps}`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -30629,6 +30628,15 @@
               "application/json": {
                 "schema": {
                   "anyOf": [
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "steps": {}
+                      },
+                      "type": "object"
+                    },
                     {
                       "properties": {
                         "mac": {},
@@ -30648,15 +30656,6 @@
                         }
                       },
                       "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "ok": {
-                          "type": "boolean"
-                        },
-                        "steps": {}
-                      },
-                      "type": "object"
                     }
                   ]
                 }
@@ -30666,7 +30665,7 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
+            "description": "Refused by the engine's address, Origin or Host guards."
           },
           "409": {
             "content": {
@@ -30675,22 +30674,6 @@
                   "anyOf": [
                     {
                       "$ref": "#/components/schemas/Error"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "error": {
-                          "type": "string"
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "service_off": {},
-                        "user_off": {}
-                      },
-                      "type": "object"
                     },
                     {
                       "properties": {
@@ -30725,10 +30708,6 @@
           "502": {
             "$ref": "#/components/responses/Error",
             "description": "The console or remote end failed"
-          },
-          "504": {
-            "$ref": "#/components/responses/Error",
-            "description": "The console or remote end timed out"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -31696,7 +31675,7 @@
     },
     "/api/ps4/rp/status": {
       "get": {
-        "description": "`GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen,\naccount_known}],\nsession, error?}`.",
+        "description": "`GET /api/ps4/rp/status?addr=` → `{registered, nickname?, mac?, users: [{id, name, chosen,\naccount_known}],\nsession, auto_pair, error?}`. `auto_pair`: `rp/pair` can pair with no number to type.",
         "parameters": [
           {
             "in": "query",
@@ -31720,6 +31699,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "auto_pair": {
+                      "type": "boolean"
+                    },
                     "registered": {
                       "type": "boolean"
                     },

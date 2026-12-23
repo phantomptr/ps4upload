@@ -14,8 +14,8 @@
  *
  * It only looks: none of the calls is made here (rp_pair.h has pairing). Looking one
  * up loads its library into the helper, which runs the library's own start code, so it is done only
- * when asked, one library at a time and once per run of the helper. `auto_pair` stays false until
- * the calls are known. */
+ * when asked, one library at a time and once per run of the helper. `auto_pair`: the number can be
+ * made here (rp_pair_offered). */
 #ifndef PS4UPLOAD_RP_PROBE_H
 #define PS4UPLOAD_RP_PROBE_H
 

@@ -1,11 +1,443 @@
---- a/uri.c
-+++ b/uri.c
-@@ -18,196 +18,8 @@
- #include <stdlib.h>
- #include <string.h>
- #include <unistd.h>
+diff --color -ruN a/elfldr.c b/elfldr.c
+--- a/elfldr.c
++++ b/elfldr.c
+@@ -92,35 +92,6 @@
+ }
+ 
+ /**
+- *
+- **/
+-int
+-elfldr_sanity_check(uint8_t *elf, size_t elf_size) {
+-  Elf64_Ehdr *ehdr = (Elf64_Ehdr *)elf;
+-  Elf64_Phdr *phdr;
+-
+-  if(elf_size < sizeof(Elf64_Ehdr)
+-     || elf_size < sizeof(Elf64_Phdr) + ehdr->e_phoff
+-     || elf_size < sizeof(Elf64_Shdr) + ehdr->e_shoff) {
+-    return -1;
+-  }
+-
+-  if(ehdr->e_ident[0] != 0x7f || ehdr->e_ident[1] != 'E'
+-     || ehdr->e_ident[2] != 'L' || ehdr->e_ident[3] != 'F') {
+-    return -1;
+-  }
+-
+-  phdr = (Elf64_Phdr *)(elf + ehdr->e_phoff);
+-  for(int i = 0; i < ehdr->e_phnum; i++) {
+-    if(phdr[i].p_offset + phdr[i].p_filesz > elf_size) {
+-      return -1;
+-    }
+-  }
+-
+-  return 0;
+-}
 -
 -/**
+  * Load an ELF into the address space of a process with the given pid.
+  **/
+ static intptr_t
+@@ -613,75 +584,3 @@
+ 
+   return pid;
+ }
+-
+-/**
+- * Read an ELF from a given socket.
+- **/
+-int
+-elfldr_read(int fd, uint8_t **elf, size_t *elf_size) {
+-  Elf64_Shdr *shdr;
+-  Elf64_Ehdr ehdr;
+-  uint8_t *buf;
+-  uint8_t *bak;
+-  size_t size;
+-  off_t shend;
+-  size_t rem;
+-
+-  if(recv(fd, &ehdr, sizeof(ehdr), MSG_WAITALL) != sizeof(ehdr)) {
+-    return -1;
+-  }
+-
+-  if(ehdr.e_ident[0] != 0x7f || ehdr.e_ident[1] != 'E'
+-     || ehdr.e_ident[2] != 'L' || ehdr.e_ident[3] != 'F') {
+-    errno = ENOEXEC;
+-    return -1;
+-  }
+-
+-  size = ehdr.e_shoff + ehdr.e_shnum * sizeof(Elf64_Ehdr);
+-  if(!(buf = malloc(size))) {
+-    return -1;
+-  }
+-
+-  memcpy(buf, &ehdr, sizeof(ehdr));
+-  rem = size - sizeof(ehdr);
+-  if(recv(fd, buf + sizeof(ehdr), rem, MSG_WAITALL) != rem) {
+-    free(buf);
+-    return -1;
+-  }
+-
+-  shend = 0;
+-  shdr = (Elf64_Shdr *)(buf + ehdr.e_shoff);
+-  for(int i = 0; i < ehdr.e_shnum; i++) {
+-    if(shdr[i].sh_type == SHT_NOBITS) {
+-      continue;
+-    }
+-    size_t end = shdr[i].sh_offset + shdr[i].sh_size;
+-    if(end > shend) {
+-      shend = end;
+-    }
+-  }
+-
+-  // sections appear before section headers
+-  if(shend <= size) {
+-    *elf = buf;
+-    *elf_size = size;
+-    return 0;
+-  }
+-
+-  bak = buf;
+-  if(!(buf = realloc(buf, shend))) {
+-    free(bak);
+-    return -1;
+-  }
+-
+-  rem = shend - size;
+-  if(recv(fd, buf + size, rem, MSG_WAITALL) != rem) {
+-    free(buf);
+-    return -1;
+-  }
+-
+-  *elf = buf;
+-  *elf_size = shend;
+-
+-  return 0;
+-}
+diff --color -ruN a/elfread.c b/elfread.c
+--- a/elfread.c
++++ b/elfread.c
+@@ -0,0 +1,157 @@
++/* Copyright (C) 2025 John Törnblom
++
++This program is free software; you can redistribute it and/or modify it
++under the terms of the GNU General Public License as published by the
++Free Software Foundation; either version 3, or (at your option) any
++later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++You should have received a copy of the GNU General Public License
++along with this program; see the file COPYING. If not, see
++<http://www.gnu.org/licenses/>.  */
++
++// Taking an ELF off a socket and checking it, apart from elfldr.c so that it can be tested on a
++// computer (payload/tests/elfldr_read_selftest.c).
++
++#include <elf.h>
++#include <errno.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <sys/types.h>
++
++#include "elfldr.h"
++
++// Larger than any payload; keeps the sizes below from wrapping around.
++#define ELF_MAX_SIZE 0x20000000ul
++
++/**
++ * Everything the loader reads of the ELF is inside its elf_size bytes.
++ **/
++int
++elfldr_sanity_check(uint8_t *elf, size_t elf_size) {
++  Elf64_Ehdr *ehdr = (Elf64_Ehdr *)elf;
++  Elf64_Phdr *phdr;
++
++  if(elf_size < sizeof(Elf64_Ehdr)
++     || ehdr->e_phoff > elf_size
++     || elf_size - ehdr->e_phoff < ehdr->e_phnum * sizeof(Elf64_Phdr)
++     || ehdr->e_shoff > elf_size
++     || elf_size - ehdr->e_shoff < ehdr->e_shnum * sizeof(Elf64_Shdr)) {
++    return -1;
++  }
++
++  if(ehdr->e_ident[0] != 0x7f || ehdr->e_ident[1] != 'E'
++     || ehdr->e_ident[2] != 'L' || ehdr->e_ident[3] != 'F') {
++    return -1;
++  }
++
++  phdr = (Elf64_Phdr *)(elf + ehdr->e_phoff);
++  for(int i = 0; i < ehdr->e_phnum; i++) {
++    if(phdr[i].p_offset > elf_size
++       || phdr[i].p_filesz > elf_size - phdr[i].p_offset) {
++      return -1;
++    }
++  }
++
++  return 0;
++}
++
++/**
++ * Read an ELF from a given socket.
++ **/
++int
++elfldr_read(int fd, uint8_t **elf, size_t *elf_size) {
++  Elf64_Shdr *shdr;
++  Elf64_Ehdr ehdr;
++  uint8_t *buf;
++  uint8_t *bak;
++  size_t size;
++  size_t shend;
++  size_t rem;
++
++  if(recv(fd, &ehdr, sizeof(ehdr), MSG_WAITALL) != sizeof(ehdr)) {
++    return -1;
++  }
++
++  if(ehdr.e_ident[0] != 0x7f || ehdr.e_ident[1] != 'E'
++     || ehdr.e_ident[2] != 'L' || ehdr.e_ident[3] != 'F') {
++    errno = ENOEXEC;
++    return -1;
++  }
++
++  // The section headers say how much to read: without them the header below did not fit.
++  if(!ehdr.e_shnum || ehdr.e_shoff < sizeof(ehdr) || ehdr.e_shoff > ELF_MAX_SIZE) {
++    errno = ENOEXEC;
++    return -1;
++  }
++
++  size = ehdr.e_shoff + ehdr.e_shnum * sizeof(Elf64_Ehdr);
++  if(!(buf = malloc(size))) {
++    return -1;
++  }
++
++  memcpy(buf, &ehdr, sizeof(ehdr));
++  rem = size - sizeof(ehdr);
++  if(recv(fd, buf + sizeof(ehdr), rem, MSG_WAITALL) != (ssize_t)rem) {
++    free(buf);
++    return -1;
++  }
++
++  shend = 0;
++  shdr = (Elf64_Shdr *)(buf + ehdr.e_shoff);
++  for(int i = 0; i < ehdr.e_shnum; i++) {
++    if(shdr[i].sh_type == SHT_NOBITS) {
++      continue;
++    }
++    if(shdr[i].sh_offset > ELF_MAX_SIZE || shdr[i].sh_size > ELF_MAX_SIZE) {
++      free(buf);
++      errno = ENOEXEC;
++      return -1;
++    }
++    size_t end = shdr[i].sh_offset + shdr[i].sh_size;
++    if(end > shend) {
++      shend = end;
++    }
++  }
++
++  // sections appear before section headers
++  if(shend <= size) {
++    if(elfldr_sanity_check(buf, size)) {
++      free(buf);
++      errno = ENOEXEC;
++      return -1;
++    }
++    *elf = buf;
++    *elf_size = size;
++    return 0;
++  }
++
++  bak = buf;
++  if(!(buf = realloc(buf, shend))) {
++    free(bak);
++    return -1;
++  }
++
++  rem = shend - size;
++  if(recv(fd, buf + size, rem, MSG_WAITALL) != (ssize_t)rem) {
++    free(buf);
++    return -1;
++  }
++
++  if(elfldr_sanity_check(buf, shend)) {
++    free(buf);
++    errno = ENOEXEC;
++    return -1;
++  }
++
++  *elf = buf;
++  *elf_size = shend;
++
++  return 0;
++}
+diff --color -ruN a/Makefile b/Makefile
+--- a/Makefile
++++ b/Makefile
+@@ -24,7 +24,7 @@
+ 
+ all: elfldr-ps4.elf
+ 
+-socksrv.elf: socksrv.c elfldr.c pt.c uri.c selfldr.c notify.c
++socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c
+ 	$(CC) $(CFLAGS) $^ -o $@
+ 	$(STRIP) $@
+ 
+@@ -32,7 +32,7 @@
+ 	xxd -i $^ > $@
+ 
+ # (bootstrap-elf.c includes socksrv_elf.c.)
+-elfldr-ps4.elf: bootstrap-elf.c elfldr.c pt.c notify.c socksrv_elf.c
++elfldr-ps4.elf: bootstrap-elf.c elfldr.c elfread.c pt.c notify.c socksrv_elf.c
+ 	$(CC) $(CFLAGS) $(filter-out socksrv_elf.c,$^) -o $@
+ 	$(STRIP) $@
+ 
+diff --color -ruN a/socksrv.c b/socksrv.c
+--- a/socksrv.c
++++ b/socksrv.c
+@@ -30,6 +30,7 @@
+ #include <sys/socket.h>
+ #include <sys/syscall.h>
+ #include <sys/sysctl.h>
++#include <sys/time.h>
+ 
+ #include "elfldr.h"
+ #include "log.h"
+@@ -43,9 +44,11 @@
+ #define PAYLOAD_MAGIC_ELF 0x464C457F  // ELF payload
+ #define PAYLOAD_MAGIC_SELF 0x1D3D154F // SELF payload
+ #define PAYLOAD_MAGIC_FILE 0x656C6966 // file:// URI
+-#define PAYLOAD_MAGIC_HTTP 0x70747468 // http:// or https:// URI
+-#define PAYLOAD_MAGIC_HTTP_GET 0x20544547 // HTTP GET request
+ 
++/**
++ * How long a connection may stay silent before it is dropped.
++ **/
++#define CONN_READ_TIMEOUT_SEC 15
+ 
+ /**
+  * Decode an escaped argument.
+@@ -174,51 +177,6 @@
+ }
+ 
+ /**
+- * Read a HTTP (GET) request.
+- **/
+-static int
+-payload_readhttp(int fd, char* uri, size_t size) {
+-  const char *headers = ("HTTP/1.1 200 OK\r\n"
+-			 "Content-Type: text/plain; charset=utf-8\r\n"
+-			 "Access-Control-Allow-Origin: *\r\n"
+-			 "Connection: close\r\n"
+-			 "\r\n");
+-  char buf[PATH_MAX+255] = {0};
+-  char* param_uri;
+-  ssize_t n;
+-  char* p;
+-
+-  if((n=read(fd, buf, sizeof(buf)-1)) < 0) {
+-    return -1;
+-  }
+-
+-  if(memcmp(buf, "GET ", 4)) {
+-    return -1;
+-  }
+-
+-  if(!(p=strchr(buf+4, ' '))) {
+-    return -1;
+-  }
+-
+-  if(strstr(buf, "user-agent: rnps-action-cards")) {
+-    return -1;
+-  }
+-
+-  *p = 0;
+-
+-  if((param_uri=uri_get_param(buf+4, "uri"))) {
+-    strncpy(uri, param_uri, size);
+-    free(param_uri);
+-  } else {
+-    snprintf(uri, size, "file:/%s", buf+4);
+-  }
+-
+-  write(fd, headers, strlen(headers));
+-
+-  return 0;
+-}
+-
+-/**
+  * Process connection input.
+  **/
+ static void
+@@ -236,6 +194,15 @@
+     return;
+   }
+ 
++  // Connections are served one at a time: a client that connects and then goes
++  // silent without closing (a dropped link, a computer that went to sleep) would
++  // block every later one for good. Give each read a deadline.
++  struct timeval deadline = { .tv_sec = CONN_READ_TIMEOUT_SEC, .tv_usec = 0 };
++  if(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline)) < 0) {
++    LOG_PERROR("setsockopt");
++    return;
++  }
++
+   if(recv(fd, &magic, sizeof(magic), MSG_PEEK | MSG_WAITALL)
+      != sizeof(magic)) {
+     LOG_PERROR("recv");
+@@ -243,20 +210,14 @@
+     return;
+   }
+ 
+-  if(magic == PAYLOAD_MAGIC_FILE || magic == PAYLOAD_MAGIC_HTTP) {
++  if(magic == PAYLOAD_MAGIC_FILE) {
+     if(payload_readuri(fd, uri, PATH_MAX)
+        || uri_get_content(uri, &buf, &len)) {
+       LOG_PERROR("read_uri");
+       write(fd, "[elfldr.elf] Error reading URI payload\n\r\0", 41);
+     }
+ 
+-  }else if (magic == PAYLOAD_MAGIC_HTTP_GET){
+-    if(payload_readhttp(fd, uri, PATH_MAX) || uri_get_content(uri, &buf, &len)) {
+-      LOG_PERROR("payload_readhttp");
+-      write(fd, "[elfldr.elf] Error reading HTTP payload\n\r\0", 42);
+-    }
+-  }
+-   else if(magic == PAYLOAD_MAGIC_ELF) {
++  } else if(magic == PAYLOAD_MAGIC_ELF) {
+     if(elfldr_read(fd, &buf, &len)) {
+       LOG_PERROR("elfldr_read");
+       write(fd, "[elfldr.elf] Error reading ELF payload\n\r\0", 41);
+@@ -278,6 +239,10 @@
+     if(!(args = uri_get_param(uri, "args"))) {
+       args = strdup("");
+     }
++    // The payload inherits the connection as its stdio: no deadline there.
++    struct timeval none = { .tv_sec = 0, .tv_usec = 0 };
++    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &none, sizeof(none));
++
+     if(payload_spawn(filename, args, fd, buf, len) < 0) {
+       write(fd, "[elfldr.elf] Error spawning payload\n\r\0", 38);
+     }
+@@ -459,7 +424,7 @@
+     }
+   }
+ 
+-  LOG_PRINTF("Socket server was compiled at %s %s\n", __DATE__, __TIME__);
++  LOG_PUTS("Socket server (PS4Upload's build of elfldr 7c06abb)");
+ 
+   if(chdir("/")) {
+     LOG_PERROR("chdir");
+diff --color -ruN a/uri.c b/uri.c
+--- a/uri.c
++++ b/uri.c
+@@ -20,194 +20,6 @@
+ #include <unistd.h>
+ 
+ /**
 - *
 - **/
 -typedef struct http2_ctx {
@@ -106,7 +538,7 @@
 -  int status = -1;
 -  int err;
 -  int n;
- 
+-
 -  if((err = sceHttp2SendRequest(ctx->reqId, 0, 0))) {
 -    return err;
 -  }
@@ -133,7 +565,7 @@
 -  return status;
 -}
 -
- /**
+-/**
 - *
 - **/
 -static void
@@ -206,6 +638,7 @@
    }
  
    return err;
+diff --color -ruN a/uri.h b/uri.h
 --- a/uri.h
 +++ b/uri.h
 @@ -21,8 +21,6 @@
@@ -217,138 +650,3 @@
   **/
  int uri_get_content(const char *uri, uint8_t **content, size_t *content_size);
  
---- a/socksrv.c
-+++ b/socksrv.c
-@@ -30,6 +30,7 @@
- #include <sys/socket.h>
- #include <sys/syscall.h>
- #include <sys/sysctl.h>
-+#include <sys/time.h>
- 
- #include "elfldr.h"
- #include "log.h"
-@@ -43,9 +44,11 @@
- #define PAYLOAD_MAGIC_ELF 0x464C457F  // ELF payload
- #define PAYLOAD_MAGIC_SELF 0x1D3D154F // SELF payload
- #define PAYLOAD_MAGIC_FILE 0x656C6966 // file:// URI
--#define PAYLOAD_MAGIC_HTTP 0x70747468 // http:// or https:// URI
--#define PAYLOAD_MAGIC_HTTP_GET 0x20544547 // HTTP GET request
- 
-+/**
-+ * How long a connection may stay silent before it is dropped.
-+ **/
-+#define CONN_READ_TIMEOUT_SEC 15
- 
- /**
-  * Decode an escaped argument.
-@@ -174,51 +177,6 @@
- }
- 
- /**
-- * Read a HTTP (GET) request.
-- **/
--static int
--payload_readhttp(int fd, char* uri, size_t size) {
--  const char *headers = ("HTTP/1.1 200 OK\r\n"
--			 "Content-Type: text/plain; charset=utf-8\r\n"
--			 "Access-Control-Allow-Origin: *\r\n"
--			 "Connection: close\r\n"
--			 "\r\n");
--  char buf[PATH_MAX+255] = {0};
--  char* param_uri;
--  ssize_t n;
--  char* p;
--
--  if((n=read(fd, buf, sizeof(buf)-1)) < 0) {
--    return -1;
--  }
--
--  if(memcmp(buf, "GET ", 4)) {
--    return -1;
--  }
--
--  if(!(p=strchr(buf+4, ' '))) {
--    return -1;
--  }
--
--  if(strstr(buf, "user-agent: rnps-action-cards")) {
--    return -1;
--  }
--
--  *p = 0;
--
--  if((param_uri=uri_get_param(buf+4, "uri"))) {
--    strncpy(uri, param_uri, size);
--    free(param_uri);
--  } else {
--    snprintf(uri, size, "file:/%s", buf+4);
--  }
--
--  write(fd, headers, strlen(headers));
--
--  return 0;
--}
--
--/**
-  * Process connection input.
-  **/
- static void
-@@ -232,6 +190,15 @@
-   int magic = 0;
- 
-   if(setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &optval, sizeof(optval)) < 0) {
-+    LOG_PERROR("setsockopt");
-+    return;
-+  }
-+
-+  // Connections are served one at a time: a client that connects and then goes
-+  // silent without closing (a dropped link, a computer that went to sleep) would
-+  // block every later one for good. Give each read a deadline.
-+  struct timeval deadline = { .tv_sec = CONN_READ_TIMEOUT_SEC, .tv_usec = 0 };
-+  if(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline)) < 0) {
-     LOG_PERROR("setsockopt");
-     return;
-   }
-@@ -243,20 +210,14 @@
-     return;
-   }
- 
--  if(magic == PAYLOAD_MAGIC_FILE || magic == PAYLOAD_MAGIC_HTTP) {
-+  if(magic == PAYLOAD_MAGIC_FILE) {
-     if(payload_readuri(fd, uri, PATH_MAX)
-        || uri_get_content(uri, &buf, &len)) {
-       LOG_PERROR("read_uri");
-       write(fd, "[elfldr.elf] Error reading URI payload\n\r\0", 41);
-     }
- 
--  }else if (magic == PAYLOAD_MAGIC_HTTP_GET){
--    if(payload_readhttp(fd, uri, PATH_MAX) || uri_get_content(uri, &buf, &len)) {
--      LOG_PERROR("payload_readhttp");
--      write(fd, "[elfldr.elf] Error reading HTTP payload\n\r\0", 42);
--    }
--  }
--   else if(magic == PAYLOAD_MAGIC_ELF) {
-+  } else if(magic == PAYLOAD_MAGIC_ELF) {
-     if(elfldr_read(fd, &buf, &len)) {
-       LOG_PERROR("elfldr_read");
-       write(fd, "[elfldr.elf] Error reading ELF payload\n\r\0", 41);
-@@ -278,6 +239,10 @@
-     if(!(args = uri_get_param(uri, "args"))) {
-       args = strdup("");
-     }
-+    // The payload inherits the connection as its stdio: no deadline there.
-+    struct timeval none = { .tv_sec = 0, .tv_usec = 0 };
-+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &none, sizeof(none));
-+
-     if(payload_spawn(filename, args, fd, buf, len) < 0) {
-       write(fd, "[elfldr.elf] Error spawning payload\n\r\0", 38);
-     }
-@@ -459,7 +424,7 @@
-     }
-   }
- 
--  LOG_PRINTF("Socket server was compiled at %s %s\n", __DATE__, __TIME__);
-+  LOG_PUTS("Socket server (PS4Upload's build of elfldr 7c06abb)");
- 
-   if(chdir("/")) {
-     LOG_PERROR("chdir");

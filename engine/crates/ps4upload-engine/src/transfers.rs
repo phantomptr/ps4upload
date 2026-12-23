@@ -987,6 +987,12 @@ impl Transfers {
         }
     }
 
+    /// Takes a failed transfer off the list: what it read is going, so it cannot be tried again.
+    pub(crate) fn drop_failed(&self, id: &str) {
+        self.items()
+            .retain(|i| i.view.id != id || i.view.state != State::Failed);
+    }
+
     /// Stops a queued, paused or running transfer (a finished one is left as it is).
     pub fn cancel(self: &Arc<Self>, id: &str) -> Change {
         let addr = {

@@ -97,6 +97,11 @@ impl Status {
         !self.finished()
     }
 
+    /// It waits, or `resume` runs it again.
+    fn can_run(self) -> bool {
+        !matches!(self, Status::Running | Status::Done)
+    }
+
     fn finished(self) -> bool {
         !self.waiting() && self != Status::Running
     }
@@ -599,8 +604,18 @@ impl Queue {
         (waits, book.running_on(&key).is_some())
     }
 
-    /// The PS4 at `from` is at `to` now: what waits in its line waits there (console_move.rs). An
-    /// upload goes on from what the PS4 holds: its job's id is in its request.
+    /// Whether anything of this PS4 waits or can be resumed.
+    pub(crate) fn has_unfinished(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book()
+            .items
+            .iter()
+            .any(|i| i.console == key && i.status.can_run())
+    }
+
+    /// The PS4 at `from` is at `to` now: what waits in its line waits there, and what stopped or
+    /// failed is resumed there (console_move.rs). An upload goes on from what the PS4 holds: its
+    /// job's id is in its request.
     pub(crate) fn move_console(self: &Arc<Self>, from: &str, to: &str) {
         let key = |a: &str| ps4upload_ava1::client::host_of(a).to_ascii_lowercase();
         let (was, now) = (key(from), key(to));
@@ -609,7 +624,7 @@ impl Queue {
             .book()
             .items
             .iter_mut()
-            .filter(|i| i.console == was && i.status.waiting())
+            .filter(|i| i.console == was && i.status.can_run())
         {
             i.console = now.clone();
             i.addr = to.to_string();
@@ -1929,7 +1944,7 @@ pub async fn remove(
         }
     };
     let q = st.queue.clone();
-    {
+    let gone = {
         let mut book = q.book();
         let Some(at) = book.find(&id) else {
             return no_such_item(&id);
@@ -1957,10 +1972,30 @@ pub async fn remove(
             )
                 .into_response();
         }
-        book.items.remove(at);
-    }
+        book.items.remove(at)
+    };
     q.save().await;
+    drop_fetched_copy(&st, &gone).await;
     Json(json!({ "removed": true, "id": id })).into_response()
+}
+
+/// The copy fetched from a network source that a removed item read goes with it, unless something
+/// else still reads it.
+async fn drop_fetched_copy(st: &AppState, item: &Item) {
+    let src = ["src", "archive"]
+        .iter()
+        .find_map(|f| item.request.get(*f).and_then(Value::as_str));
+    let Some(dir) = src.and_then(|s| crate::sources::fetch::staged_copy(std::path::Path::new(s)))
+    else {
+        return;
+    };
+    if let Some(upload) = item.job.as_ref().filter(|_| item.kind != Kind::Install) {
+        // Failed, it would keep the copy for a retry of its own.
+        st.transfers.drop_failed(upload);
+    }
+    if !crate::browser_upload::still_needed(st, &dir) {
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+    }
 }
 
 #[derive(Deserialize)]
@@ -2033,6 +2068,16 @@ mod tests {
 
     /// Add-ons go in one right after the other. A game or an update may still be on its way into
     /// place when the PS4 says it is done, so what follows it waits a moment.
+    /// Only the fields the queue knows are kept: nothing else reaches a route from a request, and
+    /// an agent's question shows all that counts.
+    #[test]
+    fn a_request_keeps_only_what_the_queue_knows() {
+        let ask = json!({"path": "/data/a.pkg", "uninstall_first": "CUSA00001",
+            "options": {"reinstall": true}, "reinstall": true, "delete": true});
+        let (kept, _) = check_request(Kind::Install, ask).unwrap();
+        assert_eq!(kept, json!({"path": "/data/a.pkg"}));
+    }
+
     #[test]
     fn only_after_an_add_on_the_next_install_starts_at_once() {
         let ended = |ty: &str| Item {
