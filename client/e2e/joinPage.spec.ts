@@ -31,7 +31,7 @@ async function fakeWebsite(page: Page): Promise<string[]> {
 
 const b64url =(b: Uint8Array) => Buffer.from(b).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-test("an internet invite opens the guest page, asks how to play and joins the hub's room", async ({ page }) => {
+test("an internet invite opens the guest page on the name and Join, and joins the hub's room", async ({ page }) => {
   const { errors } = watchErrors(page);
   const said: unknown[] = [];
   await page.routeWebSocket(/ps4hub\.phantomptr\.com\/ws/, (ws) => {
@@ -42,11 +42,11 @@ test("an internet invite opens the guest page, asks how to play and joins the hu
   await page.goto(INVITE);
   // The page's first lines join the hub's room before anything is chosen.
   await expect.poll(() => said).toContainEqual({ v: 1, t: "join", room: ROOM });
-  const chooser = page.getByTestId("join-chooser");
-  await expect(chooser).toBeVisible();
   await expect(page.getByTestId("choose-console")).toHaveText("Play on my PS4 / PS5");
   await expect(page.getByTestId("open-in-app")).toHaveText("Open in the PS4Upload app");
-  await page.getByTestId("open-in-browser").click();
+  // The built page in site/ until it is built again for a release: a choice came before the name.
+  const before14 = page.getByTestId("open-in-browser");
+  if (await before14.isVisible()) await before14.click();
   const step = page.getByTestId("join-name-step");
   await expect(step).toBeVisible();
   await expect(step).toContainText("Play on Sam's PS4. One friend plays at a time");

@@ -175,9 +175,11 @@ async fn an_invite_after_a_lapsed_one_gets_a_room_again() {
     let room = inv["internet"]["room"].as_str().unwrap().to_string();
     until("hosted", || hub.has_host(&room)).await;
 
-    // The invite lapses (as after its half hour): nobody is in, so the room closes.
+    // The invite lapses (the room was opened only for a friend's ask): nobody is in, so the room
+    // closes.
     let key = host_key(console);
     with_party(&key, |p| {
+        p.for_ask = true;
         if let Some(i) = p.invite.as_mut() {
             i.until = Instant::now();
         }

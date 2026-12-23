@@ -409,7 +409,9 @@ export class JoinClient {
         else
           this.finish({
             kind: "refused",
-            why: m.why,
+            // "expired" is the engine's word for a place it no longer has and for a link that was
+            // replaced. With no place to come back to it is the link.
+            why: m.why === "expired" && !this.resumed && (this.o.invite || this.o.code) ? "key" : m.why,
             ...(m.triesLeft != null ? { triesLeft: m.triesLeft } : {}),
             ...(m.waitS != null ? { waitS: m.waitS } : {}),
             ...(m.allowed != null ? { allowed: m.allowed } : {}),

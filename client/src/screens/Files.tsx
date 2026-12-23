@@ -61,7 +61,8 @@ import {
 } from "../api/engine";
 import { namedDrive } from "../lib/driveNames";
 import { driveRows, type DriveRow } from "../lib/drives";
-import { loadRecent, saveRecent, withRecent } from "../lib/recentPaths";
+import { loadRecent, openedFolder, saveRecent, type OpenedFolder } from "../lib/recentPaths";
+import { useSystemRead } from "../lib/useSystemRead";
 import { readSavedFolders, SAVED_FOLDERS_MAX, toggleSavedFolder } from "../lib/savedFolders";
 import { SHARED_EVENT } from "../lib/sharedPrefs";
 import { BrowseEngine } from "../components/BrowseEngine";
@@ -105,7 +106,7 @@ import { useEdgeFade } from "../lib/edgeFade";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
-import { crumbs, join, localBaseName, normalize, parent, validName } from "../lib/ps4Path";
+import { crumbs, join, localBaseName, normalize, parent, validName, typedPath } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
 import { isInstallPath } from "../lib/pkgParts";
 import { usePayloadsStore } from "../lib/payloads";
@@ -329,6 +330,7 @@ function Browser({
   const [fileJob, setFileJob] = useState<FileJob | null>(null);
   const addInstall = useInstallQueue((s) => s.add);
   const { confirm, ask: askThree, dialog: confirmDialog } = useConfirm();
+  const systemRead = useSystemRead();
   const elsewhere = useUploadElsewhere();
   const listedRef = useRef<{ path: string; names: ReadonlyMap<string, FsEntry["kind"]>; whole: boolean }>({ path: "", names: new Map(), whole: false });
   // "This computer" beside the PS4 (the engine's computer), as on the sibling app; kept.
@@ -384,6 +386,7 @@ function Browser({
   }, [path]);
 
   const [recent, setRecent] = useState<string[]>(() => loadRecent(addr));
+  const lastOpened = useRef<OpenedFolder | null>(null);
   // The folders saved to upload to again (lib/savedFolders).
   const [savedFolders, setSavedFolders] = useState<string[]>(readSavedFolders);
   useEffect(() => {
@@ -396,11 +399,10 @@ function Browser({
   const setPath = (p: string) => {
     const n = normalize(p);
     safeSetItem(filesPathKey(addr), n);
-    setRecent((list) => {
-      const next = withRecent(list, n);
-      saveRecent(addr, next);
-      return next;
-    });
+    const { list, last } = openedFolder(loadRecent(addr), n, lastOpened.current);
+    lastOpened.current = last;
+    saveRecent(addr, list);
+    setRecent(list);
     setPathState(n);
     setSelected(new Set());
     setAnchor(null);
@@ -651,6 +653,7 @@ function Browser({
   const saveFile = async (entry: FsEntry) => {
     const src = join(path, entry.name);
     const entrySize = entry.kind === "file" ? entry.size : 0;
+    if (!(await systemRead.ok(src))) return;
     let dest: string | null;
     try {
       dest = await pickSavePath(downloadName(entry), tr("download_save_as"));
@@ -886,7 +889,8 @@ function Browser({
     safeSetItem(SORT_KEY, `${next.key}:${next.dir}`);
     setSortState(next);
   };
-  const browserDownload = (e: FsEntry) => {
+  const browserDownload = async (e: FsEntry) => {
+    if (!(await systemRead.ok(join(path, e.name)))) return;
     const a = document.createElement("a");
     a.href = downloadUrl(addr, join(path, e.name));
     a.download = downloadName(e);
@@ -964,7 +968,7 @@ function Browser({
           {
             label: tr("download"),
             icon: Download,
-            onClick: () => (desktop ? void saveFile(onlyOne) : browserDownload(onlyOne)),
+            onClick: () => (desktop ? void saveFile(onlyOne) : void browserDownload(onlyOne)),
             disabled: desktop && !!download && !download.finished,
           },
         ]
@@ -1001,7 +1005,7 @@ function Browser({
     items.push({
       label: tr("download"),
       icon: <Download className={menuIcon} />,
-      onSelect: () => (desktop ? void saveFile(e) : browserDownload(e)),
+      onSelect: () => (desktop ? void saveFile(e) : void browserDownload(e)),
       disabled: desktop && !!download && !download.finished,
     });
     const look = e.kind === "file" ? previewOf(e.name, e.size) : null;
@@ -1009,7 +1013,7 @@ function Browser({
       items.push({
         label: tr("files_preview"),
         icon: <Eye className={menuIcon} />,
-        onSelect: () => setPreviewing({ path: full, preview: look }),
+        onSelect: () => void systemRead.ok(full).then((ok) => ok && setPreviewing({ path: full, preview: look })),
       });
     if (e.kind === "file" && isPayloadName(e.name))
       items.push({ label: tr("files_run"), icon: <Rocket className={menuIcon} />, onSelect: () => void askRun(e) });
@@ -1070,6 +1074,7 @@ function Browser({
     <div className="relative flex flex-col gap-4">
       {confirmDialog}
       {elsewhere.dialog}
+      {systemRead.dialog}
       {previewing && <FilePreview addr={addr} {...previewing} onClose={() => setPreviewing(null)} />}
       {dragOver && (
         <div className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-black/40">
@@ -1252,12 +1257,22 @@ function Browser({
             className="flex min-w-0 flex-1 items-center gap-1"
             onSubmit={(e) => {
               e.preventDefault();
-              if (typing.trim().startsWith("/")) setPath(typing.trim());
+              const to = typedPath(typing);
+              if (to) setPath(to);
+              else if (typing.trim()) setNotice({ tone: "bad", text: tr("fs_go_to_path_bad", undefined, "That isn't a folder on the PS4. Type it like /data/pkg.") });
               setTyping(null);
             }}
           >
+            <datalist id="files-path-suggestions">
+              {[...new Set([...recent, ...savedFolders, ...drives.map((d) => d.path)])]
+                .filter((p) => p !== path)
+                .map((p) => (
+                  <option key={p} value={p} />
+                ))}
+            </datalist>
             <input
               autoFocus
+              list="files-path-suggestions"
               value={typing}
               onChange={(e) => setTyping(e.target.value)}
               onKeyDown={(e) => {

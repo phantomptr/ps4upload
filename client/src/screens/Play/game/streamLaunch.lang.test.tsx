@@ -34,9 +34,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { ensureLocale, t } from "../../../i18n";
 import { useConsolesStore } from "../../../state/consoles";
+import { useConsoleStatusStore } from "../../../state/consoleStatus";
 import { useLangStore } from "../../../state/lang";
 import { LaunchStatus } from "./LaunchStatus";
-import { type RunnerDeps, useStreamLaunch, useStreamLaunchRunner } from "./streamLaunch";
+import { HELPER_KEEP_MS, HELPER_WAIT_MS, type RunnerDeps, useStreamLaunch, useStreamLaunchRunner } from "./streamLaunch";
 
 const HOST = "192.168.1.5";
 const EN_REFUSED = t("en", "rp_err_stream_refused");
@@ -101,5 +102,49 @@ describe("a play on the stream that fails", () => {
     await ensureLocale("ja");
     expect(box()).not.toContain("Connect to");
     expect(box()).toContain(t("ja", "rp_launch_not_connected", { name: "192.168.1.9" }));
+  });
+});
+
+// The game waited two minutes for the helper, then gave up with "Send the helper (Connection),
+// then press Play again": out of the stream, and everything asked again.
+describe("a play on the stream with no helper on the PS4", () => {
+  const helper = (up: boolean) => useConsoleStatusStore.setState({ byAddr: { [HOST]: { light: up ? "up" : "idle" } } });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    fake.st.refs.length = 0;
+    useStreamLaunch.setState({ pending: null, streamOnly: null });
+    useConsolesStore.setState({ selected: HOST });
+    useLangStore.setState({ lang: "en" });
+    helper(false);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("offers to send it at once, keeps the game, and starts it when the helper answers", () => {
+    const launched: string[] = [];
+    const deps = { playingHost: HOST, streamingHost: HOST, launch: async (g: { titleId: string }) => void launched.push(g.titleId) };
+    useStreamLaunch.getState().request(HOST, { titleId: "CUSA01234", titleName: "Game" });
+    render(deps);
+    render(deps);
+    expect(useStreamLaunch.getState().pending?.stage).toBe("helper");
+    expect(box()).toContain('data-testid="rp-launch-send-helper"');
+    vi.advanceTimersByTime(HELPER_WAIT_MS + 1);
+    expect(useStreamLaunch.getState().pending?.stage).toBe("helper");
+    expect(box()).toContain("isn&#x27;t running. Send it, and Game starts.");
+    expect(launched).toEqual([]);
+    helper(true);
+    render(deps);
+    expect(launched).toEqual(["CUSA01234"]);
+  });
+
+  it("gives up in the end: no game starts on someone who went on to something else", () => {
+    useStreamLaunch.getState().request(HOST, { titleId: "CUSA01234", titleName: "Game" });
+    render({ playingHost: HOST, streamingHost: HOST });
+    render({ playingHost: HOST, streamingHost: HOST });
+    vi.advanceTimersByTime(HELPER_KEEP_MS + 1);
+    expect(useStreamLaunch.getState().pending?.stage).toBe("failed");
   });
 });

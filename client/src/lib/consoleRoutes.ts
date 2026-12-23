@@ -8,6 +8,10 @@ import { safeGetItem, safeSetItem } from "./safeStorage";
 const KEY = "ps4upload.console_routes.v1";
 /** Play's last tab (screens/Play). */
 export const PLAY_TAB_KEY = "ps4upload.play.tab";
+/** "Share your screen with a friend": Play › Rooms › Your room. */
+export const SHARE_SCREEN_ROUTE = "/play?mode=together";
+/** Play › Set up on the way to it: it ends with the way back there. */
+export const SETUP_FOR_SHARING = "/play/setup?for=share";
 const MAX = 32;
 
 /** "stay": the page on show stays. "last": back to the page last used with that PS4. */

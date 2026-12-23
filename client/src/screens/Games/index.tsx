@@ -22,11 +22,13 @@ export default function GamesScreen() {
   const [params, setParams] = useSearchParams();
 
   useEffect(() => {
-    const { filter, strip } = legacyGamesLink(params);
+    const { filter, sort, strip } = legacyGamesLink(params);
     if (filter) useGamesView.getState().set({ consoleFilter: filter });
+    // For this visit: the order kept on this device stays the person's own.
+    if (sort) useGamesView.setState({ sort });
     if (!strip) return;
     const next = new URLSearchParams(params);
-    for (const k of ["tab", "unplayed", "console"]) next.delete(k);
+    for (const k of ["tab", "unplayed", "console", "sort"]) next.delete(k);
     setParams(next, { replace: true });
   }, [params, setParams]);
 

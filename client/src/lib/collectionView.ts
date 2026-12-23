@@ -241,12 +241,16 @@ export function viewGames(games: readonly GridGame[], q: GamesQuery, ctx: GamesC
         return (ctx.lastPlayed?.(b.titleId) ?? 0) - (ctx.lastPlayed?.(a.titleId) ?? 0) || byTitle(a, b);
     }
   };
+  // What a filter goes by is not known (the PS4's firmware while it is off, the cheat lists until they
+  // are read): it narrows nothing, instead of emptying the grid.
+  const filter = q.filter === "cheats" && !ctx.cheatIds ? "all" : q.filter;
+  const on = q.console === "firmware" && !ctx.firmware ? "any" : q.console;
   return games
     .filter(
       (g) =>
         (q.kind === "all" || g.kind === q.kind) &&
-        matchesFilter(g, q.filter, ctx) &&
-        matchesConsole(g, q.console, ctx) &&
+        matchesFilter(g, filter, ctx) &&
+        matchesConsole(g, on, ctx) &&
         matchesSearch(g, q.search),
     )
     .sort(compare);

@@ -3787,6 +3787,37 @@ async fn a_backup_never_leaves_a_user_out_quietly() {
     assert_eq!(last["backed_up"], json!([]));
 }
 
+/// "Back up" with no folder named goes to the backup folder chosen for the automatic ones: the
+/// list Restore… opens reads it there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_by_hand_goes_to_the_backup_folder_that_was_chosen() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let a = start(state(Some(node.client.clone()))).await;
+    let chosen = node.scratch().join("chosen");
+    req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({ "dir": chosen })),
+    )
+    .await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backup",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let folder = v["folder"].as_str().unwrap().to_string();
+    assert!(std::path::Path::new(&folder).starts_with(&chosen), "{v}");
+    let (_, list) = req(a, "GET", "/api/ps4/saves/backups?title_id=CUSA00001", b"").await;
+    assert_eq!(list["backups"][0]["folder"], folder.as_str(), "{list}");
+}
+
 /// A backup counts its files and bytes as it goes, for the Saves screen's progress line; the
 /// progress route says nothing runs once it is over.
 #[tokio::test(flavor = "multi_thread")]

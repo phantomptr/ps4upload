@@ -24,8 +24,11 @@ export function BrowseEngine({
   /** File names offered (lower case endings, like ".pkg"); any file when left out. */
   types,
   disabled,
+  label,
   onPick,
 }: {
+  /** The button's words ("Choose…" when left out). */
+  label?: string;
   kind: BrowseKind;
   types?: readonly string[];
   disabled?: boolean;
@@ -36,7 +39,7 @@ export function BrowseEngine({
   return (
     <>
       <Button type="button" disabled={disabled} onClick={() => setOpen(true)} leftIcon={<FolderOpen className="h-4 w-4" aria-hidden />} data-testid="browse-engine">
-        {tr("auto_backup_choose")}
+        {label ?? tr("auto_backup_choose")}
       </Button>
       {open && (
         <BrowseDialog

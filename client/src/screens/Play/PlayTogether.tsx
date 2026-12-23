@@ -7,6 +7,7 @@ import { OpenConnectionLink } from "../../components/ErrorCard";
 import { formatCode, playerColor } from "../../lib/joinProtocol";
 import { useTr } from "../../state/lang";
 import { useRemotePlayStore } from "../../state/remotePlay";
+import { above720, useRpQualityStore } from "../../state/rpQuality";
 import { isMobile } from "../../lib/platform";
 import { isTauriEnv } from "../../lib/tauriEnv";
 import { FriendsPs4s } from "./FriendsPs4s";
@@ -410,7 +411,7 @@ function PlayerCard({
 export interface PlayTogetherPanelProps {
   /** The console being played. */
   addr: string;
-  /** Set (Start and invite): the panel takes the keyboard focus when it shows, once. */
+  /** Set (the room was just asked for here): the page goes to the panel when the room is open, once. */
   focusOnOpen?: { current: boolean };
   state: JoinHostState;
   onState: (s: JoinHostState) => void;
@@ -482,11 +483,6 @@ function RoomPanel({
   }, [hubUrl]);
   const inviting = useRef(false);
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!focusRef?.current) return;
-    focusRef.current = false;
-    root.current?.focus({ preventScroll: false });
-  }, [focusRef]);
   /** Asks the engine for the one link; `renew` voids the old link and makes a new one. */
   const askInvite = async (renew: boolean): Promise<void> => {
     if (inviting.current) return;
@@ -591,6 +587,9 @@ function RoomPanel({
   const [lowerSeen, setLowerSeen] = useState<Set<number>>(() => new Set());
   // Only an engine that can start the stream again at another rate.
   const lowerOffer = state.hostCaps.includes("restart") && lower && !lowerSeen.has(lower.guest.id) ? lower : null;
+  // A slow friend: 720p in one press, for this session (Settings keep what the host chose).
+  const can720 = useRemotePlayStore((s) => !!s.stream && s.target?.host === addr && above720(s));
+  const switching = useRpQualityStore((s) => !!s.switching);
   // Who has the stream's own controller.
   const holder = streamSeatFriend(state);
   // The system share sheet (Messages, WhatsApp…), where the device has one: phones mostly.
@@ -618,6 +617,18 @@ function RoomPanel({
       window.setTimeout(() => setCopied(false), 1500);
     }
   };
+
+  // Until someone asks or is in, the page is about one thing: the link.
+  const nobodyYet = friendsIn(state).length === 0 && state.asks.length === 0 && viewersIn(state).length === 0;
+  // Just opened: the page goes to it. The picture that started above fills the window, and the link
+  // was somewhere below it.
+  const opened = state.open && helperOk && !failed;
+  useEffect(() => {
+    if (!opened || !focusRef?.current) return;
+    focusRef.current = false;
+    root.current?.focus({ preventScroll: true });
+    root.current?.scrollIntoView?.({ block: "start" });
+  }, [opened, focusRef]);
 
   return (
     <div
@@ -656,14 +667,27 @@ function RoomPanel({
       {/* PS4Upload Play on the TV asking to pair (or a paired PS4 at a new address): answered
           here too while the room is open, not only before it starts. */}
       <PlayAppPairing onlyWhenAsked />
-      {state.open && friendsIn(state).length === 0 && (
-        <p className="text-sm text-[var(--color-muted)]" data-testid="room-empty">
-          {tr(
-            "room_empty",
-            undefined,
-            "Share your room link or room code, or make the room Public so people can find it.",
-          )}
-        </p>
+      {/* The end of "Share your screen with a friend": the link, first and on its own. */}
+      {state.open && helperOk && !failed && nobodyYet && (
+        <section className="space-y-2 rounded-lg bg-[var(--color-accent-soft)] p-4" data-testid="room-empty">
+          <p className="text-sm font-medium">{tr("friend_share_send", undefined, "Send this link to your friend")}</p>
+          <p className="text-xs">
+            {tr("friend_share_send_how", undefined, "It opens in any browser, on a phone or a computer. When they ask to join, press Let in: then they see your screen.")}
+          </p>
+          <p className="break-all rounded-lg bg-[var(--color-surface)] px-3 py-2 font-mono text-xs" dir="ltr" data-testid="pt-url">
+            {link ?? "…"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" size="md" leftIcon={copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} disabled={!link} onClick={() => void copy()} className="max-sm:w-full" data-testid="pt-copy">
+              {copied ? tr("pt_copied", undefined, "Copied") : tr("pt_copy", undefined, "Copy link")}
+            </Button>
+            {canShare && link && (
+              <Button variant="secondary" size="md" leftIcon={<Share2 size={16} aria-hidden />} onClick={() => void share()} className="max-sm:w-full" data-testid="pt-share">
+                {tr("pt_share", undefined, "Share")}
+              </Button>
+            )}
+          </div>
+        </section>
       )}
 
       {state.open && inAppPhoneEngine({ tauri: isTauriEnv(), mobile: isMobile() }) && (
@@ -720,20 +744,25 @@ function RoomPanel({
                 <p className="text-xs text-[var(--color-muted)]">
                   {tr("pt_step_invite_pick", undefined, "Friends scan this with their phone, then pick how they want to play.")}
                 </p>
-                <p className="break-all font-mono text-xs" data-testid="pt-url">
-                  {link}
-                </p>
+                {/* (Nobody here yet: the link has its own place, above.) */}
+                {!nobodyYet && (
+                  <p className="break-all font-mono text-xs" data-testid="pt-url">
+                    {link}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    leftIcon={copied ? <Check size={14} /> : <Copy size={14} />}
-                    onClick={() => void copy()}
-                    data-testid="pt-copy"
-                  >
-                    {copied ? tr("pt_copied", undefined, "Copied") : tr("pt_copy", undefined, "Copy link")}
-                  </Button>
-                  {canShare && (
+                  {!nobodyYet && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      leftIcon={copied ? <Check size={14} /> : <Copy size={14} />}
+                      onClick={() => void copy()}
+                      data-testid="pt-copy"
+                    >
+                      {copied ? tr("pt_copied", undefined, "Copied") : tr("pt_copy", undefined, "Copy link")}
+                    </Button>
+                  )}
+                  {canShare && !nobodyYet && (
                     <Button size="sm" variant="secondary" leftIcon={<Share2 size={14} />} onClick={() => void share()} data-testid="pt-share">
                       {tr("pt_share", undefined, "Share")}
                     </Button>
@@ -945,7 +974,6 @@ function RoomPanel({
                 )}
               </p>
             )}
-            <p className="text-xs text-[var(--color-muted)]">{tr("ps4_room_not_tried", undefined, "Not tried on a PS4 yet.")}</p>
           </Step>
         </div>
       )}
@@ -1121,7 +1149,36 @@ function RoomPanel({
         </div>
       )}
 
-      {slow && !lowerOffer && (
+      {slow && !lowerOffer && can720 && (
+        <div data-testid="pt-slow">
+          <Callout
+            tone="warn"
+            title={tr(
+              "pt_slow",
+              { name: friendName(tr, slow.name), ms: Math.round(slow.rttMs ?? 0) },
+              `${friendName(tr, slow.name)}'s connection is slow (${Math.round(slow.rttMs ?? 0)} ms).`,
+            )}
+            action={
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={switching}
+                onClick={() => void useRpQualityStore.getState().switchTo720()}
+                data-testid="pt-slow-720"
+              >
+                {tr("rp_busy_net_switch", undefined, "Switch to 720p")}
+              </Button>
+            }
+          >
+            {tr(
+              "pt_slow_720_body",
+              undefined,
+              "720p is smoother for everyone. The picture restarts for a few seconds and everyone keeps their place.",
+            )}
+          </Callout>
+        </div>
+      )}
+      {slow && !lowerOffer && !can720 && (
         <div data-testid="pt-slow">
           <Callout
             tone="warn"

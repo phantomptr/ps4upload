@@ -140,6 +140,7 @@ test("PS4Upload Play goes on the PS4 through the install list, and pairs by the 
     return undefined;
   });
   await openScreen(page, "/play?mode=together", "Play");
+  await page.getByTestId("room-play-app-fold").click();
   await page.getByTestId("play-app-install").click();
   await expect.poll(() => posted).toContainEqual({ path: "/api/queue", body: { addr: TEST_PS4.addr, kind: "install", request: { src: "https://example.com/play.pkg" } } });
   await expect(page.getByTestId("pa-confirm-row")).toContainText("K7M-2QX");

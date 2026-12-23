@@ -159,7 +159,10 @@ use tokio::sync::{mpsc, oneshot};
 use crate::pad_link::{random_key, same_key};
 use crate::room_rp::host_key;
 
-/// An invite link works this long (and until Play Together closes).
+/// How far ahead an invite's end is set. While its room is open the end moves on by itself
+/// ([`Party::tick`]): a link sent in a chat works for as long as the room does, until New link or
+/// Close room. And how long an invite nobody took up keeps a session with no page of the host's
+/// ([`needs_session`]).
 const INVITE_TTL: Duration = Duration::from_secs(30 * 60);
 /// A guest whose socket dropped keeps their player this long.
 pub(crate) const RESUME_WINDOW: Duration = Duration::from_secs(60);
@@ -1969,6 +1972,9 @@ struct Invite {
     /// The short code (6 characters of [`CODE_ALPHABET`]) a guest may type instead of the link.
     code: String,
     until: Instant,
+    /// Until when it keeps the host's session running with nobody in and no page of the host's:
+    /// from when the host last asked for it, never moved on by itself.
+    holds_until: Instant,
 }
 
 /// An invite as the host's page and the presence show it.
@@ -2460,8 +2466,12 @@ impl Party {
                 key: random_key()?,
                 code: code.clone(),
                 until: now + INVITE_TTL,
+                holds_until: now + INVITE_TTL,
             });
             self.room_code = Some(code);
+        }
+        if let Some(i) = &mut self.invite {
+            i.holds_until = now + INVITE_TTL;
         }
         self.current_invite(now)
     }
@@ -3571,6 +3581,14 @@ impl Party {
                 // ended and "Restart with the same settings" ([`restart_host`]).
             }
         }
+        // The link works while the room does: its end moves on while the host plays. A room opened
+        // only for a friend's ask is not the host's to keep open, and its invite does lapse.
+        let keeps = live.is_some() && self.host_gone.is_none() && !self.for_ask;
+        if let Some(i) = &mut self.invite {
+            if keeps && i.until < now + INVITE_TTL / 2 {
+                i.until = now + INVITE_TTL;
+            }
+        }
         if self.invite.as_ref().is_some_and(|i| i.until <= now) {
             self.invite = None;
         }
@@ -3876,6 +3894,7 @@ impl Party {
             // ✕ was just held back (`pick_guard`), and a user given them with no picker
             // (`auto_given`, with `plays_as`).
             "picker": self.pick_json(g, Instant::now())["picker"],
+            "needs_ps": self.pick_json(g, Instant::now())["needs_ps"],
             "pick_guard": self.pick_json(g, Instant::now())["pick_guard"],
             "auto_given": self.pick_json(g, Instant::now())["auto_given"],
             "queue": g.stats.queue.load(Ordering::Relaxed),
@@ -3998,11 +4017,13 @@ pub(crate) fn diag_summary() -> serde_json::Value {
 }
 
 /// Play Together on `console` needs the Remote Play session: friends are in, or an invite is out
-/// (it lasts [`INVITE_TTL`], so a session nobody can reach does not run for ever).
+/// (for [`INVITE_TTL`] since the host last asked for it, so a session nobody comes to does not run
+/// for ever).
 pub(crate) fn needs_session(console: &str) -> bool {
     let now = Instant::now();
     with_party(&host_key(console), |p| {
-        p.guests.iter().any(|g| g.active()) || p.invite.as_ref().is_some_and(|i| i.until > now)
+        p.guests.iter().any(|g| g.active())
+            || p.invite.as_ref().is_some_and(|i| i.holds_until > now)
     })
     .unwrap_or(false)
 }
@@ -8966,12 +8987,12 @@ pub struct InviteBody {
 /// `share.works` "anywhere" or "wifi", and `share.why` for the Wi-Fi: "setting", "offline" (the hub
 /// can't be reached), "local"; see [`share_json`]). With `share` in the request the engine makes the
 /// internet link when Settings › Play Together › Invites work says Anywhere, as `internet` does,
-/// and quietly keeps to the home network's link otherwise. The same invite again until it expires, unless `new` (the old link and
-/// code stop working). With `internet`, also a link for friends anywhere (`internet.url`): the
+/// and quietly keeps to the home network's link otherwise. The same invite again while the room is open, unless `new` (the old link
+/// and code stop working). With `internet`, also a link for friends anywhere (`internet.url`): the
 /// engine opens a room on the signalling hub in the settings and the guest's browser connects to
 /// it peer to peer (409 `internet_off` when the settings turned internet invites off, 409
-/// `hub_url` when the hub address is not a `wss://` one). The room stays open while the invite
-/// lasts or an internet guest is in.
+/// `hub_url` when the hub address is not a `wss://` one). The hub's room stays open while
+/// the invite lasts (as long as the Play Room) or an internet guest is in.
 pub async fn invite(
     ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
     headers: HeaderMap,

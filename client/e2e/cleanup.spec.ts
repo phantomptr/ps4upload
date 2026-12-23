@@ -210,3 +210,17 @@ test("the update of an installed game is removed only when picked and confirmed"
   await expect(updates.getByRole("checkbox")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("a plan that falls short leads to the installed games, largest first", async ({ page }) => {
+  await seedConsole(page);
+  const games = [
+    { title_id: "CUSA00001", name: "Small", version: "01.00", kind: "game", size: 1e9, location: "internal" },
+    { title_id: "CUSA00002", name: "Huge", version: "01.00", kind: "game", size: 90e9, location: "internal" },
+  ];
+  await mockEngine(page, (path) => (path === "/api/ps4/games" ? { body: { games } } : undefined));
+  await page.goto(`/#/cleanup?plan=1&need=${900 * 1024 ** 3}`);
+  await page.getByTestId("space-planner").getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByTestId("plan-other-games").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Games" })).toBeVisible();
+  await expect(page.getByTestId("games-grid").getByRole("article").or(page.getByTestId("games-grid").locator("> *")).first()).toContainText("Huge");
+});

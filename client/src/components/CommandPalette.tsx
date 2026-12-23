@@ -5,6 +5,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { listGames, type Game } from "../api/engine";
 import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
 import { isArrangeable, togglePin } from "../layout/navPrefs";
+import { SHARE_SCREEN_ROUTE } from "../lib/consoleRoutes";
 import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
 import { sendHelperTo } from "../state/helperSend";
 import { useConsolesStore } from "../state/consoles";
@@ -127,6 +128,13 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
         keywords: ["setup", "wizard", "first", "goldhen", "jailbreak", "helper"],
         group: "screens",
         run: go("/first-run"),
+      },
+      {
+        id: "nav:share-screen",
+        label: tr("friend_share_title"),
+        keywords: ["share play", "shareplay", "share screen", "room", "invite", "watch", "together", "link", "stream", "multiplayer"],
+        group: "screens",
+        run: go(SHARE_SCREEN_ROUTE),
       },
       {
         id: "nav:/settings?tab=ps4",

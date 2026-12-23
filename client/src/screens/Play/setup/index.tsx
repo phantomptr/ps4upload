@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { Check, ChevronDown, ChevronRight, CircleDot, MonitorPlay, Play as PlayIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleDot, MonitorPlay, Play as PlayIcon, Users } from "lucide-react";
 
 import { activateUser } from "../../../api/engine";
 import { Button, Callout, PageHeader, Toggle } from "../../../components";
+import { ActivateDialog } from "../../../components/ActivateDialog";
 import { ConsoleLine, NeedConsole } from "../../../components/NeedConsole";
 import { NpSigninCard } from "../../../components/NpSignin";
 import { keptAccountId, keptIdLost } from "../../../lib/accountIdMemory";
 import { logAction } from "../../../lib/appLog";
+import { SHARE_SCREEN_ROUTE } from "../../../lib/consoleRoutes";
 import { errorText, remotePlayErrorText } from "../../../lib/errorText";
 import { accountIdToHex } from "../../../lib/remoteplay";
 import { signInCheck } from "../../../lib/signInCheck";
@@ -105,6 +107,10 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
   const [error, setError] = useState<{ step: SetupKey; text: string } | null>(null);
   const open = opened === null ? s.next : opened === "none" ? null : opened;
 
+  // The account ID for the user the PS4 is on, given right here.
+  const [giveId, setGiveId] = useState<{ slot: number; userId: number; name: string } | null>(null);
+  const [given, setGiven] = useState<string | null>(null);
+
   const run = async (step: SetupKey, fn: () => Promise<unknown>) => {
     setBusy(step);
     setError(null);
@@ -114,7 +120,11 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
     } catch (e) {
       const text = e instanceof SetupStepError ? e.message : step === "pair" ? remotePlayErrorText(tr, e) : errorText(tr, e);
       setError({ step, text });
-      if (step === "pair") setPinPair(true);
+      if (step === "pair") {
+        setPinPair(true);
+        // Pressed on the step before it: what went wrong and the PIN are on the pair step.
+        setOpened("pair");
+      }
     } finally {
       await s.refresh();
       setBusy(null);
@@ -154,6 +164,10 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
       }}
     />
   );
+
+  // Came here to share the screen with a friend: that is what the end of the list leads to. The last
+  // step (a first picture) comes with it.
+  const forShare = params.get("for") === "share";
 
   const steps: Record<SetupKey, { title: string; body?: string; act?: ReactNode; always?: ReactNode }> = {
     connect: {
@@ -196,9 +210,9 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
     account: {
       title: tr("rpg_account_title", undefined, "Give that user an account ID"),
       body: tr(
-        "play_setup_account_body",
+        "play_setup_account_body2",
         undefined,
-        "Play pairs with an account ID. A user linked to PlayStation Network already has one; an offline user needs one: set it in Users (any ID works; write it down, saves made afterwards are tied to it).",
+        "Play pairs with an account ID. A user linked to PlayStation Network already has one; an offline user needs one. The app can make it up here. Write it down: saves made afterwards are tied to it.",
       ),
       act: (
         <div className="space-y-2">
@@ -241,9 +255,21 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
               </div>
             </Callout>
           )}
-          <Button size="sm" variant="primary" onClick={() => void navigate("/accounts")}>
-            {tr("nav_users")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {read?.userId && s.slot > 0 && !lostId && (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => setGiveId({ slot: s.slot, userId: read.userId ?? 0, name: read.name || tr("users_slot", { slot: s.slot }) })}
+                data-testid="play-setup-account-give"
+              >
+                {tr("play_setup_account_give", undefined, "Give an account ID")}
+              </Button>
+            )}
+            <Button size="sm" variant={read?.userId && s.slot > 0 ? "ghost" : "primary"} onClick={() => void navigate("/accounts")}>
+              {tr("nav_users")}
+            </Button>
+          </div>
         </div>
       ),
     },
@@ -275,9 +301,24 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
       body: tr("rps_rp_enabled_how"),
       // Only the PS4 shows its switch: the app can't read it.
       act: (
-        <Button size="sm" variant="primary" onClick={() => setOn(addr, true)} data-testid="play-setup-service-done">
-          {tr("rps_tick")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {/* The helper can turn it on and pair in one go (it asks before it changes the setting). */}
+          {auto && (
+            <Button
+              size="sm"
+              variant="primary"
+              loading={busy === "pair"}
+              disabled={busy !== null || !s.connected}
+              onClick={() => void pairNow()}
+              data-testid="play-setup-service-pair"
+            >
+              {tr("rp_turn_on_ask_yes", undefined, "Turn on and pair")}
+            </Button>
+          )}
+          <Button size="sm" variant={auto ? "ghost" : "primary"} onClick={() => setOn(addr, true)} data-testid="play-setup-service-done">
+            {tr("rps_tick")}
+          </Button>
+        </div>
       ),
       // It stays greyed out for an account that is not signed in.
       always: (
@@ -387,7 +428,7 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
         undefined,
         "Open Play and press Start: the app wakes the console if it is resting, signs in, and streams. This step ticks with the first picture.",
       ),
-      act: (
+      act: forShare ? undefined : (
         <Button size="sm" variant="primary" leftIcon={<PlayIcon size={14} />} onClick={() => void navigate("/play")}>
           {tr("play_setup_start", undefined, "Start playing")}
         </Button>
@@ -396,21 +437,39 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
   };
 
   const { done, total } = s.progress;
+  const goOn = forShare ? (
+    <Button size="sm" variant="primary" leftIcon={<Users size={14} aria-hidden />} onClick={() => void navigate(SHARE_SCREEN_ROUTE)} data-testid="play-setup-to-share">
+      {tr("friend_share_title", undefined, "Share your screen with a friend")}
+    </Button>
+  ) : null;
   return (
     <>
       {autoPair.dialog}
+      {giveId && (
+        <ActivateDialog
+          addr={addr}
+          user={{ ...giveId, accountId: null }}
+          onClose={() => setGiveId(null)}
+          onDone={(text) => {
+            setGiveId(null);
+            setGiven(text);
+            void s.refresh();
+          }}
+        />
+      )}
       {/* Before anyone pairs a console: on plain http the browser hides controllers from the page
           and keeps its best video path for secure pages (the stream still plays, the simpler way). */}
       <InsecurePageHint />
       <div className="surface-panel space-y-4 p-5" data-testid="play-setup">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-medium">
-              {s.next === null
+              {s.next === null || (forShare && s.ready)
                 ? tr("play_setup_all_done", undefined, "Play is ready")
                 : tr("play_setup_progress", { done, total }, `${done} of ${total} done`)}
             </span>
-            {s.next === null && (
+            {forShare && s.ready && goOn}
+            {s.next === null && !forShare && (
               <Button size="sm" variant="primary" leftIcon={<PlayIcon size={14} />} onClick={() => void navigate("/play")}>
                 {tr("nav_play_short")}
               </Button>
@@ -516,6 +575,9 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
             }}
             onClose={closeAddUser}
           />
+        )}
+        {given && (
+          <Callout tone="success" title={given} onDismiss={() => setGiven(null)} />
         )}
         <ol className="space-y-2">
           {SETUP_ORDER.map((key, i) => {

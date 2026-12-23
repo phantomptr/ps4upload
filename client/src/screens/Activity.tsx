@@ -5,6 +5,8 @@ import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { Dialog } from "../components/Dialog";
 import { RunningRow, useRunning } from "../components/RunningJobs";
+import { useWorkGame } from "../components/useWorkGame";
+import { collectionCoverUrl } from "../api/collection";
 import {
   KIND_FILTERS,
   OUTCOME_FILTERS,
@@ -198,6 +200,9 @@ export function Row({ entry }: { entry: ActivityEntry }) {
   const when = formatDate(entry.startedAt, "datetime", lang);
   const took = entry.endedAt !== null ? (entry.endedAt - entry.startedAt) / 1000 : null;
   const size = entry.totalBytes || entry.bytes;
+  const game = useWorkGame(entry);
+  const [noArt, setNoArt] = useState(false);
+  const art = game && !noArt ? collectionCoverUrl(game.titleId, entry.addr) : null;
   const Icon = entry.outcome === "done" ? CheckCircle2 : entry.outcome === "failed" ? XCircle : CircleSlash;
   const color =
     entry.outcome === "done"
@@ -212,7 +217,15 @@ export function Row({ entry }: { entry: ActivityEntry }) {
   const iconButton = "grid h-8 w-8 shrink-0 place-items-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]";
   return (
     <li className="flex gap-3 py-3">
-      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${color}`} aria-hidden />
+      {art ? (
+        // The game's own picture, and how it went on its corner.
+        <span className="relative mt-0.5 h-10 w-10 shrink-0" data-testid="activity-art">
+          <img src={art} alt="" loading="lazy" className="h-10 w-10 rounded-lg object-cover" onError={() => setNoArt(true)} />
+          <Icon className={`absolute -end-1.5 -bottom-1.5 h-5 w-5 rounded-full bg-[var(--color-surface-raised)] ${color}`} aria-hidden />
+        </span>
+      ) : (
+        <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${color}`} aria-hidden />
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" dir="auto" title={entry.label}>
           {entry.label || tr(`activity_kind_${entry.kind}`)}

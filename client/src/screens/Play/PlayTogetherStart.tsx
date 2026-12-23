@@ -1,15 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { Settings2, Users } from "lucide-react";
+import { ChevronRight, Settings2, Users } from "lucide-react";
 
 import { Button } from "../../components";
 import { useLangStore, useTr } from "../../state/lang";
+import { useRpPairing } from "../../state/rpPairing";
+import { SETUP_FOR_SHARING } from "../../lib/consoleRoutes";
 import { ownRegion } from "../../lib/room/regions";
 import { InternetHint } from "./NetworkChoice";
 import { clearPendingRoom, joinApi, setPendingRoom } from "./playTogetherState";
 import { createBody, draftProblem } from "./PlayRoom/CreateRoom";
-import { RoomSetupFlow, type OpenRoomHere } from "./PlayRoom/RoomSetupFlow";
-import type { SetupStage } from "./PlayRoom/roomSetup";
+import { RoomSetupFlow, type SetupLeft } from "./PlayRoom/RoomSetupFlow";
+import { chosenRpUser } from "../../lib/rpUsers";
+import { useRpUserPlaces } from "./useRpUserPlaces";
+import { usePlaySetup } from "./setup/usePlaySetup";
 import type { SavedRoom } from "../../lib/room/room";
 import { PlayAppTip } from "./PlayRoom/PlayAppTip";
 import { defaultRoomName } from "../../lib/room/nameText";
@@ -18,15 +22,15 @@ import { PlayAppInstall } from "./PlayAppInstall";
 import { PlayAppPairing } from "./PlayAppPairing";
 
 /**
- * Play › Play Room before a stream: "Create a Play Room" (design 7.1): the console, the room's
- * name, size, who can see it and a password, and one button that starts the stream and opens the
- * room. The stream starts as Play my PS4's Start does (StreamPanel start); the room panel then
- * shows in its place, opens the room with these choices and makes the one link.
+ * Play › Rooms › Your room before a room is open: "Share your screen with a friend". One button
+ * starts the stream, opens the room and shows the link; where Play is not set up yet that button is
+ * the way there. The stream starts as Play here's Start does (StreamPanel start); the room panel
+ * then shows in its place, opens the room with these choices and makes the one link.
  */
 export function PlayTogetherStart({
   host,
   ...rest
-}: Omit<PlayTogetherStartViewProps, "invites" | "host" | "most" | "users"> & { host: string | null }) {
+}: Omit<PlayTogetherStartViewProps, "invites" | "host" | "most" | "users" | "setup" | "streamsAsId"> & { host: string | null }) {
   // Where invites work (Settings › Play Together): read once per console. null: an engine from
   // before internet invites; undefined: not known yet.
   // Kept with the console it was read from: another console's form never starts from it (nor
@@ -59,6 +63,12 @@ export function PlayTogetherStart({
     };
   }, [host]);
   const now = readFor(got, host);
+  const { paired, users } = useRpPairing(host);
+  // Not paired, or the PS4 no longer takes the pairing: Play has to be set up first.
+  const setup = usePlaySetup(host, { poll: paired === false });
+  const places = useRpUserPlaces(host ?? "", users, paired === true);
+  const chosen = chosenRpUser(users);
+  const place = chosen ? places.get(chosen.id) : undefined;
   return (
     <div className="space-y-3">
       <PlayTogetherStartView
@@ -69,13 +79,44 @@ export function PlayTogetherStart({
         saved={now.saved}
         most={now.most}
         users={now.users}
+        setup={paired !== null && !setup.ready ? setup.progress : null}
+        streamsAsId={place?.state === "here" ? place.uid : null}
       />
-      {/* A friend with a PS4 joins with PS4Upload Play (once per device, dismiss for good). */}
-      <PlayAppTip />
-      {/* PS4Upload Play on this PS4: install, update, open or remove it from here. */}
-      <PlayAppInstall host={host} />
-      {/* PS4Upload Play on the PS4: pair it here with the code it shows on the TV. */}
-      <PlayAppPairing />
+      <PlayAppPart host={host} />
+    </div>
+  );
+}
+
+/** PS4Upload Play, the app for a PS4: folded, and named as not needed. Shown open beside Open room it
+ *  read as one more thing to install before a friend could see the screen. A PS4 that asks to pair is
+ *  shown whether this is open or not. */
+function PlayAppPart({ host }: { host: string | null }) {
+  const tr = useTr();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-9 w-full items-center gap-2 text-start text-sm font-medium text-[var(--color-muted)] hover:text-[var(--color-text)]"
+        data-testid="room-play-app-fold"
+      >
+        <ChevronRight size={16} aria-hidden className={`shrink-0 transition-transform ${open ? "rotate-90" : "rtl:rotate-180"}`} />
+        {tr("friend_share_play_app", undefined, "PS4Upload Play on the PS4 (optional, not needed to share your screen)")}
+      </button>
+      {open ? (
+        <>
+          {/* A friend with a PS4 joins with PS4Upload Play (once per device, dismiss for good). */}
+          <PlayAppTip />
+          {/* Install, update, open or remove it on this PS4. */}
+          <PlayAppInstall host={host} />
+          {/* Pair it here with the code it shows on the TV. */}
+          <PlayAppPairing />
+        </>
+      ) : (
+        <PlayAppPairing onlyWhenAsked />
+      )}
     </div>
   );
 }
@@ -101,44 +142,24 @@ export function readFor(
   return got && host && got.host === host ? got : { invites: undefined, savedSize: 4, saved: null };
 }
 
-/** What Start and invite does: start this console's stream, first stop the stream of another
- *  console (one at a time), or show here the stream this console already has from elsewhere (a
- *  reload, another window, the API or MCP), without starting a new one. */
-export function togetherStartKind(s: {
-  /** Another console streams in this app. */
-  otherStream: boolean;
-  /** A stream runs in this app. */
-  streaming: boolean;
-  /** The console of a stream running in the engine that this app does not show. */
-  elsewhere: string | null;
-  /** The console selected. */
-  host: string | null;
-}): "switch" | "attach" | "start" {
-  if (s.otherStream) return "switch";
-  if (!s.streaming && s.elsewhere && s.host && s.elsewhere === s.host) return "attach";
-  return "start";
-}
-
 export interface PlayTogetherStartViewProps {
   consoleName: string | null;
   /** The console's address: the room's choices are handed over for this console only. */
   host?: string | null;
   /** A console paired for Play and nothing starting yet. */
   canStart: boolean;
-  /** A start is under way (looking for blockers, waiting for the PS4's slot). */
+  /** A start is under way. */
   starting: boolean;
-  /** Start and invite, or what it does when another stream is in the way. */
-  startLabel: string;
-  /** Starts the stream. */
+  /** Starts the stream (when none runs) and opens the room. */
   onStart: () => void;
-  /** Remote Play runs on this PS4 but this page doesn't show it (another window, the API). */
+  /** Remote Play runs on this PS4 already. */
   streamingHere?: boolean;
-  /** The room open on that stream, if any. */
-  openRoom?: OpenRoomHere | null;
-  /** Stops that stream. */
-  onStop?: () => void;
-  /** The stage shown first (tests). */
-  startAt?: SetupStage;
+  /** Play is not set up for this PS4 yet: how far it is. */
+  setup?: SetupLeft | null;
+  /** The PS4 user this app's pairing plays as, when it is on this PS4. */
+  streamsAsId?: number | null;
+  /** The room's choices open from the start (tests). */
+  startOpen?: boolean;
   /** Play as, or null. */
   playAs?: ReactNode;
   /** Invites work: "anywhere", "wifi" (the settings say only on the Wi-Fi), null (the engine has
@@ -159,18 +180,17 @@ export function PlayTogetherStartView({
   host = null,
   canStart,
   starting,
-  startLabel,
   onStart,
   playAs = null,
   invites,
   savedSize = 4,
   saved = null,
   streamingHere = false,
-  openRoom = null,
-  onStop = () => {},
+  setup = null,
+  streamsAsId = null,
   most = 4,
   users = false,
-  startAt,
+  startOpen,
 }: PlayTogetherStartViewProps) {
   const tr = useTr();
   const navigate = useNavigate();
@@ -210,13 +230,13 @@ export function PlayTogetherStartView({
       <div className="space-y-1">
         <h2 id="pt-start-title" className="flex items-center gap-2 text-sm font-semibold">
           <Users size={16} aria-hidden />
-          {tr("room_title", undefined, "Play Room")}
+          {tr("friend_share_title", undefined, "Share your screen with a friend")}
         </h2>
         <p className="text-sm text-[var(--color-muted)]">
           {tr(
-            "room_intro",
+            "friend_share_intro",
             undefined,
-            "Play your PS4 games with friends. They join from a phone, a computer, or their own PS4 or PS5, with their own controller.",
+            "You get a link to send. Your friend opens it in any browser, sees your PS4's screen and can play too. There is nothing to install: not for them, and not on your PS4.",
           )}
         </p>
       </div>
@@ -228,7 +248,7 @@ export function PlayTogetherStartView({
             <span className="font-medium">{consoleName}</span>
           </p>
         )}
-        {playAs}
+        {!setup && playAs}
       </div>
 
       <RoomSetupFlow
@@ -240,14 +260,14 @@ export function PlayTogetherStartView({
         saved={saved}
         netHints={netHints}
         streamingHere={streamingHere}
-        openRoom={openRoom}
-        onStop={onStop}
         most={most}
         users={users}
-        startAt={startAt}
+        setup={setup}
+        streamsAsId={streamsAsId}
+        startOpen={startOpen}
         canStart={canStart && !draftBad}
         starting={starting}
-        startLabel={startLabel}
+        onSetUp={() => void navigate(SETUP_FOR_SHARING)}
         onOpen={() => {
           // The room opens with these choices once the stream is up (joinApi.open).
           setPendingRoom(host, createBody(useRoomDraft.getState().draft, saved, { lang, region: ownRegion() }));

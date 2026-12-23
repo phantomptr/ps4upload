@@ -456,8 +456,57 @@ test("a text file is previewed, and a typed path opens its folder", async ({ pag
   await expect(dialog).toHaveCount(0);
 
   await page.getByTestId("files-go-to").click();
-  await page.getByRole("textbox", { name: "Go to path" }).fill("/data/pkg");
+  await page.getByRole("combobox", { name: "Go to path" }).fill("/data/pkg");
   await page.keyboard.press("Enter");
   await expect(files(page).getByText("one.pkg")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("one of the PS4's own files downloads after one question, and is not asked about again", async ({ page }) => {
+  await seedConsole(page);
+  const asked: (string | null)[] = [];
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/fs/list" ? { body: { entries: [{ name: "app.db", kind: "file", size: 10, mtime: 0 }, { name: "b.db", kind: "file", size: 10, mtime: 0 }], truncated: false } } : undefined,
+  );
+  page.on("download", (d) => void asked.push(new URL(d.url()).searchParams.get("unsafe_read")));
+  await openScreen(page, "/files?path=/system_data/priv/mms", "Files");
+  const save = async (name: string) => {
+    await page.getByRole("button", { name: `More for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Download", exact: true }).click();
+  };
+  await save("app.db");
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Download one of the PS4's own files?");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(asked).toEqual([]);
+  await save("app.db");
+  await ask.getByRole("button", { name: "Download a copy" }).click();
+  await expect.poll(() => asked).toEqual(["1"]);
+  await save("b.db");
+  await expect.poll(() => asked).toEqual(["1", "1"]);
+  await expect(ask).toHaveCount(0);
+});
+
+test("a typed path may miss its slash, what is no path is said, and Recent keeps where you went", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/fs/list" ? { body: { entries: [{ name: "deep", kind: "dir", size: 0, mtime: 0 }], truncated: false } } : undefined));
+  await openScreen(page, "/files?path=/data", "Files");
+  const type = async (text: string) => {
+    await page.getByTestId("files-go-to").click();
+    const box = page.getByRole("combobox", { name: "Go to path" });
+    await box.fill(text);
+    await box.press("Enter");
+  };
+  await type("C:\\games");
+  await expect(page.getByText("That isn't a folder on the PS4. Type it like /data/pkg.")).toBeVisible();
+  await type("user/home");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ps4upload.files.recent.192.0.2.10") ?? "[]") as string[])).toContain("/user/home");
+  // Two folders further in: one place on the list, not three.
+  const deep = files(page).getByRole("button", { name: "deep", exact: true });
+  const where = page.getByRole("navigation", { name: "Location" });
+  await deep.click();
+  await expect(where.getByRole("button", { name: "deep" })).toHaveCount(1);
+  await deep.click();
+  await expect(where.getByRole("button", { name: "deep" })).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("ps4upload.files.recent.192.0.2.10") ?? "[]") as string[]).filter((p) => p.startsWith("/user")))).toEqual(["/user/home/deep/deep"]);
 });

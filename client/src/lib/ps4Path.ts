@@ -37,6 +37,20 @@ export function crumbs(path: string): { name: string; path: string }[] {
   return out;
 }
 
+/** Outside the folders the helper reads for anyone (its path_policy.c WRITE_ROOTS: the data folder,
+ *  USB and extended storage): the PS4's own files, games and saves, read only when that is allowed. */
+export function needsSystemRead(path: string): boolean {
+  return !/^\/(?:data|user\/data|mnt\/usb[0-7]|mnt\/ext[01])(?:\/|$)/.test(normalize(path));
+}
+
+/** What was typed as a folder on the PS4 (a missing first slash is added), or null for what is none:
+ *  nothing, `C:\\games`, `smb://nas`. */
+export function typedPath(raw: string): string | null {
+  const t = raw.trim();
+  if (!t || t.includes("\\") || /^[a-z][a-z0-9+.-]*:/i.test(t)) return null;
+  return normalize(t);
+}
+
 /** A new name for a file or folder: not empty, no "/", not "." or "..". */
 export function validName(name: string): boolean {
   const t = name.trim();

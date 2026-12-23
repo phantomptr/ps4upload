@@ -72,7 +72,7 @@ import { pageCss } from "./vite.pageCss.ts";
 // with its English.
 // 728 (725.9 measured, 13.1.13): the picker banner (never the host's profile) and a room code typed
 // on the phone page for PS4Upload Play (join/Ps5Page); about 4 KiB with their English.
-// 734 (730.9 measured, 13.1.13): "How do you want to play?" (join/JoinChooser) in place of the
+// 734 (730.9 measured, 13.1.13): "How do you want to play?" (join/JoinChooser, since 14.0.0 JoinOtherWays) in place of the
 // "Open in the app?" question, and the console code step with the hand-off sealed to the
 // console (join/ConsolePage ConsoleStep, consoleHandoff findConsole, sealHandoff); about 5 KiB.
 // 740 (738.1 measured): a friend's own DualSense or DualShock 4 touchpad (lib/padTouchpad.ts) and

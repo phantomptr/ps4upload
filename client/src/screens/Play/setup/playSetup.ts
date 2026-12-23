@@ -24,6 +24,9 @@ export interface SetupInput {
   np: NpState | null;
   /** This app is paired with the console. */
   paired: boolean;
+  /** It was, and the PS4 no longer takes that pairing: the pair step opens whatever the steps
+   *  before it say (it was the way out of the stream's error, and had no Pair button). */
+  stale?: boolean;
   /** The user ticked that Remote Play is on in the PS4's settings. */
   on: boolean;
   /** The user ticked the rest-mode settings for this console. */
@@ -48,8 +51,8 @@ export function setupStates(i: SetupInput): Record<SetupKey, SetupState> {
   // start.
   const signin = after(account, i.np ? signInThere(i.np) && !i.signInWaitsRestart : undefined);
   // The app can't read this setting: ticked by hand, or a pairing shows it was on (the PS4 gives
-  // the number to pair with only while it is).
-  const service: SetupState = i.on || i.paired ? "ok" : signin === "ok" ? "manual" : "wait";
+  // the number to pair with only while it is), also one the PS4 has since forgotten.
+  const service: SetupState = i.on || i.paired || i.stale ? "ok" : signin === "ok" ? "manual" : "wait";
   // Only for starting Play while the PS4 is in rest mode: someone who turns the console on
   // themselves never needs it, so it is never the step in the way.
   const rest: SetupState = i.restOk ? "ok" : "optional";

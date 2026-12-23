@@ -29,7 +29,6 @@ import { ConsoleAway } from "../components/ConsoleAway";
 import { HelperSendButton, HelperSendStatus } from "../components/HelperSendStatus";
 import { NeedConsole } from "../components/NeedConsole";
 import { usePayloadsStore } from "../lib/payloads";
-import { RunningRow, useRunning } from "../components/RunningJobs";
 import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { useTemps } from "../lib/useTemps";
@@ -42,6 +41,7 @@ import { useHelperSend } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { Row as ActivityRow } from "./Activity";
 import { HealthCard, LowSpaceCard, NotificationsCard, RecentGames, ServersCard } from "./HomeCards";
+import { NowCard } from "./HomeNow";
 import { greetingPart, useGreetedName, userInitials } from "./homeUser";
 import { consoleOnTailnet, useTailnet, viaText } from "../state/tailnet";
 
@@ -185,6 +185,8 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
       <div className="@container">
         <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="@container min-w-0 space-y-6">
+            {/* What runs now, while something does. */}
+            <NowCard />
             <PlayCard addr={ps4.addr} name={ps4.name || tr("ps4_default_name")} />
             <RoomsOpenLine testId="home-rooms-open" />
             <section aria-label={tr("home_quick_actions")} className="grid grid-cols-1 gap-3 @sm:grid-cols-2 @xl:grid-cols-3">
@@ -346,7 +348,6 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                 {reads && volumes ? <DriveSpace volumes={volumes} /> : <p className="text-sm text-[var(--color-muted)]">{tr("home_needs_helper")}</p>}
               </div>
             </aside>
-            <RunningNow />
             <NotificationsCard />
           </div>
         </div>
@@ -448,26 +449,6 @@ const ACTIONS: { to: string; key: string; icon: LucideIcon; needsHelper: boolean
   { to: "/saves", key: "home_action_saves", icon: Save, needsHelper: true },
   { to: "/workshop", key: "nav_workshop", icon: PackagePlus, needsHelper: false },
 ];
-
-function RunningNow() {
-  const tr = useTr();
-  const running = useRunning();
-  return (
-    <Card title={tr("activity_running_title")}>
-      {running.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted)]">{tr("home_nothing_running")}</p>
-      ) : (
-        <ul className="flex flex-col gap-4">
-          {running.map((e) => (
-            <li key={e.id}>
-              <RunningRow entry={e} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
 
 type RecentFilter = "all" | "done" | "failed";
 
