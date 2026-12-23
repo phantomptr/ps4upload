@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findMovedConsole, hostIdOf, LOOK_EVERY_MS, moveHostId, rememberHostIds, shouldLook } from "./movedConsole";
+import { findMovedConsole, hostIdOf, LOOK_EVERY_MS, moveHostId, rememberHostIds, savedElsewhere, shouldLook } from "./movedConsole";
 
 describe("a saved PS4 at a new address", () => {
   beforeEach(() => {
@@ -48,6 +48,17 @@ describe("a saved PS4 at a new address", () => {
     expect(findMovedConsole("192.168.1.20", "BBBB", found, [])).toBeNull();
     expect(findMovedConsole("192.168.1.20", "AAAA", [...found, { addr: "192.168.1.20" }], [])).toBeNull();
     expect(findMovedConsole("192.168.1.20", "AAAA", found, ["192.168.1.44"])).toBeNull();
+  });
+
+  it("a found PS4 is a saved one that moved: not one to add again", () => {
+    rememberHostIds([{ addr: "10.0.0.5", hostId: "AAAA" }], ["10.0.0.5"]);
+    const f = { addr: "10.0.0.9", hostId: "AAAA" };
+    expect(savedElsewhere(f, [f], ["10.0.0.5"])).toBe("10.0.0.5");
+    // It answers at both (or the new one is on the list itself), or it says no ID.
+    expect(savedElsewhere(f, [f, { addr: "10.0.0.5", hostId: "AAAA" }], ["10.0.0.5"])).toBeNull();
+    expect(savedElsewhere(f, [f], ["10.0.0.5", "10.0.0.9"])).toBeNull();
+    expect(savedElsewhere({ addr: "10.0.0.9" }, [], ["10.0.0.5"])).toBeNull();
+    expect(savedElsewhere({ addr: "10.0.0.9", hostId: "BBBB" }, [], ["10.0.0.5"])).toBeNull();
   });
 
   it("looks only while the PS4 is down, every few minutes", () => {

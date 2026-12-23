@@ -37,6 +37,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   copy_from_unreadable: "err_copy_from_unreadable",
   copy_to_gone: "err_copy_to_gone",
   unreachable: "err_console_unreachable",
+  // An install the PS4 downloads from this computer: its firewall, mostly (engine install_runs.rs).
+  console_cannot_reach: "err_cannot_reach_computer",
   // Reached through Tailscale now, which does not carry this.
   tailnet_home_only: "tn_home_only",
   exists: "err_exists",

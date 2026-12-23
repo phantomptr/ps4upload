@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { Link, useSearchParams } from "react-router";
-import { HardDrive, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Usb, UserPlus, Wand2, X, PackageX } from "lucide-react";
+import { HardDrive, Pencil, Plus, RefreshCw, Trash2, Usb, UserPlus, Wand2, X, PackageX } from "lucide-react";
 import {
   EngineError,
   getConsoleStatus,
@@ -14,6 +14,7 @@ import {
 } from "../api/engine";
 import { Badge, Button, useConfirm } from "../components";
 import { BringUpPanel } from "../components/BringUpPanel";
+import { GoldhenAutoRun } from "../components/GoldhenAutoRun";
 import { NexhenLine } from "../components/NexhenLine";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
@@ -28,23 +29,27 @@ import { Ps4TailscaleRow } from "../components/tailscale/Ps4TailscaleRow";
 import { logAction } from "../lib/appLog";
 import { checkConsoleAddress } from "../lib/consoleAddress";
 import { inviteAddr, parseInvite, type Invite } from "../lib/consoleInvite";
-import { errorText, explainError, helperSendError, type PlainError } from "../lib/errorText";
+import { errorText, explainError, type PlainError } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
 import { helperStoppedByHand } from "../state/bringUp";
+import { useConsoleSettings } from "../state/consoleSettings";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleRuntime, lightFor } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
 import { forgetConsole } from "../state/forgetConsole";
-import { sendHelperTo } from "../state/helperSend";
-import { LoaderClosedCard } from "../components/LoaderClosedCard";
-import { leaveField, PortFields, useHelperPort } from "../components/LoaderPortChoice";
-import { showLoaderHelp } from "../lib/loaderStart";
+import { useHelperSend } from "../state/helperSend";
+import { ConsoleAway } from "../components/ConsoleAway";
+import { HelperSendButton, HelperSendStatus } from "../components/HelperSendStatus";
+import { PortFields, useHelperPort } from "../components/LoaderPortChoice";
+import { LoaderHostChoice } from "../components/LoaderHostChoice";
+import { WakeSignIn } from "../components/WakeSignIn";
 import { usePayloadsStore } from "../lib/payloads";
 import { useTr } from "../state/lang";
+import { usePayloadPlaylists } from "../state/payloadPlaylists";
 import { useTailnetStore } from "../state/tailnet";
 import { useTvMode } from "../state/tvMode";
 
@@ -129,6 +134,7 @@ export default function Connection() {
             inviteDone();
           }}
           guideLink={!guideShown}
+          main={consoles.length === 0 && !guideShown}
           invite={invite}
         />
         <FindConsoles onAdd={add} />
@@ -211,10 +217,13 @@ function FirstRunGuide({ onDismiss }: { onDismiss: () => void }) {
 function AddConsole({
   onAdd,
   guideLink,
+  main,
   invite,
 }: {
   onAdd: (addr: string, name?: string) => void;
   guideLink: boolean;
+  /** Adding a PS4 is what this page is for now: the guide's button, or a saved PS4's, is not. */
+  main: boolean;
   /** An invite link opened in the app: the card starts filled in with it. */
   invite?: Invite | null;
 }) {
@@ -307,7 +316,7 @@ function AddConsole({
             maxLength={40}
           />
         </label>
-        <Button type="submit" variant="primary" className="@md:mt-6">
+        <Button type="submit" variant={main ? "primary" : "secondary"} className="@md:mt-6">
           <Plus className="h-4 w-4" aria-hidden />
           {tr("add")}
         </Button>
@@ -370,16 +379,13 @@ function ConsoleCard({
   const [renaming, setRenaming] = useState(false);
   const { confirm, ask, dialog } = useConfirm();
   const [status, setStatus] = useState<StatusState>({ state: "checking" });
-  const [sending, setSending] = useState(false);
-  const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
-  // The send found nothing on port 9021: how to start the ELF loader.
-  const [loaderClosed, setLoaderClosed] = useState(false);
-  // "Helper sent" (and other successes) go by themselves after a moment; an error stays.
+  // "The helper is stopped" goes by itself after a moment.
+  const [stopped, setStopped] = useState(false);
   useEffect(() => {
-    if (!sendResult?.ok) return;
-    const t = setTimeout(() => setSendResult(null), 6000);
+    if (!stopped) return;
+    const t = setTimeout(() => setStopped(false), 6000);
     return () => clearTimeout(t);
-  }, [sendResult]);
+  }, [stopped]);
   const [volumes, setVolumes] = useState<Volume[] | null>(null);
   const [inviting, setInviting] = useState(false);
   // Each check that finds no PS4 (not the quiet ones) also says which way it answers, if any.
@@ -414,38 +420,12 @@ function ConsoleCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [light]);
 
-  const helperSent = () => {
-    setLoaderClosed(false);
-    setSendResult({ ok: true, text: tr("helper_sent") });
-    // The helper needs a few seconds to start before it answers.
-    setTimeout(() => void refresh(), 5000);
-  };
-
-  const send = async () => {
-    leaveField();
-    setSending(true);
-    setSendResult(null);
-    setLoaderClosed(false);
-    try {
-      if (!(await sendHelperTo(c.addr, c.name, { how: "connection", showsLoaderHelp: true }))) {
-        void refresh(true);
-        return;
-      }
-      helperSent();
-    } catch (e) {
-      if (showLoaderHelp(e, usePayloadsStore.getState().helperPortFor(c.addr))) {
-        setLoaderClosed(true);
-        return;
-      }
-      // The loader's or the engine's own words, after ours.
-      setSendResult({
-        ok: false,
-        text: helperSendError(tr, e),
-      });
-    } finally {
-      setSending(false);
-    }
-  };
+  // A helper that was sent answers now: its version and drives show with it.
+  const sent = useHelperSend(c.addr);
+  const answered = sent?.kind === "up";
+  useEffect(() => {
+    if (answered) void refresh(true);
+  }, [answered, refresh]);
 
   const shownName = c.name || tr("ps4_default_name");
   const forget = async () => {
@@ -491,6 +471,7 @@ function ConsoleCard({
 
   const helperUp = status.state === "done" && status.status.helperUp;
   const needsPairing = helperUp && status.state === "done" && status.status.paired === false;
+  const resting = status.state === "done" && !helperUp && !!status.status.resting;
   const helperVersion = status.state === "done" ? status.status.helperVersion : undefined;
   const helperOld =
     helperUp &&
@@ -504,6 +485,10 @@ function ConsoleCard({
     !!helperVersion &&
     !!engineVersion &&
     (compareVersions(helperVersion, engineVersion) ?? 0) > 0;
+  // Its bring-up playlist is chosen: Bring up PS4, below, is the one main button then.
+  const { bringUpPlaylist } = useConsoleSettings(c.addr);
+  const playlist = usePayloadPlaylists((s) => selected && s.playlists.some((p) => p.id === bringUpPlaylist));
+  const goldhen = usePayloadsStore((s) => s.said[c.addr]?.runs === "goldhen");
   const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
   const temps = useTemps(c.addr, helperUp && !needsPairing);
   return (
@@ -614,7 +599,7 @@ function ConsoleCard({
             </p>
           )}
           {status.state === "done" && !helperUp && (
-            <StatusDot tone="warn" label={tr("helper_not_running")} />
+            <StatusDot tone={resting ? "idle" : "warn"} label={tr(resting ? "v5_home_rest_mode" : "helper_not_running")} />
           )}
           {status.state === "error" && (
             <>
@@ -625,6 +610,11 @@ function ConsoleCard({
                 </p>
               )}
               {pathNonce > 0 && <PathCheck host={c.addr} nonce={pathNonce} />}
+              {status.error.key === "console_no_answer" && (
+                <div className="mt-2">
+                  <ConsoleAway addr={c.addr} text={tr("console_away_hint")} wake />
+                </div>
+              )}
             </>
           )}
           {status.state === "done" && (
@@ -663,45 +653,36 @@ function ConsoleCard({
 
         <NexhenLine addr={c.addr} ready={helperUp && !needsPairing} />
 
+        {goldhen && helperUp && !needsPairing && <GoldhenAutoRun addr={c.addr} folded />}
+
         <HelperPortRow addr={c.addr} />
 
         {helperUp && !needsPairing && (
           <StopHelperButton
             addr={c.addr}
             onStopped={() => {
-              setSendResult({ ok: true, text: tr("helper_stopped") });
+              setStopped(true);
               void refresh();
             }}
           />
         )}
 
-        {status.state !== "checking" && (!helperUp || helperOld) && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-[var(--color-muted)]">
-              {helperOld ? tr("helper_old_hint", { version: engineVersion ?? "" }) : tr("send_helper_hint")}
-            </p>
-            <div>
-              <Button variant="primary" onClick={send} disabled={sending}>
-                {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                ) : (
-                  <Send className="h-4 w-4" aria-hidden />
-                )}
-                {sending ? tr("sending_helper") : tr("send_helper")}
-              </Button>
-            </div>
+        {resting && <WakeSignIn addr={c.addr} />}
+        {!resting && ((status.state === "done" && (!helperUp || helperOld)) || status.state === "error") && (
+          <div className="flex flex-col items-start gap-2">
+            {status.state === "done" && (
+              <p className="text-sm text-[var(--color-muted)]">
+                {helperOld ? tr("helper_old_hint", { version: engineVersion ?? "" }) : tr(goldhen ? "send_helper_goldhen_hint" : "send_helper_hint")}
+              </p>
+            )}
+            {/* One that does not answer at all is looked for first. */}
+            <HelperSendButton addr={c.addr} name={c.name} how="connection" showsLoaderHelp variant={status.state === "error" || playlist ? "secondary" : "primary"} />
           </div>
         )}
-        {loaderClosed && (!helperUp || helperOld) && <LoaderClosedCard addr={c.addr} name={c.name} onSent={helperSent} />}
-        {sendResult && (
-          <p
-            role="status"
-            className={clsx(
-              "text-sm",
-              sendResult.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]",
-            )}
-          >
-            {sendResult.text}
+        {!resting && !(status.state === "error" && sent?.kind === "away") && <HelperSendStatus addr={c.addr} name={c.name} loaderHelp />}
+        {stopped && (
+          <p role="status" className="text-sm text-[var(--color-good)]">
+            {tr("helper_stopped")}
           </p>
         )}
       </div>
@@ -711,7 +692,7 @@ function ConsoleCard({
   );
 }
 
-/** The port its helper is sent to, and the choice of another one. */
+/** How the helper gets there: what runs on the PS4, and the port it is sent to. */
 function HelperPortRow({ addr }: { addr: string }) {
   const tr = useTr();
   const port = useHelperPort(addr);
@@ -721,7 +702,8 @@ function HelperPortRow({ addr }: { addr: string }) {
       <summary className="cursor-pointer text-[var(--color-muted)]">
         {tr("payloads_port")}: <span dir="ltr">{saved}</span>
       </summary>
-      <div className="mt-2">
+      <div className="mt-2 flex flex-col gap-4">
+        <LoaderHostChoice addr={addr} legend />
         <PortFields port={port} />
       </div>
     </details>

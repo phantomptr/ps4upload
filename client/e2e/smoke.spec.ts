@@ -552,10 +552,6 @@ test("the setup steps add a PS4, send the helper to the picked port and see it a
   await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Added:")).toBeVisible();
-  // Nothing can be sent before the PS4 is said to be jailbroken.
-  await expect(page.getByRole("button", { name: "Send helper" })).toHaveCount(0);
-  await page.getByLabel("The PS4 is jailbroken").check();
-
   await page.getByRole("button", { name: "Send helper" }).click();
   await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.", { timeout: 15000 });
   expect(new URL(sent).searchParams.get("port")).toBe("9021");

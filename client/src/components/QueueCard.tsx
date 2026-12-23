@@ -3,7 +3,8 @@ import { ArrowUp, Loader2, Pause, Play, Trash2 } from "lucide-react";
 import { moveQueueItem, pauseQueueItem, removeQueueItem, resumeQueueItem, type QueueItem } from "../api/engine";
 import { Button } from "./Button";
 import { Card, StatusDot } from "./Card";
-import { errorText } from "../lib/errorText";
+import { errorText, explainReason } from "../lib/errorText";
+import { queueProblem } from "../lib/install";
 import { queueRows, type QueueRow } from "../lib/queue";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
@@ -24,6 +25,14 @@ const WAITING_KEY: Record<string, string> = {
   other_work: "queue_waiting_other_work",
   settle: "queue_waiting_settle",
 };
+
+/** Why an item ended badly, as its own list says it (the engine's text is for its log). */
+function problemWords(tr: ReturnType<typeof useTr>, item: QueueItem): string {
+  const p = item.kind === "install" ? queueProblem(item) : explainReason(item.code, item.error ?? "");
+  if (!p) return item.error ?? "";
+  const also = "also" in p && p.also ? ` ${tr(p.also)}` : "";
+  return `${tr(p.key, p.params)}${also}${p.details ? `\n${tr("err_details", { details: p.details })}` : ""}`;
+}
 
 /** The engine's queue: what waits or runs on each PS4 (uploads and installs), shared by every app
  *  and assistant using this engine. Shown only when it holds something. */
@@ -80,7 +89,7 @@ export function QueueCard() {
                   {why && <span>{tr(why)}</span>}
                 </p>
                 {item.error && (item.status === "failed" || item.status === "interrupted") && (
-                  <p className="text-xs text-[var(--color-bad)]">{item.error}</p>
+                  <p className="error-text text-xs text-[var(--color-bad)]">{problemWords(tr, item)}</p>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-1">

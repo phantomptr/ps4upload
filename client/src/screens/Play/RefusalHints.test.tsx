@@ -15,6 +15,7 @@ vi.mock("../../state/consoles", () => ({
 vi.mock("../../state/consoleStatus", () => ({
   useConsoleStatusStore: (sel: (s: unknown) => unknown) => sel({ byAddr: h.byAddr }),
 }));
+vi.mock("../../components/ConsoleNextStep", () => ({ ConsoleNextStep: () => null }));
 vi.mock("../../components/SendHelperHere", () => ({ SendHelperHere: () => <button data-testid="send-helper" /> }));
 
 const A = { addr: "192.168.1.5", name: "Living room" };

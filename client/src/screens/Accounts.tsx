@@ -10,7 +10,7 @@ import {
   type AccountBackup,
   type Ps4User,
 } from "../api/engine";
-import { Button, ErrorCard, Spinner } from "../components";
+import { Button, ErrorCard, OpenConnectionLink, Spinner } from "../components";
 import { RemotePlaySection } from "./AccountsRemotePlay";
 import { NpSigninCard } from "../components/NpSignin";
 import { AvatarBackups, UserActions } from "../components/UserManage";
@@ -117,13 +117,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                 error={error.error}
                 onRetry={() => void load()}
                 retrying={loading}
-                action={
-                  error.connection ? (
-                    <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                      {tr("open_connection")}
-                    </Link>
-                  ) : undefined
-                }
+                action={error.connection ? <OpenConnectionLink onBack={() => void load()} /> : undefined}
               />
             )}
             {users === null && !error && (

@@ -150,12 +150,13 @@ describe("why an install ended badly, in words", () => {
     queueProblem(qi({ status: "failed", code, ps4Code, error }));
 
   it("a refusal or a stop shows the PS4's code in words when it is known", () => {
-    expect(failed("refused", "0x80990001")).toEqual({ key: "install_err_refused", params: { code: "0x80990001" } });
+    expect(failed("refused", "0x80990001")).toEqual({ key: "install_err_refused", params: { code: "0x80990001" }, also: "install_err_unknown_code" });
     expect(failed("refused")).toEqual({ key: "install_err_refused_no_code" });
     expect(failed("refused", "0x80990039")).toEqual({ key: "install_err_no_space", details: "0x80990039" });
     expect(failed("install_failed", "0x80990001")).toEqual({
       key: "install_failed_code",
       params: { code: "0x80990001" },
+      also: "install_err_unknown_code",
     });
     expect(failed("install_failed", "0x80A30008")).toEqual({ key: "install_err_damaged", details: "0x80a30008" });
   });
@@ -189,6 +190,30 @@ describe("why an install ended badly, in words", () => {
       also: "err_game_running",
       details: "0x80a3000c",
     });
+  });
+});
+
+describe("an update whose game did not install", () => {
+  it("waits, says why, and can be started anyway", () => {
+    const row = fromQueueItem(qi({ status: "paused", code: "game_not_installed" }));
+    expect([row.state, row.paused, row.waitsForGame, row.problem?.key]).toEqual(["waiting", true, true, "install_waits_game"]);
+    const paused = fromQueueItem(qi({ status: "paused" }));
+    expect([paused.waitsForGame, paused.problem]).toEqual([false, undefined]);
+  });
+});
+
+describe("a code the app does not know", () => {
+  it("says what to do, not only the code", () => {
+    expect(queueProblem(qi({ status: "failed", code: "install_failed", ps4Code: "0x80991234" }))).toEqual({
+      key: "install_failed_code",
+      params: { code: "0x80991234" },
+      also: "install_err_unknown_code",
+    });
+    expect(queueProblem(qi({ status: "failed", code: "refused", ps4Code: "0x80990039" }))?.also).toBeUndefined();
+  });
+
+  it("a PS4 that can't reach this computer is not a code at all", () => {
+    expect(queueProblem(qi({ status: "failed", code: "console_cannot_reach", error: "timed out" }))?.key).toBe("err_cannot_reach_computer");
   });
 });
 

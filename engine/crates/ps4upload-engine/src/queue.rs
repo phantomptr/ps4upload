@@ -25,6 +25,9 @@
 //!   landing, then it has failed). An install of a package the PS4 already has ends
 //!   `failed` with `code` `already_installed` and its `title_id`; `resume` with
 //!   `{"reinstall": true}` uninstalls that title first, then installs again.
+//! - When a game does not install, its updates and add-ons that wait behind it are `paused` with
+//!   `code` `game_not_installed` instead of failing one after another. They go back in line by
+//!   themselves once the game is installed; `resume` installs one anyway.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -55,6 +58,9 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_POLL_FAILURES: u32 = 15;
 /// The PS4's codes for "this package is already installed".
 pub(crate) const ALREADY_CODES: [&str; 2] = ["0x80990088", "0x80990015"];
+
+/// Why an update or add-on waits, paused: the game it is for did not install.
+pub(crate) const GAME_NOT_INSTALLED: &str = "game_not_installed";
 
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,7 +151,8 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Why it ended as it did: a route's reason token, `already_installed`, `install_failed`,
-    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`.
+    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`. Or why it is
+    /// paused: `game_not_installed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// The PS4's own code, when it refused or failed an install (`0x80990039`).
@@ -291,6 +298,21 @@ impl Book {
                     Some(l) => self.items.insert(l + 1, item),
                     None => self.items.push(item),
                 }
+            }
+        }
+    }
+
+    /// `title` is installed: its updates and add-ons that waited for it are in line again.
+    fn release(&mut self, console: &str, title: &str) {
+        for i in &mut self.items {
+            if i.console == console
+                && i.status == Status::Paused
+                && i.code.as_deref() == Some(GAME_NOT_INSTALLED)
+                && i.title_id.as_deref() == Some(title)
+            {
+                i.status = Status::Queued;
+                i.code = None;
+                i.error = None;
             }
         }
     }
@@ -864,6 +886,9 @@ impl Queue {
             let intent = book.items[at].intent.take();
             let console = book.items[at].console.clone();
             let at_once = end.status == Status::Done && next_at_once(&book.items[at]);
+            let installed = (end.status == Status::Done)
+                .then(|| installed_game(&book.items[at]))
+                .flatten();
             book.last_ended
                 .insert(console.clone(), (Instant::now(), at_once));
             if intent == Some(Intent::Remove) {
@@ -891,6 +916,9 @@ impl Queue {
                     i.title_id = end.title_id;
                 }
             }
+            if let Some(title) = installed {
+                book.release(&console, &title);
+            }
             book.prune(&console);
             console
         };
@@ -908,6 +936,12 @@ impl Queue {
             Kind::Upload | Kind::Archive => self.run_upload(&item).await,
             Kind::Install => self.run_install(&item).await,
         };
+        if item.kind == Kind::Install
+            && matches!(end.status, Status::Failed | Status::Cancelled)
+            && end.code.as_deref() != Some("already_installed")
+        {
+            self.hold_for_game(&item, end.title_id.clone()).await;
+        }
         self.finish(id, end).await;
     }
 
@@ -1226,6 +1260,86 @@ impl Queue {
         self.follow_install(item, &task).await
     }
 
+    /// `failed` did not install. The updates and add-ons of the same game that wait behind it could
+    /// not either: they are paused, as long as the PS4 is known not to have the game. (Before
+    /// `failed` ends, so none of them starts meanwhile.)
+    async fn hold_for_game(&self, failed: &Item, title: Option<String>) {
+        let src = |i: &Item| {
+            i.request["src"]
+                .as_str()
+                .filter(|s| !crate::console_source::is_console(s))
+                .map(|s| s.trim().to_string())
+        };
+        let (known, waiting) = {
+            let book = self.book();
+            let known = book
+                .find(&failed.id)
+                .and_then(|at| book.items[at].title_id.clone());
+            let waiting: Vec<(String, String)> = book
+                .items
+                .iter()
+                .filter(|i| {
+                    i.console == failed.console
+                        && i.kind == Kind::Install
+                        && i.status == Status::Queued
+                })
+                .filter_map(|i| Some((i.id.clone(), src(i)?)))
+                .take(100)
+                .collect();
+            (title.or(known), waiting)
+        };
+        if waiting.is_empty() {
+            return;
+        }
+        let check = |paths: Vec<String>| async move {
+            let body = json!({ "addr": failed.addr, "paths": paths });
+            let (s, v) = self
+                .call(Method::POST, "/api/ps4/install/preflight", Some(&body))
+                .await;
+            let items = v["items"].as_array().cloned().unwrap_or_default();
+            if s.is_success() {
+                items
+            } else {
+                Vec::new()
+            }
+        };
+        let title_of = |v: &Value| v["package"]["title_id"].as_str().map(String::from);
+        let title = match (known, src(failed)) {
+            (Some(t), _) => t,
+            (None, Some(s)) => match check(vec![s]).await.first().and_then(title_of) {
+                Some(t) => t,
+                None => return,
+            },
+            _ => return,
+        };
+        let checked = check(waiting.iter().map(|(_, s)| s.clone()).collect()).await;
+        let held: Vec<&String> = waiting
+            .iter()
+            .filter(|(_, src)| {
+                checked.iter().any(|v| {
+                    v["path"] == json!(src)
+                        && title_of(v).as_deref() == Some(title.as_str())
+                        && v["checks"].as_array().is_some_and(|c| {
+                            c.iter()
+                                .any(|c| c["check"] == "base_game" && c["state"] == "warn")
+                        })
+                })
+            })
+            .map(|(id, _)| id)
+            .collect();
+        for id in held {
+            self.set(id, |i| {
+                // Paused or taken off meanwhile: as it was left.
+                if i.status == Status::Queued {
+                    i.status = Status::Paused;
+                    i.code = Some(GAME_NOT_INSTALLED.into());
+                    i.error = Some("The game this belongs to did not install.".into());
+                    i.title_id = Some(title.clone());
+                }
+            });
+        }
+    }
+
     /// Follows the PS4's install `task` to its end.
     async fn follow_install(&self, item: &Item, task: &str) -> End {
         let path = format!(
@@ -1297,6 +1411,14 @@ impl Queue {
             }
         }
     }
+}
+
+/// The title of a whole game `i` just installed; none for an update or add-on.
+fn installed_game(i: &Item) -> Option<String> {
+    let info = i.info.as_ref()?;
+    (i.kind == Kind::Install && info["type"] == "PS4GD" && info["patch"] != json!(true))
+        .then(|| i.title_id.clone())
+        .flatten()
 }
 
 /// Whether an install may start right after `i` ended. After an add-on: the game it is for is there.

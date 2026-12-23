@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 import clsx from "clsx";
-import { Loader2, Plus, Search } from "lucide-react";
+import { ArrowRightLeft, Loader2, Plus, Search } from "lucide-react";
 import type { FoundConsole } from "../api/engine";
+import { switchTo, useMovedStore } from "../layout/MovedConsoleBanner";
 import { errorText } from "../lib/errorText";
+import { savedElsewhere } from "../lib/movedConsole";
 import { isPhoneApp } from "../lib/pickedFiles";
 import { engineStillStarting, scanForConsoles, soleRunning, useDiscoverStore } from "../state/discover";
 import { useConsolesStore } from "../state/consoles";
@@ -29,13 +31,17 @@ export function FindButton() {
 }
 
 /** The PS4s found on the network, each with one Add. One whose helper runs says so; when it is
- *  the only such one it is picked out, so it takes one press. */
+ *  the only such one it is picked out, so it takes one press. A saved PS4 that answers at a new
+ *  address says that instead: adding it again would leave its name, pairings and settings behind. */
 export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void }) {
   const tr = useTr();
-  const { busy, found, error } = useDiscoverStore();
+  const { busy, found, error, blind } = useDiscoverStore();
   const consoles = useConsolesStore((s) => s.consoles);
   const saved = consoles.map((c) => c.addr);
-  const sole = soleRunning(found, saved)?.addr;
+  const oldOf = new Map((found ?? []).map((f) => [f.addr, savedElsewhere(f, found ?? [], saved)]));
+  const sole = soleRunning(found?.filter((f) => !oldOf.get(f.addr)) ?? null, saved)?.addr;
+  const moving = useMovedStore((s) => s.moving);
+  const moveError = useMovedStore((s) => s.error);
   const soleRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // Ready for Enter or OK, but never taken from a field being typed in.
@@ -55,7 +61,7 @@ export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void 
       )}
       {none && (
         <>
-          <p className="text-sm">{tr("found_none")}</p>
+          <p className="text-sm">{tr(blind ? "found_none_blind" : "found_none")}</p>
           {isApplePhoneApp() && <p className="text-sm text-[var(--color-muted)]">{tr("found_none_ios")}</p>}
         </>
       )}
@@ -63,6 +69,8 @@ export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void 
         <ul className="flex flex-col gap-2" data-testid="found-consoles">
           {rows.map((f) => {
             const already = saved.includes(f.addr);
+            const old = oldOf.get(f.addr) ?? null;
+            const oldName = consoles.find((c) => c.addr === old)?.name || tr("ps4_default_name");
             return (
               <li
                 key={f.addr}
@@ -84,10 +92,16 @@ export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void 
                       {tr("found_helper_running")}
                     </span>
                   )}
-                  {f.helperRunning === false && !already && (
-                    <span className="text-xs text-[var(--color-muted)]">{tr("cs_add_helper_off")}</span>
+                  {old && <span className="text-xs">{tr("found_new_address", { name: oldName, from: old })}</span>}
+                  {f.helperRunning === false && !already && !old && (
+                    <span className="text-xs text-[var(--color-muted)]">{tr(f.resting ? "v5_home_rest_mode" : "cs_add_helper_off")}</span>
                   )}
                 </span>
+                {old ? (
+                  <Button variant="primary" loading={moving} leftIcon={<ArrowRightLeft className="h-4 w-4" aria-hidden />} onClick={() => void switchTo(old, f.addr)}>
+                    {tr("found_update_address")}
+                  </Button>
+                ) : (
                 <Button
                   ref={f.addr === sole ? soleRef : undefined}
                   variant={already ? "ghost" : f.helperRunning ? "primary" : "secondary"}
@@ -97,6 +111,12 @@ export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void 
                   {!already && <Plus className="h-4 w-4" aria-hidden />}
                   {already ? tr("added") : tr("add")}
                 </Button>
+                )}
+                {old && moveError !== null && (
+                  <p role="alert" className="error-text basis-full text-sm text-[var(--color-bad)]">
+                    {errorText(tr, moveError)}
+                  </p>
+                )}
               </li>
             );
           })}

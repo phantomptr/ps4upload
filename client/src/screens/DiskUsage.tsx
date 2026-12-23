@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
 import { ArrowUp, ChevronRight, File as FileIcon, Folder, HardDrive, Loader2, Play, Square } from "lucide-react";
 import {
   cancelDiskUsage,
@@ -12,7 +11,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
-import { EmptyState, ErrorCard } from "../components";
+import { EmptyState, ErrorCard, OpenConnectionLink } from "../components";
 import { ProgressBar } from "../components/ProgressBar";
 import { logAction } from "../lib/appLog";
 import { driveChoices, folderAt, noteKey, partialKey, share, trailPath } from "../lib/diskUsage";
@@ -127,13 +126,7 @@ export function DiskUsagePanel({ addr }: { addr: string }) {
               error={error.error}
               onRetry={running ? undefined : () => void start()}
               retrying={busy}
-              action={
-                error.connection ? (
-                  <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                    {tr("open_connection")}
-                  </Link>
-                ) : undefined
-              }
+              action={error.connection ? <OpenConnectionLink /> : undefined}
             />
           </div>
         )}

@@ -30,6 +30,14 @@ export const LOW_SPACE_BYTES = 10 * 1024 ** 3;
 /** From this much used, a drive's bar is red, and Health says the internal drive is nearly full. */
 export const NEARLY_FULL_PCT = 90;
 
+/** The drive `path` is on: the longest of the listed ones it lies under, and the internal storage
+ *  (listed as /user) for /data. Null when that is not known. */
+export function driveOf(volumes: readonly Volume[], path: string): Volume | null {
+  const under = (root: string) => path === root || path.startsWith(`${root.replace(/\/$/, "")}/`);
+  const own = volumes.filter((v) => v.path !== "/" && v.total > 0 && under(v.path)).sort((a, b) => b.path.length - a.path.length)[0];
+  return own ?? (under("/data") ? (volumes.find((v) => v.path === "/user" && v.total > 0) ?? null) : null);
+}
+
 function usedPct(v: Volume): number {
   if (!(v.total > 0)) return 0;
   const used = Math.max(0, v.total - v.free);

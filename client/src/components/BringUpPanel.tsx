@@ -8,6 +8,7 @@ import { isTauriEnv } from "../lib/tauriEnv";
 import { AutoBringUpToggle } from "../screens/Settings/ConsoleBringUp";
 import { bringUp, useBringUp } from "../state/bringUp";
 import type { SavedConsole } from "../state/consoles";
+import { useConsoleRuntime } from "../state/consoleStatus";
 import { useConsoleSettings } from "../state/consoleSettings";
 import { useTr } from "../state/lang";
 import { usePayloadPlaylists } from "../state/payloadPlaylists";
@@ -20,6 +21,7 @@ export function BringUpPanel({ ps4 }: { ps4: SavedConsole }) {
   const status = useBringUp((s) => s.byAddr[ps4.addr]);
   const id = useConsoleSettings(ps4.addr).bringUpPlaylist;
   const playlist = usePayloadPlaylists((s) => s.playlists.find((p) => p.id === id));
+  const { light } = useConsoleRuntime(ps4.addr);
   const running = status?.kind === "running";
   return (
     <section
@@ -41,7 +43,8 @@ export function BringUpPanel({ ps4 }: { ps4: SavedConsole }) {
           </div>
         </div>
         <Button
-          variant="primary"
+          // Without a playlist it does what Send helper does, and that is the main button.
+          variant={playlist && light === "idle" ? "primary" : "secondary"}
           size="sm"
           leftIcon={running ? <Spinner size={12} tone="inherit" /> : <Zap size={12} aria-hidden />}
           onClick={() => void bringUp(ps4.addr, ps4.name)}

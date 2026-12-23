@@ -1,6 +1,7 @@
 /** The queue's whole-list presses on Upload & Install (Start, Stop, Retry failed, Clear all): which
  *  of one PS4's queue items and uploads each is about. Pure. */
 import type { QueueItem, Transfer } from "../api/engine";
+import { GAME_NOT_INSTALLED } from "./install";
 
 export interface QueuePlan {
   /** What "Stop queue" pauses: everything waiting, and an upload that runs. A running install
@@ -31,7 +32,8 @@ export function queuePlan(queue: readonly QueueItem[], transfers: readonly Trans
   return {
     pauseItems: ids(items, (i) => i.status === "queued" || (i.status === "running" && isUpload(i))),
     pauseTransfers: ids(own, (t) => t.state === "queued" || t.state === "running"),
-    resumeItems: ids(items, (i) => i.status === "paused"),
+    // One that waits for its game goes on once the game is there: starting it now would only fail.
+    resumeItems: ids(items, (i) => i.status === "paused" && i.code !== GAME_NOT_INSTALLED),
     resumeTransfers: ids(own, (t) => t.state === "paused"),
     retryItems: ids(items, (i) => failed(i) && isUpload(i)),
     retryTransfers: ids(own, (t) => t.state === "failed"),

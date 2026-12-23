@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { FileX, FolderX, Loader2, PackageX, Search, Sparkles, Square, SquareCheck, Trash2, Wand2 } from "lucide-react";
 import {
   cancelCleanupScan,
@@ -14,7 +14,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { EmptyState, ErrorCard } from "../components";
+import { EmptyState, ErrorCard, OpenConnectionLink } from "../components";
 import { Dialog } from "../components/Dialog";
 import { GameUpdates } from "../components/GameUpdates";
 import { SpacePlanner } from "../components/SpacePlanner";
@@ -315,13 +315,7 @@ function Leftovers({ addr }: { addr: string }) {
               error={error.error}
               onRetry={running ? undefined : () => void look()}
               retrying={starting}
-              action={
-                error.connection ? (
-                  <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                    {tr("open_connection")}
-                  </Link>
-                ) : undefined
-              }
+              action={error.connection ? <OpenConnectionLink /> : undefined}
             />
           </div>
         )}
