@@ -9,6 +9,7 @@ import { AlertsSettings } from "../../components/settings/AlertsSettings";
 import { AppUpdates } from "../../components/settings/AppUpdatesCard";
 import { BackupSettings } from "../../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../../components/settings/ExperimentalSettings";
+import { HomeAssistantSettings } from "../../components/settings/HomeAssistantSettings";
 import { KeepAwakeSettings, keepsScreenOnly } from "../../components/settings/KeepAwakeSettings";
 import { LinuxGraphicsSettings } from "../../components/settings/LinuxGraphicsSettings";
 import { EngineSettings } from "../../components/settings/EngineSettings";
@@ -290,6 +291,20 @@ function appGroups(): Group[] {
           words: ["alert", "phone", "push", "message", "ntfy", "discord", "telegram", "webhook", "quiet", "hot"],
           full: true,
           node: <AlertsSettings />,
+        },
+      ],
+    },
+    {
+      id: "home-assistant",
+      tab: "app",
+      titleKey: "ha_title",
+      entries: [
+        {
+          id: "homeassistant",
+          titleKey: "ha_title",
+          words: ["home assistant", "mqtt", "broker", "smart home", "wake", "rest", "temperature"],
+          full: true,
+          node: <HomeAssistantSettings />,
         },
       ],
     },
