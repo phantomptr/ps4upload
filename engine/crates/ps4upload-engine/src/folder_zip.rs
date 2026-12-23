@@ -380,6 +380,36 @@ mod tests {
         assert_eq!(dos_time(0), (33, 0));
     }
 
+    /// A download that stopped keeps nothing for the next one: a file deleted on the PS4 since is
+    /// not in it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_download_after_one_that_stopped_has_only_what_is_there_now() {
+        use futures_util::StreamExt;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.put("/data/Game/a.bin", vec![1; 700_000]);
+        node.put("/data/Game/b.bin", vec![2; 700_000]);
+        let ask = || {
+            stream(
+                node.client.clone(),
+                node.console(),
+                "/data/Game".into(),
+                "Game".into(),
+                0,
+            )
+        };
+        let mut stopped = Box::pin(ask());
+        stopped.next().await.unwrap().unwrap();
+        drop(stopped);
+        std::fs::remove_file(node.local_path("/data/Game/a.bin")).unwrap();
+        node.put("/data/Game/c.bin", vec![3; 10]);
+        let pieces: Vec<Piece> = ask().collect().await;
+        let bytes: Vec<u8> = pieces.into_iter().flat_map(|p| p.unwrap()).collect();
+        let zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut names: Vec<String> = zip.file_names().map(|n| n.unwrap().into_owned()).collect();
+        names.sort();
+        assert_eq!(names, ["Game/", "Game/b.bin", "Game/c.bin"]);
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn a_folder_comes_as_a_zip() {
         use futures_util::StreamExt;
