@@ -22,9 +22,12 @@ import { explainError, type PlainError } from "../lib/errorText";
 import { followTransfers, isFollowed, useActivity } from "./activity";
 import { uploadsToFollow } from "../lib/queue";
 import { tr } from "./lang";
-import { fromQueueItem, isPackageLink, type InstallItem, type InstallProblem, type InstallSource } from "../lib/install";
+import { namesIn } from "../lib/folderNames";
+import { fromQueueItem, isPackageLink, packageName, type InstallItem, type InstallProblem, type InstallSource } from "../lib/install";
 
 const POLL_MS = 2000;
+/** Where a package copied to the PS4 first goes. */
+export const COPY_FOLDER = "/data/pkg";
 
 interface InstallQueueStore {
   items: InstallItem[];
@@ -39,6 +42,9 @@ interface InstallQueueStore {
   /** Adds the packages at the end of the engine's queue for that PS4, in the order given. Those in
    *  `over` install over a game the PS4 already has. */
   add: (addr: string, source: InstallSource, paths: string[], over?: readonly string[]) => void;
+  /** Copies each package to the PS4 and installs it from there, for a PS4 that can't download from
+   *  this computer. The copy goes where no file of its name is. */
+  addByCopy: (addr: string, paths: string[]) => void;
   remove: (id: string) => void;
   clearFinished: () => void;
   /** Uninstall the title, then install the package again (after the person confirmed). */
@@ -80,6 +86,21 @@ export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
         await addToQueue(addr, "install", over.includes(p) ? { ...req, over: true } : req);
       }
     }, "add");
+  },
+  addByCopy: (addr, paths) => {
+    if (paths.length === 0) return;
+    logAction(`install: ${paths.length} package(s) added (copied to the PS4 first)`);
+    void change(async () => {
+      const there = new Set((await namesIn(addr, COPY_FOLDER)).keys());
+      for (const src of paths) {
+        const name = packageName(src);
+        const dest = there.has(name) ? `${COPY_FOLDER}/${Date.now()}` : COPY_FOLDER;
+        there.add(name);
+        // In order, one at a time: the install starts once its copy is there.
+        await addToQueue(addr, "upload", { src, dest });
+        await addToQueue(addr, "install", { path: `${dest}/${name}` });
+      }
+    }, "add by copy");
   },
   remove: (id) => {
     void change(() => removeQueueItem(id), "remove");

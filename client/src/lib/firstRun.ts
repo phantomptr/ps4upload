@@ -5,14 +5,11 @@ export interface FirstRunProgress {
   added: boolean;
   /** Its helper answers. */
   helperUp: boolean;
-  /** The person says the PS4 is jailbroken and GoldHEN runs (the app cannot tell). */
-  jailbroken: boolean;
 }
 
-/** 1 add the PS4, 2 jailbreak, 3 loader port and 4 send the helper (open together once 2 is
- *  done), 5 done. A PS4 whose helper already runs goes from 1 to 5. */
-export function firstRunStep(p: FirstRunProgress): 1 | 2 | 4 | 5 {
+/** 1 add the PS4; 2 what runs on it and 3 send the helper (open together, so nothing has to be
+ *  ticked off first); 4 done. A PS4 whose helper already runs goes from 1 to 4. */
+export function firstRunStep(p: FirstRunProgress): 1 | 2 | 4 {
   if (!p.added) return 1;
-  if (p.helperUp) return 5;
-  return p.jailbroken ? 4 : 2;
+  return p.helperUp ? 4 : 2;
 }

@@ -82,6 +82,8 @@ export class EngineError extends Error {
   friends?: string[];
   /** What a helper send would cut off (409 `console_busy`): `upload`, `install`, `extract`, `saves`… */
   running?: string[];
+  /** Seconds until a helper may be sent there again (429 `cooldown`). */
+  retryAfterS?: number;
   constructor(
     kind: EngineErrorKind,
     message: string,
@@ -130,6 +132,16 @@ function wordsIn(body: string, field: "friends" | "running"): string[] {
     return Array.isArray(f) ? f.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
   } catch {
     return [];
+  }
+}
+
+/** A whole number in the engine's refusal, 0 when it has none. */
+function numberIn(body: string, field: string): number {
+  try {
+    const n = (JSON.parse(body) as Record<string, unknown>)[field];
+    return typeof n === "number" && n > 0 ? Math.ceil(n) : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -272,6 +284,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     if (power) err.power = power;
     if (res.status === 409 && code === "friends_playing") err.friends = wordsIn(body, "friends");
     if (res.status === 409 && reason === "console_busy") err.running = wordsIn(body, "running");
+    if (res.status === 429) err.retryAfterS = numberIn(body, "retry_after_s");
     throw err;
   }
   if (!body.trim()) return {} as T;
@@ -622,6 +635,8 @@ export interface FoundConsole {
   firmware?: string;
   /** Its helper answers (true) or does not (false); left out by an engine that does not look. */
   helperRunning?: boolean;
+  /** It is in rest mode. */
+  resting?: boolean;
   /** The game or app open on it (its title id), as the PS4 itself says on the network. */
   runningTitle?: string;
 }
@@ -651,10 +666,14 @@ export async function moveConsole(from: string, to: string, opts?: RequestOption
 
 /** Look for PS4s on the local network. */
 export async function discoverConsoles(
-  opts?: RequestOptions & { quick?: boolean },
+  opts?: RequestOptions & {
+    quick?: boolean;
+    /** Told how many networks were looked on; not by an engine that does not say. */
+    onSwept?: (networks: number) => void;
+  },
 ): Promise<FoundConsole[]> {
   // quick: answers once one PS4 running the helper is found.
-  const { quick, ...rest } = opts ?? {};
+  const { quick, onSwept, ...rest } = opts ?? {};
   const json = await request(`/api/consoles/discover${quick ? "?quick=1" : ""}`, {
     timeoutMs: 20000,
     ...rest,
@@ -664,6 +683,8 @@ export async function discoverConsoles(
     : Array.isArray(obj(json).consoles)
       ? (obj(json).consoles as unknown[])
       : [];
+  const { swept } = Array.isArray(json) ? {} as Record<string, unknown> : obj(json);
+  if (Array.isArray(swept)) onSwept?.(swept.length);
   const out: FoundConsole[] = [];
   for (const item of list) {
     if (typeof item === "string") {
@@ -679,6 +700,7 @@ export async function discoverConsoles(
       hostId: str(o, "host_id", "hostId") || undefined,
       ...(str(o, "firmware") ? { firmware: str(o, "firmware") } : {}),
       ...(typeof o.helper_running === "boolean" ? { helperRunning: o.helper_running } : {}),
+      ...(str(o, "status") === "standby" ? { resting: true } : {}),
       ...(str(o, "running_app_titleid") ? { runningTitle: str(o, "running_app_titleid") } : {}),
     });
   }
@@ -2527,6 +2549,13 @@ export interface Preflight {
 }
 
 /** Checks packages on this computer against the PS4 before installing them. Reads only. */
+/** Whether the PS4 can download from this computer, asked of the PS4 (a small connection, nothing is
+ *  sent). False only when it was tried and did not work: not known is no reason to stop. */
+export async function canReachThisComputer(addr: string, opts?: RequestOptions): Promise<boolean> {
+  const json = obj(await request(`/api/ps4/install/reach?addr=${encodeURIComponent(addr)}`, { timeoutMs: 30000, ...opts }));
+  return json.ok !== false;
+}
+
 export async function preflightInstall(
   addr: string,
   paths: string[],

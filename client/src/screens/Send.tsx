@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useNavigate } from "react-router";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, CircleHelp, FilePlus, Files, FolderInput, Info, Layers, Link2, Loader2, OctagonX, Pause, Play, RotateCcw, Trash2, Upload, X } from "lucide-react";
-import { EngineError, cancelInstall, listGames, moveQueueItem, pauseQueueItem, resumeQueueItem } from "../api/engine";
+import { EngineError, cancelInstall, getVolumes, listGames, moveQueueItem, pauseQueueItem, resumeQueueItem, type Volume } from "../api/engine";
 import { BatchReview } from "../components/BatchReview";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, ErrorCard, RateFigures, Spinner } from "../components";
@@ -16,12 +16,16 @@ import { Dialog } from "../components/Dialog";
 import { OnPs4Packages } from "../components/OnPs4Packages";
 import { InstallHistory } from "../components/InstallHistory";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
+import { KeptCopy, leftCopy } from "../components/KeptCopy";
+import { PlayInstalled } from "../components/PlayInstalled";
 import { QueueControls } from "../components/QueueControls";
+import { QueueWaits } from "../components/QueueWaits";
 import { PreflightDialog } from "../components/PreflightDialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
 import { isDesktopApp, pickFiles, pickFolder, pickPackages } from "../lib/desktop";
 import { isArchivePath } from "../lib/archive";
+import { driveOf } from "../lib/drives";
 import { filesPathKey } from "../lib/filesViews";
 import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
 import { localBaseName, normalize } from "../lib/ps4Path";
@@ -30,6 +34,7 @@ import { readSavedFolders } from "../lib/savedFolders";
 import { spacePlanLink } from "../lib/spacePlan";
 import { moves } from "../lib/queueControls";
 import { addRows, type BatchPlan, type BatchRow } from "../lib/uploadBatch";
+import { consoleSettings, useConsoleSettingsStore } from "../state/consoleSettings";
 import { useSettings } from "../state/settings";
 import { uploadTo, type UploadSaid } from "../state/uploadTo";
 import { UploadList } from "./Transfers";
@@ -97,7 +102,7 @@ export default function Send() {
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <SendView key={ps4.addr} addr={ps4.addr} />
+          <SendView key={ps4.addr} addr={ps4.addr} name={ps4.name} />
         </>
       ) : (
         <NeedConsole />
@@ -106,7 +111,7 @@ export default function Send() {
   );
 }
 
-function SendView({ addr }: { addr: string }) {
+function SendView({ addr, name }: { addr: string; name?: string }) {
   const tr = useTr();
   const desktop = isDesktopApp();
   const everyItem = useInstallQueue((s) => s.items);
@@ -114,6 +119,7 @@ function SendView({ addr }: { addr: string }) {
   const items = useMemo(() => everyItem.filter((i) => i.addr === addr), [everyItem, addr]);
   const queue = useInstallQueue((s) => s.queue);
   const add = useInstallQueue((s) => s.add);
+  const addByCopy = useInstallQueue((s) => s.addByCopy);
   const remove = useInstallQueue((s) => s.remove);
   const reinstall = useInstallQueue((s) => s.reinstall);
   const installOver = useInstallQueue((s) => s.installOver);
@@ -160,12 +166,14 @@ function SendView({ addr }: { addr: string }) {
   const upload = async (dest: string) => {
     const sources = toUpload;
     setToUpload([]);
+    keepDest(addr, dest);
     const said = await uploadTo({ addr, dest, sources, confirm: askFirst, ask, elsewhere: elsewhere.pick, tr });
     if (said) setNotice(said);
   };
 
   const startBatch = async (plan: BatchPlan) => {
     const dest = normalize(batchDest.trim());
+    if (plan.upload.length + plan.unpack.length > 0) keepDest(addr, dest);
     // What was left out, and a copy a phone made of it, goes with the list.
     const used = new Set([...plan.install, ...plan.upload, ...plan.unpack]);
     for (const r of batch) if (!used.has(r.path)) releaseCopy(r.path);
@@ -311,7 +319,7 @@ function SendView({ addr }: { addr: string }) {
           addr={addr}
           rows={batch}
           folder={batchDest.trim().startsWith("/") ? normalize(batchDest.trim()) : null}
-          destination={<DestField value={batchDest} onChange={setBatchDest} />}
+          destination={<DestField addr={addr} value={batchDest} onChange={setBatchDest} />}
           onRows={(rows) => {
             for (const r of batch) if (!rows.some((x) => x.path === r.path)) releaseCopy(r.path);
             setBatch(rows);
@@ -325,6 +333,8 @@ function SendView({ addr }: { addr: string }) {
       )}
 
       <QueueControls addr={addr} />
+
+      <QueueWaits addr={addr} name={name} />
 
       {listError && (
         <ErrorCard words={plainText(tr, listError)} onRetry={() => void refresh()} />
@@ -380,6 +390,10 @@ function SendView({ addr }: { addr: string }) {
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
                 onOver={() => installOver(item.id)}
+                onByCopy={() => {
+                  addByCopy(addr, [item.path]);
+                  remove(item.id);
+                }}
                 onResume={() => void change(resumeQueueItem(item.id))}
                 onPause={() => void change(pauseQueueItem(item.id))}
                 onMove={(to) => void change(moveQueueItem(item.id, to))}
@@ -457,17 +471,35 @@ function SendView({ addr }: { addr: string }) {
   );
 }
 
-/** Where an upload goes to start with: the start folder from Settings, else the folder Files was
- *  left in. */
+/** Where an upload goes to start with: the start folder from Settings, else where the last one from
+ *  here went on this PS4, else the folder Files was left in. */
 function firstDest(addr: string): string {
-  const last = safeGetItem(filesPathKey(addr)) ?? "";
+  const last = consoleSettings(addr).sendFolder || (safeGetItem(filesPathKey(addr)) ?? "");
   return useSettings.getState().startFolder || (last !== "/" ? last : "") || "/data";
 }
 
-/** The folder on the PS4 uploads go into, with the saved ones a press away. */
-function DestField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function keepDest(addr: string, dest: string): void {
+  if (dest.startsWith("/") && dest !== consoleSettings(addr).sendFolder) useConsoleSettingsStore.getState().set(addr, { sendFolder: dest });
+}
+
+/** The folder on the PS4 uploads go into, with the saved ones a press away and the room on its
+ *  drive. */
+function DestField({ addr, value, onChange }: { addr: string; value: string; onChange: (v: string) => void }) {
   const tr = useTr();
   const saved = readSavedFolders();
+  const [volumes, setVolumes] = useState<Volume[]>([]);
+  useEffect(() => {
+    let gone = false;
+    getVolumes(addr, { quiet: true }).then(
+      (v) => !gone && setVolumes(v),
+      // Not known: nothing is said about room, and the upload checks it.
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [addr]);
+  const drive = driveOf(volumes, normalize(value.trim()));
   return (
     <div className="flex flex-col gap-3 text-sm">
       <label className="flex flex-col gap-1">
@@ -482,6 +514,11 @@ function DestField({ value, onChange }: { value: string; onChange: (v: string) =
           dir="ltr"
           data-testid="send-dest"
         />
+        {drive && (
+          <span className="text-xs text-[var(--color-muted)]" data-testid="send-dest-room">
+            {tr("free_space", { free: formatBytes(drive.free), total: formatBytes(drive.total) })}
+          </span>
+        )}
       </label>
       {saved.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -534,7 +571,7 @@ function UploadDialog({
             </li>
           ))}
         </ul>
-        <DestField value={dest} onChange={setDest} />
+        <DestField addr={addr} value={dest} onChange={setDest} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{tr("cancel")}</Button>
           {archive && (
@@ -556,6 +593,7 @@ function InstallRow({
   onRemove,
   onReinstall,
   onOver,
+  onByCopy,
   onResume,
   onPause,
   onMove,
@@ -566,6 +604,8 @@ function InstallRow({
   onRemove: () => void;
   onReinstall: () => void;
   onOver: () => void;
+  /** Copied to the PS4 first, and installed from there. */
+  onByCopy: () => void;
   /** Back in line, for an item paused on the engine's queue. */
   onResume: () => void;
   /** Waits until it is resumed, and lets the next one go. */
@@ -676,7 +716,7 @@ function InstallRow({
           {item.paused && (
             <Button variant="ghost" onClick={onResume}>
               <Play className="h-4 w-4" aria-hidden />
-              {tr("transfer_resume")}
+              {tr(item.waitsForGame ? "install_anyway" : "transfer_resume")}
             </Button>
           )}
           {item.state === "already" && canInstallOver(item) && (
@@ -719,7 +759,9 @@ function InstallRow({
         <StatusDot
           tone={tone}
           label={tr(
-            item.paused
+            item.waitsForGame
+              ? "install_state_waits_game"
+              : item.paused
               ? "install_state_paused"
               : item.state === "installing" && item.preparing
                 ? "install_state_preparing"
@@ -752,15 +794,19 @@ function InstallRow({
           {problemText(tr, item.problem)}
         </p>
       )}
-      <InstallFixActions item={item} onRetry={onResume} />
-      {item.state === "done" && (
-        <Link
-          to="/games"
-          className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-        >
-          {tr("install_open_games")}
-        </Link>
-      )}
+      <InstallFixActions item={item} onRetry={onResume} onByCopy={onByCopy} />
+      {item.state === "done" &&
+        (item.titleId ? (
+          <PlayInstalled addr={item.addr} titleId={item.titleId} name={item.name} />
+        ) : (
+          <Link
+            to="/games"
+            className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
+          >
+            {tr("install_open_games")}
+          </Link>
+        ))}
+      {leftCopy(item) && <KeptCopy item={item} />}
       {cancelNote && <p className="text-sm text-[var(--color-warn)]">{cancelNote}</p>}
       {askCancel && (
         <Dialog title={tr("install_cancel_title", { name: item.name })} onClose={() => setAskCancel(false)}>
@@ -783,7 +829,7 @@ function InstallRow({
   );
 }
 
-const FIX_LINK: Record<Exclude<InstallFix, "retry">, { to: string; key: string }> = {
+const FIX_LINK: Record<Exclude<InstallFix, "retry" | "by_copy">, { to: string; key: string }> = {
   free_space: { to: "/cleanup", key: "install_fix_free_space" },
   find_game: { to: GAMES_LINK, key: "install_fix_find_game" },
   check_games: { to: "/games", key: "install_fix_check_games" },
@@ -792,10 +838,12 @@ const FIX_LINK: Record<Exclude<InstallFix, "retry">, { to: string; key: string }
 
 /** Under a failed install: what can help (try again, free up space, find the game, check the
  *  network) and the FAQ's answer for it. */
-function InstallFixActions({ item, onRetry }: { item: InstallItem; onRetry: () => void }) {
+function InstallFixActions({ item, onRetry, onByCopy }: { item: InstallItem; onRetry: () => void; onByCopy: () => void }) {
   const tr = useTr();
   const navigate = useNavigate();
-  const { fixes, faq } = installFixes(item);
+  const { fixes: all, faq } = installFixes(item);
+  // (A phone's own copy of the package goes as soon as its install is off the list.)
+  const fixes = all.filter((f) => f !== "by_copy" || !isPhoneApp());
   if (!fixes.length && !faq) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5" data-testid="install-fixes">
@@ -810,6 +858,10 @@ function InstallFixActions({ item, onRetry }: { item: InstallItem; onRetry: () =
             aria-label={tr("install_retry_name", { name: item.name })}
           >
             {tr("install_retry")}
+          </Button>
+        ) : f === "by_copy" ? (
+          <Button key={f} size="sm" variant="primary" onClick={onByCopy} title={tr("install_by_copy_hint")}>
+            {tr("install_by_copy")}
           </Button>
         ) : (
           <Button key={f} size="sm" variant="secondary" onClick={() => void navigate(f === "free_space" ? spacePlanLink(item.size || item.length) : FIX_LINK[f].to)}>
@@ -900,7 +952,7 @@ function AddByPath({ onAdd }: { onAdd: (path: string) => void }) {
         />
       </label>
       <BrowseEngine kind="any" onPick={onAdd} />
-      <Button type="submit" variant="primary" disabled={!value.trim()}>
+      <Button type="submit" disabled={!value.trim()}>
         {tr("install_add")}
       </Button>
     </form>
@@ -945,7 +997,7 @@ function AddByLink({ onAdd }: { onAdd: (url: string) => void }) {
             dir="ltr"
           />
         </label>
-        <Button type="submit" variant="primary" disabled={!value.trim()}>
+        <Button type="submit" disabled={!value.trim()}>
           {tr("install_add")}
         </Button>
       </div>

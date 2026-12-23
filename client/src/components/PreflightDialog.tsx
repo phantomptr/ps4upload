@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Loader2 } from "lucide-react";
-import { preflightInstall, type Preflight } from "../api/engine";
+import { Loader2, RefreshCw } from "lucide-react";
+import { canReachThisComputer, preflightInstall, type Preflight } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
-import { packageName } from "../lib/install";
+import { canCopyFirst, packageName } from "../lib/install";
 import { checkedOrder, gamesOverGames } from "../lib/installOrder";
 import { preflightLines, splitPreflight } from "../lib/preflight";
+import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
+import { Callout } from "./Callout";
 import { Dialog } from "./Dialog";
 
-type Checked = { state: "checking" } | { state: "done"; result: Preflight } | { state: "failed"; err: unknown };
+type Checked = { state: "checking" } | { state: "done"; result: Preflight; reaches: boolean } | { state: "failed"; err: unknown };
 
 /**
  * Checks packages from this computer against the PS4 before they go on the install list: room
@@ -21,6 +23,9 @@ type Checked = { state: "checking" } | { state: "done"; result: Preflight } | { 
  * chooses: all of them anyway, only the ones without problems, or none. They are added games
  * first, then updates, then add-ons. A game that is there already, or twice in the list (a game and
  * its backport), can be installed over it.
+ *
+ * Whether the PS4 can download from this computer is asked too, now and not after an hour in the
+ * queue: when it can't, the way that needs no firewall change is the main button.
  */
 export function PreflightDialog({
   addr,
@@ -40,20 +45,26 @@ export function PreflightDialog({
   // Results the person is asked about stay as they are: this runs again when the screen is shown
   // again, and packages that pass by then must not be added without the answer.
   const answered = useRef(false);
+  const [round, setRound] = useState(0);
+  const again = () => {
+    answered.current = false;
+    setChecked({ state: "checking" });
+    setRound((n) => n + 1);
+  };
   useEffect(() => {
     if (answered.current) return;
     let gone = false;
-    preflightInstall(addr, paths).then(
-      (result) => {
+    Promise.all([preflightInstall(addr, paths), canReachThisComputer(addr, { quiet: true }).catch(() => true)]).then(
+      ([result, reaches]) => {
         if (gone) return;
-        if (result.ok && gamesOverGames(result.items).twice.length === 0) {
+        if (result.ok && reaches && gamesOverGames(result.items).twice.length === 0) {
           logAction(`install: checks passed for ${paths.length} package(s)`);
           onAdd(checkedOrder(paths, result.items), []);
           onClose();
           return;
         }
         answered.current = true;
-        setChecked({ state: "done", result });
+        setChecked({ state: "done", result, reaches });
       },
       (err: unknown) => {
         if (gone) return;
@@ -66,7 +77,7 @@ export function PreflightDialog({
     };
     // Checked once per opening: the parent opens a new dialog for new packages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [round]);
 
   const items = checked.state === "done" ? checked.result.items : null;
   const same = items ? gamesOverGames(items) : { installed: [], twice: [] };
@@ -76,6 +87,8 @@ export function PreflightDialog({
     onClose();
   };
 
+  const blocked = checked.state === "done" && !checked.reaches;
+  const byCopy = blocked && paths.every(canCopyFirst);
   const split = checked.state === "done" ? splitPreflight(checked.result) : null;
 
   return (
@@ -91,6 +104,19 @@ export function PreflightDialog({
           <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-warn)]">
             {tr("preflight_failed", { error: errorText(tr, checked.err) })}
           </p>
+        )}
+        {blocked && (
+          <Callout
+            tone="warn"
+            title={tr("err_cannot_reach_computer")}
+            action={
+              <Button size="sm" leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />} onClick={again}>
+                {tr("check_again")}
+              </Button>
+            }
+          >
+            {byCopy ? tr("install_by_copy_hint") : undefined}
+          </Callout>
         )}
         {checked.state === "done" && split && (
           <>
@@ -164,9 +190,20 @@ export function PreflightDialog({
             {split && split.clear.length > 0 && split.flagged.length > 0 && (
               <Button onClick={() => add(split.clear)}>{tr("preflight_add_clear", { count: split.clear.length })}</Button>
             )}
-            <Button variant="primary" onClick={() => add(paths)}>
-              {split?.flagged.length === 0 ? tr("add") : tr("preflight_add_anyway", { count: paths.length })}
+            <Button variant={byCopy ? "secondary" : "primary"} onClick={() => add(paths)}>
+              {split?.flagged.length === 0 && !blocked ? tr("add") : tr("preflight_add_anyway", { count: paths.length })}
             </Button>
+            {byCopy && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  useInstallQueue.getState().addByCopy(addr, items ? checkedOrder(paths, items) : paths);
+                  onClose();
+                }}
+              >
+                {tr("install_by_copy")}
+              </Button>
+            )}
           </div>
         )}
       </div>

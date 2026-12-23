@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Volume } from "../api/engine";
-import { LOW_SPACE_BYTES, driveRows, lowOnSpace } from "./drives";
+import { LOW_SPACE_BYTES, driveOf, driveRows, lowOnSpace } from "./drives";
 
 const vol = (path: string, free: number, total: number): Volume => ({
   path,
@@ -8,6 +8,18 @@ const vol = (path: string, free: number, total: number): Volume => ({
   free,
   total,
   writable: true,
+});
+
+describe("the drive a folder is on", () => {
+  const all = [vol("/", 1, 2), vol("/user", 25, 100), vol("/mnt/usb0", 50, 100), vol("/mnt/ext0", 9, 10)];
+  it("is the listed one it lies under, and the internal storage for /data", () => {
+    expect(driveOf(all, "/mnt/usb0/games")?.path).toBe("/mnt/usb0");
+    expect(driveOf(all, "/mnt/usb01")).toBeNull();
+    expect(driveOf(all, "/data/pkg")?.path).toBe("/user");
+    expect(driveOf([...all, vol("/data", 3, 4)], "/data/pkg")?.path).toBe("/data");
+    expect(driveOf(all, "/system_data")).toBeNull();
+    expect(driveOf([], "/data")).toBeNull();
+  });
 });
 
 describe("driveRows", () => {

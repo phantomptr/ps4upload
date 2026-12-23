@@ -16,7 +16,7 @@ import { Button } from "./Button";
 /** Where LaunchPad looks for payloads. */
 const FOLDER = "/data/payloads";
 
-export function GoldhenAutoRun({ addr }: { addr: string }) {
+export function GoldhenAutoRun({ addr, folded = false }: { addr: string; /** Closed until it is wanted, on the PS4's card. */ folded?: boolean }) {
   const tr = useTr();
   const { choice } = useLoaderChoice(addr);
   const [busy, setBusy] = useState(false);
@@ -43,9 +43,8 @@ export function GoldhenAutoRun({ addr }: { addr: string }) {
     }
   };
 
-  return (
-    <div className="flex flex-col items-start gap-2 rounded-[var(--radius-field)] border border-[var(--glass-edge)] p-3 text-sm" data-testid="goldhen-autorun">
-      <span className="font-medium">{tr("goldhen_auto_title")}</span>
+  const body = (
+    <>
       <p className="text-[var(--color-muted)]">{tr("goldhen_auto_steps")}</p>
       <Button onClick={() => void put()} loading={busy} disabled={added} leftIcon={<Upload className="h-4 w-4" aria-hidden />}>
         {tr("goldhen_auto_put")}
@@ -63,6 +62,20 @@ export function GoldhenAutoRun({ addr }: { addr: string }) {
           {error}
         </p>
       )}
+    </>
+  );
+  if (folded) {
+    return (
+      <details className="text-sm" data-testid="goldhen-autorun">
+        <summary className="cursor-pointer text-[var(--color-muted)]">{tr("goldhen_auto_title")}</summary>
+        <div className="mt-2 flex flex-col items-start gap-2">{body}</div>
+      </details>
+    );
+  }
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-[var(--radius-field)] border border-[var(--glass-edge)] p-3 text-sm" data-testid="goldhen-autorun">
+      <span className="font-medium">{tr("goldhen_auto_title")}</span>
+      {body}
     </div>
   );
 }

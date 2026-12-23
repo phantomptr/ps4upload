@@ -71,6 +71,13 @@ export function findMovedConsole(
   return match?.addr ?? null;
 }
 
+/** The saved PS4 that `f` is, answering at a new address: the same ID, and nothing found any more
+ *  where it was. Null for one that is not saved, or was never found before. */
+export function savedElsewhere(f: FoundConsole, found: readonly FoundConsole[], saved: readonly string[]): string | null {
+  if (!f.hostId || saved.includes(f.addr)) return null;
+  return saved.find((a) => hostIdOf(a) === f.hostId && !found.some((x) => x.addr === a)) ?? null;
+}
+
 /** Whether to look for the PS4 now: it is down, and it was not looked for in the last few
  *  minutes. */
 export function shouldLook(light: string, lastLookAt: number | undefined, now: number): boolean {

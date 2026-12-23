@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import clsx from "clsx";
 import { ArrowUpDown, Check, Copy, Download, Loader2, Pause, Play, MessageSquareText, RefreshCw, Rocket, ScrollText, Terminal, Trash2, type LucideIcon } from "lucide-react";
 import {
@@ -18,7 +17,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { EmptyState, ErrorCard } from "../components";
+import { EmptyState, ErrorCard, OpenConnectionLink } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { Tabs } from "../components/Tabs";
 import { formatBytes } from "../lib/format";
@@ -361,12 +360,9 @@ function HelperLogView({ addr, file }: { addr: string; file: HelperLogFile }) {
       {s.state === "not_running" && (
         <div className="text-sm">
           <p>{tr("logs_helper_not_running")}</p>
-          <Link
-            to="/connection"
-            className="mt-2 inline-flex font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline"
-          >
-            {tr("open_connection")}
-          </Link>
+          <div className="mt-2">
+            <OpenConnectionLink onBack={() => void load()} />
+          </div>
         </div>
       )}
       {s.state === "missing" && <EmptyState title={tr("logs_not_there")} />}

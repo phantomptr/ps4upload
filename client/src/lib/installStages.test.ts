@@ -62,7 +62,22 @@ describe("installFixes", () => {
     });
     expect(
       installFixes({ state: "failed", problem: { key: "install_failed_code", params: { code: "0x80990001" } } }).faq,
-    ).toBe("0x80990001");
+    ).toBe("19311");
+  });
+
+  it("a code the FAQ does not list opens the install answers, not an empty search", () => {
+    const faq = (code: string) => installFixes({ state: "failed", problem: { key: "install_err_refused", params: { code } } }).faq;
+    expect(faq("0x80991234")).toBe("19311");
+    expect(faq("0x80990085")).toBe("0x80990085");
+  });
+
+  it("a PS4 that can't reach this computer gets the other way, for one whole package on it", () => {
+    const fixes = (path: string, source: "computer" | "console" = "computer") =>
+      installFixes({ state: "failed", source, path, problem: { key: "err_cannot_reach_computer" } }).fixes;
+    expect(fixes("/pc/Game.pkg")).toEqual(["by_copy", "check_network", "retry"]);
+    expect(fixes("remote://nas/Game.pkg")).toContain("by_copy");
+    for (const p of ["https://example.com/Game.pkg", "ps4://192.0.2.9/user/app/CUSA00001/app.pkg", "/pc/Game_0.pkg", "/pc/Game.pkg.001"]) expect(fixes(p)).not.toContain("by_copy");
+    expect(fixes("/data/pkg/Game.pkg", "console")).not.toContain("by_copy");
   });
 
   it("offers nothing for a cancel or a row that did not fail", () => {

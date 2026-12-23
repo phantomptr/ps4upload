@@ -1,13 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { KeyRound, Loader2, Send } from "lucide-react";
-import { helperSendError } from "../lib/errorText";
+import { KeyRound, Loader2 } from "lucide-react";
 import { useConsolesStore } from "../state/consoles";
 import { useConsoleRuntime } from "../state/consoleStatus";
-import { sendHelperTo } from "../state/helperSend";
 import { useTr } from "../state/lang";
 import { usePairing } from "../state/pairing";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { HelperSendButton, HelperSendStatus } from "./HelperSendStatus";
 import { Spinner } from "./Spinner";
 
 /** The button every "has not accepted this app yet" line carries. */
@@ -43,9 +42,6 @@ function PairingBody({ addr }: { addr: string }) {
   const name = useConsolesStore((s) => s.consoles.find((c) => c.addr === addr)?.name);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
 
   // Allowed on another device, or its helper updated there: this one gets in by itself.
   useEffect(() => {
@@ -62,21 +58,7 @@ function PairingBody({ addr }: { addr: string }) {
     void confirm(code).then(() => setCode(""));
   };
 
-  const send = async () => {
-    setSending(true);
-    setSendError(null);
-    try {
-      const went = await sendHelperTo(addr, name, { how: "pairing", explained: true });
-      // The new helper lets in the app that sent it, some seconds after it starts (`wait` sees it).
-      setSent(went);
-    } catch (e) {
-      setSendError(helperSendError(tr, e));
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const problem = codeError ?? error ?? sendError;
+  const problem = codeError ?? error;
   const again = (
     <Button loading={busy} onClick={() => void retry()}>
       {tr("check_again")}
@@ -102,16 +84,8 @@ function PairingBody({ addr }: { addr: string }) {
             </Button>
           )}
           {why === "closed" && (
-            <Button
-              variant="primary"
-              loading={sending}
-              disabled={sent}
-              leftIcon={<Send className="h-4 w-4" aria-hidden />}
-              onClick={() => void send()}
-              data-testid="pair-send-helper"
-            >
-              {tr("home_update_helper")}
-            </Button>
+            // The new helper lets in the app that sent it, some seconds after it starts (`wait` sees it).
+            <HelperSendButton addr={addr} name={name} how="pairing" explained showsLoaderHelp label={tr("home_update_helper")} testId="pair-send-helper" />
           )}
         </>
       }
@@ -145,11 +119,7 @@ function PairingBody({ addr }: { addr: string }) {
             <p className="font-medium">{tr("pair_closed_title")}</p>
             <p className="text-[var(--color-muted)]">{tr("pair_closed_body")}</p>
             <p className="text-xs text-[var(--color-muted)]">{tr("np_untested")}</p>
-            {sent && (
-              <p role="status" className="text-[var(--color-good)]">
-                {tr("helper_sent")}
-              </p>
-            )}
+            <HelperSendStatus addr={addr} name={name} loaderHelp onHelp={dismiss} />
           </>
         )}
         {why === "approval" && (

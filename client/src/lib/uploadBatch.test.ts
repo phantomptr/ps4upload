@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRows, alreadyThere, batchPlan, choicesFor, kindOf, sameNames } from "./uploadBatch";
+import { addRows, alreadyThere, batchPlan, choicesFor, comesWithFirstVolume, kindOf, sameNames } from "./uploadBatch";
 
 describe("the review list", () => {
   it("knows what each source is", () => {
@@ -9,6 +9,16 @@ describe("the review list", () => {
     // A folder named like an archive is a folder.
     expect(kindOf("/g/x.zip", { name: "x.zip", kind: "dir", size: 0, mtime: 0 })).toBe("folder");
     expect(kindOf("/g/readme.txt")).toBe("file");
+  });
+
+  it("an archive in parts is unpacked once, by its first part", () => {
+    const set = ["/g/a.part2.rar", "/g/a.part1.rar", "/g/a.part3.rar", "/g/b.rar", "/g/b.r00", "/g/b.r01", "/g/c.rar"];
+    expect(batchPlan(addRows([], set))).toEqual({ install: [], upload: [], unpack: ["/g/a.part1.rar", "/g/b.rar", "/g/c.rar"] });
+    // Without the first part, or for another archive's, it is a source like any other.
+    expect(comesWithFirstVolume("/g/a.part2.rar", ["/g/a.part2.rar", "/g/x.part1.rar"])).toBe(false);
+    expect(comesWithFirstVolume("/g/a.part02.rar", ["/g/a.part01.rar"])).toBe(true);
+    expect(comesWithFirstVolume("/g/a.part01.rar", ["/g/a.part01.rar"])).toBe(false);
+    expect(comesWithFirstVolume("/g/note.r00", ["/g/other.rar"])).toBe(false);
   });
 
   it("installs packages and unpacks archives unless told otherwise", () => {

@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendHelperTo, setHelperSendAsker, useLoaderHelp } from "./helperSend";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { usePayloadsStore } from "../lib/payloads";
+import { useActivity } from "./activity";
+import { useDiscoverStore } from "./discover";
+import { ANSWER_MS, clearHelperSend, sendHelperTo, setHelperSendAsker, useHelperSends, useLoaderHelp } from "./helperSend";
 import { useMeshStore } from "./mesh";
 import { usePairing } from "./pairing";
 
@@ -9,6 +12,12 @@ let status: unknown;
 let mesh: unknown;
 let confirmed = true;
 let loaderClosed = false;
+/** GoldHEN's port takes the ELF loader, which then runs. */
+let goldhenOpens = true;
+let cooldown = false;
+/** Where each send went, in order. */
+let ports: string[] = [];
+const LOADER = { id: "elfldr", name: "elfldr", current: { tag: "v0.7", file: "elfldr.elf", path: "/kept/elfldr.elf", size: 1, downloaded_at: 1 }, versions: [] };
 const confirm = vi.fn(async (o: { title: string }) => (void o, confirmed));
 const alert = vi.fn(async () => undefined);
 
@@ -16,8 +25,14 @@ beforeEach(() => {
   calls = [];
   confirmed = true;
   loaderClosed = false;
+  goldhenOpens = true;
+  cooldown = false;
+  ports = [];
   mesh = {};
   useLoaderHelp.setState({ ps4: null });
+  useHelperSends.setState({ byAddr: {} });
+  usePayloadsStore.setState({ ports: {}, helperPorts: {}, said: {} });
+  useDiscoverStore.setState({ found: [{ addr: A, firmware: "9.00" }], error: null });
   confirm.mockClear();
   alert.mockClear();
   useMeshStore.setState({ byAddr: {} });
@@ -26,8 +41,19 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname;
     calls.push(`${init?.method ?? "GET"} ${path}`);
+    if (path === "/api/payload/send") ports.push(new URL(url).searchParams.get("port") ?? "");
+    if (path === "/api/ps4/payloads/send") {
+      ports.push(String((JSON.parse(String(init?.body)) as { port: number }).port));
+      if (goldhenOpens) loaderClosed = false;
+      else return new Response(JSON.stringify({ error: "refused", reason: "loader_closed" }), { status: 502 });
+    }
+    if (path === "/api/payloads/sources") return new Response(JSON.stringify({ sources: [LOADER] }), { status: 200 });
+    if (cooldown && path === "/api/payload/send")
+      return new Response(JSON.stringify({ error: "wait", reason: "cooldown", retry_after_s: 40 }), { status: 429 });
     if (loaderClosed && path === "/api/payload/send")
       return new Response(JSON.stringify({ error: "refused", reason: "loader_closed" }), { status: 502 });
+    if (status === "away" && path === "/api/ps4/status")
+      return new Response(JSON.stringify({ error: "no answer", reason: "unreachable" }), { status: 502 });
     const body = path === "/api/version" ? { version: "0.0.9" } : path === "/api/ps4/status" ? status : path === "/api/mesh/state" ? mesh : {};
     return new Response(JSON.stringify(body), { status: 200 });
   });
@@ -101,5 +127,128 @@ describe("sending the helper", () => {
     status = { ok: true, version: "0.1.0", paired: true };
     expect(await send()).toBe(false);
     expect(sent()).toBe(false);
+  });
+});
+
+describe("how a send goes, for every place that shows it", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    status = { ok: false };
+  });
+  afterEach(() => vi.useRealTimers());
+  const view = () => useHelperSends.getState().byAddr[A];
+  const run = async (o: { how: string; showsLoaderHelp?: boolean } = { how: "test", showsLoaderHelp: true }) => {
+    const p = sendHelperTo(A, "PS4", o).then(
+      (v) => v,
+      () => "failed",
+    );
+    // The ELF loader gets a few seconds to start.
+    await vi.advanceTimersByTimeAsync(8000);
+    return p;
+  };
+
+  it("waits for the helper to answer, and says when it does", async () => {
+    expect(await run()).toBe(true);
+    expect(view()).toEqual({ kind: "busy", step: "start" });
+    // Pressed again meanwhile, here or elsewhere: one send, not two.
+    expect(await sendHelperTo(A, "PS4", { how: "again" })).toBe(false);
+    expect(ports).toEqual(["9021"]);
+    status = { ok: true, version: "0.0.9", paired: true };
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(view()).toEqual({ kind: "up" });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(view()).toBeUndefined();
+  });
+
+  it("a helper that never answers is said so, instead of nothing", async () => {
+    await run();
+    await vi.advanceTimersByTimeAsync(ANSWER_MS);
+    expect(view()).toEqual({ kind: "silent" });
+    clearHelperSend(A);
+    expect(view()).toBeUndefined();
+  });
+
+  it("an older helper that goes on answering is not the new one", async () => {
+    status = { ok: true, version: "0.0.8", paired: true };
+    await run();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(view()).toEqual({ kind: "busy", step: "start" });
+    status = { ok: true, version: "0.0.9", paired: true };
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(view()).toEqual({ kind: "up" });
+  });
+
+  it("with GoldHEN said, one press starts the ELF loader too", async () => {
+    usePayloadsStore.getState().say(A, { runs: "goldhen" });
+    loaderClosed = true;
+    expect(await run()).toBe(true);
+    expect(ports).toEqual(["9021", "9090", "9021"]);
+    expect(useLoaderHelp.getState().ps4).toBeNull();
+  });
+
+  it("the message that pops up is in the app's words, not the loader's", async () => {
+    loaderClosed = true;
+    await run();
+    const last = useActivity.getState().entries.find((e) => e.kind === "helper");
+    expect(last?.outcome).toBe("failed");
+    expect(last?.error).toContain("Nothing answered on the PS4's loader port");
+  });
+
+  it("not said: nothing goes to GoldHEN's port", async () => {
+    loaderClosed = true;
+    expect(await run()).toBe("failed");
+    expect(ports).toEqual(["9021"]);
+    expect(view()).toEqual({ kind: "closed", port: 9021 });
+  });
+
+  it("the ELF loader is already there: only the helper goes", async () => {
+    usePayloadsStore.getState().say(A, { runs: "goldhen" });
+    expect(await run()).toBe(true);
+    expect(ports).toEqual(["9021"]);
+  });
+
+  it("GoldHEN's port is closed too: said, and tried once", async () => {
+    usePayloadsStore.getState().say(A, { runs: "goldhen" });
+    loaderClosed = true;
+    goldhenOpens = false;
+    expect(await run()).toBe("failed");
+    expect(ports).toEqual(["9021", "9090"]);
+    expect(view()).toMatchObject({ kind: "closed", port: 9021, why: expect.stringContaining("port 9090 either") });
+  });
+
+  it("starting it once through GoldHEN is remembered for the next press", async () => {
+    loaderClosed = true;
+    const p = sendHelperTo(A, "PS4", { how: "card", showsLoaderHelp: true, startLoader: { kind: "newest", atLeast: "v0.7" } });
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(await p).toBe(true);
+    expect(ports).toEqual(["9090", "9021"]);
+    expect(usePayloadsStore.getState().said[A]).toEqual({ runs: "goldhen" });
+  });
+
+  it("a PS4 that does not answer at all is not one without a loader", async () => {
+    usePayloadsStore.getState().say(A, { runs: "goldhen" });
+    status = "away";
+    loaderClosed = true;
+    expect(await run()).toBe("failed");
+    expect(ports).toEqual(["9021"]);
+    expect(view()).toEqual({ kind: "away" });
+    expect(useLoaderHelp.getState().ps4).toBeNull();
+  });
+
+  it("a port of one's own that is closed says which one", async () => {
+    usePayloadsStore.setState({ helperPorts: { [A]: 9100 } });
+    loaderClosed = true;
+    expect(await run({ how: "test" })).toBe("failed");
+    expect(view()).toEqual({ kind: "closed", port: 9100 });
+    expect(useLoaderHelp.getState().ps4).toBeNull();
+  });
+
+  it("sent moments ago: it says when it can go again, and nothing is sent then", async () => {
+    cooldown = true;
+    const at = Date.now();
+    expect(await run()).toBe("failed");
+    expect(view()).toEqual({ kind: "held", until: at + 40_000 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ports).toEqual(["9021"]);
   });
 });

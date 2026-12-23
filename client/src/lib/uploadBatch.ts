@@ -29,14 +29,25 @@ export function choicesFor(path: string): SourceChoice[] {
   return isArchivePath(path) ? ["unpack", "as-is"] : [];
 }
 
+/** `path` is a later volume of an archive whose first one is in the list too: "g.part2.rar" with
+ *  "g.part1.rar", "g.r00" with "g.rar". It is read along with that one. */
+export function comesWithFirstVolume(path: string, paths: readonly string[]): boolean {
+  const all = paths.map((p) => p.toLowerCase());
+  const p = path.toLowerCase();
+  const part = /^(.*\.part)(\d{1,5})(\.rar)$/.exec(p);
+  if (part) return Number(part[2]) > 1 && all.some((x) => x.startsWith(part[1]) && /^0*1\.rar$/.test(x.slice(part[1].length)));
+  const old = /^(.*)\.[r-z]\d\d$/.exec(p);
+  return !!old && all.includes(`${old[1]}.rar`);
+}
+
 /** More sources on the list: each once, what is there stays as it was set. The later parts of a
- *  package are not ticked: they install with its first part. */
+ *  package or an archive are not ticked: they go with the first part. */
 export function addRows(rows: readonly BatchRow[], paths: readonly string[]): BatchRow[] {
   const out = [...rows];
   const all = [...rows.map((r) => r.path), ...paths];
   for (const path of paths) {
     if (out.some((r) => r.path === path)) continue;
-    out.push({ path, include: !comesWithFirstPart(path, all), choice: isPackageLink(path) ? "install" : (choicesFor(path)[0] ?? null) });
+    out.push({ path, include: !comesWithFirstPart(path, all) && !comesWithFirstVolume(path, all), choice: isPackageLink(path) ? "install" : (choicesFor(path)[0] ?? null) });
   }
   return out;
 }
