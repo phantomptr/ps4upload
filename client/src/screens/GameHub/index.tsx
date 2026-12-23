@@ -79,6 +79,7 @@ import { useStreamLaunch } from "../Play/game/streamLaunch";
 import { GameCheats } from "../Cheats";
 import { OfflineBackups } from "../../components/OfflineBackups";
 import { SavesView } from "../Saves";
+import { PickPackage } from "./PickPackage";
 import { SharePanel } from "../Share/SharePanel";
 import { CardTitle } from "./CardTitle";
 import { ConsolesCard } from "./ConsolesCard";
@@ -545,6 +546,7 @@ function Hub({
           ) : (
             <ul className="flex flex-col gap-2">{updates.map(copyRow)}</ul>
           )}
+          {addr && <PickPackage titleId={t.titleId} addr={addr} onPick={(path) => setPending({ addr, paths: [path] })} />}
         </Card>
       )}
       {tab === "addons" && (
@@ -906,6 +908,7 @@ function AddOnsTab({
           </p>
         )}
         {t.addOns.length === 0 && <p className="text-sm text-[var(--color-muted)]">{tr("game_addons_none")}</p>}
+        {addr && <PickPackage titleId={t.titleId} addr={addr} onPick={onInstall} />}
         {section("installed", tr("library_badge_on_ps4"), installed)}
         {section("missing", tr("library_badge_not_on_ps4"), missing)}
         {section("unknown", tr("collection_addon_here"), unknown)}

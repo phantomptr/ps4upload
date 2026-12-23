@@ -382,3 +382,42 @@ for (const has of ["no saves of it", "not answering", "no PS4 at all"] as const)
     await page.getByRole("button", { name: "Versions (1)" }).click();
     await expect(page.getByRole("dialog", { name: "Backups of" })).toContainText("/b/CUSA07211/20261208-093000");
   });
+
+test("an update that is in no watched folder: picked on the Updates tab, checked, then installed the usual way", async ({ page }) => {
+  await seedConsole(page);
+  const listed: unknown[] = [];
+  const pkg: Record<string, object> = {
+    "/dl/other.pkg": { path: "/dl/other.pkg", title_id: "CUSA00002", title: "Game Two", kind: "update", version: "01.05", on_ps4: "newer", ps4: true },
+    "/dl/one-u5.pkg": { path: "/dl/one-u5.pkg", title_id: "CUSA07211", title: "Game One", kind: "update", version: "01.05", on_ps4: "newer", ps4: true, installed_version: "01.03" },
+  };
+  await mockEngine(page, (path, req) => {
+    const q = new URL(req.url()).searchParams;
+    if (path === "/api/collection/games/CUSA07211") return { body: { ...INSTALLED, copies: [], install_next: [] } };
+    if (path === "/api/local/roots") return { body: { roots: [{ path: "/dl", name: "Downloads", kind: "home" }] } };
+    if (path === "/api/local/list" || path === "/api/local/dir") return { body: { path: "/dl", parent: null, entries: [{ name: "other.pkg", kind: "file", size: 1 }, { name: "one-u5.pkg", kind: "file", size: 1 }] } };
+    if (path === "/api/library/package") return { body: pkg[q.get("path") ?? ""] ?? {} };
+    if (path === "/api/queue" && req.method() === "POST") {
+      listed.push(bodyOf(req));
+      return { body: { id: "q1", addr: "192.0.2.10", kind: "install", status: "queued", request: {} } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211?tab=updates");
+  const pick = page.getByTestId("game-pick-package");
+  await expect(pick).toBeVisible();
+  const choose = async (name: string) => {
+    await pick.getByRole("button", { name: "Choose a package file…" }).click();
+    await page.getByRole("dialog").getByRole("button", { name }).click();
+    const go = page.getByRole("dialog").getByRole("button", { name: /^(Choose|Pick|Use)/ });
+    if (await go.isVisible()) await go.click();
+  };
+  await choose("other.pkg");
+  await expect(pick.getByRole("alert")).toHaveText("That file is for another game: Game Two · CUSA00002. Nothing was added.");
+  expect(listed).toEqual([]);
+  await choose("one-u5.pkg");
+  await expect(pick.getByRole("alert")).toHaveCount(0);
+  // The checks before any install, then the list.
+  const before = page.getByRole("dialog", { name: "Before installing" });
+  await before.getByRole("button", { name: "Add", exact: true }).click();
+  await expect.poll(() => JSON.stringify(listed)).toContain("/dl/one-u5.pkg");
+});
