@@ -4891,6 +4891,7 @@ const de: Translations = {
   saved: "Gespeichert",
   pt_set_failed: "Die Engine hat diese Einstellung nicht übernommen. Versuche es erneut.",
   join_choose_app: "In der PS4Upload-App öffnen",
+  join_choose_watch: "Zuschauen",
   join_other_ways: "Oder anders beitreten",
   join_choose_download: "Noch nicht installiert? Herunterladen",
   join_banner_playing: "Du bist im Spiel von {host}",

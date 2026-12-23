@@ -4891,6 +4891,7 @@ const th: Translations = {
   saved: "บันทึกแล้ว",
   pt_set_failed: "เอนจินไม่รับการตั้งค่านี้ ลองอีกครั้ง",
   join_choose_app: "เปิดในแอป PS4Upload",
+  join_choose_watch: "ดู",
   join_other_ways: "หรือเข้าร่วมด้วยวิธีอื่น",
   join_choose_download: "ยังไม่มีแอป? ดาวน์โหลด",
   join_banner_playing: "คุณอยู่ในเกมของ {host}",

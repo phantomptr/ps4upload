@@ -4891,6 +4891,7 @@ const tr: Translations = {
   saved: "Kaydedildi",
   pt_set_failed: "Motor bu ayarı kabul etmedi. Tekrar deneyin.",
   join_choose_app: "PS4Upload uygulamasında aç",
+  join_choose_watch: "İzle",
   join_other_ways: "Ya da başka yolla katılın",
   join_choose_download: "Uygulama yok mu? İndirin",
   join_banner_playing: "{host} oyunundasınız",

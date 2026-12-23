@@ -4891,6 +4891,7 @@ const fa: Translations = {
   saved: "ذخیره شد",
   pt_set_failed: "موتور این تنظیم را نپذیرفت. دوباره امتحان کنید.",
   join_choose_app: "باز کردن در برنامه PS4Upload",
+  join_choose_watch: "تماشا",
   join_other_ways: "یا از راه دیگری بپیوندید",
   join_choose_download: "برنامه را ندارید؟ دانلود کنید",
   join_banner_playing: "شما در بازی {host} هستید",

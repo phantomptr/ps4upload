@@ -4891,6 +4891,7 @@ const ko: Translations = {
   saved: "저장됨",
   pt_set_failed: "엔진이 이 설정을 받지 않았어요. 다시 시도하세요.",
   join_choose_app: "PS4Upload 앱에서 열기",
+  join_choose_watch: "관전",
   join_other_ways: "또는 다른 방법으로 참여",
   join_choose_download: "앱이 없나요? 다운로드",
   join_banner_playing: "{host} 님의 게임에 참여 중",

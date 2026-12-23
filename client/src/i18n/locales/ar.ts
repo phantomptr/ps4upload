@@ -4891,6 +4891,7 @@ const ar: Translations = {
   saved: "تم الحفظ",
   pt_set_failed: "لم يقبل المحرك هذا الإعداد. حاول مرة أخرى.",
   join_choose_app: "افتح في تطبيق PS4Upload",
+  join_choose_watch: "شاهد",
   join_other_ways: "أو انضم بطريقة أخرى",
   join_choose_download: "ليس لديك التطبيق؟ نزّله",
   join_banner_playing: "أنت في لعبة {host}",

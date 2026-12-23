@@ -4891,6 +4891,7 @@ const ja: Translations = {
   saved: "保存しました",
   pt_set_failed: "エンジンがこの設定を受け付けませんでした。もう一度お試しください。",
   join_choose_app: "PS4Uploadアプリで開く",
+  join_choose_watch: "観戦する",
   join_other_ways: "別の方法で参加",
   join_choose_download: "お持ちでない方はダウンロード",
   join_banner_playing: "{host} さんのゲームに参加中",

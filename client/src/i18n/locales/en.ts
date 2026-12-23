@@ -4952,6 +4952,7 @@ const en: Translations = {
   saved: "Saved",
   pt_set_failed: "The engine didn't take this setting. Try again.",
   join_choose_app: "Open in the PS4Upload app",
+  join_choose_watch: "Watch",
   join_other_ways: "Or join another way",
   join_choose_download: "Don't have it? Download",
   join_banner_playing: "You're in {host}'s game",

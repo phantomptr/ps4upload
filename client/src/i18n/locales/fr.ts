@@ -4891,6 +4891,7 @@ const fr: Translations = {
   saved: "Enregistré",
   pt_set_failed: "Le moteur n'a pas accepté ce réglage. Réessayez.",
   join_choose_app: "Ouvrir dans l'app PS4Upload",
+  join_choose_watch: "Regarder",
   join_other_ways: "Ou rejoindre autrement",
   join_choose_download: "Pas l'app ? Télécharger",
   join_banner_playing: "Vous êtes dans la partie de {host}",

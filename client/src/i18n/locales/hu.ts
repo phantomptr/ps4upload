@@ -4891,6 +4891,7 @@ const hu: Translations = {
   saved: "Mentve",
   pt_set_failed: "A motor nem fogadta el ezt a beállítást. Próbáld újra.",
   join_choose_app: "Megnyitás a PS4Upload appban",
+  join_choose_watch: "Nézés",
   join_other_ways: "Vagy csatlakozz másképp",
   join_choose_download: "Nincs meg? Letöltés",
   join_banner_playing: "{host} játékában vagy",

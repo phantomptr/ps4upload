@@ -4891,6 +4891,7 @@ const zhTW: Translations = {
   saved: "已儲存",
   pt_set_failed: "引擎沒有接受此設定。請再試一次。",
   join_choose_app: "在 PS4Upload 應用程式中開啟",
+  join_choose_watch: "觀看",
   join_other_ways: "或用其他方式加入",
   join_choose_download: "還沒有？下載",
   join_banner_playing: "你正在 {host} 的遊戲中",

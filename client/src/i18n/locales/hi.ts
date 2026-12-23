@@ -4891,6 +4891,7 @@ const hi: Translations = {
   saved: "सहेजा गया",
   pt_set_failed: "इंजन ने यह सेटिंग नहीं ली। फिर से कोशिश करें।",
   join_choose_app: "PS4Upload ऐप में खोलें",
+  join_choose_watch: "देखें",
   join_other_ways: "या किसी और तरीके से जुड़ें",
   join_choose_download: "ऐप नहीं है? डाउनलोड करें",
   join_banner_playing: "आप {host} के गेम में हैं",

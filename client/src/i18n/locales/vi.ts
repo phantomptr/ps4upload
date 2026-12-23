@@ -4891,6 +4891,7 @@ const vi: Translations = {
   saved: "Đã lưu",
   pt_set_failed: "Engine không nhận cài đặt này. Hãy thử lại.",
   join_choose_app: "Mở trong ứng dụng PS4Upload",
+  join_choose_watch: "Xem",
   join_other_ways: "Hoặc tham gia bằng cách khác",
   join_choose_download: "Chưa có ứng dụng? Tải về",
   join_banner_playing: "Bạn đang trong trò chơi của {host}",

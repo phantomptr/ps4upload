@@ -4891,6 +4891,7 @@ const id: Translations = {
   saved: "Disimpan",
   pt_set_failed: "Mesin tidak menerima pengaturan ini. Coba lagi.",
   join_choose_app: "Buka di aplikasi PS4Upload",
+  join_choose_watch: "Tonton",
   join_other_ways: "Atau bergabung dengan cara lain",
   join_choose_download: "Belum punya? Unduh",
   join_banner_playing: "Anda ada di permainan {host}",

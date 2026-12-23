@@ -925,7 +925,7 @@ test("Saves: automatic backups turn on for this PS4, and a game's versions can b
     add_console: TEST_PS4.addr,
   });
   await expect(page.getByText("Games backed up: 1.")).toBeVisible();
-  await page.getByRole("button", { name: "Versions" }).click();
+  await page.getByRole("button", { name: "Restore…" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("/b/CUSA00001/20261208-093000-auto")).toBeVisible();
   await expect(dialog.getByText("Automatic", { exact: false })).toBeVisible();

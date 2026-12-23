@@ -4891,6 +4891,7 @@ const pl: Translations = {
   saved: "Zapisano",
   pt_set_failed: "Silnik nie przyjął tego ustawienia. Spróbuj ponownie.",
   join_choose_app: "Otwórz w aplikacji PS4Upload",
+  join_choose_watch: "Oglądaj",
   join_other_ways: "Albo dołącz inaczej",
   join_choose_download: "Nie masz jej? Pobierz",
   join_banner_playing: "Jesteś w grze: {host}",

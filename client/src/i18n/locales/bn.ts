@@ -4891,6 +4891,7 @@ const bn: Translations = {
   saved: "সংরক্ষণ হয়েছে",
   pt_set_failed: "ইঞ্জিন এই সেটিং নেয়নি। আবার চেষ্টা করুন।",
   join_choose_app: "PS4Upload অ্যাপে খুলুন",
+  join_choose_watch: "দেখুন",
   join_other_ways: "অথবা অন্যভাবে যোগ দিন",
   join_choose_download: "অ্যাপটি নেই? ডাউনলোড করুন",
   join_banner_playing: "আপনি {host}-এর গেমে আছেন",

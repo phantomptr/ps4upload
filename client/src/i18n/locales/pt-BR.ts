@@ -4891,6 +4891,7 @@ const ptBR: Translations = {
   saved: "Salvo",
   pt_set_failed: "O motor não aceitou essa configuração. Tente de novo.",
   join_choose_app: "Abrir no app PS4Upload",
+  join_choose_watch: "Assistir",
   join_other_ways: "Ou entre de outro jeito",
   join_choose_download: "Não tem? Baixe",
   join_banner_playing: "Você está no jogo de {host}",

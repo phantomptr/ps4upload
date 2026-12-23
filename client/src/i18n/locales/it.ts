@@ -4891,6 +4891,7 @@ const it: Translations = {
   saved: "Salvato",
   pt_set_failed: "Il motore non ha accettato questa impostazione. Riprova.",
   join_choose_app: "Apri nell'app PS4Upload",
+  join_choose_watch: "Guarda",
   join_other_ways: "Oppure entra in un altro modo",
   join_choose_download: "Non ce l'hai? Scaricala",
   join_banner_playing: "Sei nella partita di {host}",

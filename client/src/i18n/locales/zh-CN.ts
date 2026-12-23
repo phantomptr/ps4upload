@@ -4891,6 +4891,7 @@ const zhCN: Translations = {
   saved: "已保存",
   pt_set_failed: "引擎没有接受此设置。请重试。",
   join_choose_app: "在 PS4Upload 应用中打开",
+  join_choose_watch: "观看",
   join_other_ways: "或用其他方式加入",
   join_choose_download: "还没有？下载",
   join_banner_playing: "你正在 {host} 的游戏中",

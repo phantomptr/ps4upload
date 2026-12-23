@@ -4891,6 +4891,7 @@ const ru: Translations = {
   saved: "Сохранено",
   pt_set_failed: "Движок не принял эту настройку. Попробуйте ещё раз.",
   join_choose_app: "Открыть в приложении PS4Upload",
+  join_choose_watch: "Смотреть",
   join_other_ways: "Или войти по-другому",
   join_choose_download: "Нет приложения? Скачать",
   join_banner_playing: "Вы в игре у {host}",
