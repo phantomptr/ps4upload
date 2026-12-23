@@ -10,6 +10,7 @@ import {
   alreadyThere,
   batchPlan,
   choicesFor,
+  comesWithFirstVolume,
   kindOf,
   sameNames,
   type BatchPlan,
@@ -80,6 +81,7 @@ export function BatchReview({
   }, [addr, look]);
   const names = here && here.folder === folder ? here.names : null;
 
+  const paths = rows.map((r) => r.path);
   const change = (path: string, to: Partial<BatchRow>) => onRows(rows.map((r) => (r.path === path ? { ...r, ...to } : r)));
   const count = plan.install.length + goesUp;
   const ready = count > 0 && (goesUp === 0 || folder !== null) && same.size === 0;
@@ -134,6 +136,7 @@ export function BatchReview({
                       → {r.choice === "unpack" ? folder : join(folder, name)}
                     </p>
                   )}
+                  {!r.include && comesWithFirstVolume(r.path, paths) && <p className="text-xs text-[var(--color-muted)]">{tr("batch_archive_part")}</p>}
                   {clash && <p className="text-xs text-[var(--color-warn)]">{tr("batch_same_name")}</p>}
                   {there && <p className="text-xs text-[var(--color-warn)]">{tr("batch_already_there")}</p>}
                   {choices.length > 0 && (

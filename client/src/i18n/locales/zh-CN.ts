@@ -6637,6 +6637,18 @@ const zhCN: Translations = {
   found_new_address: "这是 {name}，地址变了（原来是 {from}）。",
   found_update_address: "更新地址",
   found_none_blind: "应用的引擎不知道要在哪个家庭网络中查找。它可能运行在 Docker 中。请通过 IP 地址添加 PS4，或告诉引擎你的网络：自托管指南说明了做法。",
+  queue_waits_console: "不会丢失任何内容：助手一响应，列表就会自动继续。",
+  install_waits_game: "它所属的游戏没有安装成功，因此此项在等待。游戏安装好后会自动继续。",
+  install_state_waits_game: "正在等待游戏",
+  install_anyway: "仍然安装",
+  err_cannot_reach_computer: "PS4 无法连接到这台电脑，因此无法下载软件包。请在这台电脑的防火墙中允许 PS4Upload（端口 19311），然后重试。",
+  install_by_copy: "先复制到 PS4，再安装",
+  install_by_copy_hint: "也可以换一种方式，无需更改这台电脑上的任何设置：应用把软件包复制到 PS4，再由 PS4 从那里安装。副本也需要占用空间。",
+  install_err_unknown_code: "应用不认识这个代码。请重启 PS4 后重试，或重新获取软件包。如果再次出现，请发送错误报告。",
+  install_open_game: "打开游戏页面",
+  install_copy_kept: "软件包仍保留在 PS4 上（{size}）。",
+  install_copy_delete: "删除软件包",
+  batch_archive_part: "这是该压缩包的后续分卷：会与第一个分卷一起解压。",
 };
 
 export default zhCN;

@@ -6637,6 +6637,18 @@ const id: Translations = {
   found_new_address: "Ini {name}, dengan alamat baru (sebelumnya {from}).",
   found_update_address: "Perbarui alamat",
   found_none_blind: "Mesin aplikasi tidak mengenal jaringan rumah untuk dicari. Mungkin mesin berjalan di Docker. Tambahkan PS4 lewat alamat IP-nya, atau beri tahu mesin jaringan Anda: panduan hosting mandiri menjelaskan caranya.",
+  queue_waits_console: "Tidak ada yang hilang: daftar berlanjut sendiri begitu helper menjawab.",
+  install_waits_game: "Game-nya tidak terinstal, jadi item ini menunggu. Item ini berlanjut sendiri setelah game-nya terinstal.",
+  install_state_waits_game: "Menunggu game-nya",
+  install_anyway: "Tetap instal",
+  err_cannot_reach_computer: "PS4 tidak bisa menjangkau komputer ini, jadi tidak bisa mengunduh paketnya. Izinkan PS4Upload di firewall komputer ini (port 19311), lalu coba lagi.",
+  install_by_copy: "Salin ke PS4 dulu, lalu instal",
+  install_by_copy_hint: "Atau pakai cara lain tanpa mengubah apa pun di komputer ini: aplikasi menyalin paket ke PS4, lalu PS4 menginstalnya dari sana. Salinannya juga butuh ruang.",
+  install_err_unknown_code: "Aplikasi tidak mengenal kode ini. Mulai ulang PS4 lalu coba lagi, atau dapatkan salinan paket yang baru. Jika terjadi lagi, kirim laporan bug.",
+  install_open_game: "Buka halaman game",
+  install_copy_kept: "Paketnya juga masih ada di PS4 ({size}).",
+  install_copy_delete: "Hapus paket",
+  batch_archive_part: "Bagian lanjutan dari arsip ini: diekstrak bersama bagian pertamanya.",
 };
 
 export default id;

@@ -6637,6 +6637,18 @@ const hu: Translations = {
   found_new_address: "Ez {name}, új címen (korábban {from} volt).",
   found_update_address: "Cím frissítése",
   found_none_blind: "Az alkalmazás motorja nem ismer olyan otthoni hálózatot, ahol kereshetne. Lehet, hogy Dockerben fut. Add hozzá a PS4-et az IP-címével, vagy add meg a motornak a hálózatodat: a saját üzemeltetés útmutatója leírja, hogyan.",
+  queue_waits_console: "Semmi sem vész el: a lista magától folytatódik, amint a segéd válaszol.",
+  install_waits_game: "A hozzá tartozó játék nem települt, ezért ez várakozik. Magától folytatódik, ha a játék települt.",
+  install_state_waits_game: "Várakozás a játékára",
+  install_anyway: "Telepítés mindenképp",
+  err_cannot_reach_computer: "A PS4 nem éri el ezt a számítógépet, ezért nem tudja letölteni a csomagot. Engedélyezd a PS4Uploadot a számítógép tűzfalában (19311-es port), majd próbáld újra.",
+  install_by_copy: "Előbb másolás a PS4-re, aztán telepítés",
+  install_by_copy_hint: "Vagy válaszd a másik utat, amelyhez ezen a számítógépen semmit sem kell módosítani: az alkalmazás a PS4-re másolja a csomagot, és az onnan telepíti. A másolatnak is kell hely.",
+  install_err_unknown_code: "Az alkalmazás nem ismeri ezt a kódot. Indítsd újra a PS4-et, és próbáld újra, vagy szerezz egy friss másolatot a csomagból. Ha újra előfordul, küldj hibajelentést.",
+  install_open_game: "A játék oldalának megnyitása",
+  install_copy_kept: "A csomag még a PS4-en is megvan ({size}).",
+  install_copy_delete: "Csomag törlése",
+  batch_archive_part: "Az archívum egy későbbi része: az első résszel együtt lesz kibontva.",
 };
 
 export default hu;

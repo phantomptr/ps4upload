@@ -6637,6 +6637,18 @@ const vi: Translations = {
   found_new_address: "Đây là {name}, ở địa chỉ mới (trước là {from}).",
   found_update_address: "Cập nhật địa chỉ",
   found_none_blind: "Bộ máy của ứng dụng không biết mạng gia đình nào để tìm. Có thể nó đang chạy trong Docker. Hãy thêm PS4 bằng địa chỉ IP, hoặc khai báo mạng của bạn cho bộ máy: hướng dẫn tự lưu trữ có nêu cách làm.",
+  queue_waits_console: "Không mất gì cả: danh sách tự tiếp tục ngay khi trình hỗ trợ trả lời.",
+  install_waits_game: "Game của mục này chưa cài được, nên mục này đang chờ. Nó sẽ tự tiếp tục khi game đã được cài.",
+  install_state_waits_game: "Đang chờ game",
+  install_anyway: "Vẫn cài đặt",
+  err_cannot_reach_computer: "PS4 không kết nối được với máy tính này nên không tải được gói. Hãy cho phép PS4Upload qua tường lửa của máy tính này (cổng 19311), rồi thử lại.",
+  install_by_copy: "Sao chép sang PS4 trước, rồi cài đặt",
+  install_by_copy_hint: "Hoặc dùng cách khác mà không phải thay đổi gì trên máy tính này: ứng dụng sao chép gói sang PS4, rồi máy cài từ đó. Bản sao cũng cần chỗ trống.",
+  install_err_unknown_code: "Ứng dụng không biết mã này. Hãy khởi động lại PS4 rồi thử lại, hoặc lấy một bản mới của gói. Nếu vẫn xảy ra, hãy gửi báo cáo lỗi.",
+  install_open_game: "Mở trang của game",
+  install_copy_kept: "Gói vẫn còn trên PS4 ({size}).",
+  install_copy_delete: "Xóa gói",
+  batch_archive_part: "Phần sau của tệp nén này: được giải nén cùng phần đầu.",
 };
 
 export default vi;

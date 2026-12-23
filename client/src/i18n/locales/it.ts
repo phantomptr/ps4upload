@@ -6637,6 +6637,18 @@ const it: Translations = {
   found_new_address: "È {name}, a un nuovo indirizzo (prima era {from}).",
   found_update_address: "Aggiorna indirizzo",
   found_none_blind: "Il motore dell'app non conosce nessuna rete domestica in cui cercare. Forse è in esecuzione in Docker. Aggiungi la PS4 con il suo indirizzo IP, oppure indica la tua rete al motore: la guida al self-hosting spiega come.",
+  queue_waits_console: "Non si perde nulla: l'elenco riprende da solo appena l'assistente risponde.",
+  install_waits_game: "Il suo gioco non è stato installato, quindi questo elemento aspetta. Riprende da solo quando il gioco è installato.",
+  install_state_waits_game: "In attesa del gioco",
+  install_anyway: "Installa comunque",
+  err_cannot_reach_computer: "La PS4 non riesce a raggiungere questo computer, quindi non può scaricare il pacchetto. Consenti PS4Upload nel firewall di questo computer (porta 19311), poi riprova.",
+  install_by_copy: "Copia prima sulla PS4, poi installa",
+  install_by_copy_hint: "Oppure usa l'altra strada, senza cambiare nulla su questo computer: l'app copia il pacchetto sulla PS4, che lo installa da lì. Serve spazio anche per la copia.",
+  install_err_unknown_code: "L'app non conosce questo codice. Riavvia la PS4 e riprova, oppure procurati una nuova copia del pacchetto. Se succede ancora, invia una segnalazione.",
+  install_open_game: "Apri la pagina del gioco",
+  install_copy_kept: "Il pacchetto è ancora anche sulla PS4 ({size}).",
+  install_copy_delete: "Elimina il pacchetto",
+  batch_archive_part: "Una parte successiva di questo archivio: viene estratta insieme alla prima.",
 };
 
 export default it;

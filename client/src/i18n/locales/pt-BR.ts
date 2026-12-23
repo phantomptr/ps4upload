@@ -6637,6 +6637,18 @@ const ptBR: Translations = {
   found_new_address: "É {name}, em um endereço novo (antes era {from}).",
   found_update_address: "Atualizar endereço",
   found_none_blind: "O motor do app não conhece nenhuma rede doméstica onde procurar. Talvez ele esteja rodando no Docker. Adicione o PS4 pelo endereço IP ou informe sua rede ao motor: o guia de hospedagem própria explica como.",
+  queue_waits_console: "Nada se perde: a lista continua sozinha assim que o assistente responder.",
+  install_waits_game: "O jogo dele não foi instalado, então este item espera. Ele continua sozinho quando o jogo estiver instalado.",
+  install_state_waits_game: "Esperando o jogo",
+  install_anyway: "Instalar mesmo assim",
+  err_cannot_reach_computer: "O PS4 não consegue acessar este computador, então não pode baixar o pacote. Permita o PS4Upload no firewall deste computador (porta 19311) e tente de novo.",
+  install_by_copy: "Copiar para o PS4 primeiro e depois instalar",
+  install_by_copy_hint: "Ou use o outro caminho, sem mudar nada neste computador: o app copia o pacote para o PS4, que o instala de lá. A cópia também precisa de espaço.",
+  install_err_unknown_code: "O app não conhece este código. Reinicie o PS4 e tente de novo, ou consiga uma cópia nova do pacote. Se acontecer outra vez, envie um relatório de erro.",
+  install_open_game: "Abrir a página do jogo",
+  install_copy_kept: "O pacote também continua no PS4 ({size}).",
+  install_copy_delete: "Excluir o pacote",
+  batch_archive_part: "Uma parte posterior deste arquivo: ela é extraída junto com a primeira.",
 };
 
 export default ptBR;

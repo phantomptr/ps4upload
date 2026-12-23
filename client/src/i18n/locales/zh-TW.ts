@@ -6637,6 +6637,18 @@ const zhTW: Translations = {
   found_new_address: "這是 {name}，位址變了（原本是 {from}）。",
   found_update_address: "更新位址",
   found_none_blind: "應用程式的引擎不知道要在哪個家用網路中尋找。它可能在 Docker 中執行。請用 IP 位址新增 PS4，或告訴引擎你的網路：自架指南說明了做法。",
+  queue_waits_console: "不會遺失任何內容：小幫手一回應，清單就會自動繼續。",
+  install_waits_game: "它所屬的遊戲沒有安裝成功，因此這一項在等待。遊戲安裝好後會自動繼續。",
+  install_state_waits_game: "正在等待遊戲",
+  install_anyway: "仍要安裝",
+  err_cannot_reach_computer: "PS4 無法連線到這台電腦，因此無法下載套件。請在這台電腦的防火牆中允許 PS4Upload（連接埠 19311），然後再試一次。",
+  install_by_copy: "先複製到 PS4，再安裝",
+  install_by_copy_hint: "也可以換一種方式，不需要變更這台電腦上的任何設定：應用程式把套件複製到 PS4，再由 PS4 從那裡安裝。副本也需要占用空間。",
+  install_err_unknown_code: "應用程式不認得這個代碼。請重新啟動 PS4 後再試一次，或重新取得套件。如果再次發生，請傳送錯誤報告。",
+  install_open_game: "開啟遊戲頁面",
+  install_copy_kept: "套件仍保留在 PS4 上（{size}）。",
+  install_copy_delete: "刪除套件",
+  batch_archive_part: "這是該壓縮檔的後續分卷：會與第一個分卷一起解壓縮。",
 };
 
 export default zhTW;

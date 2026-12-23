@@ -2546,6 +2546,13 @@ export interface Preflight {
 }
 
 /** Checks packages on this computer against the PS4 before installing them. Reads only. */
+/** Whether the PS4 can download from this computer, asked of the PS4 (a small connection, nothing is
+ *  sent). False only when it was tried and did not work: not known is no reason to stop. */
+export async function canReachThisComputer(addr: string, opts?: RequestOptions): Promise<boolean> {
+  const json = obj(await request(`/api/ps4/install/reach?addr=${encodeURIComponent(addr)}`, { timeoutMs: 30000, ...opts }));
+  return json.ok !== false;
+}
+
 export async function preflightInstall(
   addr: string,
   paths: string[],

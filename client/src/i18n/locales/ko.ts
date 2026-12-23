@@ -6637,6 +6637,18 @@ const ko: Translations = {
   found_new_address: "{name}입니다. 주소가 바뀌었습니다(이전: {from}).",
   found_update_address: "주소 업데이트",
   found_none_blind: "앱의 엔진이 찾아볼 홈 네트워크를 모릅니다. Docker에서 실행 중일 수 있습니다. PS4를 IP 주소로 추가하거나 엔진에 네트워크를 알려 주세요. 방법은 셀프 호스팅 안내서에 있습니다.",
+  queue_waits_console: "잃어버리는 것은 없습니다. 헬퍼가 응답하면 목록이 저절로 이어집니다.",
+  install_waits_game: "해당 게임이 설치되지 않아 이 항목은 기다립니다. 게임이 설치되면 저절로 이어집니다.",
+  install_state_waits_game: "게임을 기다리는 중",
+  install_anyway: "그래도 설치",
+  err_cannot_reach_computer: "PS4가 이 컴퓨터에 연결할 수 없어 패키지를 내려받지 못합니다. 이 컴퓨터의 방화벽에서 PS4Upload를 허용한 뒤(포트 19311) 다시 시도하세요.",
+  install_by_copy: "PS4에 먼저 복사한 뒤 설치",
+  install_by_copy_hint: "또는 이 컴퓨터에서 아무것도 바꾸지 않는 다른 방법이 있습니다. 앱이 패키지를 PS4에 복사하고 PS4가 거기서 설치합니다. 복사본을 위한 공간도 필요합니다.",
+  install_err_unknown_code: "앱이 모르는 코드입니다. PS4를 다시 시작하고 다시 시도하거나 패키지를 새로 받으세요. 또 발생하면 버그 신고를 보내 주세요.",
+  install_open_game: "게임 페이지 열기",
+  install_copy_kept: "패키지가 PS4에도 아직 남아 있습니다({size}).",
+  install_copy_delete: "패키지 삭제",
+  batch_archive_part: "이 압축 파일의 뒷부분입니다. 첫 부분과 함께 풀립니다.",
 };
 
 export default ko;

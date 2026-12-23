@@ -6637,6 +6637,18 @@ const ja: Translations = {
   found_new_address: "これは {name} です。アドレスが変わりました（以前は {from}）。",
   found_update_address: "アドレスを更新",
   found_none_blind: "アプリのエンジンが、探すべき家庭内ネットワークを認識していません。Docker で動いている可能性があります。PS4 を IP アドレスで追加するか、エンジンにネットワークを設定してください。方法はセルフホストのガイドにあります。",
+  queue_waits_console: "何も失われません。ヘルパーが応答すると、リストは自動で続きます。",
+  install_waits_game: "対象のゲームがインストールされなかったため、待機しています。ゲームがインストールされると自動で続きます。",
+  install_state_waits_game: "ゲームを待っています",
+  install_anyway: "それでもインストール",
+  err_cannot_reach_computer: "PS4 がこのコンピューターに接続できないため、パッケージをダウンロードできません。このコンピューターのファイアウォールで PS4Upload を許可し (ポート 19311)、もう一度お試しください。",
+  install_by_copy: "先に PS4 へコピーしてからインストール",
+  install_by_copy_hint: "または、このコンピューターの設定を変えない別の方法があります。アプリがパッケージを PS4 にコピーし、PS4 がそこからインストールします。コピーの分の空き容量も必要です。",
+  install_err_unknown_code: "このコードはアプリにとって未知のものです。PS4 を再起動してもう一度試すか、パッケージを入手し直してください。それでも起きる場合は、バグ報告を送ってください。",
+  install_open_game: "ゲームのページを開く",
+  install_copy_kept: "パッケージは PS4 にも残っています ({size})。",
+  install_copy_delete: "パッケージを削除",
+  batch_archive_part: "このアーカイブの続きの部分です。最初の部分と一緒に展開されます。",
 };
 
 export default ja;

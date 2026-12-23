@@ -31,6 +31,8 @@ export interface ConsoleSettings {
   updateHelper: boolean;
   /** The playlist Quick bring-up sends before the helper; "" for none. */
   bringUpPlaylist: string;
+  /** The folder the last upload from Upload & Install went into; "" before the first. */
+  sendFolder: string;
 }
 
 type Own = Partial<ConsoleSettings>;
@@ -50,6 +52,7 @@ function own(v: unknown): Own {
   }
   if ((KEEP_PS4_AWAKE as readonly unknown[]).includes(o.keepPs4Awake)) out.keepPs4Awake = o.keepPs4Awake as KeepPs4Awake;
   if (typeof o.bringUpPlaylist === "string") out.bringUpPlaylist = o.bringUpPlaylist;
+  if (typeof o.sendFolder === "string" && o.sendFolder.startsWith("/")) out.sendFolder = o.sendFolder;
   return out;
 }
 
@@ -78,6 +81,7 @@ export function settingsOf(
     reconnect: false,
     updateHelper: false,
     bringUpPlaylist: "",
+    sendFolder: "",
     ...(addr ? byConsole[consoleKey(addr)] : undefined),
   };
 }

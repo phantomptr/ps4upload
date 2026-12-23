@@ -6637,6 +6637,18 @@ const tr: Translations = {
   found_new_address: "Bu {name}, yeni bir adreste (önceden {from} idi).",
   found_update_address: "Adresi güncelle",
   found_none_blind: "Uygulamanın motoru arama yapacağı bir ev ağı bilmiyor. Docker'da çalışıyor olabilir. PS4'ü IP adresiyle ekleyin ya da motora ağınızı bildirin: nasıl yapılacağı kendi sunucunuzda barındırma kılavuzunda yazıyor.",
+  queue_waits_console: "Hiçbir şey kaybolmaz: yardımcı yanıt verir vermez liste kendiliğinden devam eder.",
+  install_waits_game: "Ait olduğu oyun yüklenmedi, bu yüzden bu öğe bekliyor. Oyun yüklenince kendiliğinden devam eder.",
+  install_state_waits_game: "Oyununu bekliyor",
+  install_anyway: "Yine de yükle",
+  err_cannot_reach_computer: "PS4 bu bilgisayara ulaşamıyor, bu yüzden paketi indiremiyor. Bu bilgisayarın güvenlik duvarında PS4Upload'a izin verin (19311 numaralı bağlantı noktası), sonra yeniden deneyin.",
+  install_by_copy: "Önce PS4'e kopyala, sonra yükle",
+  install_by_copy_hint: "Ya da bu bilgisayarda hiçbir şeyi değiştirmeden diğer yolu kullanın: uygulama paketi PS4'e kopyalar, PS4 de oradan yükler. Kopya için de yer gerekir.",
+  install_err_unknown_code: "Uygulama bu kodu bilmiyor. PS4'ü yeniden başlatıp tekrar deneyin ya da paketin yeni bir kopyasını edinin. Yine olursa hata raporu gönderin.",
+  install_open_game: "Oyunun sayfasını aç",
+  install_copy_kept: "Paket PS4'te de duruyor ({size}).",
+  install_copy_delete: "Paketi sil",
+  batch_archive_part: "Bu arşivin sonraki bir parçası: ilk parçayla birlikte açılır.",
 };
 
 export default tr;
