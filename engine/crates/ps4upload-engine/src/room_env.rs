@@ -342,7 +342,7 @@ pub(crate) fn local_users(console: &str) -> Option<Vec<(u32, String)>> {
 /// PS4 did not say.
 pub(crate) async fn running_title(st: &crate::AppState, console: &str) -> Option<(String, String)> {
     let c = st.client.clone()?;
-    let running = crate::console_tools::running_titles(&c, console)
+    let running = crate::console_tools::running_titles(st, &c, console)
         .await
         .ok()?;
     let id = running.into_iter().next()?;

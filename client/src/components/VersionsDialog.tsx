@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import { useConfirm, usePrompt } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { ErrorCard } from "./ErrorCard";
+import { MomentPicture, MomentWords } from "./SaveMoment";
 import { stampToDate } from "../lib/autoBackup";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
@@ -137,6 +138,7 @@ export function VersionsDialog({
     <Dialog title={tr("versions_title", { name })} onClose={onClose}>
       <div className="flex flex-col gap-3 text-sm">
         <p className="text-[var(--color-muted)]">{tr("versions_hint")}</p>
+        <p className="text-xs text-[var(--color-muted)]">{tr("save_moment_hint")}</p>
         {error && (
           <ErrorCard
             words={error}
@@ -161,13 +163,15 @@ export function VersionsDialog({
                 key={v.folder}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-field)] bg-[var(--color-surface-2)] px-3 py-2"
               >
-                <div className="min-w-0 flex-1">
+                <MomentPicture folder={v.folder} moment={v.moment} when={when(v)} />
+                <div className="min-w-0 flex-1 basis-40">
                   {v.name && (
                     <p className="font-medium break-words" dir="auto">
                       {v.name}
                     </p>
                   )}
                   <p className={v.name ? undefined : "font-medium"}>{when(v)}</p>
+                  <MomentWords moment={v.moment} />
                   <p className="text-xs text-[var(--color-muted)]">
                     {[
                       tr(v.auto ? "versions_kind_auto" : v.beforeRestore ? "versions_kind_before_restore" : "versions_kind_manual"),
@@ -184,7 +188,7 @@ export function VersionsDialog({
                     {v.folder}
                   </p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="ms-auto flex items-center gap-1">
                   <Button
                     variant="ghost"
                     onClick={() => void giveName(v)}

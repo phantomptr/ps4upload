@@ -297,6 +297,19 @@ The engine copies the PS4's own home-screen databases (`/system_data/priv/mms/ap
 PS4's file is unchanged. `version` is the version that runs (a patch's when one is installed).
 Apps built into the firmware and home-screen folders are left out. Icons are kept on disk.
 
+### How long the games were played
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/play-history?addr=[&from=&to=]` | `{"titles":[{"title_id","name","secs"}],"since","hours":[{"at","secs":{<title id>:secs}}]}`: how long each game was played, in the time asked about (Unix seconds, whole hours; left out: all of it). `since`: the first hour anything was counted, or null; `hours`: the last 32 days hour by hour. Apps that are not games are left out |
+| `POST /api/ps4/play-history/reset` `{"addr"}` | `{"ok":true}`: forgets it for that PS4; nothing on the PS4 changes |
+
+The PS4's own play time is not read: the engine counts from the answers to `process/list` that
+pass through it (an open app asks once a minute) and from the automatic save backups' own looks.
+A game gets the time between two looks that both saw it, at most 150 seconds apart, whichever
+window or device asked, so nothing is counted twice and time nobody looked at is missing. Kept per
+PS4 in `play-history.json` in the data folder. Not tested on a PS4 yet.
+
 ## Drives, temperatures, running game, power
 
 | Route | Answer |
@@ -1007,7 +1020,8 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `POST /api/ps4/saves/folders/restore` `{"addr","from","path","file"}` | `{"ok","files","kept"}`: the folder backup's files written back into that PS4 folder, over the ones there; what it held is zipped first (`kept`, tagged `beforerestore`); files the backup does not have stay. Not tried on a PS4 yet |
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
-| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","name"?,"console","console_id"?,"console_now"?,"console_name"?,"users","files","bytes"}],"cut_off":[{"title_id","user","save","console","safety_backup","at_ms","why"}]}`, newest first (`console`: the PS4's address when it was made; `console_id`: which PS4 that was, whatever its address; `console_now`: where that PS4 last answered, when that is another address; `console_name`: its name on the list of saved PS4s; `cut_off`: restores that were cut off and could be neither finished nor undone, or not yet after an hour, kept 30 days or until the save is restored again or its safety backup is deleted): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","name"?,"console","console_id"?,"console_now"?,"console_name"?,"users","files","bytes","moment"?}],"cut_off":[{"title_id","user","save","console","safety_backup","at_ms","why"}]}`, newest first (`console`: the PS4's address when it was made; `console_id`: which PS4 that was, whatever its address; `console_now`: where that PS4 last answered, when that is another address; `console_name`: its name on the list of saved PS4s; `cut_off`: restores that were cut off and could be neither finished nor undone, or not yet after an hour, kept 30 days or until the save is restored again or its safety backup is deleted): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `GET /api/ps4/saves/backups/picture?folder=&name=` | the picture of a backup's `moment` (a JPEG at most 480 pixels wide or high): its `folder` and `moment.picture` in the list. Not one of them: 404 |
 | `POST /api/ps4/saves/backups/name` `{"folder","name"?}` | `{"ok","folder","name"}`: names one of those backups (up to 60 characters; empty takes the name away). A named automatic backup stays when newer ones come. Not one of them: 404 |
 | `POST /api/ps4/saves/backups/delete` `{"folder"}` | `{"ok","folder"}`: removes one of those backups from this computer, for good. Not one of them: 404; being put back: 409 `busy` |
 | `GET /api/ps4/saves/server?title_id=` | `{"configured","backups":[{"console","title_id","version","created","console_id"?,"console_now"?,"console_name"?}]}`: one game's backups on the server automatic backups also go to, newest first |
@@ -1024,6 +1038,16 @@ backups made by hand and the copies made before a restore are never removed. Rea
 PS4. A PS4 save backup goes back only to the same PS4 and user (`POST /api/ps4/saves/restore`
 takes any `folder` listed here). Settings and what was backed up last: `save-auto-backup.json` in
 the data folder.
+
+`moment` is what a backup shows, looked for once the backup is made (so it can appear a little
+later) and left out when nothing is known: `{"words"?,"saved_at","play_secs"?,"picture"?,
+"screenshot"?}`. `words` is what the game says about the newest save in it (the details the PS4
+keeps apart from the save, in `/user/home/<user>/savedata_meta/user/<title>/`; the save itself is
+never opened), `saved_at` when that was written (Unix seconds), `play_secs` how long the game had
+been played as the engine counted it (`GET /api/ps4/play-history`), `picture` a screenshot taken
+from two hours before the save to ten minutes after it (`screenshot: true`), else the save's icon.
+Read-only on the PS4. Kept in `.moments` beside the game's backups, never in a backup: a copy on a
+server or a PS4 drive has none. Not tested on a PS4 yet.
 
 ## Screenshots and video clips
 

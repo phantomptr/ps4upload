@@ -515,7 +515,7 @@ impl AutoBackup {
             return false;
         }
         let Some(c) = &st.client else { return false };
-        let titles = crate::console_tools::running_titles(c, addr).await.ok();
+        let titles = crate::console_tools::running_titles(st, c, addr).await.ok();
         let nothing_open = titles.is_some() && !game_open(c, addr).await;
         let mut all = lock();
         // What ran before an answer that did not come says nothing about what closed: the next
@@ -869,7 +869,15 @@ impl AutoBackup {
                             "files": files,
                             "bytes": bytes,
                         }));
-                        prune(&title_dir, &key, ps4, keep, Some(&folder));
+                        crate::save_moments::note_then(
+                            st,
+                            addr,
+                            &tid,
+                            &u.saves_of,
+                            &folder,
+                            || prune(&title_dir, &key, ps4, keep, Some(&folder)),
+                        )
+                        .await;
                         made = Some(folder.clone());
                         folder
                     }
@@ -1428,7 +1436,7 @@ fn same_saves(a: &Path, b: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
-fn same_file(a: &Path, b: &Path) -> std::io::Result<bool> {
+pub(crate) fn same_file(a: &Path, b: &Path) -> std::io::Result<bool> {
     use std::io::Read;
     let (mut a, mut b) = (std::fs::File::open(a)?, std::fs::File::open(b)?);
     let (mut x, mut y) = (Vec::new(), Vec::new());
@@ -1778,6 +1786,7 @@ pub fn prune(
         if let Err(e) = std::fs::remove_dir_all(&old.folder) {
             ps4upload_core::clog!(Warn, "saves", "cannot remove {}: {e}", old.folder);
         }
+        crate::save_moments::forget(Path::new(&old.folder));
     }
 }
 
@@ -2020,7 +2029,8 @@ pub struct VersionsQuery {
 }
 
 /// `GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,
-/// before_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes}],
+/// before_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes,
+/// moment?:{words?, saved_at, play_secs?, picture?, screenshot?}}],
 /// cut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores that
 /// were cut off and could be neither finished nor undone, or not yet after an hour): the backups in the backup folder (automatic,
 /// made by hand, and the copies made before a restore), newest first; with another folder chosen
@@ -2038,12 +2048,23 @@ pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>)
     }
     let dir = st.saves_auto.dir(st.data_dir.as_deref());
     let dirs = backup_dirs(&st);
-    let list = tokio::task::spawn_blocking(move || versions_in(&dirs, title.as_deref()))
-        .await
-        .unwrap_or_default();
+    let list = tokio::task::spawn_blocking(move || {
+        versions_in(&dirs, title.as_deref())
+            .into_iter()
+            .map(|v| (crate::save_moments::tell(Path::new(&v.folder)), v))
+            .collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_default();
     let list: Vec<Value> = list
         .iter()
-        .map(|v| with_whose(&st, v, &v.console, v.console_id.as_deref()))
+        .map(|(moment, v)| {
+            let mut row = with_whose(&st, v, &v.console, v.console_id.as_deref());
+            if let Some(m) = moment {
+                row["moment"] = json!(m);
+            }
+            row
+        })
         .collect();
     Json(json!({
         "dir": dir.display().to_string(),
@@ -2054,7 +2075,7 @@ pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>)
 }
 
 /// The folders backups are in: the chosen one, and the engine's own.
-fn backup_dirs(st: &AppState) -> Vec<PathBuf> {
+pub(crate) fn backup_dirs(st: &AppState) -> Vec<PathBuf> {
     let dir = st.saves_auto.dir(st.data_dir.as_deref());
     // With another folder chosen for backups, the copy made before a restore (and a set read
     // from a USB drive or a friend) is still in the engine's own: listed too, or the copy that
@@ -2164,7 +2185,12 @@ pub async fn delete_backup(State(st): State<AppState>, Json(b): Json<DeleteBody>
             "this backup is being put back: wait until it is done",
         );
     }
-    match tokio::task::spawn_blocking(move || std::fs::remove_dir_all(&folder)).await {
+    let remove = move || {
+        std::fs::remove_dir_all(&folder)?;
+        crate::save_moments::forget(&folder);
+        Ok::<_, std::io::Error>(())
+    };
+    match tokio::task::spawn_blocking(remove).await {
         Ok(Ok(())) => {
             ps4upload_core::clog!(Info, "saves", "backup {} removed", v.folder);
             Json(json!({ "ok": true, "folder": v.folder })).into_response()

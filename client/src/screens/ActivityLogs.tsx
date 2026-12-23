@@ -9,6 +9,7 @@ import { EmbeddedScreen, PageHeader } from "../components/Card";
 import { Tabs, tabId } from "../components/Tabs";
 import { AuditLog } from "../components/AuditLog";
 import { ActivityStats } from "../components/ActivityStats";
+import { PlayTimeCard } from "../components/PlayTimeCard";
 import { useTr } from "../state/lang";
 import Activity from "./Activity";
 import Logs from "./Logs";
@@ -82,7 +83,16 @@ export default function ActivityLogs() {
             />
             <div id="activity-view-panel" role="tabpanel" aria-labelledby={tabId("activity-view", view)}>
               <EmbeddedScreen.Provider value={true}>
-                {view === "now" ? <Transfers /> : view === "stats" ? <ActivityStats /> : <Activity />}
+                {view === "now" ? (
+                  <Transfers />
+                ) : view === "stats" ? (
+                  <div className="flex flex-col gap-4">
+                    <PlayTimeCard />
+                    <ActivityStats />
+                  </div>
+                ) : (
+                  <Activity />
+                )}
               </EmbeddedScreen.Provider>
             </div>
           </>

@@ -122,6 +122,7 @@ pub mod pkg_rename;
 mod play_app;
 mod play_app_install;
 mod play_discovery;
+pub mod play_history;
 pub mod preflight;
 mod public_limit;
 pub mod queue;
@@ -141,6 +142,7 @@ pub(crate) mod rp_page;
 pub mod rp_replay;
 pub(crate) mod rp_users;
 pub mod rp_ws;
+mod save_moments;
 mod save_pairs;
 pub mod saves;
 pub mod saves_auto;
@@ -250,6 +252,8 @@ pub struct AppState {
     pub queue: Arc<queue::Queue>,
     /// The automatic save backups (settings and state kept in the data folder).
     pub saves_auto: Arc<saves_auto::AutoBackup>,
+    /// How long each game was played, as the engine saw it (kept in the data folder).
+    pub play: Arc<play_history::PlayHistory>,
     /// The cheats that are on, per PS4 and game (kept in the data folder).
     pub cheats_live: Arc<cheats_live::Live>,
     /// Scheduled tasks (kept in the data folder).
@@ -324,6 +328,9 @@ impl AppState {
             fpkg: Arc::default(),
             queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
             saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            play: Arc::new(play_history::PlayHistory::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
             cheats_live: Arc::new(cheats_live::Live::from_data_dir(
@@ -844,6 +851,8 @@ pub fn router(state: AppState) -> Router {
             "/api/stream/tools/ffmpeg/install",
             post(rp_golive::install_ffmpeg),
         )
+        .route("/api/ps4/play-history", get(play_history::get))
+        .route("/api/ps4/play-history/reset", post(play_history::reset))
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/power/tick", post(api::power_tick))
         .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
@@ -1049,6 +1058,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
         .route("/api/ps4/saves/backups/name", post(saves_auto::name_backup))
+        .route("/api/ps4/saves/backups/picture", get(save_moments::picture))
         .route(
             "/api/ps4/saves/backups/delete",
             post(saves_auto::delete_backup),

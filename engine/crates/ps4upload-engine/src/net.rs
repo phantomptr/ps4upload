@@ -614,6 +614,7 @@ fn shown_in_the_app(below: &str) -> bool {
         "/api/ps4/games/icon"
             | "/api/ps4/captures/file"
             | "/api/ps4/captures/thumb"
+            | "/api/ps4/saves/backups/picture"
             | "/api/library/package/icon"
     ) || (below.starts_with("/api/collection/games/") && below.ends_with("/cover"))
 }
@@ -1093,6 +1094,7 @@ mod tests {
         for path in [
             "/api/ps4/games/icon",
             "/api/ps4/captures/thumb",
+            "/api/ps4/saves/backups/picture",
             "/api/library/package/icon",
             "/api/collection/games/CUSA00001/cover",
         ] {

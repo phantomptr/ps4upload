@@ -70,6 +70,17 @@ struct Stamp {
     addcont: Option<(u64, u64)>,
 }
 
+impl GamesCache {
+    /// The name of a title in the list last read from the PS4 at `addr`, and whether it is an app
+    /// rather than a game. Asks nothing of the PS4.
+    pub(crate) fn name_of(&self, addr: &str, id: &str) -> Option<(String, bool)> {
+        let lists = self.by_addr.lock().unwrap_or_else(|e| e.into_inner());
+        let g = lists.get(addr)?.1.iter().find(|g| g.title_id == id)?;
+        let name = g.name.trim();
+        (!name.is_empty()).then(|| (name.to_string(), g.kind == "app"))
+    }
+}
+
 /// A title id the icon route accepts: four letters and five digits (CUSA12345, NPXS20001).
 pub fn title_id_ok(id: &str) -> bool {
     let b = id.as_bytes();

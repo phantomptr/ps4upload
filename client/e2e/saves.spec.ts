@@ -366,6 +366,41 @@ test("the backups here can be seen with no PS4, and not put back", async ({ page
   await expect(dialog.getByRole("button", { name: "Put back" })).toHaveCount(0);
 });
 
+test("a backup shows what the game said, a picture and the play time, as plain text", async ({ page }) => {
+  const picture = `${"0a".repeat(16)}.jpg`;
+  const row = (folder: string, more: object) => ({ title_id: "CUSA00002", folder, created: "20261220-100000", auto: true, users: ["10c8cf6e"], files: 2, bytes: 1, ...more });
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/saves/backups"
+      ? {
+          body: {
+            dir: "/b",
+            backups: [
+              row("/b/CUSA00002/two", { moment: { words: "Slot 1 · <i>Old</i> Town", saved_at: 1, play_secs: 5400, picture, screenshot: true } }),
+              row("/b/CUSA00002/one", {}),
+            ],
+          },
+        }
+      : undefined,
+  );
+  const asked: string[] = [];
+  await page.route("**/api/ps4/saves/backups/picture?*", (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("folder") ?? "");
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' });
+  });
+  await openScreen(page, "/saves", "Save Data");
+  await page.getByTestId("saves-offline").getByRole("button", { name: "Versions (2)" }).click();
+  const list = page.getByRole("dialog", { name: "Backups of CUSA00002" });
+  await expect(list.getByTestId("save-moment-words")).toHaveText(["Slot 1 · <i>Old</i> TownPlayed 1h 30m by then (counted by PS4Upload)"]);
+  await list.getByRole("button", { name: /^Screenshot from around Dec 20, 2026/ }).click();
+  const shown = page.getByRole("dialog", { name: /^Screenshot from around/ });
+  await expect(shown.getByRole("img", { name: "Slot 1 · <i>Old</i> Town" })).toBeVisible();
+  // Escape closes the picture alone.
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+  await expect(list).toBeVisible();
+  expect(asked).toContain("/b/CUSA00002/two");
+});
+
 test("each backup says which PS4 made it, and another one's is asked about", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
