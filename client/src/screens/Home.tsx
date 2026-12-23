@@ -145,6 +145,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
           : resting
             ? { tone: "accent", label: tr("v5_home_rest_mode") }
             : { tone: "warn", label: tr(lightKey(helper.needsPairing ? "pairing" : "idle")) };
+  const needs = !reads && status.state !== "checking";
   // Until the first answer nothing is known: "Checking…", not a call to set the PS4 up that
   // flashes by each time the app opens.
   const checking = status.state === "checking";
@@ -203,8 +204,10 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
             <RecentActivity />
           </div>
 
-          <div className="flex min-w-0 flex-col gap-6 self-start">
-            <aside className="glass relative min-w-0 rounded-[var(--radius-panel)] p-5" data-testid="home-console">
+          {/* In one column, a PS4 that needs something comes first: its button was below everything
+              that waits for it. */}
+          <div className={clsx("flex min-w-0 flex-col gap-6 self-start", needs && "@max-4xl:contents")}>
+            <aside className={clsx("glass relative min-w-0 rounded-[var(--radius-panel)] p-5", needs && "@max-4xl:order-first")} data-testid="home-console">
               <div className="flex items-start gap-3">
                 <span
                   className={clsx(

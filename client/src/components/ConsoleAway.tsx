@@ -57,7 +57,7 @@ export function ConsoleAway({
       )}
       {result && (
         <p role="status" data-testid="console-look-result">
-          {result.kind === "there" && tr("console_look_there")}
+          {result.kind === "there" && (result.resting ? `${tr("v5_home_rest_mode")}. ${tr("power_wake_ps4_hint")}` : tr("console_look_there"))}
           {result.kind === "none" && tr("console_look_none")}
           {result.kind === "moved" && `${tr("moved_console_title", { to: result.to })} ${tr("moved_console_body", { from: addr })}`}
           {result.kind === "maybe" && tr("console_look_maybe", { to: result.to })}

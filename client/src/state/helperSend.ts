@@ -28,7 +28,7 @@ import { errorText, helperSendError } from "../lib/errorText";
 import { busyText, replaceCheck, workText } from "../lib/helperGuard";
 import { isLoaderClosed, showLoaderHelp, startElfLoader, type LoaderChoice, type LoaderStep } from "../lib/loaderStart";
 import { ELF_LOADER_PORT, usePayloadsStore } from "../lib/payloads";
-import { track } from "./activity";
+import { track, useActivity } from "./activity";
 import { recheckSoon } from "./consoleStatus";
 import { silenceNoticeFor, useHelperSilenceStore } from "./helperSilence";
 import { tr } from "./lang";
@@ -280,8 +280,18 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
   const port = opts.startLoader ? ELF_LOADER_PORT : (opts.port ?? usePayloadsStore.getState().helperPortFor(addr));
   const seen: Seen = { away: false, before: null, ours: null };
   let why: string | undefined;
-  const send = (confirmed: boolean) =>
-    track("helper", name || addr, { addr }, () => deliver(addr, port, confirmed, opts.startLoader, seen.away, (text) => (why = text)));
+  const send = async (confirmed: boolean) => {
+    const { start, finish } = useActivity.getState();
+    const id = start("helper", name || addr, { addr });
+    try {
+      await deliver(addr, port, confirmed, opts.startLoader, seen.away, (text) => (why = text));
+      finish(id, "done");
+    } catch (e) {
+      // In the app's words: this is also the message that pops up.
+      finish(id, "failed", { error: why ?? (isLoaderClosed(e) && seen.away ? tr("helper_send_away") : helperSendError(tr, e)) });
+      throw e;
+    }
+  };
   try {
     const may = await mayReplace(addr, opts.explained === true, seen);
     if (may === "no") {

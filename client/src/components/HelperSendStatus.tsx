@@ -41,10 +41,12 @@ export function HelperSendButton({ addr, name, how, label, showsLoaderHelp, expl
   const tr = useTr();
   const view = useHelperSend(addr);
   const busy = view?.kind === "busy";
+  // The card under it has the button that helps then (starting the ELF loader).
+  const beside = view?.kind === "closed" && !!showsLoaderHelp;
   return (
     <Button
       {...rest}
-      variant={variant}
+      variant={beside ? "secondary" : variant}
       loading={busy}
       disabled={busy || view?.kind === "held"}
       leftIcon={icon ?? <Send className="h-4 w-4" aria-hidden />}

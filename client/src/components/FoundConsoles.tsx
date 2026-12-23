@@ -94,7 +94,7 @@ export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void 
                   )}
                   {old && <span className="text-xs">{tr("found_new_address", { name: oldName, from: old })}</span>}
                   {f.helperRunning === false && !already && !old && (
-                    <span className="text-xs text-[var(--color-muted)]">{tr("cs_add_helper_off")}</span>
+                    <span className="text-xs text-[var(--color-muted)]">{tr(f.resting ? "v5_home_rest_mode" : "cs_add_helper_off")}</span>
                   )}
                 </span>
                 {old ? (

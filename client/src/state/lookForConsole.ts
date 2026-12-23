@@ -10,7 +10,7 @@ import { recheckSoon } from "./consoleStatus";
 import { scanForConsoles, useDiscoverStore } from "./discover";
 
 export type LookResult =
-  | { kind: "there" }
+  | { kind: "there"; resting: boolean }
   /** The same PS4, by its ID, answers at `to`. */
   | { kind: "moved"; to: string }
   /** Its ID is not known, and one PS4 that is not on the list answers at `to`. */
@@ -19,7 +19,8 @@ export type LookResult =
 
 /** What a look found for the PS4 at `addr`. Pure, for its test. */
 export function lookResult(addr: string, hostId: string | undefined, found: readonly FoundConsole[], saved: readonly string[]): LookResult {
-  if (found.some((f) => f.addr === addr)) return { kind: "there" };
+  const there = found.find((f) => f.addr === addr);
+  if (there) return { kind: "there", resting: there.resting === true };
   const to = findMovedConsole(addr, hostId, found, saved);
   if (to) return { kind: "moved", to };
   const others = found.filter((f) => !saved.includes(f.addr));

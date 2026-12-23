@@ -149,6 +149,22 @@ test("a PS4 that doesn't answer: Home says so, and Look for it finds it at its n
   expect(errors).toEqual([]);
 });
 
+test("on a phone, what a PS4 needs comes before what waits for it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedConsole(page);
+  let up = false;
+  await mockEngine(page, (path) => (path === "/api/ps4/status" && !up ? { body: { ok: false } } : undefined));
+  await openScreen(page, "/home", "Home");
+  await expect(page.getByTestId("home-console").getByRole("button", { name: "Send helper" })).toBeVisible();
+  const top = async (l: ReturnType<typeof page.getByTestId>) => (await l.boundingBox())!.y;
+  const actions = page.getByRole("region", { name: "Quick actions" });
+  expect(await top(page.getByTestId("home-console"))).toBeLessThan(await top(actions));
+  up = true;
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("Connected");
+  expect(await top(page.getByTestId("home-console"))).toBeGreaterThan(await top(actions));
+});
+
 test("a PS4 in rest mode needs a wake, not setting up", async ({ page }) => {
   await seedConsole(page);
   await mockEngine(page, (path) =>

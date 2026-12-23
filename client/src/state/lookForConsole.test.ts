@@ -6,7 +6,8 @@ const B = "192.0.2.20";
 
 describe("looking for a PS4 that does not answer", () => {
   it("is there after all", () => {
-    expect(lookResult(A, "id1", [{ addr: A, hostId: "id1" }], [A])).toEqual({ kind: "there" });
+    expect(lookResult(A, "id1", [{ addr: A, hostId: "id1" }], [A])).toEqual({ kind: "there", resting: false });
+    expect(lookResult(A, "id1", [{ addr: A, hostId: "id1", resting: true }], [A])).toEqual({ kind: "there", resting: true });
   });
 
   it("is the same one at a new address, by its ID", () => {

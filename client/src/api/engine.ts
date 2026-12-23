@@ -635,6 +635,8 @@ export interface FoundConsole {
   firmware?: string;
   /** Its helper answers (true) or does not (false); left out by an engine that does not look. */
   helperRunning?: boolean;
+  /** It is in rest mode. */
+  resting?: boolean;
   /** The game or app open on it (its title id), as the PS4 itself says on the network. */
   runningTitle?: string;
 }
@@ -698,6 +700,7 @@ export async function discoverConsoles(
       hostId: str(o, "host_id", "hostId") || undefined,
       ...(str(o, "firmware") ? { firmware: str(o, "firmware") } : {}),
       ...(typeof o.helper_running === "boolean" ? { helperRunning: o.helper_running } : {}),
+      ...(str(o, "status") === "standby" ? { resting: true } : {}),
       ...(str(o, "running_app_titleid") ? { runningTitle: str(o, "running_app_titleid") } : {}),
     });
   }

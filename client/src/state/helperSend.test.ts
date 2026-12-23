@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePayloadsStore } from "../lib/payloads";
+import { useActivity } from "./activity";
 import { useDiscoverStore } from "./discover";
 import { ANSWER_MS, clearHelperSend, sendHelperTo, setHelperSendAsker, useHelperSends, useLoaderHelp } from "./helperSend";
 import { useMeshStore } from "./mesh";
@@ -183,6 +184,14 @@ describe("how a send goes, for every place that shows it", () => {
     expect(await run()).toBe(true);
     expect(ports).toEqual(["9021", "9090", "9021"]);
     expect(useLoaderHelp.getState().ps4).toBeNull();
+  });
+
+  it("the message that pops up is in the app's words, not the loader's", async () => {
+    loaderClosed = true;
+    await run();
+    const last = useActivity.getState().entries.find((e) => e.kind === "helper");
+    expect(last?.outcome).toBe("failed");
+    expect(last?.error).toContain("Nothing answered on the PS4's loader port");
   });
 
   it("not said: nothing goes to GoldHEN's port", async () => {
