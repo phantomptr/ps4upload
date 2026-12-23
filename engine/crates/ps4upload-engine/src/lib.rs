@@ -77,6 +77,7 @@ pub(crate) mod golive_ffmpeg;
 pub mod health;
 pub mod helper_send;
 mod helper_silence;
+pub mod home_assistant;
 mod host_helper;
 pub mod https_serve;
 mod hub_status;
@@ -261,6 +262,8 @@ pub struct AppState {
     pub alerts: Arc<alerts::Alerts>,
     /// How each saved PS4 is, for what watches it with no window open.
     pub looks: Arc<console_look::Looks>,
+    /// The PS4s in Home Assistant, through the person's MQTT broker.
+    pub home_assistant: Arc<home_assistant::HomeAssistant>,
     /// Speed tests to a PS4, running or just ended.
     pub speed_tests: Arc<net_doctor::SpeedTests>,
     /// Minion: the pages for the PS4's own browser, and the owner's switch for them.
@@ -341,6 +344,9 @@ impl AppState {
             )),
             alerts: Arc::new(alerts::Alerts::load(data_dir_for_queue.as_deref())),
             looks: Arc::default(),
+            home_assistant: Arc::new(home_assistant::HomeAssistant::load(
+                data_dir_for_queue.as_deref(),
+            )),
             speed_tests: Arc::default(),
         };
         // Copies from network sources left by an earlier run (sources/fetch.rs), once it is known
@@ -487,6 +493,7 @@ pub fn router(state: AppState) -> Router {
     // Play Together reads the Remote Play sessions and calls the helper (room_rp.rs).
     room_rp::attach(state.clone());
     let schedules = state.schedules.clone();
+    let home_assistant = state.home_assistant.clone();
     let minion = state.minion.clone();
     // The routes added in their own blocks below that read the state.
     let later_state = state.clone();
@@ -1084,6 +1091,11 @@ pub fn router(state: AppState) -> Router {
             post(alerts::post_change).delete(alerts::delete_one),
         )
         .route("/api/alerts/{id}/test", post(alerts::post_test))
+        // The PS4s in Home Assistant (home_assistant.rs).
+        .route(
+            "/api/home-assistant",
+            get(home_assistant::get_view).put(home_assistant::put_settings),
+        )
         // The engine's queue of uploads and installs.
         .route("/api/queue", get(queue::list).post(queue::add))
         .route("/api/queue/{id}", get(queue::get_one))
@@ -1363,6 +1375,7 @@ pub fn router(state: AppState) -> Router {
     // The queue's items call the API as it stands here (attached once, by the first router).
     queue.attach(api.clone(), transfers);
     schedules.attach(api.clone());
+    home_assistant.attach(api.clone());
     // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
     // call the same routes a script does.
     let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());
@@ -1439,6 +1452,8 @@ pub async fn serve_with(
         events::start_watcher(state.clone());
         // What ended, and what runs hot, told to who asked (alert_watch.rs).
         alert_watch::start(state.clone());
+        // The PS4s in Home Assistant, while it is switched on (home_assistant.rs).
+        home_assistant::start(state.clone());
         // Installs an earlier engine was in the middle of go on.
         state.pkg_host.go_on().await;
         install_runs::go_on(&state);
@@ -1589,19 +1604,23 @@ struct DiscoverQuery {
     quick: Option<String>,
 }
 
-/// One found console as the contract has it (`addr`, `name`, `firmware` like "9.00", `status`
-/// "on" | "standby"), with DDP's own fields kept beside them.
-fn console_json(f: &ps4upload_core::ddp::Found) -> serde_json::Value {
-    let mut v = serde_json::to_value(f).unwrap_or_else(|_| json!({}));
-    let sv = &f.status.system_version;
-    let firmware = (sv.len() >= 4 && sv.bytes().all(|b| b.is_ascii_hexdigit())).then(|| {
+/// Discovery's system version (`09008031`) as people write it: `9.00`.
+pub(crate) fn firmware_text(sv: &str) -> Option<String> {
+    (sv.len() >= 4 && sv.bytes().all(|b| b.is_ascii_hexdigit())).then(|| {
         let major = sv[..2].trim_start_matches('0');
         format!(
             "{}.{}",
             if major.is_empty() { "0" } else { major },
             &sv[2..4]
         )
-    });
+    })
+}
+
+/// One found console as the contract has it (`addr`, `name`, `firmware` like "9.00", `status`
+/// "on" | "standby"), with DDP's own fields kept beside them.
+fn console_json(f: &ps4upload_core::ddp::Found) -> serde_json::Value {
+    let mut v = serde_json::to_value(f).unwrap_or_else(|_| json!({}));
+    let firmware = firmware_text(&f.status.system_version);
     v["addr"] = json!(f.ip);
     v["name"] = json!(f.status.host_name);
     v["firmware"] = json!(firmware);

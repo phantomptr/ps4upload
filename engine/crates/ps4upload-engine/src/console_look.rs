@@ -100,6 +100,11 @@ impl Looks {
         l
     }
 
+    /// The next look asks again (something was just done to the PS4).
+    fn forget(&self, addr: &str) {
+        lock(&self.kept).remove(&key(addr));
+    }
+
     async fn look_now(&self, st: &AppState, addr: &str) -> Look {
         let (ask, host) = (self.discover.clone(), key(addr));
         let ddp = tokio::task::spawn_blocking(move || ask(&host))
@@ -177,6 +182,145 @@ pub(crate) fn saved(st: &AppState) -> Vec<String> {
         .as_deref()
         .map(crate::shared_consoles::addrs)
         .unwrap_or_default()
+}
+
+/// What uses the PS4 at `addr` now, so that rest mode would cut it off: a game, Remote Play, a
+/// Play Room, another device's work, or an upload, an install, a save copy or any other change
+/// this engine makes there. Err: it cannot be told, which is no reason to guess.
+pub(crate) async fn in_use(st: &AppState, addr: &str) -> Result<Option<String>, String> {
+    let host = key(addr);
+    // What this engine knows by itself.
+    if !crate::join::friends_playing(addr).is_empty()
+        || crate::join::open_consoles().iter().any(|c| key(c) == host)
+    {
+        return Ok(Some("a Play Room is open on it".into()));
+    }
+    let streams = st
+        .rp
+        .get(addr)
+        .is_some_and(|s| s.shared.phase() != crate::rp_ws::Phase::Idle);
+    if streams || st.rp.running_on(|a| key(a) == host).is_some() {
+        return Ok(Some("Remote Play runs on it".into()));
+    }
+    let mut busy = crate::helper_send::running_on(st, addr);
+    if st.transfers.busy_on(addr) || st.transfers.stuck_on(addr) {
+        busy.push("upload");
+    }
+    // The next in its line starts in a moment.
+    let next = st.queue.items().into_iter().any(|i| {
+        i.console == host
+            && matches!(
+                i.status,
+                crate::queue::Status::Queued | crate::queue::Status::Running
+            )
+    });
+    if next {
+        busy.push("queue");
+    }
+    if st.saves_auto.running_for(addr) || crate::console_backup::running_on(addr) {
+        busy.push("backup");
+    }
+    if crate::audit::changing(addr) {
+        busy.push("a change made in the app");
+    }
+    // What the PS4's helper knows.
+    let c = st
+        .client
+        .as_ref()
+        .ok_or("the engine has no data folder, so it cannot ask the PS4")?;
+    let why =
+        |e: &ava1::Ava1Error| format!("could not ask what runs on it: {}", classify(e).message);
+    let there = crate::helper_send::replaced(st, addr).await;
+    busy.extend(there.busy);
+    let jobs = c.job_list(addr).await.map_err(|e| why(&e))?;
+    if jobs.iter().any(|j| j.state == 0) {
+        busy.push("files");
+    }
+    if !busy.is_empty() {
+        busy.dedup();
+        return Ok(Some(format!("it is busy ({})", busy.join(", "))));
+    }
+    if !there.others.is_empty() {
+        return Ok(Some("another device is using it".into()));
+    }
+    // An open game counts when it is paused too: whoever plays on the TV would see it go.
+    let r = c
+        .call(
+            addr,
+            gen::METHOD_APP_LIFECYCLE,
+            br#"{"op":"running"}"#,
+            ps4upload_ava1::CALL_TIMEOUT,
+        )
+        .await
+        .map_err(|e| why(&e))?;
+    let v: Value = serde_json::from_slice(&r).unwrap_or_default();
+    match v["running"].as_bool() {
+        Some(true) => Ok(Some("a game is open on it".into())),
+        Some(false) => Ok(None),
+        None => Err("the PS4 did not say whether a game is open".into()),
+    }
+}
+
+/// One call of the engine's own API for Home Assistant: `Err` is its words.
+async fn call(api: &axum::Router, path: &str, body: Value) -> Result<(), String> {
+    use axum::body::{to_bytes, Body};
+    use axum::http::{header, Request};
+    use tower::ServiceExt as _;
+    let req = Request::post(path)
+        .header(header::HOST, "127.0.0.1")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(crate::audit::VIA_HEADER, "home_assistant")
+        .body(Body::from(body.to_string()))
+        .map_err(|e| e.to_string())?;
+    let r = match api.clone().oneshot(req).await {
+        Ok(r) => r,
+        Err(never) => match never {},
+    };
+    let status = r.status();
+    if status.is_success() {
+        return Ok(());
+    }
+    let bytes = to_bytes(r.into_body(), 1 << 20).await.unwrap_or_default();
+    let v: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    Err(v["error"]
+        .as_str()
+        .map_or_else(|| format!("the engine answered {status}"), String::from))
+}
+
+/// Wakes the PS4 and signs its paired user in (a plain wake goes back to rest after a few
+/// minutes). One that is on already is left alone.
+pub(crate) async fn wake(st: &AppState, api: &axum::Router, addr: &str) -> Result<(), String> {
+    st.looks.forget(addr);
+    if st.looks.look(st, addr).await.power == Power::On {
+        return Ok(());
+    }
+    let r = call(
+        api,
+        "/api/ps4/power/wake-login",
+        serde_json::json!({ "addr": addr }),
+    )
+    .await;
+    st.looks.forget(addr);
+    r
+}
+
+/// Puts the PS4 in rest mode, unless something uses it. One that rests already is left alone.
+pub(crate) async fn rest(st: &AppState, api: &axum::Router, addr: &str) -> Result<(), String> {
+    st.looks.forget(addr);
+    if st.looks.look(st, addr).await.power == Power::Rest {
+        return Ok(());
+    }
+    if let Some(why) = in_use(st, addr).await? {
+        return Err(format!("left on: {why}"));
+    }
+    let r = call(
+        api,
+        "/api/ps4/power",
+        serde_json::json!({ "addr": addr, "op": "rest" }),
+    )
+    .await;
+    st.looks.forget(addr);
+    r
 }
 
 #[cfg(test)]

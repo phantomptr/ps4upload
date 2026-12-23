@@ -144,6 +144,13 @@ impl McpState {
                  Settings › Notifications."
             ));
         }
+        // Nor the Home Assistant connection, for the same reason.
+        if catalog_routes::changes_home_assistant(method.as_str(), path) {
+            return Err(format!(
+                "{label} is refused: what Home Assistant sees and may do is the owner's to \
+                 decide, in the app under Settings › Home Assistant."
+            ));
+        }
         // Nor what a PS4 keeps that holds keys: saved PS4s, settings backups, drive passwords.
         if catalog_routes::reaches_a_key_document(path, query, body) {
             return Err(format!(

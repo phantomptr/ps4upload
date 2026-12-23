@@ -24,9 +24,10 @@ async fn engine(d: Option<DdpStatus>) -> (TestNode, AppState, Arc<AtomicU32>) {
         n.fetch_add(1, Ordering::SeqCst);
         d.clone()
     })));
-    let mut life = ps4upload_core::payload::Lifecycle::default();
-    life.helper_port = node.port();
-    st.lifecycle = Arc::new(life);
+    st.lifecycle = Arc::new(ps4upload_core::payload::Lifecycle {
+        helper_port: node.port(),
+        ..Default::default()
+    });
     (node, st, asked)
 }
 
@@ -75,4 +76,156 @@ async fn silence_is_not_taken_for_off_when_the_helper_answers() {
     // A PS5 that has the address now is none of ours.
     let (_node, st, _) = engine(Some(ddp(200, "PS5"))).await;
     assert_eq!(st.looks.look(&st, "127.0.0.1").await, Look::default());
+}
+
+// ── rest mode, and what is in its way ───────────────────────────────────
+
+const PS4: &str = "127.0.0.1";
+
+async fn why_not(st: &AppState) -> String {
+    in_use(st, PS4).await.unwrap().unwrap_or_default()
+}
+
+/// An API that notes what it was asked.
+fn api() -> (axum::Router, Arc<Mutex<Vec<String>>>) {
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let n = asked.clone();
+    let r = axum::Router::new().fallback(move |req: axum::extract::Request| {
+        let n = n.clone();
+        async move {
+            let path = req.uri().path().to_string();
+            let b = axum::body::to_bytes(req.into_body(), 4096).await.unwrap();
+            lock(&n).push(format!("{path} {}", String::from_utf8_lossy(&b)));
+            axum::Json(serde_json::json!({ "ok": true }))
+        }
+    });
+    (r, asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ps4_nobody_uses_goes_to_rest_and_one_that_rests_is_left_alone() {
+    let (_node, st, _) = engine(Some(ddp(200, "PS4"))).await;
+    let (router, asked) = api();
+    assert_eq!(in_use(&st, PS4).await, Ok(None));
+    rest(&st, &router, PS4).await.unwrap();
+    assert_eq!(
+        *lock(&asked),
+        [r#"/api/ps4/power {"addr":"127.0.0.1","op":"rest"}"#]
+    );
+    // Awake already: no wake is sent.
+    wake(&st, &router, PS4).await.unwrap();
+    assert_eq!(lock(&asked).len(), 1);
+    let (_node, st, _) = engine(Some(ddp(620, "PS4"))).await;
+    rest(&st, &router, PS4).await.unwrap();
+    assert_eq!(lock(&asked).len(), 1, "it rests already");
+    wake(&st, &router, PS4).await.unwrap();
+    assert!(lock(&asked)[1].starts_with("/api/ps4/power/wake-login"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rest_mode_waits_for_a_game_and_never_guesses() {
+    let (node, st, _) = engine(Some(ddp(200, "PS4"))).await;
+    let (router, asked) = api();
+    node.set_game(Some("CUSA00001"));
+    assert!(why_not(&st).await.contains("game"));
+    assert!(rest(&st, &router, PS4)
+        .await
+        .unwrap_err()
+        .contains("left on"));
+    node.set_game(None);
+    // The PS4 does not say what runs.
+    node.refuse(gen::METHOD_APP_LIFECYCLE, 1, gen::ERR_BUSY);
+    assert!(rest(&st, &router, PS4).await.is_err());
+    assert!(lock(&asked).is_empty(), "nothing was sent");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rest_mode_waits_for_remote_play_and_a_play_room() {
+    let (_node, st, _) = engine(Some(ddp(200, "PS4"))).await;
+    let (tx, _pads) = std::sync::mpsc::channel();
+    let shared = Arc::new(crate::rp_ws::Shared::new());
+    let session = Arc::new(crate::rp::Session::new(
+        st.rp.next_id(),
+        PS4,
+        ps4upload_rp::StreamConfig::preset(720, 30),
+        shared,
+        tx,
+        None,
+    ));
+    assert!(st.rp.insert(session).is_ok());
+    assert!(why_not(&st).await.contains("Remote Play"));
+    let (_node, st, _) = engine(Some(ddp(200, "PS4"))).await;
+    crate::join::test_open_party(PS4);
+    assert!(why_not(&st).await.contains("Play Room"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rest_mode_waits_for_uploads_installs_and_save_copies() {
+    let (node, st, _) = engine(Some(ddp(200, "PS4"))).await;
+    // An install, started by hand.
+    let run = crate::install_runs::RunHandle::begin(&st, PS4, "stream", "/pc/a.pkg");
+    assert!(why_not(&st).await.contains("install"));
+    run.finish("installed");
+    assert_eq!(why_not(&st).await, "");
+    // An upload.
+    let big = node.local_file("big.bin", &vec![7u8; 1 << 20]);
+    let id = st
+        .transfers
+        .add(node.client.clone(), PS4.into(), big, "/data".into())
+        .unwrap();
+    assert!(why_not(&st).await.contains("upload"));
+    while !matches!(
+        st.transfers.get(&id).unwrap().state,
+        crate::transfers::State::Done
+    ) {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    // The automatic save backup.
+    let held = st.saves_auto.hold(&[PS4]);
+    assert!(why_not(&st).await.contains("backup"));
+    drop(held);
+    // What the helper says it does itself, whoever asked.
+    node.set_busy(serde_json::json!({ "saves": 1 }));
+    assert!(why_not(&st).await.contains("saves"));
+    node.set_busy(serde_json::json!({}));
+    // Another device's work.
+    node.with_devices(None);
+    assert!(why_not(&st).await.contains("another device"));
+}
+
+/// A save copied by hand is one long request, to either of its two PS4s.
+#[tokio::test(flavor = "multi_thread")]
+async fn rest_mode_waits_for_a_save_copied_by_hand() {
+    use tower::ServiceExt as _;
+    let (_node, st, _) = engine(Some(ddp(200, "PS4"))).await;
+    let (go, wait) = tokio::sync::oneshot::channel::<()>();
+    let wait = Arc::new(tokio::sync::Mutex::new(Some(wait)));
+    let app = axum::Router::new()
+        .route(
+            "/api/ps4/saves/copy-to",
+            axum::routing::post(move || {
+                let wait = wait.clone();
+                async move {
+                    let w = wait.lock().await.take().unwrap();
+                    let _ = w.await;
+                }
+            }),
+        )
+        .layer(axum::middleware::from_fn(crate::audit::record));
+    let req = axum::http::Request::post("/api/ps4/saves/copy-to")
+        .header("content-type", "application/json")
+        .body(axum::body::Body::from(
+            r#"{"addr":"192.0.2.9","to":"127.0.0.1"}"#,
+        ))
+        .unwrap();
+    let copy = tokio::spawn(app.oneshot(req));
+    while !crate::audit::changing(PS4) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(crate::audit::changing("192.0.2.9:9130"));
+    assert!(why_not(&st).await.contains("change"));
+    go.send(()).unwrap();
+    copy.await.unwrap().unwrap();
+    assert!(!crate::audit::changing(PS4) && !crate::audit::changing("192.0.2.9"));
+    assert_eq!(why_not(&st).await, "");
 }

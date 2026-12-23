@@ -51,6 +51,7 @@ pub(crate) fn state(client: Option<Arc<Client>>) -> AppState {
         alerts: Arc::default(),
         // Discovery is silent unless a test brings its own.
         looks: Arc::new(console_look::Looks::asking(Arc::new(|_| None))),
+        home_assistant: Arc::default(),
         speed_tests: Arc::default(),
         minion: Arc::default(),
     }
@@ -2534,6 +2535,7 @@ mod devices;
 mod events;
 mod health;
 mod helper_send;
+mod home_assistant;
 mod install_runs;
 mod link;
 mod ops;

@@ -81,6 +81,18 @@ pub(crate) fn changes_alerts(method: &str, path: &str) -> bool {
         && reaches(path.split('?').next().unwrap_or(path), crate::alerts::ROUTE)
 }
 
+/// A change of the Home Assistant connection (`home_assistant.rs`: the broker's password, and
+/// whether Home Assistant may wake and rest a PS4), however the path is written. Reading it is
+/// fine: the password is never in the answer.
+pub(crate) fn changes_home_assistant(method: &str, path: &str) -> bool {
+    !method.eq_ignore_ascii_case("GET")
+        && !method.eq_ignore_ascii_case("HEAD")
+        && reaches(
+            path.split('?').next().unwrap_or(path),
+            crate::home_assistant::ROUTE,
+        )
+}
+
 /// A document the PS4 keeps for its devices that holds keys or passwords: every saved PS4
 /// (`consoles`, `state`), a device's settings backup, the Mesh Drives with their password hashes.
 fn is_key_document(name: &str) -> bool {
@@ -232,6 +244,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/fpkg/unchecked"),
     ("POST", "/api/fpkg/unchecked/delete"),
     ("POST", "/api/fpkg/unchecked/finish"),
+    ("GET", "/api/home-assistant"),
+    ("PUT", "/api/home-assistant"),
     ("GET", "/api/jobs"),
     ("GET", "/api/join"),
     ("POST", "/api/join/assign"),

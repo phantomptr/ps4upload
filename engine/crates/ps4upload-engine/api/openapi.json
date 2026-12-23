@@ -4327,6 +4327,60 @@
         ],
         "type": "object"
       },
+      "Patch": {
+        "description": "What the settings screen sends; what is left out stays.",
+        "properties": {
+          "control": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "description": "Empty takes it away.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Words"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PathBody": {
         "properties": {
           "addr": {
@@ -7164,6 +7218,30 @@
         "required": [
           "addr"
         ],
+        "type": "object"
+      },
+      "Words": {
+        "description": "What the entities are called, in the app's language. Any left out are in English.",
+        "properties": {
+          "cpu": {
+            "type": "string"
+          },
+          "game": {
+            "type": "string"
+          },
+          "rest": {
+            "type": "string"
+          },
+          "soc": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "wake": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "WriteBody": {
@@ -12915,6 +12993,84 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "none"
+        }
+      }
+    },
+    "/api/home-assistant": {
+      "get": {
+        "description": "`GET /api/home-assistant` — the settings (never the password) and how the connection is.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The Home Assistant connection: its settings (never the password) and how it is",
+        "tags": [
+          "home-assistant"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "put": {
+        "description": "`PUT /api/home-assistant` — changes what is sent and leaves the rest.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Patch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Change the Home Assistant connection; what is left out stays",
+        "tags": [
+          "home-assistant"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -41265,6 +41421,10 @@
     {
       "description": "Temperatures, the fan threshold, the clock.",
       "name": "hardware"
+    },
+    {
+      "description": "The PS4s in Home Assistant, through the owner's MQTT broker.",
+      "name": "home-assistant"
     },
     {
       "description": "Package installs and uninstalls.",
