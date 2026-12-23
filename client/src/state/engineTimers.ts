@@ -6,7 +6,7 @@
  */
 import { getAutoBackup, listSchedules, type AutoBackupState, type ScheduledTask } from "../api/engine";
 import { passWords } from "../lib/autoBackup";
-import { actionKey, runWords } from "../lib/schedules";
+import { runWords, taskName } from "../lib/schedules";
 import { plainText } from "../lib/errorText";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { useActivity } from "./activity";
@@ -69,10 +69,12 @@ export function noteRuns(tasks: ScheduledTask[], before: Record<string, number>,
     if (was === undefined && first) continue;
     if (was !== undefined && last.atMs <= was) continue;
     const { start, finish } = useActivity.getState();
-    const id = start("schedule", t.action === "reminder" ? t.label : tr(actionKey(t.action)), {
+    const id = start("schedule", taskName(t, tr), {
       addr: t.addr,
     });
-    const words = plainText(tr, runWords(t.action, t.label, last));
+    const words = runWords(t, last)
+      .map((w) => plainText(tr, w))
+      .join("\n");
     if (last.ok) finish(id, "done", { detail: words });
     else finish(id, "failed", { error: words });
   }

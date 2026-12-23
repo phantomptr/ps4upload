@@ -1468,27 +1468,51 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`.
 
-## Scheduled tasks
+## Automations (scheduled tasks)
 
 | Route | Answer |
 |---|---|
-| `GET /api/schedules?tz_offset_min=` | `{"tz_offset_min","tasks":[{"id","label","action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled","armed_ms","last_due_ms","last"?:{"at_ms","ok","message","reason"?,"figures"?},"missed_ms"?,"next_ms","running"}]}` |
-| `POST /api/schedules` `{"label"?,"action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled"?,"tz_offset_min"?}` | 201 with the task; a task that does not fit: 400 `bad_request` |
+| `GET /api/schedules?tz_offset_min=&tz=` | `{"tz_offset_min","tasks":[{"id","label","action","steps":[{"do","path"?}],"addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"tz"?,"enabled","armed_ms","last_due_ms","last"?:{"at_ms","ok","message","reason"?,"figures"?,"steps"?:[{"step","ok","code","detail"?,"reason"?,"figures"?}]},"missed_ms"?,"next_ms","running"}]}` |
+| `POST /api/schedules` `{"label"?,"steps","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled"?,"tz"?,"tz_offset_min"?}` | 201 with the task; a task that does not fit: 400 `bad_request` |
 | `POST /api/schedules/{id}` `{..fields to change,"clear_missed"?}` | the task |
-| `POST /api/schedules/{id}/remove` | `{"removed":true,"id"}` |
-| `POST /api/schedules/{id}/run` | 202 `{"started":true}`; running already: 409 `busy` |
+| `POST /api/schedules/{id}/remove` | `{"removed":true,"id"}`; one that runs is stopped too |
+| `POST /api/schedules/{id}/run` | 202 `{"started":true}`; it, or another one for the same PS4, runs already: 409 `busy` |
+| `POST /api/schedules/{id}/stop` | `{"stopping"}`: it ends after what it is doing now. An install under way is finished; the ones it put behind it are taken off the queue. `false`: it does not run |
 
-`action` is `save_backup` (a pass of the automatic save backups for the PS4 `addr`: its changed
-saves are backed up, whether or not automatic backups are on), `cleanup_scan` (looks for
-leftovers on the PS4; nothing is deleted), `rest` (puts the PS4 in rest mode, but not while an
-upload, a queue item, an install, a folder scan or a backup runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
-it in Activity). `repeat` is `daily` or `weekly` (`time` `HH:MM`, `weekdays` 0 Sunday to 6
-Saturday) or `once` (`at_ms`, then it switches itself off). The engine runs them while it runs,
-with no app window open. A run that came due while it was not running is not done more than 15
-minutes late: it is kept as `missed_ms` (`clear_missed` forgets it). Times are on the person's
-clock: the engine keeps the offset from UTC a client last sent (`tz_offset_min`, minutes east of
-UTC), so a change for summer time moves every task with it. Kept in `schedules.json` in the data
-folder.
+An automation does its `steps` in order on the PS4 `addr`, each `{"do": ...}`:
+
+| `do` | What it does | `code` when it went well | `code` when it did not |
+|---|---|---|---|
+| `wake` | wakes the PS4 and signs its user in (Remote Play has to be paired), then waits up to 4 minutes for the helper | `awake`, `awake_already` | `not_paired`, `no_wake`, `no_helper` (it is on, but the helper does not answer) |
+| `install_folder` with `path`, a folder on the engine's computer | installs the packages right in that folder, each one once: games first, then the newest update of each, then add-ons | `installed`, `nothing_new`, `left_out` | `some_failed`, `folder`, `games_unread` |
+| `run_queue` | starts what waits on the PS4's queue, paused items too, and waits for it | `installed`, `nothing_waiting` | `some_failed` |
+| `back_up_saves` | a pass of the automatic save backups: the changed saves, whether or not automatic backups are on | `backed_up`, `saves_wait` (a game is open) | `backup` |
+| `cleanup_scan` | looks for leftovers; nothing is deleted | `scanned` | `scan` |
+| `rest` | rest mode, unless the PS4 is in use | `resting`, `resting_already` | `game_open`, `remote_play`, `friends_playing`, `busy`, `left_on` (it can't be told), `no_rest` |
+| `reminder` | only a note: the app shows `label` in Activity | `reminder` | |
+
+Any step can also end with `no_answer` (the PS4 did not answer, so nothing was done), `too_long` or
+`stopped`. A step that did not go well does not hold up the ones behind it, except `wake`.
+
+- **Rest mode** is asked for only when no game is open, nobody uses Remote Play or a Play Room, and
+  nothing is uploaded, installed, copied, backed up or scanned there, by this device or any other
+  that uses the PS4. Work that ends by itself is waited for, up to 3 hours.
+- **Installs** never go over a game that is on the PS4. A package that changed in the last minute,
+  that still changes, or that is not whole is left for the next run (`left_out` names them). So is
+  an update or add-on whose game is not there.
+- **On one PS4 they run one at a time:** one that comes due meanwhile is next.
+
+`action` is `steps`, or the name of a single step, which can be sent in place of `steps`:
+`save_backup`, `cleanup_scan`, `rest` or `reminder`. `repeat` is `daily` or `weekly` (`time`
+`HH:MM`, `weekdays` 0 Sunday to 6 Saturday) or `once` (`at_ms`, then it switches itself off).
+
+The engine runs them while it runs, with no app window open. One that came due while it was not
+running is not done more than 15 minutes late: it is kept as `missed_ms` (`clear_missed` forgets
+it). One the engine was closed in the middle of is not started again (`last.reason` `interrupted`).
+`time` is on the clock of the time zone `tz` (`Europe/Berlin`), so summer time needs nobody. A task
+without one takes the `tz` of the next `GET`; until then it goes by the offset from UTC a client
+last sent (`tz_offset_min`, minutes east). Kept in `schedules.json` in the data folder. Not tried on
+a PS4 yet.
 
 ## Jobs on the PS4
 

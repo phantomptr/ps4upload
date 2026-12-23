@@ -935,7 +935,7 @@ test("Saves: automatic backups turn on for this PS4, and a game's versions can b
   expect(errors).toEqual([]);
 });
 
-test("Settings: a scheduled task is added, shown with its last run, and run by hand", async ({ page }) => {
+test("Settings: an automation is added and changed, shown with its last run, and run by hand", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const posted: { path: string; body: Record<string, unknown> }[] = [];
@@ -962,7 +962,7 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
     if (path === "/api/schedules") {
       if (req.method() === "POST") {
         const b = req.postDataJSON() as Record<string, unknown>;
-        const t = { id: "s2", label: "Save backup", enabled: true, running: false, weekdays: [], ...b };
+        const t = { id: "s2", label: "Automation", action: "steps", enabled: true, running: false, weekdays: [], ...b };
         tasks.push(t);
         return { status: 201, body: t };
       }
@@ -978,16 +978,33 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
   await page.getByRole("button", { name: "Run now" }).click();
   await expect.poll(() => posted.map((p) => p.path)).toContain("/api/schedules/s1/run");
 
-  await page.getByRole("button", { name: "Add a task" }).first().click();
-  await page.getByLabel("Time", { exact: true }).fill("04:15");
-  await page.getByRole("button", { name: "Add a task" }).last().click();
+  // A night: what to do, where the packages are, and when.
+  await page.getByRole("button", { name: "Add an automation" }).click();
+  const form = page.getByTestId("automation-form");
+  await form.getByLabel("Time", { exact: true }).fill("04:15");
+  await form.getByLabel("Install new packages from a folder").check();
+  await expect(form.getByText("Pick a folder on the computer PS4Upload runs on.")).toBeVisible();
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await form.getByLabel("Folder on the computer PS4Upload runs on").fill("/games/new");
+  await form.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => posted.find((p) => p.path === "/api/schedules")?.body).toMatchObject({
-    action: "save_backup",
+    steps: [{ do: "wake" }, { do: "install_folder", path: "/games/new" }, { do: "back_up_saves" }, { do: "rest" }],
     addr: TEST_PS4.addr,
     repeat: "daily",
     time: "04:15",
   });
-  expect(typeof posted.find((p) => p.path === "/api/schedules")?.body.tz_offset_min).toBe("number");
+  const sent = posted.find((p) => p.path === "/api/schedules")?.body;
+  expect(typeof sent?.tz_offset_min).toBe("number");
+  expect(typeof sent?.tz).toBe("string");
+
+  // A task from before there were steps opens as what it does, and a new name leaves that alone.
+  await page.getByTestId("automation").first().getByRole("button", { name: "Change" }).click();
+  await expect(form.getByLabel("Look for leftovers")).toBeChecked();
+  await expect(form.getByLabel("Wake the PS4")).not.toBeChecked();
+  await form.getByLabel("Name (optional)").fill("Sundays");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => posted.find((p) => p.path === "/api/schedules/s1")?.body).toMatchObject({ label: "Sundays" });
+  expect(posted.find((p) => p.path === "/api/schedules/s1")?.body.steps).toBeUndefined();
   expect(errors).toEqual([]);
 });
 

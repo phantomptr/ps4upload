@@ -4319,10 +4319,26 @@ export async function deleteSaveBackup(folder: string, opts?: RequestOptions): P
   await request("/api/ps4/saves/backups/delete", { method: "POST", json: { folder }, ...opts });
 }
 
-// ---------------------------------------------------------------- Scheduled tasks
+// ---------------------------------------------------------------- Automations (scheduled tasks)
 
-export type ScheduleAction = "save_backup" | "cleanup_scan" | "rest" | "reminder";
+/** One step alone has a name of its own; every other list of steps is `steps`. */
+export type ScheduleAction = "save_backup" | "cleanup_scan" | "rest" | "reminder" | "steps";
 export type ScheduleRepeat = "daily" | "weekly" | "once";
+
+/** One thing an automation does, in the engine's words (automations.rs). */
+export type ScheduleStep =
+  | { do: "wake" | "run_queue" | "back_up_saves" | "cleanup_scan" | "rest" | "reminder" }
+  | { do: "install_folder"; path: string };
+
+export interface ScheduleStepResult {
+  step: string;
+  /** It did what it is for. A PS4 left on because it is in use is false. */
+  ok: boolean;
+  code: string;
+  detail: string;
+  reason?: string;
+  figures: Record<string, unknown>;
+}
 
 export interface ScheduleRun {
   atMs: number;
@@ -4331,16 +4347,21 @@ export interface ScheduleRun {
   message: string;
   reason?: string;
   figures: Record<string, unknown>;
+  /** How each step went; empty for a run of an older engine, or one that was cut off. */
+  steps: ScheduleStepResult[];
 }
 
 export interface ScheduledTask {
   id: string;
   label: string;
   action: ScheduleAction;
+  steps: ScheduleStep[];
   addr?: string;
   repeat: ScheduleRepeat;
-  /** `HH:MM` on this device's clock (daily, weekly). */
+  /** `HH:MM` on the clock of `tz` (daily, weekly). */
   time?: string;
+  /** The time zone it was made in: `Europe/Berlin`. */
+  tz?: string;
   /** 0 Sunday to 6 Saturday. */
   weekdays: number[];
   atMs?: number;
@@ -4351,7 +4372,15 @@ export interface ScheduledTask {
   running: boolean;
 }
 
-const SCHEDULE_ACTIONS: readonly string[] = ["save_backup", "cleanup_scan", "rest", "reminder"];
+/** The step each single action is. */
+const ACTION_STEP: Readonly<Record<string, ScheduleStep["do"] | null>> = {
+  save_backup: "back_up_saves",
+  cleanup_scan: "cleanup_scan",
+  rest: "rest",
+  reminder: "reminder",
+  steps: null,
+};
+const STEPS: readonly string[] = ["wake", "install_folder", "run_queue", "back_up_saves", "cleanup_scan", "rest", "reminder"];
 const SCHEDULE_REPEATS: readonly string[] = ["daily", "weekly", "once"];
 
 /** Minutes east of UTC on this device's clock (what the engine counts task times in). */
@@ -4359,19 +4388,49 @@ export function tzOffsetMin(d = new Date()): number {
   return -d.getTimezoneOffset();
 }
 
+/** This device's time zone, by its name; undefined when it doesn't say. */
+export function timeZone(): string | undefined {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+}
+
+function parseSteps(v: unknown, action: string): ScheduleStep[] {
+  const alone = ACTION_STEP[action];
+  // An engine from before the steps does not send them.
+  if (!Array.isArray(v)) return alone ? [{ do: alone } as ScheduleStep] : [];
+  return v.map(obj).flatMap((s): ScheduleStep[] => {
+    const what = str(s, "do");
+    if (!what || !STEPS.includes(what)) return [];
+    return [(what === "install_folder" ? { do: what, path: str(s, "path") ?? "" } : { do: what }) as ScheduleStep];
+  });
+}
+
+function parseStepResult(v: unknown): ScheduleStepResult {
+  const o = obj(v);
+  return {
+    step: str(o, "step") ?? "",
+    ok: o.ok === true,
+    code: str(o, "code") ?? "",
+    detail: str(o, "detail") ?? "",
+    reason: str(o, "reason"),
+    figures: obj(o.figures),
+  };
+}
+
 export function parseScheduledTask(v: unknown): ScheduledTask | null {
   const o = obj(v);
   const id = str(o, "id");
-  if (!id || typeof o.action !== "string" || !SCHEDULE_ACTIONS.includes(o.action)) return null;
+  if (!id || typeof o.action !== "string" || !(o.action in ACTION_STEP)) return null;
   if (typeof o.repeat !== "string" || !SCHEDULE_REPEATS.includes(o.repeat)) return null;
   const last = obj(o.last);
   return {
     id,
     label: str(o, "label") ?? "",
     action: o.action as ScheduleAction,
+    steps: parseSteps(o.steps, o.action),
     addr: str(o, "addr"),
     repeat: o.repeat as ScheduleRepeat,
     time: str(o, "time"),
+    tz: str(o, "tz"),
     weekdays: Array.isArray(o.weekdays) ? o.weekdays.filter((d): d is number => typeof d === "number") : [],
     atMs: typeof o.at_ms === "number" ? o.at_ms : undefined,
     enabled: o.enabled === true,
@@ -4383,6 +4442,7 @@ export function parseScheduledTask(v: unknown): ScheduledTask | null {
             message: str(last, "message") ?? "",
             reason: str(last, "reason"),
             figures: obj(last.figures),
+            steps: Array.isArray(last.steps) ? last.steps.map(parseStepResult) : [],
           }
         : undefined,
     missedMs: typeof o.missed_ms === "number" ? o.missed_ms : undefined,
@@ -4391,9 +4451,11 @@ export function parseScheduledTask(v: unknown): ScheduledTask | null {
   };
 }
 
-/** The tasks; this device's clock offset goes with the call, so the engine counts in it. */
+/** The tasks; this device's clock goes with the call, for the tasks that have no time zone yet. */
 export async function listSchedules(opts?: RequestOptions): Promise<ScheduledTask[]> {
-  const json = obj(await request(`/api/schedules?tz_offset_min=${tzOffsetMin()}`, opts));
+  const tz = timeZone();
+  const clock = `tz_offset_min=${tzOffsetMin()}${tz ? `&tz=${q(tz)}` : ""}`;
+  const json = obj(await request(`/api/schedules?${clock}`, opts));
   return (Array.isArray(json.tasks) ? json.tasks : [])
     .map(parseScheduledTask)
     .filter((t): t is ScheduledTask => t !== null);
@@ -4401,10 +4463,12 @@ export async function listSchedules(opts?: RequestOptions): Promise<ScheduledTas
 
 export interface ScheduleFields {
   label?: string;
-  action?: ScheduleAction;
+  steps?: ScheduleStep[];
   addr?: string;
   repeat?: ScheduleRepeat;
   time?: string;
+  /** The time zone `time` is in. */
+  tz?: string;
   weekdays?: number[];
   atMs?: number;
   enabled?: boolean;
@@ -4414,10 +4478,11 @@ export interface ScheduleFields {
 function scheduleJson(f: ScheduleFields): Record<string, unknown> {
   const j: Record<string, unknown> = { tz_offset_min: tzOffsetMin() };
   if (f.label !== undefined) j.label = f.label;
-  if (f.action !== undefined) j.action = f.action;
+  if (f.steps !== undefined) j.steps = f.steps;
   if (f.addr !== undefined) j.addr = f.addr;
   if (f.repeat !== undefined) j.repeat = f.repeat;
   if (f.time !== undefined) j.time = f.time;
+  if (f.tz !== undefined) j.tz = f.tz;
   if (f.weekdays !== undefined) j.weekdays = f.weekdays;
   if (f.atMs !== undefined) j.at_ms = f.atMs;
   if (f.enabled !== undefined) j.enabled = f.enabled;
@@ -4441,6 +4506,11 @@ export async function removeSchedule(id: string, opts?: RequestOptions): Promise
 
 export async function runSchedule(id: string, opts?: RequestOptions): Promise<void> {
   await request(`/api/schedules/${q(id)}/run`, { method: "POST", ...opts });
+}
+
+/** Ends a running automation after the step it is at. */
+export async function stopSchedule(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}/stop`, { method: "POST", ...opts });
 }
 
 // ---------------------------------------------------------------- Network check and speed test

@@ -1314,7 +1314,7 @@ fn titles_being_written(transfers: &[crate::transfers::View], addr: &str) -> Has
 
 /// Why a pass failed, or the first of what it could not back up. None: nothing failed (saves that
 /// wait for a game to close did not).
-fn failure(p: &Pass) -> Option<String> {
+pub(crate) fn failure(p: &Pass) -> Option<String> {
     if p.error.is_some() || p.reason.is_some() {
         return p.error.clone().or_else(|| p.reason.clone());
     }

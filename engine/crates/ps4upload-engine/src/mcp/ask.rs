@@ -456,6 +456,33 @@ mod tests {
         ));
     }
 
+    /// An automation puts a PS4 in rest mode, installs and runs the queue, at a time nobody is
+    /// there: each way an agent can add, change, start or remove one is asked about.
+    #[test]
+    fn an_agent_is_asked_about_before_it_touches_an_automation() {
+        let asks = Asks::new(true, Duration::ZERO);
+        let routes = super::super::catalog_routes::ROUTES
+            .iter()
+            .filter(|(_, path)| path.starts_with("/api/schedules"));
+        let mut changes = 0;
+        for (method, path) in routes {
+            let a = json!({"method": method, "path": path, "body": {
+                "addr": "192.0.2.10", "steps": [{"do": "install_folder", "path": "/games/new"}]}});
+            let p = params(json!({}), able());
+            let said = asks.check("api_request", "API", a.as_object().unwrap(), "me", &p);
+            match said {
+                Verdict::Run => assert_eq!(*method, "GET", "{path}"),
+                Verdict::Ask(q) => {
+                    changes += 1;
+                    let q = q["inputRequests"]["confirm"]["params"]["message"].to_string();
+                    assert!(q.contains("/games/new") && q.contains(path), "{q}");
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(changes, 5);
+    }
+
     #[test]
     fn a_yes_is_not_for_another_path_or_caller() {
         let asks = Asks::new(true, Duration::ZERO);

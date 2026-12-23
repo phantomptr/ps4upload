@@ -67,6 +67,10 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring"]
 russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
 russh-sftp = "4"
 async-trait = "0.1"
+# Automations' clock (schedules.rs): the person's own time zone, summer time included. The zones come
+# along: the Docker image has no zone files of its own. The same version and features as ps5upload's
+# engine.
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 thiserror.workspace = true
 # Mesh Drive (mesh_drive.rs): file hashes, and a drive's password kept as an Argon2id hash (the
 # same crates and versions as ps5upload's engine).

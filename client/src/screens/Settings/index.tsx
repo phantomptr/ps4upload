@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router";
 import { AppWindow, Gamepad2, Search, TriangleAlert } from "lucide-react";
 import { EmptyState, Input, PageHeader, Tabs, tabId } from "../../components";
-import { Schedules } from "../../components/Schedules";
+import { Automations } from "../../components/Automations";
 import { SpeedLimit } from "../../components/SpeedLimitCard";
 import { AccessibilitySettings } from "../../components/settings/AccessibilitySettings";
 import { AppUpdates } from "../../components/settings/AppUpdatesCard";
@@ -332,8 +332,8 @@ function appGroups(): Group[] {
     {
       id: "automation",
       tab: "app",
-      titleKey: "settings_group_automation",
-      entries: [{ id: "schedules", titleKey: "schedules_title", words: ["schedule", "backup", "cleanup", "reminder"], full: true, node: <Schedules /> }],
+      titleKey: "schedules_title",
+      entries: [{ id: "schedules", titleKey: "schedules_title", words: ["automation", "schedule", "backup", "cleanup", "reminder", "wake", "install", "rest", "night"], full: true, node: <Automations /> }],
     },
     {
       id: "experimental",

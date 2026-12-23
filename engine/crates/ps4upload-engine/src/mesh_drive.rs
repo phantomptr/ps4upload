@@ -4371,6 +4371,18 @@ pub(crate) fn has_folders_at(addr: &str) -> bool {
         .any(|m| same_console(&m.console, addr))
 }
 
+/// Whether one of this device's folders syncs with the console at `addr` right now.
+pub(crate) fn syncing_on(addr: &str) -> bool {
+    let running = running_passes().lock().unwrap_or_else(|e| e.into_inner());
+    !running.is_empty()
+        && load_config().members.iter().any(|m| {
+            running.contains_key(&m.member)
+                && std::iter::once(&m.console)
+                    .chain(&m.links)
+                    .any(|c| same_console(c, addr))
+        })
+}
+
 /// The console at `from` is at `to` now: this device's folders synced through it go on there
 /// (console_move.rs). Answers the drives that stay, with why. `checked`: it is known to be the
 /// same console; one without the drive would have the folder forgotten.

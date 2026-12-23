@@ -57,6 +57,9 @@ const NAME_BYTES: usize = 63;
 const LABEL_BYTES: usize = 119;
 const TEXT_BYTES: usize = 159;
 
+/// The activity of a device that plays Remote Play on the PS4 (the client's `RP_ACTIVITY`).
+pub(crate) const REMOTE_PLAY: &str = "Remote Play";
+
 #[derive(Default)]
 struct ConsoleState {
     hello_at: Option<Instant>,
@@ -374,6 +377,18 @@ fn own_items(st: &AppState, addr: &str) -> Vec<Value> {
             .iter()
             .map(|src| json!({ "kind": "Install", "title": base_name(src) })),
     );
+    // With no window open to say so (schedules.rs runs them): another device's automation must not
+    // put the PS4 in rest mode under them.
+    if st.saves_auto.running_for(addr) || crate::console_backup::running_on(addr) {
+        out.push(json!({ "kind": "save_backup" }));
+    }
+    if st
+        .rp
+        .get(addr)
+        .is_some_and(|s| s.shared.phase() != crate::rp_ws::Phase::Idle)
+    {
+        out.push(json!({ "kind": REMOTE_PLAY }));
+    }
     out
 }
 
@@ -475,6 +490,30 @@ pub(crate) async fn others_busy(st: &AppState, addr: &str) -> Vec<Value> {
         Ok(Ok(Some(v))) => busy_in(&v),
         _ => Vec::new(),
     }
+}
+
+/// [`others_busy`] for a caller that must know: why it can't be told, when it can't.
+pub(crate) async fn others_on(st: &AppState, addr: &str) -> Result<Vec<Value>, String> {
+    let c = st.client.as_ref().ok_or("the engine has no key")?;
+    let all = json!({});
+    match text(c, addr, gen::METHOD_MESH_STATE, &all, OTHERS_WAIT).await {
+        Ok(Some(v)) => Ok(busy_in(&v)),
+        Ok(None) => Err("this helper does not say which devices use the PS4".into()),
+        Err(Fail::Ava1(e)) => Err(classify(&e).message),
+        Err(Fail::Said(why)) => Err(why),
+    }
+}
+
+/// What this engine's own open windows say they do on `addr` now.
+pub(crate) fn windows_on(addr: &str) -> Vec<Value> {
+    let now = Instant::now();
+    consoles().get(&key(addr)).map_or_else(Vec::new, |c| {
+        c.clients
+            .values()
+            .filter(|(t, _)| now.saturating_duration_since(*t) < CLIENT_GONE)
+            .flat_map(|(_, items)| items.clone())
+            .collect()
+    })
 }
 
 fn busy_in(state: &Value) -> Vec<Value> {
