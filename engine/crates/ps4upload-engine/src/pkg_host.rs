@@ -11,7 +11,9 @@
 //!
 //! A package can also live on a saved network source (`remote://<id>/<path>`, see `sources`):
 //! the engine then reads it from the source piece by piece as the PS4 asks for it, so nothing
-//! is copied to this computer first.
+//! is copied to this computer first. So does an installed package of another PS4
+//! (`ps4://<address>/user/app/...`, see `console_source`), whose registration is kept too: that
+//! PS4 is asked for it again after a restart.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -137,6 +139,8 @@ pub enum Src {
     Local(PathBuf),
     /// A file on a saved network source, opened for reading (`remote://` name kept for logs).
     Remote(Arc<dyn crate::sources::RemoteFile>, String),
+    /// A package installed on another PS4.
+    Console(Arc<crate::console_source::ConsoleSource>),
 }
 
 impl Src {
@@ -144,7 +148,19 @@ impl Src {
         match self {
             Src::Local(p) => p == path,
             Src::Remote(_, name) => Path::new(name) == path,
+            Src::Console(f) => Path::new(&f.link()) == path,
         }
+    }
+
+    /// What the file of registrations keeps of it: its name, and its own time. None: it cannot be
+    /// opened again.
+    fn kept_as(&self) -> Option<(PathBuf, u64)> {
+        if let Src::Console(f) = self {
+            return Some((PathBuf::from(f.link()), f.stamp().1));
+        }
+        let path = local_file(self)?;
+        let time = mtime_ms(&path)?;
+        Some((path, time))
     }
 }
 
@@ -153,6 +169,7 @@ impl Src {
 fn local_file(src: &Src) -> Option<PathBuf> {
     match src {
         Src::Local(p) => Some(p.clone()),
+        Src::Console(_) => None,
         Src::Remote(_, name) if name.contains("://") => None,
         Src::Remote(_, name) => Some(PathBuf::from(name)),
     }
@@ -205,7 +222,8 @@ struct Saved {
     token: String,
     path: PathBuf,
     size: u64,
-    /// The file's own time when it was registered: another file put there since is not it.
+    /// The file's own time when it was registered: another file put there since is not it. (Unix
+    /// seconds for one on a PS4, as the PS4 gives it.)
     mtime_ms: u64,
     /// When the PS4 last asked for it.
     last_ms: u64,
@@ -229,8 +247,10 @@ fn mtime_ms(path: &Path) -> Option<u64> {
 pub struct PkgHost {
     file: Option<PathBuf>,
     saved_at: Mutex<Option<Instant>>,
-    /// Each local file's own time when it was registered, by token.
+    /// Each file's own time when it was registered, by token.
     mtimes: Mutex<HashMap<String, u64>>,
+    /// Packages on a PS4 an earlier engine was serving, until [`PkgHost::go_on`] has a client.
+    on_consoles: Mutex<Vec<Saved>>,
     entries: Mutex<HashMap<String, Entry>>,
     /// The listener's port once started.
     port: tokio::sync::Mutex<Option<u16>>,
@@ -251,6 +271,18 @@ impl PkgHost {
         let now = crate::logs::now_ms();
         for k in left {
             let age = Duration::from_millis(now.saturating_sub(k.last_ms));
+            if k.path
+                .to_str()
+                .is_some_and(crate::console_source::is_console)
+            {
+                if age < IDLE_LIMIT {
+                    host.on_consoles
+                        .get_mut()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(k);
+                }
+                continue;
+            }
             let same = mtime_ms(&k.path) == Some(k.mtime_ms);
             // (A clock that does not reach back that far: seen just now.)
             if age >= IDLE_LIMIT || !same {
@@ -278,7 +310,38 @@ impl PkgHost {
     }
 
     /// Serves again what an earlier engine was serving, if anything.
-    pub async fn go_on(self: &Arc<Self>) {
+    pub async fn go_on(self: &Arc<Self>, client: Option<&Arc<ps4upload_ava1::Client>>) {
+        let left = std::mem::take(&mut *self.on_consoles.lock().unwrap_or_else(|e| e.into_inner()));
+        if let Some(c) = client {
+            let now = crate::logs::now_ms();
+            for k in left {
+                let Some(p) = k.path.to_str().and_then(crate::console_source::parse) else {
+                    continue;
+                };
+                let file = crate::console_source::ConsoleSource::again(
+                    c.clone(),
+                    &p.addr,
+                    &p.path,
+                    k.size,
+                    k.mtime_ms,
+                );
+                let age = Duration::from_millis(now.saturating_sub(k.last_ms));
+                let entry = Entry {
+                    src: Src::Console(Arc::new(file)),
+                    size: k.size,
+                    last: Instant::now().checked_sub(age).unwrap_or_else(Instant::now),
+                    fetches: 0,
+                    sent: 0,
+                    url: k.url,
+                    name: k.name,
+                };
+                self.entries.lock().unwrap().insert(k.token.clone(), entry);
+                self.mtimes
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(k.token, k.mtime_ms);
+            }
+        }
         let n = self.entries.lock().unwrap().len();
         if n == 0 {
             return;
@@ -306,7 +369,10 @@ impl PkgHost {
                 .filter_map(|(token, e)| {
                     Some(Saved {
                         token: token.clone(),
-                        path: local_file(&e.src)?,
+                        path: match &e.src {
+                            Src::Console(f) => PathBuf::from(f.link()),
+                            other => local_file(other)?,
+                        },
                         size: e.size,
                         mtime_ms: *mtimes.get(token)?,
                         last_ms: now.saturating_sub(e.last.elapsed().as_millis() as u64),
@@ -364,11 +430,9 @@ impl PkgHost {
         let mut t = [0u8; 16];
         getrandom::fill(&mut t).expect("system random");
         let token: String = t.iter().map(|b| format!("{b:02x}")).collect();
-        if let Some(path) = local_file(&src) {
-            if let Some(ms) = mtime_ms(&path) {
-                let mut m = self.mtimes.lock().unwrap_or_else(|e| e.into_inner());
-                m.insert(token.clone(), ms);
-            }
+        if let Some((_, time)) = src.kept_as() {
+            let mut m = self.mtimes.lock().unwrap_or_else(|e| e.into_inner());
+            m.insert(token.clone(), time);
         }
         let mut e = self.entries.lock().unwrap();
         e.retain(|_, v| v.last.elapsed() < IDLE_LIMIT);
@@ -409,6 +473,7 @@ impl PkgHost {
                 let src = match &v.src {
                     Src::Local(p) => p.display().to_string(),
                     Src::Remote(_, name) => name.clone(),
+                    Src::Console(f) => f.link(),
                 };
                 let name = if v.name.is_empty() {
                     src.rsplit(['/', '\\'])
@@ -586,9 +651,14 @@ async fn serve(
     if method == Method::HEAD {
         return resp.body(Body::empty()).unwrap().into_response();
     }
-    let path = match src {
-        Src::Local(path) => path,
-        Src::Remote(file, _) => {
+    let from_afar: Result<Arc<dyn crate::sources::RemoteFile>, PathBuf> = match src {
+        Src::Local(path) => Err(path),
+        Src::Remote(file, _) => Ok(file),
+        Src::Console(file) => Ok(file),
+    };
+    let path = match from_afar {
+        Err(path) => path,
+        Ok(file) => {
             // One piece is on its way from the source while the PS4 takes the one before.
             let stream = read_ahead(start, len, 1, move |at, left| {
                 let file = Arc::clone(&file);
@@ -696,7 +766,8 @@ pub fn lan_ip_for(console: &str) -> std::io::Result<IpAddr> {
 pub struct StreamBody {
     #[serde(alias = "host", alias = "console")]
     addr: Option<String>,
-    /// The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).
+    /// The .pkg on this computer, on a saved source (`remote://<id>/<path>`), or installed on
+    /// another PS4 (`ps4://<address>/user/app/...`).
     src: Option<String>,
     /// Install though another device is installing on this PS4.
     #[serde(default)]
@@ -710,7 +781,11 @@ pub struct StreamBody {
 /// size, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.
 /// `src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from
 /// there as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the
-/// engine passes an https one on. Progress: `GET /api/ps4/install/status`.
+/// engine passes an https one on. Or a game, update or add-on installed on another PS4
+/// (`ps4://<address>/user/app/<title>/app.pkg`, as `GET /api/ps4/match` lists them): read from there
+/// and passed on, only when this PS4 does not have it, has the room and can use it (409 `exists`,
+/// `no_room`, `match_locked`, `match_firmware`, `match_needs_game`). Progress:
+/// `GET /api/ps4/install/status`.
 pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody>) -> Response {
     let Some(addr) = crate::need_addr(b.addr) else {
         return crate::missing_addr();
@@ -731,6 +806,8 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
         "link"
     } else if crate::sources::path::is_remote(src.trim()) {
         "remote"
+    } else if crate::console_source::is_console(src.trim()) {
+        "ps4"
     } else {
         "stream"
     };
@@ -758,6 +835,11 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             Ok(pkg) => install_link(&st, addr, src.trim(), &run, pkg, b.over).await,
             Err(r) => *r,
         }
+    } else if source == "ps4" {
+        match crate::console_match::open_for(&st, &addr, src.trim(), b.over).await {
+            Ok(pkg) => stream_steps(&st, addr, &run, pkg, false).await,
+            Err(r) => *r,
+        }
     } else {
         match open_source(&src).await {
             Ok(pkg) => stream_steps(&st, addr, &run, pkg, b.over).await,
@@ -778,7 +860,7 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
     Json(v).into_response()
 }
 
-type SourcePkg = (Src, PkgInfo, u64, &'static str);
+pub(crate) type SourcePkg = (Src, PkgInfo, u64, &'static str);
 type LinkPkg = (
     PkgInfo,
     crate::link::Probe,
@@ -989,7 +1071,10 @@ async fn open_link(url: &str, addr: &str) -> Result<LinkPkg, Box<Response>> {
 /// Whether `src` (what an install route takes) is there and can be installed now: the answer the
 /// install would give when not.
 pub(crate) async fn check_source(src: &str, addr: &str) -> Result<(), Box<Response>> {
-    if crate::link::is_link(src) {
+    if crate::console_source::is_console(src) {
+        // Asked only before the game on the PS4 goes, which a copy from another PS4 never does.
+        Err(Box::new(crate::console_match::never_replaces()))
+    } else if crate::link::is_link(src) {
         open_link(src.trim(), addr).await.map(|_| ())
     } else {
         open_source(src).await.map(|_| ())

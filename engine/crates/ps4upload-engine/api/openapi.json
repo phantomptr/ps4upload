@@ -2941,6 +2941,26 @@
         },
         "type": "object"
       },
+      "LeftOut": {
+        "description": "One that has to be installed again.",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "why"
+        ],
+        "type": "object"
+      },
       "LevelBody": {
         "properties": {
           "detailed": {
@@ -3737,6 +3757,87 @@
         },
         "type": "object"
       },
+      "MissingGame": {
+        "properties": {
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "packages": {
+            "description": "The game, its update, its add-ons: the order they are installed in.",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "type": "array"
+          },
+          "size": {
+            "description": "All of `packages`.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "description": "`copy`, or `install_again` (`why`: `locked`, `not_found`, `incomplete`, `unreadable`,\n`firmware`, `not_looked_at`).",
+            "type": "string"
+          },
+          "title_id": {
+            "type": "string"
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "title_id",
+          "name",
+          "state",
+          "size",
+          "packages",
+          "left_out"
+        ],
+        "type": "object"
+      },
+      "MissingSave": {
+        "description": "A save the other PS4's user does not have.",
+        "properties": {
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slots": {
+            "description": "The slots that are not there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "`copy` (its slots can be written there), `first_save` (that user never saved in this game\nthere: a USB drive takes it) or `no_user` (no user there has the same account).",
+            "type": "string"
+          },
+          "title_id": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title_id",
+          "user",
+          "state",
+          "slots",
+          "size"
+        ],
+        "type": "object"
+      },
       "MovedBody": {
         "properties": {
           "addr": {
@@ -4211,6 +4312,36 @@
         },
         "required": [
           "console"
+        ],
+        "type": "object"
+      },
+      "Part": {
+        "description": "One package of a game that can be copied.",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "src": {
+            "description": "What the queue installs it from.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "src",
+          "kind",
+          "title",
+          "version",
+          "size"
         ],
         "type": "object"
       },
@@ -5267,7 +5398,7 @@
             ]
           },
           "source": {
-            "description": "`console` (a package already on the PS4), `stream` (this computer), `remote` (a saved\nnetwork source) or `link` (an http(s) link the PS4 downloads itself).",
+            "description": "`console` (a package already on the PS4), `stream` (this computer), `remote` (a saved\nnetwork source), `ps4` (installed on another PS4) or `link` (an http(s) link the PS4\ndownloads itself).",
             "type": "string"
           },
           "src": {
@@ -5424,6 +5555,48 @@
         "required": [
           "addr"
         ],
+        "type": "object"
+      },
+      "SavesBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "title_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "The other PS4's address.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usb": {
+            "description": "For the USB route: a drive in `to` (`/mnt/usb0`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user": {
+            "description": "The user's folder on `addr` (eight hex digits), as the comparison gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Screenshot": {
@@ -6268,7 +6441,7 @@
             "type": "boolean"
           },
           "src": {
-            "description": "The .pkg on this computer, or on a saved source (`remote://<id>/<path>`).",
+            "description": "The .pkg on this computer, on a saved source (`remote://<id>/<path>`), or installed on\nanother PS4 (`ps4://<address>/user/app/...`).",
             "type": [
               "string",
               "null"
@@ -6875,6 +7048,36 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "UserPair": {
+        "description": "A user of the first PS4 and the one on the other with the same account.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "to_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_user": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "name",
+          "to_user",
+          "to_name"
+        ],
         "type": "object"
       },
       "View": {
@@ -26036,7 +26239,7 @@
     },
     "/api/ps4/install/stream": {
       "post": {
-        "description": "`POST /api/ps4/install/stream {addr, src, over?}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Progress: `GET /api/ps4/install/status`.",
+        "description": "`POST /api/ps4/install/stream {addr, src, over?}` → `{ok:true, task, content_id, title_id, type,\nsize, patch, url}`: the PS4's installer downloads `src` from this computer and installs it.\n`src` may be on a saved network source (`remote://<id>/<path>`): the engine passes it on from\nthere as the PS4 reads it. Or a link: the PS4 downloads an http one from there itself, and the\nengine passes an https one on. Or a game, update or add-on installed on another PS4\n(`ps4://<address>/user/app/<title>/app.pkg`, as `GET /api/ps4/match` lists them): read from there\nand passed on, only when this PS4 does not have it, has the room and can use it (409 `exists`,\n`no_room`, `match_locked`, `match_firmware`, `match_needs_game`). Progress:\n`GET /api/ps4/install/status`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -26088,6 +26291,14 @@
                   "anyOf": [
                     {
                       "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
                     },
                     {
                       "properties": {
@@ -26699,6 +26910,329 @@
               "console"
             ],
             "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/match": {
+      "get": {
+        "description": "`GET /api/ps4/match?addr=&to=` → `{firmware, free_bytes, usb, games:[{title_id, name, state, why?,\nsize, packages:[{src, kind, title, version, size}], left_out:[{kind, title, why}]}],\nusers:[{user, name, to_user, to_name}], saves:[{title_id, user, state, slots, size}]}`: what the\nPS4 `addr` has that `to` does not. A game with `state` `copy` is copied by queueing its\n`packages` for `to` in that order; `install_again` ones cannot be copied. A save is `copy`,\n`first_save` or `no_user`. `free_bytes` and `usb` (the USB drives plugged in) are `to`'s. Reads\nboth PS4s and changes nothing.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "The other PS4's address.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "firmware": {},
+                    "free_bytes": {},
+                    "games": {
+                      "items": {
+                        "$ref": "#/components/schemas/MissingGame"
+                      },
+                      "type": "array"
+                    },
+                    "saves": {
+                      "items": {
+                        "$ref": "#/components/schemas/MissingSave"
+                      },
+                      "type": "array"
+                    },
+                    "usb": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "users": {
+                      "items": {
+                        "$ref": "#/components/schemas/UserPair"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "What one PS4 has that another does not: games and saves",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/match/saves": {
+      "post": {
+        "description": "`POST /api/ps4/match/saves {addr, to, title_id, user}` → `{ok, title_id, slots, folder,\ntransfers}`: copies the save slots of that game that the user with the same account on `to` does\nnot have. The ones there stay as they are. 409 `no_target_save` when that user never saved in\nthis game there, `no_matching_user`, `match_from_game` or `game_running` while a game runs on\neither, `no_room`, `exists` when there is nothing to copy. Each slot's two files go one after\nthe other and the PS4 is looked at right before each; a break in between is finished later, as\nfor a restore (`save_pairs`). Follow them in `/api/transfers`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "slots": {},
+                    "title_id": {},
+                    "transfers": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Copy the save slots the other PS4's user does not have; nothing there is replaced",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/match/saves/usb": {
+      "post": {
+        "description": "`POST /api/ps4/match/saves/usb {addr, to, title_id, user, usb}` → as `match/saves`: puts that\nuser's save on a USB drive plugged into `to`, where the PS4's own Settings › Application Saved\nData Management › Saved Data on USB Storage Device copies it in. For a game that user has no save\nof there. 409 `exists` when the drive has saves of that game for that account already: they stay.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "folder": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "slots": {},
+                    "title_id": {},
+                    "transfers": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put a save on a USB drive in the other PS4, in the layout of the PS4's own copy",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
             "name": "addr",
             "required": false
           },

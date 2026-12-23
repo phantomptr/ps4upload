@@ -362,6 +362,27 @@ pub fn guard_file(c: &Arc<Client>, addr: &str, path: String, h: Half) -> Guard {
     })
 }
 
+/// The look right before a file goes to `path`, where there must be none (or this very file, with
+/// Retry). No game is asked about: `path` is on a USB drive.
+pub(crate) fn guard_new(c: &Arc<Client>, addr: &str, path: String, h: Half) -> Guard {
+    let (c, addr) = (c.clone(), addr.to_string());
+    Arc::new(move || {
+        let (c, addr, path, h) = (c.clone(), addr.clone(), path.clone(), h.clone());
+        Box::pin(async move {
+            match look(&c, &addr, &path, &h)
+                .await
+                .map_err(|e| no_answer(&e))?
+            {
+                At::Other => Err(refuse(
+                    "exists",
+                    format!("{path} is there already: nothing was written"),
+                )),
+                At::New | At::Old => Ok(()),
+            }
+        })
+    })
+}
+
 /// The look right before one of `p`'s files goes out. Before its image (`key` false) the pair is
 /// written down; its key goes only next to the backup's image, and then under a game too when the
 /// old key is still there: no game can read a save that is half of each.

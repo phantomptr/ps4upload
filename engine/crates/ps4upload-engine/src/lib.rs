@@ -49,9 +49,11 @@ pub mod collection;
 pub mod console_backup;
 pub mod console_copy;
 pub mod console_logs;
+pub mod console_match;
 mod console_move;
 pub mod console_packages;
 mod console_pad;
+pub mod console_source;
 pub mod console_tools;
 pub mod crash_reports;
 pub mod disk_usage;
@@ -559,6 +561,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/extract", post(file_tools::extract))
         .route("/api/ps4/fs/copy-to", post(console_copy::start))
         .route("/api/ps4/fs/copy-to/check", post(console_copy::check))
+        .route("/api/ps4/match", get(console_match::compare))
+        .route("/api/ps4/match/saves", post(console_match::copy_saves))
+        .route(
+            "/api/ps4/match/saves/usb",
+            post(console_match::saves_to_usb),
+        )
         .route("/api/ps4/users", get(accounts::list))
         .route("/api/ps4/backup", post(console_backup::start))
         .route("/api/ps4/backup/snapshot", post(snapshots::snapshot))
@@ -1422,7 +1430,7 @@ pub async fn serve_with(
         // The event feed's watcher: transfers, the queue and folder scans (events.rs).
         events::start_watcher(state.clone());
         // Installs an earlier engine was in the middle of go on.
-        state.pkg_host.go_on().await;
+        state.pkg_host.go_on(state.client.as_ref()).await;
         install_runs::go_on(&state);
         // Saves it was in the middle of putting back are finished, or undone.
         save_pairs::go_on(&state);

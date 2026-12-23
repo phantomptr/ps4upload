@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { QueueItem } from "../api/engine";
 import {
+  canInstallOver,
   canRemove,
   fromQueueItem,
   installSummary,
@@ -202,6 +203,17 @@ describe("the list's counts", () => {
     expect(installSummary(rows)).toEqual({ waiting: 1, busy: 1, done: 1, failed: 1 });
     expect(rows.map(canRemove)).toEqual([true, false, true, true, true]);
     expect(rows.map(isBusy)).toEqual([false, true, false, false, false]);
+  });
+});
+
+describe("a game copied from another PS4", () => {
+  const src = "ps4://192.0.2.10/user/app/CUSA00001/app.pkg";
+  it("goes by its label, and is never offered over what is there", () => {
+    for (const code of ["already_installed", "exists"]) {
+      const row = fromQueueItem(qi({ status: "failed", code, label: "My game", request: { src } }));
+      expect([row.name, row.state, row.problem?.key]).toEqual(["My game", "failed", "install_state_already"]);
+      expect(canInstallOver(row)).toBe(false);
+    }
   });
 });
 

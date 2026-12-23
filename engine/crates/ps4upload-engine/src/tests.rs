@@ -2524,6 +2524,7 @@ mod cheat_repos;
 mod cheats_live;
 mod console_apps;
 mod console_copy;
+mod console_match;
 mod console_move;
 mod devices;
 mod events;

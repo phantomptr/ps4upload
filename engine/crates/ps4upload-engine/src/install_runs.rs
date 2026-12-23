@@ -60,7 +60,8 @@ pub struct Run {
     pub id: String,
     pub addr: String,
     /// `console` (a package already on the PS4), `stream` (this computer), `remote` (a saved
-    /// network source) or `link` (an http(s) link the PS4 downloads itself).
+    /// network source), `ps4` (installed on another PS4) or `link` (an http(s) link the PS4
+    /// downloads itself).
     pub source: String,
     pub src: String,
     /// `running`, `done` or `failed`.
