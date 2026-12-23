@@ -237,7 +237,7 @@ async fn work_on_the_ps4_is_waited_for_whoever_does_it() {
     node.set_activity(json!([]));
     still().await;
     // A request someone made that is still being answered.
-    let mine = crate::audit::UnderWay::begin("127.0.0.1:9130");
+    let mine = crate::audit::Changing::begin(["127.0.0.1:9130".to_string()]);
     node.set_busy(json!({"uploads": 0, "install": 0, "extract": 0, "saves": 0}));
     still().await;
     drop(mine);

@@ -577,6 +577,12 @@ impl AutoBackup {
             }
             if let Some(why) = me.newly_failed(&key, &trigger, &pass) {
                 crate::events::notify("warn", "save_backup_failed", Some(&addr), &why);
+                let why = failure(&pass).unwrap_or(why);
+                st.alerts
+                    .tell(crate::alerts::What::BackupFailed, &addr, "", &why);
+            } else if let Some(count) = backed_up(&pass) {
+                st.alerts
+                    .tell(crate::alerts::What::BackupDone, &addr, "", &count);
             }
             {
                 let mut stored = me.lock();
@@ -1325,6 +1331,13 @@ pub(crate) fn failure(p: &Pass) -> Option<String> {
         Some(t) => format!("{t}: {why}"),
         None => why.to_string(),
     })
+}
+
+/// How many games a pass that went well backed up, of how many that needed it ("2/3": one waits
+/// for its game to close). None: nothing new, or something failed.
+fn backed_up(p: &Pass) -> Option<String> {
+    let n = p.backed_up.len();
+    (n > 0 && failure(p).is_none()).then(|| format!("{n}/{}", n + p.waiting.len()))
 }
 
 /// What the PS4 shows when a check ends. None when there is nothing to say there: the PS4 could not
@@ -2594,6 +2607,21 @@ mod tests {
         prune(&title, "192.0.2.10", None, 1, None);
         assert_eq!(left().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_backup_is_told_with_its_count_and_only_when_something_was_copied() {
+        let pass = |done: usize, waiting: Value| Pass {
+            backed_up: vec![json!({}); done],
+            waiting: waiting.as_array().cloned().unwrap_or_default(),
+            ..Pass::default()
+        };
+        assert_eq!(backed_up(&pass(0, json!([]))), None);
+        assert_eq!(backed_up(&pass(2, json!([]))).as_deref(), Some("2/2"));
+        let open = json!([{"title_id": "CUSA00001", "why": "game_open"}]);
+        assert_eq!(backed_up(&pass(2, open)).as_deref(), Some("2/3"));
+        let bad = json!([{"title_id": "CUSA00001", "why": "disk_full"}]);
+        assert_eq!(backed_up(&pass(2, bad)), None);
     }
 
     #[test]

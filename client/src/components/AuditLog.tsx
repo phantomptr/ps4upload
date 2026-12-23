@@ -18,6 +18,7 @@ const VIA_KEYS: Record<string, string> = {
   mcp: "audit_via_mcp",
   queue: "audit_via_queue",
   schedule: "audit_via_schedule",
+  home_assistant: "audit_via_home_assistant",
   minion: "audit_via_minion",
 };
 
@@ -36,7 +37,7 @@ export function AuditLog() {
   return (
     <div className="flex flex-col gap-3" data-testid="audit-log">
       <div className="flex flex-wrap items-center gap-2">
-        {["all", "app", "mcp", "queue", "schedule", "minion"].map((v) => (
+        {["all", "app", "mcp", "queue", "schedule", "home_assistant", "minion"].map((v) => (
           <button key={v} type="button" aria-pressed={via === v} onClick={() => setVia(v)} className="chip min-h-8 px-3 text-xs">
             {v === "all" ? tr("audit_via_all") : tr(VIA_KEYS[v])}
           </button>

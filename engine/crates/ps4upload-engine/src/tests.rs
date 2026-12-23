@@ -48,6 +48,11 @@ pub(crate) fn state(client: Option<Arc<Client>>) -> AppState {
         play: Arc::default(),
         cheats_live: Arc::default(),
         schedules: Arc::new(schedules::Schedules::quick()),
+        // No data folder: nothing kept, and nothing sent.
+        alerts: Arc::default(),
+        // Discovery is silent unless a test brings its own.
+        looks: Arc::new(console_look::Looks::asking(Arc::new(|_| None))),
+        home_assistant: Arc::default(),
         speed_tests: Arc::default(),
         minion: Arc::default(),
     }
@@ -2521,6 +2526,7 @@ async fn remote_play_ws_refuses_other_sites() {
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
 mod access;
+mod alerts;
 mod automations;
 mod cheat_repos;
 mod cheats_live;
@@ -2531,6 +2537,7 @@ mod devices;
 mod events;
 mod health;
 mod helper_send;
+mod home_assistant;
 mod install_runs;
 mod link;
 mod ops;

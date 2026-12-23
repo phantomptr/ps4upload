@@ -65,6 +65,17 @@ pub enum Action {
 }
 
 impl Action {
+    /// As it is stored, and as alerts.rs knows it.
+    fn name(self) -> &'static str {
+        match self {
+            Action::SaveBackup => "save_backup",
+            Action::CleanupScan => "cleanup_scan",
+            Action::Rest => "rest",
+            Action::Reminder => "reminder",
+            Action::Steps => "steps",
+        }
+    }
+
     /// The one step it stands for.
     fn step(self) -> Option<Step> {
         Some(match self {
@@ -621,6 +632,12 @@ impl Schedules {
             let id = task.id.clone();
             let steps = task.all_steps();
             let names: Vec<_> = steps.iter().map(Step::name).collect();
+            let told = (
+                st.clone(),
+                task.action,
+                task.label.clone(),
+                task.addr.clone(),
+            );
             ps4upload_core::clog!(Info, "schedule", "{id} ({}) starts", names.join(", "));
             // On a task of its own: one that panics still ends as a run that failed.
             let work = tokio::spawn(async move {
@@ -646,6 +663,12 @@ impl Schedules {
                 None,
                 &format!("scheduled task {id}: {}", r.message),
             );
+            // To the person's phone, when they asked for that. Not of a run they stopped.
+            if r.reason.as_deref() != Some("stopped") {
+                let (st, action, label, addr) = &told;
+                let addr = addr.as_deref();
+                crate::alerts::task_ended(st, action.name(), label, addr, r.ok, &r.message);
+            }
             if let Some(t) = me.lock().tasks.iter_mut().find(|t| t.id == id) {
                 t.last = Some(r);
                 t.started_ms = None;

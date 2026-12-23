@@ -5,9 +5,11 @@ import { EmptyState, Input, PageHeader, Tabs, tabId } from "../../components";
 import { Automations } from "../../components/Automations";
 import { SpeedLimit } from "../../components/SpeedLimitCard";
 import { AccessibilitySettings } from "../../components/settings/AccessibilitySettings";
+import { AlertsSettings } from "../../components/settings/AlertsSettings";
 import { AppUpdates } from "../../components/settings/AppUpdatesCard";
 import { BackupSettings } from "../../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../../components/settings/ExperimentalSettings";
+import { HomeAssistantSettings } from "../../components/settings/HomeAssistantSettings";
 import { KeepAwakeSettings, keepsScreenOnly } from "../../components/settings/KeepAwakeSettings";
 import { LinuxGraphicsSettings } from "../../components/settings/LinuxGraphicsSettings";
 import { EngineSettings } from "../../components/settings/EngineSettings";
@@ -282,6 +284,27 @@ function appGroups(): Group[] {
           words: ["toast", "notification", "message", "bell", "keep", "days"],
           full: true,
           node: <NotificationSettings />,
+        },
+        {
+          id: "alerts",
+          titleKey: "alerts_title",
+          words: ["alert", "phone", "push", "message", "ntfy", "discord", "telegram", "webhook", "quiet", "hot"],
+          full: true,
+          node: <AlertsSettings />,
+        },
+      ],
+    },
+    {
+      id: "home-assistant",
+      tab: "app",
+      titleKey: "ha_title",
+      entries: [
+        {
+          id: "homeassistant",
+          titleKey: "ha_title",
+          words: ["home assistant", "mqtt", "broker", "smart home", "wake", "rest", "temperature"],
+          full: true,
+          node: <HomeAssistantSettings />,
         },
       ],
     },

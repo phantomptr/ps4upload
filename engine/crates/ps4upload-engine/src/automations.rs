@@ -799,26 +799,112 @@ impl Live<'_> {
             Err(No::from_reply(status, &reply))
         }
     }
+}
 
-    /// What this engine does on the PS4 now, as words for the log.
-    fn own_work(&self) -> Vec<&'static str> {
-        let (st, addr) = (self.st, self.addr);
-        let mut out = crate::helper_send::running_on(st, addr);
-        if st.saves_auto.running_for(addr) || crate::console_backup::running_on(addr) {
-            out.push("backup");
-        }
-        if st.speed_tests.running_on(addr) {
-            out.push("speed test");
-        }
-        if crate::mesh_drive::syncing_on(addr) {
-            out.push("sync");
-        }
-        // A save copy, a restore, a delete: a request still being answered.
-        if crate::audit::under_way(addr) {
-            out.push("other work");
-        }
-        out
+/// What this engine does on the PS4 now, as words for the log.
+fn own_work(st: &AppState, addr: &str) -> Vec<&'static str> {
+    let mut out = crate::helper_send::running_on(st, addr);
+    if st.saves_auto.running_for(addr) || crate::console_backup::running_on(addr) {
+        out.push("backup");
     }
+    if st.speed_tests.running_on(addr) {
+        out.push("speed test");
+    }
+    if crate::mesh_drive::syncing_on(addr) {
+        out.push("sync");
+    }
+    // A save copy, a restore, a delete: a request still being answered.
+    if crate::audit::changing(addr) {
+        out.push("other work");
+    }
+    out
+}
+
+/// What stands against rest mode on the PS4 at `addr`, as a code and its detail: someone plays, or
+/// something is being done there, by this engine, another device or the PS4 itself. `Err`: it
+/// cannot be told, so the PS4 is left on. Automations and Home Assistant (console_look.rs) ask this.
+pub(crate) async fn in_use(
+    st: &AppState,
+    addr: &str,
+) -> Result<Option<(&'static str, String)>, String> {
+    use ps4upload_ava1::{classify, gen, CALL_TIMEOUT};
+    if let Some(friend) = crate::join::friends_playing(addr).into_iter().next() {
+        return Ok(Some(("friends_playing", friend)));
+    }
+    // An open room with nobody in it yet: friends were asked to come.
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    let here = |a: &str| ps4upload_ava1::client::host_of(a).to_ascii_lowercase() == host;
+    if crate::join::open_consoles().iter().any(|c| here(c)) {
+        return Ok(Some(("busy", "a Play Room is open".into())));
+    }
+    if st
+        .rp
+        .get(addr)
+        .is_some_and(|s| s.shared.phase() != crate::rp_ws::Phase::Idle)
+        || st.rp.running_on(here).is_some()
+    {
+        return Ok(Some(("remote_play", String::new())));
+    }
+    let c = st.client.as_ref().ok_or("the engine has no key")?;
+    // An open game counts when it is paused too: rest mode keeps it, but whoever plays on the
+    // TV right now would see the picture go.
+    let r = c
+        .call(
+            addr,
+            gen::METHOD_APP_LIFECYCLE,
+            br#"{"op":"running"}"#,
+            CALL_TIMEOUT,
+        )
+        .await
+        .map_err(|e| classify(&e).message)?;
+    let r: Value = serde_json::from_slice(&r).unwrap_or_default();
+    match r["running"].as_bool() {
+        Some(true) => {
+            let title = r["title_id"].as_str().unwrap_or_default().to_string();
+            return Ok(Some(("game_open", title)));
+        }
+        Some(false) => {}
+        None => return Err("the PS4 did not say whether a game is open".into()),
+    }
+    // The other devices, and this one's own windows.
+    let others = crate::mesh_api::others_on(st, addr).await?;
+    let (mut plays, mut work) = work_in(&crate::mesh_api::windows_on(addr));
+    let mut who = Vec::new();
+    for d in &others {
+        let (p, w) = work_in(d["items"].as_array().map_or(&[], Vec::as_slice));
+        plays |= p;
+        if w {
+            work = true;
+            who.push(d["name"].as_str().unwrap_or("another device").to_string());
+        }
+    }
+    if plays {
+        return Ok(Some(("remote_play", String::new())));
+    }
+    // What the PS4 itself is at (Minion's installs and saves, an extract, a copy).
+    let status = c
+        .node_status(addr)
+        .await
+        .map_err(|e| classify(&e).message)?;
+    let there = crate::busy_of(&status).ok_or("this helper does not say what it does")?;
+    let jobs = c.job_list(addr).await.map_err(|e| classify(&e).message)?;
+    let mut doing: Vec<String> = own_work(st, addr).into_iter().map(String::from).collect();
+    doing.extend(who);
+    if let Some(there) = there.as_object() {
+        doing.extend(
+            there
+                .iter()
+                .filter(|(_, v)| !matches!(v, Value::Null | Value::Bool(false)) && **v != 0)
+                .map(|(k, _)| format!("{k} on the PS4")),
+        );
+    }
+    if jobs.iter().any(|j| j.state == 0) {
+        doing.push("a job on the PS4".into());
+    }
+    if work && doing.is_empty() {
+        doing.push("other work".into());
+    }
+    Ok((!doing.is_empty()).then(|| ("busy", doing.join(", "))))
 }
 
 /// The work among `items` (what a device says it does on a PS4). A line of Activity about an
@@ -874,78 +960,7 @@ impl World for Live<'_> {
     }
 
     async fn in_use(&self) -> Result<Option<(&'static str, String)>, String> {
-        use ps4upload_ava1::{classify, gen, CALL_TIMEOUT};
-        let (st, addr) = (self.st, self.addr);
-        if let Some(friend) = crate::join::friends_playing(addr).into_iter().next() {
-            return Ok(Some(("friends_playing", friend)));
-        }
-        if st
-            .rp
-            .get(addr)
-            .is_some_and(|s| s.shared.phase() != crate::rp_ws::Phase::Idle)
-        {
-            return Ok(Some(("remote_play", String::new())));
-        }
-        let c = st.client.as_ref().ok_or("the engine has no key")?;
-        // An open game counts when it is paused too: rest mode keeps it, but whoever plays on the
-        // TV right now would see the picture go.
-        let r = c
-            .call(
-                addr,
-                gen::METHOD_APP_LIFECYCLE,
-                br#"{"op":"running"}"#,
-                CALL_TIMEOUT,
-            )
-            .await
-            .map_err(|e| classify(&e).message)?;
-        let r: Value = serde_json::from_slice(&r).unwrap_or_default();
-        match r["running"].as_bool() {
-            Some(true) => {
-                let title = r["title_id"].as_str().unwrap_or_default().to_string();
-                return Ok(Some(("game_open", title)));
-            }
-            Some(false) => {}
-            None => return Err("the PS4 did not say whether a game is open".into()),
-        }
-        // The other devices, and this one's own windows.
-        let others = crate::mesh_api::others_on(st, addr).await?;
-        let (mut plays, mut work) = work_in(&crate::mesh_api::windows_on(addr));
-        let mut who = Vec::new();
-        for d in &others {
-            let (p, w) = work_in(d["items"].as_array().map_or(&[], Vec::as_slice));
-            plays |= p;
-            if w {
-                work = true;
-                who.push(d["name"].as_str().unwrap_or("another device").to_string());
-            }
-        }
-        if plays {
-            return Ok(Some(("remote_play", String::new())));
-        }
-        // What the PS4 itself is at (Minion's installs and saves, an extract, a copy).
-        let status = c
-            .node_status(addr)
-            .await
-            .map_err(|e| classify(&e).message)?;
-        let there = crate::busy_of(&status).ok_or("this helper does not say what it does")?;
-        let jobs = c.job_list(addr).await.map_err(|e| classify(&e).message)?;
-        let mut doing: Vec<String> = self.own_work().into_iter().map(String::from).collect();
-        doing.extend(who);
-        if let Some(there) = there.as_object() {
-            doing.extend(
-                there
-                    .iter()
-                    .filter(|(_, v)| !matches!(v, Value::Null | Value::Bool(false)) && **v != 0)
-                    .map(|(k, _)| format!("{k} on the PS4")),
-            );
-        }
-        if jobs.iter().any(|j| j.state == 0) {
-            doing.push("a job on the PS4".into());
-        }
-        if work && doing.is_empty() {
-            doing.push("other work".into());
-        }
-        Ok((!doing.is_empty()).then(|| ("busy", doing.join(", "))))
+        in_use(self.st, self.addr).await
     }
 
     async fn rest(&self) -> Result<(), No> {
