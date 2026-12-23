@@ -77,6 +77,7 @@ import { pushNotice } from "../../state/toasts";
 import { useRunningGame } from "../Play/game/runningGame";
 import { useStreamLaunch } from "../Play/game/streamLaunch";
 import { GameCheats } from "../Cheats";
+import { OfflineBackups } from "../../components/OfflineBackups";
 import { SavesView } from "../Saves";
 import { SharePanel } from "../Share/SharePanel";
 import { CardTitle } from "./CardTitle";
@@ -457,7 +458,12 @@ function Hub({
       />
       <div id="game-panel" role="tabpanel" aria-labelledby={tabId("game", tab)} className="flex flex-col gap-4">
       {tab === "cheats" && (addr ? <GameCheats key={addr} addr={addr} titleId={t.titleId} /> : <NeedConsole />)}
-      {tab === "saves" && (addr ? <SavesView key={addr} addr={addr} name={name} only={t.titleId} /> : <NeedConsole />)}
+      {tab === "saves" && (addr ? <SavesView key={addr} addr={addr} name={name} only={t.titleId} /> : (
+        <>
+          <NeedConsole />
+          <OfflineBackups only={t.titleId} nameOf={() => t.name} />
+        </>
+      ))}
       {(tab === "cheats" || tab === "saves") && addr && ps4 && (
         <p className="-mb-1 text-xs text-[var(--color-muted)]" data-testid="game-tab-console">
           {tr(t.installed ? "game_tab_on" : "game_tab_not_on", { name: consoleName })}

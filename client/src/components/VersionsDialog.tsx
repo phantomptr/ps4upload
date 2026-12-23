@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArchiveRestore, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArchiveRestore, FolderOpen, Loader2, Pencil, Trash2 } from "lucide-react";
 import { deleteSaveBackup, fetchServerSave, listSaveBackups, listServerSaves, nameSaveBackup, type SaveVersion, type ServerSaveVersion } from "../api/engine";
 import { Button } from "./Button";
 import { useConfirm, usePrompt } from "./ConfirmDialog";
@@ -20,6 +20,7 @@ export function VersionsDialog({
   titleId,
   name,
   onRestore,
+  onOtherFolder,
   onClose,
 }: {
   titleId: string;
@@ -27,6 +28,8 @@ export function VersionsDialog({
   /** Put this backup back (the restore asks first, and says so when another PS4 made it). Left out
    *  while no PS4 answers. */
   onRestore?: (folder: string, from: MadeOn) => void;
+  /** Put back one that is not listed: kept in another folder. */
+  onOtherFolder?: () => void;
   onClose: () => void;
 }) {
   const tr = useTr();
@@ -34,7 +37,8 @@ export function VersionsDialog({
   const consoles = useConsolesStore((s) => s.consoles);
   const [list, setList] = useState<SaveVersion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [onServer, setOnServer] = useState<ServerSaveVersion[]>([]);
+  // null until the server answered (or has none set).
+  const [onServer, setOnServer] = useState<ServerSaveVersion[] | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   // The server's backup being copied here.
   const [fetching, setFetching] = useState<string | null>(null);
@@ -63,7 +67,9 @@ export function VersionsDialog({
         if (!gone) setOnServer(r);
       })
       .catch((e) => {
-        if (!gone) setServerError(errorText(tr, e));
+        if (gone) return;
+        setServerError(errorText(tr, e));
+        setOnServer([]);
       });
     return () => {
       gone = true;
@@ -72,7 +78,7 @@ export function VersionsDialog({
 
   // Only what is not here as well: a copy here is named as on the server.
   const names = new Set((list ?? []).map((v) => v.folder.split(/[\\/]/).pop()));
-  const elsewhere = list ? onServer.filter((v) => !names.has(v.version) && !names.has(`${v.version}-from-server`)) : [];
+  const elsewhere = list ? (onServer ?? []).filter((v) => !names.has(v.version) && !names.has(`${v.version}-from-server`)) : [];
 
   const restoreFromServer = async (v: ServerSaveVersion) => {
     setFetching(`${v.console}/${v.version}`);
@@ -148,14 +154,16 @@ export function VersionsDialog({
             }}
           />
         )}
-        {!list && !error && (
+        {/* "None" only once every place was read: it was said while the server was still being asked,
+            and when it did not answer, under a row that said "Backed up 2 hours ago". */}
+        {((!list && !error) || (list?.length === 0 && onServer === null)) && (
           <p className="flex items-center gap-2 text-[var(--color-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             {tr("loading")}
           </p>
         )}
         {changeError && <ErrorCard words={changeError} onDismiss={() => setChangeError(null)} />}
-        {list && list.length === 0 && <p className="text-[var(--color-muted)]">{tr("versions_none")}</p>}
+        {list?.length === 0 && onServer?.length === 0 && !serverError && <p className="text-[var(--color-muted)]">{tr("versions_none")}</p>}
         {list && list.length > 0 && (
           <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto">
             {list.map((v) => (
@@ -223,9 +231,20 @@ export function VersionsDialog({
             <h3 className="font-semibold">{tr("versions_server_title")}</h3>
             {elsewhere.length > 0 && <p className="text-xs text-[var(--color-muted)]">{tr("versions_server_hint")}</p>}
             {serverError && (
-              <p role="alert" className="text-xs text-[var(--color-bad)]">
-                {serverError}
-              </p>
+              <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-bad)]">
+                <span className="min-w-0 flex-1 basis-40">{serverError}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setServerError(null);
+                    setOnServer(null);
+                    setAgain((n) => n + 1);
+                  }}
+                >
+                  {tr("retry")}
+                </Button>
+              </div>
             )}
             <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
               {elsewhere.map((v) => {
@@ -257,7 +276,13 @@ export function VersionsDialog({
             </ul>
           </section>
         )}
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          {onOtherFolder && (
+            <Button variant="ghost" onClick={onOtherFolder} data-testid="versions-other-folder">
+              <FolderOpen className="h-4 w-4" aria-hidden />
+              {tr("versions_other_folder", undefined, "Restore from another folder…")}
+            </Button>
+          )}
           <Button onClick={onClose}>{tr("close")}</Button>
         </div>
         {confirmDialog}

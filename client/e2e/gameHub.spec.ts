@@ -360,3 +360,25 @@ test("the Updates tab lists the game's updates only", async ({ page }) => {
   await expect(panel.getByRole("button", { name: /^Install/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+for (const has of ["no saves of it", "not answering", "no PS4 at all"] as const)
+  test(`the Saves tab shows this game's backups, with ${has}`, async ({ page }) => {
+    const { allow } = watchErrors(page);
+    allow(/status of 502/);
+    if (has !== "no PS4 at all") await seedConsole(page);
+    const row = (id: string) => ({ title_id: id, folder: `/b/${id}/20261208-093000`, created: "20261208-093000", users: ["10c8cf6e"], files: 2, bytes: 10 });
+    await mockEngine(page, (path, req) => {
+      if (path === "/api/collection/games/CUSA07211") return { body: INSTALLED };
+      if (path === "/api/ps4/saves") return has === "not answering" ? { status: 502, body: { error: "no answer", reason: "unreachable" } } : { body: { titles: [] } };
+      if (path === "/api/ps4/saves/backups") {
+        const only = new URL(req.url()).searchParams.get("title_id");
+        return { body: { dir: "/b", backups: ["CUSA07211", "CUSA00002"].filter((id) => !only || id === only).map(row) } };
+      }
+      return undefined;
+    });
+    await page.goto("/#/games/CUSA07211?tab=saves");
+    await expect(heading(page, "Game One")).toBeVisible();
+    if (!(await page.getByRole("button", { name: "Versions (1)" }).isVisible())) await page.getByRole("tab", { name: "Saves" }).click();
+    await page.getByRole("button", { name: "Versions (1)" }).click();
+    await expect(page.getByRole("dialog", { name: "Backups of" })).toContainText("/b/CUSA07211/20261208-093000");
+  });

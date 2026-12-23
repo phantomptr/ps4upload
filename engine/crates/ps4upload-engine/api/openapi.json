@@ -33972,7 +33972,7 @@
     },
     "/api/ps4/saves/backup": {
       "post": {
-        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`,\nwith `backup.json` describing it. Read-only on the PS4.",
+        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`\n(`dest`: the backup folder of the automatic backups when left out),\nwith `backup.json` describing it. Read-only on the PS4.",
         "requestBody": {
           "content": {
             "application/json": {
