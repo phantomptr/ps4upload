@@ -1,10 +1,11 @@
-/** Activity's figures for the last 30 days, and the scheduled tasks that were missed. */
+/** Activity's figures for the last 30 days, and the automations that were missed. */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CalendarX2, Play } from "lucide-react";
 import { listSchedules, runSchedule, updateSchedule, type ScheduledTask } from "../api/engine";
 import { Button, Card, ErrorCard } from "../components";
 import type { ActivityEntry } from "../lib/activity";
+import { taskName } from "../lib/schedules";
 import { activityStats, STATS_DAYS } from "../lib/activityStats";
 import { logAction } from "../lib/appLog";
 import { formatBytes } from "../lib/format";
@@ -43,7 +44,7 @@ export function StatsCard({ entries }: { entries: readonly ActivityEntry[] }) {
   );
 }
 
-/** Scheduled tasks whose time came while the engine was not running: run them now, or let it go. */
+/** Automations whose time came while the engine was not running: run them now, or let it go. */
 export function MissedSchedules() {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
@@ -89,7 +90,7 @@ export function MissedSchedules() {
               <CalendarX2 className="h-5 w-5 shrink-0 text-[var(--color-warn)]" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium" dir="auto">
-                  {t.label || tr(`schedule_action_${t.action}`)}
+                  {taskName(t, tr)}
                 </p>
                 <p className="text-xs text-[var(--color-muted)]">{tr("schedule_missed", { time: dateText(t.missedMs ?? 0) })}</p>
               </div>
