@@ -495,7 +495,7 @@ impl AutoBackup {
                     trigger = "closed";
                 }
             }
-            if due {
+            if due && !crate::falls_asleep::resting(&addr).await {
                 self.spawn_pass_with(st.clone(), addr, trigger, None);
             }
         }

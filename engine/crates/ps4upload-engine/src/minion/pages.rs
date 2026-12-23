@@ -284,11 +284,12 @@ impl Pg {
         if crate::link::is_link(src) {
             return true;
         }
-        let is_pkg = src.to_ascii_lowercase().ends_with(".pkg");
         if crate::sources::path::is_remote(src) {
-            return is_pkg && !src.split('/').any(|s| s == "..");
+            // (A package in parts is put together only on a drive of this computer.)
+            return src.to_ascii_lowercase().ends_with(".pkg")
+                && !src.split('/').any(|s| s == "..");
         }
-        if !is_pkg {
+        if !crate::split_pkg::is_package_name(src) {
             return false;
         }
         if self.in_library(src).await {

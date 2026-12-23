@@ -60,7 +60,7 @@ const ROOM_FOR_TWO = "group-hover:pe-[4.75rem] group-focus-within:pe-[4.75rem]";
 
 /**
  * Desktop: a labelled sidebar the person can collapse to icons. The brand and version on top,
- * the PS4 on show as a card, then Home, Remote Play, Bug Report and Thanks, the pinned screens,
+ * the saved PS4s (layout/ConsoleSwitcher), then Home, Remote Play, Bug Report and Thanks, the pinned screens,
  * and the sections (each folds away). A row's pin and hide buttons show on hover; the arrow key
  * toward them reaches them from the keyboard. More at the foot lists every screen.
  */
@@ -230,7 +230,7 @@ function Sidebar() {
         )}
       </div>
 
-      {!collapsed && <ConsoleSwitcher />}
+      <ConsoleSwitcher collapsed={collapsed} />
 
       <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 [overscroll-behavior:contain]">
         <ul className="space-y-1">{FIXED_NAV_ITEMS.map((item) => renderItem(item, "fixed"))}</ul>
@@ -341,9 +341,9 @@ function PhoneNav() {
 }
 
 /**
- * The window: the sidebar beside the screen on a desktop, with the console tabs and the top
- * bar's buttons above the screen and the status line under it. On a phone: a bar with the
- * app's name and the console tabs on top, and a floating bar of screens at the bottom.
+ * The window: the sidebar beside the screen on a desktop, with the top bar's buttons above the
+ * screen and the status line under it. On a phone: a bar with the PS4 on show and the way to
+ * another on top, and a floating bar of screens at the bottom.
  */
 export default function AppShell({ children }: { children: ReactNode }) {
   const anyRunning = useRunning().length > 0;

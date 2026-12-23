@@ -10,6 +10,8 @@ struct Pretend {
     /// Looks after a wake until its helper answers; None: it never wakes.
     wakes_after: Option<u32>,
     wake_says: Option<No>,
+    /// Looks until it has fallen asleep.
+    settles_after: u32,
     in_use: Option<(&'static str, String)>,
     /// In use only for this many looks.
     in_use_for: Option<u32>,
@@ -73,6 +75,15 @@ impl World for Fake {
             }
         }
         p.seen.unwrap_or(Seen::Rests)
+    }
+    async fn settled(&self) -> bool {
+        let mut p = self.p();
+        let done = p.settles_after == 0;
+        p.settles_after = p.settles_after.saturating_sub(1);
+        if !done {
+            p.log.push("falling asleep".into());
+        }
+        done
     }
     async fn wake(&self) -> Result<(), No> {
         let mut p = self.p();
@@ -294,6 +305,42 @@ async fn a_ps4_that_does_not_wake_ends_it() {
     let r = go(&f, &[Step::Wake, Step::BackUpSaves, Step::Rest]).await;
     assert_eq!(r.codes(), ["no_wake"]);
     assert_eq!(f.log(), ["wake"], "nothing else was tried");
+}
+
+/// A PS4 Pro that was asked to work while it fell asleep needed its power button.
+#[tokio::test]
+async fn nothing_is_asked_of_a_ps4_that_falls_asleep() {
+    // Rest mode: the run ends once it has settled.
+    let f = fake(Pretend {
+        settles_after: 3,
+        ..on()
+    });
+    let r = go(&f, &[Step::Rest]).await;
+    assert_eq!(r.codes(), ["resting"]);
+    let asleep = "falling asleep";
+    assert_eq!(f.log(), ["rest", asleep, asleep, asleep]);
+    // A wake meanwhile would be lost: it is sent after that.
+    let f = fake(Pretend {
+        settles_after: 2,
+        wakes_after: Some(1),
+        ..Pretend::default()
+    });
+    let r = go(&f, &[Step::Wake, Step::CleanupScan]).await;
+    assert_eq!(r.codes()[0], "awake");
+    assert_eq!(f.log()[..3], [asleep, asleep, "wake"]);
+    // Work without a wake is not started on it.
+    let f = fake(Pretend {
+        settles_after: 2,
+        ..Pretend::default()
+    });
+    assert_eq!(go(&f, &[Step::CleanupScan]).await.codes(), ["no_answer"]);
+    // One that never settles does not hold the run for ever.
+    let f = fake(Pretend {
+        settles_after: 10_000,
+        ..on()
+    });
+    assert_eq!(go(&f, &[Step::Rest]).await.codes(), ["resting"]);
+    assert!(f.p().clock <= FALLS_ASLEEP + Duration::from_secs(10));
 }
 
 #[tokio::test]
@@ -721,6 +768,31 @@ fn a_package_that_is_still_arriving_is_left() {
     );
 }
 
+/// A later part with no first part beside it is left alone; a package that only has such a name is not.
+#[test]
+fn a_later_part_alone_in_the_folder_is_not_installed() {
+    let d = crate::library::fixture::temp_dir("automation-later");
+    std::fs::write(d.join("Game_2.pkg"), vec![7u8; 5000]).unwrap();
+    crate::library::fixture::write(&d, "Named_2.pkg", &Default::default());
+    let pkgs = list_folder(&d)
+        .unwrap()
+        .into_iter()
+        .map(|files| Pkg {
+            key: name_of(&files[0]),
+            fresh: false,
+            read: crate::library::read_package(&files[0]),
+            path: files[0].clone(),
+        })
+        .collect();
+    let found = choose(pkgs, &[]);
+    assert_eq!(found.left, ["Game_2.pkg"]);
+    assert_eq!(
+        found.take.iter().map(|(_, k)| k).collect::<Vec<_>>(),
+        ["Named_2.pkg"]
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn a_folder_lists_whole_packages_and_a_split_one_once() {
     let d = crate::library::fixture::temp_dir("automation-folder");
@@ -733,6 +805,9 @@ fn a_folder_lists_whole_packages_and_a_split_one_once() {
         "Split_0.pkg",
         "Split_1.pkg",
         "Split_2.pkg",
+        "c.pkg.001",
+        "c.pkg.002",
+        "d.pkg.002",
     ] {
         std::fs::write(d.join(n), b"x").unwrap();
     }
@@ -746,7 +821,8 @@ fn a_folder_lists_whole_packages_and_a_split_one_once() {
         [
             vec!["B.PKG"],
             vec!["Split_0.pkg", "Split_1.pkg", "Split_2.pkg"],
-            vec!["a.pkg"]
+            vec!["a.pkg"],
+            vec!["c.pkg.001", "c.pkg.002"]
         ]
     );
     assert!(list_folder(&d.join("none")).is_err());

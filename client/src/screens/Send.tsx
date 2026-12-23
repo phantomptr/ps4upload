@@ -42,13 +42,13 @@ import {
   canRemove,
   installSummary,
   isPackageLink,
-  isPackagePath,
   packageKindKey,
   showsBar,
   type InstallItem,
   type InstallProblem,
   type InstallRowState,
 } from "../lib/install";
+import { isInstallPath } from "../lib/pkgParts";
 import { errorText, plainText, withDetails } from "../lib/errorText";
 import { logAction } from "../lib/appLog";
 import { errorWords, useActivity } from "../state/activity";
@@ -150,8 +150,8 @@ function SendView({ addr }: { addr: string }) {
       setBatch((rows) => addRows(rows, paths));
       return;
     }
-    const pkgs = paths.filter(isPackagePath);
-    const others = paths.filter((p) => !isPackagePath(p));
+    const pkgs = paths.filter(isInstallPath);
+    const others = paths.filter((p) => !isInstallPath(p));
     if (pkgs.length > 0) setPending((prev) => [...(prev ?? []), ...pkgs]);
     if (others.length > 0) setToUpload((prev) => [...prev, ...others.filter((p) => !prev.includes(p))]);
     if (paths.length > 0) setNotice(null);
@@ -221,7 +221,7 @@ function SendView({ addr }: { addr: string }) {
     try {
       addLocal(
         what === "packages"
-          ? await pickPackages(tr("install_pick"), tr("install_pkg_filter"))
+          ? await pickPackages(tr("install_pick"), tr("install_pkg_filter"), { parts: true })
           : what === "files"
             ? await pickFiles(tr("upload_pick_files"))
             : await pickFolder(tr("upload_pick_folder")),

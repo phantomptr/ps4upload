@@ -41,7 +41,7 @@ export function whyText(tr: Tr, why: string | null): string | null {
 
 export interface OutCardProps {
   view: SelfView | null;
-  /** The PS4s in the app, and the one a code would be for: the console tab picked at the top. */
+  /** The PS4s in the app, and the one a code would be for: the one on show. */
   consoles: Array<{ host: string; name: string }>;
   addr: string | null;
   leftS: number;
@@ -340,7 +340,7 @@ export function AnotherDevice({ code, onRoomCode }: { code: string | null; onRoo
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, []);
-  // Another console tab: what went wrong was about the one before.
+  // Another PS4 picked: what went wrong was about the one before.
   const [failedFor, setFailedFor] = useState(addr);
   if (failedFor !== addr) {
     setFailedFor(addr);

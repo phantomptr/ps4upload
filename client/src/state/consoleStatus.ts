@@ -1,6 +1,5 @@
 /**
- * Every saved PS4's light for the shell (console tabs, the sidebar's console card, the status
- * bar): one quiet status call per PS4 every 10 seconds while the window is visible, sooner while
+ * Every saved PS4's light for the shell (the console switcher, the status bar): one quiet status call per PS4 every 10 seconds while the window is visible, sooner while
  * a failure is being confirmed (lib/statusSchedule). Screens that need more (drives,
  * temperatures) keep their own calls (lib/useConsoleStatus).
  */

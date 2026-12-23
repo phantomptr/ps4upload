@@ -88,7 +88,7 @@ describe("Play on your other device", () => {
     expect(html).not.toContain('data-testid="pfd-start"');
     expect(card({ view: null, failed: "not_paired", leftS: 0 })).toContain('data-testid="pfd-set-up"');
   });
-  it("is for the console tab picked at the top, named when there are several, and asks for one when there is none", () => {
+  it("is for the PS4 on show, named when there are several, and asks for one when there is none", () => {
     const idle = { view: readSelfView({ ...RAW, code: null }), leftS: 0 };
     expect(card(idle)).not.toContain('data-testid="pfd-for"');
     const two = card({ ...idle, consoles: [{ host: PS4, name: "Living room" }, { host: "192.168.1.101", name: "Bedroom" }] });

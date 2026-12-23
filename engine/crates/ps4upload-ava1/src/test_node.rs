@@ -886,22 +886,27 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 text(reply)
             }
             // As payload/src/install.c says what cannot be installed.
-            Some("start") if b["path"] == "/data/pkg/none.pkg" => {
+            Some("start" | "check") if b["path"] == "/data/pkg/none.pkg" => {
                 text(json!({ "ok": false, "err": "not_a_package", "errno": 2 }))
             }
-            Some("start") if b["path"] == "/data/pkg/text.pkg" => {
+            Some("start" | "check") if b["path"] == "/data/pkg/text.pkg" => {
                 text(json!({ "ok": false, "err": "not_a_package", "errno": 22 }))
             }
-            Some("start") if b["path"] == "/data/pkg/Set_0.pkg" => {
+            Some("start" | "check") if b["path"] == "/data/pkg/Set_0.pkg" => {
                 text(json!({ "ok": false, "err": "part_missing", "part": "Set_1.pkg" }))
             }
-            Some("start") if b["path"] == "/data/pkg/theme.pkg" => {
+            Some("start" | "check") if b["path"] == "/data/pkg/theme.pkg" => {
                 text(json!({ "ok": false, "err": "unsupported_type", "type": 27 }))
             }
             Some("start") => text(
                 json!({ "ok": true, "task": 7, "content_id": "UP0000-CUSA00001_00-0000000000000000",
                                           "title_id": "CUSA00001", "type": "PS4GD", "size": 10, "patch": false }),
             ),
+            // A helper from before `check`.
+            Some("check") if b["path"] == "/data/pkg/before.pkg" => {
+                text(json!({ "ok": false, "err": "bad_request" }))
+            }
+            Some("check") => text(json!({ "ok": true })),
             Some("status") => text(
                 json!({ "ok": true, "task": 7, "transferred": 10, "length": 10, "error": "0x00000000",
                                            "rest_sec": 0, "preparing": 100, "local_copy": 100 }),

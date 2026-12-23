@@ -150,7 +150,11 @@ int mpk_read_info(mpk_read_fn rd, void *arg, uint64_t file_size, mpk_info_t *out
 /* ---- sources ---- */
 
 const char *const mpk_roots[] = { "/data",     "/mnt/usb0", "/mnt/usb1", "/mnt/usb2", "/mnt/usb3",
-                                  "/mnt/usb4", "/mnt/usb5", "/mnt/usb6", "/mnt/usb7", "/mnt/ext0" };
+                                  "/mnt/usb4", "/mnt/usb5", "/mnt/usb6", "/mnt/usb7", "/mnt/ext0"
+#ifdef MPK_TEST_ROOT
+                                  , MPK_TEST_ROOT
+#endif
+};
 const int mpk_n_roots = (int)(sizeof mpk_roots / sizeof mpk_roots[0]);
 
 /* A '/'-separated relative path: names that are not "", "." or ".."; printable (UTF-8 allowed), no

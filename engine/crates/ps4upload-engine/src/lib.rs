@@ -65,6 +65,7 @@ pub mod drive_names;
 pub mod event_journal;
 pub mod events;
 pub mod experimental;
+pub mod falls_asleep;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
@@ -886,6 +887,7 @@ pub fn router(state: AppState) -> Router {
             post(wake_login::answer),
         )
         .route("/api/ps4/install", post(api::install_start))
+        .route("/api/ps4/install/check", post(api::install_check))
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/install/links", get(pkg_host::links))

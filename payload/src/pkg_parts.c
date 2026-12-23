@@ -15,7 +15,7 @@
 /* How far past a missing number a later part is looked for. */
 #define GAP_LOOK 8u
 
-typedef enum { LAY_SUFFIX, LAY_NAMED } layout_t;
+typedef enum { LAY_SUFFIX, LAY_NAMED, LAY_COUNTED } layout_t;
 
 typedef struct {
     uint64_t size;
@@ -25,8 +25,9 @@ typedef struct {
 
 struct pkg_parts {
     char lead[PKG_PARTS_PATH_MAX];
-    size_t base_len; /* LAY_NAMED: lead's length up to and with the '_' */
+    size_t base_len; /* LAY_NAMED, LAY_COUNTED: lead's length up to and with the '_' or '.' */
     uint8_t width0;  /* digits of the first part's number, 0 when it is not named so */
+    uint8_t first;   /* LAY_COUNTED: the first part's number, 0 or 1 */
     layout_t layout;
     unsigned n, cap;
     part_t *part;
@@ -49,11 +50,39 @@ static unsigned part_zero_digits(const char *name) {
     return i > 0 && name[i - 1] == '_' && d < 10 ? (unsigned)d : 0;
 }
 
-/* Number `k` in layout `lay` (LAY_NAMED spelled `width` wide, the ending as the first one's). */
+/* "<base>.pkg.<digits>": how many digits, else 0. */
+static unsigned dotted_digits(const char *name) {
+    size_t n = strlen(name), d = 0;
+    while (d < n && name[n - 1 - d] >= '0' && name[n - 1 - d] <= '9') d++;
+    return d && d <= 9 && n >= d + 6 && name[n - 1 - d] == '.' && !strncasecmp(name + n - 1 - d - 4, ".pkg", 4)
+               ? (unsigned)d
+               : 0;
+}
+
+/* "<base>.pkg.001" or "<base>.pkg.000": the digits of its number, else 0. *first is the number. */
+static unsigned counted_digits(const char *name, unsigned *first) {
+    unsigned d = dotted_digits(name);
+    unsigned long k = d ? strtoul(name + strlen(name) - d, NULL, 10) : 9;
+    if (d < 2 || k > 1) return 0;
+    *first = (unsigned)k;
+    return d;
+}
+
+int pkg_parts_counted_first(const char *path) {
+    unsigned first;
+    return counted_digits(base_name(path), &first) != 0;
+}
+
+/* Part `i`'s number (i >= 1) in layout `lay`. */
+static unsigned number_of(const pkg_parts_t *p, layout_t lay, unsigned i) {
+    return lay == LAY_SUFFIX ? i - 1 : lay == LAY_NAMED ? i : i + p->first;
+}
+
+/* Number `k` in layout `lay` (LAY_NAMED, LAY_COUNTED spelled `width` wide, the ending as the first one's). */
 static int name_part(const pkg_parts_t *p, layout_t lay, unsigned k, unsigned width, char *out, size_t cap) {
-    int w = lay == LAY_NAMED ? snprintf(out, cap, "%.*s%0*u%s", (int)p->base_len, p->lead, (int)width, k,
-                                        p->lead + strlen(p->lead) - 4)
-                             : snprintf(out, cap, "%s.%u", p->lead, k);
+    int w = lay == LAY_SUFFIX ? snprintf(out, cap, "%s.%u", p->lead, k)
+                              : snprintf(out, cap, "%.*s%0*u%s", (int)p->base_len, p->lead, (int)width, k,
+                                         lay == LAY_NAMED ? p->lead + strlen(p->lead) - 4 : "");
     return w > 0 && (size_t)w < cap ? 0 : -1;
 }
 
@@ -63,7 +92,10 @@ static int regular(const char *path, struct stat *st) { return lstat(path, st) =
 static int find_number(const pkg_parts_t *p, layout_t lay, unsigned k, char *path, size_t cap, struct stat *st,
                        unsigned *width) {
     unsigned widths[4] = { p->width0, 1, 2, 3 }, i;
-    if (lay == LAY_SUFFIX) return name_part(p, lay, k, 0, path, cap) == 0 && regular(path, st);
+    if (lay != LAY_NAMED) {
+        *width = lay == LAY_COUNTED ? p->width0 : 0;
+        return name_part(p, lay, k, *width, path, cap) == 0 && regular(path, st);
+    }
     if (!p->width0) return 0;
     for (i = 0; i < 4; i++) {
         if (name_part(p, lay, k, widths[i], path, cap) != 0 || !regular(path, st)) continue;
@@ -125,7 +157,7 @@ pkg_parts_t *pkg_parts_find(const char *first, const char **cause) {
     pkg_parts_t *p = calloc(1, sizeof *p);
     char *path = malloc(PKG_PARTS_PATH_MAX);
     struct stat st;
-    unsigned k, width = 0;
+    unsigned k, width = 0, num = 0;
     const char *why = "no_memory";
     if (!p || !path) goto fail;
     p->fd = -1;
@@ -143,6 +175,18 @@ pkg_parts_t *pkg_parts_find(const char *first, const char **cause) {
     }
     if (add(p, &st, 0) != 0) goto fail;
     p->declared = declared_size(first);
+    p->width0 = (uint8_t)counted_digits(base_name(first), &num);
+    if (p->width0) {
+        p->layout = LAY_COUNTED;
+        p->first = (uint8_t)num;
+        p->base_len = strlen(first) - p->width0;
+        for (k = 1; k <= PKG_PARTS_MAX && !whole(p) &&
+                    find_number(p, LAY_COUNTED, number_of(p, LAY_COUNTED, k), path, PKG_PARTS_PATH_MAX, &st, &width);
+             k++)
+            if (add(p, &st, width) != 0) goto fail;
+        free(path);
+        return p;
+    }
     p->width0 = (uint8_t)part_zero_digits(base_name(first));
     p->layout = LAY_SUFFIX;
     if (p->width0) {
@@ -201,7 +245,7 @@ uint64_t pkg_parts_total(const pkg_parts_t *p) { return p->total; }
 int pkg_parts_path(const pkg_parts_t *p, unsigned i, char *out, size_t cap) {
     if (i >= p->n) return -1;
     if (i == 0) return snprintf(out, cap, "%s", p->lead) < (int)cap ? 0 : -1;
-    return name_part(p, p->layout, p->layout == LAY_NAMED ? i : i - 1, p->part[i].width, out, cap);
+    return name_part(p, p->layout, number_of(p, p->layout, i), p->part[i].width, out, cap);
 }
 
 long long pkg_parts_pread(pkg_parts_t *p, void *buf, size_t n, uint64_t off) {
@@ -252,9 +296,14 @@ int pkg_parts_read(void *ctx, uint64_t off, void *buf, size_t len) {
 int pkg_parts_is_later(const char *path) {
     char first[PKG_PARTS_PATH_MAX];
     size_t n = strlen(path), i, d = 0;
-    unsigned w;
+    unsigned w, num = 0;
     int zeros = 1;
     struct stat st;
+    if (counted_digits(base_name(path), &num) && num == 1 && n < sizeof first) {
+        memcpy(first, path, n + 1);
+        first[n - 1] = '0';
+        return regular(first, &st) && !has_package_head(path);
+    }
     if (n < 6 || n >= sizeof first || strcasecmp(path + n - 4, ".pkg") != 0) return 0;
     for (i = n - 4; i > 0 && path[i - 1] >= '0' && path[i - 1] <= '9'; i--, d++)
         if (path[i - 1] != '0') zeros = 0;
@@ -264,6 +313,24 @@ int pkg_parts_is_later(const char *path) {
             regular(first, &st))
             return !has_package_head(path);
     return 0;
+}
+
+int pkg_parts_bare_later(const char *path) {
+    const char *name = base_name(path);
+    size_t n = strlen(name), i;
+    unsigned d = dotted_digits(name), num;
+    struct stat st;
+    if (d) {
+        if (d > 1 && counted_digits(name, &num)) return 0; /* .001, .000: a first part */
+    } else {
+        int zeros = 1;
+        if (n < 6 || strcasecmp(name + n - 4, ".pkg") != 0) return 0;
+        for (i = n - 4; i > 0 && name[i - 1] >= '0' && name[i - 1] <= '9'; i--, d++)
+            if (name[i - 1] != '0') zeros = 0;
+        if (!d || d > 9 || zeros || i == 0 || name[i - 1] != '_') return 0;
+    }
+    /* One too short for a header is still being copied, or something else. */
+    return regular(path, &st) && st.st_size >= 4 && access(path, R_OK) == 0 && !has_package_head(path);
 }
 
 /* The length of the UTF-8 character at `s`, 0 when it is not one. */
@@ -314,7 +381,7 @@ static const char *say(const pkg_parts_t *p, const char *token, int i, const cha
 }
 
 const char *pkg_parts_check(pkg_parts_t *p, char *name, size_t cap) {
-    unsigned next = p->layout == LAY_NAMED ? p->n : p->n - 1, width = 0, i;
+    unsigned next = number_of(p, p->layout, p->n), width = 0, i;
     uint64_t ref = 0;
     struct stat st;
     const char *why = NULL;
@@ -328,8 +395,8 @@ const char *pkg_parts_check(pkg_parts_t *p, char *name, size_t cap) {
     /* a later part beyond the number that is not there */
     for (i = 1; i <= GAP_LOOK && !gap; i++)
         gap = find_number(p, p->layout, next + i, path, PKG_PARTS_PATH_MAX, &st, &width) &&
-              (p->layout == LAY_SUFFIX || !has_package_head(path));
-    if (p->n == 1 && !gap && p->layout != LAY_NAMED) goto out; /* a lone package, whatever its length */
+              (p->layout != LAY_NAMED || !has_package_head(path));
+    if (p->n == 1 && !gap && p->layout == LAY_SUFFIX) goto out; /* a lone package, whatever its length */
     if (!p->total || pkg_parts_read(p, 0, &b, 1) != 0) {
         why = "read_failed";
         goto out;

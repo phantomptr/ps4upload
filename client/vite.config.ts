@@ -64,6 +64,9 @@ export default defineConfig({
     target:
       process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome105" : "safari13",
     chunkSizeWarningLimit: 900,
+    // Fonts stay files: a small one would be written into the stylesheet as a data: address, which
+    // the desktop and phone apps' policy refuses.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -70,8 +70,7 @@ fn goes_into(root: &str, dir: &str, depth: usize, name: &str) -> bool {
 }
 
 fn is_package(e: &Entry) -> bool {
-    let low = e.name.to_ascii_lowercase();
-    e.is_file() && !e.name.starts_with('.') && low.ends_with(".pkg")
+    e.is_file() && !e.name.starts_with('.') && crate::split_pkg::is_package_name(&e.name)
 }
 
 struct Found {
@@ -82,7 +81,7 @@ struct Found {
     beside: Arc<Vec<(String, u64)>>,
 }
 
-/// `Game.pkg.0`, `Game.pkg.1`...
+/// `Game.pkg.0`, `Game.pkg.1`, `Game.pkg.002`...
 fn is_numbered(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(p, n)| {
         !n.is_empty()
@@ -210,8 +209,8 @@ async fn in_parts(
 /// title, kind, version, ..., on_ps4?, unread?, parts?}],"truncated":bool}`: the .pkg files on the drives
 /// plugged into the PS4 (`drive` is `/mnt/usb0`, `/mnt/ext0`, ...) and in its own `/data`, each as
 /// `library/scan` gives it, compared with what is installed. `unread` says why a package's header
-/// could not be read. A package in parts (`Game_0.pkg`, `Game_1.pkg`... or `Game.pkg`,
-/// `Game.pkg.0`...) is listed once, as its first file, with its files' paths in `parts` and the size of them all.
+/// could not be read. A package in parts (`Game_0.pkg`, `Game_1.pkg`..., `Game.pkg`,
+/// `Game.pkg.0`..., or `Game.pkg.001`, `Game.pkg.002`...) is listed once, as its first file, with its files' paths in `parts` and the size of them all.
 /// Nothing is changed.
 pub async fn list(State(st): State<AppState>, Query(q): Query<PackagesQuery>) -> Response {
     let (c, addr) = match crate::api::client_and_addr_pub(&st, q.addr) {
@@ -344,7 +343,7 @@ pub async fn names(State(st): State<AppState>, Json(b): Json<NamesBody>) -> Resp
     let Some(path) = b
         .path
         .map(|p| p.trim().to_string())
-        .filter(|p| p.starts_with('/') && p.to_ascii_lowercase().ends_with(".pkg"))
+        .filter(|p| p.starts_with('/') && crate::split_pkg::is_package_name(p))
     else {
         return crate::api_err(
             axum::http::StatusCode::BAD_REQUEST,

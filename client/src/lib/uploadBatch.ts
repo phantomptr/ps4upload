@@ -2,7 +2,8 @@
  *  the list does with it. Pure. */
 import type { FsEntry, LocalEntry } from "../api/engine";
 import { isArchivePath } from "./archive";
-import { isPackageLink, isPackagePath } from "./install";
+import { isPackageLink } from "./install";
+import { comesWithFirstPart, isInstallPath } from "./pkgParts";
 import { localBaseName } from "./ps4Path";
 
 export type SourceKind = "package" | "archive" | "folder" | "file";
@@ -16,7 +17,7 @@ export interface BatchRow {
 }
 
 export function kindOf(path: string, found?: LocalEntry): SourceKind {
-  if (isPackageLink(path) || isPackagePath(path)) return "package";
+  if (isPackageLink(path) || isInstallPath(path)) return "package";
   if (found?.kind === "dir") return "folder";
   return isArchivePath(path) ? "archive" : "file";
 }
@@ -24,16 +25,18 @@ export function kindOf(path: string, found?: LocalEntry): SourceKind {
 /** The choices a source has, the usual one first; a link can only be installed. */
 export function choicesFor(path: string): SourceChoice[] {
   if (isPackageLink(path)) return [];
-  if (isPackagePath(path)) return ["install", "copy"];
+  if (isInstallPath(path)) return ["install", "copy"];
   return isArchivePath(path) ? ["unpack", "as-is"] : [];
 }
 
-/** More sources on the list: each once, what is there stays as it was set. */
+/** More sources on the list: each once, what is there stays as it was set. The later parts of a
+ *  package are not ticked: they install with its first part. */
 export function addRows(rows: readonly BatchRow[], paths: readonly string[]): BatchRow[] {
   const out = [...rows];
+  const all = [...rows.map((r) => r.path), ...paths];
   for (const path of paths) {
     if (out.some((r) => r.path === path)) continue;
-    out.push({ path, include: true, choice: isPackageLink(path) ? "install" : (choicesFor(path)[0] ?? null) });
+    out.push({ path, include: !comesWithFirstPart(path, all), choice: isPackageLink(path) ? "install" : (choicesFor(path)[0] ?? null) });
   }
   return out;
 }

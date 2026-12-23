@@ -8,7 +8,7 @@ const GIB = 1024 ** 3;
 const file = (name: string, size: number) => ({ name, kind: "file", size, mtime: 1765000000 });
 const LIST = {
   path: "/mnt/usb0",
-  entries: [file("Game_0.pkg", 4 * GIB), file("Game_1.pkg", 4 * GIB), file("Game_2.pkg", GIB), file("Own_1.pkg", GIB), file("Own_0.pkg", GIB)],
+  entries: [file("Game_0.pkg", 4 * GIB), file("Game_1.pkg", 4 * GIB), file("Game_2.pkg", GIB), file("Own_1.pkg", GIB), file("Own_0.pkg", GIB), file("Set.pkg.001", GIB), file("Set.pkg.002", GIB)],
   more: false,
 };
 const item = (extra: object) => ({
@@ -78,6 +78,11 @@ test("Install takes the first part, and a later one says so", async ({ page }) =
   await page.getByRole("button", { name: "Install Own_1.pkg" }).click();
   await expect.poll(() => added).toHaveLength(2);
   expect(added[1]).toEqual({ path: "/mnt/usb0/Own_1.pkg" });
+  // A set counted from .001: its first part installs, a later one has no such button.
+  await expect(page.getByRole("button", { name: "Install Set.pkg.002" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Install Set.pkg.001" }).click();
+  await expect.poll(() => added).toHaveLength(3);
+  expect(added[2]).toEqual({ path: "/mnt/usb0/Set.pkg.001" });
   // (The browser itself notes the engine's 400 for the later part.)
   expect(errors.filter((e) => !e.includes("400"))).toEqual([]);
 });

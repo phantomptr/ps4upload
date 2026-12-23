@@ -3,6 +3,7 @@
  * of the PS4's (install_rpc, install_cancel_rpc, msmb_*, net_fetch_mem, mg_find below). */
 #include "minion_queue.h"
 
+#include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -372,6 +373,36 @@ static void test_runs(void) {
     /* A share file that is not there. */
     id = mq_add("smb://" SHARE "/games/missing.pkg", "", 0, err, sizeof err);
     CHECK(id && wait_state(id, MQ_FAILED));
+
+    /* On the PS4: a later part sent alone, and a set without its next part. Asked for as "uninstall and
+     * install again", nothing is uninstalled for either. */
+    {
+        static const struct {
+            const char *name, *err;
+            size_t at, len;
+        } P[] = {
+            { "Later_2.pkg", "later_part", 50000, 40000 },
+            { "Later.pkg.002", "later_part", 50000, 40000 },
+            { "Set.pkg.001", "part_missing: Set.pkg.002", 0, 50000 },
+        };
+        char dir[PATH_MAX], path[PATH_MAX + 32];
+        size_t i;
+        snprintf(path, sizeof path, "%s", g_file);
+        *strrchr(path, '/') = 0;
+        CHECK(realpath(path, dir) != NULL);
+        for (i = 0; i < sizeof P / sizeof P[0]; i++) {
+            FILE *f;
+            snprintf(path, sizeof path, "%s/%s", dir, P[i].name);
+            f = fopen(path, "wb");
+            CHECK(f && fwrite(g_pkg + P[i].at, 1, P[i].len, f) == P[i].len && fclose(f) == 0);
+            reset_log();
+            id = mq_add(path, "", 1, err, sizeof err);
+            CHECK(id && wait_state(id, MQ_FAILED));
+            CHECK(mq_get(id, &it) && !strcmp(it.err, P[i].err));
+            CHECK(!found_log("uninstall") && !found_log("start"));
+            unlink(path);
+        }
+    }
 
     /* Paused: nothing new starts. */
     mq_pause(1);

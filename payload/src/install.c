@@ -10,7 +10,9 @@
  *     are served to the installer on this PS4's own address (pkg_serve.h), and "parts" says how many
  *     they are. {ok:false, err: part_missing|part_size|part_foreign, part:"Game_1.pkg"} when they are
  *     not a whole package, parts_busy|parts_failed|parts_unavailable when they could not be served or
- *     the installer cannot be used.
+ *     the installer cannot be used. {ok:false, err:"later_part", part} for a later one sent alone.
+ *   {"op":"check","path"}             -> {ok:true}, or what start would refuse the file with: nothing
+ *     is started (asked before a game is uninstalled to be installed again)
  *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
  *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
  *     (still_there: the PS4 took it, and the game's package was there 15 s later)
@@ -262,10 +264,10 @@ static int install_over(bgft_download_param_ex_t *p, int refused, int *task) {
     return rc;
 }
 
-static int start_parts(const char *path, const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+static int start_parts(const char *path, const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len);
 
-static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
-    char path[1024], url[1040];
+static int start_local(const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len) {
+    char path[1024], url[1040], name[PKG_PARTS_NAME_MAX];
     pkg_info_t info;
     bgft_download_param_ex_t p;
     struct stat st;
@@ -273,14 +275,20 @@ static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, s
     int task = -1, rc;
     if (apps_json_str(body, len, "path", path, sizeof path) != 0 || !path_may_read(path, 0))
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
-    if ((rc = read_header(path, &info)) != 0)
+    if ((rc = read_header(path, &info)) != 0 && pkg_parts_bare_later(path)) {
+        pkg_parts_safe_name(path, name, sizeof name);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"later_part\",\"part\":\"%s\"}", name);
+    }
+    if (rc != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_a_package\",\"errno\":%d}", -rc);
     if (!info.bgft_type)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unsupported_type\",\"type\":%u}", (unsigned)info.content_type);
-    /* Shorter than its header says: the first of its parts, or a copy that broke off (-2: as before). */
-    if (stat(path, &st) == 0 && (uint64_t)st.st_size < info.size &&
-        (rc = start_parts(path, body, len, out, cap, out_len)) != -2)
+    /* Shorter than its header says: the first of its parts, or a copy that broke off (-2: as before). A
+     * whole one named Game.pkg.001 goes the same way, so that the installer gets a name in .pkg. */
+    if (stat(path, &st) == 0 && ((uint64_t)st.st_size < info.size || pkg_parts_counted_first(path)) &&
+        (rc = start_parts(path, body, len, check, out, cap, out_len)) != -2)
         return rc;
+    if (check) return reply(out, cap, out_len, "{\"ok\":true}");
     /* The installer reads /data under its real name. */
     if (strncmp(path, "/data/", 6) == 0) snprintf(url, sizeof url, "/user%s", path);
     else snprintf(url, sizeof url, "%s", path);
@@ -415,7 +423,7 @@ static int task_state(int task) {
 
 /* The package whose first part is `path`: found, checked and served without the installer's lock, so
  * no other install waits for a drive. The parts are only read. -2: it has no parts. */
-static int start_parts(const char *path, const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+static int start_parts(const char *path, const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len) {
     uint8_t head[PKG_HEADER_NEED];
     char name[PKG_PARTS_NAME_MAX], url[128], *part;
     const char *why = NULL, *cannot;
@@ -429,7 +437,7 @@ static int start_parts(const char *path, const char *body, size_t len, uint8_t *
     name[0] = 0;
     why = pkg_parts_check(set, name, sizeof name);
     n = pkg_parts_count(set);
-    if (!why && n == 1) {
+    if (!why && n == 1 && !pkg_parts_counted_first(path)) {
         pkg_parts_free(set);
         return -2;
     }
@@ -449,6 +457,10 @@ static int start_parts(const char *path, const char *body, size_t len, uint8_t *
         info.size != total || !info.bgft_type) {
         pkg_parts_free(set);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"%s\"}", ok ? "not_a_package" : "bad_request");
+    }
+    if (check) {
+        pkg_parts_free(set);
+        return reply(out, cap, out_len, "{\"ok\":true}");
     }
     pkg_serve_set_state(task_state);
     session = pkg_serve_start(set, info.content_id, url, sizeof url, &why);
@@ -672,7 +684,8 @@ int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
         return reply(out, cap, out_len, "{\"ok\":true,\"available\":%s,\"why\":\"%s\",\"addon\":true}",
                      ok ? "true" : "false", ok ? "" : B.why);
     }
-    if (strcmp(op, "start") == 0) return start_local(body, len, out, cap, out_len);
+    if (strcmp(op, "start") == 0) return start_local(body, len, 0, out, cap, out_len);
+    if (strcmp(op, "check") == 0) return start_local(body, len, 1, out, cap, out_len);
     if (strcmp(op, "start_url") == 0) return start_url(body, len, out, cap, out_len);
     if (strcmp(op, "uninstall") == 0) return uninstall(body, len, out, cap, out_len);
     if (strcmp(op, "uninstall_addon") == 0) return uninstall_addon(body, len, out, cap, out_len);

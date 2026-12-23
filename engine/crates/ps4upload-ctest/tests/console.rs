@@ -728,6 +728,68 @@ fn fetch(url: &str, range: &str) -> (String, Vec<u8>) {
     (head.lines().next().unwrap().to_string(), out.split_off(at))
 }
 
+/// A set counted from .001, a whole package with such a name, a later part sent alone, and `check`,
+/// which starts nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn install_a_counted_set_and_refuse_a_later_part_alone() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let d = h.dir("counted");
+    let mut whole = pkg_header("UP0001-CUSA00051_00-COUNTCOUNTCOUNTC", 0x1A, 0, 90_000);
+    whole.resize(90_000, 7);
+    let ask = |op: &'static str, name: &str| {
+        let (c, path) = (&c, format!("{d}/{name}"));
+        async move {
+            text(c, gen::METHOD_PKG_INSTALL, json!({"op": op, "path": path}))
+                .await
+                .unwrap()
+        }
+    };
+    let tasks = bgft_tasks().len();
+    std::fs::write(format!("{d}/Game.pkg.001"), &whole[..50_000]).unwrap();
+    let r = ask("check", "Game.pkg.001").await;
+    assert_eq!(
+        (r["err"].as_str(), r["part"].as_str()),
+        (Some("part_missing"), Some("Game.pkg.002")),
+        "{r}"
+    );
+    std::fs::write(format!("{d}/Game.pkg.002"), &whole[50_000..]).unwrap();
+    std::fs::write(format!("{d}/Alone_2.pkg"), &whole[50_000..]).unwrap();
+    for name in ["Game.pkg.002", "Alone_2.pkg"] {
+        for op in ["check", "start"] {
+            let r = ask(op, name).await;
+            assert_eq!(
+                (r["err"].as_str(), r["part"].as_str()),
+                (Some("later_part"), Some(name)),
+                "{r}"
+            );
+        }
+    }
+    assert_eq!(ask("check", "Game.pkg.001").await, json!({"ok": true}));
+    std::fs::write(format!("{d}/Named_2.pkg"), &whole).unwrap();
+    assert_eq!(ask("check", "Named_2.pkg").await, json!({"ok": true}));
+    assert_eq!(bgft_tasks().len(), tasks, "a check starts nothing");
+    assert_eq!(ask("start", "Named_2.pkg").await["ok"], true);
+
+    std::fs::write(format!("{d}/One.pkg.001"), &whole).unwrap();
+    for (name, parts) in [("Game.pkg.001", 2), ("One.pkg.001", 1)] {
+        let r = ask("start", name).await;
+        assert_eq!(
+            (&r["ok"], &r["parts"]),
+            (&json!(true), &json!(parts)),
+            "{r}"
+        );
+        let t = bgft_tasks().into_iter().find(|t| t["task"] == r["task"]);
+        let url = t.unwrap()["url"].as_str().unwrap().to_string();
+        assert!(url.ends_with(".pkg"), "{url}");
+        assert!(fetch(&url, "bytes=0-89999").1 == whole, "{name}");
+        let r = text(&c, gen::METHOD_INSTALL_CANCEL, json!({"task": r["task"]}))
+            .await
+            .unwrap();
+        assert_eq!(r["ok"], true, "{r}");
+    }
+}
+
 /// A package in parts on a drive: the installer reads the one package they make from the PS4's own
 /// address, and nothing is served any more once it is done, cancelled or refused.
 #[tokio::test(flavor = "multi_thread")]
