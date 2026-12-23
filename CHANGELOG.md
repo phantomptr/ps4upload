@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.38
 
 - **Pair for Remote Play with one press.** In **Play › Set up**, press **Pair**: the PS4 makes the number by
   itself, and there is nothing to type. Your PS4 needs the new helper for it. If it doesn't work on yours,
