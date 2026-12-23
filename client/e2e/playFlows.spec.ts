@@ -70,3 +70,73 @@ test("a refused picture size offers 720p in one press, for that stream only", as
   await expect(page.getByLabel("Picture", { exact: true })).toHaveValue("1920x1080");
   expect(TEST_PS4.addr).toBe(starts[0].addr);
 });
+
+/** Set up on a PS4 whose user has no account ID, then (`given`) has one and is signed in. */
+async function settingUp(page: Page) {
+  const s = { account: false, signedIn: false, on: false, paired: false };
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST") posts.push({ path, body: bodyOf(req) });
+    if (path === "/api/ps4/rp/status")
+      return { body: { registered: s.paired, auto_pair: true, session: "idle", users: s.paired ? [{ id: "0a1b2c3d", name: "Player", chosen: true }] : [] } };
+    if (path === "/api/ps4/rp/signed-in")
+      return { body: { signed_in: true, user_id: 268435457, name: "Player", has_account: s.account, paired: null, users: [] } };
+    if (path === "/api/ps4/rp/readiness")
+      return { body: { ok: true, foreground: 268435457, slot: 1, account_id: s.account ? "0123456789abcdef" : "", slots: [{ slot: 1, user_id: 268435457 }] } };
+    if (path === "/api/ps4/np/state" && s.signedIn)
+      return {
+        body: {
+          ok: true, slot: 1, user_id: 268435457, activated: true, signed_in: true, online_id: "player", dob: "", sub_account: 0, offline_adult: null, age: null, login_flag: 6,
+          files: { auth_dat: true, config_dat: true, account_dat: true, token_dat: true }, backup: false, backup_slot: 0,
+        },
+      };
+    if (path === "/api/ps4/users/activate") {
+      s.account = true;
+      return undefined;
+    }
+    if (path === "/api/ps4/rp/pair") {
+      const on = bodyOf(req).turn_on_remote_play === true;
+      if (!s.on && !on) return { status: 409, body: { error: "Remote Play is off on this PS4", reason: "remote_play_off" } };
+      s.on = true;
+      s.paired = true;
+      return { body: { ok: true, nickname: "PS4-123" } };
+    }
+    return undefined;
+  });
+  return { s, posts };
+}
+
+test("Set up gives the user an account ID right there, made up by the app", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const { posts } = await settingUp(page);
+  await openScreen(page, "/play/setup", "Set up Play");
+  await expect(page.locator('[data-step="account"]')).toHaveAttribute("data-state", "todo");
+  await page.getByTestId("play-setup-account-give").click();
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("The PS4 gets an account ID for this user");
+  // Nothing is written before the yes; none typed, so the engine makes one up.
+  expect(posts.filter((p) => p.path === "/api/ps4/users/activate")).toEqual([]);
+  await ask.getByRole("button", { name: "Activate offline" }).click();
+  await expect(page.getByText("is activated with account ID 0123456789abcdef", { exact: false })).toBeVisible();
+  await expect(page.locator('[data-step="account"]')).toHaveAttribute("data-state", "ok");
+  expect(posts.find((p) => p.path === "/api/ps4/users/activate")?.body).toEqual({ addr: TEST_PS4.addr, slot: 1, replace: false, user_id: 268435457 });
+  expect(errors).toEqual([]);
+});
+
+test("Set up turns Remote Play on and pairs with one button, after the question", async ({ page }) => {
+  const { allow } = watchErrors(page);
+  allow(/409/);
+  await seedConsole(page);
+  const { s, posts } = await settingUp(page);
+  s.account = true;
+  s.signedIn = true;
+  await openScreen(page, "/play/setup", "Set up Play");
+  await page.getByTestId("play-setup-service-pair").click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Turn on Remote Play on the PS4?");
+  await ask.getByRole("button", { name: "Turn on and pair" }).click();
+  await expect(page.locator('[data-step="service"]')).toHaveAttribute("data-state", "ok");
+  await expect(page.locator('[data-step="pair"]')).toHaveAttribute("data-state", "ok");
+  expect(posts.filter((p) => p.path === "/api/ps4/rp/pair")).toHaveLength(2);
+});

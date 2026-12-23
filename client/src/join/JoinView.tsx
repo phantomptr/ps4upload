@@ -113,11 +113,14 @@ export function pickWarning(
 }
 
 /** The banner at the top while this player's PS5 picker may be up (an engine that says `picker`):
- *  never the host's profile, Add User › Play quickly instead; firmer once a ✕ on the host's
+ *  press PS first, while theirs has not gone through (nothing on the TV asks them anything until
+ *  then); then never the host's profile, Add User › Play quickly instead; firmer once a ✕ on the host's
  *  profile was held back. Null when nothing is being picked. */
-export function pickerBanner(tr: Tr, s: Pick<JoinStatus, "picker" | "pickGuard" | "host"> | null, fallback: string | null): string | null {
+export function pickerBanner(tr: Tr, s: (Pick<JoinStatus, "picker" | "pickGuard" | "host"> & { needsPs?: boolean }) | null, fallback: string | null): string | null {
   if (!s?.picker) return null;
   const host = s.pickGuard?.host ?? s.host ?? fallback ?? tr("join_the_host", undefined, "the host");
+  if (s.needsPs && !s.pickGuard?.blocked)
+    return tr("join_picker_press_ps", { host }, `Press PS to choose who you are. Never pick ${host}'s profile: it ends the game for everyone.`);
   return s.pickGuard?.blocked
     ? tr(
         "join_picker_blocked_v2",
@@ -1551,16 +1554,28 @@ export function JoinView({
         )}
 
         {banner && (
-          <p
+          <div
             role="status"
-            className={`pointer-events-none absolute left-1/2 z-40 w-max max-w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl bg-amber-300 px-3 py-1.5 text-center text-xs font-medium text-black ${
+            className={`pointer-events-none absolute left-1/2 z-40 flex w-max max-w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl bg-amber-300 px-3 py-1.5 text-center text-xs font-medium text-black ${
               chrome.shown && !below ? "top-14" : "top-[max(0.5rem,env(safe-area-inset-top))]"
             }`}
             data-testid="join-picker-banner"
             data-blocked={status?.pickGuard?.blocked ? "1" : undefined}
           >
-            {banner}
-          </p>
+            <span className="min-w-0 flex-1 basis-[12rem]">{banner}</span>
+            {/* PS right here while it is the next thing to press: the buttons above hide, and a
+                controller's own home button may be this computer's. */}
+            {status?.needsPs && canPs && (
+              <PsButton
+                send={() => session.sendPad()}
+                label={tr("join_press_ps", undefined, "Press PS")}
+                testId="join-picker-ps"
+                className="pointer-events-auto shrink-0 rounded-full bg-black px-3 py-1.5 text-xs font-bold text-white hover:bg-black/80"
+              >
+                {tr("join_press_ps", undefined, "Press PS")}
+              </PsButton>
+            )}
+          </div>
         )}
         {pickHint && !pickerSaid && !onSeat && touch && !chrome.shown && !reconnecting && (
           <p
