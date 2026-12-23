@@ -133,10 +133,8 @@ async fn an_agent_cannot_change_where_alerts_go() {
     assert_eq!(v["targets"].as_array().unwrap().len(), 1, "{v}");
 }
 
-/// The whole way: an install ends, and the person's own server hears of it once.
-#[tokio::test(flavor = "multi_thread")]
-async fn an_install_that_ends_is_told_once() {
-    let dir = TempDir::new("alerts-install");
+/// Keeps what is posted to it: its address, and what came.
+fn hook() -> (String, std::sync::mpsc::Receiver<String>) {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/hook", l.local_addr().unwrap());
     let (tx, rx) = std::sync::mpsc::channel();
@@ -153,6 +151,48 @@ async fn an_install_that_ends_is_told_once() {
             let _ = tx.send(String::from_utf8_lossy(&all).into_owned());
         }
     });
+    (url, rx)
+}
+
+/// What the scheduler calls when a run is over.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scheduled_task_that_ends_is_told_in_its_own_words() {
+    let dir = TempDir::new("alerts-task");
+    let (url, rx) = hook();
+    let mut st = state(None);
+    st.alerts = Arc::new(crate::alerts::Alerts::load(Some(&dir.0)));
+    let new = serde_json::from_value(json!({"kind": "webhook", "url": url,
+        "events": ["backup_failed", "automation_done", "automation_failed", "reminder"]}));
+    st.alerts.put(None, &new.unwrap()).unwrap();
+    let ps4 = Some("192.0.2.5");
+    crate::alerts::task_ended(
+        &st,
+        "save_backup",
+        "Nightly",
+        ps4,
+        true,
+        "games backed up: 2",
+    );
+    crate::alerts::task_ended(&st, "reminder", "Water the plants", None, true, "x");
+    let busy = "the PS4 was busy (upload), so it was left on";
+    crate::alerts::task_ended(&st, "rest", "Good night", ps4, false, busy);
+    let mut got: Vec<String> = (0..2)
+        .map(|_| rx.recv_timeout(Duration::from_secs(10)).unwrap())
+        .collect();
+    got.sort_by_key(|g| g.contains("reminder"));
+    assert!(
+        got[0].contains(&format!("Good night stopped on the PS4. {busy}")),
+        "{got:?}"
+    );
+    assert!(got[1].contains(r#""text":"Water the plants""#), "{got:?}");
+    assert!(rx.recv_timeout(Duration::from_millis(800)).is_err());
+}
+
+/// The whole way: an install ends, and the person's own server hears of it once.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_that_ends_is_told_once() {
+    let dir = TempDir::new("alerts-install");
+    let (url, rx) = hook();
     let mut st = state(None);
     st.alerts = Arc::new(crate::alerts::Alerts::load(Some(&dir.0)));
     let a = start(st.clone()).await;

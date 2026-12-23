@@ -545,6 +545,27 @@ impl Alerts {
     }
 }
 
+/// How a scheduled task ended (`action`: `save_backup`, `cleanup_scan`, `rest`, `reminder`...), for
+/// the scheduler to call once a run is over. A backup that went well is told of by the backup itself
+/// (saves_auto.rs), so the task says nothing more.
+pub fn task_ended(
+    st: &AppState,
+    action: &str,
+    label: &str,
+    addr: Option<&str>,
+    ok: bool,
+    message: &str,
+) {
+    let (what, why) = match (action, ok) {
+        ("reminder", _) => (What::Reminder, ""),
+        ("save_backup", true) => return,
+        ("save_backup", false) => (What::BackupFailed, message),
+        (_, true) => (What::AutomationDone, ""),
+        (_, false) => (What::AutomationFailed, message),
+    };
+    st.alerts.tell(what, addr.unwrap_or_default(), label, why);
+}
+
 /// What `dir` keeps. A target whose address can't be read any more is left out, and said so.
 fn read(dir: &Path) -> Kept {
     let path = dir.join(FILE);

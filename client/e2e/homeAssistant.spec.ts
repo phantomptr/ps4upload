@@ -33,7 +33,7 @@ test("connects to a broker and says how it went", async ({ page }) => {
     }
     return { body: { ...view } };
   });
-  await page.goto("/settings#homeassistant", { waitUntil: "domcontentloaded" });
+  await page.goto("/#/settings#homeassistant", { waitUntil: "domcontentloaded" });
   const card = page.getByTestId("settings-app").locator("#settings-homeassistant");
   await card.scrollIntoViewIfNeeded({ timeout: 30_000 });
   await expect(card.getByTestId("ha-connect")).toBeDisabled();
@@ -47,7 +47,7 @@ test("connects to a broker and says how it went", async ({ page }) => {
   await card.getByLabel("Password").fill("right");
   await card.getByTestId("ha-connect").click();
   await expect(card.getByTestId("ha-status")).toContainText("Living room");
-  await card.getByRole("switch").click();
+  await card.getByRole("checkbox").click();
   await expect.poll(() => sent.length).toBe(3);
   expect(sent[0]).toMatchObject({ enabled: true, host: "192.168.1.20", port: 1883, user: "ha", password: "wrong" });
   expect(sent[2]).toMatchObject({ control: true });

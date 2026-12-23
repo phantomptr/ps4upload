@@ -24,12 +24,12 @@ test("adds a place for alerts, tests it and changes it", async ({ page }) => {
     targets = [{ id: "a1", enabled: true, ...targets[0], ...rest }];
     return { body: targets[0] };
   });
-  await page.goto("/settings#alerts", { waitUntil: "domcontentloaded" });
+  await page.goto("/#/settings#alerts", { waitUntil: "domcontentloaded" });
   const card = page.getByTestId("alerts-settings");
   await card.getByRole("button", { name: "Add alerts" }).click({ timeout: 30_000 });
   await card.getByLabel("Topic address").fill("https://ntfy.sh/x");
   await card.getByLabel("Name (optional)").fill("Phone");
-  await card.getByRole("switch", { name: /Quiet hours/ }).click();
+  await card.getByRole("checkbox", { name: /Quiet hours/ }).click();
   await card.getByLabel("Topic address").fill("https://ntfy.sh/my-secret-topic");
   await card.getByRole("button", { name: "Save" }).click();
   const target = card.getByTestId("alert-target");
