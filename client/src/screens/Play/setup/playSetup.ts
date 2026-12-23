@@ -2,7 +2,7 @@
 // done, from what the app can read. Pure, so the checklist, Home's Play card and the tests agree
 // on every state.
 
-import type { NpState } from "../../../api/npSignin";
+import { signInThere, type NpState } from "../../../api/npSignin";
 import type { RpSignedIn } from "../../../api/remotePlay";
 
 export type SetupKey = "connect" | "user" | "account" | "signin" | "service" | "rest" | "pair" | "play";
@@ -45,7 +45,7 @@ export function setupStates(i: SetupInput): Record<SetupKey, SetupState> {
   const account = after(user, r ? r.hasAccount : undefined);
   // Only after a restart: the sign-in writes its files at once, the PS4 uses them from the next
   // start.
-  const signin = after(account, i.np ? i.np.signedIn && !i.signInWaitsRestart : undefined);
+  const signin = after(account, i.np ? signInThere(i.np) && !i.signInWaitsRestart : undefined);
   // The app can't read this setting: ticked by hand, or a pairing shows it was on (the PS4 gives
   // the number to pair with only while it is).
   const service: SetupState = i.on || i.paired ? "ok" : signin === "ok" ? "manual" : "wait";

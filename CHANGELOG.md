@@ -6,6 +6,35 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
+  sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by
+  the sign-in's files. Thanks to SzDredd for the report. Not tested on 5.05 yet.
+- **Safer uploads: AVA1 1.0.23.** Many fixes in the part that moves your files. A file that changed while
+  an upload was stopped can't end up half old and half new, files you removed meanwhile are not sent, and
+  some uploads no longer hang. Tested on a PS4 Pro (FW 9.00): 950 MB and 3,000 small files, stopped,
+  changed and resumed.
+- **PS4Upload's own ELF loader can't be stopped by a broken payload.** It refuses such a file and goes on.
+  Tested on a PS4 Pro (FW 9.00); still not tested on 13.52 to 14.04.
+- **Uninstall says it is done only when the game's files are gone.** Before, the space could still be
+  taken. If they are still there after 15 seconds, PS4Upload tells you.
+- **Nothing is sent to a PS4 by itself while a game is open on it.** If you turned on automatic bring-up,
+  reconnecting or helper updates, they wait until you close the game. Buttons you press work as before.
+- **Android: a mouse belongs to the game in Remote Play.** With a mouse or a keyboard cover's touchpad, the
+  tablet's own pointer no longer moves over the picture, and a double click no longer leaves full screen.
+  The release shortcut gives the mouse back. Not tested on a tablet yet.
+- **"Make room" suggests uninstalling a game only when your Collection has its complete package.** A cut-off
+  file, a missing part or a game folder no longer counts as a copy.
+- **Your PS4 got a new address:** when you switch to it, failed and stopped items in the queue go there too.
+  The queue moves only when PS4Upload is sure it is the same PS4.
+- **Restoring a folder backup** no longer replaces a file on the PS4 that could not be backed up first.
+- **Less left on your computer:** removing an upload from the queue also removes the copy fetched from a
+  server for it, and a folder copy from a server that fails removes what it had written. A copy that two
+  uploads share stays until both are done.
+
+---
+
+## 0.0.37
+
 - **GoldHEN works on firmware 13.52 to 14.04 (#188, #190).** No release of the ELF loader starts there,
   so PS4Upload now brings its own build of it. Press "Start the ELF loader with GoldHEN" and the app
   sends it for you; nothing is downloaded. It is also used on some old firmwares that no release

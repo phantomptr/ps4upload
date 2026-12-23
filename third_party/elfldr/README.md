@@ -17,6 +17,9 @@ some firmwares below 6.50. There the app sends this build; everywhere else it st
 - **A connection that stays silent for 15 seconds is dropped.** The loader serves one connection at a
   time, and upstream waits for ever: a computer that went to sleep while sending kept port 9021 busy
   until the PS4 restarted. The payload that inherits the connection has no such limit.
+- **An ELF without section headers, or whose parts lie outside the file, is refused.** Upstream works out
+  how much to read from those headers; without them it wrote past its buffer and could stop. The reading
+  is in `elfread.c`, tested by `payload/tests/elfldr_read_selftest.c`.
 - The start line in its log names this build instead of the time it was compiled.
 
 ## Rebuilding

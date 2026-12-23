@@ -232,6 +232,7 @@ fn game_folder(dir: &Path) -> Option<Package> {
         pkg_ver,
         system_ver: library::firmware_from_sfo(get("SYSTEM_VER").parse().unwrap_or(0)),
         folder: true,
+        incomplete: false,
         modified: stamp
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),

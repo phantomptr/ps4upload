@@ -92,10 +92,11 @@ async fn nothing_goes_to_another_ps4() {
     assert_eq!(st.saves_auto.settings().consoles, [FROM]);
 }
 
-/// The fan setting, the cheats that are on, the name of the PS4's own storage and what waits in its
-/// queue go along; where the new address has its own, both stay.
+/// The fan setting, the cheats that are on and the name of the PS4's own storage go along; where the
+/// new address has its own, both stay. What waits in the queue stays: this engine cannot tell that
+/// it is the same PS4.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_ps4s_small_settings_and_its_queue_go_along() {
+async fn a_ps4s_small_settings_go_along_and_an_unchecked_queue_stays() {
     let node = TestNode::start().await;
     let dir = node.scratch().join("engine-data");
     std::fs::create_dir_all(&dir).unwrap();
@@ -131,13 +132,19 @@ async fn a_ps4s_small_settings_and_its_queue_go_along() {
     };
     assert_eq!(add(from).await.0, 201);
     let small = |v: &serde_json::Value, how: &str| {
-        for store in ["fan", "cheats", "drive_names", "queue"] {
+        for store in ["fan", "cheats", "drive_names"] {
             assert_eq!(v["stores"][store], how, "{store}: {v}");
         }
     };
     let (code, v) = go(a, from, to).await;
     assert_eq!((code, &v["ok"]), (200, &json!(true)), "{v}");
     small(&v, "moved");
+    assert_eq!(v["stores"]["queue"], "refused", "{v}");
+    assert_eq!(
+        v["left"],
+        json!([{"store": "queue", "why": "not_checked"}]),
+        "{v}"
+    );
     assert_eq!(read(crate::fan::FILE)[to], 65);
     assert!(read(crate::fan::FILE)[from].is_null());
     let names = read(crate::drive_names::FILE)["names"].clone();
@@ -149,21 +156,68 @@ async fn a_ps4s_small_settings_and_its_queue_go_along() {
         (&json!(to), &json!(null))
     );
     let item = st.queue.items().remove(0);
-    assert_eq!((item.console.as_str(), item.addr.as_str()), (to, to));
+    assert_eq!((item.console.as_str(), item.addr.as_str()), (from, from));
 
-    // Back again, where a fan setting, a name and an item are already.
+    // Back again, where a fan setting and a name are already.
     write(crate::fan::FILE, json!({from: 70, to: 65})).unwrap();
     write(
         crate::drive_names::FILE,
         json!({"names": {format!("internal@{from}"): "A", format!("internal@{to}"): "B"}}),
     )
     .unwrap();
-    assert_eq!(add(from).await.0, 201);
     let (_, v) = go(a, to, from).await;
-    for store in ["fan", "drive_names", "queue"] {
+    for store in ["fan", "drive_names"] {
         assert_eq!(v["stores"][store], "refused", "{store}: {v}");
     }
     assert_eq!(v["stores"]["cheats"], "moved", "{v}");
     assert_eq!(v["left"][0]["why"], "exists", "{v}");
     assert_eq!(read(crate::fan::FILE)[to], 65, "nothing is merged");
+}
+
+/// What waits in the queue, and what failed and can be resumed, goes to the address where the same
+/// PS4 is known to be; what is done stays, and so does all of it where the new address has a line.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_queue_follows_the_same_ps4() {
+    let node = TestNode::start().await;
+    let st = state(Some(node.client.clone()));
+    let a = start(st.clone()).await;
+    node.client.node_status(FROM).await.unwrap();
+    let add = |addr: &'static str, name: &'static str, paused: bool| {
+        let src = node.local_file(name, b"x");
+        let b = json!({"addr": addr, "kind": "upload", "paused": paused,
+                       "request": {"src": src, "dest": "/data"}});
+        async move {
+            let (code, v) = req(a, "POST", "/api/queue", &body(b)).await;
+            assert_eq!(code, 201, "{v}");
+            v["id"].as_str().unwrap().to_string()
+        }
+    };
+    let done = add(FROM, "done.bin", false).await;
+    queue_wait(a, &done, |v| v["status"] == "done").await;
+    let failed = add(FROM, "gone.bin", true).await;
+    std::fs::remove_file(node.scratch().join("gone.bin")).unwrap();
+    req(a, "POST", &format!("/api/queue/{failed}/resume"), b"").await;
+    queue_wait(a, &failed, |v| v["status"] == "failed").await;
+
+    // Only what failed is left: that goes too.
+    let (code, v) = go(a, FROM, TO).await;
+    assert_eq!((code, &v["stores"]["queue"]), (200, &json!("moved")), "{v}");
+    let v = queue_item(a, &failed).await;
+    assert_eq!((&v["console"], &v["addr"]), (&json!(TO), &json!(TO)), "{v}");
+    assert_eq!(v["status"], "failed", "it is not started by itself");
+    assert_eq!(queue_item(a, &done).await["console"], FROM);
+
+    let waits = add(FROM, "waits.bin", true).await;
+    let (_, v) = go(a, FROM, TO).await;
+    assert_eq!(v["stores"]["queue"], "moved", "{v}");
+    assert_eq!(queue_item(a, &waits).await["addr"], TO);
+    // Now `TO` has a line of its own.
+    let later = add(FROM, "later.bin", true).await;
+    let (_, v) = go(a, FROM, TO).await;
+    assert_eq!(v["stores"]["queue"], "refused", "{v}");
+    assert_eq!(queue_item(a, &later).await["addr"], FROM);
+    // Resumed, it goes to the new address.
+    let (code, _) = req(a, "POST", &format!("/api/queue/{waits}/resume"), b"").await;
+    assert_eq!(code, 200);
+    queue_wait(a, &waits, |v| v["status"] == "done").await;
 }

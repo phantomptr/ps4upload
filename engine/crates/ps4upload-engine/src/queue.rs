@@ -97,6 +97,11 @@ impl Status {
         !self.finished()
     }
 
+    /// It waits, or `resume` runs it again.
+    fn can_run(self) -> bool {
+        !matches!(self, Status::Running | Status::Done)
+    }
+
     fn finished(self) -> bool {
         !self.waiting() && self != Status::Running
     }
@@ -599,8 +604,18 @@ impl Queue {
         (waits, book.running_on(&key).is_some())
     }
 
-    /// The PS4 at `from` is at `to` now: what waits in its line waits there (console_move.rs). An
-    /// upload goes on from what the PS4 holds: its job's id is in its request.
+    /// Whether anything of this PS4 waits or can be resumed.
+    pub(crate) fn has_unfinished(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book()
+            .items
+            .iter()
+            .any(|i| i.console == key && i.status.can_run())
+    }
+
+    /// The PS4 at `from` is at `to` now: what waits in its line waits there, and what stopped or
+    /// failed is resumed there (console_move.rs). An upload goes on from what the PS4 holds: its
+    /// job's id is in its request.
     pub(crate) fn move_console(self: &Arc<Self>, from: &str, to: &str) {
         let key = |a: &str| ps4upload_ava1::client::host_of(a).to_ascii_lowercase();
         let (was, now) = (key(from), key(to));
@@ -609,7 +624,7 @@ impl Queue {
             .book()
             .items
             .iter_mut()
-            .filter(|i| i.console == was && i.status.waiting())
+            .filter(|i| i.console == was && i.status.can_run())
         {
             i.console = now.clone();
             i.addr = to.to_string();
@@ -1929,7 +1944,7 @@ pub async fn remove(
         }
     };
     let q = st.queue.clone();
-    {
+    let gone = {
         let mut book = q.book();
         let Some(at) = book.find(&id) else {
             return no_such_item(&id);
@@ -1957,10 +1972,30 @@ pub async fn remove(
             )
                 .into_response();
         }
-        book.items.remove(at);
-    }
+        book.items.remove(at)
+    };
     q.save().await;
+    drop_fetched_copy(&st, &gone).await;
     Json(json!({ "removed": true, "id": id })).into_response()
+}
+
+/// The copy fetched from a network source that a removed item read goes with it, unless something
+/// else still reads it.
+async fn drop_fetched_copy(st: &AppState, item: &Item) {
+    let src = ["src", "archive"]
+        .iter()
+        .find_map(|f| item.request.get(*f).and_then(Value::as_str));
+    let Some(dir) = src.and_then(|s| crate::sources::fetch::staged_copy(std::path::Path::new(s)))
+    else {
+        return;
+    };
+    if let Some(upload) = item.job.as_ref().filter(|_| item.kind != Kind::Install) {
+        // Failed, it would keep the copy for a retry of its own.
+        st.transfers.drop_failed(upload);
+    }
+    if !crate::browser_upload::still_needed(st, &dir) {
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+    }
 }
 
 #[derive(Deserialize)]

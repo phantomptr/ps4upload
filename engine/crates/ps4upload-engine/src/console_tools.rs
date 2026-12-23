@@ -492,16 +492,14 @@ mod tests {
     }
 
     #[test]
-    fn an_addon_removal_may_take_longer() {
+    fn an_uninstall_may_take_longer() {
         use ps4upload_ava1::gen;
         use serde_json::json;
         let t = crate::api::call_timeout;
         let pkg = gen::METHOD_PKG_INSTALL;
-        assert!(t(pkg, &json!({"op": "uninstall_addon"})).as_secs() >= 30);
-        assert_eq!(
-            t(pkg, &json!({"op": "uninstall"})),
-            ps4upload_ava1::CALL_TIMEOUT
-        );
+        for op in ["uninstall_addon", "uninstall"] {
+            assert!(t(pkg, &json!({ "op": op })).as_secs() >= 30, "{op}");
+        }
         assert_eq!(
             t(gen::METHOD_PROC_LIST, &json!({})),
             ps4upload_ava1::CALL_TIMEOUT

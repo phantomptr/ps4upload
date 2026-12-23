@@ -515,39 +515,65 @@ pub(crate) fn prune_folder_backups(at: &Path, keep: u32, made: &Path) {
 }
 
 /// Writes a zip's files into the console folder `root`, creating folders as needed. Names that
-/// would leave it are refused. Returns the files written.
+/// would leave it are refused, and so is a file that is there but not in `kept` (what of the folder
+/// was kept first): then nothing is written. Returns the files written.
 pub(crate) async fn unzip_to_console(
     c: &Client,
     addr: &str,
     root: &str,
     bytes: Vec<u8>,
+    kept: &[(String, u64, u64)],
 ) -> Result<u32, String> {
     let mut archive =
         zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
+    let kept: HashSet<&str> = kept.iter().map(|f| f.0.as_str()).collect();
+    // Each file with where it goes, and whether one is there already.
+    let mut files = Vec::new();
+    for i in 0..archive.len() {
+        let f = archive.by_index(i).map_err(|e| e.to_string())?;
+        if f.is_dir() {
+            continue;
+        }
+        let name = f.name().map_err(|e| e.to_string())?.to_string();
+        if name.starts_with('/')
+            || name.contains('\\')
+            || name
+                .split('/')
+                .any(|p| p.is_empty() || p == "." || p == "..")
+        {
+            return Err(format!(
+                "the backup names a file outside its folder: {name}"
+            ));
+        }
+        let to = crate::walk::join(root, &name);
+        let there = match c.fs_stat(addr, &to).await {
+            Ok(_) => true,
+            Err(e) if crate::is_missing(&e) => false,
+            Err(e) => {
+                return Err(format!(
+                    "{to}: {}: nothing was written",
+                    ps4upload_ava1::classify(&e).message
+                ))
+            }
+        };
+        // Not in the PS4's list of the folder is not "not there".
+        if there && !kept.contains(name.as_str()) {
+            return Err(format!(
+                "{to} is on the PS4, but it is not in the copy kept of the folder: nothing was \
+                 written. Try again"
+            ));
+        }
+        files.push((i, to, there));
+    }
     let mut n = 0;
     let mut made: HashSet<String> = HashSet::new();
-    for i in 0..archive.len() {
-        let (name, data) = {
-            let mut f = archive.by_index(i).map_err(|e| e.to_string())?;
-            if f.is_dir() {
-                continue;
-            }
-            let name = f.name().map_err(|e| e.to_string())?.to_string();
-            if name.starts_with('/')
-                || name.contains('\\')
-                || name
-                    .split('/')
-                    .any(|p| p.is_empty() || p == "." || p == "..")
-            {
-                return Err(format!(
-                    "the backup names a file outside its folder: {name}"
-                ));
-            }
-            let mut data = Vec::new();
-            f.read_to_end(&mut data).map_err(|e| e.to_string())?;
-            (name, data)
-        };
-        let to = crate::walk::join(root, &name);
+    for (i, to, there) in files {
+        let mut data = Vec::new();
+        archive
+            .by_index(i)
+            .map_err(|e| e.to_string())?
+            .read_to_end(&mut data)
+            .map_err(|e| e.to_string())?;
         let parent = to
             .rsplit_once('/')
             .map_or(root.to_string(), |(p, _)| p.to_string());
@@ -557,7 +583,6 @@ pub(crate) async fn unzip_to_console(
                 .map_err(|e| format!("{parent}: {}", ps4upload_ava1::classify(&e).message))?;
         }
         // A file there is written over; a new one is made.
-        let there = c.fs_stat(addr, &to).await.is_ok();
         c.fs_write(addr, &to, &data, !there)
             .await
             .map_err(|e| format!("{to}: {}", ps4upload_ava1::classify(&e).message))?;
@@ -747,8 +772,9 @@ pub async fn folder_restore(
     let kept = base.join(format!("{stamp}_{BEFORE_RESTORE}.zip"));
     // A folder that is gone (deleted, or a new drive) holds nothing to keep: it is made again.
     let gone = matches!(c.fs_stat(&addr, &path).await, Err(e) if crate::is_missing(&e));
+    let mut now = Vec::new();
     if !gone {
-        let now = match console_files(&c, &addr, &path).await {
+        now = match console_files(&c, &addr, &path).await {
             Ok(f) => f,
             Err(e) => return api_err(StatusCode::BAD_GATEWAY, "unreachable", e),
         };
@@ -764,7 +790,7 @@ pub async fn folder_restore(
     }
     let kept = (!gone).then(|| kept.display().to_string());
     ps4upload_core::clog!(Info, "saves", "folder restore {path} on {addr} from {file}");
-    match unzip_to_console(&c, &addr, &path, bytes).await {
+    match unzip_to_console(&c, &addr, &path, bytes, &now).await {
         Ok(n) => Json(json!({ "ok": true, "files": n, "kept": kept })).into_response(),
         Err(e) => api_err(
             StatusCode::BAD_GATEWAY,
@@ -1207,11 +1233,25 @@ mod tests {
             .unwrap();
         assert_eq!(folder_backups(zip.parent().unwrap()).len(), 1);
         node.put("/data/emu/saves/a.srm", vec![2u8; 10]);
+        // One the PS4 did not list, so it is in no copy: neither it nor any other is written over.
+        let bytes = std::fs::read(&zip).unwrap();
+        let root = "/data/emu/saves";
+        node.put("/data/emu/saves/deep/b.srm", b"new".to_vec());
+        let e = unzip_to_console(&node.client, "127.0.0.1", root, bytes, &files[..1])
+            .await
+            .unwrap_err();
+        assert!(e.contains("deep/b.srm"), "{e}");
+        assert_eq!(node.file("/data/emu/saves/a.srm"), Some(vec![2u8; 10]));
+        assert_eq!(
+            node.file("/data/emu/saves/deep/b.srm"),
+            Some(b"new".to_vec())
+        );
         let n = unzip_to_console(
             &node.client,
             "127.0.0.1",
             "/data/emu/saves",
             std::fs::read(&zip).unwrap(),
+            &files,
         )
         .await
         .unwrap();

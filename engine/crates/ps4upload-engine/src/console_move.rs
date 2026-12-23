@@ -8,8 +8,9 @@
 //! - Nothing is merged: what `to` already has of its own stays, and so does what `from` has of the
 //!   same kind (`refused`). The other kinds move.
 //! - Another PS4 answering at `to` (its helper's key is not the one met at `from`): 409
-//!   `other_console`. When neither can be told, the drives stay: a folder synced through a console
-//!   that does not have its drive is forgotten.
+//!   `other_console`. When neither can be told, the drives and the queue stay: a folder synced
+//!   through a console that does not have its drive is forgotten, and what waits in the queue would
+//!   go to whatever PS4 is there.
 //! - A drive linked to other consoles stays too: their side names the old address, and a pass that
 //!   finds only one side of a link takes the link away. Unlink it, move, link it again.
 
@@ -52,7 +53,8 @@ async fn same_ps4(st: &AppState, from: &str, to: &str) -> Option<bool> {
 /// remote_play, fan, cheats, drive_names, queue, mesh_drives}, left:[{store, name?, why}]}`: each of
 /// `stores` is `moved`, `none` (nothing there), `refused` (it stays) or `failed`, and `left` says why
 /// for each that stays: `exists` (`to` has its own), `running` (an item of the queue runs at the old
-/// address: again when it ended), `linked` or `not_checked` (a drive, with its `name`), or the error.
+/// address: again when it ended), `linked` (a drive, with its `name`), `not_checked` (a drive or the
+/// queue: the PS4 at `to` could not be shown to be the same one), or the error.
 /// `ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing
 /// moved then.
 pub async fn post(State(st): State<AppState>, Json(b): Json<MoveBody>) -> Response {
@@ -152,17 +154,23 @@ fn move_all(st: &AppState, from: &str, to: &str, checked: bool) -> Response {
         Some(d) => crate::drive_names::move_console(d, from, to).map_err(words),
         None => Ok(()),
     });
-    let ((waits, runs), (waits_there, _)) = (st.queue.line_on(from), st.queue.line_on(to));
+    let (_, runs) = st.queue.line_on(from);
+    let (waits_there, _) = st.queue.line_on(to);
     // (One that runs goes back on the line at the old address when its PS4 is gone.)
     let stays = if runs {
         Some("running")
     } else {
-        own(waits_there)
+        own(waits_there).or((!checked).then_some("not_checked"))
     };
-    done("queue", stays, waits || runs, &|| {
-        st.queue.move_console(from, to);
-        Ok(())
-    });
+    done(
+        "queue",
+        stays,
+        st.queue.has_unfinished(from) || runs,
+        &|| {
+            st.queue.move_console(from, to);
+            Ok(())
+        },
+    );
     let stay = std::cell::RefCell::new(Vec::new());
     done(
         "mesh_drives",

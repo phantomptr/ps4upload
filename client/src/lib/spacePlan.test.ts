@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { CollectionTitle } from "../api/collection";
+import { parseTitle, type CollectionTitle } from "../api/collection";
 import { parseGame, type CleanupItem, type ConsolePackage, type Game } from "../api/engine";
-import { gibText, parseSizeGib, planSpace, planWith, roomOn, spaceCandidates, spacePlanLink, type SpaceCandidate } from "./spacePlan";
+import { gibText, hasFullCopy, parseSizeGib, planSpace, planWith, roomOn, spaceCandidates, spacePlanLink, type SpaceCandidate } from "./spacePlan";
 
 const GIB = 1024 ** 3;
 const NOW = 1_800_000_000_000;
@@ -34,6 +34,16 @@ describe("what can make room", () => {
       "uninstall:CUSA00002",
       "uninstall:CUSA00001",
     ]);
+  });
+
+  it("never offers a game whose only copy could not be installed again", () => {
+    const copy = (more: object) => parseTitle({ title_id: "CUSA00001", name: "G", copies: [{ path: "/g.pkg", kind: "game", ...more }] }) as CollectionTitle;
+    const offered = (t: CollectionTitle) => spaceCandidates({ ...base, collection: [t] }).some((c) => c.kind === "uninstall");
+    expect(offered(copy({}))).toBe(true);
+    // Cut off, or a part of a split package alone; and a folder, which nothing installs as it is.
+    expect(offered(copy({ incomplete: true }))).toBe(false);
+    expect(offered(copy({ folder: true }))).toBe(false);
+    expect(hasFullCopy({ copies: [...copy({ incomplete: true }).copies, ...copy({}).copies] })).toBe(true);
   });
 
   it("is about one drive", () => {

@@ -47,7 +47,8 @@ test("a flaky command: only the failing rounds are reported", { skip: !usable },
 });
 
 test("a round the budget cuts off is a note, not a failure", { skip: !usable }, () => {
-  const r = hunt(5, 1, "sleep", "5");
+  // More than a second: whole seconds are counted, and one can end before the first round starts.
+  const r = hunt(5, 3, "sleep", "15");
   assert.equal(r.status, 0);
   assert.match(r.summary, /\| set \| 0 \| 0 \| round 1 cut off by the time budget \|/);
   assert.equal(r.failures, "");

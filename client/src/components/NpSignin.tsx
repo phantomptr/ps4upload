@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LogIn, RefreshCw, Undo2 } from "lucide-react";
 import { EngineError, needsNewerHelper, type Ps4User } from "../api/engine";
 import { getHwInfo } from "../api/folderSizes";
-import { foregroundSlot, npCheck, npFetch, npRestore, npSignin, npState, type NpFileInfo, type NpState } from "../api/npSignin";
+import { foregroundSlot, npCheck, npFetch, npRestore, npSignin, npState, signInThere, type NpFileInfo, type NpState } from "../api/npSignin";
 import { BrowserPick } from "./BrowserPick";
 import { Button } from "./Button";
 import { Card } from "./Card";
@@ -107,8 +107,8 @@ export function NpSigninCard({
             <li className={state.activated ? "text-[var(--color-good)]" : "text-[var(--color-bad)]"}>
               {state.activated ? tr("np_activated_yes") : tr("np_activated_no")}
             </li>
-            <li className={state.signedIn ? "text-[var(--color-good)]" : "text-[var(--color-muted)]"}>
-              {state.signedIn ? tr("np_signed_in_yes", { id: state.onlineId }) : tr("np_signed_in_no")}
+            <li className={signInThere(state) ? "text-[var(--color-good)]" : "text-[var(--color-muted)]"}>
+              {signInThere(state) ? tr("np_signed_in_yes", { id: state.onlineId || name || "?" }) : tr("np_signed_in_no")}
             </li>
             <li className="text-[var(--color-muted)]">{state.backup ? tr("np_backup_yes") : tr("np_backup_no")}</li>
           </ul>

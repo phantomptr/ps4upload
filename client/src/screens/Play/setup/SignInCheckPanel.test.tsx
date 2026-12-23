@@ -7,6 +7,7 @@ import { signInCheck, type SignInCheckInput } from "../../../lib/signInCheck";
 import type { SignInMark } from "../../../lib/signInMark";
 import { SignInCheckPanel } from "./SignInCheckPanel";
 
+const files = (there: boolean) => ({ authDat: there, configDat: there, accountDat: there, tokenDat: there });
 const UID = 0x10000000;
 const MARK: SignInMark = { uid: UID, slot: 1, name: "Alice", bootSec: 1000, from: "project" };
 const READ = { signedIn: true, userId: UID, name: "Alice", hasAccount: true, paired: null, users: [] };
@@ -17,7 +18,7 @@ function panel(over: Partial<SignInCheckInput>, now = "Alice"): string {
     connected: true,
     phase: { kind: "back", mark: MARK },
     read: READ,
-    np: { signedIn: false },
+    np: { signedIn: false, activated: true, files: files(false) },
     ...over,
   };
   return renderToStaticMarkup(
@@ -68,6 +69,6 @@ describe("Play › Set up after the restart", () => {
   });
 
   it("gone once the PS4 shows the account signed in", () => {
-    expect(panel({ np: { signedIn: true } })).toBe("");
+    expect(panel({ np: { signedIn: true, activated: true, files: files(true) } })).toBe("");
   });
 });

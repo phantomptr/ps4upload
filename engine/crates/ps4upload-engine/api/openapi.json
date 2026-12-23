@@ -4031,6 +4031,10 @@
             "description": "It carries an icon (icon0.png) that can be read.",
             "type": "boolean"
           },
+          "incomplete": {
+            "description": "The file is not as long as its header says (a copy that broke off, a part of a split package\nalone): it cannot be installed.",
+            "type": "boolean"
+          },
           "kind": {
             "description": "\"game\" | \"update\" | \"addon\" | \"other\"",
             "type": "string"
@@ -4082,6 +4086,7 @@
           "content_type",
           "has_icon",
           "folder",
+          "incomplete",
           "modified"
         ],
         "type": "object"
@@ -10287,7 +10292,7 @@
     },
     "/api/consoles/move": {
       "post": {
-        "description": "`POST /api/consoles/move {from, to}` → `{ok, from, to, stores:{save_backups, schedules,\nremote_play, fan, cheats, drive_names, queue, mesh_drives}, left:[{store, name?, why}]}`: each of\n`stores` is `moved`, `none` (nothing there), `refused` (it stays) or `failed`, and `left` says why\nfor each that stays: `exists` (`to` has its own), `running` (an item of the queue runs at the old\naddress: again when it ended), `linked` or `not_checked` (a drive, with its `name`), or the error.\n`ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing\nmoved then.",
+        "description": "`POST /api/consoles/move {from, to}` → `{ok, from, to, stores:{save_backups, schedules,\nremote_play, fan, cheats, drive_names, queue, mesh_drives}, left:[{store, name?, why}]}`: each of\n`stores` is `moved`, `none` (nothing there), `refused` (it stays) or `failed`, and `left` says why\nfor each that stays: `exists` (`to` has its own), `running` (an item of the queue runs at the old\naddress: again when it ended), `linked` (a drive, with its `name`), `not_checked` (a drive or the\nqueue: the PS4 at `to` could not be shown to be the same one), or the error.\n`ok` is false when one failed. 409 `other_console`, or `busy` (a save backup runs); nothing\nmoved then.",
         "requestBody": {
           "content": {
             "application/json": {

@@ -43,6 +43,8 @@ export interface CollectionCopy extends LibraryPackage {
   kept?: string;
   /** A game folder, not a package: the Workshop makes a package of it. */
   folder?: boolean;
+  /** Shorter or longer than its header says (a copy that broke off, a missing part): it can't be installed. */
+  incomplete?: boolean;
   /** When the file last changed (Unix seconds; 0 when not known). */
   modified?: number;
 }
@@ -172,6 +174,7 @@ function parseCopy(v: unknown): CollectionCopy | null {
     newest: o.newest === true,
     modified: n(o.modified),
     ...(o.folder === true ? { folder: true } : {}),
+    ...(o.incomplete === true ? { incomplete: true } : {}),
     ...(extra ? { extra } : {}),
     ...(typeof o.kept === "string" ? { kept: o.kept } : {}),
   };

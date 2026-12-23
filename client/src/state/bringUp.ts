@@ -6,7 +6,7 @@
  * And the "playlist on connect" itself, when a helper starts to answer.
  */
 import { create } from "zustand";
-import { getConsoleStatus, getEngineVersion, sendHelper, sendPayloadFile } from "../api/engine";
+import { discoverConsoles, getConsoleStatus, getEngineVersion, getRunningApp, sendHelper, sendPayloadFile } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { autoAction, FRESH, onLight, type Watch } from "../lib/bringUp";
 import { errorText, helperSendError } from "../lib/errorText";
@@ -111,10 +111,22 @@ export function helperStoppedByHand(addr: string): void {
   watches.set(addr, { ...(watches.get(addr) ?? FRESH), heldOff: true });
 }
 
+/** A game or app is open there: nothing goes to that PS4 by itself until it is closed. No answer
+ *  holds nothing back. Without the helper, the PS4 says it on the network. */
+export async function gameOpen(addr: string, helperUp: boolean): Promise<boolean> {
+  try {
+    if (helperUp) return (await getRunningApp(addr, { quiet: true })).running;
+    return (await discoverConsoles({ quiet: true })).some((c) => c.addr === addr && !!c.runningTitle);
+  } catch {
+    return false;
+  }
+}
+
 /** One try, with nothing on screen unless something was delivered. */
 async function tryNow(addr: string, what: "bring-up" | "helper"): Promise<void> {
   // The PS4 went down after a helper send a moment ago: a person sends the next one.
   if (silenceHeld(addr)) return;
+  if (await gameOpen(addr, false)) return;
   const note = (patch: Partial<Watch>) => watches.set(addr, { ...(watches.get(addr) ?? FRESH), ...patch });
   note({ tries: (watches.get(addr)?.tries ?? 0) + 1, lastTry: Date.now() });
   // Asked again just before: another device may have sent it meanwhile.
@@ -156,6 +168,7 @@ async function updateNow(addr: string, version: string): Promise<void> {
   const status = await getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).catch(() => null);
   // One that can't say what it is doing is left alone.
   if (!status?.helperUp || !status.busy?.idle || status.helperVersion !== version) return;
+  if (await gameOpen(addr, true)) return;
   updated.set(addr, `${version}>${ours}`);
   try {
     await sendHelper(addr, { quiet: true }, usePayloadsStore.getState().helperPortFor(addr));

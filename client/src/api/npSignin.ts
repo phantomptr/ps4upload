@@ -46,6 +46,14 @@ export function npStateOf(v: unknown): NpState {
   };
 }
 
+/** The offline sign-in is there: shown with its online ID, or its files are with an activated account.
+ *  On firmware 5.05 the PS4 leaves the ID empty after the restart though the sign-in works, and the
+ *  steps after it never opened. If it did not take after all, Remote Play stays greyed out there,
+ *  and that step says so. */
+export function signInThere(np: Pick<NpState, "signedIn" | "activated" | "files">): boolean {
+  return np.signedIn || (np.activated && np.files.authDat && np.files.configDat);
+}
+
 export async function npState(addr: string, slot: number, opts?: RequestOptions): Promise<NpState> {
   return npStateOf(await request(`/api/ps4/np/state?addr=${q(addr)}&slot=${slot}`, opts));
 }

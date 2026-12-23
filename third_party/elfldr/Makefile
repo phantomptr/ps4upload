@@ -24,7 +24,7 @@ CFLAGS := -fPIC -Wall -Werror -mstackrealign
 
 all: elfldr-ps4.elf
 
-socksrv.elf: socksrv.c elfldr.c pt.c uri.c selfldr.c notify.c
+socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c
 	$(CC) $(CFLAGS) $^ -o $@
 	$(STRIP) $@
 
@@ -32,7 +32,7 @@ socksrv_elf.c: socksrv.elf
 	xxd -i $^ > $@
 
 # (bootstrap-elf.c includes socksrv_elf.c.)
-elfldr-ps4.elf: bootstrap-elf.c elfldr.c pt.c notify.c socksrv_elf.c
+elfldr-ps4.elf: bootstrap-elf.c elfldr.c elfread.c pt.c notify.c socksrv_elf.c
 	$(CC) $(CFLAGS) $(filter-out socksrv_elf.c,$^) -o $@
 	$(STRIP) $@
 

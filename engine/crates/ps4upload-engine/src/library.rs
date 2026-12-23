@@ -64,6 +64,9 @@ pub struct Package {
     /// A game folder (`sce_sys/param.sfo` in it) rather than a package: what the Workshop makes a
     /// package of; it is not installed as it is.
     pub folder: bool,
+    /// The file is not as long as its header says (a copy that broke off, a part of a split package
+    /// alone): it cannot be installed.
+    pub incomplete: bool,
     /// When the file last changed (Unix seconds; 0 when it is not known).
     pub modified: u64,
     /// Where the icon is in the file: (offset, size).
@@ -218,6 +221,7 @@ pub fn package_from(
     };
     let app_ver = get("APP_VER");
     let pkg_ver = get("VERSION");
+    let incomplete = info.size != size;
     let system_ver = firmware_from_sfo(get("SYSTEM_VER").parse().unwrap_or(0));
     Ok(Package {
         path,
@@ -243,6 +247,7 @@ pub fn package_from(
         content_type: info.bgft_type.unwrap_or_default().to_string(),
         has_icon: icon.is_some(),
         folder: false,
+        incomplete,
         modified: 0,
         icon,
     })
@@ -1059,6 +1064,19 @@ mod tests {
         assert_eq!(p.content_type, "PS4AC");
         assert_eq!(p.system_ver, "", "no SYSTEM_VER says nothing");
         assert!(!p.has_icon);
+
+        // Whole or not: a copy that broke off, and a split package with and without its last part.
+        assert!(!p.incomplete);
+        let mut whole = fixture::bytes(&fixture::Pkg::default());
+        whole.resize(0x4000, 0);
+        whole[0x430..0x438].copy_from_slice(&0x4000u64.to_be_bytes());
+        std::fs::write(dir.join("cut.pkg"), &whole[..0x3000]).unwrap();
+        assert!(read_package(&dir.join("cut.pkg")).unwrap().incomplete);
+        std::fs::write(dir.join("Split_0.pkg"), &whole[..0x2800]).unwrap();
+        std::fs::write(dir.join("Split_1.pkg"), &whole[0x2800..0x3000]).unwrap();
+        assert!(read_package(&dir.join("Split_0.pkg")).unwrap().incomplete);
+        std::fs::write(dir.join("Split_2.pkg"), &whole[0x3000..]).unwrap();
+        assert!(!read_package(&dir.join("Split_0.pkg")).unwrap().incomplete);
 
         // Not a package at all.
         std::fs::write(dir.join("junk.pkg"), b"hello").unwrap();

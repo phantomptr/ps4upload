@@ -117,7 +117,7 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 6\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 7\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(if \(savedInstanceState == null\) ShareIntake\.handle\(this, intent\)\n {4})?(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
@@ -190,6 +190,28 @@ test("the page gets the screen's edges and the controllers, under the names it u
     assert.ok(kt.includes("window.__ps4uPadTouch(") && page("padTouchpad.ts").includes("window.__ps4uPadTouch ="));
     assert.ok(page("androidPadBridge.ts").includes("PS4UploadPad"));
     assert.equal(count(readFileSync(p.manifest, "utf8"), 'android:windowSoftInputMode="adjustResize"'), 1);
+    assert.equal(count(kt, "{"), count(kt, "}"));
+  } finally {
+    done();
+  }
+});
+
+test("a mouse or a keyboard cover's touchpad is held while it plays the PS4", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const kt = readFileSync(p.activity, "utf8");
+    const page = readFileSync(join(repo, "client/src/lib/androidMouse.ts"), "utf8");
+    assert.equal(count(kt, '}, "PS4UploadMouse")'), 1);
+    assert.ok(page.includes("PS4UploadMouse.setActive(true)"));
+    assert.ok(kt.includes("window.__ps4uMouse($body)") && page.includes("w.__ps4uMouse = receive"));
+    assert.ok(kt.includes("event -> mouseEvent(event) || touchpadMouse(event) || padTouchEvent(event) }"));
+    assert.ok(kt.includes("if (mouseCaptureWanted() || padCaptureWanted()) {"));
+    // A touchpad counts as a mouse, a controller's does not.
+    const wanted = kt.slice(kt.indexOf("fun mouseCaptureWanted()"), kt.indexOf("fun mouseMove("));
+    assert.match(wanted, /d\.isVirtual \|\| d\.vendorId == sonyVendor\) continue/);
+    assert.match(wanted, /SOURCE_TOUCHPAD\) \|\|\s+hasSource\(d\.sources, android\.view\.InputDevice\.SOURCE_MOUSE\)\) return true/);
+    assert.match(kt, /for \(i in 0 until event\.historySize\)/, "every move in a batch counts");
     assert.equal(count(kt, "{"), count(kt, "}"));
   } finally {
     done();
@@ -334,7 +356,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 6", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 7", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {

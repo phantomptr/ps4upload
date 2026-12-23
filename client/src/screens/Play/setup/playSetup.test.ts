@@ -40,12 +40,21 @@ describe("the steps of Play's setup", () => {
     expect(nextStep(at({ read: null }))).toBe("user");
     expect(nextStep(at({ read: read({ signedIn: false, hasAccount: false }) }))).toBe("user");
     expect(nextStep(at({ read: read({ hasAccount: false }) }))).toBe("account");
-    expect(nextStep(at({ read: read(), np: np({ signedIn: false }) }))).toBe("signin");
+    expect(nextStep(at({ read: read(), np: np({ signedIn: false, files: { authDat: false, configDat: false, accountDat: false, tokenDat: false } }) }))).toBe("signin");
     expect(at({ read: read(), np: np() }).service).toBe("manual");
     expect(nextStep(at({ read: read(), np: np() }))).toBe("service");
     expect(nextStep(at({ read: read(), np: np(), on: true }))).toBe("pair");
     expect(nextStep(at({ read: read(), np: np(), paired: true }))).toBe("play");
     expect(nextStep(setupStates(all))).toBeNull();
+  });
+
+  it("take a sign-in whose online ID the PS4 leaves empty (firmware 5.05)", () => {
+    const noId = np({ signedIn: false, onlineId: "" });
+    expect(at({ read: read(), np: noId }).signin).toBe("ok");
+    expect(nextStep(at({ read: read(), np: noId }))).toBe("service");
+    expect(at({ read: read(), np: noId, signInWaitsRestart: true }).signin).toBe("todo");
+    expect(at({ read: read(), np: np({ signedIn: false, files: { ...noId.files, authDat: false } }) }).signin).toBe("todo");
+    expect(at({ read: read(), np: np({ signedIn: false, activated: false }) }).signin).toBe("todo");
   });
 
   it("hold the sign-in back until the PS4 has restarted", () => {

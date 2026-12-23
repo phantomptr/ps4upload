@@ -56,14 +56,22 @@ describe("what became of the last sign-in", () => {
   });
 });
 
+const files = (there: boolean) => ({ authDat: there, configDat: there, accountDat: there, tokenDat: there });
+const signed = { signedIn: true, activated: true, files: files(true) };
+const notSigned = { signedIn: false, activated: true, files: files(false) };
+
 describe("after the restart", () => {
   const back = { kind: "back", mark } as const;
   const check = (o: Partial<Parameters<typeof signInCheck>[0]> = {}) =>
-    signInCheck({ mark, connected: true, phase: back, read: read(), np: { signedIn: true }, ...o });
+    signInCheck({ mark, connected: true, phase: back, read: read(), np: signed, ...o });
 
   it("is done once the PS4 shows the account signed in", () => {
     expect(check().done).toBe(true);
     expect(check().causes).toEqual([]);
+  });
+
+  it("is done when the files are there and only the online ID is empty (firmware 5.05)", () => {
+    expect(check({ np: { ...notSigned, files: files(true) } })).toMatchObject({ done: true, causes: [] });
   });
 
   it("names the first thing in the way", () => {
@@ -71,14 +79,14 @@ describe("after the restart", () => {
     expect(check({ phase: { kind: "restart", mark } }).causes).toEqual(["not_restarted"]);
     expect(check({ read: read({ signedIn: false, userId: null }) }).causes).toEqual(["no_user"]);
     expect(check({ read: read({ userId: 0x10000002 }) }).causes).toEqual(["other_user"]);
-    expect(check({ read: read({ hasAccount: false }), np: { signedIn: false } }).causes).toEqual(["not_activated"]);
-    expect(check({ np: { signedIn: false } }).causes).toEqual(["not_kept"]);
-    expect(check({ np: { signedIn: false }, mark: { ...mark, from: "file" } }).causes).toEqual(["file_version", "not_kept"]);
+    expect(check({ read: read({ hasAccount: false }), np: notSigned }).causes).toEqual(["not_activated"]);
+    expect(check({ np: notSigned }).causes).toEqual(["not_kept"]);
+    expect(check({ np: notSigned, mark: { ...mark, from: "file" } }).causes).toEqual(["file_version", "not_kept"]);
   });
 
   it("says the build does not start on a firmware newer than it knows, whatever else is wrong", () => {
     const on = (firmware: string, o: Partial<SignInMark> = {}) =>
-      check({ np: { signedIn: false }, mark: { ...mark, from: "file", ...o }, firmware }).causes;
+      check({ np: notSigned, mark: { ...mark, from: "file", ...o }, firmware }).causes;
     expect(on("13.52")).toEqual(["firmware"]);
     expect(on("13.52", { build14: true })).toEqual(["firmware"]);
     expect(on("14.00")).toEqual(["firmware"]);
@@ -86,7 +94,7 @@ describe("after the restart", () => {
     expect(on("9.00")).toEqual(["file_version", "not_kept"]);
     // Another build may know it.
     expect(on("13.52", { build14: false })).toEqual(["file_version", "not_kept"]);
-    expect(check({ phase: { kind: "restart", mark }, np: { signedIn: false }, firmware: "13.52" }).causes).toEqual(["firmware"]);
+    expect(check({ phase: { kind: "restart", mark }, np: notSigned, firmware: "13.52" }).causes).toEqual(["firmware"]);
     expect(check({ firmware: "13.52" }).causes).toEqual([]);
   });
 });

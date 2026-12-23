@@ -92,35 +92,6 @@ data_load(elfldr_ctx_t *ctx, Elf64_Phdr *phdr) {
 }
 
 /**
- *
- **/
-int
-elfldr_sanity_check(uint8_t *elf, size_t elf_size) {
-  Elf64_Ehdr *ehdr = (Elf64_Ehdr *)elf;
-  Elf64_Phdr *phdr;
-
-  if(elf_size < sizeof(Elf64_Ehdr)
-     || elf_size < sizeof(Elf64_Phdr) + ehdr->e_phoff
-     || elf_size < sizeof(Elf64_Shdr) + ehdr->e_shoff) {
-    return -1;
-  }
-
-  if(ehdr->e_ident[0] != 0x7f || ehdr->e_ident[1] != 'E'
-     || ehdr->e_ident[2] != 'L' || ehdr->e_ident[3] != 'F') {
-    return -1;
-  }
-
-  phdr = (Elf64_Phdr *)(elf + ehdr->e_phoff);
-  for(int i = 0; i < ehdr->e_phnum; i++) {
-    if(phdr[i].p_offset + phdr[i].p_filesz > elf_size) {
-      return -1;
-    }
-  }
-
-  return 0;
-}
-
-/**
  * Load an ELF into the address space of a process with the given pid.
  **/
 static intptr_t
@@ -612,76 +583,4 @@ elfldr_spawn(int stdio, char *const argv[], uint8_t *elf, size_t elf_size) {
   }
 
   return pid;
-}
-
-/**
- * Read an ELF from a given socket.
- **/
-int
-elfldr_read(int fd, uint8_t **elf, size_t *elf_size) {
-  Elf64_Shdr *shdr;
-  Elf64_Ehdr ehdr;
-  uint8_t *buf;
-  uint8_t *bak;
-  size_t size;
-  off_t shend;
-  size_t rem;
-
-  if(recv(fd, &ehdr, sizeof(ehdr), MSG_WAITALL) != sizeof(ehdr)) {
-    return -1;
-  }
-
-  if(ehdr.e_ident[0] != 0x7f || ehdr.e_ident[1] != 'E'
-     || ehdr.e_ident[2] != 'L' || ehdr.e_ident[3] != 'F') {
-    errno = ENOEXEC;
-    return -1;
-  }
-
-  size = ehdr.e_shoff + ehdr.e_shnum * sizeof(Elf64_Ehdr);
-  if(!(buf = malloc(size))) {
-    return -1;
-  }
-
-  memcpy(buf, &ehdr, sizeof(ehdr));
-  rem = size - sizeof(ehdr);
-  if(recv(fd, buf + sizeof(ehdr), rem, MSG_WAITALL) != rem) {
-    free(buf);
-    return -1;
-  }
-
-  shend = 0;
-  shdr = (Elf64_Shdr *)(buf + ehdr.e_shoff);
-  for(int i = 0; i < ehdr.e_shnum; i++) {
-    if(shdr[i].sh_type == SHT_NOBITS) {
-      continue;
-    }
-    size_t end = shdr[i].sh_offset + shdr[i].sh_size;
-    if(end > shend) {
-      shend = end;
-    }
-  }
-
-  // sections appear before section headers
-  if(shend <= size) {
-    *elf = buf;
-    *elf_size = size;
-    return 0;
-  }
-
-  bak = buf;
-  if(!(buf = realloc(buf, shend))) {
-    free(bak);
-    return -1;
-  }
-
-  rem = shend - size;
-  if(recv(fd, buf + size, rem, MSG_WAITALL) != rem) {
-    free(buf);
-    return -1;
-  }
-
-  *elf = buf;
-  *elf_size = shend;
-
-  return 0;
 }
