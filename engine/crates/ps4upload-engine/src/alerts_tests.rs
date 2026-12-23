@@ -344,7 +344,7 @@ fn a_token_never_follows_to_another_server() {
     assert_eq!(token(), "");
     // Nothing that would break out of the header it goes in.
     let bad = s.put(Some(id), &input(json!({"token": "a\r\nx: y"})));
-    assert_eq!(bad.unwrap_err().0, "token");
+    assert_eq!(bad.unwrap_err().0, "access_token");
 }
 
 #[test]

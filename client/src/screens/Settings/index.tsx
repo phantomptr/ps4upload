@@ -5,6 +5,7 @@ import { EmptyState, Input, PageHeader, Tabs, tabId } from "../../components";
 import { Schedules } from "../../components/Schedules";
 import { SpeedLimit } from "../../components/SpeedLimitCard";
 import { AccessibilitySettings } from "../../components/settings/AccessibilitySettings";
+import { AlertsSettings } from "../../components/settings/AlertsSettings";
 import { AppUpdates } from "../../components/settings/AppUpdatesCard";
 import { BackupSettings } from "../../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../../components/settings/ExperimentalSettings";
@@ -282,6 +283,13 @@ function appGroups(): Group[] {
           words: ["toast", "notification", "message", "bell", "keep", "days"],
           full: true,
           node: <NotificationSettings />,
+        },
+        {
+          id: "alerts",
+          titleKey: "alerts_title",
+          words: ["alert", "phone", "push", "message", "ntfy", "discord", "telegram", "webhook", "quiet", "hot"],
+          full: true,
+          node: <AlertsSettings />,
         },
       ],
     },

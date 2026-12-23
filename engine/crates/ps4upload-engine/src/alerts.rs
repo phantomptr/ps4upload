@@ -267,7 +267,7 @@ fn same_server(old: &str, new: &str) -> bool {
 fn checked(kind: Kind, s: &Secret) -> Result<Secret, Refused> {
     let (url, token, chat) = (s.url.trim(), s.token.trim(), s.chat.trim());
     if token.len() > SECRET_MAX || !token.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err(("token", "That is not an access token.".into()));
+        return Err(("access_token", "That is not an access token.".into()));
     }
     if kind == Kind::Telegram {
         let good = |t: &str| {
@@ -914,7 +914,7 @@ fn refused((code, message): Refused) -> Response {
         "disk" => StatusCode::INTERNAL_SERVER_ERROR,
         _ => StatusCode::BAD_REQUEST,
     };
-    (status, Json(json!({ "error": message, "code": code }))).into_response()
+    crate::api_err(status, code, message)
 }
 
 /// `GET /api/alerts` — the targets, without their addresses and tokens, and the events there are.
@@ -975,11 +975,7 @@ pub async fn post_test(State(st): State<AppState>, UrlPath(id): UrlPath<String>)
     let post = request(&t, &secret, words, What::InstallDone);
     match tokio::task::spawn_blocking(move || send(&post)).await {
         Ok(Ok(())) => Json(json!({ "ok": true })).into_response(),
-        Ok(Err(e)) => (
-            StatusCode::BAD_GATEWAY,
-            Json(json!({ "error": e.why, "code": "not_sent" })),
-        )
-            .into_response(),
+        Ok(Err(e)) => crate::api_err(StatusCode::BAD_GATEWAY, "not_sent", e.why),
         Err(e) => refused(("disk", e.to_string())),
     }
 }
