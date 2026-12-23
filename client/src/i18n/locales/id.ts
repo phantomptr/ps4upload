@@ -4149,6 +4149,8 @@ const id: Translations = {
   bg_jobs_running: "{n} tugas berjalan",
   bg_progress_of: "{done} dari {total}",
   bg_channel_progress: "Transfer berjalan",
+  widget_on: "Menyala",
+  widget_none: "Buka PS4Upload untuk menambahkan PS4 Anda",
   keep_awake: "Jaga tetap aktif",
   keep_awake_on: "Jaga perangkat ini tetap aktif selama PS4Upload terbuka",
   keep_awake_hint: "Unggahan, unduhan, dan pemasangan sudah otomatis menjaga perangkat ini tetap aktif. Aktifkan ini untuk juga mencegah mode tidur saat aplikasi terbuka tetapi tidak digunakan.",

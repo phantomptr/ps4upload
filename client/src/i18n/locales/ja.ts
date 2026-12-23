@@ -4149,6 +4149,8 @@ const ja: Translations = {
   bg_jobs_running: "{n} 件のジョブを実行中",
   bg_progress_of: "{done} / {total}",
   bg_channel_progress: "進行中の転送",
+  widget_on: "オン",
+  widget_none: "PS4Upload を開いて PS4 を追加してください",
   keep_awake: "スリープ防止",
   keep_awake_on: "PS4Upload を開いている間、このデバイスをスリープさせない",
   keep_awake_hint: "アップロード、ダウンロード、インストール中は、すでに自動でこのデバイスのスリープを防いでいます。これをオンにすると、アプリを開いたまま何もしていない間もスリープを防ぎます。",

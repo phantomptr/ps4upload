@@ -4149,6 +4149,8 @@ const tr: Translations = {
   bg_jobs_running: "{n} iş çalışıyor",
   bg_progress_of: "{done} / {total}",
   bg_channel_progress: "Süren aktarımlar",
+  widget_on: "Açık",
+  widget_none: "PS4'ünü eklemek için PS4Upload'ı aç",
   keep_awake: "Uyanık tut",
   keep_awake_on: "PS4Upload açıkken bu cihazı uyanık tut",
   keep_awake_hint: "Yüklemeler, indirmeler ve kurulumlar bu cihazı zaten otomatik olarak uyanık tutar. Uygulama açık ama boştayken de uykuyu engellemek için bunu açın.",

@@ -4149,6 +4149,8 @@ const de: Translations = {
   bg_jobs_running: "{n} Aufträge laufen",
   bg_progress_of: "{done} von {total}",
   bg_channel_progress: "Laufende Übertragungen",
+  widget_on: "An",
+  widget_none: "Öffne PS4Upload, um deine PS4 hinzuzufügen",
   keep_awake: "Wach halten",
   keep_awake_on: "Dieses Gerät wach halten, solange PS4Upload geöffnet ist",
   keep_awake_hint: "Uploads, Downloads und Installationen halten dieses Gerät bereits automatisch wach. Schalte dies ein, um den Ruhezustand auch dann zu verhindern, wenn die App geöffnet, aber untätig ist.",

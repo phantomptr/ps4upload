@@ -4149,6 +4149,8 @@ const ar: Translations = {
   bg_jobs_running: "{n} مهام قيد التشغيل",
   bg_progress_of: "{done} من {total}",
   bg_channel_progress: "عمليات نقل جارية",
+  widget_on: "مشغّل",
+  widget_none: "افتح PS4Upload لإضافة جهاز PS4",
   keep_awake: "إبقاء الجهاز مستيقظًا",
   keep_awake_on: "أبقِ هذا الجهاز مستيقظًا ما دام PS4Upload مفتوحًا",
   keep_awake_hint: "عمليات الرفع والتنزيل والتثبيت تُبقي هذا الجهاز مستيقظًا تلقائيًا بالفعل. فعّل هذا لمنع السكون أيضًا عندما يكون التطبيق مفتوحًا لكنه خامل.",

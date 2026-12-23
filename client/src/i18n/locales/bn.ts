@@ -4149,6 +4149,8 @@ const bn: Translations = {
   bg_jobs_running: "{n}টি কাজ চলছে",
   bg_progress_of: "{total}-এর মধ্যে {done}",
   bg_channel_progress: "চলমান স্থানান্তর",
+  widget_on: "চালু",
+  widget_none: "আপনার PS4 যোগ করতে PS4Upload খুলুন",
   keep_awake: "জাগ্রত রাখুন",
   keep_awake_on: "PS4Upload খোলা থাকাকালীন এই ডিভাইসটি জাগিয়ে রাখুন",
   keep_awake_hint: "আপলোড, ডাউনলোড ও ইনস্টল এমনিতেই এই ডিভাইসকে স্বয়ংক্রিয়ভাবে জাগিয়ে রাখে। অ্যাপ খোলা কিন্তু নিষ্ক্রিয় থাকলেও স্লিপ আটকাতে এটি চালু করুন।",

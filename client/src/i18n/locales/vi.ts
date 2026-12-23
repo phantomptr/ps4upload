@@ -4149,6 +4149,8 @@ const vi: Translations = {
   bg_jobs_running: "{n} tác vụ đang chạy",
   bg_progress_of: "{done} / {total}",
   bg_channel_progress: "Đang truyền",
+  widget_on: "Đang bật",
+  widget_none: "Mở PS4Upload để thêm PS4 của bạn",
   keep_awake: "Giữ máy luôn thức",
   keep_awake_on: "Giữ thiết bị này luôn thức khi PS4Upload đang mở",
   keep_awake_hint: "Tải lên, tải xuống và cài đặt đã tự động giữ thiết bị này luôn thức. Bật tùy chọn này để chặn ngủ cả khi ứng dụng đang mở nhưng không hoạt động.",

@@ -4149,6 +4149,8 @@ const fa: Translations = {
   bg_jobs_running: "{n} کار در حال اجرا",
   bg_progress_of: "{done} از {total}",
   bg_channel_progress: "انتقال‌های در حال انجام",
+  widget_on: "روشن",
+  widget_none: "برای افزودن PS4 خود، PS4Upload را باز کنید",
   keep_awake: "بیدار نگه‌داشتن",
   keep_awake_on: "این دستگاه را هنگام باز بودن PS4Upload بیدار نگه دار",
   keep_awake_hint: "بارگذاری‌ها، دانلودها و نصب‌ها از قبل این دستگاه را به‌طور خودکار بیدار نگه می‌دارند. این را روشن کنید تا هنگام باز بودن برنامه و بی‌کاری هم خواب مسدود شود.",

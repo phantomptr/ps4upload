@@ -4149,6 +4149,8 @@ const zhCN: Translations = {
   bg_jobs_running: "{n} 个任务进行中",
   bg_progress_of: "{done} / {total}",
   bg_channel_progress: "进行中的传输",
+  widget_on: "已开机",
+  widget_none: "打开 PS4Upload 添加你的 PS4",
   keep_awake: "保持唤醒",
   keep_awake_on: "PS4Upload 打开时保持此设备唤醒",
   keep_awake_hint: "上传、下载和安装时已会自动保持此设备唤醒。开启此项后，应用打开但空闲时也会阻止休眠。",

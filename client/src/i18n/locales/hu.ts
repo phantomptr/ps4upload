@@ -4149,6 +4149,8 @@ const hu: Translations = {
   bg_jobs_running: "{n} feladat fut",
   bg_progress_of: "{done} / {total}",
   bg_channel_progress: "Folyamatban lévő átvitelek",
+  widget_on: "Bekapcsolva",
+  widget_none: "Nyisd meg a PS4Uploadot a PS4-ed hozzáadásához",
   keep_awake: "Ébren tartás",
   keep_awake_on: "Ez az eszköz maradjon ébren, amíg a PS4Upload nyitva van",
   keep_awake_hint: "A feltöltések, letöltések és telepítések automatikusan ébren tartják ezt az eszközt. Kapcsold be ezt is, hogy megnyitott, de tétlen app mellett is blokkolja az alvást.",

@@ -4149,6 +4149,8 @@ const ptBR: Translations = {
   bg_jobs_running: "{n} tarefas em andamento",
   bg_progress_of: "{done} de {total}",
   bg_channel_progress: "Transferências em andamento",
+  widget_on: "Ligado",
+  widget_none: "Abra o PS4Upload para adicionar seu PS4",
   keep_awake: "Manter acordado",
   keep_awake_on: "Manter este dispositivo acordado enquanto o PS4Upload estiver aberto",
   keep_awake_hint: "Uploads, downloads e instalações já mantêm este dispositivo acordado automaticamente. Ative isto para também bloquear a suspensão enquanto o app estiver aberto, mas ocioso.",

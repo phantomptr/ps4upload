@@ -4149,6 +4149,8 @@ const fr: Translations = {
   bg_jobs_running: "{n} tâches en cours",
   bg_progress_of: "{done} sur {total}",
   bg_channel_progress: "Transferts en cours",
+  widget_on: "Allumée",
+  widget_none: "Ouvrez PS4Upload pour ajouter votre PS4",
   keep_awake: "Garder éveillé",
   keep_awake_on: "Garder cet appareil éveillé tant que PS4Upload est ouvert",
   keep_awake_hint: "Les envois, téléchargements et installations gardent déjà cet appareil éveillé automatiquement. Activez cette option pour bloquer aussi la veille quand l'app est ouverte mais inactive.",

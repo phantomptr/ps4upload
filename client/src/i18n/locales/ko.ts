@@ -4149,6 +4149,8 @@ const ko: Translations = {
   bg_jobs_running: "작업 {n}개 진행 중",
   bg_progress_of: "{done} / {total}",
   bg_channel_progress: "진행 중인 전송",
+  widget_on: "켜짐",
+  widget_none: "PS4Upload를 열어 PS4를 추가하세요",
   keep_awake: "화면 유지",
   keep_awake_on: "PS4Upload가 열려 있는 동안 이 기기를 절전 모드로 전환하지 않음",
   keep_awake_hint: "업로드, 다운로드, 설치 중에는 이미 이 기기가 자동으로 절전 모드에 들어가지 않습니다. 앱이 열려 있지만 유휴 상태일 때도 절전을 막으려면 켜세요.",

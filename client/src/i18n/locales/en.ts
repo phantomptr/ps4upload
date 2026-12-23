@@ -4156,6 +4156,8 @@ const en: Translations = {
   bg_jobs_running: "{n} jobs running",
   bg_progress_of: "{done} of {total}",
   bg_channel_progress: "Transfers in progress",
+  widget_on: "On",
+  widget_none: "Open PS4Upload to add your PS4",
   keep_awake: "Keep Awake",
   keep_awake_on: "Keep this device awake while PS4Upload is open",
   keep_awake_hint: "Uploads, downloads, and installs already keep this device awake automatically. Turn this on to also block sleep while the app is open but idle.",
