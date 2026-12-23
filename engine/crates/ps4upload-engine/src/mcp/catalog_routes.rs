@@ -72,6 +72,15 @@ pub(crate) fn changes_ps4_minion(method: &str, path: &str) -> bool {
         )
 }
 
+/// A change of where the alerts go (`alerts.rs`), or a test message to it, however the path is
+/// written: those settings hold secrets, and messages leave the house. Reading them is fine: the
+/// answer never holds an address or a token.
+pub(crate) fn changes_alerts(method: &str, path: &str) -> bool {
+    !method.eq_ignore_ascii_case("GET")
+        && !method.eq_ignore_ascii_case("HEAD")
+        && reaches(path.split('?').next().unwrap_or(path), crate::alerts::ROUTE)
+}
+
 /// A document the PS4 keeps for its devices that holds keys or passwords: every saved PS4
 /// (`consoles`, `state`), a device's settings backup, the Mesh Drives with their password hashes.
 fn is_key_document(name: &str) -> bool {
@@ -166,6 +175,11 @@ fn reaches(path: &str, route: &str) -> bool {
 /// MCP endpoint itself and the owner's switch for agents (`/mcp`, `/api/mcp/access`) are not in
 /// it: they are not for a tool to call.
 pub(crate) const ROUTES: &[(&str, &str)] = &[
+    ("GET", "/api/alerts"),
+    ("POST", "/api/alerts"),
+    ("DELETE", "/api/alerts/{id}"),
+    ("POST", "/api/alerts/{id}"),
+    ("POST", "/api/alerts/{id}/test"),
     ("GET", "/api/audit"),
     ("POST", "/api/bugreport"),
     ("POST", "/api/bugreport/ai-help"),

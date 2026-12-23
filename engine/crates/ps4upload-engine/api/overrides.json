@@ -1,5 +1,6 @@
 {
  "families": {
+  "/api/alerts": "alerts",
   "/api/bugreport": "engine",
   "/api/cheats": "cheats",
   "/api/collection": "collection",
@@ -347,6 +348,11 @@
   "POST /api/ps4/saves/usb/export": { "summary": "Copy a game's saves to a USB drive in the PS4's layout" },
   "POST /api/ps4/saves/convert": { "summary": "Put a user's save of a game into their save of another version of it" },
   "POST /api/ps4/saves/copy-to": { "summary": "Copy a game's saves to another PS4, users matched by account" },
+  "GET /api/alerts": { "summary": "Where alerts go (never an address or a token) and what they can tell" },
+  "POST /api/alerts": { "summary": "Add a place alerts go: ntfy, Discord, Telegram or a webhook" },
+  "POST /api/alerts/{id}": { "summary": "Change one; what is left out stays" },
+  "DELETE /api/alerts/{id}": { "summary": "Send no more alerts there" },
+  "POST /api/alerts/{id}/test": { "summary": "Send a test message there now" },
   "GET /api/audit": { "summary": "What the API changed lately: route, PS4, who asked, result" },
   "GET /api/local/roots": { "summary": "Places on the engine's computer: home, Downloads, Desktop, drives" },
   "GET /api/local/list": { "summary": "One folder on the engine's computer: names, sizes, times" },
@@ -565,6 +571,7 @@
  },
  "schemas": {},
  "tags": {
+  "alerts": "Messages to the owner's phone when an install finishes, an upload fails, saves are backed up or a PS4 runs hot.",
   "backup": "A copy of a PS4 on this computer before a reset, with a restore checklist.",
   "captures": "Screenshots and video clips.",
   "cheats": "GoldHEN cheat and patch files.",

@@ -156,6 +156,16 @@ pub fn go_on(st: &AppState) {
     }
 }
 
+/// The runs in memory, the oldest first: those that run, and the last ones that ended.
+pub(crate) fn recent() -> Vec<Run> {
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|r| r.lock().unwrap_or_else(|e| e.into_inner()).clone())
+        .collect()
+}
+
 /// Whether an install the engine follows runs on `host` (lower case).
 pub fn running_on(host: &str) -> bool {
     runs()

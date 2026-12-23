@@ -59,6 +59,18 @@ pub(crate) fn name_of(dir: &Path, addr: &str) -> Option<String> {
         .filter(|n| !n.trim().is_empty())
 }
 
+/// The saved PS4s' addresses.
+pub(crate) fn addrs(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for c in read(dir).unwrap_or_default().consoles {
+        let addr = c.addr.trim().to_string();
+        if !addr.is_empty() && !out.iter().any(|a| same_ps4(a, &addr)) {
+            out.push(addr);
+        }
+    }
+    out
+}
+
 /// The PS4s paired for Remote Play here, `(address, name)`: those on the saved list first, in its
 /// order (the name is empty when it has none). For "Play from another device" (join_self.rs).
 pub(crate) fn rp_paired_list() -> Vec<(String, String)> {

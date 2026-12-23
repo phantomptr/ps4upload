@@ -32,6 +32,8 @@ macro_rules! log_warn {
 
 pub mod accounts;
 mod ai_help;
+mod alert_watch;
+pub mod alerts;
 pub mod api;
 mod app_icon;
 pub mod archives;
@@ -49,6 +51,7 @@ pub mod collection;
 pub mod console_backup;
 pub mod console_copy;
 pub mod console_logs;
+pub mod console_look;
 mod console_move;
 pub mod console_packages;
 mod console_pad;
@@ -254,6 +257,10 @@ pub struct AppState {
     pub cheats_live: Arc<cheats_live::Live>,
     /// Scheduled tasks (kept in the data folder).
     pub schedules: Arc<schedules::Schedules>,
+    /// Alerts to the person's phone: where they go (kept in the data folder).
+    pub alerts: Arc<alerts::Alerts>,
+    /// How each saved PS4 is, for what watches it with no window open.
+    pub looks: Arc<console_look::Looks>,
     /// Speed tests to a PS4, running or just ended.
     pub speed_tests: Arc<net_doctor::SpeedTests>,
     /// Minion: the pages for the PS4's own browser, and the owner's switch for them.
@@ -332,6 +339,8 @@ impl AppState {
             schedules: Arc::new(schedules::Schedules::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
+            alerts: Arc::new(alerts::Alerts::load(data_dir_for_queue.as_deref())),
+            looks: Arc::default(),
             speed_tests: Arc::default(),
         };
         // Copies from network sources left by an earlier run (sources/fetch.rs), once it is known
@@ -1068,6 +1077,13 @@ pub fn router(state: AppState) -> Router {
         .route("/api/schedules/{id}", post(schedules::update))
         .route("/api/schedules/{id}/remove", post(schedules::remove))
         .route("/api/schedules/{id}/run", post(schedules::run_now))
+        // Alerts to the person's phone (alerts.rs).
+        .route("/api/alerts", get(alerts::get_list).post(alerts::post_add))
+        .route(
+            "/api/alerts/{id}",
+            post(alerts::post_change).delete(alerts::delete_one),
+        )
+        .route("/api/alerts/{id}/test", post(alerts::post_test))
         // The engine's queue of uploads and installs.
         .route("/api/queue", get(queue::list).post(queue::add))
         .route("/api/queue/{id}", get(queue::get_one))
@@ -1421,6 +1437,8 @@ pub async fn serve_with(
     if first {
         // The event feed's watcher: transfers, the queue and folder scans (events.rs).
         events::start_watcher(state.clone());
+        // What ended, and what runs hot, told to who asked (alert_watch.rs).
+        alert_watch::start(state.clone());
         // Installs an earlier engine was in the middle of go on.
         state.pkg_host.go_on().await;
         install_runs::go_on(&state);

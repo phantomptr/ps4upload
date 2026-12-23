@@ -119,6 +119,10 @@ unicode-normalization = "0.1.25"
 hyper = { version = "1", default-features = false }
 # The certificate's dates (https_serve.rs); already in the tree through rcgen.
 time = { version = "0.3", default-features = false, features = ["std"] }
+# Quiet hours of the alerts (alerts.rs): the person's own time zone, summer time included. The zones
+# come along: the Docker image has no zone files of its own. The same version and features as
+# ps5upload's engine.
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 hyper-util = { version = "0.1", default-features = false, features = ["server", "server-auto", "tokio", "service", "http1"] }
 # The web UI (feature `webui`): the client's files baked into the binary, and their types.
 rust-embed = { version = "8", optional = true }

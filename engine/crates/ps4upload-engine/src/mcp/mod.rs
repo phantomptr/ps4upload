@@ -137,6 +137,13 @@ impl McpState {
                  is the owner's to decide, in the app under Settings › This PS4 › Minion."
             ));
         }
+        // Nor where the alerts go: that holds secrets, and each message leaves the house.
+        if catalog_routes::changes_alerts(method.as_str(), path) {
+            return Err(format!(
+                "{label} is refused: where alerts go is the owner's to decide, in the app under \
+                 Settings › Notifications."
+            ));
+        }
         // Nor what a PS4 keeps that holds keys: saved PS4s, settings backups, drive passwords.
         if catalog_routes::reaches_a_key_document(path, query, body) {
             return Err(format!(

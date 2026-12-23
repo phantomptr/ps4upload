@@ -1525,7 +1525,7 @@ fn is_link_or_remote(s: &str) -> bool {
     l.starts_with("http://") || l.starts_with("https://") || l.starts_with("remote://")
 }
 
-fn last_part(p: &str) -> String {
+pub(crate) fn last_part(p: &str) -> String {
     // A link's query and fragment are not part of its name.
     let p = if is_link_or_remote(p) {
         p.split(['?', '#']).next().unwrap_or(p)
