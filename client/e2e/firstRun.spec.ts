@@ -67,6 +67,13 @@ test("no PS4 found on the network says what to check", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("an engine that knows no home network to look on says that, not that the PS4 is off", async ({ page }) => {
+  await mockEngine(page, (path) => (path === "/api/consoles/discover" ? { body: { consoles: [], swept: [] } } : undefined));
+  await openScreen(page, "/first-run", "Set up a PS4");
+  await expect(page.getByText("knows no home network to look on")).toBeVisible();
+  await expect(page.getByText("Check that it is on", { exact: false })).toHaveCount(0);
+});
+
 test("a helper already running at a typed address skips straight to ready", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);

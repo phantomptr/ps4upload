@@ -6636,6 +6636,7 @@ const tr: Translations = {
   console_look_maybe: "Listenizde olmayan bir PS4, {to} adresinde yanıt veriyor. Bu oysa o adrese geçin: ayarları da onunla gelir.",
   found_new_address: "Bu {name}, yeni bir adreste (önceden {from} idi).",
   found_update_address: "Adresi güncelle",
+  found_none_blind: "Uygulamanın motoru arama yapacağı bir ev ağı bilmiyor. Docker'da çalışıyor olabilir. PS4'ü IP adresiyle ekleyin ya da motora ağınızı bildirin: nasıl yapılacağı kendi sunucunuzda barındırma kılavuzunda yazıyor.",
 };
 
 export default tr;

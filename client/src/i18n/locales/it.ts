@@ -6636,6 +6636,7 @@ const it: Translations = {
   console_look_maybe: "Una PS4 che non è nel tuo elenco risponde a {to}. Se è questa, passa a quell'indirizzo: le sue impostazioni la seguono.",
   found_new_address: "È {name}, a un nuovo indirizzo (prima era {from}).",
   found_update_address: "Aggiorna indirizzo",
+  found_none_blind: "Il motore dell'app non conosce nessuna rete domestica in cui cercare. Forse è in esecuzione in Docker. Aggiungi la PS4 con il suo indirizzo IP, oppure indica la tua rete al motore: la guida al self-hosting spiega come.",
 };
 
 export default it;

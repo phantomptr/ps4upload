@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, ImageOff, Images, Loader2, RefreshCw, Share2, Square, SquareCheck, Trash2, Usb, Video } from "lucide-react";
 import { Tabs } from "../components/Tabs";
@@ -13,7 +13,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { EmptyState, ErrorCard, RateFigures } from "../components";
+import { EmptyState, ErrorCard, OpenConnectionLink, RateFigures } from "../components";
 import { Dialog } from "../components/Dialog";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { ProgressBar } from "../components/ProgressBar";
@@ -479,13 +479,7 @@ function Gallery({ addr }: { addr: string }) {
           <ErrorCard
             error={list.error}
             onRetry={() => void load()}
-            action={
-              list.connection ? (
-                <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                  {tr("open_connection")}
-                </Link>
-              ) : undefined
-            }
+            action={list.connection ? <OpenConnectionLink onBack={() => void load()} /> : undefined}
           />
         )}
         {list.state === "ok" && list.truncated && (

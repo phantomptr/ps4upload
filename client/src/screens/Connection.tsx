@@ -14,6 +14,7 @@ import {
 } from "../api/engine";
 import { Badge, Button, useConfirm } from "../components";
 import { BringUpPanel } from "../components/BringUpPanel";
+import { GoldhenAutoRun } from "../components/GoldhenAutoRun";
 import { NexhenLine } from "../components/NexhenLine";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ConsoleNameEditor } from "../components/ConsoleNameEditor";
@@ -35,6 +36,7 @@ import { compareVersions } from "../lib/version";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { tempsText, useTemps } from "../lib/useTemps";
 import { helperStoppedByHand } from "../state/bringUp";
+import { useConsoleSettings } from "../state/consoleSettings";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleRuntime, lightFor } from "../state/consoleStatus";
 import { useAutoScan } from "../state/discover";
@@ -47,6 +49,7 @@ import { LoaderHostChoice } from "../components/LoaderHostChoice";
 import { WakeSignIn } from "../components/WakeSignIn";
 import { usePayloadsStore } from "../lib/payloads";
 import { useTr } from "../state/lang";
+import { usePayloadPlaylists } from "../state/payloadPlaylists";
 import { useTailnetStore } from "../state/tailnet";
 import { useTvMode } from "../state/tvMode";
 
@@ -131,6 +134,7 @@ export default function Connection() {
             inviteDone();
           }}
           guideLink={!guideShown}
+          main={consoles.length === 0 && !guideShown}
           invite={invite}
         />
         <FindConsoles onAdd={add} />
@@ -213,10 +217,13 @@ function FirstRunGuide({ onDismiss }: { onDismiss: () => void }) {
 function AddConsole({
   onAdd,
   guideLink,
+  main,
   invite,
 }: {
   onAdd: (addr: string, name?: string) => void;
   guideLink: boolean;
+  /** Adding a PS4 is what this page is for now: the guide's button, or a saved PS4's, is not. */
+  main: boolean;
   /** An invite link opened in the app: the card starts filled in with it. */
   invite?: Invite | null;
 }) {
@@ -309,7 +316,7 @@ function AddConsole({
             maxLength={40}
           />
         </label>
-        <Button type="submit" variant="primary" className="@md:mt-6">
+        <Button type="submit" variant={main ? "primary" : "secondary"} className="@md:mt-6">
           <Plus className="h-4 w-4" aria-hidden />
           {tr("add")}
         </Button>
@@ -478,6 +485,9 @@ function ConsoleCard({
     !!helperVersion &&
     !!engineVersion &&
     (compareVersions(helperVersion, engineVersion) ?? 0) > 0;
+  // Its bring-up playlist is chosen: Bring up PS4, below, is the one main button then.
+  const { bringUpPlaylist } = useConsoleSettings(c.addr);
+  const playlist = usePayloadPlaylists((s) => selected && s.playlists.some((p) => p.id === bringUpPlaylist));
   const goldhen = usePayloadsStore((s) => s.said[c.addr]?.runs === "goldhen");
   const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
   const temps = useTemps(c.addr, helperUp && !needsPairing);
@@ -643,6 +653,8 @@ function ConsoleCard({
 
         <NexhenLine addr={c.addr} ready={helperUp && !needsPairing} />
 
+        {goldhen && helperUp && !needsPairing && <GoldhenAutoRun addr={c.addr} folded />}
+
         <HelperPortRow addr={c.addr} />
 
         {helperUp && !needsPairing && (
@@ -664,7 +676,7 @@ function ConsoleCard({
               </p>
             )}
             {/* One that does not answer at all is looked for first. */}
-            <HelperSendButton addr={c.addr} name={c.name} how="connection" showsLoaderHelp variant={status.state === "error" ? "secondary" : "primary"} />
+            <HelperSendButton addr={c.addr} name={c.name} how="connection" showsLoaderHelp variant={status.state === "error" || playlist ? "secondary" : "primary"} />
           </div>
         )}
         {!resting && !(status.state === "error" && sent?.kind === "away") && <HelperSendStatus addr={c.addr} name={c.name} loaderHelp />}

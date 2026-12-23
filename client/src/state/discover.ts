@@ -23,11 +23,13 @@ interface DiscoverState {
   /** null until the first answer. */
   found: FoundConsole[] | null;
   error: unknown;
+  /** The engine knows no home network to look on (it runs in Docker without its settings). */
+  blind: boolean;
   /** When the last look ended. */
   at: number;
 }
 
-export const useDiscoverStore = create<DiscoverState>(() => ({ busy: false, found: null, error: null, at: 0 }));
+export const useDiscoverStore = create<DiscoverState>(() => ({ busy: false, found: null, error: null, blind: false, at: 0 }));
 
 // One just added is known by its ID from the last look at once: it was not saved when that ended,
 // and there may be no other look before the PS4 moves to another address.
@@ -52,10 +54,11 @@ export function scanForConsoles(): Promise<void> {
         const first = await discoverConsoles({ quiet: true, quick: true }).catch(() => []);
         if (first.length) useDiscoverStore.setState({ found: first });
       }
-      const found = await discoverConsoles({ quiet: true });
+      let blind = false;
+      const found = await discoverConsoles({ quiet: true, onSwept: (n) => (blind = n === 0) });
       // Which ID each saved PS4 has, so a later move to another address is recognised.
       rememberHostIds(found, useConsolesStore.getState().consoles.map((c) => c.addr));
-      useDiscoverStore.setState({ found, error: null });
+      useDiscoverStore.setState({ found, error: null, blind });
     } catch (error) {
       // What was found before stays on show.
       useDiscoverStore.setState({ error });

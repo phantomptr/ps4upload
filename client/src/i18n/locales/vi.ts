@@ -6636,6 +6636,7 @@ const vi: Translations = {
   console_look_maybe: "Một PS4 không có trong danh sách của bạn trả lời ở {to}. Nếu đúng là máy này, hãy chuyển sang địa chỉ đó: cài đặt của máy sẽ đi theo.",
   found_new_address: "Đây là {name}, ở địa chỉ mới (trước là {from}).",
   found_update_address: "Cập nhật địa chỉ",
+  found_none_blind: "Bộ máy của ứng dụng không biết mạng gia đình nào để tìm. Có thể nó đang chạy trong Docker. Hãy thêm PS4 bằng địa chỉ IP, hoặc khai báo mạng của bạn cho bộ máy: hướng dẫn tự lưu trữ có nêu cách làm.",
 };
 
 export default vi;

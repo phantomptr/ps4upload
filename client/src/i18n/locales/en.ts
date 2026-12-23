@@ -6643,6 +6643,7 @@ const en: Translations = {
   console_look_maybe: "A PS4 that isn't on your list answers at {to}. If it is this one, switch to that address: its settings go along.",
   found_new_address: "This is {name}, at a new address (it was {from}).",
   found_update_address: "Update address",
+  found_none_blind: "The app's engine knows no home network to look on. It may run in Docker. Add the PS4 by its IP address, or give the engine your network: the self-hosting guide says how.",
 };
 
 export default en;

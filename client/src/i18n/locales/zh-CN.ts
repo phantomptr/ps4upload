@@ -6636,6 +6636,7 @@ const zhCN: Translations = {
   console_look_maybe: "一台不在你列表中的 PS4 在 {to} 响应。如果就是这台，请切换到该地址：它的设置会一起转移。",
   found_new_address: "这是 {name}，地址变了（原来是 {from}）。",
   found_update_address: "更新地址",
+  found_none_blind: "应用的引擎不知道要在哪个家庭网络中查找。它可能运行在 Docker 中。请通过 IP 地址添加 PS4，或告诉引擎你的网络：自托管指南说明了做法。",
 };
 
 export default zhCN;

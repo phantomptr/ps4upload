@@ -35,7 +35,7 @@ export function FindButton() {
  *  address says that instead: adding it again would leave its name, pairings and settings behind. */
 export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void }) {
   const tr = useTr();
-  const { busy, found, error } = useDiscoverStore();
+  const { busy, found, error, blind } = useDiscoverStore();
   const consoles = useConsolesStore((s) => s.consoles);
   const saved = consoles.map((c) => c.addr);
   const oldOf = new Map((found ?? []).map((f) => [f.addr, savedElsewhere(f, found ?? [], saved)]));
@@ -61,7 +61,7 @@ export function FoundConsoles({ onAdd }: { onAdd: (found: FoundConsole) => void 
       )}
       {none && (
         <>
-          <p className="text-sm">{tr("found_none")}</p>
+          <p className="text-sm">{tr(blind ? "found_none_blind" : "found_none")}</p>
           {isApplePhoneApp() && <p className="text-sm text-[var(--color-muted)]">{tr("found_none_ios")}</p>}
         </>
       )}

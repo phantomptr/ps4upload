@@ -6636,6 +6636,7 @@ const ja: Translations = {
   console_look_maybe: "リストにない PS4 が {to} で応答しています。この PS4 であれば、そのアドレスに切り替えてください。設定も引き継がれます。",
   found_new_address: "これは {name} です。アドレスが変わりました（以前は {from}）。",
   found_update_address: "アドレスを更新",
+  found_none_blind: "アプリのエンジンが、探すべき家庭内ネットワークを認識していません。Docker で動いている可能性があります。PS4 を IP アドレスで追加するか、エンジンにネットワークを設定してください。方法はセルフホストのガイドにあります。",
 };
 
 export default ja;

@@ -6636,6 +6636,7 @@ const zhTW: Translations = {
   console_look_maybe: "一台不在你清單中的 PS4 在 {to} 回應。如果就是這台，請切換到該位址：它的設定會一起轉移。",
   found_new_address: "這是 {name}，位址變了（原本是 {from}）。",
   found_update_address: "更新位址",
+  found_none_blind: "應用程式的引擎不知道要在哪個家用網路中尋找。它可能在 Docker 中執行。請用 IP 位址新增 PS4，或告訴引擎你的網路：自架指南說明了做法。",
 };
 
 export default zhTW;

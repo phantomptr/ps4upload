@@ -664,10 +664,14 @@ export async function moveConsole(from: string, to: string, opts?: RequestOption
 
 /** Look for PS4s on the local network. */
 export async function discoverConsoles(
-  opts?: RequestOptions & { quick?: boolean },
+  opts?: RequestOptions & {
+    quick?: boolean;
+    /** Told how many networks were looked on; not by an engine that does not say. */
+    onSwept?: (networks: number) => void;
+  },
 ): Promise<FoundConsole[]> {
   // quick: answers once one PS4 running the helper is found.
-  const { quick, ...rest } = opts ?? {};
+  const { quick, onSwept, ...rest } = opts ?? {};
   const json = await request(`/api/consoles/discover${quick ? "?quick=1" : ""}`, {
     timeoutMs: 20000,
     ...rest,
@@ -677,6 +681,8 @@ export async function discoverConsoles(
     : Array.isArray(obj(json).consoles)
       ? (obj(json).consoles as unknown[])
       : [];
+  const { swept } = Array.isArray(json) ? {} as Record<string, unknown> : obj(json);
+  if (Array.isArray(swept)) onSwept?.(swept.length);
   const out: FoundConsole[] = [];
   for (const item of list) {
     if (typeof item === "string") {

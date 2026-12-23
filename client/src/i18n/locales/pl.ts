@@ -6636,6 +6636,7 @@ const pl: Translations = {
   console_look_maybe: "Pod adresem {to} odpowiada PS4, której nie ma na twojej liście. Jeśli to ta, przełącz na ten adres: jej ustawienia przejdą razem z nią.",
   found_new_address: "To {name} pod nowym adresem (wcześniej {from}).",
   found_update_address: "Zaktualizuj adres",
+  found_none_blind: "Silnik aplikacji nie zna żadnej sieci domowej, w której mógłby szukać. Może działa w Dockerze. Dodaj PS4 po adresie IP albo podaj silnikowi swoją sieć: przewodnik po własnym hostingu mówi, jak to zrobić.",
 };
 
 export default pl;

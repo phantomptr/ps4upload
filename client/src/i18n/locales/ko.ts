@@ -6636,6 +6636,7 @@ const ko: Translations = {
   console_look_maybe: "목록에 없는 PS4가 {to}에서 응답합니다. 이 PS4가 맞다면 그 주소로 전환하세요. 설정도 함께 옮겨집니다.",
   found_new_address: "{name}입니다. 주소가 바뀌었습니다(이전: {from}).",
   found_update_address: "주소 업데이트",
+  found_none_blind: "앱의 엔진이 찾아볼 홈 네트워크를 모릅니다. Docker에서 실행 중일 수 있습니다. PS4를 IP 주소로 추가하거나 엔진에 네트워크를 알려 주세요. 방법은 셀프 호스팅 안내서에 있습니다.",
 };
 
 export default ko;

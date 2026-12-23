@@ -14,7 +14,7 @@ import {
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { EmptyState, ErrorCard } from "../components";
+import { EmptyState, ErrorCard, OpenConnectionLink } from "../components";
 import { useConfirm } from "../components/ConfirmDialog";
 import { CheatEngineBar } from "../components/CheatEngineBar";
 import { CheatSwitches } from "../components/CheatSwitches";
@@ -308,13 +308,7 @@ function CheatsView({ addr }: { addr: string }) {
           <ErrorCard
             error={list.error}
             onRetry={() => void load()}
-            action={
-              list.connection ? (
-                <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                  {tr("open_connection")}
-                </Link>
-              ) : undefined
-            }
+            action={list.connection ? <OpenConnectionLink onBack={() => void load()} /> : undefined}
           />
         )}
         {list.state === "ok" && !list.goldhen && (

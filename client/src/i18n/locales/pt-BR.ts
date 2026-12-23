@@ -6636,6 +6636,7 @@ const ptBR: Translations = {
   console_look_maybe: "Um PS4 que não está na sua lista responde em {to}. Se for este, mude para esse endereço: as configurações vão junto.",
   found_new_address: "É {name}, em um endereço novo (antes era {from}).",
   found_update_address: "Atualizar endereço",
+  found_none_blind: "O motor do app não conhece nenhuma rede doméstica onde procurar. Talvez ele esteja rodando no Docker. Adicione o PS4 pelo endereço IP ou informe sua rede ao motor: o guia de hospedagem própria explica como.",
 };
 
 export default ptBR;

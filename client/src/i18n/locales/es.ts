@@ -6636,6 +6636,7 @@ const es: Translations = {
   console_look_maybe: "Una PS4 que no está en tu lista responde en {to}. Si es esta, cambia a esa dirección: sus ajustes van con ella.",
   found_new_address: "Es {name}, con una dirección nueva (antes era {from}).",
   found_update_address: "Actualizar dirección",
+  found_none_blind: "El motor de la app no conoce ninguna red doméstica donde buscar. Puede que funcione en Docker. Añade la PS4 con su dirección IP o indícale tu red al motor: la guía de autoalojamiento explica cómo.",
 };
 
 export default es;

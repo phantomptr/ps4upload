@@ -5,7 +5,7 @@ import { getAiHelpText } from "../api/engine";
 import { recentAppLog } from "../lib/appLog";
 import { writeClipboard } from "../lib/clipboard";
 import { errorText } from "../lib/errorText";
-import { useConsoleStatusStore } from "../state/consoleStatus";
+import { useConsoleRuntime, useConsoleStatusStore } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import { useSelectedAddr, useSelectedConsole } from "../state/selectedConsole";
 import { Button } from "./Button";
@@ -127,9 +127,20 @@ export function ErrorCard({ title, error, words, detail, onRetry, retrying = fal
 
 /** What to do about "this PS4 does not answer", for an ErrorCard's `action`: the press that helps
  *  now (ConsoleNextStep, for the PS4 on show), and the way to the Connection screen. */
-export function OpenConnectionLink({ onClick }: { onClick?: () => void }) {
+export function OpenConnectionLink({ onClick, onBack }: { onClick?: () => void; /** Its helper answers again: read again what could not be read. */ onBack?: () => void }) {
   const tr = useTr();
   const ps4 = useSelectedConsole();
+  const { light } = useConsoleRuntime(ps4?.addr);
+  const back = useRef(onBack);
+  useEffect(() => {
+    back.current = onBack;
+  });
+  const before = useRef(light);
+  useEffect(() => {
+    const was = before.current;
+    before.current = light;
+    if (light === "up" && was !== "up" && was !== "unknown") back.current?.();
+  }, [light]);
   return (
     <div className="flex basis-full flex-col items-start gap-2">
       {ps4 && <ConsoleNextStep addr={ps4.addr} name={ps4.name} how="error card" />}

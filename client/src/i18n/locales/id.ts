@@ -6636,6 +6636,7 @@ const id: Translations = {
   console_look_maybe: "PS4 yang tidak ada di daftar Anda menjawab di {to}. Jika itu PS4 ini, beralihlah ke alamat itu: pengaturannya ikut pindah.",
   found_new_address: "Ini {name}, dengan alamat baru (sebelumnya {from}).",
   found_update_address: "Perbarui alamat",
+  found_none_blind: "Mesin aplikasi tidak mengenal jaringan rumah untuk dicari. Mungkin mesin berjalan di Docker. Tambahkan PS4 lewat alamat IP-nya, atau beri tahu mesin jaringan Anda: panduan hosting mandiri menjelaskan caranya.",
 };
 
 export default id;

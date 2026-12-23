@@ -6636,6 +6636,7 @@ const hu: Translations = {
   console_look_maybe: "Egy PS4, amely nincs a listádon, itt válaszol: {to}. Ha ez az, válts erre a címre: a beállításai is vele mennek.",
   found_new_address: "Ez {name}, új címen (korábban {from} volt).",
   found_update_address: "Cím frissítése",
+  found_none_blind: "Az alkalmazás motorja nem ismer olyan otthoni hálózatot, ahol kereshetne. Lehet, hogy Dockerben fut. Add hozzá a PS4-et az IP-címével, vagy add meg a motornak a hálózatodat: a saját üzemeltetés útmutatója leírja, hogyan.",
 };
 
 export default hu;

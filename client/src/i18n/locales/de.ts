@@ -6636,6 +6636,7 @@ const de: Translations = {
   console_look_maybe: "Eine PS4, die nicht auf deiner Liste steht, antwortet unter {to}. Wenn es diese ist, wechsle zu dieser Adresse: Ihre Einstellungen kommen mit.",
   found_new_address: "Das ist {name} mit einer neuen Adresse (vorher {from}).",
   found_update_address: "Adresse aktualisieren",
+  found_none_blind: "Die Engine der App kennt kein Heimnetzwerk, in dem sie suchen kann. Vielleicht läuft sie in Docker. Füge die PS4 über ihre IP-Adresse hinzu oder nenne der Engine dein Netzwerk: Die Anleitung zum Selbsthosten zeigt, wie.",
 };
 
 export default de;
