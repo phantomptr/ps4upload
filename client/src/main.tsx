@@ -41,6 +41,7 @@ import { installNumberInputWheelGuard } from "./lib/numberInputWheel";
 import { installSystemBack } from "./lib/systemBack";
 import { announceGpuRendererRevert, announceVideoRecovery } from "./lib/videoDecoderNotice";
 import "./index.css";
+import "./display-font.css";
 
 // The bell's notifications: jobs that ended, a newer version, a helper that does not match.
 startNotificationFeeds();

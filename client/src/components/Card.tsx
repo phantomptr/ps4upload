@@ -100,7 +100,7 @@ export function PageHeader({
               {createElement(Icon, { size: 18, "aria-hidden": true })}
             </span>
           )}
-          <h1 className="min-w-0 text-[1.75rem] leading-[1.1] font-bold tracking-[-0.03em] [overflow-wrap:anywhere] sm:truncate sm:text-[2.25rem]">
+          <h1 className="min-w-0 font-display text-[1.4rem] leading-[1.2] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] sm:truncate sm:text-[1.8rem]">
             {title}
           </h1>
           {count !== undefined && (

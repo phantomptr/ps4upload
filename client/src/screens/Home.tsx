@@ -91,7 +91,7 @@ function HomeHeader({ badge, name }: { badge: HomeBadge; name: string | null }) 
             {name ? tr(`v5_home_greeting_${part}_name`, { name }) : tr(`home_greeting_${part}`)}
           </p>
         </div>
-        <h1 className="text-[2.25rem] leading-[1.05] font-bold tracking-[-0.035em] sm:text-[3rem]">{tr("nav_home")}</h1>
+        <h1 className="font-display text-[1.8rem] leading-[1.15] font-semibold tracking-[-0.02em] sm:text-[2.4rem]">{tr("nav_home")}</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--color-muted)]">{tr("home_intro")}</p>
       </div>
       <div className="flex flex-col items-start gap-2 sm:items-end">
