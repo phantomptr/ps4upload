@@ -31,6 +31,7 @@ What's new in PS4Upload, written for humans.
 - **AI agents: Accept works at once.** When PS4Upload asks you before something risky, "Allow it once" is
   already ticked, so Accept is your yes and Decline your no. Before, Accept stayed blocked until you
   ticked it. The question is shorter too, so nothing of it is cut off. Tried in Claude Code.
+  An AI app that answers by itself, faster than anyone can read, approves nothing.
 - **AI agents: you are asked in more cases:** before a game is uninstalled to install it again from the
   queue, before copying, moving or unpacking replaces files, and before fewer save backups are kept. And if the file that keeps "agents
   can only look" is damaged, agents can only look; before, they could change things.
