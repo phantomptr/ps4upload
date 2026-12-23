@@ -5,6 +5,7 @@ import AppShell from "./layout/AppShell";
 import { ROOMS_ROUTE } from "./layout/navItems";
 import { KeptScreens, keepRecent } from "./layout/KeptScreens";
 import { lazyWithReload } from "./lib/lazyWithReload";
+import { startWarmingScreens } from "./lib/warmScreens";
 import { recallRoute, rememberRoute, routeAfterSwitch } from "./lib/consoleRoutes";
 import { gamePageLink } from "./lib/gamesTab";
 import { ConnectHub } from "./screens/ConnectHub";
@@ -52,6 +53,37 @@ const Shell = lazyWithReload(() => import("./screens/Shell"));
 const Thanks = lazyWithReload(() => import("./screens/Thanks"));
 const Accounts = lazyWithReload(() => import("./screens/Accounts"));
 const TvHome = lazyWithReload(() => import("./screens/Tv"));
+
+// A screen's code is fetched as the pointer reaches its link: then it opens at once.
+startWarmingScreens({
+  "/volumes": Volumes,
+  "/console-backup": ConsoleBackup,
+  "/files": Files,
+  "/tasks": ActivityLogs,
+  "/notifications": Notifications,
+  "/shell": Shell,
+  "/send": Send,
+  "/workshop": Workshop,
+  "/games": GamesScreen,
+  "/play": RemotePlay,
+  "/saves": Saves,
+  "/captures": Captures,
+  "/share": Share,
+  "/cleanup": Cleanup,
+  "/cheats": Cheats,
+  "/payloads": Payloads,
+  "/console": Hardware,
+  "/accounts": Accounts,
+  "/bug-report": BugReport,
+  "/settings": Settings,
+  "/mcp-api": McpApi,
+  "/more": More,
+  "/faq": Help,
+  "/thanks": Thanks,
+  "/first-run": FirstRun,
+  "/shared-folders": SharedFolders,
+  "/tv": TvHome,
+});
 
 /** How many consoles keep their screens alive at once (the selected one included). */
 const KEPT_CONSOLES = 3;

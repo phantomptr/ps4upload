@@ -54,6 +54,7 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   package to the PS4 first instead. An update waits for its game instead of failing with it.
 - **A new look for Home:** what is running comes first, with the game's picture, and the card for Play takes
   its colours from the game you played last.
+- **Pages open at once.** The first visit to each page used to take a third of a second longer than needed.
 - **Better translations.** About 3,600 texts were corrected, some of which said the wrong thing. French,
   Turkish and Indonesian now address you in one way.
 
