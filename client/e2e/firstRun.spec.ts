@@ -11,17 +11,17 @@ async function addTyped(page: Page): Promise<void> {
   await page.locator('button[type="submit"]').filter({ hasText: /^Add$/ }).click();
 }
 
-test("the steps open one at a time, adding the PS4 first", async ({ page }) => {
+test("adding the PS4 opens the rest of the steps", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page, (path) => (path === "/api/ps4/status" ? { body: { ok: false } } : undefined));
   await openScreen(page, "/first-run", "Set up a PS4");
   await expect(page.getByRole("region", { name: "Step 1: Add your PS4" })).toHaveAttribute("aria-current", "step");
-  await expect(page.getByLabel("The PS4 is jailbroken")).toHaveCount(0);
-  await addTyped(page);
-  await expect(page.getByRole("region", { name: "Step 2: Jailbreak the PS4" })).toHaveAttribute("aria-current", "step");
   await expect(page.getByRole("button", { name: "Send helper" })).toHaveCount(0);
-  await page.getByLabel("The PS4 is jailbroken").check();
-  await expect(page.getByRole("region", { name: "Step 4: Send the helper" })).toHaveAttribute("aria-current", "step");
+  await addTyped(page);
+  // Nothing to tick off first: what runs there, and the send, are both open.
+  await expect(page.getByRole("region", { name: "Step 2: What runs on your PS4?" })).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("region", { name: "Step 3: Send the helper" })).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("button", { name: "Send helper" })).toBeEnabled();
   // No port to pick: the helper goes to the ELF loader.
   await expect(page.getByRole("radio", { name: /9090/ })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -53,7 +53,7 @@ test("it looks for PS4s by itself, and one whose helper does not run is added fr
   await expect(row).toContainText("Its helper isn't running yet");
   await row.getByRole("button", { name: "Add" }).click();
   await expect(page.getByText("Added:")).toBeVisible();
-  await expect(page.getByLabel("The PS4 is jailbroken")).toBeVisible();
+  await expect(page.getByTestId("loader-host")).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.consoles.v1") ?? "{}"));
   expect(saved).toMatchObject({ selected: TEST_PS4.addr });
   expect(errors).toEqual([]);
@@ -73,7 +73,7 @@ test("a helper already running at a typed address skips straight to ready", asyn
   await addTyped(page);
   await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.");
   await expect(page.getByRole("button", { name: "Send helper" })).toHaveCount(0);
-  await expect(page.getByLabel("The PS4 is jailbroken")).toHaveCount(0);
+  await expect(page.getByTestId("loader-host")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -86,7 +86,6 @@ test("a helper send that failed is said plainly", async ({ page }) => {
     return undefined;
   });
   await addTyped(page);
-  await page.getByLabel("The PS4 is jailbroken").check();
   await page.getByRole("button", { name: "Send helper" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn't send the helper." })).toBeVisible();
   await expect(page.getByTestId("firstrun-ready")).toHaveCount(0);
@@ -103,8 +102,7 @@ test("what runs on the PS4 decides the steps shown, and where the send ends", as
     return undefined;
   });
   await addTyped(page);
-  await page.getByLabel("The PS4 is jailbroken").check();
-  const step = page.getByRole("region", { name: "Step 3: What runs on your PS4?" });
+  const step = page.getByRole("region", { name: "Step 2: What runs on your PS4?" });
   await step.getByLabel("Not sure").check();
   await expect(step).toContainText("nexHEN shows ★ nexHEN Toolbox in the PS4's Settings");
   await step.getByLabel("GoldHEN", { exact: true }).check();
@@ -120,6 +118,35 @@ test("what runs on the PS4 decides the steps shown, and where the send ends", as
   expect(errors).toEqual([]);
 });
 
+test("from nothing to a running helper with GoldHEN: Add, GoldHEN, Send helper", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/status of 502/);
+  let loader = false;
+  let up = false;
+  const kept = { tag: "v0.7", file: "elfldr.elf", path: "/data/payloads/elfldr/v0.7/elfldr.elf", size: 1, downloaded_at: 1 };
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/status") return up ? undefined : { body: { ok: false } };
+    if (path === "/api/consoles/discover") return { body: { consoles: [{ addr: TEST_PS4.addr, name: "PS4-123", firmware: "9.00", helper_running: false }] } };
+    if (path === "/api/payloads/sources") return { body: { sources: [{ id: "elfldr", name: "elfldr", current: kept, versions: [] }] } };
+    if (path === "/api/ps4/payloads/send") {
+      loader = true;
+      return { body: { ok: true, bytes: 1, port: 9090 } };
+    }
+    if (path === "/api/payload/send") {
+      if (!loader) return { status: 502, body: { error: "connection refused", reason: "loader_closed" } };
+      up = true;
+      return { body: { ok: true, bytes: 1, helper: true } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/first-run", "Set up a PS4");
+  await page.getByTestId("found-consoles").getByRole("button", { name: "Add" }).click();
+  await page.getByLabel("GoldHEN", { exact: true }).check();
+  await page.getByRole("button", { name: "Send helper" }).click();
+  await expect(page.getByTestId("firstrun-ready")).toBeVisible({ timeout: 20000 });
+  expect(errors).toEqual([]);
+});
+
 test("GoldHEN on a firmware no ELF loader knows: the step says to use nexHEN", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page, (path) => {
@@ -128,7 +155,6 @@ test("GoldHEN on a firmware no ELF loader knows: the step says to use nexHEN", a
     return undefined;
   });
   await addTyped(page);
-  await page.getByLabel("The PS4 is jailbroken").check();
   await page.getByLabel("GoldHEN", { exact: true }).check();
   await expect(page.getByTestId("firstrun-runs")).toContainText("Use nexHEN instead");
   expect(errors).toEqual([]);
@@ -153,7 +179,6 @@ test("once it is ready, GoldHEN's own start of the ELF loader is one press away"
     return undefined;
   });
   await addTyped(page);
-  await page.getByLabel("The PS4 is jailbroken").check();
   await page.getByLabel("GoldHEN", { exact: true }).check();
   await page.getByRole("button", { name: "Send helper" }).click();
   await expect(page.getByTestId("firstrun-ready")).toBeVisible({ timeout: 15000 });
@@ -169,7 +194,6 @@ test("a wrong address is changed in place, and the PS4 taken off the list leaves
   const { errors } = watchErrors(page);
   await mockEngine(page, (path) => (path === "/api/ps4/status" ? { body: { ok: false } } : undefined));
   await addTyped(page);
-  await page.getByLabel("The PS4 is jailbroken").check();
   await page.getByRole("button", { name: "Change address" }).click();
   // The steps' own field: Connection, opened below, stays alive behind them with another.
   const field = page.getByRole("region", { name: "Step 1: Add your PS4" }).getByLabel("PS4 IP address");
@@ -199,8 +223,7 @@ test("a second PS4 goes on with its own steps", async ({ page }) => {
   await page.getByLabel("PS4 IP address").fill("192.0.2.11");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Added:")).toContainText("192.0.2.11");
-  await expect(page.getByRole("region", { name: "Step 2: Jailbreak the PS4" })).toHaveAttribute("aria-current", "step");
-  await page.getByLabel("The PS4 is jailbroken").check();
+  await expect(page.getByRole("region", { name: "Step 2: What runs on your PS4?" })).toHaveAttribute("aria-current", "step");
   await expect(page.getByRole("button", { name: "Send helper" })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -1,28 +1,12 @@
-import { useState } from "react";
+import { HelperSendButton, HelperSendStatus } from "./HelperSendStatus";
 
-import { helperSendError } from "../lib/errorText";
-import { sendHelperTo } from "../state/helperSend";
-import { useTr } from "../state/lang";
-import { pushNotice } from "../state/toasts";
-import { Button } from "./Button";
-
-/** Sends the helper to this PS4, from where its absence is what is in the way. */
-export function SendHelperHere({ addr, name }: { addr: string; name?: string }) {
-  const tr = useTr();
-  const [busy, setBusy] = useState(false);
-  const send = async () => {
-    setBusy(true);
-    try {
-      if (await sendHelperTo(addr, name, { how: "play" })) pushNotice("success", tr("helper_sent"));
-    } catch (e) {
-      pushNotice("critical", helperSendError(tr, e));
-    } finally {
-      setBusy(false);
-    }
-  };
+/** Sends the helper to this PS4, from where its absence is what is in the way, and says there how
+ *  that goes. */
+export function SendHelperHere({ addr, name, how = "play" }: { addr: string; name?: string; how?: string }) {
   return (
-    <Button size="sm" variant="primary" loading={busy} disabled={busy} onClick={() => void send()} data-testid="play-send-helper">
-      {busy ? tr("sending_helper") : tr("send_helper")}
-    </Button>
+    <div className="flex flex-col items-start gap-2 text-start">
+      <HelperSendButton size="sm" addr={addr} name={name} how={how} testId="play-send-helper" />
+      <HelperSendStatus addr={addr} name={name} />
+    </div>
   );
 }

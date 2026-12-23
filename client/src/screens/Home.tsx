@@ -8,18 +8,15 @@ import {
   ChevronRight,
   FolderTree,
   Gamepad2,
-  Loader2,
   PackagePlus,
   Rocket,
   Save,
   Upload,
   RefreshCw,
-  Send,
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
 import { getRunningApp, modelNameKey, needsNewerHelper, type RunningApp } from "../api/engine";
-import { Button } from "../components/Button";
 import { PlayCard } from "../components/PlayCard";
 import { PowerCard } from "../components/PowerCard";
 import { Badge } from "../components/Badge";
@@ -28,9 +25,11 @@ import { Card, StatusDot } from "../components/Card";
 import { DriveSpace } from "../components/DriveSpace";
 import { PairButton } from "../components/PairingDialog";
 import { RoomsOpenLine } from "../components/RoomsOpenLine";
+import { ConsoleAway } from "../components/ConsoleAway";
+import { HelperSendButton, HelperSendStatus } from "../components/HelperSendStatus";
 import { NeedConsole } from "../components/NeedConsole";
+import { usePayloadsStore } from "../lib/payloads";
 import { RunningRow, useRunning } from "../components/RunningJobs";
-import { helperSendError } from "../lib/errorText";
 import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import { useTemps } from "../lib/useTemps";
@@ -38,7 +37,8 @@ import { useActivity } from "../state/activity";
 import type { SavedConsole } from "../state/consoles";
 import { TvJoinCard } from "./Play/TvJoinCard";
 import { useTr } from "../state/lang";
-import { sendHelperTo } from "../state/helperSend";
+import { lightKey } from "../state/consoleStatus";
+import { useHelperSend } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { Row as ActivityRow } from "./Activity";
 import { HealthCard, LowSpaceCard, NotificationsCard, RecentGames, ServersCard } from "./HomeCards";
@@ -117,41 +117,19 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
   const reads = helper.up && !helper.needsPairing;
   const temps = useTemps(ps4.addr, reads);
   const running = useRunningApp(ps4.addr, reads);
-  const [sending, setSending] = useState(false);
-  const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
-  // "Helper sent" (and other successes) go by themselves after a moment; an error stays.
+  // A helper that was sent answers now: everything it shows comes with it.
+  const sent = useHelperSend(ps4.addr);
+  const answered = sent?.kind === "up";
   useEffect(() => {
-    if (!sendResult?.ok) return;
-    const t = setTimeout(() => setSendResult(null), 6000);
-    return () => clearTimeout(t);
-  }, [sendResult]);
-
-  const send = async () => {
-    setSending(true);
-    setSendResult(null);
-    try {
-      if (!(await sendHelperTo(ps4.addr, ps4.name, { how: "home" }))) {
-        void refresh();
-        return;
-      }
-      setSendResult({ ok: true, text: tr("helper_sent") });
-      // The helper needs a few seconds to start before it answers.
-      setTimeout(() => void refresh(), 5000);
-    } catch (e) {
-      setSendResult({
-        ok: false,
-        text: helperSendError(tr, e),
-      });
-    } finally {
-      setSending(false);
-    }
-  };
+    if (answered) void refresh();
+  }, [answered, refresh]);
+  const goldhen = usePayloadsStore((s) => s.said[ps4.addr]?.runs === "goldhen");
 
   const modelKey = status.state === "done" ? modelNameKey(status.status.model) : undefined;
   const modelLabel = modelKey ? tr(modelKey) : status.state === "done" ? status.status.model : undefined;
   const firmware = status.state === "done" ? status.status.firmware : undefined;
 
-  // Asleep is not "setup required": nothing needs setting up, the PS4 only needs a wake.
+  // Asleep: nothing needs setting up, the PS4 only needs a wake.
   const resting = !reads && status.state === "done" && !!status.status.resting;
   const greeted = useGreetedName(reads ? ps4.addr : "");
   const tailnet = useTailnet();
@@ -166,11 +144,37 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
           ? { tone: "bad", label: tr("console_no_answer") }
           : resting
             ? { tone: "accent", label: tr("v5_home_rest_mode") }
-            : { tone: "warn", label: tr("home_setup_required") };
+            : { tone: "warn", label: tr(lightKey(helper.needsPairing ? "pairing" : "idle")) };
   // Until the first answer nothing is known: "Checking…", not a call to set the PS4 up that
   // flashes by each time the app opens.
   const checking = status.state === "checking";
-  const blocked = reads ? null : checking ? tr("checking") : resting ? tr("v5_home_rest_mode") : tr("home_needs_helper_short");
+  const away = status.state === "error" && status.error.key === "console_no_answer";
+  const blocked = reads
+    ? null
+    : checking
+      ? tr("checking")
+      : resting
+        ? tr("v5_home_rest_mode")
+        : away
+          ? tr("console_no_answer")
+          : helper.needsPairing
+            ? tr("pair_title")
+            : tr("home_needs_helper_short");
+  // Its state, in the same words as everywhere: a PS4 that was added is never one to "connect".
+  const heading = reads
+    ? tr("home_console_ready")
+    : checking || resting
+      ? ps4.name || tr("ps4_default_name")
+      : tr(lightKey(helper.needsPairing ? "pairing" : status.state === "error" ? "down" : "idle"));
+  const next = reads
+    ? tr("home_console_ready_desc")
+    : resting
+      ? tr("power_wake_ps4_hint")
+      : helper.needsPairing
+        ? tr("helper_running")
+        : away
+          ? null
+          : tr(goldhen ? "send_helper_goldhen_hint" : "send_helper_hint");
 
   return (
     <>
@@ -217,7 +221,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                 <div className="min-w-0 flex-1">
                   <h2 className="flex items-center gap-2 text-sm font-semibold">
                     <span className="truncate" dir="auto">
-                      {reads ? tr("home_console_ready") : checking || resting ? ps4.name || tr("ps4_default_name") : tr("home_connect_title")}
+                      {heading}
                     </span>
                     <button
                       type="button"
@@ -229,11 +233,7 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                       <RefreshCw size={14} aria-hidden />
                     </button>
                   </h2>
-                  {!(checking && !reads) && (
-                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-muted)]">
-                      {reads ? tr("home_console_ready_desc") : resting ? tr("v5_home_rest_mode") : helper.needsPairing ? tr("helper_running") : tr("send_helper_hint")}
-                    </p>
-                  )}
+                  {!(checking && !reads) && next && <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-muted)]">{next}</p>}
                 </div>
               </div>
 
@@ -244,7 +244,8 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                 )}
                 {status.state === "error" && (
                   <>
-                    <StatusDot tone="bad" label={tr(status.error.key, status.error.params)} />
+                    {/* (No answer is the heading.) */}
+                    {!away && <StatusDot tone="bad" label={tr(status.error.key, status.error.params)} />}
                     {status.error.details && (
                       <p className="text-xs break-words text-[var(--color-muted)]">{tr("err_details", { details: status.error.details })}</p>
                     )}
@@ -256,20 +257,22 @@ function HomeView({ ps4 }: { ps4: SavedConsole }) {
                     <PairButton addr={ps4.addr} />
                   </div>
                 )}
+                {away && <ConsoleAway addr={ps4.addr} text={tr("console_away_hint")} />}
                 {status.state !== "checking" && !resting && (!helper.up || helper.old) && (
                   <div className="flex flex-col gap-2">
                     {helper.old && <p className="text-xs text-[var(--color-muted)]">{tr("helper_old_hint", { version: engineVersion ?? "" })}</p>}
-                    <Button variant="primary" className="w-full" onClick={() => void send()} disabled={sending}>
-                      {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-                      {sending ? tr("sending_helper") : helper.old ? tr("home_update_helper") : tr("send_helper")}
-                    </Button>
+                    {/* One that does not answer at all is looked for first. */}
+                    <HelperSendButton
+                      addr={ps4.addr}
+                      name={ps4.name}
+                      how="home"
+                      variant={away ? "secondary" : "primary"}
+                      className="w-full"
+                      label={helper.old ? tr("home_update_helper") : undefined}
+                    />
                   </div>
                 )}
-                {sendResult && (
-                  <p role="status" className={clsx("text-sm", sendResult.ok ? "text-[var(--color-good)]" : "text-[var(--color-bad)]")}>
-                    {sendResult.text}
-                  </p>
-                )}
+                {!resting && !(away && sent?.kind === "away") && <HelperSendStatus addr={ps4.addr} name={ps4.name} />}
               </div>
 
               <Link

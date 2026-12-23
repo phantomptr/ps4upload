@@ -13,12 +13,13 @@ const GAMES = {
   },
 };
 
-test("a helper that isn't running: Home says setup is needed and sends the helper", async ({ page }) => {
+test("a helper that isn't running: Home says that, sends the helper, and says when it answers", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   let sent = "";
+  let up = false;
   await mockEngine(page, (path, req) => {
-    if (path === "/api/ps4/status") return { body: { ok: false } };
+    if (path === "/api/ps4/status") return up ? undefined : { body: { ok: false } };
     if (path === "/api/payload/send") {
       sent = req.url();
       return { body: { ok: true, bytes: 200000 } };
@@ -26,14 +27,17 @@ test("a helper that isn't running: Home says setup is needed and sends the helpe
     return undefined;
   });
   await openScreen(page, "/home", "Home");
-  await expect(page.getByTestId("home-connection-badge")).toHaveText("Setup required");
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("Helper not running");
   const panel = page.getByTestId("home-console");
-  await expect(panel.getByText("Connect a PS4 to get started")).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Helper not running" })).toBeVisible();
   // Tiles that need the helper say so.
   await expect(page.getByRole("region", { name: "Quick actions" }).getByText("Needs the helper").first()).toBeVisible();
   await panel.getByRole("button", { name: "Send helper" }).click();
   await expect(page.getByText("Helper sent. It can take a few seconds to start.")).toBeVisible();
   expect(sent).toContain("host=192.0.2.10");
+  up = true;
+  await expect(panel.getByText("The helper is running and answers.")).toBeVisible();
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("Connected");
   expect(errors).toEqual([]);
 });
 
@@ -117,13 +121,31 @@ test("recent activity filters to the failed jobs", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("a PS4 that doesn't answer: Home says so", async ({ page }) => {
+test("a PS4 that doesn't answer: Home says so, and Look for it finds it at its new address", async ({ page }) => {
   const { errors, allow } = watchErrors(page);
   allow(FAILED_500);
   await seedConsole(page);
-  await mockEngine(page, (path) => (path === "/api/ps4/status" ? INTERNAL : undefined));
+  allow(/status of 502/);
+  const at = "192.0.2.77";
+  let on = false;
+  const asked = await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/status" && !req.url().includes(at)) return { status: 502, body: { error: "no answer", reason: "unreachable" } };
+    if (path === "/api/consoles/discover") return { body: { consoles: on ? [{ addr: at, name: "PS4-123", helper_running: true }] : [] } };
+    return undefined;
+  });
   await openScreen(page, "/home", "Home");
   await expect(page.getByTestId("home-connection-badge")).toHaveText("No answer from this PS4");
+  const panel = page.getByTestId("home-console");
+  await panel.getByRole("button", { name: "Look for it" }).click();
+  await expect(panel.getByTestId("console-look-result")).toContainText("It wasn't found.");
+  on = true;
+  await panel.getByRole("button", { name: "Look for it" }).click();
+  await expect(panel.getByTestId("console-look-result")).toContainText(`answers at ${at}`);
+  await panel.getByRole("button", { name: `Switch to ${at}` }).click();
+  await expect(page.getByTestId("home-connection-badge")).toHaveText("Connected");
+  // Its name went along, and nothing was sent to it.
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.consoles.v1") ?? "{}"))).toMatchObject({ consoles: [{ addr: at, name: "Living room" }], selected: at });
+  expect(asked).not.toContain("/api/payload/send");
   expect(errors).toEqual([]);
 });
 

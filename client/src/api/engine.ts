@@ -82,6 +82,8 @@ export class EngineError extends Error {
   friends?: string[];
   /** What a helper send would cut off (409 `console_busy`): `upload`, `install`, `extract`, `saves`… */
   running?: string[];
+  /** Seconds until a helper may be sent there again (429 `cooldown`). */
+  retryAfterS?: number;
   constructor(
     kind: EngineErrorKind,
     message: string,
@@ -130,6 +132,16 @@ function wordsIn(body: string, field: "friends" | "running"): string[] {
     return Array.isArray(f) ? f.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
   } catch {
     return [];
+  }
+}
+
+/** A whole number in the engine's refusal, 0 when it has none. */
+function numberIn(body: string, field: string): number {
+  try {
+    const n = (JSON.parse(body) as Record<string, unknown>)[field];
+    return typeof n === "number" && n > 0 ? Math.ceil(n) : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -272,6 +284,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     if (power) err.power = power;
     if (res.status === 409 && code === "friends_playing") err.friends = wordsIn(body, "friends");
     if (res.status === 409 && reason === "console_busy") err.running = wordsIn(body, "running");
+    if (res.status === 429) err.retryAfterS = numberIn(body, "retry_after_s");
     throw err;
   }
   if (!body.trim()) return {} as T;
