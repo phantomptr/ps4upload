@@ -281,13 +281,15 @@ function Leftovers({ addr }: { addr: string }) {
         <NotPlayedCard addr={addr} />
       )}
       <Card>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="danger" disabled={!total.count || running || removing} onClick={() => setAsk(true)}>
-            <Trash2 className="h-4 w-4" aria-hidden />
-            {tr("cleanup_delete_picked", { n: total.count, size: formatBytes(total.bytes) })}
-          </Button>
-        </div>
-        <p className="mt-3 text-xs text-[var(--color-muted)]">{tr("cleanup_hint")}</p>
+        {total.count > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Button variant="danger" disabled={running || removing} onClick={() => setAsk(true)}>
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {tr("cleanup_delete_picked", { n: total.count, size: formatBytes(total.bytes) })}
+            </Button>
+          </div>
+        )}
+        <p className="text-xs text-[var(--color-muted)]">{tr("cleanup_hint")}</p>
         {running && scan && (
           <div className="mt-3 flex flex-col gap-2 text-sm">
             <p className="text-[var(--color-muted)]">

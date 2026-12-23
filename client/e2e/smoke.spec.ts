@@ -349,7 +349,8 @@ test("Hardware sets the fan threshold after a warning", async ({ page }) => {
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/console", "Hardware");
-  await expect(page.getByText("The PS4 says 79 °C now.", { exact: false })).toBeVisible();
+  // Nothing saved: what the PS4 itself says, not a number the app assumes.
+  await expect(page.getByText("the PS4 uses its own setting (79 °C)", { exact: false })).toBeVisible();
   await page.getByRole("slider").fill("70");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   const dialog = page.getByRole("dialog");

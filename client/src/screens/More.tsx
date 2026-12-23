@@ -176,7 +176,7 @@ function Row({ item, order }: { item: NavItem; order?: { first: boolean; last: b
         className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-full px-4 text-[0.9375rem] transition-colors hover:bg-[var(--color-surface-3)] md:min-h-11 md:text-sm"
       >
         <Icon size={22} strokeWidth={1.75} className="shrink-0 text-[var(--color-muted)]" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="min-w-0 flex-1 leading-snug break-words">{label}</span>
         {hidden && <span className="hidden shrink-0 text-xs text-[var(--color-muted)] md:inline">{tr("nav_hidden_marker")}</span>}
         {hasUpdate && item.to === "/settings" && (
           <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--color-accent)]" aria-label={tr("update_available_short")} />

@@ -148,7 +148,8 @@ function Sidebar() {
           ].join(" ")}
         >
           <Icon size={19} strokeWidth={1.7} className="nav-pill-icon shrink-0" aria-hidden />
-          {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+          {/* A long name (German, Russian, Japanese) takes a second line instead of being cut. */}
+          {!collapsed && <span className="min-w-0 flex-1 py-1 leading-tight break-words">{label}</span>}
           {showUpdate && (
             <span
               className={collapsed ? "absolute end-1 top-1 h-2 w-2 rounded-full bg-[var(--color-accent)]" : "h-2 w-2 shrink-0 rounded-full bg-[var(--color-accent)]"}

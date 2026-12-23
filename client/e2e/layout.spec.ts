@@ -210,3 +210,19 @@ for (const lang of ["en", "ar"]) {
     expect(gap).toBeGreaterThan(6);
   });
 }
+
+for (const lang of ["de", "ru", "ja", "fr", "hu"]) {
+  test(`the menu's names are not cut (${lang})`, async ({ page }) => {
+    await page.addInitScript((l) => window.localStorage.setItem("ps4upload.lang", l), lang);
+    await seedConsole(page);
+    await mockEngine(page);
+    await page.goto("/#/home");
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    const links = page.getByTestId("sidebar-link");
+    await expect(links.first()).toBeVisible();
+    const cut = await links.evaluateAll((els) =>
+      els.flatMap((el) => [...el.querySelectorAll("span")]).filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent),
+    );
+    expect(cut).toEqual([]);
+  });
+}

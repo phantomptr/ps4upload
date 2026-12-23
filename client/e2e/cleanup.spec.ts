@@ -28,7 +28,8 @@ test("Cleanup says what to press before a look, then lists the leftovers by kind
   const asked = await mockEngine(page);
   await openScreen(page, "/cleanup", "Clean Up");
   await expect(page.getByText("Press Look for leftovers to find files the PS4 no longer needs.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Delete 0/ })).toBeDisabled();
+  // Nothing picked: no button that would delete nothing.
+  await expect(page.getByRole("button", { name: /^Delete \d/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Look for leftovers" }).click();
   await expect(page.getByRole("region", { name: "Package files" })).toContainText("game.pkg");
   await expect(page.getByRole("region", { name: "Empty folders" })).toContainText("/data/empty");

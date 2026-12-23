@@ -47,7 +47,7 @@ export function FoldSection({
           <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2">
             <span className="block sm:max-w-full sm:shrink-0">{title}</span>
             {!open && summary != null && (
-              <span className="block min-w-0 truncate text-sm font-normal text-[var(--color-muted)]">
+              <span className="block min-w-0 text-sm font-normal text-[var(--color-muted)] max-sm:line-clamp-2 sm:truncate">
                 <span className="max-sm:hidden">· </span>
                 {summary}
               </span>

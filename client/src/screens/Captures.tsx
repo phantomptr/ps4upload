@@ -407,7 +407,6 @@ function Gallery({ addr }: { addr: string }) {
               </Button>
             )}
           </div>
-          <p className="text-xs text-[var(--color-muted)]">{tr("captures_untested")}</p>
       </div>
 
       {work && (
