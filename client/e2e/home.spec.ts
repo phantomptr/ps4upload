@@ -52,7 +52,7 @@ test("a helper send that fails is said plainly", async ({ page }) => {
   });
   await openScreen(page, "/home", "Home");
   await page.getByTestId("home-console").getByRole("button", { name: "Send helper" }).click();
-  await expect(page.getByText("Couldn't send the helper.", { exact: false })).toBeVisible();
+  await expect(page.getByTestId("home-console").getByRole("alert")).toContainText("Couldn't send the helper.");
   expect(errors).toEqual([]);
 });
 

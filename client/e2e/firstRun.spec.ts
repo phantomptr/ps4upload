@@ -94,7 +94,7 @@ test("a helper send that failed is said plainly", async ({ page }) => {
   });
   await addTyped(page);
   await page.getByRole("button", { name: "Send helper" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Couldn't send the helper." })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Step 3: Send the helper" }).getByRole("alert")).toContainText("Couldn't send the helper.");
   await expect(page.getByTestId("firstrun-ready")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
