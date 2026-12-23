@@ -162,7 +162,8 @@ capability), the engine asks you before these run, whatever the agent decided: `
 `profile_activate`, `profile_restore`, `games_stop`, `games_uninstall`, `payloads_send`,
 `processes_kill`, `shell_run`, `power_control`, and `api_request` with anything but GET. Also
 `files_copy`, `files_move` and `files_extract` with `overwrite`, and `queue_resume` with `reinstall`
-(it uninstalls the game first). You see which PS4, what, and its arguments, a long value by its start
+(it uninstalls the game first), and `saves_auto_backup_set` with `keep` (older automatic save backups
+go). You see which PS4, what, and its arguments, a long value by its start
 and its end, with how much is left out. **Allow it once** is already ticked, so **Accept** is your yes
 and **Decline** your no. A yes is good for that one call, once, for five minutes.
 

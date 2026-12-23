@@ -210,6 +210,8 @@ fn message(title: &str, arguments: &Map<String, Value>) -> String {
     };
     let loses = if says(arguments, "reinstall") {
         " This uninstalls the game first."
+    } else if arguments.get("keep").is_some_and(Value::is_u64) {
+        " Older automatic save backups past `keep` are deleted."
     } else if says(arguments, "overwrite") {
         " Files already there are replaced."
     } else {
@@ -241,7 +243,11 @@ fn worth_asking(tool: &str, arguments: &Map<String, Value>) -> bool {
         let method = arguments.get("method").and_then(Value::as_str);
         return method.is_some_and(|m| !m.trim().eq_ignore_ascii_case("GET"));
     }
-    ASKS.contains(&tool)
+    // Fewer versions kept: the older save backups go at the next one.
+    let prunes =
+        tool == "saves_auto_backup_set" && arguments.get("keep").is_some_and(Value::is_u64);
+    prunes
+        || ASKS.contains(&tool)
         || ASKS_WITH
             .iter()
             .any(|(name, flag)| *name == tool && says(arguments, flag))
@@ -584,6 +590,11 @@ mod tests {
             assert!(!worth_asking(tool, &of(json!({ flag: false }))), "{tool}");
             assert!(!worth_asking(tool, &of(json!({}))), "{tool}");
         }
+        let set = "saves_auto_backup_set";
+        assert!(worth_asking(set, &of(json!({"keep": 1}))));
+        assert!(!worth_asking(set, &of(json!({"enabled": true}))));
+        let text = message("Set up", &of(json!({"keep": 1})));
+        assert!(text.contains("are deleted"), "{text}");
     }
 
     /// An app shows the first few lines: everything that decides fits in them, and nothing is

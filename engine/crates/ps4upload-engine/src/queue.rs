@@ -2068,6 +2068,16 @@ mod tests {
 
     /// Add-ons go in one right after the other. A game or an update may still be on its way into
     /// place when the PS4 says it is done, so what follows it waits a moment.
+    /// Only the fields the queue knows are kept: nothing else reaches a route from a request, and
+    /// an agent's question shows all that counts.
+    #[test]
+    fn a_request_keeps_only_what_the_queue_knows() {
+        let ask = json!({"path": "/data/a.pkg", "uninstall_first": "CUSA00001",
+            "options": {"reinstall": true}, "reinstall": true, "delete": true});
+        let (kept, _) = check_request(Kind::Install, ask).unwrap();
+        assert_eq!(kept, json!({"path": "/data/a.pkg"}));
+    }
+
     #[test]
     fn only_after_an_add_on_the_next_install_starts_at_once() {
         let ended = |ty: &str| Item {
