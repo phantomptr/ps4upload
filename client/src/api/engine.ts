@@ -4216,6 +4216,36 @@ export interface SaveVersion {
   users: string[];
   files: number;
   bytes: number;
+  /** What it shows; none for one of an older engine, or when nothing is known. */
+  moment?: SaveMoment;
+}
+
+/** What a save backup was: read from the PS4 right after it was made. */
+export interface SaveMoment {
+  /** What the game says about the save, in its own language. */
+  words?: string;
+  /** How long the game had been played by then, as the engine counted it. */
+  playSecs?: number;
+  /** The picture's name ({@link saveMomentUrl}). */
+  picture?: string;
+  /** The picture is a screenshot from around then, not the save's icon. */
+  screenshot: boolean;
+}
+
+function parseMoment(v: unknown): SaveMoment | undefined {
+  const o = obj(v);
+  const m: SaveMoment = {
+    words: str(o, "words") || undefined,
+    playSecs: num(o.play_secs) || undefined,
+    picture: str(o, "picture") || undefined,
+    screenshot: o.screenshot === true,
+  };
+  return m.words || m.playSecs || m.picture ? m : undefined;
+}
+
+/** The picture of a backup's moment (a small JPEG). */
+export function saveMomentUrl(folder: string, picture: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/saves/backups/picture?folder=${q(folder)}&name=${q(picture)}`;
 }
 
 /** A restore the engine stopped in the middle of, which it could neither finish nor undo: the save
@@ -4257,6 +4287,7 @@ export async function listSaveBackups(
       users: Array.isArray(o.users) ? o.users.filter((u): u is string => typeof u === "string") : [],
       files: num(o.files),
       bytes: num(o.bytes),
+      moment: parseMoment(o.moment),
     };
   });
   // Left out by an older engine.
@@ -4548,6 +4579,44 @@ export async function listProcesses(addr: string, opts?: RequestOptions): Promis
   const json = obj(await request(`/api/ps4/process/list?addr=${q(addr)}`, opts));
   const list = Array.isArray(json.procs) ? json.procs : [];
   return list.map(parseProcess).filter((p): p is Ps4Process => p !== null);
+}
+
+/** How long the games on a PS4 were played, as far as the engine saw it (not the PS4's own count). */
+export interface PlayHistory {
+  /** In the time asked about. */
+  titles: { titleId: string; name?: string; secs: number }[];
+  /** When the first of it was counted (ms); null: nothing yet. */
+  since: number | null;
+  /** The last 32 days hour by hour: when the hour began (ms), and seconds by game. */
+  hours: { at: number; secs: Record<string, number> }[];
+}
+
+/** The play time from `from` until `to` (ms); left out: all of it. The PS4 can be off. */
+export async function playHistory(
+  addr: string,
+  range: { from?: number; to?: number } = {},
+  opts?: RequestOptions,
+): Promise<PlayHistory> {
+  const secs = (name: string, ms?: number) => (ms === undefined ? "" : `&${name}=${Math.floor(ms / 1000)}`);
+  const path = `/api/ps4/play-history?addr=${q(addr)}${secs("from", range.from)}${secs("to", range.to)}`;
+  const json = obj(await request(path, opts));
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(obj) : []);
+  return {
+    titles: list(json.titles).flatMap((t) => {
+      const titleId = str(t, "title_id");
+      return titleId ? [{ titleId, name: str(t, "name") || undefined, secs: num(t.secs) }] : [];
+    }),
+    since: typeof json.since === "number" ? json.since * 1000 : null,
+    hours: list(json.hours).map((h) => ({
+      at: num(h.at) * 1000,
+      secs: Object.fromEntries(Object.entries(obj(h.secs)).map(([id, s]) => [id, num(s)])),
+    })),
+  };
+}
+
+/** Forgets the play time the engine counted for this PS4. */
+export async function resetPlayHistory(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/play-history/reset", { method: "POST", json: { addr }, ...opts });
 }
 
 /** Stops one game, app or homebrew payload. Any other process is refused: 403 `protected`; the pid names another process
