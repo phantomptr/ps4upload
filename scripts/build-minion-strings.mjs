@@ -57,7 +57,6 @@ export const REUSED = [
   "fan_slider",
   "fan_title",
   "fan_unsupported",
-  "fan_untested",
   "fan_warning",
   "fan_applied",
   "install_cancel",

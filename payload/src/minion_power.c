@@ -451,13 +451,11 @@ static void power(mpg_t *pg) {
         char raw[160];
         snprintf(c, sizeof c, "%d", FAN_DEFAULT_C);
         /* mp_post_button escapes its label: the raw text */
-        subst(raw, sizeof raw, mp_tr(pg, "fan_reset", "Back to the PS4's own ({c} \xc2\xb0" "C)"), vars);
+        subst(raw, sizeof raw, mp_tr(pg, "fan_reset", "Back to {c} \xc2\xb0" "C"), vars);
         mp_post_button(&b, pg, "/power/fan", f, raw, "alt");
     }
     mb_put(&b, "<p class=\"muted\">");
     mp_t(&b, pg, "minion_fan_forgets", "The PS4 forgets this when it is turned off or restarts.");
-    mb_put(&b, " ");
-    mp_t(&b, pg, "fan_untested", "Not tried on a PS4 yet.");
     mb_put(&b, "</p></div>");
 
     /* USB drives, to pull out safely. */
@@ -585,10 +583,6 @@ static void fan_ask(mpg_t *pg) {
          "Choose the temperature at which the PS4's fan speeds up. A lower number makes the fan louder and the PS4 "
          "cooler; the PS4 still protects itself from overheating.");
     mp_note(&b, "warn", mb_str(&t));
-    t.len = 0;
-    if (t.p) t.p[0] = 0;
-    mp_t(&t, pg, "fan_untested", "Not tried on a PS4 yet.");
-    mp_note(&b, "", mb_str(&t));
     {
         const char *f[] = { "c", cs, NULL };
         mp_post_button(&b, pg, "/power/fan", f, mp_tr(pg, "minion_yes", "Yes, do it"), "bad");
@@ -626,7 +620,8 @@ static void fan_set(mpg_t *pg) {
         const char *vars[] = { "c", cs, NULL };
         snprintf(cs, sizeof cs, "%d", c);
         mb_init(&t);
-        if (reset) mp_t(&t, pg, "fan_reset_done", "The PS4 uses its own fan setting again.");
+        if (reset)
+            mp_tf(&t, pg, "fan_reset_done", "Back to {c} \xc2\xb0" "C, and nothing is saved any more.", vars);
         else
             mp_tf(&t, pg, "minion_fan_applied",
                   "The fan now speeds up at {c} \xc2\xb0" "C, until the PS4 is turned off or restarts.", vars);

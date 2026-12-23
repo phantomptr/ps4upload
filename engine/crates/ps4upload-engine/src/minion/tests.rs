@@ -1339,7 +1339,7 @@ async fn power_page_has_the_fan_and_usb_eject_each_asking_first() {
         "<option value=\"70\" selected>",
         "<option value=\"60\"",
         "<option value=\"79\"",
-        "Back to the PS4&#39;s own (79 °C)",
+        "Back to 79 °C",
         "/minion/power/eject?mount=%2Fmnt%2Fusb0",
     ] {
         assert!(p.text.contains(want), "{want} missing");
