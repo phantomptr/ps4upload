@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backStep, endText, focusWhere, isPicking, pathLabel, pickerBanner, pickText, pickWarning, roleNote, showsGuide, waitProfileText } from "./JoinView";
+import { askAgainHelps, backStep, endText, focusWhere, isPicking, pathLabel, pickerBanner, pickText, pickWarning, roleNote, showsGuide, waitProfileText } from "./JoinView";
 import { readServerMessage } from "../lib/joinProtocol";
 
 describe("guest's Back and Esc, for a TV's remote (#926)", () => {
@@ -118,6 +118,16 @@ describe("guest page: room safety (13.1.10)", () => {
     expect(endText(tr, { kind: "ended", why: "too_many_seats" }, "Ann", true, false, true)).toBe(
       "Too many people from your network are already in this room. Ask one of them to leave, or join from another network.",
     );
+  });
+});
+
+describe("a link that can't let anyone in any more", () => {
+  it("asks for a new link, with no button that sends the dead one again", () => {
+    expect(endText(tr, { kind: "refused", why: "key" }, "Ann")).toBe("This invite has expired. Ask Ann for a new link.");
+    for (const why of ["key", "address", "old", "no_viewers"] as const) expect(askAgainHelps({ kind: "refused", why }), why).toBe(false);
+    for (const why of ["expired", "denied", "no_answer", "full", "not_playing", "closed"] as const) expect(askAgainHelps({ kind: "refused", why }), why).toBe(true);
+    expect(askAgainHelps({ kind: "ended", why: "lost" })).toBe(true);
+    expect(askAgainHelps({ kind: "ended", why: "mismatch" })).toBe(false);
   });
 });
 

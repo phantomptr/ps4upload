@@ -148,6 +148,13 @@ function seatTakenText(tr: Tr, host: string): string {
   );
 }
 
+/** Whether asking once more with the same link can work. A link that was replaced, or is not the
+ *  host's, never does: the button sent it again and again, and the way in is a new link. */
+export function askAgainHelps(stage: Extract<JoinStage, { kind: "refused" | "ended" }>): boolean {
+  if (stage.kind === "ended") return stage.why !== "left" && stage.why !== "mismatch";
+  return !["key", "address", "old", "no_viewers"].includes(stage.why);
+}
+
 /** The message for a guest who is not (or no longer) in the game. `internet`: an internet invite
  *  (WebRTC), where "the same network" is not the advice. */
 export function endText(tr: Tr, stage: JoinStage, host: string, internet = false, watch = false, room = false, owner = false): string {
@@ -1021,8 +1028,7 @@ export function JoinView({
   }
 
   if (stage.kind === "refused" || stage.kind === "ended") {
-    // A link that is not the host's never works: no asking again with it.
-    const again = stage.kind === "refused" || (stage.why !== "left" && stage.why !== "mismatch");
+    const again = !!session.opts.selfPlay || askAgainHelps(stage);
     return (
       <div
         className={
