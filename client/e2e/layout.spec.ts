@@ -86,7 +86,7 @@ test("manual update checks still work with automatic checks turned off", async (
   expect(asked.filter((path) => path === "/api/update/check")).toHaveLength(1);
 });
 
-test("a narrow window with the sidebar open still shows file names, and a full row of PS4 tabs fades at its end", async ({ page }) => {
+test("a narrow window with the sidebar open still shows file names, and the row above keeps to its width", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 800 });
   await page.addInitScript(() => {
     localStorage.setItem("ps4upload.sidebar.collapsed.v1", "0");
@@ -107,9 +107,8 @@ test("a narrow window with the sidebar open still shows file names, and a full r
   const name = page.getByText("Neon Drift.pkg", { exact: true });
   await expect(name).toBeVisible();
   expect((await name.boundingBox())!.width).toBeGreaterThan(90);
-  // The tabs do not all fit beside the buttons: the strip fades where it is cut.
-  const strip = page.locator("[data-top-row] [data-console-strip]");
-  await expect.poll(() => strip.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--fade-end")))).toBeGreaterThan(0);
+  const row = page.locator("[data-top-row]");
+  expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("white words on the accent keep the dark fill in the dark theme (the skip link)", async ({ page }) => {

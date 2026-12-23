@@ -22,6 +22,7 @@ export const SHORTCUTS: { section: string; items: { keys: string; key: string }[
     section: "shortcuts_sec_everywhere",
     items: [
       { keys: `${MOD} + K`, key: "shortcuts_palette" },
+      { keys: `${MOD === "⌘" ? "⌥" : "Alt"} + 1 … 9`, key: "shortcuts_switch_console" },
       { keys: "?", key: "shortcuts_help" },
       { keys: "Esc", key: "shortcuts_close" },
     ],

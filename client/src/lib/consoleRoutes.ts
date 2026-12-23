@@ -1,5 +1,6 @@
-// The screen last used with each PS4: switching consoles goes back to where that console was
-// left, as browser tabs do. Kept on this device (not a shared setting): it is about this window.
+// Where a switch of console lands. The page on show stays, now about the other PS4: picking one says
+// "this, but there" (14.0.0). Settings can bring back the way before that: the page last used with
+// that PS4, as browser tabs do. Kept on this device (not a shared setting): it is about this window.
 // Keyed by the console's address, at most a few dozen consoles.
 
 import { safeGetItem, safeSetItem } from "./safeStorage";
@@ -8,6 +9,44 @@ const KEY = "ps4upload.console_routes.v1";
 /** Play's last tab (screens/Play). */
 export const PLAY_TAB_KEY = "ps4upload.play.tab";
 const MAX = 32;
+
+/** "stay": the page on show stays. "last": back to the page last used with that PS4. */
+export type SwitchMode = "stay" | "last";
+const MODE_KEY = "ps4upload.console_switch";
+export function switchMode(): SwitchMode {
+  return safeGetItem(MODE_KEY) === "last" ? "last" : "stay";
+}
+export function setSwitchMode(mode: SwitchMode): void {
+  safeSetItem(MODE_KEY, mode);
+}
+
+/** What of an address is about the view, not about one PS4's things: these go along. A game to
+ *  start, a folder or a file named in it belongs to the PS4 it was opened for. (`topic`, `item` and
+ *  `q` are Help's and the payload list's: what is open and searched there.) */
+const VIEW_PARAMS = ["tab", "view", "mode", "panel", "topic", "item", "q"];
+
+/** The address to go to when the console changes while `route` is on show, or null to leave it.
+ *  `remembered` is where that console was left. */
+export function routeAfterSwitch(route: string, remembered: string | null, mode: SwitchMode = switchMode()): string | null {
+  if (staysOnConsoleSwitch(route)) return null;
+  // (Never used here: there is no page to go back to, so this one stays.)
+  if (mode === "last" && remembered) return remembered === route ? null : remembered;
+  const split = (r: string) => {
+    const q = r.indexOf("?");
+    const all = new URLSearchParams(q < 0 ? "" : r.slice(q + 1));
+    const view = new URLSearchParams();
+    for (const k of VIEW_PARAMS) if (all.has(k)) view.set(k, all.get(k)!);
+    return { path: q < 0 ? r : r.slice(0, q), view: view.toString(), own: [...all.keys()].some((k) => !VIEW_PARAMS.includes(k)) };
+  };
+  const here = split(route);
+  // The same page and view was used there before: with its own folder and picks.
+  if (remembered) {
+    const there = split(remembered);
+    if (there.path === here.path && there.view === here.view) return remembered === route ? null : remembered;
+  }
+  if (!here.own) return null;
+  return here.view ? `${here.path}?${here.view}` : here.path;
+}
 
 type Routes = Record<string, { route: string; at: number }>;
 
@@ -45,14 +84,15 @@ export function recallRoute(addr: string): string | null {
   return typeof r === "string" && r.startsWith("/") ? r : null;
 }
 
-/** Whether a switch of console keeps the screen on show instead of going back to where the new
- *  console was left: Connection's consoles list shows the PS4 picked, so picking another one
- *  there is how its card is opened. The same for Settings › This PS4 and Play › Another device,
- *  which have no console picker of their own. The first-run steps and TV mode's home stay too. */
+/** Whether a switch of console keeps the screen on show with its whole address, whatever Settings
+ *  says: Connection's consoles list shows the PS4 picked, so picking another one there is how its
+ *  card is opened. The same for Settings › This PS4 and Play › Another device, which have no console
+ *  picker of their own. The first-run steps and TV mode's home stay too, and the controller page a
+ *  phone opened from a code: its address is its link to that computer. */
 export function staysOnConsoleSwitch(route: string): boolean {
   const q = route.indexOf("?");
   const path = q < 0 ? route : route.slice(0, q);
-  if (path === "/first-run" || path === "/tv") return true;
+  if (path === "/first-run" || path === "/tv" || path === "/play/pad") return true;
   const params = new URLSearchParams(q < 0 ? "" : route.slice(q + 1));
   const tab = params.get("tab");
   if (path === "/settings") return tab === "ps4";

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { Link, useSearchParams } from "react-router";
 import { HardDrive, Loader2, Pencil, Plus, RefreshCw, Send, Trash2, Usb, UserPlus, Wand2, X, PackageX } from "lucide-react";
@@ -70,9 +70,31 @@ export default function Connection() {
     next.delete("invite");
     setParams(next, { replace: true });
   };
+  // The console switcher leads here (layout/ConsoleSwitcher): `?console=` to that PS4's card, `?add=1`
+  // to the address field. Handled once, then the address drops it.
+  const root = useRef<HTMLDivElement>(null);
+  const card = params.get("console");
+  const adding = params.get("add") === "1";
+  useEffect(() => {
+    if (!card && !adding) return;
+    const el = card
+      ? root.current?.querySelector<HTMLElement>(`[data-console-card="${CSS.escape(card)}"]`)
+      : root.current?.querySelector<HTMLElement>("#add-console input");
+    el?.scrollIntoView({ block: card ? "start" : "center" });
+    if (adding) el?.focus({ preventScroll: true });
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("console");
+        next.delete("add");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [card, adding, setParams]);
 
   return (
-    <div className="app-page flex flex-col gap-4">
+    <div ref={root} className="app-page flex flex-col gap-4">
       <PageHeader
         title={tr("nav_connection")}
         description={tr("connection_intro")}
@@ -90,7 +112,9 @@ export default function Connection() {
       {consoles.length > 0 && (
         <section className="flex flex-col gap-3" aria-label={tr("saved_consoles")}>
           {consoles.map((c) => (
-            <ConsoleCard key={c.addr} console={c} engineVersion={engine.state === "up" ? engine.version : undefined} />
+            <div key={c.addr} data-console-card={c.addr} className="scroll-mt-4">
+              <ConsoleCard console={c} engineVersion={engine.state === "up" ? engine.version : undefined} />
+            </div>
           ))}
           {shown && <BringUpPanel key={shown.addr} ps4={shown} />}
         </section>

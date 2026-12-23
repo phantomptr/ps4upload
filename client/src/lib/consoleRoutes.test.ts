@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PLAY_TAB_KEY, recallRoute, rememberRoute, staysOnConsoleSwitch } from "./consoleRoutes";
+import { PLAY_TAB_KEY, recallRoute, rememberRoute, routeAfterSwitch, setSwitchMode, staysOnConsoleSwitch } from "./consoleRoutes";
 
 describe("where each PS4 was left", () => {
   // The node test environment has no localStorage: a minimal in-memory one.
@@ -53,5 +53,42 @@ describe("where each PS4 was left", () => {
     window.localStorage.setItem(PLAY_TAB_KEY, "mine");
     expect(staysOnConsoleSwitch("/play?mode=device")).toBe(true);
     expect(staysOnConsoleSwitch("/play")).toBe(false);
+  });
+
+  it("a switch stays on the page and view on show", () => {
+    expect(routeAfterSwitch("/games", null)).toBeNull();
+    expect(routeAfterSwitch("/games", "/settings")).toBeNull();
+    expect(routeAfterSwitch("/payloads?tab=running", "/payloads?tab=send")).toBeNull();
+    // Help is about no PS4: the question that is open stays open.
+    expect(routeAfterSwitch("/faq?topic=play&item=rest", null)).toBeNull();
+    // However the address happens to be written.
+    expect(routeAfterSwitch("/tasks?view=now&tab=logs", null)).toBeNull();
+  });
+
+  it("one PS4's own things do not come along", () => {
+    // Opening a game on the other PS4 because its id was still in the address would be bad.
+    expect(routeAfterSwitch("/play?launch=CUSA00001", null)).toBe("/play");
+    expect(routeAfterSwitch("/play?panel=go-live&launch=CUSA00001", "/home")).toBe("/play?panel=go-live");
+    expect(routeAfterSwitch("/files?view=search&title=CUSA00001", null)).toBe("/files?view=search");
+  });
+
+  it("the same page used there before comes back as it was left", () => {
+    expect(routeAfterSwitch("/files?path=/data/a", "/files?path=/mnt/usb0")).toBe("/files?path=/mnt/usb0");
+    expect(routeAfterSwitch("/files", "/files")).toBeNull();
+  });
+
+  it("the setting brings back the page last used with that PS4", () => {
+    setSwitchMode("last");
+    expect(routeAfterSwitch("/games", "/settings")).toBe("/settings");
+    expect(routeAfterSwitch("/games", null)).toBeNull();
+    // Not used here yet: the page stays, without the other PS4's game.
+    expect(routeAfterSwitch("/play?launch=CUSA00001", null)).toBe("/play");
+    expect(routeAfterSwitch("/connection", "/games")).toBeNull();
+    setSwitchMode("stay");
+    expect(routeAfterSwitch("/games", "/settings")).toBeNull();
+  });
+
+  it("the controller page keeps its link to the computer", () => {
+    expect(routeAfterSwitch("/play/pad?t=abc&name=PC", null)).toBeNull();
   });
 });
