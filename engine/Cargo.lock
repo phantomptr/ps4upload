@@ -2365,7 +2365,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-apidoc"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2375,7 +2375,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "ava1",
  "bzip2",
@@ -2394,7 +2394,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -2404,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ctest"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "ava1",
  "blake3",
@@ -2417,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2483,7 +2483,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "aes",
  "flate2",
@@ -2498,7 +2498,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-hub"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2513,7 +2513,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2533,14 +2533,14 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-tailnet"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "ps4upload-tests"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "ava1",
  "ps4upload-ava1",
@@ -2552,7 +2552,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-unrar"
-version = "0.0.36"
+version = "0.0.37"
 dependencies = [
  "serde",
  "serde_json",

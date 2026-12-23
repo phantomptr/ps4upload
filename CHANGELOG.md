@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 0.0.37
 
 - **GoldHEN works on firmware 13.52 to 14.04 (#188, #190).** No release of the ELF loader starts there,
   so PS4Upload now brings its own build of it. Press "Start the ELF loader with GoldHEN" and the app
