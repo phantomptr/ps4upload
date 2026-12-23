@@ -488,6 +488,7 @@ const vi: Translations = {
   pkg_parts_note: "Gói này được chia thành {n} phần. Chúng được cài như một gói duy nhất, ngay từ chỗ đang nằm. Các phần chỉ được đọc và không bị xóa.",
   pkg_parts_count: "Gồm {n} phần",
   pkg_part_later: "Một phần của gói bị chia nhỏ: được cài cùng phần đầu tiên",
+  pkg_later_part_alone: "Tệp này là phần sau của một gói nên không thể cài riêng. Hãy đặt tất cả các phần vào một thư mục rồi cài phần đầu tiên.",
   pkg_part_missing: "Gói này thiếu một phần: {file}. Hãy đặt tất cả các phần vào thư mục này rồi thử lại.",
   pkg_part_size: "Phần này không đúng kích thước: {file}. Hãy chép lại rồi thử lại.",
   pkg_part_foreign: "{file} là một gói riêng, không phải một phần của gói này. Phần đáng lẽ nằm ở đó bị thiếu.",

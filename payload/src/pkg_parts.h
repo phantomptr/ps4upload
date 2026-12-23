@@ -4,10 +4,12 @@
  *   Game.pkg + Game.pkg.0, Game.pkg.1, ...
  *   Game_0.pkg + Game_1.pkg, Game_2.pkg, ...  (also _00, _01: a number is spelled with the first
  *                                              one's width or with 1 to 3 digits)
+ *   Game.pkg.001 + Game.pkg.002, ...          (counted from 1, or from 0: at least two digits, all
+ *                                              as wide as the first one's)
  *
  * A PS4 package's header says exactly how long the package is: parts are taken in order until they
  * are that long, so a whole package is a set of one whatever lies beside it. A later _N.pkg with a
- * package header of its own is another package: it ends the set. The two layouts never mix, and
+ * package header of its own is another package: it ends the set. The layouts never mix, and
  * parts are taken up to the first number that is not there.
  *
  * The parts are only ever read. Each is opened without following a link, and has to be as long and
@@ -24,6 +26,10 @@
 #define PKG_PARTS_NAME_MAX 160u
 
 typedef struct pkg_parts pkg_parts_t;
+
+/* `path` is named as the first part of a set that is counted (Game.pkg.001, Game.pkg.000): a package
+ * although it does not end in .pkg. */
+int pkg_parts_counted_first(const char *path);
 
 /* The set whose first part is `first` (an absolute path). A lone package is a set of one. NULL with
  * a token in *cause ("not_found", "not_a_file", "read_failed", "no_memory"). */
@@ -55,8 +61,12 @@ long long pkg_parts_pread(pkg_parts_t *p, void *buf, size_t n, uint64_t off);
 int pkg_parts_read(void *ctx, uint64_t off, void *buf, size_t len);
 
 /* `path` is a later part of a package in parts: "<base>_<n>.pkg" beside a "<base>_0.pkg" (or _00...),
- * with no package header of its own. It installs with its first part. */
+ * or "<base>.pkg.001" beside a "<base>.pkg.000", with no package header of its own. It installs with
+ * its first part. */
 int pkg_parts_is_later(const char *path);
+/* `path` is a later part whatever lies beside it: named as one ("Game_2.pkg", "Game.pkg.1",
+ * "Game.pkg.002") and with no package header of its own. 0 too when it can't be read. */
+int pkg_parts_bare_later(const char *path);
 
 /* A file name (the last part of `path`) as it can be shown: control bytes, quotes, backslashes and
  * broken UTF-8 become '?', and a long one keeps its end, which has the part's number. */

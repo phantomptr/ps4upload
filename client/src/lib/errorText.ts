@@ -51,6 +51,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   cross_device: "err_cross_device",
   not_allowed: "err_not_allowed",
   not_a_package: "install_err_not_a_package",
+  // Game_2.pkg or Game.pkg.002 sent without its first part.
+  later_part: "pkg_later_part_alone",
   bad_name: "err_bad_name",
   game_running: "err_game_running",
   // Match another PS4.

@@ -178,6 +178,8 @@ export function queueProblem(item: QueueItem): InstallProblem | undefined {
   switch (code) {
     case "already_installed":
       return { key: "install_state_already" };
+    case "later_part":
+      return { key: "pkg_later_part_alone" };
     case "part_missing":
     case "part_size":
     case "part_foreign":

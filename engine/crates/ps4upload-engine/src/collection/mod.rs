@@ -698,7 +698,11 @@ fn removable_file(listed: &str, folders: &[String]) -> Result<PathBuf, String> {
     if !meta.is_file() {
         return Err("it is not a file".into());
     }
-    if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pkg")) {
+    if !p
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(crate::split_pkg::is_package_name)
+    {
         return Err("it is not a package file".into());
     }
     let real = std::fs::canonicalize(p).map_err(|e| e.to_string())?;

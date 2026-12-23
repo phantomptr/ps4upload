@@ -404,7 +404,10 @@ async fn rename(st: &AppState, req: &RenameReq) -> Result<Renamed, Refused> {
         return Err((StatusCode::BAD_REQUEST, "bad_name", why));
     }
     let t = target(st, &req.path).await?;
-    if t.server.is_none() && crate::split_pkg::parts_of(Path::new(&t.path)).is_some() {
+    if t.server.is_none()
+        && (crate::split_pkg::parts_of(Path::new(&t.path)).is_some()
+            || crate::split_pkg::counted_first(&t.name).is_some())
+    {
         return Err((
             StatusCode::CONFLICT,
             "other",

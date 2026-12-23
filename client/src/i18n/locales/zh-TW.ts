@@ -488,6 +488,7 @@ const zhTW: Translations = {
   pkg_parts_note: "這個安裝包分成了 {n} 個檔案。它們會直接從所在的位置當成一個安裝包安裝。這些檔案只會被讀取，不會被刪除。",
   pkg_parts_count: "分為 {n} 個部分",
   pkg_part_later: "分割套件的一部分：會與第一部分一起安裝",
+  pkg_later_part_alone: "這個檔案是安裝包的後續分割檔，無法單獨安裝。請把所有分割檔放進同一個資料夾，然後安裝第一個。",
   pkg_part_missing: "這個安裝包缺少一個分割檔：{file}。請把所有分割檔放進這個資料夾，然後再試一次。",
   pkg_part_size: "這個部分的大小不對：{file}。請重新複製後再試。",
   pkg_part_foreign: "{file} 是另一個獨立的安裝包，不是這個安裝包的分割檔。應該在那裡的分割檔不見了。",

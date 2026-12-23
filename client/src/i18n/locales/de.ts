@@ -488,6 +488,7 @@ const de: Translations = {
   pkg_parts_note: "Dieses Paket besteht aus {n} Teilen. Sie werden als ein Paket direkt von dort installiert, wo sie liegen. Die Teile werden nur gelesen und nicht gelöscht.",
   pkg_parts_count: "In {n} Teilen",
   pkg_part_later: "Teil eines geteilten Pakets: wird mit seinem ersten Teil installiert",
+  pkg_later_part_alone: "Diese Datei ist ein späterer Teil eines Pakets und lässt sich nicht allein installieren. Lege alle Teile in einen Ordner und installiere den ersten.",
   pkg_part_missing: "Ein Teil dieses Pakets fehlt: {file}. Lege alle Teile in diesen Ordner und versuche es dann erneut.",
   pkg_part_size: "Dieser Teil hat nicht die richtige Größe: {file}. Kopiere ihn noch einmal und versuche es dann erneut.",
   pkg_part_foreign: "{file} ist ein eigenes Paket und kein Teil von diesem. Der Teil, der dorthin gehört, fehlt.",

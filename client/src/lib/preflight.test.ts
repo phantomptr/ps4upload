@@ -34,6 +34,11 @@ describe("preflightLines", () => {
     expect(preflightLines(item({ ok: true, checks: [check("package", "ok"), check("space", "ok")] }))).toEqual([]);
   });
 
+  it("says where to install a later part of a package from", () => {
+    const later = item({ pkg: null, why: "…", reason: "later_part", checks: [check("package", "warn")] });
+    expect(preflightLines(later)).toEqual([{ key: "pkg_later_part_alone", tone: "warn" }]);
+  });
+
   it("words each warning with its facts", () => {
     const lines = preflightLines(
       item({

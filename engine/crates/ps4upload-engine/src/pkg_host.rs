@@ -868,6 +868,28 @@ type LinkPkg = (
     Arc<dyn crate::sources::RemoteFile>,
 );
 
+/// The refusal of a later part of a package sent on its own: nothing of it goes to the PS4.
+pub(crate) fn later_part() -> Response {
+    api_err(
+        StatusCode::BAD_REQUEST,
+        "later_part",
+        crate::split_pkg::LATER_PART,
+    )
+}
+
+/// The file at `path` on a PS4 is a later part of a package. Only one with such a name is read.
+pub(crate) async fn is_later_on_console(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+    path: &str,
+) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    crate::split_pkg::named_as_later_part(name)
+        && c.fs_read(addr, path, 0, 4)
+            .await
+            .is_ok_and(|r| crate::split_pkg::is_later_part(name, &r.data))
+}
+
 /// The package at `src` (on this computer or a saved source): opened, and its header found to be a
 /// whole package's of a kind the PS4 installs (the last of the answer).
 async fn open_source(src: &str) -> Result<SourcePkg, Box<Response>> {
@@ -875,6 +897,9 @@ async fn open_source(src: &str) -> Result<SourcePkg, Box<Response>> {
         read_remote_info(src.trim()).await?
     } else {
         let path = PathBuf::from(src);
+        if crate::split_pkg::is_later_file(&path) {
+            return Err(Box::new(later_part()));
+        }
         match crate::split_pkg::parts_of(&path) {
             // A split package: all its parts are served as the one package they make.
             Some(parts) => read_split_info(src, parts)

@@ -37,7 +37,7 @@ export async function withoutLaterParts(
       try {
         await consolePackageNames(addr, join(dir, name), [], { quiet: true });
       } catch (e) {
-        if (e instanceof EngineError && e.reason === "not_a_package") continue;
+        if (e instanceof EngineError && (e.reason === "not_a_package" || e.reason === "later_part")) continue;
       }
     }
     out.push(name);

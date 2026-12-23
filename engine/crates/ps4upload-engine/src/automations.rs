@@ -688,7 +688,7 @@ fn list_folder(folder: &Path) -> Result<Vec<Vec<PathBuf>>, String> {
         .map(|e| e.path())
         .filter(|p| {
             !name_of(p).starts_with('.')
-                && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("pkg"))
+                && crate::split_pkg::is_package_name(&name_of(p))
                 && p.is_file()
         })
         .collect();

@@ -47,14 +47,20 @@ export async function pickFiles(title: string): Promise<string[]> {
   return toLocalPaths(asList(await open({ multiple: true, directory: false, title })));
 }
 
-/** Pick PS4 packages (.pkg) to install; [] when the dialog was closed. On a phone a file of
+/** Pick PS4 packages (.pkg) to install; [] when the dialog was closed. `parts`: also the first part of
+ *  a counted set (Game.pkg.001), whose other parts lie beside it on this computer. On a phone a file of
  *  another kind is not copied: its bare name comes back, which the Install screen skips. */
-export async function pickPackages(title: string, filterName: string): Promise<string[]> {
+export async function pickPackages(title: string, filterName: string, { parts = false } = {}): Promise<string[]> {
   const here = await browsePhone({ mode: "file", title, extensions: ["pkg"], multiple: true });
   if (here) return here;
   return toLocalPaths(
     asList(
-      await open({ multiple: true, directory: false, title, filters: typeFilter(filterName, ["pkg", "PKG"]) }),
+      await open({
+        multiple: true,
+        directory: false,
+        title,
+        filters: typeFilter(filterName, ["pkg", "PKG", ...(parts ? ["000", "001", "00", "01"] : [])]),
+      }),
     ),
     { accept: ["pkg"] },
   );

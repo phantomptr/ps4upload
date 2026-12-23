@@ -488,6 +488,7 @@ const it: Translations = {
   pkg_parts_note: "Questo pacchetto è diviso in {n} parti. Si installano come un unico pacchetto, direttamente da dove si trovano. Le parti vengono solo lette e non vengono eliminate.",
   pkg_parts_count: "In {n} parti",
   pkg_part_later: "Parte di un pacchetto diviso: si installa con la sua prima parte",
+  pkg_later_part_alone: "Questo file è una parte successiva di un pacchetto e non si può installare da solo. Metti tutte le parti in una cartella e installa la prima.",
   pkg_part_missing: "Manca una parte di questo pacchetto: {file}. Metti tutte le sue parti in questa cartella, poi riprova.",
   pkg_part_size: "Questa parte non ha la dimensione giusta: {file}. Copiala di nuovo, poi riprova.",
   pkg_part_foreign: "{file} è un pacchetto a sé, non una parte di questo. Manca la parte che dovrebbe essere lì.",

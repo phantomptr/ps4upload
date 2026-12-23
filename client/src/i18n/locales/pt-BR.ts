@@ -488,6 +488,7 @@ const ptBR: Translations = {
   pkg_parts_note: "Este pacote está dividido em {n} partes. Elas são instaladas como um só pacote, direto de onde estão. As partes são apenas lidas e não são excluídas.",
   pkg_parts_count: "Em {n} partes",
   pkg_part_later: "Parte de um pacote dividido: é instalada com a primeira parte",
+  pkg_later_part_alone: "Este arquivo é uma parte posterior de um pacote e não pode ser instalado sozinho. Coloque todas as partes em uma pasta e instale a primeira.",
   pkg_part_missing: "Falta uma parte deste pacote: {file}. Coloque todas as partes nesta pasta e tente de novo.",
   pkg_part_size: "Esta parte não tem o tamanho que deveria: {file}. Copie-a de novo e tente outra vez.",
   pkg_part_foreign: "{file} é um pacote à parte, não uma parte deste. A parte que deveria estar ali está faltando.",

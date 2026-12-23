@@ -490,6 +490,7 @@ const en: Translations = {
   pkg_parts_note: "This package is in {n} parts. They install as one package, straight from where they are. The parts are only read and are not deleted.",
   pkg_parts_count: "In {n} parts",
   pkg_part_later: "Part of a split package: it installs with its first part",
+  pkg_later_part_alone: "This file is a later part of a package and can't be installed on its own. Put all the parts in one folder and install the first one.",
   pkg_part_missing: "A part of this package is missing: {file}. Put all its parts in this folder, then try again.",
   pkg_part_size: "This part doesn't have the size it should: {file}. Copy it again, then try again.",
   pkg_part_foreign: "{file} is a package of its own, not a part of this one. The part that belongs there is missing.",

@@ -202,7 +202,7 @@ int msrc_info(const char *src, mpk_info_t *info, uint64_t *size, char *err, size
     info->parts = s.parts;
     memcpy(info->part_err, s.part_err, sizeof info->part_err);
     msrc_close(&s);
-    if (rc != 0) set_err(err, ecap, why);
+    if (rc != 0) set_err(err, ecap, mpk_src_kind(src) == MPK_SRC_LOCAL && pkg_parts_bare_later(src) ? "later_part" : why);
     return rc;
 }
 

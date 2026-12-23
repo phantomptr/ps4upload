@@ -886,6 +886,7 @@ pub(crate) async fn text_call_value(
             "unsupported",
             "this kind of package cannot be installed",
         ),
+        "later_part" => crate::pkg_host::later_part(),
         // A package in parts (payload/src/pkg_parts.h): the part's name is what follows ": ".
         "part_missing" => part_err(&v, "part_missing", "a part of this package is missing"),
         "part_size" => part_err(
@@ -1284,6 +1285,11 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
     let Some(addr) = need_addr(b.addr.clone()) else {
         return missing_addr();
     };
+    if let Some(c) = &st.client {
+        if crate::pkg_host::is_later_on_console(c, &addr, &path).await {
+            return crate::pkg_host::later_part();
+        }
+    }
     // One device installs at a time (mesh_api.rs).
     let turn = match crate::mesh_api::install_turn(&st, &addr, &path, b.force).await {
         Ok(t) => t,
@@ -1335,6 +1341,58 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
             crate::install_runs::started(&st, &run, &v);
             Json(v).into_response()
         }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct InstallCheckBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    /// The .pkg on the PS4.
+    path: Option<String>,
+}
+
+/// `POST /api/ps4/install/check {addr, path}` → `{ok:true, checked}`, or what `POST /api/ps4/install`
+/// would refuse the file with (`not_found`, `not_a_package`, `unsupported`, `later_part`, `part_missing`,
+/// `part_size`, `part_foreign`). Nothing is started. `checked` is false when the helper on the PS4
+/// is too old to say. The queue asks before it uninstalls a game to install it again.
+pub async fn install_check(
+    State(st): State<AppState>,
+    Json(b): Json<InstallCheckBody>,
+) -> Response {
+    let Some(path) = absolute(b.path) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "path is the .pkg on the PS4",
+        );
+    };
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    if crate::pkg_host::is_later_on_console(&c, &addr, &path).await {
+        return crate::pkg_host::later_part();
+    }
+    let ask = json!({ "op": "check", "path": path });
+    let said = match text_call_raw(
+        &st,
+        Some(addr.clone()),
+        gen::METHOD_PKG_INSTALL,
+        ask.clone(),
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    // A helper from before this op does not take the request.
+    if said["ok"] == json!(true) || said["err"] == "bad_request" {
+        return Json(json!({ "ok": true, "checked": said["ok"] == json!(true) })).into_response();
+    }
+    match text_call_value(&st, Some(addr), gen::METHOD_PKG_INSTALL, ask).await {
+        Ok(_) => Json(json!({ "ok": true, "checked": true })).into_response(),
+        Err(r) => *r,
     }
 }
 

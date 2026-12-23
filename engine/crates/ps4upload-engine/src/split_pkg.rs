@@ -1,5 +1,5 @@
-//! A package on this computer kept as several files: `Game_0.pkg`, `Game_1.pkg`… or `Game.pkg`,
-//! `Game.pkg.0`… Its parts are read as the one package they make, so Stream & install serves the
+//! A package on this computer kept as several files: `Game_0.pkg`, `Game_1.pkg`…, or `Game.pkg`,
+//! `Game.pkg.0`…, or `Game.pkg.001`, `Game.pkg.002`… (also from `.000`). Its parts are read as the one package they make, so Stream & install serves the
 //! PS4 the whole package from its first file.
 
 use std::path::{Path, PathBuf};
@@ -8,6 +8,85 @@ use crate::sources::{RemoteError, RemoteFile};
 
 /// The most parts a set is looked for in.
 const MAX_PARTS: u32 = 1024;
+
+/// What a later part sent on its own is refused with.
+pub const LATER_PART: &str =
+    "this file is a later part of a package and can't be installed on its \
+                              own: put all the parts in one folder and install the first one";
+
+/// `name` is a package's: `*.pkg`, or the first of a counted set (`Game.pkg.001`).
+pub fn is_package_name(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".pkg") || counted_first(name).is_some()
+}
+
+/// `Game.pkg.001` or `Game.pkg.000`: its `Game.pkg`, how many digits number a part (two at least),
+/// and the first number.
+pub fn counted_first(name: &str) -> Option<(&str, usize, u32)> {
+    let (lead, num) = dotted_number(name)?;
+    let first: u32 = num.parse().ok()?;
+    (num.len() >= 2 && first <= 1).then_some((lead, num.len(), first))
+}
+
+/// `Game.pkg.<digits>`: its `Game.pkg` and the digits.
+fn dotted_number(name: &str) -> Option<(&str, &str)> {
+    let (lead, num) = name.rsplit_once('.')?;
+    let cut = lead.len().checked_sub(4)?;
+    (cut > 0
+        && lead.get(cut..)?.eq_ignore_ascii_case(".pkg")
+        && (1..=9).contains(&num.len())
+        && num.bytes().all(|b| b.is_ascii_digit()))
+    .then_some((lead, num))
+}
+
+/// `name` is a later file of a package in parts: `Game_2.pkg`, `Game.pkg.1`, `Game.pkg.002`. A name
+/// only: `My_Game_2.pkg` can be a package of its own, which its first bytes then say.
+pub fn named_as_later_part(name: &str) -> bool {
+    if dotted_number(name).is_some() {
+        return counted_first(name).is_none();
+    }
+    let Some(stem) = name
+        .len()
+        .checked_sub(4)
+        .filter(|&c| {
+            name.get(c..)
+                .is_some_and(|x| x.eq_ignore_ascii_case(".pkg"))
+        })
+        .map(|c| &name[..c])
+    else {
+        return false;
+    };
+    stem.rsplit_once('_').is_some_and(|(_, n)| {
+        (1..=9).contains(&n.len())
+            && n.bytes().all(|b| b.is_ascii_digit())
+            && n.bytes().any(|b| b != b'0')
+    })
+}
+
+/// A file named as a later part whose first bytes are `head` has no package header: it is one.
+pub fn is_later_part(name: &str, head: &[u8]) -> bool {
+    named_as_later_part(name) && head.len() >= 4 && !is_package_head(head)
+}
+
+/// [`is_later_part`] of a file on this computer. One that can't be read is not: the install says
+/// what is wrong with it.
+pub fn is_later_file(p: &Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 4];
+    p.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(named_as_later_part)
+        && std::fs::File::open(p)
+            .and_then(|mut f| f.read_exact(&mut head))
+            .is_ok()
+        && !is_package_head(&head)
+}
+
+/// As the helper tells one (payload/src/pkg_parts.c, `has_package_head`).
+fn is_package_head(head: &[u8]) -> bool {
+    [b"\x7fCNT", b"\x7fFIH", b"\x7fPKG"]
+        .iter()
+        .any(|m| head.starts_with(*m))
+}
 
 /// The parts of the split package whose first file is `head`, in order, with their sizes. `None`
 /// for a package on its own (or anything that is not a file here).
@@ -21,7 +100,16 @@ pub fn parts_of(head: &Path) -> Option<Vec<(PathBuf, u64)>> {
     let mut parts = vec![(head.to_path_buf(), len(head)?)];
     let name = head.file_name()?.to_str()?;
     let dir = head.parent().unwrap_or(Path::new("."));
-    if let Some((base, width, ext)) = named_part_zero(name) {
+    if let Some((lead, width, first)) = counted_first(name) {
+        // `<name>.pkg.002`, `<name>.pkg.003`…, as wide as the first.
+        for i in first + 1..=MAX_PARTS {
+            let p = dir.join(format!("{lead}.{i:0width$}"));
+            match len(&p) {
+                Some(n) => parts.push((p, n)),
+                None => break,
+            }
+        }
+    } else if let Some((base, width, ext)) = named_part_zero(name) {
         // `<base>_1.pkg`, `<base>_2.pkg`… (`_01`, `_02` after a `_00`); one with a package header
         // of its own is a separate package that only looks like a part, and ends the set.
         for i in 1..MAX_PARTS {
@@ -63,6 +151,15 @@ pub fn parts_among(
     };
     let whole = |p: &[(String, u64)]| p.iter().map(|(_, n)| n).sum::<u64>() == declared;
     let mut parts = vec![first];
+    if let Some((lead, width, first)) = counted_first(head) {
+        for i in first + 1..=first + MAX_PARTS {
+            match find(&format!("{lead}.{i:0width$}")) {
+                Some(p) if !whole(&parts) => parts.push(p),
+                _ => break,
+            }
+        }
+        return parts;
+    }
     if let Some((base, width, ext)) = named_part_zero(head) {
         for i in 1..=MAX_PARTS {
             let next = [width, 1, 2, 3]
@@ -210,7 +307,7 @@ mod tests {
             assert_eq!(got.len(), f[2].parse::<usize>().unwrap(), "{line}");
             n += 1;
         }
-        assert!(n >= 20);
+        assert!(n >= 30);
         assert!(parts_among("a.pkg", &[], 1, |_| false).is_empty());
     }
 
@@ -253,6 +350,77 @@ mod tests {
         std::fs::write(d.join("Game_01.PKG"), b"def").unwrap();
         std::fs::write(d.join("Game_02.PKG"), b"gh").unwrap();
         assert_eq!(parts_of(&d.join("Game_00.PKG")).unwrap().len(), 3);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn counted_parts_make_one_package() {
+        for (name, names) in [
+            ("one", ["Game.pkg.001", "Game.pkg.002", "Game.pkg.003"]),
+            ("zero", ["Game.PKG.00", "Game.PKG.01", "Game.PKG.02"]),
+        ] {
+            let d = dir(name);
+            for (n, b) in names.iter().zip([&b"\x7fCNTabc"[..], b"def", b"gh"]) {
+                std::fs::write(d.join(n), b).unwrap();
+            }
+            // Another width, and after a gap: not of this set.
+            std::fs::write(d.join("Game.pkg.0004"), b"x").unwrap();
+            std::fs::write(d.join("Game.pkg.005"), b"x").unwrap();
+            let parts = parts_of(&d.join(names[0])).unwrap();
+            assert_eq!(parts.len(), 3);
+            let f = SplitFile::new(parts);
+            assert_eq!(f.read_at_blocking(0, 100).unwrap(), b"\x7fCNTabcdefgh");
+            let _ = std::fs::remove_dir_all(&d);
+        }
+        for n in ["Game.pkg", "a.PKG", "Game.pkg.001", "Game.pkg.00"] {
+            assert!(is_package_name(n), "{n}");
+        }
+        for n in [
+            "Game.pkg.0",
+            "Game.pkg.002",
+            "Game.pkg.010",
+            "Game.rar.001",
+            ".pkg.001",
+        ] {
+            assert!(!is_package_name(n), "{n}");
+        }
+    }
+
+    /// As payload/tests/pkg_parts_selftest.c.
+    #[test]
+    fn a_later_part_is_one_by_its_name_and_its_first_bytes() {
+        let d = dir("later");
+        for n in [
+            "G_1.pkg",
+            "G_02.PKG",
+            "G.pkg.0",
+            "G.pkg.7",
+            "G.pkg.10",
+            "G.PKG.002",
+        ] {
+            let p = d.join(n);
+            assert!(!is_later_file(&p), "{n} is not there");
+            std::fs::write(&p, b"part of it").unwrap();
+            assert!(is_later_file(&p), "{n}");
+            assert!(is_later_part(n, b"part"), "{n}");
+            // A package that only has such a name.
+            std::fs::write(&p, b"\x7fCNTabc").unwrap();
+            assert!(!is_later_file(&p), "{n}");
+        }
+        for n in [
+            "G.pkg",
+            "G_0.pkg",
+            "G_00.pkg",
+            "G.pkg.001",
+            "G.pkg.000",
+            "G.zip.002",
+            "_.pkg",
+            ".pkg.2",
+            "G_1234567890.pkg",
+            "游戏",
+        ] {
+            assert!(!named_as_later_part(n), "{n}");
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 

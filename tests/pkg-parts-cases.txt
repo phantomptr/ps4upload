@@ -38,3 +38,16 @@ Game_0.pkg|part_size: Game_2.pkg|4|Game_0.pkg=0+30000 Game_1.pkg=30000+30000 Gam
 Game_0.pkg|part_size: Game_3.pkg|4|Game_0.pkg=0+30000 Game_1.pkg=30000+30000 Game_2.pkg=60000+30000 Game_3.pkg=70000+20000
 # a package of its own where the next part should be
 Game_0.pkg|part_foreign: Game_2.pkg|2|Game_0.pkg=0+30000 Game_1.pkg=30000+30000 Game_2.pkg=0+30000!
+# counted from .001 or .000: every number as wide as the first one's
+Game.pkg.001|ok|4|Game.pkg.001=0+30000 Game.pkg.002=30000+30000 Game.pkg.003=60000+30000 Game.pkg.004=90000+10000
+Game.PKG.000|ok|4|Game.PKG.000=0+30000 Game.PKG.001=30000+30000 Game.PKG.002=60000+30000 Game.PKG.003=90000+10000
+Game.pkg.00|ok|4|Game.pkg.00=0+30000 Game.pkg.01=30000+30000 Game.pkg.02=60000+30000 Game.pkg.03=90000+10000
+Game.pkg.001|ok|1|Game.pkg.001=0+100000
+Game.pkg.001|ok|1|Game.pkg.001=0+100000 Game.pkg.002=0+500
+# the joined package beside its parts is whole, and they are a set of their own
+Game.pkg|ok|1|Game.pkg=0+100000 Game.pkg.001=0+50000 Game.pkg.002=50000+50000
+Game.pkg.001|ok|2|Game.pkg=0+100000 Game.pkg.001=0+50000 Game.pkg.002=50000+50000
+Game.pkg.001|part_missing: Game.pkg.002|1|Game.pkg.001=0+30000
+Game.pkg.001|part_missing: Game.pkg.002|1|Game.pkg.001=0+30000 Game.pkg.2=30000+30000 Game.pkg.02=30000+30000
+Game.pkg.001|part_missing: Game.pkg.003|2|Game.pkg.001=0+30000 Game.pkg.002=30000+30000 Game.pkg.004=90000+10000
+Game.pkg.001|part_size: Game.pkg.002|4|Game.pkg.001=0+30000 Game.pkg.002=30000+29000 Game.pkg.003=60000+30000 Game.pkg.004=90000+10000

@@ -488,6 +488,7 @@ const zhCN: Translations = {
   pkg_parts_note: "这个安装包分成了 {n} 个文件。它们会直接从所在的位置作为一个安装包安装。这些文件只会被读取，不会被删除。",
   pkg_parts_count: "分为 {n} 个部分",
   pkg_part_later: "分卷软件包的一部分：会与第一部分一起安装",
+  pkg_later_part_alone: "这个文件是安装包的后续分卷，不能单独安装。请把所有分卷放进同一个文件夹，然后安装第一个。",
   pkg_part_missing: "这个安装包缺少一个分卷：{file}。请把所有分卷放进这个文件夹，然后重试。",
   pkg_part_size: "这个部分的大小不对：{file}。请重新复制后再试。",
   pkg_part_foreign: "{file} 是另一个独立的安装包，不是这个安装包的分卷。本应在那里的分卷缺失。",

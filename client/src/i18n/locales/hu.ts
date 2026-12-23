@@ -488,6 +488,7 @@ const hu: Translations = {
   pkg_parts_note: "Ez a csomag {n} részből áll. Egyetlen csomagként települnek, közvetlenül onnan, ahol vannak. A részeket csak olvassa a PS4, nem törli.",
   pkg_parts_count: "{n} részben",
   pkg_part_later: "Egy feldarabolt csomag része: az első részével együtt települ",
+  pkg_later_part_alone: "Ez a fájl egy csomag későbbi része, önmagában nem telepíthető. Tedd az összes részt egy mappába, és az elsőt telepítsd.",
   pkg_part_missing: "Hiányzik a csomag egyik része: {file}. Tedd az összes részét ebbe a mappába, majd próbáld újra.",
   pkg_part_size: "Ennek a résznek nem megfelelő a mérete: {file}. Másold át újra, aztán próbáld meg ismét.",
   pkg_part_foreign: "A(z) {file} önálló csomag, nem ennek a része. Az oda tartozó rész hiányzik.",

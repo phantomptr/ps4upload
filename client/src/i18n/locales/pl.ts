@@ -488,6 +488,7 @@ const pl: Translations = {
   pkg_parts_note: "Liczba części tego pakietu: {n}. Instalują się jako jeden pakiet, prosto z miejsca, w którym są. Części są tylko odczytywane i nie są usuwane.",
   pkg_parts_count: "W {n} częściach",
   pkg_part_later: "Część podzielonego pakietu: instaluje się razem z pierwszą częścią",
+  pkg_later_part_alone: "Ten plik to dalsza część pakietu i nie można go zainstalować osobno. Umieść wszystkie części w jednym folderze i zainstaluj pierwszą.",
   pkg_part_missing: "Brakuje części tego pakietu: {file}. Umieść wszystkie jego części w tym folderze i spróbuj ponownie.",
   pkg_part_size: "Ta część nie ma właściwego rozmiaru: {file}. Skopiuj ją jeszcze raz i spróbuj ponownie.",
   pkg_part_foreign: "{file} to osobny pakiet, a nie część tego. Brakuje części, która powinna być w tym miejscu.",

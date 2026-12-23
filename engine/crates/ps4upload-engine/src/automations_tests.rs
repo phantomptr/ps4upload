@@ -721,6 +721,31 @@ fn a_package_that_is_still_arriving_is_left() {
     );
 }
 
+/// A later part with no first part beside it is left alone; a package that only has such a name is not.
+#[test]
+fn a_later_part_alone_in_the_folder_is_not_installed() {
+    let d = crate::library::fixture::temp_dir("automation-later");
+    std::fs::write(d.join("Game_2.pkg"), vec![7u8; 5000]).unwrap();
+    crate::library::fixture::write(&d, "Named_2.pkg", &Default::default());
+    let pkgs = list_folder(&d)
+        .unwrap()
+        .into_iter()
+        .map(|files| Pkg {
+            key: name_of(&files[0]),
+            fresh: false,
+            read: crate::library::read_package(&files[0]),
+            path: files[0].clone(),
+        })
+        .collect();
+    let found = choose(pkgs, &[]);
+    assert_eq!(found.left, ["Game_2.pkg"]);
+    assert_eq!(
+        found.take.iter().map(|(_, k)| k).collect::<Vec<_>>(),
+        ["Named_2.pkg"]
+    );
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn a_folder_lists_whole_packages_and_a_split_one_once() {
     let d = crate::library::fixture::temp_dir("automation-folder");
@@ -733,6 +758,9 @@ fn a_folder_lists_whole_packages_and_a_split_one_once() {
         "Split_0.pkg",
         "Split_1.pkg",
         "Split_2.pkg",
+        "c.pkg.001",
+        "c.pkg.002",
+        "d.pkg.002",
     ] {
         std::fs::write(d.join(n), b"x").unwrap();
     }
@@ -746,7 +774,8 @@ fn a_folder_lists_whole_packages_and_a_split_one_once() {
         [
             vec!["B.PKG"],
             vec!["Split_0.pkg", "Split_1.pkg", "Split_2.pkg"],
-            vec!["a.pkg"]
+            vec!["a.pkg"],
+            vec!["c.pkg.001", "c.pkg.002"]
         ]
     );
     assert!(list_folder(&d.join("none")).is_err());

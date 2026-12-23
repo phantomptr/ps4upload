@@ -1382,14 +1382,75 @@ async fn a_package_on_the_ps4_that_cannot_be_installed_says_why() {
         ("/data/pkg/Set_0.pkg", 409, "part_missing"),
     ] {
         let b = body(json!({"addr": "127.0.0.1", "path": path}));
-        let (got, v) = req(a, "POST", "/api/ps4/install", &b).await;
-        assert_eq!((got, v["reason"].as_str()), (code, Some(reason)), "{v}");
-        if reason == "part_missing" {
-            // Which part, after the first ": ".
-            let words = v["error"].as_str().unwrap();
-            assert_eq!(words.split_once(": ").unwrap().1, "Set_1.pkg");
+        for route in ["/api/ps4/install", "/api/ps4/install/check"] {
+            let (got, v) = req(a, "POST", route, &b).await;
+            assert_eq!((got, v["reason"].as_str()), (code, Some(reason)), "{v}");
+            if reason == "part_missing" {
+                // Which part, after the first ": ".
+                let words = v["error"].as_str().unwrap();
+                assert_eq!(words.split_once(": ").unwrap().1, "Set_1.pkg");
+            }
         }
     }
+    for (path, checked) in [
+        ("/data/pkg/good.pkg", true),
+        ("/data/pkg/before.pkg", false),
+    ] {
+        let b = body(json!({"addr": "127.0.0.1", "path": path}));
+        let (got, v) = req(a, "POST", "/api/ps4/install/check", &b).await;
+        assert_eq!((got, v), (200, json!({"ok": true, "checked": checked})));
+    }
+}
+
+/// A later part of a package sent alone, from the PS4 or from this computer: refused with its own
+/// reason and with nothing sent to the PS4's installer. A package that only has such a name installs.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_later_part_alone_is_refused_and_a_package_named_so_is_not() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    for name in ["Game_2.pkg", "Game.pkg.002", "Game.pkg.0"] {
+        let path = format!("/data/pkg/{name}");
+        let b = body(json!({"addr": "127.0.0.1", "path": path}));
+        node.put(&path, b"a part of it".to_vec());
+        for route in ["/api/ps4/install", "/api/ps4/install/check"] {
+            let (got, v) = req(a, "POST", route, &b).await;
+            assert_eq!(
+                (got, v["reason"].as_str()),
+                (400, Some("later_part")),
+                "{v}"
+            );
+        }
+        node.put(&path, b"\x7fCNT and the rest".to_vec());
+        let (got, v) = req(a, "POST", "/api/ps4/install", &b).await;
+        assert_eq!((got, v["task"].as_i64()), (200, Some(7)), "{v}");
+    }
+
+    let dir = crate::library::fixture::temp_dir("later-part");
+    let part = dir.join("Game_2.pkg");
+    std::fs::write(&part, b"a part of it").unwrap();
+    let src = part.to_str().unwrap();
+    let b = body(json!({"addr": "127.0.0.1", "src": src}));
+    let (got, v) = req(a, "POST", "/api/ps4/install/stream", &b).await;
+    assert_eq!(
+        (got, v["reason"].as_str()),
+        (400, Some("later_part")),
+        "{v}"
+    );
+    let b = body(json!({"addr": "127.0.0.1", "paths": [src]}));
+    let (got, v) = req(a, "POST", "/api/ps4/install/preflight", &b).await;
+    assert_eq!(
+        (got, v["items"][0]["reason"].as_str()),
+        (200, Some("later_part")),
+        "{v}"
+    );
+    let whole = crate::library::fixture::write(&dir, "Named_2.pkg", &Default::default());
+    let b = body(json!({"addr": "127.0.0.1", "paths": [whole]}));
+    let (_, v) = req(a, "POST", "/api/ps4/install/preflight", &b).await;
+    assert!(
+        v["items"][0]["reason"].is_null() && v["items"][0]["package"].is_object(),
+        "{v}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Power: what the PS4 refuses is no success, and neither is one that was never reached.
@@ -2964,7 +3025,7 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
     let start = move |Json(b): Json<serde_json::Value>| {
         let gone = gone.clone();
         async move {
-            let src = b["src"].as_str().unwrap_or("").to_string();
+            let src = b["src"].as_str().or(b["path"].as_str()).unwrap_or("");
             if src.ends_with("old.pkg") && gone.load(Ordering::SeqCst) == 0 && b["over"] != true {
                 return (
                     StatusCode::CONFLICT,
@@ -3002,7 +3063,20 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
         }
     };
     Router::new()
-        .route("/api/ps4/install/stream", post(start))
+        .route("/api/ps4/install/stream", post(start.clone()))
+        .route("/api/ps4/install", post(start))
+        .route(
+            "/api/ps4/fs/stat",
+            get(|| async { Json(json!({"ok": true})) }),
+        )
+        .route(
+            "/api/ps4/install/check",
+            post(|| async {
+                let v = json!({ "error": "a part of this package is missing: Cut_3.pkg",
+                                "reason": "part_missing" });
+                (StatusCode::CONFLICT, Json(v))
+            }),
+        )
         .route("/api/ps4/install/status", get(status))
         .route(
             "/api/ps4/install/reach",
@@ -3066,6 +3140,25 @@ async fn the_queue_installs_and_reinstalls_on_request() {
         .contains("Nothing was uninstalled"));
     assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
     std::fs::rename(&away, &pkg).unwrap();
+    // One already on the PS4 that is now a part of a package: the game there stays.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"addr": "192.0.2.10", "kind": "install",
+                     "request": {"path": "/data/pkg/Cut_2.old.pkg"}})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    let part_id = v["id"].as_str().unwrap().to_string();
+    queue_wait(a, &part_id, |v| v["status"] == "failed").await;
+    let again = body(json!({"reinstall": true}));
+    let (code, v) = req(a, "POST", &format!("/api/queue/{part_id}/resume"), &again).await;
+    assert_eq!(code, 200, "{v}");
+    let v = queue_wait(a, &part_id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "part_missing", "{v}");
+    assert_eq!(v["error"], "a part of this package is missing: Cut_3.pkg");
+    assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
     let (code, v) = req(a, "POST", &format!("/api/queue/{old_id}/resume"), b"").await;
     assert_eq!(code, 200, "{v}");
     let v = queue_wait(a, &old_id, |v| v["status"] == "done").await;

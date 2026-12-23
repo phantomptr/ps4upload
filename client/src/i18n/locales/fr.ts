@@ -488,6 +488,7 @@ const fr: Translations = {
   pkg_parts_note: "Ce paquet est en {n} parties. Elles s'installent comme un seul paquet, directement là où elles se trouvent. Les parties sont seulement lues et ne sont pas supprimées.",
   pkg_parts_count: "En {n} parties",
   pkg_part_later: "Partie d’un paquet découpé : elle s’installe avec sa première partie",
+  pkg_later_part_alone: "Ce fichier est une partie suivante d’un paquet et ne peut pas être installé seul. Placez toutes les parties dans un même dossier et installez la première.",
   pkg_part_missing: "Il manque une partie de ce paquet : {file}. Placez toutes ses parties dans ce dossier, puis réessayez.",
   pkg_part_size: "Cette partie n'a pas la taille attendue : {file}. Copiez-la à nouveau, puis réessayez.",
   pkg_part_foreign: "{file} est un paquet à part entière, pas une partie de celui-ci. La partie qui devrait s'y trouver manque.",
