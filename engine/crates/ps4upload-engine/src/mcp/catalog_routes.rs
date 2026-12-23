@@ -553,6 +553,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/schedules/{id}"),
     ("POST", "/api/schedules/{id}/remove"),
     ("POST", "/api/schedules/{id}/run"),
+    ("POST", "/api/schedules/{id}/stop"),
     ("GET", "/api/settings"),
     ("PATCH", "/api/settings"),
     ("GET", "/api/settings-backup"),

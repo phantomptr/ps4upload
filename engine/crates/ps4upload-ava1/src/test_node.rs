@@ -69,6 +69,10 @@ struct NodeState {
     installing: Option<String>,
     /// It keeps a list of devices (a helper from 0.0.9).
     devices: bool,
+    /// What the other device in that list does; None: it uploads.
+    activity: Option<serde_json::Value>,
+    /// The `power.control` ops it took ([`TestNode::power_calls`]).
+    power_calls: Vec<String>,
     /// What `rp.request` and `rp.cancel` were asked.
     rp_calls: Vec<serde_json::Value>,
     /// What `rp.status` says of pairing with no number to type.
@@ -767,7 +771,8 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             match method {
                 gen::METHOD_MESH_STATE => text(json!({"ok": true, "rev": 7, "you": "aa",
                     "devices": [{"id": "bb", "name": "Mac", "online": true,
-                                 "activity": [{"kind": "Upload", "title": "A"}]}]})),
+                                 "activity": st.activity.clone().unwrap_or_else(
+                                     || json!([{"kind": "Upload", "title": "A"}]))}]})),
                 gen::METHOD_MESH_LOCK => match &st.installing {
                     Some(by) if b["op"] == "take" && b["force"] != true => text(json!({"ok": true,
                         "got": false, "same_device": false, "by": "bb", "by_name": by,
@@ -789,6 +794,11 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
         // This one does not restart.
         gen::METHOD_POWER_CONTROL if b["op"] == "reboot" => {
             text(json!({ "ok": false, "err": "refused", "code": "0x80020001" }))
+        }
+        gen::METHOD_POWER_CONTROL if matches!(b["op"].as_str(), Some("rest" | "tick")) => {
+            let op = b["op"].as_str().unwrap_or("").to_string();
+            state.lock().unwrap().power_calls.push(op);
+            text(json!({ "ok": true }))
         }
         gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
             Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
@@ -1433,6 +1443,16 @@ impl TestNode {
         let mut st = self.state.lock().unwrap();
         st.devices = true;
         st.installing = installing.map(String::from);
+    }
+
+    /// What the other device in the list does from now on ([`TestNode::with_devices`] is needed too).
+    pub fn set_activity(&self, items: serde_json::Value) {
+        self.state.lock().unwrap().activity = Some(items);
+    }
+
+    /// The `power.control` ops it took (`rest`, `tick`), in order.
+    pub fn power_calls(&self) -> Vec<String> {
+        self.state.lock().unwrap().power_calls.clone()
     }
 
     /// From now on it serves Minion on the PS4 (a helper from before does not): on, only for the

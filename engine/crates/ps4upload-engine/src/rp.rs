@@ -504,6 +504,21 @@ impl RpState {
         self.next_id.fetch_add(1, Ordering::Relaxed) + 1
     }
 
+    /// A session with `addr` that runs, with no stream behind it.
+    #[cfg(test)]
+    pub(crate) fn test_running(&self, addr: &str) {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let session = Arc::new(Session::new(
+            self.next_id(),
+            addr,
+            StreamConfig::preset(720, 30),
+            Arc::new(Shared::new()),
+            tx,
+            None,
+        ));
+        assert!(self.insert(session).is_ok());
+    }
+
     /// Put a session in place of the one with the same PS4, unless that one still runs. For the
     /// start route, and for tests that drive a session without a console.
     pub fn insert(&self, s: Arc<Session>) -> Result<(), Arc<Session>> {

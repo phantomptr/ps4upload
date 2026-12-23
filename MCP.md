@@ -164,7 +164,9 @@ capability), the engine asks you before these run, whatever the agent decided: `
 `files_copy`, `files_move` and `files_extract` with `overwrite`, and `queue_resume` with `reinstall`
 (it uninstalls the game first), and `saves_auto_backup_set` with `keep` (older automatic save backups
 go). You see which PS4, what, and its arguments, a long value by its start
-and its end, with how much is left out. **Allow it once** is already ticked, so **Accept** is your yes
+and its end, with how much is left out. Automations (`/api/schedules`: what the engine does by itself at
+a set time) have no tool of their own: an agent adds, changes, starts and removes them through
+`api_request`, so each of those is asked about too, with its steps. **Allow it once** is already ticked, so **Accept** is your yes
 and **Decline** your no. A yes is good for that one call, once, for five minutes.
 
 If the client closes the question, can't show it, or answers it by itself (within a second, sooner than

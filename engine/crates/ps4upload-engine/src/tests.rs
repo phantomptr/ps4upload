@@ -2520,6 +2520,7 @@ async fn remote_play_ws_refuses_other_sites() {
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
 mod access;
+mod automations;
 mod cheat_repos;
 mod cheats_live;
 mod console_apps;
@@ -3936,7 +3937,8 @@ async fn schedule_task(a: SocketAddr, id: &str) -> serde_json::Value {
 }
 
 async fn schedule_ran(a: SocketAddr, id: &str) -> serde_json::Value {
-    for _ in 0..400 {
+    // Up to 30 s: a PS4 that does not answer is looked at a few times.
+    for _ in 0..1200 {
         let t = schedule_task(a, id).await;
         if t["last"].is_object() && t["running"] == false {
             return t;
@@ -3979,6 +3981,16 @@ async fn a_scheduled_save_backup_runs_at_its_time() {
     assert_eq!(code, 404);
 }
 
+/// A PS4 that is on, with a helper that says all it does (nothing) and one other device that does
+/// nothing either.
+async fn quiet_ps4() -> TestNode {
+    let node = TestNode::start().await;
+    node.with_devices(None);
+    node.set_activity(json!([]));
+    node.set_busy(json!({"uploads": 0, "install": 0, "extract": 0, "saves": 0}));
+    node
+}
+
 /// A stand-in for the routes a task calls: rest mode, and a cleanup scan done at the second look.
 fn fake_task_api(power: Arc<std::sync::Mutex<Vec<serde_json::Value>>>) -> Router {
     let looks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -4008,7 +4020,8 @@ fn fake_task_api(power: Arc<std::sync::Mutex<Vec<serde_json::Value>>>) -> Router
 
 #[tokio::test(flavor = "multi_thread")]
 async fn tasks_run_by_hand_rest_scan_and_remind() {
-    let st = state(None);
+    let node = quiet_ps4().await;
+    let st = state(Some(node.client.clone()));
     let power = Arc::new(std::sync::Mutex::new(Vec::new()));
     st.schedules.attach(fake_task_api(power.clone()));
     let a = start(st).await;
@@ -4017,7 +4030,7 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
         a,
         "POST",
         "/api/schedules",
-        &add(json!({"action": "rest", "addr": "192.0.2.10", "repeat": "daily", "time": "02:00"})),
+        &add(json!({"action": "rest", "addr": "127.0.0.1", "repeat": "daily", "time": "02:00"})),
     )
     .await;
     assert_eq!(code, 201, "{v}");
@@ -4027,7 +4040,7 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
         a,
         "POST",
         "/api/schedules",
-        &add(json!({"action": "cleanup_scan", "addr": "192.0.2.10", "repeat": "weekly", "time": "03:00", "weekdays": [0, 6]})),
+        &add(json!({"action": "cleanup_scan", "addr": "127.0.0.1", "repeat": "weekly", "time": "03:00", "weekdays": [0, 6]})),
     )
     .await;
     let scan = v["id"].as_str().unwrap().to_string();
@@ -4040,15 +4053,17 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
     .await;
     let note = v["id"].as_str().unwrap().to_string();
 
+    // One at a time on a PS4: each when the one before it ended.
     for id in [&rest, &scan, &note] {
         let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
         assert_eq!(code, 202);
+        schedule_ran(a, id).await;
     }
     let t = schedule_ran(a, &rest).await;
     assert_eq!(t["last"]["ok"], true, "{t}");
     assert_eq!(
         power.lock().unwrap()[0],
-        json!({"addr": "192.0.2.10", "op": "rest"})
+        json!({"addr": "127.0.0.1", "op": "rest"})
     );
     let t = schedule_ran(a, &scan).await;
     assert_eq!(
@@ -4091,24 +4106,26 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rest_mode_waits_for_an_install_started_outside_the_queue() {
-    let st = state(None);
-    let power = Arc::new(std::sync::Mutex::new(Vec::new()));
-    st.schedules.attach(fake_task_api(power.clone()));
+    let node = quiet_ps4().await;
+    let st = state(Some(node.client.clone()));
     let a = start(st.clone()).await;
     let (_, v) = req(
         a,
         "POST",
         "/api/schedules",
-        &body(json!({"action": "rest", "addr": "192.0.2.77", "repeat": "daily", "time": "02:00"})),
+        &body(json!({"action": "rest", "addr": "127.0.0.1", "repeat": "daily", "time": "02:00"})),
     )
     .await;
     let id = v["id"].as_str().unwrap().to_string();
-    let run = crate::install_runs::RunHandle::begin(&st, "192.0.2.77", "stream", "/pc/a.pkg");
+    let run = crate::install_runs::RunHandle::begin(&st, "127.0.0.1", "stream", "/pc/a.pkg");
     req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
-    let t = schedule_ran(a, &id).await;
-    assert_eq!(t["last"]["reason"], "busy", "{t}");
-    assert!(power.lock().unwrap().is_empty());
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert_eq!(schedule_task(a, &id).await["running"], true);
+    assert!(node.power_calls().is_empty());
     run.fail("cancelled", "stopped", None);
+    let t = schedule_ran(a, &id).await;
+    assert_eq!(t["last"]["steps"][0]["code"], "resting", "{t}");
+    assert_eq!(node.power_calls().last().map(String::as_str), Some("rest"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

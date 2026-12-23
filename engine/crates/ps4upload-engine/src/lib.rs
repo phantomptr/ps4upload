@@ -36,6 +36,7 @@ pub mod api;
 mod app_icon;
 pub mod archives;
 pub mod audit;
+mod automations;
 pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
@@ -1068,6 +1069,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/schedules/{id}", post(schedules::update))
         .route("/api/schedules/{id}/remove", post(schedules::remove))
         .route("/api/schedules/{id}/run", post(schedules::run_now))
+        .route("/api/schedules/{id}/stop", post(schedules::stop_now))
         // The engine's queue of uploads and installs.
         .route("/api/queue", get(queue::list).post(queue::add))
         .route("/api/queue/{id}", get(queue::get_one))

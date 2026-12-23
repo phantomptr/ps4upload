@@ -158,6 +158,38 @@ fn addr_in_json(bytes: &[u8]) -> Option<String> {
         .filter(|s| !s.is_empty() && s.len() <= 64)
 }
 
+/// The PS4s a request that changes something is being answered for now, once for each request.
+static UNDER_WAY: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// One of [`UNDER_WAY`], until dropped (also when the caller goes away).
+pub(crate) struct UnderWay(String);
+
+impl UnderWay {
+    pub(crate) fn begin(addr: &str) -> UnderWay {
+        let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        let mut all = UNDER_WAY.lock().unwrap_or_else(|e| e.into_inner());
+        all.push(host.clone());
+        UnderWay(host)
+    }
+}
+
+impl Drop for UnderWay {
+    fn drop(&mut self) {
+        let mut all = UNDER_WAY.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(at) = all.iter().position(|h| *h == self.0) {
+            all.swap_remove(at);
+        }
+    }
+}
+
+/// Whether the engine is still answering a request that changes something on this PS4 (a save copy
+/// or a restore someone started, a delete). An automation's own requests don't count.
+pub(crate) fn under_way(addr: &str) -> bool {
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    let all = UNDER_WAY.lock().unwrap_or_else(|e| e.into_inner());
+    all.contains(&host)
+}
+
 /// The middleware: records each request [`recorded`] says to keep.
 pub async fn record(req: Request, next: Next) -> Response {
     let method = req.method().clone();
@@ -192,7 +224,12 @@ pub async fn record(req: Request, next: Next) -> Response {
         req
     };
     let started = Instant::now();
+    let working = addr
+        .as_deref()
+        .filter(|_| via != "schedule")
+        .map(UnderWay::begin);
     let resp = next.run(req).await;
+    drop(working);
     let at_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64);

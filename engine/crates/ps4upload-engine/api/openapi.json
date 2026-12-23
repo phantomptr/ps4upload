@@ -18,7 +18,8 @@
           "save_backup",
           "cleanup_scan",
           "rest",
-          "reminder"
+          "reminder",
+          "steps"
         ],
         "type": "string"
       },
@@ -3619,6 +3620,26 @@
         ],
         "type": "object"
       },
+      "Memory": {
+        "description": "What an automation remembers of the packages it installs from a folder.",
+        "properties": {
+          "installed": {
+            "description": "On the PS4: `name|size|time` of each file.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "queued": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "On the engine's queue (item → file), so a run cut off by a restart does not install twice.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "MicBody": {
         "properties": {
           "addr": {
@@ -5367,6 +5388,13 @@
               "string",
               "null"
             ]
+          },
+          "steps": {
+            "description": "How each step went, in order. (None from an engine before 0.0.39, or a run cut off.)",
+            "items": {
+              "$ref": "#/components/schemas/StepResult"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -6236,6 +6264,142 @@
         ],
         "type": "string"
       },
+      "Step": {
+        "description": "One thing it does, in the order given.",
+        "oneOf": [
+          {
+            "description": "Wakes the PS4 and signs its user in (Remote Play's pairing), and waits for the helper.",
+            "properties": {
+              "do": {
+                "const": "wake"
+              }
+            },
+            "required": [
+              "do"
+            ],
+            "type": "object"
+          },
+          {
+            "allOf": [
+              {
+                "properties": {
+                  "do": {
+                    "const": "install_folder"
+                  }
+                },
+                "required": [
+                  "do"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "Installs the packages in this folder of the engine's computer that it has not installed\nfrom there yet."
+          },
+          {
+            "description": "Runs what waits on the engine's queue for this PS4, paused items included.",
+            "properties": {
+              "do": {
+                "const": "run_queue"
+              }
+            },
+            "required": [
+              "do"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Backs up the saves that changed, as Save Data › Automatic backups is set up.",
+            "properties": {
+              "do": {
+                "const": "back_up_saves"
+              }
+            },
+            "required": [
+              "do"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Looks for leftovers. Nothing is deleted.",
+            "properties": {
+              "do": {
+                "const": "cleanup_scan"
+              }
+            },
+            "required": [
+              "do"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Rest mode, when nothing on the PS4 stands against it.",
+            "properties": {
+              "do": {
+                "const": "rest"
+              }
+            },
+            "required": [
+              "do"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Only a note in the app's Activity.",
+            "properties": {
+              "do": {
+                "const": "reminder"
+              }
+            },
+            "required": [
+              "do"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "StepResult": {
+        "description": "How one step went. `code` is for the client's words; `detail` a name, a count or a reason.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "figures": {},
+          "ok": {
+            "description": "It did what it is for. A PS4 left on because it is in use is `false`.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "The reason token of the route that said no (`helper_not_running`, ...).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "ok",
+          "code"
+        ],
+        "type": "object"
+      },
       "StopBody": {
         "properties": {
           "ids": {
@@ -6283,7 +6447,7 @@
             "$ref": "#/components/schemas/Action"
           },
           "addr": {
-            "description": "The PS4 (every action but `reminder`).",
+            "description": "The PS4 (every task but one that only reminds).",
             "type": [
               "string",
               "null"
@@ -6326,6 +6490,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "memory": {
+            "$ref": "#/components/schemas/Memory",
+            "description": "The packages it installed from its folder."
+          },
           "missed_ms": {
             "description": "The latest run that came due while the engine could not start it.",
             "minimum": 0,
@@ -6337,8 +6505,30 @@
           "repeat": {
             "$ref": "#/components/schemas/Repeat"
           },
+          "started_ms": {
+            "description": "It runs since then. Still there when the engine starts: it was closed in the middle.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "steps": {
+            "description": "What it does, for the action `steps`.",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array"
+          },
           "time": {
             "description": "`HH:MM` on the person's clock (daily, weekly).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tz": {
+            "description": "The time zone `time` is in, as its IANA name; None: the offset the engine keeps.",
             "type": [
               "string",
               "null"
@@ -6422,7 +6612,24 @@
               }
             ]
           },
+          "steps": {
+            "description": "What it does, in order; `action` can then be left out.",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tz": {
+            "description": "The time zone `time` is in: `Europe/Berlin`.",
             "type": [
               "string",
               "null"
@@ -36122,7 +36329,7 @@
     },
     "/api/schedules": {
       "get": {
-        "description": "`GET /api/schedules?tz_offset_min=` → `{tz_offset_min, tasks:[{id, label, action, addr?,\nrepeat, time?, weekdays?, at_ms?, enabled, armed_ms, last_due_ms, last?:{at_ms, ok, message,\nreason?, figures?}, missed_ms?, next_ms, running}]}`. `tz_offset_min` (minutes east of UTC, the\nperson's clock) is kept for every task's time of day.",
+        "description": "`GET /api/schedules?tz_offset_min=&tz=` → `{tz_offset_min, tasks:[{id, label, action, steps,\naddr?, repeat, time?, weekdays?, at_ms?, tz?, enabled, armed_ms, last_due_ms, last?:{at_ms, ok,\nmessage, reason?, figures?, steps?:[{step, ok, code, detail?, reason?, figures?}]}, missed_ms?,\nnext_ms, running}]}`. `tz` (the person's time zone) and `tz_offset_min` (minutes east of UTC)\nare for the tasks that have no zone of their own yet.",
         "parameters": [
           {
             "in": "query",
@@ -36131,6 +36338,18 @@
             "schema": {
               "type": [
                 "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The person's time zone: `Europe/Berlin`.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
                 "null"
               ]
             }
@@ -36154,7 +36373,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "The scheduled tasks, when each runs next and how the last run went",
+        "summary": "The automations (scheduled tasks), when each runs next and how the last run went",
         "tags": [
           "schedules"
         ],
@@ -36164,7 +36383,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/schedules {label?, action: save_backup|cleanup_scan|rest|reminder, addr?, repeat:\ndaily|weekly|once, time?: \"HH:MM\", weekdays?: [0-6], at_ms?, enabled?, tz_offset_min?}` → 201\nwith the task. A task that does not fit: 400 `bad_request`.",
+        "description": "`POST /api/schedules {label?, steps:[{do: wake|install_folder|run_queue|back_up_saves|\ncleanup_scan|rest|reminder, path?}], addr?, repeat: daily|weekly|once, time?: \"HH:MM\",\nweekdays?: [0-6], at_ms?, enabled?, tz?: \"Europe/Berlin\", tz_offset_min?}` → 201 with the task.\n`path` is the folder of `install_folder`, on the engine's computer. `action`\n(save_backup|cleanup_scan|rest|reminder) in place of `steps` does that one thing. A task that\ndoes not fit: 400 `bad_request`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -36199,7 +36418,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Add a scheduled task",
+        "summary": "Add an automation: its time and its steps",
         "tags": [
           "schedules"
         ],
@@ -36267,7 +36486,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Change a scheduled task",
+        "summary": "Change an automation",
         "tags": [
           "schedules"
         ],
@@ -36288,7 +36507,7 @@
     },
     "/api/schedules/{id}/remove": {
       "post": {
-        "description": "`POST /api/schedules/{id}/remove` → `{removed: true, id}`.",
+        "description": "`POST /api/schedules/{id}/remove` → `{removed: true, id}`. One that runs stops, as\n`POST /api/schedules/{id}/stop` does it.",
         "parameters": [
           {
             "in": "path",
@@ -36329,7 +36548,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Remove a scheduled task",
+        "summary": "Remove an automation",
         "tags": [
           "schedules"
         ],
@@ -36341,7 +36560,7 @@
     },
     "/api/schedules/{id}/run": {
       "post": {
-        "description": "`POST /api/schedules/{id}/run` → 202 `{started: true}`: the task now, whatever its time. One\nalready running: 409 `busy`.",
+        "description": "`POST /api/schedules/{id}/run` → 202 `{started: true}`: the task now, whatever its time. It,\nor another one for the same PS4, runs already: 409 `busy`.",
         "parameters": [
           {
             "in": "path",
@@ -36385,7 +36604,53 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Run a scheduled task now",
+        "summary": "Run an automation now",
+        "tags": [
+          "schedules"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/schedules/{id}/stop": {
+      "post": {
+        "description": "`POST /api/schedules/{id}/stop` → `{stopping}`: a running task ends after what it is doing now\n(an install under way is finished, and the ones it put behind it are taken off the queue).\n`false`: it does not run.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "stopping": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a running automation after the step it is at",
         "tags": [
           "schedules"
         ],
@@ -40962,7 +41227,7 @@
       "name": "saves"
     },
     {
-      "description": "Tasks the engine runs at a time of day: save backups, a look for leftovers, rest mode, reminders.",
+      "description": "Automations the engine runs at a time of day: wake a PS4, install new packages from a folder, run the queue, back up saves, look for leftovers, rest mode, reminders.",
       "name": "schedules"
     },
     {
