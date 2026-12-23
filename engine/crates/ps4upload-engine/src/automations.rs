@@ -41,6 +41,10 @@ const TICK_EVERY: Duration = Duration::from_secs(120);
 const FRESH: Duration = Duration::from_secs(60);
 /// And one that changes within this long is.
 const LOOK_AGAIN: Duration = Duration::from_secs(10);
+/// The most a PS4 takes to fall asleep. It says "standby" at once, and its helper goes on answering
+/// for some 20 seconds: a PS4 Pro (9.00) asked to work in between dropped off the network and needed
+/// its power button. Nothing is asked of it until it has settled.
+const FALLS_ASLEEP: Duration = Duration::from_secs(2 * 60);
 /// Looks in a row that may fail before the PS4 counts as not answering.
 const LOOKS: u32 = 3;
 /// Packages one folder step takes. (The queue forgets its finished items past 200.)
@@ -281,6 +285,8 @@ enum Saves {
 #[async_trait]
 trait World: Send + Sync {
     async fn see(&self) -> Seen;
+    /// Whether a PS4 that says it rests is done falling asleep: its helper is silent.
+    async fn settled(&self) -> bool;
     /// Sends the wake. `not_registered`: Remote Play is not paired.
     async fn wake(&self) -> Result<(), No>;
     /// The PS4's idle time starts again.
@@ -400,6 +406,21 @@ impl Job<'_> {
         r.unwrap_or_else(|e| *e)
     }
 
+    /// Until the PS4 has settled in rest mode, or [`FALLS_ASLEEP`] is over.
+    async fn asleep(&mut self) -> Result<(), Ended> {
+        let t0 = self.w.now();
+        while !self.w.settled().await {
+            if self.stopped() {
+                return Err(bad("stopped", "").into());
+            }
+            if self.w.now().duration_since(t0) >= FALLS_ASLEEP {
+                break;
+            }
+            self.w.sleep(Duration::from_secs(5)).await;
+        }
+        Ok(())
+    }
+
     async fn wake(&mut self) -> Result<StepResult, Ended> {
         let mut seen = self.w.see().await;
         if seen == Seen::Helper {
@@ -407,6 +428,10 @@ impl Job<'_> {
         }
         // One that is on needs no wake, only its helper; someone may be using it.
         let mut said = No::default();
+        if seen == Seen::Rests {
+            // On its way into rest mode a wake would be lost.
+            self.asleep().await?;
+        }
         if seen != Seen::On {
             if let Err(no) = self.w.wake().await {
                 if no.reason == "not_registered" {
@@ -599,7 +624,11 @@ impl Job<'_> {
             }
         }
         match self.w.rest().await {
-            Ok(()) => Ok(good("resting", "")),
+            Ok(()) => {
+                // The run ends when the PS4 rests, so that nothing else starts on it before.
+                self.asleep().await?;
+                Ok(good("resting", ""))
+            }
             Err(no) => Err(bad("no_rest", no.text.clone()).because(&no).into()),
         }
     }
@@ -688,7 +717,7 @@ fn list_folder(folder: &Path) -> Result<Vec<Vec<PathBuf>>, String> {
         .map(|e| e.path())
         .filter(|p| {
             !name_of(p).starts_with('.')
-                && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("pkg"))
+                && crate::split_pkg::is_package_name(&name_of(p))
                 && p.is_file()
         })
         .collect();
@@ -921,13 +950,9 @@ fn work_in(items: &[Value]) -> (bool, bool) {
 #[async_trait]
 impl World for Live<'_> {
     async fn see(&self) -> Seen {
-        if let Some(c) = &self.st.client {
-            if c.node_status(self.addr).await.is_ok() {
-                return Seen::Helper;
-            }
-        }
         let host = ps4upload_ava1::client::host_of(self.addr);
-        tokio::task::spawn_blocking(move || {
+        // The PS4's own word first: its helper still answers while it falls asleep.
+        let said = tokio::task::spawn_blocking(move || {
             match ps4upload_core::ddp::probe(&host, Duration::from_secs(2)) {
                 Ok(s) if s.is_ps4() && s.power() == "standby" => Seen::Rests,
                 Ok(s) if s.is_ps4() && s.power() == "awake" => Seen::On,
@@ -938,7 +963,23 @@ impl World for Live<'_> {
             }
         })
         .await
-        .unwrap_or(Seen::Silent)
+        .unwrap_or(Seen::Silent);
+        if said == Seen::Rests {
+            return said;
+        }
+        if let Some(c) = &self.st.client {
+            if c.node_status(self.addr).await.is_ok() {
+                return Seen::Helper;
+            }
+        }
+        said
+    }
+
+    async fn settled(&self) -> bool {
+        let host = ps4upload_ava1::client::host_of(self.addr);
+        tokio::task::spawn_blocking(move || !ps4upload_core::ddp::tcp_look(&host).helper)
+            .await
+            .unwrap_or(true)
     }
 
     async fn wake(&self) -> Result<(), No> {

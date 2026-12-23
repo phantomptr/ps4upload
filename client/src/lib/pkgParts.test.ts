@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromQueueItem, partName } from "./install";
-import { mayBeLaterPart } from "./pkgParts";
+import { comesWithFirstPart, isCountedFirst, isInstallPath, mayBeLaterPart } from "./pkgParts";
 
 const named = (...names: string[]) => names.map((name) => ({ name }));
 
@@ -10,6 +10,24 @@ describe("a package in parts on the PS4", () => {
     expect(set.map((f) => mayBeLaterPart(f.name, set))).toEqual([false, true, true, false, false]);
     expect(mayBeLaterPart("A_01.PKG", named("A_00.PKG"))).toBe(true);
     expect(mayBeLaterPart("A_1.pkg", named("B_0.pkg", "A_2.pkg"))).toBe(false);
+  });
+
+  it("knows a set counted from .001 or .000", () => {
+    expect(["Game.pkg.001", "/a/Game.PKG.000", "C:\\g\\Game.pkg.00"].every(isCountedFirst)).toBe(true);
+    for (const n of ["Game.pkg", "Game.pkg.0", "Game.pkg.1", "Game.pkg.002", "Game.pkg.010", "Game.rar.001", ".pkg.001"])
+      expect(isCountedFirst(n), n).toBe(false);
+    expect(isInstallPath("Game.pkg") && isInstallPath("Game.pkg.001")).toBe(true);
+    expect(isInstallPath("Game.pkg.002")).toBe(false);
+    expect(mayBeLaterPart("G.pkg.001", named("G.pkg.000", "G.pkg.001"))).toBe(true);
+    expect(mayBeLaterPart("G.pkg.001", named("G.pkg.001", "G.pkg.002"))).toBe(false);
+  });
+
+  it("the later parts picked with the first one come with it", () => {
+    const set = ["/g/A.pkg.001", "/g/A.pkg.002", "/g/A.pkg.010", "/h/A.pkg.002", "/g/A.pkg.02", "/g/B.pkg", "/g/B.pkg.0", "/g/B.pkg.12"];
+    expect(set.filter((p) => comesWithFirstPart(p, set))).toEqual(["/g/A.pkg.002", "/g/A.pkg.010", "/g/B.pkg.0", "/g/B.pkg.12"]);
+    expect(comesWithFirstPart("/g/Z.pkg.001", ["/g/Z.pkg.000"])).toBe(true);
+    // One that ends in .pkg can be a package of its own: the checks before the install tell.
+    expect(comesWithFirstPart("/g/Game_1.pkg", ["/g/Game_0.pkg"])).toBe(false);
   });
 
   it("names the part the PS4 is missing, whatever its name is", () => {

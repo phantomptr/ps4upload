@@ -107,6 +107,7 @@ import { formatBytes, percent } from "../lib/format";
 import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
 import { crumbs, join, localBaseName, normalize, parent, validName } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
+import { isInstallPath } from "../lib/pkgParts";
 import { usePayloadsStore } from "../lib/payloads";
 import { isHelperName, isPayloadName, runPayload, RunRefused } from "../lib/runPayload";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -854,7 +855,7 @@ function Browser({
   const picked = entries.filter((e) => selectedHere.has(e.name));
   const pickedNames = picked.map((e) => e.name);
   const onlyOne = picked.length === 1 ? picked[0] : null;
-  const pickedPkgs = picked.filter((e) => e.kind === "file" && isPackagePath(e.name));
+  const pickedPkgs = picked.filter((e) => e.kind === "file" && isInstallPath(e.name));
   const allSelected = entries.length > 0 && picked.length === entries.length;
 
   const openEntry = (e: FsEntry) => {
@@ -1019,7 +1020,7 @@ function Browser({
         onSelect: () => setAsk({ kind: "unzip", entry: e }),
         disabled: !!fileJob,
       });
-    if (e.kind === "file" && isPackagePath(e.name))
+    if (e.kind === "file" && isInstallPath(e.name))
       items.push({
         label: tr("install_this"),
         icon: <PackagePlus className={menuIcon} />,
@@ -1648,7 +1649,7 @@ function Browser({
                         <FileArchive className="h-4 w-4" aria-hidden />
                       </Button>
                     )}
-                    {e.kind === "file" && isPackagePath(e.name) && (
+                    {e.kind === "file" && isInstallPath(e.name) && (
                       <Button
                         variant="ghost"
                         className="px-2 @max-md:hidden"

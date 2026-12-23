@@ -32,6 +32,7 @@
 #include "minion_games.h"
 #include "minion_pkg.h"
 #include "minion_smb.h"
+#include "pkg_parts.h"
 
 #define QUEUE_FILE_MAX (512u << 10)
 /* Status answers that may fail in a row before the install counts as lost (about 30 s). */
@@ -514,6 +515,8 @@ static void refusal(uint32_t id, const char *r) {
         failf(id, "not a PS4 package");
     } else if (!strncmp(e, "part_", 5) && apps_json_str(r, n, "part", part, sizeof part) == 0) {
         failf(id, "%s: %s", e, part); /* in words: mq_part_text */
+    } else if (!strcmp(e, "later_part")) {
+        failf(id, "%s", e); /* in words: mq_part_text */
     } else if (!strcmp(e, "unsupported_type")) {
         failf(id, "this kind of package cannot be installed");
     } else if (code[0]) {
@@ -547,7 +550,11 @@ static void run(const mq_item_t *it) {
     size = s.size ? s.size : info.h.size;
     msrc_close(&s);
     if (i != 0) {
-        failf(it->id, "%s", why);
+        failf(it->id, "%s", mpk_src_kind(it->src) == MPK_SRC_LOCAL && pkg_parts_bare_later(it->src) ? "later_part" : why);
+        goto out;
+    }
+    if (s.part_err[0]) { /* before anything is uninstalled for it */
+        failf(it->id, "%s", s.part_err);
         goto out;
     }
     if (!info.h.bgft_type) {
@@ -795,6 +802,9 @@ int mq_part_text(const mpg_t *pg, const char *err, char *out, size_t cap) {
         { "part_size: ", "pkg_part_size", "This part doesn't have the size it should: {file}. Copy it again, then try again." },
         { "part_foreign: ", "pkg_part_foreign",
           "{file} is a package of its own, not a part of this one. The part that belongs there is missing." },
+        { "later_part", "pkg_later_part_alone",
+          "This file is a later part of a package and can't be installed on its own. Put all the parts in one folder and "
+          "install the first one." },
     };
     size_t i;
     for (i = 0; i < sizeof W / sizeof W[0]; i++) {

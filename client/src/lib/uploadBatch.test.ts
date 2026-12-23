@@ -37,6 +37,12 @@ describe("the review list", () => {
     ]);
   });
 
+  it("a package in parts goes once, by its first part", () => {
+    const rows = addRows([], ["/g/a.pkg.002", "/g/a.pkg.001", "/g/a.pkg.003"]);
+    expect(batchPlan(rows)).toEqual({ install: ["/g/a.pkg.001"], upload: [], unpack: [] });
+    expect(kindOf("/g/a.pkg.001")).toBe("package");
+  });
+
   it("a link can only be installed", () => {
     expect(choicesFor("https://x.test/l.pkg")).toEqual([]);
   });

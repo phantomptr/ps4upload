@@ -349,7 +349,36 @@ static void test_later(void) {
     put("Set_00.pkg", g_pkg, PART);
     put("Set_01.pkg", g_pkg + PART, PART);
     CHECK(LATER("Set_01.pkg"));
+    put("Set.pkg.001", g_pkg + PART, PART);
+    CHECK(!LATER("Set.pkg.001"));
+    put("Set.pkg.000", g_pkg, PART);
+    CHECK(LATER("Set.pkg.001") && !LATER("Set.pkg.000"));
 #undef LATER
+    /* Sent alone: by its name and its first bytes, whatever lies beside it. */
+#define ALONE(n) (snprintf(p, sizeof p, "%s/%s", g_dir, n), pkg_parts_bare_later(p))
+    {
+        static const char *const later[] = { "G_1.pkg", "G_02.PKG", "G.pkg.0", "G.pkg.7", "G.pkg.10", "G.PKG.002" };
+        static const char *const not[] = { "G.pkg", "G_0.pkg", "G_00.pkg", "G.pkg.001", "G.pkg.000", "G.zip.002", "_.pkg",
+                                           ".pkg.2", "G_1234567890.pkg" };
+        unsigned i;
+        clean();
+        for (i = 0; i < sizeof later / sizeof later[0]; i++) {
+            CHECK(!ALONE(later[i])); /* not there */
+            put(later[i], g_pkg + PART, PART);
+            if (!ALONE(later[i])) fprintf(stderr, "%s is a later part\n", later[i]), g_fail++;
+            put(later[i], g_pkg, PART); /* a package that only has such a name */
+            CHECK(!ALONE(later[i]));
+        }
+        for (i = 0; i < sizeof not / sizeof not[0]; i++) {
+            put(not[i], g_pkg + PART, PART);
+            if (ALONE(not[i])) fprintf(stderr, "%s is no later part\n", not[i]), g_fail++;
+        }
+        CHECK(pkg_parts_counted_first("/x/G.pkg.001") && pkg_parts_counted_first("G.PKG.00") &&
+              !pkg_parts_counted_first("G.pkg.0") && !pkg_parts_counted_first("G.pkg.010") &&
+              !pkg_parts_counted_first("G.rar.001") && !pkg_parts_counted_first(".pkg.001") &&
+              !pkg_parts_counted_first("G.pkg.0000000001"));
+    }
+#undef ALONE
 }
 
 /* One line of the shared cases: "<first>|<expected>|<n>|<file>=<from>+<len>[!] ...", see the file. */

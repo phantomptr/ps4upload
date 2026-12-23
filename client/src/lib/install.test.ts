@@ -162,6 +162,7 @@ describe("why an install ended badly, in words", () => {
 
   it("not a package, a kind that can't be installed, lost, interrupted, stopped", () => {
     expect(failed("not_a_package")).toEqual({ key: "install_err_not_a_package" });
+    expect(failed("later_part")).toEqual({ key: "pkg_later_part_alone" });
     expect(failed("unsupported")).toEqual({ key: "install_err_unsupported" });
     expect(failed("install_lost")).toEqual({ key: "install_err_lost" });
     expect(queueProblem(qi({ status: "interrupted", code: "interrupted" }))).toEqual({

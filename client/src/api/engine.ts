@@ -2509,6 +2509,8 @@ export interface PreflightItem {
   /** The package, or null when it couldn't be read (`why` says why). */
   pkg: LibraryPackage | null;
   why: string;
+  /** "later_part": a later part of a package, which installs with its first part. */
+  reason?: string;
   checks: PreflightCheck[];
   /** Every check is ok. */
   ok: boolean;
@@ -2559,6 +2561,7 @@ export async function preflightInstall(
       file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
       pkg: o.package ? parsePackage(o.package) : null,
       why: str(o, "why") ?? "",
+      reason: str(o, "reason"),
       checks,
       ok: o.ok === true,
     });

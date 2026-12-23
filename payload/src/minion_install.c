@@ -64,6 +64,9 @@ const char *mi_err(const mpg_t *pg, const char *tok) {
         { "full", "minion_queue_full", "The queue is full. Clear finished items first." },
         { "too_big", "minion_link_whole_file", "The server sent the whole file instead of a part of it. Minion needs a server that sends parts of a file." },
         { "tls", "minion_link_tls", "The secure connection to the link failed." },
+        { "later_part", "pkg_later_part_alone",
+          "This file is a later part of a package and can't be installed on its own. Put all the parts in one folder and "
+          "install the first one." },
     };
     size_t i;
     for (i = 0; i < sizeof W / sizeof W[0]; i++)
@@ -118,7 +121,8 @@ int mi_list_local(const char *path, mi_entry_t *out, int max, int *more) {
         if (!mpk_name_ok(e->d_name) || strlen(e->d_name) >= sizeof out[0].name) continue;
         snprintf(child, sizeof child, "%s/%s", path, e->d_name);
         if (!mpk_local_ok(child, 0) || stat(child, &st) != 0) continue;
-        if (!S_ISDIR(st.st_mode) && !(S_ISREG(st.st_mode) && mpk_is_pkg_name(e->d_name))) continue;
+        if (!S_ISDIR(st.st_mode) && !(S_ISREG(st.st_mode) && (mpk_is_pkg_name(e->d_name) || pkg_parts_counted_first(e->d_name))))
+            continue;
         if (n >= max) {
             *more = 1;
             continue;

@@ -1266,6 +1266,8 @@ async fn a_package_in_parts_on_the_ps4_is_listed_once() {
     node.put("/mnt/usb0/a/Game_2.pkg", whole.clone());
     node.put("/mnt/usb0/b/Game.pkg", whole[..cut].to_vec());
     node.put("/mnt/usb0/b/Game.pkg.0", whole[cut..].to_vec());
+    node.put("/mnt/usb0/d/Game.pkg.001", whole[..cut].to_vec());
+    node.put("/mnt/usb0/d/Game.pkg.002", whole[cut..].to_vec());
     // One of its parts is not there: cut off, as before.
     node.put("/mnt/usb0/c/Game_0.pkg", whole[..cut].to_vec());
     let a = start(state(Some(node.client.clone()))).await;
@@ -1302,6 +1304,12 @@ async fn a_package_in_parts_on_the_ps4_is_listed_once() {
                 json!(["/mnt/usb0/b/Game.pkg", "/mnt/usb0/b/Game.pkg.0"])
             ),
             ("/mnt/usb0/c/Game_0.pkg", cut, true, none),
+            (
+                "/mnt/usb0/d/Game.pkg.001",
+                whole.len(),
+                false,
+                json!(["/mnt/usb0/d/Game.pkg.001", "/mnt/usb0/d/Game.pkg.002"])
+            ),
         ],
         "{v}"
     );

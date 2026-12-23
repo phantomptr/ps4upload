@@ -778,7 +778,7 @@ impl Queue {
         if self.transfers.get().is_some_and(|t| t.busy_on(&addr)) {
             return Step::Wait(Some(WaitingFor::OtherWork));
         }
-        if !(self.probe)(addr.clone()).await {
+        if !(self.probe)(addr.clone()).await || crate::falls_asleep::resting(&addr).await {
             return Step::Wait(Some(WaitingFor::Console));
         }
         let mut book = self.book();
@@ -1053,9 +1053,18 @@ impl Queue {
         let text = |k: &str| item.request.get(k).and_then(Value::as_str);
         let addr = crate::mcp::encode_component(&item.addr);
         let Some(src) = text("src") else {
-            let path = crate::mcp::encode_component(text("path").unwrap_or_default());
-            let route = format!("/api/ps4/fs/stat?addr={addr}&path={path}");
-            return match self.call(Method::GET, &route, None).await {
+            let path = text("path").unwrap_or_default();
+            let at = crate::mcp::encode_component(path);
+            let route = format!("/api/ps4/fs/stat?addr={addr}&path={at}");
+            let (s, reply) = self.call(Method::GET, &route, None).await;
+            if !s.is_success() {
+                return Err(End::refused(s, &reply));
+            }
+            let ask = json!({ "addr": item.addr, "path": path });
+            return match self
+                .call(Method::POST, "/api/ps4/install/check", Some(&ask))
+                .await
+            {
                 (s, _) if s.is_success() => Ok(()),
                 (s, reply) => Err(End::refused(s, &reply)),
             };
@@ -1108,6 +1117,10 @@ impl Queue {
         if let Some(title) = first {
             // What cannot be installed is no reason to lose the game that is there.
             if let Err(mut end) = self.can_install(item).await {
+                // (A part's name follows the first ": " of its error.)
+                if end.code.as_deref().is_some_and(|c| c.starts_with("part_")) {
+                    return end;
+                }
                 end.error = Some(format!(
                     "Nothing was uninstalled: {}",
                     end.error.unwrap_or_default()
@@ -1574,6 +1587,12 @@ fn with_over(mut request: Value, fields: &serde_json::Map<String, Value>) -> Val
 
 /// Checks an item's request before it goes on the line, so a mistake is refused now and not
 /// when its turn comes. The request as kept, and the label it gets by default.
+/// Named as a package, or as a part of one: the install says what is wrong with a later part.
+fn may_be_package(path: &str) -> bool {
+    let name = last_part(path);
+    crate::split_pkg::is_package_name(&name) || crate::split_pkg::named_as_later_part(&name)
+}
+
 fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> {
     let Value::Object(mut fields) = request else {
         return Err("request must be an object".into());
@@ -1612,7 +1631,7 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
             (Some(src), None) => {
                 // A link or a source's package is checked by the install route when its turn
                 // comes (it reads the package's header there).
-                if !is_link_or_remote(&src) && !src.to_ascii_lowercase().ends_with(".pkg") {
+                if !is_link_or_remote(&src) && !may_be_package(&src) {
                     return Err(
                         "src must be a .pkg file, a remote:// package, a package installed on \
                          another PS4 (ps4://) or an http(s) link"
@@ -1634,7 +1653,7 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
                 Ok((with_over(json!({ "src": src }), &fields), label))
             }
             (None, Some(path)) => {
-                if !path.starts_with('/') || !path.to_ascii_lowercase().ends_with(".pkg") {
+                if !path.starts_with('/') || !may_be_package(&path) {
                     return Err("path must be a .pkg on the PS4, like /data/pkg/game.pkg".into());
                 }
                 let label = last_part(&path);
