@@ -1545,7 +1545,6 @@ const it: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Tavolozza dei comandi",
   cmd_open: "Cerca schermate e azioni",
-  cmd_search: "Scrivi una schermata o un'azione…",
   cmd_no_match: "Nessun risultato per «{query}».",
   cmd_footer: "↑ ↓ per spostarti · Enter per aprire · Esc per chiudere",
   cmd_group_screens: "Schermate",

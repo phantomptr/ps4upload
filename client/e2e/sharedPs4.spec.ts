@@ -171,7 +171,9 @@ test("the code on the TV lets it in; a wrong one says so", async ({ page }) => {
 
 async function paletteSend(page: Page): Promise<void> {
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByRole("combobox", { name: "Type a screen or an action…" }).fill("Send the helper");
+  await page.getByRole("combobox", { name: /^Search, or just say it/ }).fill("Send the helper");
+  // Enter goes to the card's button, and presses it.
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
 }
 

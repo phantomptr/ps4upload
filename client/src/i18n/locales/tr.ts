@@ -1545,7 +1545,6 @@ const tr: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Komut paleti",
   cmd_open: "Ekranlarda ve işlemlerde ara",
-  cmd_search: "Bir ekran ya da işlem yazın…",
   cmd_no_match: "\"{query}\" ile eşleşen bir şey yok.",
   cmd_footer: "↑ ↓ ile gezin · Enter ile açın · Esc ile kapatın",
   cmd_group_screens: "Ekranlar",

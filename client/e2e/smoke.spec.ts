@@ -641,7 +641,7 @@ test("the command palette opens a screen and ? lists the shortcuts", async ({ pa
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await expect(palette).toBeVisible();
-  await page.getByRole("combobox", { name: "Type a screen or an action…" }).fill("hardw");
+  await page.getByRole("combobox", { name: /^Search, or just say it/ }).fill("hardw");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Hardware", exact: true })).toBeVisible();
   await expect(palette).toHaveCount(0);

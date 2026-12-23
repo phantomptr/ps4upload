@@ -1545,7 +1545,6 @@ const hi: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "कमांड पैलेट",
   cmd_open: "स्क्रीन और काम खोजें",
-  cmd_search: "किसी स्क्रीन या काम का नाम लिखें…",
   cmd_no_match: "\"{query}\" से कुछ भी मेल नहीं खाता।",
   cmd_footer: "↑ ↓ से चलें · Enter से खोलें · Esc से बंद करें",
   cmd_group_screens: "स्क्रीन",

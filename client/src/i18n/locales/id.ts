@@ -1545,7 +1545,6 @@ const id: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Palet perintah",
   cmd_open: "Cari layar dan tindakan",
-  cmd_search: "Ketik nama layar atau tindakan…",
   cmd_no_match: "Tidak ada yang cocok dengan \"{query}\".",
   cmd_footer: "↑ ↓ untuk berpindah · Enter untuk membuka · Esc untuk menutup",
   cmd_group_screens: "Layar",

@@ -1545,7 +1545,6 @@ const zhCN: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "命令面板",
   cmd_open: "搜索页面和操作",
-  cmd_search: "输入页面或操作名称…",
   cmd_no_match: "没有与“{query}”匹配的结果。",
   cmd_footer: "↑ ↓ 移动 · Enter 打开 · Esc 关闭",
   cmd_group_screens: "页面",

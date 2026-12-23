@@ -1545,7 +1545,6 @@ const pl: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Paleta poleceń",
   cmd_open: "Szukaj ekranów i działań",
-  cmd_search: "Wpisz ekran lub działanie…",
   cmd_no_match: "Nic nie pasuje do „{query}”.",
   cmd_footer: "↑ ↓ aby się poruszać · Enter aby otworzyć · Esc aby zamknąć",
   cmd_group_screens: "Ekrany",

@@ -1545,7 +1545,6 @@ const hu: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Parancspaletta",
   cmd_open: "Képernyők és műveletek keresése",
-  cmd_search: "Írj be egy képernyőt vagy műveletet…",
   cmd_no_match: "Semmi sem egyezik ezzel: „{query}”.",
   cmd_footer: "↑ ↓ mozgás · Enter megnyitás · Esc bezárás",
   cmd_group_screens: "Képernyők",

@@ -1480,7 +1480,6 @@ const en: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Command palette",
   cmd_open: "Search screens and actions",
-  cmd_search: "Type a screen or an action…",
   ask_placeholder: "Search, or just say it: wake the Pro, how much space is left…",
   ask_wake: "Wake {name}",
   ask_wake_body: "It leaves rest mode. This works once Remote Play is set up with it.",

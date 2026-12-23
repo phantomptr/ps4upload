@@ -1545,7 +1545,6 @@ const de: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Befehlspalette",
   cmd_open: "Bildschirme und Aktionen durchsuchen",
-  cmd_search: "Bildschirm oder Aktion eingeben…",
   cmd_no_match: "Nichts passt zu „{query}“.",
   cmd_footer: "↑ ↓ zum Bewegen · Enter zum Öffnen · Esc zum Schließen",
   cmd_group_screens: "Bildschirme",

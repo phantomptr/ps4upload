@@ -1545,7 +1545,6 @@ const ru: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Палитра команд",
   cmd_open: "Поиск экранов и действий",
-  cmd_search: "Введите экран или действие…",
   cmd_no_match: "Ничего не найдено по запросу «{query}».",
   cmd_footer: "↑ ↓ — перемещение · Enter — открыть · Esc — закрыть",
   cmd_group_screens: "Экраны",

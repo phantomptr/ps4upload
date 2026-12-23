@@ -1545,7 +1545,6 @@ const zhTW: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "命令面板",
   cmd_open: "搜尋畫面和操作",
-  cmd_search: "輸入畫面或操作名稱…",
   cmd_no_match: "沒有符合「{query}」的結果。",
   cmd_footer: "↑ ↓ 移動 · Enter 開啟 · Esc 關閉",
   cmd_group_screens: "畫面",

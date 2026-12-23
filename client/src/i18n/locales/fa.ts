@@ -1545,7 +1545,6 @@ const fa: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "پالت فرمان",
   cmd_open: "جستجوی صفحه‌ها و کارها",
-  cmd_search: "نام یک صفحه یا کار را بنویسید…",
   cmd_no_match: "هیچ موردی با «{query}» مطابقت ندارد.",
   cmd_footer: "↑ ↓ برای جابه‌جایی · Enter برای باز کردن · Esc برای بستن",
   cmd_group_screens: "صفحه‌ها",

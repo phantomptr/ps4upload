@@ -1545,7 +1545,6 @@ const vi: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Bảng lệnh",
   cmd_open: "Tìm màn hình và thao tác",
-  cmd_search: "Nhập tên màn hình hoặc thao tác…",
   cmd_no_match: "Không có gì khớp với \"{query}\".",
   cmd_footer: "↑ ↓ để di chuyển · Enter để mở · Esc để đóng",
   cmd_group_screens: "Màn hình",

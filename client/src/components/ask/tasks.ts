@@ -136,9 +136,11 @@ export function taskFor(kind: AskKind, a: AskAbout): AskTask | null {
       return {
         title: tr("cmd_send_helper", { name }),
         go: tr("send_helper"),
+        // It has questions of its own (one runs already, a game is open), and says how it went.
+        leaves: true,
         run: async () => {
-          await sendHelperTo(addr, name, { how: "ask bar" });
-          return tr("ask_done");
+          void sendHelperTo(addr, name, { how: "ask bar" }).catch(() => {});
+          return null;
         },
       };
     default:

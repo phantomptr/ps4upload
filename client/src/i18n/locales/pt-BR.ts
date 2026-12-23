@@ -1545,7 +1545,6 @@ const ptBR: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "Paleta de comandos",
   cmd_open: "Buscar telas e ações",
-  cmd_search: "Digite uma tela ou uma ação…",
   cmd_no_match: "Nada corresponde a \"{query}\".",
   cmd_footer: "↑ ↓ para mover · Enter para abrir · Esc para fechar",
   cmd_group_screens: "Telas",

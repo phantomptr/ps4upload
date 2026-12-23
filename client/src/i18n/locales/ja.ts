@@ -1545,7 +1545,6 @@ const ja: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "コマンドパレット",
   cmd_open: "画面と操作を検索",
-  cmd_search: "画面名または操作を入力…",
   cmd_no_match: "「{query}」に一致するものはありません。",
   cmd_footer: "↑ ↓ で移動 · Enter で開く · Esc で閉じる",
   cmd_group_screens: "画面",

@@ -1545,7 +1545,6 @@ const ko: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "명령 팔레트",
   cmd_open: "화면과 작업 검색",
-  cmd_search: "화면이나 작업 이름 입력…",
   cmd_no_match: "\"{query}\"와(과) 일치하는 항목이 없습니다.",
   cmd_footer: "↑ ↓ 이동 · Enter 열기 · Esc 닫기",
   cmd_group_screens: "화면",

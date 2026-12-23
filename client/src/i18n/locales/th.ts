@@ -1545,7 +1545,6 @@ const th: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "แผงคำสั่ง",
   cmd_open: "ค้นหาหน้าจอและการทำงาน",
-  cmd_search: "พิมพ์ชื่อหน้าจอหรือการทำงาน…",
   cmd_no_match: "ไม่พบสิ่งที่ตรงกับ \"{query}\"",
   cmd_footer: "↑ ↓ เพื่อเลื่อน · Enter เพื่อเปิด · Esc เพื่อปิด",
   cmd_group_screens: "หน้าจอ",

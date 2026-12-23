@@ -1545,7 +1545,6 @@ const bn: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "কমান্ড প্যালেট",
   cmd_open: "স্ক্রিন ও কাজ খুঁজুন",
-  cmd_search: "একটি স্ক্রিন বা কাজের নাম লিখুন…",
   cmd_no_match: "\"{query}\" এর সাথে কিছুই মেলে না।",
   cmd_footer: "↑ ↓ সরাতে · Enter খুলতে · Esc বন্ধ করতে",
   cmd_group_screens: "স্ক্রিন",

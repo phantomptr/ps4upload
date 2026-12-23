@@ -1545,7 +1545,6 @@ const ar: Translations = {
   // Command palette and keyboard shortcuts
   cmd_title: "لوحة الأوامر",
   cmd_open: "البحث في الشاشات والإجراءات",
-  cmd_search: "اكتب اسم شاشة أو إجراء…",
   cmd_no_match: "لا شيء يطابق \"{query}\".",
   cmd_footer: "↑ ↓ للتنقل · Enter للفتح · Esc للإغلاق",
   cmd_group_screens: "الشاشات",
