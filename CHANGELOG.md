@@ -42,6 +42,8 @@ Another check of the whole app found the problems below.
   iPhone yet.
 - **Room chat in PS4Upload Play:** a message you sent in the first moment after joining no longer
   disappears from your own screen. Not tested on a PS4 yet.
+- **PS4Upload Play's room chat** shows how often a line was repeated after you reconnect. Not tested on a
+  PS4 yet.
 - **On a phone, the room says to keep the app open** while friends play.
 
 **Files, servers and packages**
@@ -61,8 +63,20 @@ Another check of the whole app found the problems below.
   reads from was off for a while.
 - **Health and Cleanup leave uploads from your other computers alone** while they run.
 
+- **FTP and WebDAV: a folder that could not be read no longer blocks a copy after you delete it.**
+
 **The rest**
 
+- **On Linux, the app no longer uses a Docker copy of PS4Upload on the same computer as its own.** That
+  one can't see your files, so uploads failed. The two now run side by side.
+- **On Linux, starting PS4Upload a second time no longer breaks the one that runs** (the zip version).
+- **The Linux AppImage's window has its minimise and maximise buttons on Ubuntu,** as your desktop has them.
+- **On Linux without tray icons (GNOME with that extension off), closing the window no longer hides the
+  app** where you can't get it back.
+- **"Rest mode after uploads" still comes when a download or a copy was running** as the upload ended.
+- **The ELF loader's firmware list has the old firmwares too** (4.00 to 5.03, 5.07, 5.53 and 6.02), for when
+  the app can't tell which one your PS4 has. Not tested on them yet.
+- **A payload the ELF loader can't read is refused before it is sent.** It could stop the loader.
 - **When a PS4 gets a new address, its fan setting, cheats, storage name and waiting queue go with it.**
 - **"Rest mode after uploads" waits until nobody has played for five minutes.** It could come between
   two games.

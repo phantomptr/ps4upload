@@ -41,7 +41,7 @@ import { useAutoScan } from "../state/discover";
 import { forgetConsole } from "../state/forgetConsole";
 import { sendHelperTo } from "../state/helperSend";
 import { LoaderClosedCard } from "../components/LoaderClosedCard";
-import { PortFields, useHelperPort } from "../components/LoaderPortChoice";
+import { leaveField, PortFields, useHelperPort } from "../components/LoaderPortChoice";
 import { showLoaderHelp } from "../lib/loaderStart";
 import { usePayloadsStore } from "../lib/payloads";
 import { useTr } from "../state/lang";
@@ -398,6 +398,7 @@ function ConsoleCard({
   };
 
   const send = async () => {
+    leaveField();
     setSending(true);
     setSendResult(null);
     setLoaderClosed(false);

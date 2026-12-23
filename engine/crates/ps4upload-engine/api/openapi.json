@@ -40529,6 +40529,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "container": {
+                      "type": "boolean"
+                    },
                     "helper_bundled": {
                       "type": "boolean"
                     },

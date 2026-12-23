@@ -1208,6 +1208,7 @@ impl Queue {
             }
             if !status.is_success() {
                 failures += 1;
+                pace.missed();
                 if failures >= MAX_POLL_FAILURES {
                     return End::failed(
                         "the PS4 stopped answering about this install; look at the PS4",
@@ -1285,6 +1286,12 @@ impl Pace {
 
     fn next(&self) -> Duration {
         self.next
+    }
+
+    /// A look had no answer: the usual pace, so that a helper being replaced has the time to come
+    /// back before the install is given up.
+    fn missed(&mut self) {
+        self.next = self.usual;
     }
 
     /// What a look said, `now`.
@@ -2055,6 +2062,19 @@ mod tests {
             ..ended("PS4AC")
         };
         assert!(!next_at_once(&upload));
+    }
+
+    /// A helper that is away for a few seconds right after the start costs no install.
+    #[test]
+    fn looks_without_an_answer_are_not_given_up_early() {
+        let usual = Duration::from_secs(2);
+        let mut p = Pace::new(usual);
+        let mut waited = Duration::ZERO;
+        for _ in 0..MAX_POLL_FAILURES {
+            waited += p.next();
+            p.missed();
+        }
+        assert!(waited > usual * (MAX_POLL_FAILURES - 1), "{waited:?}");
     }
 
     /// Looks come often at first and near the end, and at the usual pace in between.

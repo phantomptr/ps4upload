@@ -134,6 +134,14 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
             "this .bin is not an ELF: port 9021 takes ELF files only; send it to a loader that takes raw payloads (such as 9090)",
         );
     }
+    if elf && port == ps4upload_core::LOADER_PORT && !payload::has_section_table(&image) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "this ELF has no section headers: the ELF loader on port 9021 can't read it and may stop. \
+             Use a build of the payload that was not stripped of them",
+        );
+    }
     let Some(_slot) = st.sending.take(&addr) else {
         return busy();
     };

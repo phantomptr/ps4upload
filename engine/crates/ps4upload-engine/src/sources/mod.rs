@@ -157,6 +157,9 @@ pub trait RemoteFs: Send + Sync {
     fn unread_in(&self, _path: &str, _below: bool) -> Option<String> {
         None
     }
+    /// Forgets what [`Self::unread_in`] knows of `path` and what is under it, before all of it is
+    /// listed again: a folder that is gone since then is never listed, and would stay noted.
+    fn forget_unread(&self, _path: &str) {}
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError>;
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError>;
     /// Every regular file under `path`, as (path relative to `path`, entry), capped at `limit`.

@@ -709,6 +709,17 @@ async fn a_payload_send_checks_the_file_and_port_first() {
     assert_eq!(code, 400);
     assert!(v["error"].as_str().unwrap().contains("9021"), "{v}");
 
+    // An ELF without section headers stops the ELF loader: refused before anything connects.
+    let mut bare = vec![0u8; 256];
+    bare[..4].copy_from_slice(b"\x7FELF");
+    let bare = dir.file("bare.elf", &bare);
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": bare })).await;
+    assert_eq!(code, 400);
+    assert!(
+        v["error"].as_str().unwrap().contains("section headers"),
+        "{v}"
+    );
+
     // Too large (a sparse file just over the cap).
     let big = dir.0.join("big.elf");
     let f = std::fs::File::create(&big).unwrap();

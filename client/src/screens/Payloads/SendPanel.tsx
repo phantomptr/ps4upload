@@ -4,7 +4,7 @@ import { BrowserPick } from "../../components/BrowserPick";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { EmptyState } from "../../components";
-import { PortFields, useLoaderPort } from "../../components/LoaderPortChoice";
+import { leaveField, PortFields, useLoaderPort } from "../../components/LoaderPortChoice";
 import { isDesktopApp, pickPayload } from "../../lib/desktop";
 import { formatBytes } from "../../lib/format";
 import { formatDate } from "../../lib/formatDate";
@@ -32,6 +32,7 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
   /** `once`: a copy made for this one send (a file picked in a browser), not kept in the list. */
   const send = async (path: string, once = false): Promise<boolean> => {
     if (!portOk || sending) return false;
+    leaveField();
     setNotice(null);
     const result = await sender.send(path, once);
     setNotice(result);

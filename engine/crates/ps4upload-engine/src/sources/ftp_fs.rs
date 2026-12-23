@@ -1069,6 +1069,17 @@ impl RemoteFs for FtpFs {
         found.cloned()
     }
 
+    fn forget_unread(&self, path: &str) {
+        let top = under(&self.home, path);
+        let top = top.trim_end_matches('/');
+        let mut folders = self.unread.lock().unwrap_or_else(|e| e.into_inner());
+        folders.retain(|f| {
+            !f.trim_end_matches('/')
+                .strip_prefix(top)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        });
+    }
+
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError> {
         let trimmed = path.trim_end_matches('/');
         if trimmed.is_empty() {
@@ -1895,6 +1906,15 @@ mod tests {
             super::super::listed_whole(&fs, "/odd", true),
             Err(RemoteError::Unsupported(_))
         ));
+        // Before all of a folder is listed again: one that is gone since then is no reason to
+        // refuse, and one beside it stays noted.
+        fs.forget_unread("/torrents");
+        fs.forget_unread("/od");
+        assert_eq!(fs.unread_in("/", true).as_deref(), Some("/odd"));
+        fs.forget_unread("/");
+        assert!(super::super::listed_whole(&fs, "/", true).is_ok());
+        fs.list("/odd", None).await.unwrap();
+        assert!(super::super::listed_whole(&fs, "/", true).is_err());
     }
 
     #[test]

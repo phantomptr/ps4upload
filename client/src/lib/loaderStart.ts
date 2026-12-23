@@ -26,7 +26,7 @@ export const LOADER_START_WAIT_MS = 5000;
  * loads no web libraries; it goes only where no release starts, so nothing that works today
  * changes. FAQ.md has the same table.
  */
-const LOADER_TABLE = {
+export const LOADER_TABLE = {
   old: { firmwares: [505, 550, 555, 556, 600, 620], tag: "v0.4" },
   newest: { from: 650, to: 1350, atLeast: "v0.7" },
   own: { firmwares: [400, 401, 405, 406, 407, 450, 455, 470, 471, 472, 473, 474, 500, 501, 503, 507, 553, 602, 1352, 1400, 1402, 1404] },
@@ -70,6 +70,7 @@ export function mayNeedNewer(firmware: string | null | undefined): boolean {
 
 /** The firmwares to choose from when the PS4's is not known, each with one that stands for it. */
 export const FIRMWARE_CHOICES: readonly { label: string; firmware: string }[] = [
+  { label: "4.00 – 5.03, 5.07, 5.53, 6.02", firmware: "5.03" },
   { label: "5.05, 5.50, 5.55, 5.56, 6.00, 6.20", firmware: "5.05" },
   { label: "6.50 – 13.50", firmware: "6.50" },
   { label: "13.52 – 14.04", firmware: "13.52" },

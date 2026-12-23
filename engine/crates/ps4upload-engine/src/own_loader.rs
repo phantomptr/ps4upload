@@ -66,6 +66,7 @@ mod tests {
     #[test]
     fn the_loader_is_an_elf_that_needs_no_web_libraries() {
         assert!(ps4upload_core::payload::is_elf(ELF));
+        assert!(ps4upload_core::payload::has_section_table(ELF));
         let has = |name: &str| ELF.windows(name.len()).any(|w| w == name.as_bytes());
         assert!(has("libkernel_web.sprx"));
         // (The libraries' names alone are in the SDK's start code.)

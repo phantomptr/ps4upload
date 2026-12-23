@@ -18,7 +18,9 @@ use tokio::sync::Mutex;
 use tokio::time::{sleep, timeout, Instant};
 
 pub use crate::engine_probe::ENGINE_HOST;
-use crate::engine_probe::{note_start, version_on, ENGINE_PORT, READINESS_PROBE};
+use crate::engine_probe::{
+    answer_on, note_start, version_on, Answer, ENGINE_PORT, READINESS_PROBE,
+};
 
 const READINESS_TIMEOUT: Duration = Duration::from_secs(30);
 const READINESS_POLL: Duration = Duration::from_millis(200);
@@ -98,12 +100,18 @@ pub fn choose_port() {
         ENGINE_PORT,
         SPARE_PORTS,
         port_free,
-        |p| async move { version_on(p).await.as_deref() == Some(VERSION) },
+        |p| async move { answer_on(p).await.is_some_and(|a| usable(&a, false)) },
     ));
     if port != ENGINE_PORT {
         eprintln!("[engine] port {ENGINE_PORT} is taken: using {port}");
     }
     let _ = PORT.set(port);
+}
+
+/// Whether the engine that answered is one this app can use. `started`: the app started it itself,
+/// which may be inside a container too (a toolbox).
+fn usable(a: &Answer, started: bool) -> bool {
+    a.version == VERSION && (started || !a.container)
 }
 
 /// Whether the engine can listen on `port`. Binding alone does not tell on macOS and Windows: it
@@ -177,7 +185,10 @@ pub async fn start(helper_elf: Option<PathBuf>) -> Result<(), String> {
 async fn start_engine(helper_elf: Option<PathBuf>) -> Result<(), String> {
     let _ = HELPER_ELF.set(helper_elf.clone());
     let mut guard = CHILD.lock().await;
-    if version_on(port()).await.as_deref() == Some(VERSION) {
+    if answer_on(port())
+        .await
+        .is_some_and(|a| usable(&a, guard.is_some()))
+    {
         if guard.is_none() {
             eprintln!(
                 "[engine] using the engine already answering on {ENGINE_HOST}:{}",

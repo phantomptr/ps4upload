@@ -666,6 +666,30 @@ void test_chat()
     CHECK(chat::parse(x, std::strlen(x), in) && in.id == 2 && in.x == 3 && in.sid == 3);
     e.add_line(in, 21000000, false);
     CHECK(e.size() == 2 && e.at(1).times == 3 && e.unread() == 1);
+    // how often a line was said comes with the history too
+    const char *hx = R"({"chat_history":[{"id":4,"sid":3,"from":"Me","text":"gg","x":3}]})";
+    chat::Log m;
+    CHECK(chat::parse_history(hx, std::strlen(hx), m, 20000000) == 1 && m.at(0).times == 3);
+    // our own words again after a reconnect: counted on the history's line, and the echo (a new
+    // id: the engine knows how old that one is) does not show them once more
+    chat::Incoming own;
+    const char *echo = R"({"chat":{"id":5,"sid":3,"from":"Me","text":"gg"}})";
+    CHECK(chat::parse(echo, std::strlen(echo), own));
+    m.add("Me", 0, "gg", 21000000, true);
+    m.add_echo(own, 21100000);
+    CHECK(m.size() == 1 && m.at(0).times == 4 && m.at(0).mine && m.unread() == 0);
+    // sent just before the history came, which has not got it: the echo brings it back, once
+    m.clear();
+    m.add("Me", 0, "gg", 22000000, true);
+    m.clear();
+    CHECK(chat::parse_history(h, std::strlen(h), m, 22050000) == 2);
+    m.add_echo(own, 22100000);
+    CHECK(m.size() == 3 && m.at(2).mine && m.at(2).id == 5 && m.at(2).times == 1);
+    // and the usual way: shown when sent, then only given its id
+    m.clear();
+    m.add("Me", 0, "gg", 23000000, true);
+    m.add_echo(own, 23100000);
+    CHECK(m.size() == 1 && m.at(0).id == 5 && m.at(0).times == 1);
 }
 
 void test_voice()

@@ -365,6 +365,22 @@ void Log::add_line(const Incoming &in, std::uint64_t now, bool mine) noexcept
         ++unread_;
 }
 
+void Log::add_echo(const Incoming &in, std::uint64_t now) noexcept
+{
+    for (int i = n_ - 1; i >= 0; --i)
+        if (at(i).mine && at(i).id < 0)
+        {
+            at(i).id = in.id;
+            return;
+        }
+    // the same words again were counted on the line already there (add)
+    for (int i = n_ - 1; i >= 0; --i)
+        if (at(i).mine && at(i).quick == in.quick && !std::strcmp(at(i).text, in.text))
+            return;
+    // the history came after we sent it, and took the line we had shown with it
+    add_line(in, now, true);
+}
+
 int parse_history(const char *t, std::size_t len, Log &log, std::uint64_t now) noexcept
 {
     // One reader at a time: every guest socket (one per player on this PS5) has its own thread.
@@ -394,6 +410,8 @@ int parse_history(const char *t, std::size_t len, Log &log, std::uint64_t now) n
         read_from(d, d.get(c, "from"), in.from, sizeof in.from);
         if (d.type(d.get(c, "id")) == json::Type::number)
             in.id = d.integer(d.get(c, "id"));
+        if (d.type(d.get(c, "x")) == json::Type::number)
+            in.x = static_cast<int>(d.integer(d.get(c, "x")));
         const int q = d.get(c, "quick");
         if (d.type(q) == json::Type::number)
             in.quick = d.integer(q) >= 1 && d.integer(q) <= kQuick ? static_cast<int>(d.integer(q)) : 0;
@@ -438,6 +456,8 @@ void Log::add(const char *from, int quick, const char *text, std::uint64_t now, 
         {
             ++last.times;
             last.at_us = now;
+            // a history line is nobody's; with our own words counted on it, it is ours (add_echo)
+            last.mine = last.mine || mine;
             if (!mine)
                 ++unread_;
             return;

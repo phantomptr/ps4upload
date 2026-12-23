@@ -53,11 +53,11 @@ chmodSync(path.join(bin, "gh"), 0o755);
 writeFileSync(path.join(bin, "mktemp"), `#!/usr/bin/env bash\nexec /usr/bin/mktemp "$@" "${work}/tmp.XXXXXX"\n`);
 chmodSync(path.join(bin, "mktemp"), 0o755);
 
-/** Runs the script on a release with every file but `without`; what `gh` was asked goes along. */
-function verify(flag, without = []) {
+/** Runs the script on a release with every file but `without`, the Linux app `linuxApp` bytes big; what `gh` was asked goes along. */
+function verify(flag, without = [], linuxApp = 190 * 1024 * 1024) {
   const view = path.join(work, "view.json");
   const log = path.join(work, "gh.log");
-  const assets = [...required, ...optional].filter((n) => !without.includes(n)).map((name) => ({ name, size: 9 }));
+  const assets = [...required, ...optional].filter((n) => !without.includes(n)).map((name) => ({ name, size: /^PS4Upload-.*linux.*\.(AppImage|zip)$/.test(name) ? linuxApp : 9 }));
   writeFileSync(view, JSON.stringify({ isPrerelease: true, isDraft: false, url: "https://example.test", assets }));
   writeFileSync(log, "");
   const r = spawnSync(path.join(here, "verify-release.sh"), [`v${V}`, ...(flag ? [flag] : [])], {
@@ -98,4 +98,11 @@ test("a promotion that fails a deep check promotes nothing", () => {
 
 test("a missing Android app stays a note", () => {
   assert.equal(verify("--promote", [`PS4Upload-${V}-android.apk`]).code, 0);
+});
+
+test("a Linux app too small to be one is not promoted", () => {
+  const r = verify("--promote", [], 9 * 1024 * 1024);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /FAIL {2}too small to hold the app .*linux-x64\.AppImage/);
+  assert.doesNotMatch(r.gh, /release edit/);
 });

@@ -61,6 +61,7 @@ the PS4 first. Use GoldHEN or nexHEN, not both at once.
 |---|---|---|
 | 6.50 to 13.50 | The ELF loader's newest release (**v0.7**) | Works by itself |
 | 5.05, 5.50, 5.55, 5.56, 6.00, 6.20 | The ELF loader **v0.4**: newer ones are reported not to start there | Works by itself |
+| 4.00 to 5.03, 5.07, 5.53, 6.02 | The ELF loader that comes with PS4Upload; the app sends it for you. Not tried on these yet | From 4.74: works by itself |
 | 13.52, 14.00, 14.02, 14.04 | The ELF loader that comes with PS4Upload; the app sends it for you. Not tried on these yet | Works by itself |
 
 nexHEN's page lists firmware 4.74 to 14.04. This table is made from the projects' own pages and

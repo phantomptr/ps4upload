@@ -82,6 +82,9 @@ class Log
     void add(const char *from, int quick, const char *text, std::uint64_t now_us, bool mine) noexcept;
     // A line from the engine: with an id it replaces the same id's line ("x" times), else as add().
     void add_line(const Incoming &in, std::uint64_t now_us, bool mine) noexcept;
+    // Our own line, back from the engine: gives the one shown already its id, or adds it when the
+    // history took it.
+    void add_echo(const Incoming &in, std::uint64_t now_us) noexcept;
     int size() const noexcept
     {
         return n_;

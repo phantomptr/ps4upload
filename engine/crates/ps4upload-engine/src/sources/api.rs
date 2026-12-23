@@ -660,6 +660,9 @@ async fn walk_as(
         .with_fs(&r.store, &p.connection_id, |fs| {
             let at = p.path.clone();
             async move {
+                if whole {
+                    fs.forget_unread(&at);
+                }
                 let found = fs.walk(&at, limit).await?;
                 if whole {
                     super::listed_whole(&*fs, &at, true)?;

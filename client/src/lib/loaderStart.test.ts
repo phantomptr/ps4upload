@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { EngineError, type PayloadSource } from "../api/engine";
-import { ELF_LOADER_ID, LOADER_START_WAIT_MS, elfLoaderFile, elfLoaderFor, firmwareNumber, FIRMWARE_CHOICES, isLoaderClosed, showLoaderHelp, startElfLoader, type LoaderStep } from "./loaderStart";
+import { ELF_LOADER_ID, LOADER_START_WAIT_MS, elfLoaderFile, elfLoaderFor, firmwareNumber, FIRMWARE_CHOICES, LOADER_TABLE, isLoaderClosed, showLoaderHelp, startElfLoader, type LoaderStep } from "./loaderStart";
 
 const closed = new EngineError("http", "connect 192.0.2.10:9021: Connection refused", 502, "loader_closed");
 const copy = (tag: string) => ({ tag, file: "elfldr.elf", path: `/kept/${tag}/elfldr.elf`, size: 1, sha256: "", downloadedAt: 0 });
@@ -45,7 +45,22 @@ describe("the ELF loader for a firmware", () => {
 
   it("is asked for where the firmware is not known, with an answer for each choice", () => {
     expect(elfLoaderFor(undefined)).toEqual({ kind: "ask" });
-    expect(FIRMWARE_CHOICES.map((c) => elfLoaderFor(c.firmware).kind)).toEqual(["tag", "newest", "own"]);
+    expect(FIRMWARE_CHOICES.map((c) => elfLoaderFor(c.firmware).kind)).toEqual(["own", "tag", "newest", "own"]);
+  });
+});
+
+describe("the firmwares to choose from", () => {
+  it("have every firmware of the table, each with what it needs", () => {
+    const inLabel = (label: string, fw: number) =>
+      label.split(", ").some((part) => {
+        const [from, to = from] = part.split(" – ").map((t) => firmwareNumber(t) ?? 0);
+        return fw >= from && fw <= to;
+      });
+    for (const fw of [...LOADER_TABLE.own.firmwares, ...LOADER_TABLE.old.firmwares, 650, 900, 1350]) {
+      const text = `${Math.floor(fw / 100)}.${String(fw % 100).padStart(2, "0")}`;
+      const chips = FIRMWARE_CHOICES.filter((c) => inLabel(c.label, fw));
+      expect(chips.map((c) => elfLoaderFor(c.firmware)), text).toEqual([elfLoaderFor(text)]);
+    }
   });
 });
 

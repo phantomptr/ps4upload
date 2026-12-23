@@ -420,6 +420,18 @@ pub fn is_elf(image: &[u8]) -> bool {
     image.starts_with(b"\x7FELF")
 }
 
+/// Whether an ELF `image` ends its section headers past its own header. The ELF loader works out
+/// from them how much to read; without them it writes past its buffer and may stop.
+pub fn has_section_table(image: &[u8]) -> bool {
+    const HEADER: u64 = 64;
+    let (Some(at), Some(n)) = (image.get(40..48), image.get(60..62)) else {
+        return false;
+    };
+    let at = u64::from_le_bytes(at.try_into().unwrap_or_default());
+    let n = u16::from_le_bytes(n.try_into().unwrap_or_default());
+    n > 0 && at >= HEADER && at < image.len() as u64
+}
+
 /// Sends a raw (non-ELF) payload, such as a `.bin` for a loader that takes raw code, as it is:
 /// the size cap, then the same connect, stream and half-close as [`send_payload_with`]. Never
 /// the helper, so nothing is stamped or stopped. Blocking.

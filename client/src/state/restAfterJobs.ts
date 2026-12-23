@@ -50,7 +50,9 @@ const quietLeft = new Map<string, number>();
 
 async function check(addr: string) {
   timers.delete(addr);
-  if (!consoleSettings(addr).restAfterJobs || busyNow(addr)) return;
+  if (!consoleSettings(addr).restAfterJobs) return;
+  // A download, a copy or a delete goes on: nothing else looks again when it ends.
+  if (busyNow(addr)) return later(addr);
   const used = await inUse(addr);
   if (timers.has(addr)) return;
   if (used === null) {
@@ -69,7 +71,8 @@ async function check(addr: string) {
     return later(addr);
   }
   quietLeft.delete(addr);
-  if (!consoleSettings(addr).restAfterJobs || busyNow(addr)) return;
+  if (!consoleSettings(addr).restAfterJobs) return;
+  if (busyNow(addr)) return later(addr);
   logAction("rest mode after the jobs finished");
   powerControl(addr, "rest").then(
     () => pushNotice("success", tr("rest_after_done")),
