@@ -138,6 +138,7 @@ describe("remote play API", () => {
     const e = (reason: string) => new EngineError("http", "x", 409, reason);
     expect(explainRemotePlayError(e("not_answering")).key).toBe("rp_err_not_answering");
     expect(explainRemotePlayError(e("no_account")).key).toBe("rp_err_no_account");
+    expect(explainRemotePlayError(e("no_online_id")).key).toBe("rp_err_no_online_id");
     expect(explainRemotePlayError(e("not_registered")).key).toBe("rp_err_not_registered");
     expect(explainRemotePlayError(e("busy")).key).toBe("rp_err_busy");
     expect(explainRemotePlayError(e("refused")).key).toBe("rp_err_refused");

@@ -278,6 +278,32 @@ pub(crate) async fn name_of_account(st: &AppState, addr: &str, account: &str) ->
         .map(str::to_string)
 }
 
+/// The online ID of the user with this account (base64) on the PS4, through the helper.
+pub(crate) async fn online_id_of_account(
+    st: &AppState,
+    addr: &str,
+    account: &str,
+) -> Option<String> {
+    let call = |m: u16, b: Value| crate::api::text_call_value(st, Some(addr.to_string()), m, b);
+    let v = call(gen::METHOD_USER_LIST, json!({})).await.ok()?;
+    let slot = v["users"].as_array()?.iter().find(|u| {
+        u["state"]["account_id"]
+            .as_str()
+            .and_then(account_b64)
+            .as_deref()
+            == Some(account.trim())
+    })?["slot"]
+        .as_u64()?;
+    let v = call(gen::METHOD_PROFILE_NP_STATE, json!({ "slot": slot }))
+        .await
+        .ok()?;
+    v["online_id"]
+        .as_str()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_string)
+}
+
 // ------------------------------------------------------------------ During a session
 
 /// One reading: the user in front (0: nobody) and its account.

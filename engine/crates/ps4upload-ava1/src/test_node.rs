@@ -73,6 +73,8 @@ struct NodeState {
     rp_calls: Vec<serde_json::Value>,
     /// What `rp.status` says of pairing with no number to type.
     rp_auto_pair: bool,
+    /// The online ID of slot 2.
+    online_id: String,
     /// Methods it refuses: how many times more, and with which code ([`TestNode::refuse`]).
     refused: std::collections::HashMap<u16, (usize, u16)>,
     /// What runs there, as `node.status` says it in its caps; None, a helper that does not say.
@@ -698,7 +700,8 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             match method {
                 gen::METHOD_PROFILE_NP_STATE => text(json!({
                     "ok": true, "slot": slot, "user_id": uid, "activated": slot == 2,
-                    "signed_in": false, "online_id": "", "dob": "", "sub_account": 0,
+                    "signed_in": false,
+                    "online_id": if slot == 2 { st.online_id.as_str() } else { "" }, "dob": "", "sub_account": 0,
                     "offline_adult": null, "age": null, "login_flag": 6,
                     "files": { "auth_dat": false, "config_dat": true, "account_dat": false, "token_dat": false },
                     "backup": slot == 2 && st.np_backup, "backup_slot": if slot == 2 && st.np_backup { 2 } else { 0 },
@@ -1460,6 +1463,10 @@ impl TestNode {
     /// The game in front from now on; None: no game runs.
     pub fn set_game(&self, title: Option<&str>) {
         self.state.lock().unwrap().game = title.map(String::from);
+    }
+
+    pub fn set_online_id(&self, id: &str) {
+        self.state.lock().unwrap().online_id = id.to_string();
     }
 
     pub fn set_rp_auto_pair(&self, can: bool) {

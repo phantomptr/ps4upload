@@ -97,6 +97,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   wrong_pin: "rp_err_wrong_pin",
   not_answering: "rp_err_not_answering",
   no_account: "rp_err_no_account",
+  no_online_id: "rp_err_no_online_id",
   not_registered: "rp_err_not_registered",
   // Uploading an archive (extracted on the way).
   archive_unsupported: "err_archive_unsupported",

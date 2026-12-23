@@ -4673,6 +4673,13 @@
               "console"
             ]
           },
+          "online_id": {
+            "description": "The same user's online ID, which a PS4 below firmware 7.00 is paired with; read from the\nPS4 through the helper when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "pin": {
             "type": [
               "string",
@@ -31071,7 +31078,7 @@
     },
     "/api/ps4/rp/regist": {
       "post": {
-        "description": "`POST /api/ps4/rp/regist {addr, pin, account_id?}` → `{ok, nickname, mac}`.",
+        "description": "`POST /api/ps4/rp/regist {addr, pin, account_id?, online_id?}` → `{ok, nickname, mac}`.",
         "requestBody": {
           "content": {
             "application/json": {

@@ -39,9 +39,12 @@ pub const SESSION_INIT_CLOSED: &str = "the PS4 closed the session start without 
 /// Session and ctrl share the registration port.
 pub(crate) const SESSION_PORT: u16 = 9295;
 pub(crate) const KEY_SIZE: usize = 16;
-pub(crate) use crate::rp_regist::RP_VERSION;
-/// The session start path, PS4 on system software 8.0 and later.
-const SESSION_INIT_PATH: &str = "/sie/ps4/rp/sess/init";
+use crate::rp_regist::ECHO_B;
+use crate::rp_version::RpVersion;
+/// `echo_a` in rpcrypt.c, `ECHO_A` in legacy.ts: the pre-8.0 ambassador.
+const ECHO_A: [u8; KEY_SIZE] = [
+    0x01, 0x49, 0x87, 0x9b, 0x65, 0x39, 0x8b, 0x39, 0x4b, 0x3a, 0x8d, 0x48, 0xc3, 0x0a, 0xef, 0x51,
+];
 /// The most of a session start reply that is read: it is a few hundred bytes of headers.
 const RP_REPLY_MAX: usize = 64 * 1024;
 
@@ -88,29 +91,60 @@ fn hex16(s: &str) -> Result<[u8; KEY_SIZE]> {
     Ok(out)
 }
 
+/// The "ambassador", with the protocol whose IV key goes with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ambassador {
+    pub(crate) version: RpVersion,
+    pub(crate) bytes: [u8; KEY_SIZE],
+}
+
 /// The "ambassador": the nonce transformed so it can key the IV.
 ///
 /// PS4 form (rpcrypt.c `bright_ambassador`, the ISC source's `transformServerNonceForAuth`): each byte
 /// has 0x36 and its index added, then is XORed with a table entry chosen by the nonce's first
-/// byte.
-pub(crate) fn ambassador(nonce: &[u8; KEY_SIZE]) -> [u8; KEY_SIZE] {
-    let off = (nonce[0] >> 3) as usize * 0x70;
+/// byte. Before 8.0 (`bright_ambassador_ps4_pre10`): `(nonce[i] - i - 0x27) ^ echo_a[i]`.
+pub(crate) fn ambassador(version: RpVersion, nonce: &[u8; KEY_SIZE]) -> Ambassador {
     let mut out = [0u8; KEY_SIZE];
+    if version.pre10() {
+        for (i, o) in out.iter_mut().enumerate() {
+            *o = nonce[i].wrapping_sub(i as u8).wrapping_sub(0x27) ^ ECHO_A[i];
+        }
+        return Ambassador {
+            version,
+            bytes: out,
+        };
+    }
+    let off = (nonce[0] >> 3) as usize * 0x70;
     for (i, o) in out.iter_mut().enumerate() {
         let v = nonce[i].wrapping_add(0x36).wrapping_add(i as u8);
         *o = v ^ PS4_AUTH_NONCE_KEY[off + i];
     }
-    out
+    Ambassador {
+        version,
+        bytes: out,
+    }
 }
 
 /// The "bright": the AES key for the ctrl cipher, mixed from the RP-Key, the nonce, and a second
 /// table chosen by the nonce's byte 7.
 ///
 /// PS4 form (rpcrypt.c `bright_ambassador`, the ISC source's `generateAuthSeed`):
-/// `((key[i] ^ morning[i]) + 0x21 + i) ^ nonce[i]`.
-pub(crate) fn bright(nonce: &[u8; KEY_SIZE], morning: &[u8; KEY_SIZE]) -> [u8; KEY_SIZE] {
-    let off = (nonce[7] >> 3) as usize * 0x70;
+/// `((key[i] ^ morning[i]) + 0x21 + i) ^ nonce[i]`. Before 8.0:
+/// `(morning[i] - i + 0x34) ^ echo_b[i] ^ nonce[i]`.
+pub(crate) fn bright(
+    version: RpVersion,
+    nonce: &[u8; KEY_SIZE],
+    morning: &[u8; KEY_SIZE],
+) -> [u8; KEY_SIZE] {
     let mut out = [0u8; KEY_SIZE];
+    if version.pre10() {
+        for (i, o) in out.iter_mut().enumerate() {
+            let v = morning[i].wrapping_sub(i as u8).wrapping_add(0x34);
+            *o = v ^ ECHO_B[i] ^ nonce[i];
+        }
+        return out;
+    }
+    let off = (nonce[7] >> 3) as usize * 0x70;
     for (i, o) in out.iter_mut().enumerate() {
         let v = (PS4_AUTH_SEED_KEY[off + i] ^ morning[i])
             .wrapping_add(0x21)
@@ -125,11 +159,11 @@ pub(crate) fn bright(nonce: &[u8; KEY_SIZE], morning: &[u8; KEY_SIZE]) -> [u8; K
 /// reproduce each IV in turn.
 pub(crate) fn auth_encrypt(
     bright: &[u8; 16],
-    ambassador: &[u8; 16],
+    ambassador: &Ambassador,
     counter: u64,
     data: &[u8],
 ) -> Vec<u8> {
-    let iv = generate_iv(ambassador, counter);
+    let iv = generate_iv(ambassador.version, &ambassador.bytes, counter);
     let mut buf = data.to_vec();
     Aes128CfbEnc::new(bright.into(), &iv.into()).encrypt(&mut buf);
     buf
@@ -139,11 +173,11 @@ pub(crate) fn auth_encrypt(
 /// request fields, on its own counter.
 pub(crate) fn auth_decrypt(
     bright: &[u8; 16],
-    ambassador: &[u8; 16],
+    ambassador: &Ambassador,
     counter: u64,
     data: &[u8],
 ) -> Vec<u8> {
-    let iv = generate_iv(ambassador, counter);
+    let iv = generate_iv(ambassador.version, &ambassador.bytes, counter);
     let mut buf = data.to_vec();
     Aes128CfbDec::new(bright.into(), &iv.into()).decrypt(&mut buf);
     buf
@@ -187,8 +221,8 @@ fn session_init_silence(e: &std::io::Error, wait: Duration) -> anyhow::Error {
 /// A session init answered slower than this is logged at info: the console had work to do first.
 const SESSION_INIT_SLOW: Duration = Duration::from_millis(500);
 
-/// The session init request (session.c's `session_request_fmt` with the PS4_10 path).
-fn session_init_request(host: &str, regist_key: &[u8; KEY_SIZE]) -> String {
+/// The session init request (session.c's `session_request_fmt` with the path of its protocol).
+fn session_init_request(host: &str, version: RpVersion, regist_key: &[u8; KEY_SIZE]) -> String {
     // Registration keys are hex-encoded over their significant bytes: the field is NUL-padded
     // and the console wants only the text before the pad.
     let end = regist_key.iter().position(|b| *b == 0).unwrap_or(KEY_SIZE);
@@ -197,13 +231,15 @@ fn session_init_request(host: &str, regist_key: &[u8; KEY_SIZE]) -> String {
         .map(|b| format!("{b:02x}"))
         .collect();
     format!(
-        "GET {SESSION_INIT_PATH} HTTP/1.1\r\n\
+        "GET {} HTTP/1.1\r\n\
          Host: {host}:{SESSION_PORT}\r\n\
          User-Agent: remoteplay Windows\r\n\
          Connection: close\r\n\
          Content-Length: 0\r\n\
          RP-Registkey: {regist_key_hex}\r\n\
-         Rp-Version: {RP_VERSION}\r\n\r\n"
+         Rp-Version: {}\r\n\r\n",
+        version.init_path(),
+        version.as_str()
     )
 }
 
@@ -215,20 +251,69 @@ pub(crate) fn session_addr(host: &str) -> Result<std::net::SocketAddr> {
     }
 }
 
+/// What the console answered the session request with: its nonce, and the protocol it was asked in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Nonce {
+    pub version: RpVersion,
+    pub bytes: [u8; KEY_SIZE],
+}
+
 /// Stage 1: the unencrypted session request. Returns the 16-byte nonce.
-pub(crate) fn session_init(host: &str, regist_key: &[u8; KEY_SIZE]) -> Result<[u8; KEY_SIZE]> {
+pub(crate) fn session_init(host: &str, regist_key: &[u8; KEY_SIZE]) -> Result<Nonce> {
     let addr = session_addr(host)?;
     session_init_at(&crate::net::console_host(host), addr, regist_key)
 }
 
-/// [`session_init`] against `addr` (the console's 9295, or a test's fake console).
+/// The console speaks another protocol than it was asked in, and said which.
+#[derive(Debug)]
+struct OtherVersion(RpVersion);
+
+impl std::fmt::Display for OtherVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the PS4 speaks Remote Play {}", self.0.as_str())
+    }
+}
+
+impl std::error::Error for OtherVersion {}
+
+/// Reasons that go with a wrong `RP-Version`: the version itself, and "unknown" (session.c).
+const VERSION_REASONS: [&str; 2] = ["80108b11", "80108bff"];
+
+/// [`session_init`] against `addr` (the console's 9295, or a test's fake console). Asked as 8.0
+/// and later speak; an older PS4 refuses that and names its own, which is asked next. A refusal
+/// takes no slot. Twice at most, as session.c does: a PS4 may name one more.
 fn session_init_at(
     host: &str,
     addr: std::net::SocketAddr,
     regist_key: &[u8; KEY_SIZE],
-) -> Result<[u8; KEY_SIZE]> {
+) -> Result<Nonce> {
+    let mut version = RpVersion::V10;
+    for _ in 0..2 {
+        match session_init_as(host, addr, version, regist_key) {
+            Err(e) => match e.downcast_ref::<OtherVersion>() {
+                Some(OtherVersion(v)) => {
+                    crate::core_debug!("rp session init: {host}: {e}; asking in that");
+                    version = *v;
+                }
+                None => return Err(e),
+            },
+            ok => return ok,
+        }
+    }
+    session_init_as(host, addr, version, regist_key)
+}
+
+fn session_init_as(
+    host: &str,
+    addr: std::net::SocketAddr,
+    version: RpVersion,
+    regist_key: &[u8; KEY_SIZE],
+) -> Result<Nonce> {
     let t0 = std::time::Instant::now();
-    crate::core_debug!("rp session init: {host} ({addr}) asking, Rp-Version {RP_VERSION}");
+    crate::core_debug!(
+        "rp session init: {host} ({addr}) asking, Rp-Version {}",
+        version.as_str()
+    );
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(10)).map_err(|e| {
         crate::core_debug!(
             "rp session init: {host}: connect failed after {} ms: {e}",
@@ -238,7 +323,7 @@ fn session_init_at(
     })?;
     stream.set_write_timeout(Some(Duration::from_secs(10)))?;
     stream
-        .write_all(session_init_request(host, regist_key).as_bytes())
+        .write_all(session_init_request(host, version, regist_key).as_bytes())
         .map_err(|e| anyhow!("sending session init: {e}"))?;
     stream.flush().ok();
     // Our side stays open until the answer: ps5upload saw a PS5 treat an early FIN as the client
@@ -285,6 +370,16 @@ fn session_init_at(
             .find(|(k, _)| k == "rp-application-reason")
             .map(|(_, v)| v.as_str())
             .unwrap_or("no reason given");
+        let theirs = reply
+            .headers
+            .iter()
+            .find(|(k, _)| k == "rp-version")
+            .and_then(|(_, v)| RpVersion::parse(v));
+        if let Some(v) = theirs.filter(|v| *v != version) {
+            if VERSION_REASONS.contains(&reason.to_ascii_lowercase().as_str()) {
+                return Err(OtherVersion(v).into());
+            }
+        }
         bail!("session init refused (HTTP {}): {reason}", reply.code);
     }
     let nonce_b64 = reply
@@ -296,8 +391,9 @@ fn session_init_at(
     let nonce = base64::engine::general_purpose::STANDARD
         .decode(nonce_b64.trim())
         .map_err(|e| anyhow!("RP-Nonce not base64: {e}"))?;
-    <[u8; KEY_SIZE]>::try_from(nonce.as_slice())
-        .map_err(|_| anyhow!("RP-Nonce was {} bytes, expected {KEY_SIZE}", nonce.len()))
+    let bytes = <[u8; KEY_SIZE]>::try_from(nonce.as_slice())
+        .map_err(|_| anyhow!("RP-Nonce was {} bytes, expected {KEY_SIZE}", nonce.len()))?;
+    Ok(Nonce { version, bytes })
 }
 
 /// Read one HTTP answer: up to the end of its head and the `Content-Length` body after it, or
@@ -378,14 +474,14 @@ mod tests {
     #[test]
     fn ambassador_and_bright_match_the_reference_implementations() {
         assert_eq!(
-            ambassador(&NONCE),
+            ambassador(RpVersion::V10, &NONCE).bytes,
             [
                 0x92, 0xbe, 0xe2, 0x19, 0xb9, 0xd5, 0xb1, 0xab, 0xc6, 0x49, 0x45, 0x77, 0xa4, 0x21,
                 0xe9, 0xbd,
             ]
         );
         assert_eq!(
-            bright(&NONCE, &MORNING),
+            bright(RpVersion::V10, &NONCE, &MORNING),
             [
                 0x67, 0x40, 0x8c, 0x5e, 0x65, 0x66, 0x5a, 0xd2, 0x91, 0xa8, 0x32, 0xeb, 0xe2, 0xd9,
                 0x0a, 0xbb,
@@ -399,8 +495,8 @@ mod tests {
     /// RP-StartBitrate). No upstream test covers PS4_10 field encryption.
     #[test]
     fn each_field_encrypts_on_its_counter_as_the_c_source_does() {
-        let amb = ambassador(&NONCE);
-        let brt = bright(&NONCE, &MORNING);
+        let amb = ambassador(RpVersion::V10, &NONCE);
+        let brt = bright(RpVersion::V10, &NONCE, &MORNING);
         let mut regist_key = [0u8; 16];
         regist_key[..8].copy_from_slice(b"31613262");
         assert_eq!(
@@ -427,10 +523,16 @@ mod tests {
     fn the_table_offset_tracks_the_nonce() {
         let mut n2 = NONCE;
         n2[0] ^= 0x80;
-        assert_ne!(ambassador(&NONCE), ambassador(&n2));
+        assert_ne!(
+            ambassador(RpVersion::V10, &NONCE),
+            ambassador(RpVersion::V10, &n2)
+        );
         let mut n3 = NONCE;
         n3[7] ^= 0x80;
-        assert_ne!(bright(&NONCE, &MORNING), bright(&n3, &MORNING));
+        assert_ne!(
+            bright(RpVersion::V10, &NONCE, &MORNING),
+            bright(RpVersion::V10, &n3, &MORNING)
+        );
     }
 
     /// A fake console's 9295 for one session init: reads the request, then `answer` decides.
@@ -492,7 +594,7 @@ mod tests {
         let mut key = [0u8; KEY_SIZE];
         key[..8].copy_from_slice(&[0x5a; 8]);
         let nonce = session_init_at("ps4.test", addr, &key).unwrap();
-        assert_eq!(nonce, TEST_NONCE);
+        assert_eq!((nonce.version, nonce.bytes), (RpVersion::V10, TEST_NONCE));
         assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());
         let req = t.join().unwrap();
         assert!(
@@ -563,11 +665,116 @@ mod tests {
         });
         let t0 = std::time::Instant::now();
         assert_eq!(
-            session_init_at("ps4.test", addr, &[1; KEY_SIZE]).unwrap(),
+            session_init_at("ps4.test", addr, &[1; KEY_SIZE])
+                .unwrap()
+                .bytes,
             TEST_NONCE
         );
         assert!(t0.elapsed() < Duration::from_millis(1500));
         t.join().unwrap();
+    }
+
+    /// Upstream's own vectors for a PS4 before 8.0: test/rpcrypt.c `test_bright_ambassador_ps4_pre10`,
+    /// `test_iv_ps4_pre10`, `test_encrypt_ps4_pre10` and `test_decrypt_ps4_pre10`.
+    #[test]
+    fn the_older_keys_match_the_reference_implementation() {
+        let nonce = [
+            0x43, 0x09, 0x67, 0xae, 0x36, 0x4b, 0x1c, 0x45, 0x26, 0x62, 0x37, 0x7a, 0xbf, 0x3f,
+            0xe9, 0x39,
+        ];
+        let morning = [
+            0xd2, 0x78, 0x9f, 0x51, 0x85, 0xa7, 0x99, 0xa2, 0x44, 0x52, 0x77, 0x9c, 0x2b, 0x83,
+            0xcf, 0x07,
+        ];
+        for v in [RpVersion::V8, RpVersion::V9] {
+            let brt = bright(v, &nonce, &morning);
+            let amb = ambassador(v, &nonce);
+            assert_eq!(
+                brt,
+                [
+                    0xa4, 0x4e, 0x2a, 0x16, 0x5e, 0x20, 0xd3, 0x0f, 0xaa, 0x11, 0x8b, 0xc7, 0x7c,
+                    0xa7, 0xdc, 0x11
+                ]
+            );
+            assert_eq!(
+                amb.bytes,
+                [
+                    0x1d, 0xa8, 0xb9, 0x1f, 0x6e, 0x26, 0x64, 0x2e, 0xbc, 0x08, 0x8b, 0x00, 0x4f,
+                    0x01, 0x5b, 0x52
+                ]
+            );
+            assert_eq!(
+                generate_iv(v, &amb.bytes, 0),
+                [
+                    0x06, 0x29, 0xbe, 0x04, 0xe9, 0x91, 0x1c, 0x48, 0xb4, 0x5c, 0x02, 0x6d, 0xb7,
+                    0xb7, 0x88, 0x46
+                ]
+            );
+            let at = 0x0102_0304_0506_0708;
+            assert_eq!(
+                generate_iv(v, &amb.bytes, at),
+                [
+                    0x3f, 0xd0, 0x83, 0x0a, 0xc7, 0x30, 0xfc, 0x56, 0x75, 0x2d, 0xbe, 0xb8, 0x2c,
+                    0x68, 0xa7, 0x04
+                ]
+            );
+            assert_eq!(
+                auth_encrypt(&brt, &amb, at, &[0x13, 0x37, 0xc0, 0xff, 0xee]),
+                [0x40, 0x48, 0x63, 0xeb, 0xb4]
+            );
+            assert_eq!(
+                auth_decrypt(&brt, &amb, at, &[0x8d, 0xd2, 0x1d, 0xfb]),
+                [0xde, 0xad, 0xbe, 0xef]
+            );
+        }
+    }
+
+    /// A PS4 before 8.0 refuses the first request and names its version: asked again in that, on
+    /// its own path. "5.0" means 9.0.
+    #[test]
+    fn an_older_ps4_is_asked_again_in_its_own_version() {
+        for (says, reason, want) in [
+            ("8.0", "80108bff", RpVersion::V8),
+            ("5.0", "80108b11", RpVersion::V9),
+        ] {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let addr = l.local_addr().unwrap();
+            let t = std::thread::spawn(move || {
+                let mut asked = Vec::new();
+                for turn in 0..2 {
+                    let (mut c, _) = l.accept().unwrap();
+                    c.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                    let mut req = Vec::new();
+                    let mut b = [0u8; 512];
+                    while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        let n = c.read(&mut b).unwrap();
+                        assert!(n > 0);
+                        req.extend_from_slice(&b[..n]);
+                    }
+                    let answer = if turn == 0 {
+                        format!(
+                            "HTTP/1.1 403 Forbidden\r\nRP-Version: {says}\r\n\
+                             RP-Application-Reason: {reason}\r\nContent-Length: 0\r\n\r\n"
+                        )
+                    } else {
+                        nonce_reply()
+                    };
+                    c.write_all(answer.as_bytes()).unwrap();
+                    asked.push(String::from_utf8(req).unwrap());
+                }
+                asked
+            });
+            let n = session_init_at("ps4.test", addr, &[1; KEY_SIZE]).unwrap();
+            assert_eq!((n.version, n.bytes), (want, TEST_NONCE));
+            let asked = t.join().unwrap();
+            assert!(asked[0].contains("Rp-Version: 10.0\r\n"), "{}", asked[0]);
+            assert!(
+                asked[1].starts_with("GET /sce/rp/session HTTP/1.1\r\n"),
+                "{}",
+                asked[1]
+            );
+            assert!(asked[1].contains(&format!("Rp-Version: {}\r\n", want.as_str())));
+        }
     }
 
     #[test]

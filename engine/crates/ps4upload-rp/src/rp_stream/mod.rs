@@ -54,9 +54,10 @@ pub use crate::rp_login_pin::{
 };
 use crate::rp_regist::split_http;
 use crate::rp_session::{
-    ambassador, auth_decrypt, auth_encrypt, b64, bright, make_did, session_init, SessionCreds,
-    KEY_SIZE, RP_VERSION, SESSION_PORT,
+    ambassador, auth_decrypt, auth_encrypt, b64, bright, make_did, session_init, Ambassador, Nonce,
+    SessionCreds, SESSION_PORT,
 };
+use crate::rp_version::RpVersion;
 
 use self::crypto::{Ecdh, GkCrypt, HANDSHAKE_KEY_SIZE};
 use self::proto::Message;
@@ -76,8 +77,6 @@ const RTT_MS: u32 = 1;
 /// Takion protocol version a PS4 speaks (`target_is_ps5(…) ? 12 : 9` in
 /// streamconnection.c); sent as BIG's client version.
 pub const TAKION_VERSION: u32 = 9;
-/// The ctrl path, PS4 on system software 8.0 and later.
-const CTRL_PATH: &str = "/sie/ps4/rp/sess/ctrl";
 /// A PS4's microphone packets have no extra byte after the header (a PS5's have one).
 const MIC_PS5_FORM: bool = false;
 
@@ -244,7 +243,7 @@ struct Ctrl {
     /// the first four), and the keys it runs on.
     counter_local: u64,
     brt: [u8; 16],
-    amb: [u8; 16],
+    amb: Ambassador,
     /// The console's keyboard opening, changing and closing (sessions with `keyboard`).
     keyboard: Option<mpsc::Receiver<KeyboardEvent>>,
     /// The number of our last keyboard text message.
@@ -287,22 +286,34 @@ fn resolve(host: &str, port: u16) -> Result<SocketAddr> {
 }
 
 /// The ctrl request (ctrl.c's `request_fmt` for a PS4_10 target: `RP-StartBitrate`, no
-/// `RP-PadProcNo`, no `RP-StreamingType`).
-fn ctrl_request(host: &str, auth: &str, did: &str, ostype: &str, bitrate: &str) -> String {
+/// `RP-PadProcNo`, no `RP-StreamingType`; before 8.0 no `RP-StartBitrate` either: `None`).
+fn ctrl_request(
+    host: &str,
+    version: RpVersion,
+    auth: &str,
+    did: &str,
+    ostype: &str,
+    bitrate: Option<&str>,
+) -> String {
+    let bitrate = bitrate
+        .map(|b| format!("RP-StartBitrate: {b}\r\n"))
+        .unwrap_or_default();
     format!(
-        "GET {CTRL_PATH} HTTP/1.1\r\n\
+        "GET {} HTTP/1.1\r\n\
          Host: {host}:{SESSION_PORT}\r\n\
          User-Agent: remoteplay Windows\r\n\
          Connection: keep-alive\r\n\
          Content-Length: 0\r\n\
          RP-Auth: {auth}\r\n\
-         RP-Version: {RP_VERSION}\r\n\
+         RP-Version: {}\r\n\
          RP-Did: {did}\r\n\
          RP-ControllerType: 3\r\n\
          RP-ClientType: 11\r\n\
          RP-OSType: {ostype}\r\n\
          RP-ConPath: 1\r\n\
-         RP-StartBitrate: {bitrate}\r\n\r\n"
+         {bitrate}\r\n",
+        version.ctrl_path(),
+        version.as_str()
     )
 }
 
@@ -314,7 +325,7 @@ fn ctrl_request(host: &str, auth: &str, did: &str, ostype: &str, bitrate: &str) 
 fn server_type(
     reply: &crate::rp_regist::HttpReply,
     brt: &[u8; 16],
-    amb: &[u8; 16],
+    amb: &Ambassador,
 ) -> (Option<u8>, u64) {
     let decoded = reply
         .headers
@@ -337,13 +348,14 @@ fn server_type(
 fn ctrl_open(
     host: &str,
     creds: &SessionCreds,
-    nonce: &[u8; KEY_SIZE],
+    nonce: &Nonce,
     shared_writer: bool,
     keyboard: bool,
     sink: &mut dyn StreamSink,
-) -> Result<(Ctrl, String, [u8; 16], [u8; 16])> {
-    let amb = ambassador(nonce);
-    let brt = bright(nonce, &creds.morning);
+) -> Result<(Ctrl, String, [u8; 16], Ambassador)> {
+    let version = nonce.version;
+    let amb = ambassador(version, &nonce.bytes);
+    let brt = bright(version, &nonce.bytes, &creds.morning);
     let mut counter = 0u64;
     let mut next = |data: &[u8]| {
         let enc = auth_encrypt(&brt, &amb, counter, data);
@@ -353,8 +365,8 @@ fn ctrl_open(
     let auth = next(&creds.regist_key);
     let did = next(&make_did(&creds.regist_key));
     let ostype = next(b"Win10.0.0\0");
-    // All zero: "let the console decide".
-    let bitrate = next(&[0u8; 4]);
+    // All zero: "let the console decide". Not asked before 8.0, and not counted.
+    let bitrate = (!version.pre10()).then(|| next(&[0u8; 4]));
     let mut counter_local = counter;
 
     let addr = crate::rp_session::session_addr(host)?;
@@ -367,7 +379,17 @@ fn ctrl_open(
         t0.elapsed().as_millis()
     );
     let host_only = crate::net::console_host(host);
-    s.write_all(ctrl_request(&host_only, &auth, &did, &ostype, &bitrate).as_bytes())?;
+    s.write_all(
+        ctrl_request(
+            &host_only,
+            version,
+            &auth,
+            &did,
+            &ostype,
+            bitrate.as_deref(),
+        )
+        .as_bytes(),
+    )?;
     let reply_wait = Duration::from_secs(15);
     s.set_read_timeout(Some(reply_wait))?;
 
@@ -513,7 +535,7 @@ fn await_session_id(
     s: &mut TcpStream,
     pending: &mut Vec<u8>,
     brt: &[u8; 16],
-    amb: &[u8; 16],
+    amb: &Ambassador,
     counter_local: &mut u64,
     remote_counter: &mut u64,
     sink: &mut dyn StreamSink,
@@ -1765,6 +1787,13 @@ pub fn start_stream<S: StreamSink + Send + 'static>(
 mod tests {
     use super::*;
 
+    fn v10(bytes: [u8; 16]) -> Ambassador {
+        Ambassador {
+            version: RpVersion::V10,
+            bytes,
+        }
+    }
+
     /// An automatic Wake & sign in (nobody to type the passcode) stops at the PS4's ask; with
     /// someone there, the ask and the answer go through.
     #[test]
@@ -1934,7 +1963,15 @@ mod tests {
     /// streaming type or pad proc number (those are a PS5's).
     #[test]
     fn the_ctrl_request_is_the_ps4_form() {
-        let r = ctrl_request("192.0.2.9", "AUTH", "DID", "OS", "BR");
+        let form = |v, bitrate| ctrl_request("192.0.2.9", v, "AUTH", "DID", "OS", bitrate);
+        let old = form(RpVersion::V9, None);
+        assert!(
+            old.starts_with("GET /sce/rp/session/ctrl HTTP/1.1\r\n"),
+            "{old}"
+        );
+        assert!(old.contains("RP-Version: 9.0\r\n"), "{old}");
+        assert!(old.ends_with("RP-ConPath: 1\r\n\r\n"), "{old}");
+        let r = form(RpVersion::V10, Some("BR"));
         assert_eq!(
             r,
             "GET /sie/ps4/rp/sess/ctrl HTTP/1.1\r\n\
@@ -1984,7 +2021,7 @@ mod tests {
 
     #[test]
     fn the_server_type_sets_the_consoles_first_counter() {
-        let (brt, amb) = ([3u8; 16], [5u8; 16]);
+        let (brt, amb) = ([3u8; 16], v10([5u8; 16]));
         let mut plain = [0u8; 16];
         plain[0] = 1; // a PS4 Pro
         let enc = auth_encrypt(&brt, &amb, 0, &plain);
@@ -2070,7 +2107,7 @@ mod tests {
 
     #[test]
     fn ctrl_message_layout_matches_the_protocol() {
-        let (brt, amb) = ([3u8; 16], [5u8; 16]);
+        let (brt, amb) = ([3u8; 16], v10([5u8; 16]));
         // ctrl_message_toggle_microphone(ctrl, false), sent as the fifth payload (counter 4,
         // after a PS4's four auth headers).
         let m = ctrl_message(0x36, &[0, 1, 1, 89], &brt, &amb, 4);

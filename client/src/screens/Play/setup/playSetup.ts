@@ -59,9 +59,9 @@ export function setupStates(i: SetupInput): Record<SetupKey, SetupState> {
   return { connect, user, account, signin, service, rest, pair, play };
 }
 
-/** Remote Play here speaks what a PS4 on firmware 8.00 or newer does; an older one refuses to pair
- *  (80108bff), and nothing in the steps changes that. Not known: not said. */
-export function tooOldForPlay(firmware: string | null | undefined): boolean {
+/** A PS4 below firmware 8.00 speaks an older Remote Play, which was never tried on one. Not known:
+ *  not said. */
+export function untestedForPlay(firmware: string | null | undefined): boolean {
   const fw = firmwareNumber(firmware);
   return fw !== null && fw < 800;
 }
