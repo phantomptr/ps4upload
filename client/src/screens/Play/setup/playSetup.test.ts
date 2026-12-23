@@ -36,6 +36,14 @@ describe("the steps of Play's setup", () => {
     expect(nextStep(s)).toBe("connect");
   });
 
+  it("a pairing the PS4 forgot: Pair is there, whatever else is not ticked", () => {
+    const s = at({ read: read(), np: np(), stale: true });
+    expect(s.pair).toBe("todo");
+    expect(nextStep(s)).toBe("pair");
+    expect(playReady(s)).toBe(false);
+    expect(setupStates({ ...fresh, stale: true }).pair).toBe("todo");
+  });
+
   it("open one after the other", () => {
     expect(nextStep(at({ read: null }))).toBe("user");
     expect(nextStep(at({ read: read({ signedIn: false, hasAccount: false }) }))).toBe("user");

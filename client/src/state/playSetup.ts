@@ -6,7 +6,9 @@
 import { create } from "zustand";
 
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { useRemotePlayStore } from "./remotePlay";
+import { chosenRpUser } from "../lib/rpUsers";
+import { useRemotePlayStore, type RpTarget } from "./remotePlay";
+import { useRpPairingStore } from "./rpPairing";
 
 const KEY = "ps4upload.play_setup.v1";
 
@@ -61,7 +63,14 @@ interface State extends Marks {
   setPlayed: (host: string) => void;
   /** The PS4 no longer recognises this pairing: Set up asks to pair again. Keys are kept. */
   markPairingStale: (host: string, pairing: string) => void;
+  /** That pairing works after all (a picture came through with it). */
+  clearPairingStale: (host: string, pairing: string) => void;
   setHomeHidden: (hidden: boolean) => void;
+}
+
+/** The pairing a stream plays with: the user it names, else the PS4's chosen one. */
+function pairingOf(t: RpTarget): string {
+  return t.user ?? chosenRpUser(useRpPairingStore.getState().byAddr[t.host]?.users ?? [])?.id ?? "";
 }
 
 export const usePlaySetupMarks = create<State>((set, get) => {
@@ -104,6 +113,14 @@ export const usePlaySetupMarks = create<State>((set, get) => {
       set({ stale });
       save({ ...get(), stale });
     },
+    clearPairingStale(host, pairing) {
+      const h = host.trim();
+      if (!pairingStale(get().stale, h, pairing)) return;
+      const stale = { ...get().stale };
+      delete stale[h];
+      set({ stale });
+      save({ ...get(), stale });
+    },
     setHomeHidden(homeHidden) {
       set({ homeHidden });
       save({ ...get(), homeHidden });
@@ -111,9 +128,18 @@ export const usePlaySetupMarks = create<State>((set, get) => {
   };
 });
 
-// The first picture from a console ticks its last step.
+/** Stream errors that mean the PS4 did not take this app's pairing. */
+const PAIR_AGAIN = new Set(["keys", "pairing_unknown"]);
+
+// The first picture from a console ticks its last step. A stream refused for its pairing marks that
+// pairing as it happens: Home and Set up then ask to pair again too, not only the stream's own
+// message (Set up said "Play is ready" right after "Pair again: Play › Set up › Pair").
 useRemotePlayStore.subscribe((s, prev) => {
   if (s.phase === "playing" && prev.phase !== "playing" && s.target?.host) {
     usePlaySetupMarks.getState().setPlayed(s.target.host);
+    usePlaySetupMarks.getState().clearPairingStale(s.target.host, pairingOf(s.target));
+  }
+  if (s.error && s.error !== prev.error && s.target && PAIR_AGAIN.has(s.error.code)) {
+    usePlaySetupMarks.getState().markPairingStale(s.target.host, pairingOf(s.target));
   }
 });

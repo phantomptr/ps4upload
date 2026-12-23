@@ -20,7 +20,7 @@ import { useRpPairing } from "../state/rpPairing";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useTvMode } from "../state/tvMode";
 import { AnotherDevice } from "./Play/AnotherDevice";
-import { playLaunchOf, useStreamLaunch } from "./Play/game/streamLaunch";
+import { askWaiting, playLaunchOf, useStreamLaunch } from "./Play/game/streamLaunch";
 import { GoLivePanel } from "./Play/GoLivePanel";
 import { COMPACT_QUERY, useMedia } from "./Play/immersive";
 import { JoinAFriend } from "./Play/JoinAFriend";
@@ -232,7 +232,7 @@ export function readPlayMode(v: string | null): PlayMode {
 function firstMode(params: URLSearchParams): PlayMode {
   if (params.get("join")?.trim()) return "friend";
   const launch = useStreamLaunch.getState();
-  if (params.has("launch") || params.has("panel") || launch.pending || launch.streamOnly) return "mine";
+  if (params.has("launch") || params.has("panel") || askWaiting(launch)) return "mine";
   const join = useJoinStore.getState();
   if (join.self) return "device";
   if (join.session) return "friend";

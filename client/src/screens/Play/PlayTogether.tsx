@@ -7,6 +7,7 @@ import { OpenConnectionLink } from "../../components/ErrorCard";
 import { formatCode, playerColor } from "../../lib/joinProtocol";
 import { useTr } from "../../state/lang";
 import { useRemotePlayStore } from "../../state/remotePlay";
+import { above720, useRpQualityStore } from "../../state/rpQuality";
 import { isMobile } from "../../lib/platform";
 import { isTauriEnv } from "../../lib/tauriEnv";
 import { FriendsPs4s } from "./FriendsPs4s";
@@ -586,6 +587,9 @@ function RoomPanel({
   const [lowerSeen, setLowerSeen] = useState<Set<number>>(() => new Set());
   // Only an engine that can start the stream again at another rate.
   const lowerOffer = state.hostCaps.includes("restart") && lower && !lowerSeen.has(lower.guest.id) ? lower : null;
+  // A slow friend: 720p in one press, for this session (Settings keep what the host chose).
+  const can720 = useRemotePlayStore((s) => !!s.stream && s.target?.host === addr && above720(s));
+  const switching = useRpQualityStore((s) => !!s.switching);
   // Who has the stream's own controller.
   const holder = streamSeatFriend(state);
   // The system share sheet (Messages, WhatsApp…), where the device has one: phones mostly.
@@ -1145,7 +1149,36 @@ function RoomPanel({
         </div>
       )}
 
-      {slow && !lowerOffer && (
+      {slow && !lowerOffer && can720 && (
+        <div data-testid="pt-slow">
+          <Callout
+            tone="warn"
+            title={tr(
+              "pt_slow",
+              { name: friendName(tr, slow.name), ms: Math.round(slow.rttMs ?? 0) },
+              `${friendName(tr, slow.name)}'s connection is slow (${Math.round(slow.rttMs ?? 0)} ms).`,
+            )}
+            action={
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={switching}
+                onClick={() => void useRpQualityStore.getState().switchTo720()}
+                data-testid="pt-slow-720"
+              >
+                {tr("rp_busy_net_switch", undefined, "Switch to 720p")}
+              </Button>
+            }
+          >
+            {tr(
+              "pt_slow_720_body",
+              undefined,
+              "720p is smoother for everyone. The picture restarts for a few seconds and everyone keeps their place.",
+            )}
+          </Callout>
+        </div>
+      )}
+      {slow && !lowerOffer && !can720 && (
         <div data-testid="pt-slow">
           <Callout
             tone="warn"
