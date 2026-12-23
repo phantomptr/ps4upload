@@ -230,6 +230,9 @@ function Hub({
   const running = useRunningGame(addr && light.light === "up" ? addr : null) === loadedTitle.titleId;
 
   const [params, setParams] = useSearchParams();
+  // The Ask bar's Install: this page's own install question, once. Used up at once, so coming back
+  // does not ask again.
+  const wantsInstall = params.get("install") !== null;
   const tab = gameTab(params.get("tab"));
   const setTab = (id: string) =>
     setParams(
@@ -278,6 +281,18 @@ function Hub({
   };
 
   const next = nextToInstall(t, active);
+  useEffect(() => {
+    if (!wantsInstall) return;
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("install");
+        return q;
+      },
+      { replace: true },
+    );
+    if (addr && next.paths.length) setPending({ addr, paths: next.paths });
+  }, [wantsInstall, setParams, addr, next.paths]);
   const badge = stateBadge(t);
   const extraCount = t.copies.filter((c) => c.extra).length;
 
