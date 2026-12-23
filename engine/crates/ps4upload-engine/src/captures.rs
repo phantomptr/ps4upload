@@ -45,6 +45,8 @@ const USB_PHOTO: &str = "PS4/SHARE/Screenshots";
 const USB_VIDEO: &str = "PS4/SHARE/Video Clips";
 /// How many folders below a root the walk looks.
 const MAX_DEPTH: usize = 4;
+/// How many folders one game's screenshots are looked for in.
+const GAME_FOLDERS: usize = 32;
 /// At most this many captures are listed (the newest are not picked: the walk's first ones are).
 const MAX_ITEMS: usize = 10_000;
 /// A picture bigger than this gets no thumbnail.
@@ -225,6 +227,35 @@ async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::A
     }
     items.sort_by(|a, b| b.mtime.cmp(&a.mtime).then_with(|| a.path.cmp(&b.path)));
     Ok((items, truncated))
+}
+
+/// The screenshots of one game in the PS4's own storage (path, size, when it was taken), at most
+/// [`GAME_FOLDERS`] folders of them. None found and not readable are the same here.
+pub(crate) async fn photos_of(c: &Client, addr: &str, title_id: &str) -> Vec<(String, u64, u64)> {
+    let mut queue = VecDeque::from([(format!("{PHOTO_ROOT}/{title_id}"), 1usize)]);
+    let (mut out, mut looked) = (Vec::new(), 0);
+    while let Some((dir, depth)) = queue.pop_front() {
+        looked += 1;
+        if looked > GAME_FOLDERS {
+            break;
+        }
+        for e in list_all(c, addr, &dir).await.unwrap_or_default() {
+            let path = join(&dir, &e.name);
+            if e.is_dir() && depth < MAX_DEPTH {
+                queue.push_back((path, depth + 1));
+            } else if e.is_file() && is_capture_path(&path) && kind_of(&e.name) == Some(Kind::Photo)
+            {
+                out.push((path, e.size, e.mtime));
+            }
+        }
+    }
+    out
+}
+
+/// The PS4's own small picture of a screenshot in its storage.
+pub(crate) fn small_copy(photo: &str) -> Option<String> {
+    let rel = photo.strip_prefix(PHOTO_ROOT)?;
+    Some(format!("{PHOTO_THUMB_ROOT}{rel}.jpg"))
 }
 
 #[derive(Deserialize)]

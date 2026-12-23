@@ -247,3 +247,371 @@ async fn a_save_goes_into_another_version_of_the_game() {
         b"old image"
     );
 }
+
+// ── What a backup shows (save_moments.rs) ───────────────────────────────
+
+const META: &str = "/user/home/10c8cf6e/savedata_meta/user/CUSA00001";
+/// 2026-12-23.
+const DAY: u64 = 1_798_000_000;
+
+fn dated(node: &TestNode, path: &str, body: Vec<u8>, at: u64) {
+    node.put(path, body);
+    let f = std::fs::File::options()
+        .write(true)
+        .open(node.local_path(path))
+        .unwrap();
+    f.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(at))
+        .unwrap();
+}
+
+fn picture(shade: u8) -> Vec<u8> {
+    let mut out = Vec::new();
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(64, 36, image::Rgb([shade; 3])))
+        .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+        .unwrap();
+    out
+}
+
+/// The game saves: the image, its key, and what it says about the save.
+fn game_saves(node: &TestNode, image: Vec<u8>, says: &str, at: u64) {
+    dated(node, &format!("{SAVE}/sdimg_SAVE0"), image, at);
+    dated(node, &format!("{SAVE}/SAVE0.bin"), data(96), DAY - 9000);
+    let sfo = crate::library::fixture::sfo(&[("SUBTITLE", says)]);
+    dated(node, &format!("{META}/SAVE0.sfo"), sfo, at);
+    dated(node, &format!("{META}/SAVE0_icon0.png"), picture(9), at);
+}
+
+/// Every file under `dir`, with what is in it.
+fn all_files(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    crate::saves_extra::files_under(dir)
+        .into_iter()
+        .map(|(n, p)| (n, std::fs::read(p).unwrap()))
+        .collect()
+}
+
+async fn listed(a: SocketAddr) -> Vec<serde_json::Value> {
+    let (code, v) = req(a, "GET", "/api/ps4/saves/backups?title_id=CUSA00001", b"").await;
+    assert_eq!(code, 200, "{v}");
+    v["backups"].as_array().unwrap().clone()
+}
+
+/// The backup in `folder` as the list has it, once its moment is there.
+async fn with_moment(a: SocketAddr, folder: &str) -> serde_json::Value {
+    for _ in 0..400 {
+        let list = listed(a).await;
+        let row = list.into_iter().find(|b| b["folder"] == folder);
+        if let Some(row) = row.filter(|r| r["moment"].is_object()) {
+            return row;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("no moment for {folder}");
+}
+
+fn picture_url(row: &serde_json::Value) -> String {
+    let esc = |v: &serde_json::Value| {
+        let s = v.as_str().unwrap().bytes();
+        s.map(|b| format!("%{b:02X}")).collect::<String>()
+    };
+    format!(
+        "/api/ps4/saves/backups/picture?folder={}&name={}",
+        esc(&row["folder"]),
+        esc(&row["moment"]["picture"])
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_shows_the_moment_it_was_made_and_the_ps4_stays_as_it_was() {
+    let node = TestNode::start().await;
+    game_saves(&node, data(3000), "The Old <b>Town</b>", DAY);
+    let shots = "/user/av_contents/photo/CUSA00001/1";
+    dated(&node, &format!("{shots}/a.png"), picture(200), DAY - 300);
+    dated(&node, &format!("{shots}/b.png"), picture(100), DAY - 90_000);
+    let console = all_files(&node.local_path("/"));
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backup",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001"})),
+    )
+    .await;
+    assert_eq!((code, &v["files"]), (200, &json!(2)), "{v}");
+    let folder = v["folder"].as_str().unwrap();
+    let row = with_moment(a, folder).await;
+    let m = &row["moment"];
+    assert_eq!(m["words"], "The Old <b>Town</b>");
+    assert_eq!(
+        (&m["saved_at"], &m["screenshot"]),
+        (&json!(DAY), &json!(true))
+    );
+    assert!(m["play_secs"].is_null(), "nothing was seen running: {m}");
+    let (code, head, jpeg) = raw(a, "GET", &picture_url(&row), b"").await;
+    assert_eq!(code, 200);
+    assert!(head.contains("content-type: image/jpeg") && head.contains("nosniff"));
+    let shown = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+    assert!(shown.get_pixel(5, 5)[0].abs_diff(200) < 8, "the near one");
+    // The backup is what it always was, and nothing was written to the PS4.
+    let names: Vec<String> = all_files(std::path::Path::new(folder))
+        .into_iter()
+        .map(|f| f.0)
+        .collect();
+    assert_eq!(
+        names,
+        ["10c8cf6e/SAVE0.bin", "10c8cf6e/sdimg_SAVE0", "backup.json"]
+    );
+    assert_eq!(all_files(&node.local_path("/")), console);
+
+    // Only the pictures of listed backups are served.
+    let name = m["picture"].as_str().unwrap();
+    for (f, n) in [
+        (folder, "backup.json"),
+        (folder, "../20261208/backup.json"),
+        ("/etc/CUSA00001/x", name),
+        ("", name),
+    ] {
+        let url = picture_url(&json!({"folder": f, "moment": {"picture": n}}));
+        assert_eq!(raw(a, "GET", &url, b"").await.0, 404, "{f} {n}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_never_waits_for_its_moment_nor_fails_without_one() {
+    let node = TestNode::start().await;
+    dated(&node, &format!("{SAVE}/sdimg_SAVE0"), data(3000), DAY);
+    dated(&node, &format!("{SAVE}/SAVE0.bin"), data(96), DAY);
+    // What the PS4 has beside it is broken: a folder that is a file, then files that are junk.
+    node.put(META, b"x".to_vec());
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    let a = start(st.clone()).await;
+    let backup = body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001"}));
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup).await;
+    assert_eq!((code, &v["files"]), (200, &json!(2)), "{v}");
+    std::fs::remove_file(node.local_path(META)).unwrap();
+    dated(&node, &format!("{META}/SAVE0.sfo"), data(500), DAY);
+    dated(&node, &format!("{META}/SAVE0_icon0.png"), data(500), DAY);
+
+    // The PS4 answers nothing more about folders: the backup is whole, and the call returns.
+    let titles = crate::saves::collect_all(&node.client, "127.0.0.1")
+        .await
+        .unwrap();
+    let hold = node.hold_lists();
+    let folder = node.scratch().join("engine/save-backups/CUSA00001/late");
+    let started = std::time::Instant::now();
+    let made = crate::saves::backup_titles(
+        &node.client,
+        "127.0.0.1",
+        "CUSA00001",
+        &titles,
+        &folder,
+        "20261209-000000",
+    )
+    .await
+    .unwrap();
+    crate::save_moments::note_later(&st, "127.0.0.1", "CUSA00001", &titles, &folder);
+    assert_eq!(made, (2, 3096));
+    assert!(started.elapsed() < Duration::from_secs(5));
+    let list = listed(a).await;
+    assert_eq!(list.len(), 2);
+    drop(hold);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let list = listed(a).await;
+    assert!(list.iter().all(|b| b.get("moment").is_none()), "{list:?}");
+}
+
+/// Backups with a moment and without one go through everything a backup goes through; one that is
+/// put back brings its own moment with it, not that of what was played since.
+#[tokio::test(flavor = "multi_thread")]
+async fn moments_change_nothing_about_putting_back_copying_and_removing() {
+    let node = TestNode::start().await;
+    game_saves(&node, data(3000), "Chapter 1", DAY);
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    let a = start(st).await;
+    let dir = node.scratch().join("engine/save-backups");
+    let first = one_backup(a, &dir).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"keep": 2, "console_drive": "/mnt/usb0"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let one = with_moment(a, &first).await;
+    assert_eq!(one["moment"]["words"], "Chapter 1");
+    assert!(one["moment"].get("screenshot").is_none(), "the icon");
+
+    let mut later = data(3000);
+    later[0] ^= 1;
+    game_saves(&node, later.clone(), "Chapter 2", DAY + 5000);
+    let last = auto_pass(a).await;
+    let second = last["backed_up"][0]["folder"].as_str().unwrap().to_string();
+    let two = with_moment(a, &second).await;
+    assert_eq!(two["moment"]["words"], "Chapter 2");
+    // The copy on the drive has the backup's own files and no more.
+    let there = node.local_path("/mnt/usb0/ps4upload/save-backups/CUSA00001");
+    let copied = all_files(&there);
+    assert!(!copied.is_empty());
+    assert!(copied
+        .iter()
+        .all(|(n, _)| !n.contains("moment")
+            && (n.ends_with("backup.json") || n.contains("/10c8cf6e/"))));
+
+    // Chapter 1 is put back.
+    node.set_game(None);
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/process/kill",
+        &body(json!({"addr": "127.0.0.1", "pid": 80})),
+    )
+    .await;
+    assert_eq!(code, 200);
+    let meta = all_files(&node.local_path(META));
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/restore",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "folder": first})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["transfers"].as_array().unwrap().len(), 2, "{v}");
+    let safety = v["safety_backup"].as_str().unwrap().to_string();
+    for _ in 0..400 {
+        if node.file(&format!("{SAVE}/sdimg_SAVE0")) == Some(data(3000)) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(all_files(&node.local_path(SAVE)).len(), 2);
+    assert_eq!(all_files(&node.local_path(META)), meta);
+    // The copy from before it is of Chapter 2.
+    let safe = with_moment(a, &safety).await;
+    assert_eq!(safe["moment"]["words"], "Chapter 2");
+    // What the PS4 has beside the save still says Chapter 2; the save is Chapter 1's.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let last = auto_pass(a).await;
+    let third = last["backed_up"][0]["folder"].as_str().unwrap().to_string();
+    let three = with_moment(a, &third).await;
+    assert_eq!(three["moment"], one["moment"]);
+
+    // Two are kept: the first went, and its moment with it, and the picture is still shown.
+    assert!(!std::path::Path::new(&first).exists());
+    let kept = |folder: &str| {
+        let f = std::path::Path::new(folder);
+        let name = f.file_name().unwrap().to_str().unwrap();
+        f.parent().unwrap().join(format!(".moments/{name}.json"))
+    };
+    assert!(!kept(&first).exists() && kept(&third).is_file());
+    assert_eq!(raw(a, "GET", &picture_url(&three), b"").await.0, 200);
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backups/delete",
+        &body(json!({ "folder": second })),
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert!(!kept(&second).exists());
+}
+
+/// A backup an older version made, put back: what the PS4 has beside the save is of later play.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_save_put_back_from_a_backup_without_a_moment_gets_none() {
+    let node = TestNode::start().await;
+    game_saves(&node, data(3000), "Chapter 1", DAY);
+    let titles = crate::saves::collect_all(&node.client, "127.0.0.1")
+        .await
+        .unwrap();
+    let dir = node.scratch().join("engine/save-backups/CUSA00001");
+    let old = dir.join("20261201-000000");
+    crate::saves::backup_titles(
+        &node.client,
+        "127.0.0.1",
+        "CUSA00001",
+        &titles,
+        &old,
+        "20261201-000000",
+    )
+    .await
+    .unwrap();
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    let a = start(st).await;
+    let backup = body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001"}));
+    // Not played since: the same save, as the game wrote it.
+    let (_, v) = req(a, "POST", "/api/ps4/saves/backup", &backup).await;
+    let folder = v["folder"].as_str().unwrap().to_string();
+    let row = with_moment(a, &folder).await;
+    assert_eq!(row["moment"]["words"], "Chapter 1");
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backups/delete",
+        &body(json!({ "folder": folder })),
+    )
+    .await;
+    assert_eq!(code, 200);
+    // Played on, and put back since (its date is the day it was put back).
+    game_saves(&node, data(3000), "Chapter 2", DAY + 5000);
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup).await;
+    assert_eq!(code, 200, "{v}");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let list = listed(a).await;
+    assert_eq!(list.len(), 2);
+    assert!(list.iter().all(|b| b.get("moment").is_none()), "{list:?}");
+}
+
+/// The play time is counted from the answers any window gets, once.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_play_time_is_what_the_engine_saw() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    st.play = Arc::new(crate::play_history::PlayHistory::from_data_dir(
+        st.data_dir.as_deref(),
+    ));
+    let a = start(st).await;
+    let list = "/api/ps4/process/list?addr=127.0.0.1";
+    let history = "/api/ps4/play-history?addr=127.0.0.1";
+    let (code, v) = req(a, "GET", history, b"").await;
+    assert_eq!(
+        (code, v),
+        (200, json!({"titles": [], "since": null, "hours": []}))
+    );
+    let started = std::time::Instant::now();
+    // Three devices at once, for a while.
+    for _ in 0..12 {
+        let looks = (0..3).map(|_| req(a, "GET", list, b""));
+        for (code, v) in futures_util::future::join_all(looks).await {
+            assert_eq!((code, &v["ok"]), (200, &json!(true)));
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let took = started.elapsed().as_secs();
+    let (_, v) = req(a, "GET", history, b"").await;
+    let t = &v["titles"][0];
+    assert_eq!(t["title_id"], "CUSA00001");
+    let secs = t["secs"].as_u64().unwrap();
+    assert!((1..=took).contains(&secs), "{secs} of {took}");
+    let hour = &v["hours"][0];
+    assert_eq!(hour["at"].as_u64().unwrap() % 3600, 0);
+    assert!(hour["secs"]["CUSA00001"].is_u64() && v["since"].is_u64());
+    let last_year = format!("{history}&to=1700000000");
+    assert_eq!(req(a, "GET", &last_year, b"").await.1["titles"], json!([]));
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/ps4/play-history/reset",
+        &body(json!({"addr": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert_eq!(req(a, "GET", history, b"").await.1["since"], json!(null));
+}

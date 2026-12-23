@@ -45,6 +45,7 @@ pub(crate) fn state(client: Option<Arc<Client>>) -> AppState {
         experimental: Arc::default(),
         queue: Arc::new(queue::Queue::quick()),
         saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
+        play: Arc::default(),
         cheats_live: Arc::default(),
         schedules: Arc::new(schedules::Schedules::quick()),
         speed_tests: Arc::default(),

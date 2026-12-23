@@ -4954,6 +4954,21 @@
         ],
         "type": "object"
       },
+      "ResetBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ResolveReq": {
         "properties": {
           "action": {
@@ -28172,6 +28187,167 @@
         }
       }
     },
+    "/api/ps4/play-history": {
+      "get": {
+        "description": "`GET /api/ps4/play-history?addr=[&from=&to=]` → `{titles:[{title_id, name, secs}], since,\nhours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on that PS4 while\nPS4Upload was looking, in the time asked about (Unix seconds, whole hours; left out: all of it).\n`since` is the first hour anything was counted (null: nothing yet), `hours` the last 32 days\nhour by hour, whatever was asked about. `name` is null when it is not known. Apps that are not\ngames are left out. Kept on this computer: the PS4 is not asked, and can be off.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          {
+            "description": "The start of the time asked about (Unix seconds); left out: from the beginning.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Its end; left out: until now.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "hours": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    },
+                    "since": {},
+                    "titles": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How long each game was played on the PS4, as far as this engine saw it",
+        "tags": [
+          "games"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/play-history/reset": {
+      "post": {
+        "description": "`POST /api/ps4/play-history/reset {addr}` → `{ok:true}`: forgets how long the games on that PS4\nwere played. Nothing on the PS4 changes.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Forget how long the games on a PS4 were played",
+        "tags": [
+          "games"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/power": {
       "post": {
         "description": "`POST /api/ps4/power {addr, op: \"reboot\"|\"rest\"|\"off\"}` → `{ok:true}`. The PS4 does not do it:\n409 `refused` with its code.",
@@ -28642,14 +28818,59 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "properties": {},
+                  "type": "object"
+                }
               }
             },
-            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -28671,7 +28892,7 @@
             "name": "addr",
             "required": false
           },
-          "response_schema": "json-unknown"
+          "response_schema": "literal"
         }
       }
     },
@@ -32639,7 +32860,7 @@
     },
     "/api/ps4/saves/backups": {
       "get": {
-        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes}],\ncut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores that\nwere cut off and could be neither finished nor undone, or not yet after an hour): the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
+        "description": "`GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,\nbefore_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes,\nmoment?:{words?, saved_at, play_secs?, picture?, screenshot?}}],\ncut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores that\nwere cut off and could be neither finished nor undone, or not yet after an hour): the backups in the backup folder (automatic,\nmade by hand, and the copies made before a restore), newest first; with another folder chosen\nfor backups, those in the engine's own `save-backups` too. Nothing here touches a PS4.",
         "parameters": [
           {
             "in": "query",
@@ -32818,6 +33039,70 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/saves/backups/picture": {
+      "get": {
+        "description": "`GET /api/ps4/saves/backups/picture?folder=&name=`: the picture of a save backup's moment (a\nsmall JPEG), as the list of backups names it. Not one of them: 404 `not_found`.",
+        "parameters": [
+          {
+            "description": "The backup's `folder`, as `GET /api/ps4/saves/backups` gives it.",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Its `moment.picture` there.",
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture (image/jpeg)."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The picture of a save backup's moment",
+        "tags": [
+          "saves"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "binary"
         }
       }
     },

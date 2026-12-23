@@ -333,6 +333,7 @@ pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Re
         Ok(v) => v,
         Err((code, reason, msg)) => return api_err(code, reason, msg),
     };
+    crate::save_moments::note_later(&st, &addr, &tid, &titles, &folder);
     ps4upload_core::clog!(
         Info,
         "saves",
@@ -725,6 +726,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             format!("the safety backup failed, nothing was restored: {msg}"),
         );
     }
+    crate::save_moments::note_later(&st, &addr, &tid, &now, &safety);
     let mut ids = Vec::new();
     let mut watched = Vec::new();
     let internal =

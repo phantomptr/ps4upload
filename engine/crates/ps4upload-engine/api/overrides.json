@@ -32,6 +32,7 @@
   "/api/ps4/payloads": "payloads",
   "/api/ps4/net": "processes",
   "/api/ps4/notif": "messages",
+  "/api/ps4/play-history": "games",
   "/api/ps4/power": "power",
   "/api/ps4/process": "processes",
   "/api/ps4/registry": "registry",
@@ -235,6 +236,10 @@
   "GET /api/ps4/saves/server": { "summary": "One game's save backups on the server, newest first" },
   "POST /api/ps4/saves/server/fetch": { "summary": "Copy a save backup from the server to this computer" },
   "POST /api/ps4/saves/backups/name": { "summary": "Name a save backup, or take its name away" },
+  "GET /api/ps4/saves/backups/picture": {
+   "summary": "The picture of a save backup's moment",
+   "responses": { "200": { "description": "The picture (image/jpeg).", "content": { "image/jpeg": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+  },
   "POST /api/ps4/saves/backups/delete": { "summary": "Remove one save backup from this computer" },
   "GET /api/logs/level": { "summary": "Whether the engine writes detailed logs" },
   "POST /api/logs/level": { "summary": "Turn the engine's detailed logs on (for a day) or off" },
@@ -408,6 +413,8 @@
   "POST /api/ps4/log-level": { "summary": "Set the helper's log levels" },
   "POST /api/ps4/pair": { "summary": "Pair with a helper this engine did not send, by the code on the TV" },
   "POST /api/ps4/payloads/send": { "summary": "Send a payload file from this computer to the PS4's loader (502 loader_closed: nothing answered on the port)" },
+  "GET /api/ps4/play-history": { "summary": "How long each game was played on the PS4, as far as this engine saw it" },
+  "POST /api/ps4/play-history/reset": { "summary": "Forget how long the games on a PS4 were played" },
   "POST /api/ps4/power/tick": { "summary": "Keep the PS4 from resting by itself for now" },
   "POST /api/ps4/power": { "summary": "Rest mode, reboot or power off" },
   "POST /api/ps4/power/wake-login": { "summary": "Wake the PS4 and sign its paired user in, without a stream; with ask_passcode, a login passcode is asked for (state passcode, id)" },

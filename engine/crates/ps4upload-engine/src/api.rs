@@ -1080,7 +1080,7 @@ pub async fn app_running(State(st): State<AppState>, Query(q): Query<PathQuery>)
     };
     v["title_id"] = Value::Null;
     if let (true, Some(c), Some(a)) = (v["running"] == true, &st.client, &addr) {
-        let titles = crate::console_tools::running_titles(c, a).await;
+        let titles = crate::console_tools::running_titles(&st, c, a).await;
         v["title_id"] = json!(titles.ok().and_then(|t| t.into_iter().next()));
     }
     Json(v).into_response()
