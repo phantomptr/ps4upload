@@ -879,6 +879,9 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             Some("start") if b["path"] == "/data/pkg/text.pkg" => {
                 text(json!({ "ok": false, "err": "not_a_package", "errno": 22 }))
             }
+            Some("start") if b["path"] == "/data/pkg/Set_0.pkg" => {
+                text(json!({ "ok": false, "err": "part_missing", "part": "Set_1.pkg" }))
+            }
             Some("start") if b["path"] == "/data/pkg/theme.pkg" => {
                 text(json!({ "ok": false, "err": "unsupported_type", "type": 27 }))
             }

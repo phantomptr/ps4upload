@@ -150,7 +150,8 @@ function follow(before: InstallItem[], now: InstallItem[]): void {
     if (item.state === "done" && was && was.state !== "done") {
       logAction(`install: ${item.name}: done`);
       // "Auto-delete each package from the PS4 after it installs": only a copy on its own storage.
-      if (item.source === "console" && isCopy(item.path) && readAutoRemove()) {
+      // (A package in parts stays: its parts are only read.)
+      if (item.source === "console" && isCopy(item.path) && item.parts < 2 && readAutoRemove()) {
         logAction(`install: deleting the copy ${item.path}`);
         void deletePath(item.addr, item.path, { quiet: true }).catch(() => undefined);
       }

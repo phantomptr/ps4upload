@@ -207,7 +207,10 @@ fn main() {
         &plain,
         &|b: &mut cc::Build| {
             b.define("MINION_SMB_HOST_TEST", None)
-                .define("NET_FETCH_HOST_TEST", None);
+                .define("NET_FETCH_HOST_TEST", None)
+                // Packages in parts are served on any free port here.
+                .define("PKG_SERVE_HOST_TEST", None)
+                .define("PS4UPLOAD_PARTS_SERVE_PORT", "0");
         },
         "cthelper",
     );

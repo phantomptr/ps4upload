@@ -47,6 +47,44 @@ pub fn parts_of(head: &Path) -> Option<Vec<(PathBuf, u64)>> {
     (parts.len() > 1).then_some(parts)
 }
 
+/// The parts of the package whose first file is `head`, among the `files` (name, size) of its folder
+/// on a PS4: as the helper finds them (payload/src/pkg_parts.c, the same cases in
+/// tests/pkg-parts-cases.txt). `declared` is how long the package's header says it is; `own` says
+/// that a file has a package header of its own. Just the head when it has no others.
+pub fn parts_among(
+    head: &str,
+    files: &[(String, u64)],
+    declared: u64,
+    own: impl Fn(&str) -> bool,
+) -> Vec<(String, u64)> {
+    let find = |name: &str| files.iter().find(|(n, _)| n == name).cloned();
+    let Some(first) = find(head) else {
+        return Vec::new();
+    };
+    let whole = |p: &[(String, u64)]| p.iter().map(|(_, n)| n).sum::<u64>() == declared;
+    let mut parts = vec![first];
+    if let Some((base, width, ext)) = named_part_zero(head) {
+        for i in 1..=MAX_PARTS {
+            let next = [width, 1, 2, 3]
+                .iter()
+                .find_map(|w| find(&format!("{base}_{i:0w$}{ext}")));
+            match next {
+                Some(p) if !whole(&parts) && !own(&p.0) => parts.push(p),
+                _ => break,
+            }
+        }
+    }
+    if parts.len() == 1 {
+        for i in 0..=MAX_PARTS {
+            match find(&format!("{head}.{i}")) {
+                Some(p) if !whole(&parts) => parts.push(p),
+                _ => break,
+            }
+        }
+    }
+    parts
+}
+
 /// `<base>_0.pkg` (any case of `.pkg`): its `<base>`, how many digits number a part, and the
 /// extension as it is written.
 fn named_part_zero(name: &str) -> Option<(&str, usize, &str)> {
@@ -144,6 +182,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// The sets the helper finds are the ones the list of packages on a PS4 shows.
+    #[test]
+    fn parts_on_a_ps4_are_the_helpers() {
+        let cases = include_str!("../../../../tests/pkg-parts-cases.txt");
+        let mut n = 0;
+        for line in cases
+            .lines()
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        {
+            let f: Vec<&str> = line.split('|').collect();
+            let mut own = Vec::new();
+            let files: Vec<(String, u64)> = f[3]
+                .split(' ')
+                .map(|x| {
+                    let (name, cut) = x.split_once('=').unwrap();
+                    if cut.ends_with('!') {
+                        own.push(name);
+                    }
+                    let len = cut.trim_end_matches('!').split_once('+').unwrap().1;
+                    (name.to_string(), len.parse().unwrap())
+                })
+                .collect();
+            let got = parts_among(f[0], &files, 100_000, |n| own.contains(&n));
+            assert_eq!(got.len(), f[2].parse::<usize>().unwrap(), "{line}");
+            n += 1;
+        }
+        assert!(n >= 20);
+        assert!(parts_among("a.pkg", &[], 1, |_| false).is_empty());
     }
 
     #[test]

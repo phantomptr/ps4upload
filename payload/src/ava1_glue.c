@@ -63,6 +63,7 @@
 #include "monocypher.h"
 #include "notify.h"
 #include "path_policy.h"
+#include "pkg_serve.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
 
@@ -129,7 +130,8 @@ static int node_info(uint8_t *out, size_t cap, size_t *out_len) {
 /* node.status: PS5Upload's NodeStatus. `ps5_kernel` (the schema's name) carries the PS4 firmware
  * ("9.00"); the `caps` extension says which console this is, what this helper serves, and in `busy`
  * what runs here that a newer helper in its place would cut off (Minion's work, an extract: no
- * device's own job shows it). Only atomics are read for it: a status never waits for a drive. */
+ * device's own job shows it; a package in parts, which the helper serves to the installer). Only
+ * atomics and a lock never held over a drive are read for it: a status never waits for one. */
 int sceKernelIsAuthenticNeo(void);
 
 static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
@@ -151,7 +153,7 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
     snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1,\"cheats\":1,\"shell\":1,\"minion\":1,"
              "\"busy\":{\"uploads\":0,\"install\":%d,\"extract\":%d,\"saves\":%d}}", G.firmware,
-             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4", mq_needs_helper(), zip_extract_busy(), ms_busy());
+             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4", mq_needs_helper() || pkg_serve_open() > 0, zip_extract_busy(), ms_busy());
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
     st.caps_len = (uint16_t)strlen(caps);

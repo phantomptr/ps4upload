@@ -34,6 +34,11 @@ typedef struct {
     int kind;            /* MPK_GAME ... */
     uint64_t icon_off;   /* icon0.png: where it is, 0 length when none or encrypted */
     uint32_t icon_len;
+    /* A package in parts on the PS4 (pkg_parts.h, set by msrc_info): how many (0 or 1: one file), and
+     * what keeps them from being installed, "" or "part_missing: Game_1.pkg" (or part_size,
+     * part_foreign). */
+    unsigned parts;
+    char part_err[200];
 } mpk_info_t;
 
 /* Exactly `len` bytes at `off` into buf: 0, else -1. */
@@ -134,6 +139,9 @@ typedef struct {
     uint64_t size;           /* the file's size; 0 for a link (not known) */
     int (*cancelled)(void *); /* optional, for a link's reads */
     void *cancel_arg;
+    struct pkg_parts *set;   /* a file on the PS4 that is the first of several parts: read as one */
+    unsigned parts;          /* mpk_info_t's */
+    char part_err[200];
 } msrc_t;
 
 /* Opens a package's source (checked: mpk_src_kind, a saved share, a regular file): 0, or -1 with

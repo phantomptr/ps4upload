@@ -28154,7 +28154,7 @@
     },
     "/api/ps4/packages": {
       "get": {
-        "description": "`GET /api/ps4/packages?addr=` → `{\"packages\":[{path, drive, file, size, content_id, title_id,\ntitle, kind, version, ..., on_ps4?, unread?}],\"truncated\":bool}`: the .pkg files on the drives\nplugged into the PS4 (`drive` is `/mnt/usb0`, `/mnt/ext0`, ...) and in its own `/data`, each as\n`library/scan` gives it, compared with what is installed. `unread` says why a package's header\ncould not be read. Nothing is changed.",
+        "description": "`GET /api/ps4/packages?addr=` → `{\"packages\":[{path, drive, file, size, content_id, title_id,\ntitle, kind, version, ..., on_ps4?, unread?, parts?}],\"truncated\":bool}`: the .pkg files on the drives\nplugged into the PS4 (`drive` is `/mnt/usb0`, `/mnt/ext0`, ...) and in its own `/data`, each as\n`library/scan` gives it, compared with what is installed. `unread` says why a package's header\ncould not be read. A package in parts (`Game_0.pkg`, `Game_1.pkg`... or `Game.pkg`,\n`Game.pkg.0`...) is listed once, as its first file, with its files' paths in `parts` and the size of them all.\nNothing is changed.",
         "parameters": [
           {
             "in": "query",

@@ -157,7 +157,8 @@ pub struct Item {
     /// Uninstall this title before installing (asked by `resume` with `reinstall`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uninstall_first: Option<String>,
-    /// An install's start answer: `content_id`, `title_id`, `type`, `size`, `patch`.
+    /// An install's start answer: `content_id`, `title_id`, `type`, `size`, `patch`, and `parts`
+    /// (how many files on the PS4 make this package) when there is more than one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub info: Option<Value>,
     /// The latest figures: an upload's bytes and files, an install's `transferred`, `length`,
@@ -1194,6 +1195,7 @@ impl Queue {
             "type": reply.get("type"),
             "size": reply.get("size"),
             "patch": reply.get("patch"),
+            "parts": reply.get("parts"),
         });
         let title = reply
             .get("title_id")

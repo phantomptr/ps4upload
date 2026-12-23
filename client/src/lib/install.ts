@@ -62,6 +62,8 @@ export interface InstallItem {
   reinstall: boolean;
   /** Asked to install over the game the PS4 has. */
   over: boolean;
+  /** A package in parts on the PS4: how many (0: one file, or not known). */
+  parts: number;
   problem?: InstallProblem;
 }
 
@@ -147,6 +149,13 @@ function count(v: unknown): number {
   return typeof n === "number" && Number.isFinite(n) ? n : 0;
 }
 
+/** The part a refusal of a package in parts is about: what follows the first ": " of the engine's
+ *  words (its file name, which may have one too). */
+export function partName(message: string): string {
+  const at = message.indexOf(": ");
+  return at < 0 ? "?" : message.slice(at + 2);
+}
+
 /** A package installed on another PS4 (Match another PS4): it never replaces what is there. */
 export function isFromPs4(path: string): boolean {
   return path.startsWith("ps4://");
@@ -169,6 +178,10 @@ export function queueProblem(item: QueueItem): InstallProblem | undefined {
   switch (code) {
     case "already_installed":
       return { key: "install_state_already" };
+    case "part_missing":
+    case "part_size":
+    case "part_foreign":
+      return { key: `pkg_${code}`, params: { file: partName(item.error ?? "") } };
     case "exists":
       if (isFromPs4(text(item.request.src))) return { key: "install_state_already" };
       break;
@@ -241,6 +254,7 @@ export function fromQueueItem(item: QueueItem): InstallItem {
     preparing: progress.preparing === true,
     reinstall: !!item.uninstallFirst,
     over: item.request.over === true,
+    parts: count(info.parts),
     problem: state === "already" ? undefined : queueProblem(item),
   };
 }
