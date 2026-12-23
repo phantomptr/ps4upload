@@ -117,7 +117,7 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 7\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 8\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(if \(savedInstanceState == null\) ShareIntake\.handle\(this, intent\)\n {4})?(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
@@ -156,7 +156,7 @@ test("work goes on in the background: the service, its permissions, and Rust's c
     patch(root);
     const manifest = readFileSync(p.manifest, "utf8");
     // CHANGE_WIFI_MULTICAST_STATE: Android refuses the connectedDevice type without one like it.
-    for (const name of ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "FOREGROUND_SERVICE_DATA_SYNC", "CHANGE_WIFI_MULTICAST_STATE", "WAKE_LOCK"]) {
+    for (const name of ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "FOREGROUND_SERVICE_DATA_SYNC", "CHANGE_WIFI_MULTICAST_STATE", "WAKE_LOCK", "POST_PROMOTED_NOTIFICATIONS"]) {
       assert.equal(count(manifest, `<uses-permission android:name="android.permission.${name}" />`), 1, name);
     }
     assert.match(manifest, /<service android:name="\.TransferService" android:exported="false"\n\s*android:foregroundServiceType="connectedDevice\|dataSync" \/>/);
@@ -172,6 +172,55 @@ test("work goes on in the background: the service, its permissions, and Rust's c
     const keep = readFileSync(join(root, "client/src-tauri/gen/android/app/ps4upload-transfer.pro"), "utf8");
     assert.match(keep, /-keep class com\.phantomptr\.ps4upload\.TransferService \{ \*; \}/);
     assert.equal(count(readFileSync(p.activity, "utf8"), "TransferService.retryIfNeeded(this)"), 1);
+    // On the lock screen: a channel Android shows there, without a sound, and a Live Update on
+    // Android 16. Someone who hides private notifications there sees the progress, not the name.
+    assert.ok(service.includes("NotificationManager.IMPORTANCE_DEFAULT") && service.includes("setSound(null, null)"));
+    assert.ok(!service.includes("setSilent(true)") && !service.includes("IMPORTANCE_LOW"));
+    assert.ok(service.includes('putBoolean("android.requestPromotedOngoing", true)'));
+    const open = service.slice(service.indexOf("b.setPublicVersion("), service.indexOf("return b.build()"));
+    assert.ok(open.includes('setContentTitle("PS4Upload")') && !/\b(title|text)\b/.test(open), open);
+  } finally {
+    done();
+  }
+});
+
+test("the home screen widget: declared once, its parts there, fed by the page, and it never wakes a PS4", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    patch(root);
+    const manifest = readFileSync(p.manifest, "utf8");
+    const kt = readFileSync(p.activity, "utf8");
+    assert.equal(count(manifest, '<receiver android:name=".Ps4Widget" android:exported="false"'), 1);
+    assert.equal(count(manifest, 'android:resource="@xml/ps4_widget_info"'), 1);
+    assert.equal(count(kt, "Ps4Widget.attach(this, webView)"), 1);
+    const widget = readFileSync(join(p.activity, "../Ps4Widget.kt"), "utf8");
+    const status = readFileSync(join(p.activity, "../Ps4Status.kt"), "utf8");
+    // Every id, drawable and layout it names is in the project.
+    const res = (f) => readFileSync(join(p.main, "res", f), "utf8");
+    const layout = res("layout/ps4_widget.xml");
+    for (const [, id] of widget.matchAll(/(?<!android\.)R\.id\.(\w+)/g)) assert.equal(count(layout, `"@+id/${id}"`), 1, id);
+    for (const [, name] of layout.matchAll(/@drawable\/(\w+)/g)) assert.ok(existsSync(join(p.main, `res/drawable/${name}.xml`)), name);
+    assert.ok(res("xml/ps4_widget_info.xml").includes('android:initialLayout="@layout/ps4_widget"'));
+    // The page hands it the list under the names it reads.
+    const page = readFileSync(join(repo, "client/src/lib/androidWidget.ts"), "utf8");
+    assert.ok(widget.includes('"PS4UploadWidget"') && page.includes("PS4UploadWidget"));
+    for (const word of ["on", "rest", "off", "none"]) {
+      assert.ok(widget.includes(`words.optString("${word}",`) && page.includes(`      ${word}: tr`), word);
+    }
+    // The engine's own question, to the PS4's port, and nothing that could wake one.
+    const ddp = readFileSync(join(repo, "engine/crates/ps4upload-core/src/ddp.rs"), "utf8");
+    const version = ddp.match(/DDP_VERSION: &str = "(\d+)"/)[1];
+    assert.ok(status.includes(`"SRCH * HTTP/1.1\\ndevice-discovery-protocol-version:${version}\\n\\u0000"`));
+    assert.ok(status.includes(`PORT = ${ddp.match(/DDP_PORT: u16 = (\d+)/)[1]}`));
+    for (const src of [widget, status]) {
+      assert.ok(!/WAKEUP|credential|LAUNCH|regist/i.test(src.replace("CATEGORY_LAUNCHER", "")));
+      assert.equal(count(src, "{"), count(src, "}"));
+    }
+    // What runs is told to it wherever the notification is.
+    const service = readFileSync(join(p.activity, "../TransferService.kt"), "utf8");
+    assert.equal(count(service, "tellWidget(ctx, title)"), 2);
+    assert.equal(count(service, "tellWidget(ctx, null)"), 1);
   } finally {
     done();
   }
@@ -356,7 +405,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 7", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 8", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {

@@ -136,4 +136,6 @@ trash = "5.2"
 [dev-dependencies]
 # Writes the small tar the route tests send (the same pin as ps4upload-ava1's reader).
 tar = { version = "0.4.46", default-features = false }
+# Unpacks ps4upload-fpkg's package fixtures (in the tree already through ps4upload-ava1).
+flate2 = "1"
 ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }

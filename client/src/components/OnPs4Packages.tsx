@@ -91,7 +91,7 @@ function OnPs4List({ addr, onCount }: { addr: string; onCount: (n: number) => vo
     const yes = await confirm({
       title: one ? tr("delete_name", { name: one.file }) : tr("onps4_clear_title"),
       body: one ? tr("delete_file_confirm") : tr("onps4_clear_body", { n: pkgs.length }),
-      details: one ? [one.path] : pkgs.map((p) => p.path),
+      details: pkgs.flatMap(filesOf),
       danger: true,
       confirmLabel: tr("delete"),
     });
@@ -101,7 +101,7 @@ function OnPs4List({ addr, onCount }: { addr: string; onCount: (n: number) => vo
       for (const p of pkgs) {
         logAction(`delete package: ${p.path}`);
         await track("delete", p.file, { addr, detail: p.path }, async () => {
-          await waitForDelete(addr, await deletePath(addr, p.path), p.path);
+          for (const f of filesOf(p)) await waitForDelete(addr, await deletePath(addr, f), f);
         });
       }
     } catch (e) {
@@ -237,6 +237,9 @@ function Group({
   );
 }
 
+/** A package's files on the PS4: all its parts. */
+const filesOf = (p: ConsolePackage): string[] => (p.parts.length > 1 ? p.parts : [p.path]);
+
 function Row({
   pkg,
   inList,
@@ -257,6 +260,7 @@ function Row({
     tr(kindKey(pkg.kind)),
     pkg.version ? tr("library_version", { version: pkg.version }) : "",
     pkg.size > 0 ? formatBytes(pkg.size) : "",
+    pkg.parts.length > 1 ? tr("pkg_parts_count", { n: pkg.parts.length }) : "",
   ].filter(Boolean);
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[var(--glass-edge)] bg-[var(--color-surface)] px-3 py-2">

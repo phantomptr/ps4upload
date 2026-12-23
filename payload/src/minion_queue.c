@@ -501,7 +501,7 @@ static int ok_code(const char *c) {
 
 /* The installer's refusal in words for the item (its err). */
 static void refusal(uint32_t id, const char *r) {
-    char e[24] = "", code[24] = "", why[96] = "";
+    char e[24] = "", code[24] = "", why[96] = "", part[170] = "";
     size_t n = strlen(r);
     (void)apps_json_str(r, n, "err", e, sizeof e);
     (void)apps_json_str(r, n, "code", code, sizeof code);
@@ -512,6 +512,8 @@ static void refusal(uint32_t id, const char *r) {
         failf(id, "the PS4's installer is not available (%s)", why);
     } else if (!strcmp(e, "not_a_package")) {
         failf(id, "not a PS4 package");
+    } else if (!strncmp(e, "part_", 5) && apps_json_str(r, n, "part", part, sizeof part) == 0) {
+        failf(id, "%s: %s", e, part); /* in words: mq_part_text */
     } else if (!strcmp(e, "unsupported_type")) {
         failf(id, "this kind of package cannot be installed");
     } else if (code[0]) {
@@ -784,6 +786,25 @@ static void fill_raw(const char *tmpl, const char *name, const char *value, char
     snprintf(out, cap, "%.*s%s%s", (int)(at - tmpl), tmpl, value, at + pl);
 }
 
+int mq_part_text(const mpg_t *pg, const char *err, char *out, size_t cap) {
+    static const struct {
+        const char *tok, *key, *en;
+    } W[] = {
+        { "part_missing: ", "pkg_part_missing",
+          "A part of this package is missing: {file}. Put all its parts in this folder, then try again." },
+        { "part_size: ", "pkg_part_size", "This part doesn't have the size it should: {file}. Copy it again, then try again." },
+        { "part_foreign: ", "pkg_part_foreign",
+          "{file} is a package of its own, not a part of this one. The part that belongs there is missing." },
+    };
+    size_t i;
+    for (i = 0; i < sizeof W / sizeof W[0]; i++) {
+        if (strncmp(err, W[i].tok, strlen(W[i].tok)) != 0) continue;
+        fill_raw(mp_tr(pg, W[i].key, W[i].en), "file", err + strlen(W[i].tok), out, cap);
+        return 1;
+    }
+    return 0;
+}
+
 void mq_state_text(const mpg_t *pg, const mq_item_t *it, char *out, size_t cap) {
     char pc[8];
     int paused, unin;
@@ -813,7 +834,7 @@ void mq_state_text(const mpg_t *pg, const mq_item_t *it, char *out, size_t cap) 
     default:
         if (!strcmp(it->err, "already_installed"))
             snprintf(out, cap, "%s", mp_tr(pg, "minion_queue_already", "Already installed"));
-        else
+        else if (!mq_part_text(pg, it->err, out, cap))
             fill_raw(mp_tr(pg, "minion_queue_failed", "Failed: {error}"), "error", it->err, out, cap);
         break;
     }

@@ -33,5 +33,10 @@
 #define MINION_APP_TITLE_ID "FAKE99266"
 /* A package on a network share, served to the PS4's installer (minion_smb.h): 127.0.0.1 only. */
 #define PS4UPLOAD_MINION_SERVE_PORT 9134
+/* A package in parts, served to the PS4's installer as one (pkg_serve.h): 127.0.0.1 only, and only
+ * while one installs. */
+#ifndef PS4UPLOAD_PARTS_SERVE_PORT
+#define PS4UPLOAD_PARTS_SERVE_PORT 9135
+#endif
 
 #endif

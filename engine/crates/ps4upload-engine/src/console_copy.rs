@@ -166,7 +166,7 @@ fn ask(st: &AppState, b: CopyToBody) -> Result<Ask, Box<Response>> {
 }
 
 /// An answer that says which of the two PS4s did not answer.
-fn side_err(e: &ava1::Ava1Error, gone: &'static str) -> Response {
+pub(crate) fn side_err(e: &ava1::Ava1Error, gone: &'static str) -> Response {
     let f = classify(e);
     if [
         ava1_client::UNREACHABLE,
@@ -192,7 +192,7 @@ async fn kind_at(c: &Client, addr: &str, path: &str) -> Result<Option<u8>, ava1:
 
 /// Whether both addresses reach one PS4 (its name and its number, its cable and its Wi-Fi): told
 /// by the helper's own key. A file copied onto itself would be written over while it is read.
-async fn one_ps4(c: &Client, a: &str, b: &str) -> bool {
+pub(crate) async fn one_ps4(c: &Client, a: &str, b: &str) -> bool {
     match (c.session(a).await, c.session(b).await) {
         (Ok(a), Ok(b)) => a.peer_key() == b.peer_key(),
         _ => false,

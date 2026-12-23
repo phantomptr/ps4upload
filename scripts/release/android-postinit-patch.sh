@@ -71,6 +71,10 @@
 # 15) Remote Play in Android's picture in picture (PS4UploadPip, client/src/lib/androidPip.ts):
 #     leaving the app while a stream plays keeps the picture floating over other apps.
 #
+# 16) The home screen widget (Ps4Widget.kt, Ps4Status.kt, android/res/*/ps4_widget*.xml): the saved
+#     PS4s, whether they are on and what they play, and a running upload or install. The page hands
+#     it their names and addresses (PS4UploadWidget, client/src/lib/androidWidget.ts).
+#
 # A WebView renderer crash is handled in wry's generated RustWebViewClient, which this script
 # cannot patch (it is written during the Rust build): see client/.cargo/config.toml.
 
@@ -171,7 +175,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 7\n"
+REV = "// ps4upload-patch-rev: 8\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -511,6 +515,8 @@ perms = [
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
     "android.permission.WAKE_LOCK",
+    # Android 16+: the progress as a Live Update (granted at install; the person can turn it off).
+    "android.permission.POST_PROMOTED_NOTIFICATIONS",
 ]
 # The whole attribute: FOREGROUND_SERVICE is a prefix of the typed ones.
 missing = [p for p in perms if f'android:name="{p}"' not in src]
@@ -1476,6 +1482,42 @@ open(path, "w", encoding="utf-8").write(src)
 print("patched MainActivity.kt for Remote Play in picture in picture (PS4UploadPip)")
 PY
 fi
+
+# --- (16) home screen widget ---------------------------------------------
+# Android freezes the app (and its engine) in the background, so the widget asks the PS4s itself,
+# with the one-packet question ddp.rs asks; it only asks, a PS4 in rest mode stays there.
+cp "$root/scripts/release/android/Ps4Widget.kt" "$root/scripts/release/android/Ps4Status.kt" "$(dirname "$mainactivity")/"
+cp -R "$root/scripts/release/android/res/." "$gen/res/"
+echo "copied the home screen widget"
+python3 - "$mainactivity" "$manifest" <<'PY'
+import sys
+path, manifest = sys.argv[1:]
+src = open(path, encoding="utf-8").read()
+if "Ps4Widget" in src:
+    print("MainActivity.kt already exposes PS4UploadWidget, skipping")
+else:
+    anchor = "    super.onWebViewCreate(webView)\n"
+    if anchor not in src:
+        sys.exit("::error::onWebViewCreate not found in MainActivity.kt (step 3 must run first)")
+    src = src.replace(anchor, anchor + "    Ps4Widget.attach(this, webView)\n", 1)
+    open(path, "w", encoding="utf-8").write(src)
+    print("patched MainActivity.kt to expose PS4UploadWidget")
+src = open(manifest, encoding="utf-8").read()
+if ".Ps4Widget" in src:
+    print("Ps4Widget already declared, skipping")
+    sys.exit(0)
+receiver = ('        <receiver android:name=".Ps4Widget" android:exported="false" android:label="PS4Upload">\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+            '            </intent-filter>\n'
+            '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ps4_widget_info" />\n'
+            '        </receiver>\n')
+new = src.replace("    </application>", receiver + "    </application>", 1)
+if new == src:
+    sys.exit("::error::could not find </application> to declare Ps4Widget")
+open(manifest, "w", encoding="utf-8").write(new)
+print("declared Ps4Widget")
+PY
 
 # The app in front again: bring back a service Android refused or stopped, and drop controllers
 # that went while it was away.

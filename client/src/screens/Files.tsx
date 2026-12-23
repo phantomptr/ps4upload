@@ -113,7 +113,7 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { errorWords, setStopper, track, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
-import { consoleInstallOrder } from "../lib/consoleInstallOrder";
+import { consoleInstallOrder, withoutLaterParts } from "../lib/consoleInstallOrder";
 import { useLangStore, useTr } from "../state/lang";
 import { useSettings } from "../state/settings";
 import { useSelectedConsole } from "../state/selectedConsole";
@@ -860,6 +860,22 @@ function Browser({
   const openEntry = (e: FsEntry) => {
     if (e.kind !== "file") setPath(join(path, e.name));
   };
+
+  /** These packages go on the install list. Of a package in parts only the first one does: it brings
+   *  the others. */
+  const install = async (names: string[]) => {
+    const go = await withoutLaterParts(addr, path, names, entries);
+    if (go.length === 0) {
+      setNotice({ tone: "bad", text: tr("pkg_part_later") });
+      return;
+    }
+    setNotice({
+      tone: "good",
+      text: go.length === 1 ? tr("install_added_name", { name: go[0] }) : tr("install_added_count", { count: go.length }),
+      toInstall: true,
+    });
+    addInstall(addr, "console", await consoleInstallOrder(addr, go.map((n) => join(path, n))));
+  };
   const clickBox = (name: string, ev: MouseEvent) => {
     setSelected(toggleSelection(selectedHere, names, name, { shift: ev.shiftKey, anchor }));
     setAnchor(name);
@@ -959,10 +975,7 @@ function Browser({
           {
             label: tr("files_install_picked", { count: pickedPkgs.length }),
             icon: PackagePlus,
-            onClick: () => {
-              void consoleInstallOrder(addr, pickedPkgs.map((e) => join(path, e.name))).then((paths) => addInstall(addr, "console", paths));
-              setNotice({ tone: "good", text: tr("install_added_count", { count: pickedPkgs.length }), toInstall: true });
-            },
+            onClick: () => void install(pickedPkgs.map((e) => e.name)),
           },
         ]
       : []),
@@ -1010,10 +1023,7 @@ function Browser({
       items.push({
         label: tr("install_this"),
         icon: <PackagePlus className={menuIcon} />,
-        onSelect: () => {
-          addInstall(addr, "console", [full]);
-          setNotice({ tone: "good", text: tr("install_added_name", { name: e.name }), toInstall: true });
-        },
+        onSelect: () => void install([e.name]),
       });
     items.push(
       {
@@ -1642,10 +1652,7 @@ function Browser({
                       <Button
                         variant="ghost"
                         className="px-2 @max-md:hidden"
-                        onClick={() => {
-                          addInstall(addr, "console", [full]);
-                          setNotice({ tone: "good", text: tr("install_added_name", { name: e.name }), toInstall: true });
-                        }}
+                        onClick={() => void install([e.name])}
                         aria-label={tr("install_name", { name: e.name })}
                         title={tr("install_this")}
                       >

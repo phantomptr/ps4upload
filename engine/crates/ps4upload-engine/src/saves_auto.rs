@@ -1531,7 +1531,7 @@ async fn list_saves(
 /// Whether a game or app is open on the PS4. A helper that can't say counts as "no" (the
 /// manual backup doesn't ask either); one that did not answer this time, as "yes": the saves
 /// wait.
-async fn game_open(c: &Client, addr: &str) -> bool {
+pub(crate) async fn game_open(c: &Client, addr: &str) -> bool {
     match c
         .call(
             addr,

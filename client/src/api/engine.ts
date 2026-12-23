@@ -2092,6 +2092,8 @@ export interface ConsolePackage extends LibraryPackage {
   drive: string;
   /** Why its header could not be read ("" when it was). */
   unread: string;
+  /** A package in parts: its files, the first one (its `path`) first. Empty for one file. */
+  parts: string[];
 }
 
 /** The packages on the PS4's drives and in its /data, each compared with what is installed. */
@@ -2101,7 +2103,8 @@ export async function consolePackages(addr: string, opts?: RequestOptions): Prom
   for (const item of Array.isArray(json.packages) ? json.packages : []) {
     const p = parsePackage(item);
     const o = obj(item);
-    if (p) out.push({ ...p, drive: str(o, "drive") ?? "", unread: str(o, "unread") ?? "" });
+    const parts = Array.isArray(o.parts) ? o.parts.filter((x): x is string => typeof x === "string") : [];
+    if (p) out.push({ ...p, drive: str(o, "drive") ?? "", unread: str(o, "unread") ?? "", parts });
   }
   return out;
 }

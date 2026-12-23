@@ -78,6 +78,17 @@ struct Found {
     root: String,
     path: String,
     entry: Entry,
+    /// The files in its folder that belong to a package by their names: `*.pkg` and `*.pkg.<n>`.
+    beside: Arc<Vec<(String, u64)>>,
+}
+
+/// `Game.pkg.0`, `Game.pkg.1`...
+fn is_numbered(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(p, n)| {
+        !n.is_empty()
+            && n.bytes().all(|b| b.is_ascii_digit())
+            && p.to_ascii_lowercase().ends_with(".pkg")
+    })
 }
 
 /// The packages below `root`, breadth first; true when it stopped before looking everywhere.
@@ -100,6 +111,13 @@ async fn find(
             Err(ava1::Ava1Error::Refused { .. }) => continue,
             Err(e) => return Err(e),
         };
+        let beside: Arc<Vec<(String, u64)>> = Arc::new(
+            entries
+                .iter()
+                .filter(|e| is_package(e) || (e.is_file() && is_numbered(&e.name)))
+                .map(|e| (e.name.clone(), e.size))
+                .collect(),
+        );
         for e in entries {
             if e.is_dir() {
                 if goes_into(root, &dir, depth, &e.name) {
@@ -113,6 +131,7 @@ async fn find(
                     root: root.to_string(),
                     path: join(&dir, &e.name),
                     entry: e,
+                    beside: beside.clone(),
                 });
             }
         }
@@ -151,11 +170,49 @@ impl RemoteFile for ConsoleFile {
     }
 }
 
+/// The packages in parts among those read, by their first file: the parts' paths, that one first, and
+/// their size together. Only whole sets: what a cut-off package misses, its install says.
+async fn in_parts(
+    c: &Client,
+    addr: &str,
+    read: &[(Found, Result<Package, String>)],
+) -> std::collections::HashMap<String, (Vec<String>, u64)> {
+    let mut out = std::collections::HashMap::new();
+    let packages: std::collections::HashSet<&str> = read
+        .iter()
+        .filter(|(_, r)| r.is_ok())
+        .map(|(f, _)| f.path.as_str())
+        .collect();
+    for (f, _) in read
+        .iter()
+        .filter(|(_, r)| r.as_ref().is_ok_and(|p| p.incomplete))
+    {
+        let dir = f.path.strip_suffix(&f.entry.name).unwrap_or_default();
+        let at = |name: &str| format!("{dir}{name}");
+        let own = |name: &str| packages.contains(at(name).as_str());
+        if crate::split_pkg::parts_among(&f.entry.name, &f.beside, u64::MAX, own).len() < 2 {
+            continue;
+        }
+        let Some(info) = crate::pkg_host::info_on_console(c, addr, &f.path).await else {
+            continue;
+        };
+        let parts = crate::split_pkg::parts_among(&f.entry.name, &f.beside, info.size, own);
+        let size: u64 = parts.iter().map(|(_, n)| n).sum();
+        if size == info.size {
+            let paths = parts.iter().map(|(n, _)| at(n)).collect();
+            out.insert(f.path.clone(), (paths, size));
+        }
+    }
+    out
+}
+
 /// `GET /api/ps4/packages?addr=` → `{"packages":[{path, drive, file, size, content_id, title_id,
-/// title, kind, version, ..., on_ps4?, unread?}],"truncated":bool}`: the .pkg files on the drives
+/// title, kind, version, ..., on_ps4?, unread?, parts?}],"truncated":bool}`: the .pkg files on the drives
 /// plugged into the PS4 (`drive` is `/mnt/usb0`, `/mnt/ext0`, ...) and in its own `/data`, each as
 /// `library/scan` gives it, compared with what is installed. `unread` says why a package's header
-/// could not be read. Nothing is changed.
+/// could not be read. A package in parts (`Game_0.pkg`, `Game_1.pkg`... or `Game.pkg`,
+/// `Game.pkg.0`...) is listed once, as its first file, with its files' paths in `parts` and the size of them all.
+/// Nothing is changed.
 pub async fn list(State(st): State<AppState>, Query(q): Query<PackagesQuery>) -> Response {
     let (c, addr) = match crate::api::client_and_addr_pub(&st, q.addr) {
         Ok(v) => v,
@@ -182,7 +239,7 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<PackagesQuery>) ->
     }
     let games = crate::games::installed(&st, &c, &addr).await.ok();
     let until = Instant::now() + READ_FOR;
-    let mut list = Vec::with_capacity(found.len());
+    let mut read_all = Vec::with_capacity(found.len());
     for f in found {
         let read = if Instant::now() < until {
             library::console_package(
@@ -201,7 +258,16 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<PackagesQuery>) ->
         } else {
             Err("not read in time".into())
         };
-        let (pkg, unread) = match read {
+        read_all.push((f, read));
+    }
+    let sets = in_parts(&c, &addr, &read_all).await;
+    let mut list = Vec::with_capacity(read_all.len());
+    for (f, read) in read_all {
+        // It installs with its first part, which stands for them all.
+        if sets.values().any(|(parts, _)| parts[1..].contains(&f.path)) {
+            continue;
+        }
+        let (mut pkg, unread) = match read {
             Ok(p) => (p, None),
             Err(why) => (
                 Package {
@@ -214,7 +280,15 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<PackagesQuery>) ->
                 Some(why),
             ),
         };
+        let set = sets.get(&f.path);
+        if let Some((_, size)) = set {
+            pkg.size = *size;
+            pkg.incomplete = false;
+        }
         let mut v = serde_json::to_value(&pkg).unwrap_or_default();
+        if let Some((parts, _)) = set {
+            v["parts"] = json!(parts);
+        }
         v["drive"] = json!(f.root);
         // The icon routes read files on this computer.
         v["has_icon"] = json!(false);

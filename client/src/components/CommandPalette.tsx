@@ -47,7 +47,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/files?view=snapshots": ["backup", "restore"],
   "/files?view=space": ["disk usage", "size", "free space"],
   "/volumes": ["usb", "drive", "eject", "extended storage"],
-  "/console-backup": ["backup", "reset", "restore"],
+  "/console-backup": ["backup", "reset", "restore", "match"],
   "/accounts": ["users", "account", "activate", "offline", "psn", "remote play"],
   "/payloads?tab=ps4&open=processes": ["process", "kill", "task manager", "ports", "network"],
   "/shell": ["terminal"],

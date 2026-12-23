@@ -34,6 +34,8 @@ PERMISSIONS = {
     "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
     "android.permission.WAKE_LOCK",
+    # Its progress as a Live Update (Android 16+).
+    "android.permission.POST_PROMOTED_NOTIFICATIONS",
     "android.permission.REQUEST_INSTALL_PACKAGES",
     # The phone's files, read where they are.
     "android.permission.MANAGE_EXTERNAL_STORAGE",
@@ -44,6 +46,7 @@ NAMES = {
     ".MainActivity": "the app's activity",
     ".TransferService": "uploads go on in the background",
     ".UpdateInstallReceiver": "how an update ended",
+    ".Ps4Widget": "the home screen widget",
     "android.intent.category.LEANBACK_LAUNCHER": "a TV's home screen lists the app",
     "android.intent.action.SEND": "PS4Upload in other apps' share menus",
 }
@@ -113,6 +116,8 @@ def self_test() -> None:
         ("android.permission.INTERNET", "missing permission android.permission.INTERNET"),
         (".MainActivity", "missing .MainActivity"),
         (".TransferService", "missing .TransferService"),
+        (".Ps4Widget", "missing .Ps4Widget"),
+        ("PROMOTED", "missing permission android.permission.POST_PROMOTED_NOTIFICATIONS"),
         ("WAKE_LOCK", "missing permission android.permission.WAKE_LOCK"),
         ("scheme(", "no ps4upload:// link filter"),
         ("windowSoftInputMode", "no windowSoftInputMode"),

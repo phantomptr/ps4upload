@@ -36,6 +36,7 @@
 #include "klog_relay.h"
 #include "life_port.h"
 #include "notify.h"
+#include "pkg_serve.h"
 #include "proc_self.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
@@ -264,6 +265,7 @@ int main(void) {
         if (ms_busy()) start_trace("MINION saves still busy at the stop; left to finish");
     }
     msmb_shutdown();
+    if (!pkg_serve_shutdown(5000)) start_trace("PARTS server still busy at the stop; left to finish");
     tailnet_node_shutdown(); /* its threads end here, before this code can go away */
     {
         pthread_t t;

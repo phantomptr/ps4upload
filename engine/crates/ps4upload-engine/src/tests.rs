@@ -1379,10 +1379,16 @@ async fn a_package_on_the_ps4_that_cannot_be_installed_says_why() {
         ("/data/pkg/none.pkg", 404, "not_found"),
         ("/data/pkg/text.pkg", 400, "not_a_package"),
         ("/data/pkg/theme.pkg", 400, "unsupported"),
+        ("/data/pkg/Set_0.pkg", 409, "part_missing"),
     ] {
         let b = body(json!({"addr": "127.0.0.1", "path": path}));
         let (got, v) = req(a, "POST", "/api/ps4/install", &b).await;
         assert_eq!((got, v["reason"].as_str()), (code, Some(reason)), "{v}");
+        if reason == "part_missing" {
+            // Which part, after the first ": ".
+            let words = v["error"].as_str().unwrap();
+            assert_eq!(words.split_once(": ").unwrap().1, "Set_1.pkg");
+        }
     }
 }
 
@@ -2532,6 +2538,7 @@ mod cheat_repos;
 mod cheats_live;
 mod console_apps;
 mod console_copy;
+mod console_match;
 mod console_move;
 mod devices;
 mod events;

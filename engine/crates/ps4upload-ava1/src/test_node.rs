@@ -91,6 +91,13 @@ struct NodeState {
     mesh_calls: Vec<serde_json::Value>,
     /// Minion on the PS4 (`minion.tile`): (enabled, lan, lang); None, a helper from before it.
     minion: Option<(bool, bool, String)>,
+    /// The packages its installer was given by link ([`TestNode::take_link_installs`]); None, it
+    /// takes none.
+    link_installs: Option<Vec<serde_json::Value>>,
+    /// The drives `fs.volumes` lists; none, it does not know the method.
+    drives: Vec<String>,
+    /// Room on its drives; None, the usual.
+    usable: Option<u64>,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -865,13 +872,28 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             Some("/mnt/usb1") => text(json!({ "ok": false, "err": "busy" })),
             _ => text(json!({ "ok": false, "err": "not_mounted" })),
         },
+        gen::METHOD_FS_VOLUMES if !state.lock().unwrap().drives.is_empty() => {
+            let drives = state.lock().unwrap().drives.clone();
+            let list: Vec<_> = drives.iter().map(|d| json!({ "path": d })).collect();
+            text(json!({ "ok": true, "volumes": list }))
+        }
         gen::METHOD_PKG_INSTALL => match b["op"].as_str() {
+            Some("start_url") if state.lock().unwrap().link_installs.is_some() => {
+                let reply = json!({ "ok": true, "task": 7, "content_id": b["content_id"] });
+                if let Some(l) = &mut state.lock().unwrap().link_installs {
+                    l.push(b);
+                }
+                text(reply)
+            }
             // As payload/src/install.c says what cannot be installed.
             Some("start") if b["path"] == "/data/pkg/none.pkg" => {
                 text(json!({ "ok": false, "err": "not_a_package", "errno": 2 }))
             }
             Some("start") if b["path"] == "/data/pkg/text.pkg" => {
                 text(json!({ "ok": false, "err": "not_a_package", "errno": 22 }))
+            }
+            Some("start") if b["path"] == "/data/pkg/Set_0.pkg" => {
+                text(json!({ "ok": false, "err": "part_missing", "part": "Set_1.pkg" }))
             }
             Some("start") if b["path"] == "/data/pkg/theme.pkg" => {
                 text(json!({ "ok": false, "err": "unsupported_type", "type": 27 }))
@@ -1200,7 +1222,7 @@ fn handle(
             .unwrap())
         }
         gen::METHOD_FS_FREESPACE => ok(gen::FsFreeSpace {
-            usable: 900 << 20,
+            usable: state.lock().unwrap().usable.unwrap_or(900 << 20),
             free: 1000 << 20,
             total: 4000 << 20,
             reserve: 100 << 20,
@@ -1487,6 +1509,27 @@ impl TestNode {
 
     pub fn set_online_id(&self, id: &str) {
         self.state.lock().unwrap().online_id = id.to_string();
+    }
+
+    /// From now on its installer takes packages by link.
+    pub fn take_link_installs(&self) {
+        self.state.lock().unwrap().link_installs = Some(Vec::new());
+    }
+
+    /// The packages its installer was given by link: the `start_url` bodies.
+    pub fn link_installs(&self) -> Vec<serde_json::Value> {
+        let st = self.state.lock().unwrap();
+        st.link_installs.clone().unwrap_or_default()
+    }
+
+    /// The drives it has from now on, like `/mnt/usb0`.
+    pub fn set_drives(&self, drives: &[&str]) {
+        self.state.lock().unwrap().drives = drives.iter().map(|d| d.to_string()).collect();
+    }
+
+    /// The room on its drives from now on.
+    pub fn set_usable(&self, bytes: u64) {
+        self.state.lock().unwrap().usable = Some(bytes);
     }
 
     pub fn set_rp_auto_pair(&self, can: bool) {

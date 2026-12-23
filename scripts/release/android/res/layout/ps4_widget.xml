@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp"
+    android:background="@drawable/ps4_widget_bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/ps4_widget_title" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="PS4Upload"
+            android:textColor="#FFB8B8BE" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+        <ImageButton android:id="@+id/ps4_widget_refresh" android:layout_width="40dp"
+            android:layout_height="32dp" android:src="@drawable/ps4_widget_refresh"
+            android:background="@android:color/transparent" android:contentDescription="↻" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/ps4_widget_row0" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingTop="4dp" android:visibility="gone">
+        <ImageView android:id="@+id/ps4_widget_dot0" android:layout_width="9dp"
+            android:layout_height="9dp" android:src="@drawable/ps4_widget_dot"
+            android:importantForAccessibility="no" />
+        <TextView android:id="@+id/ps4_widget_name0" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:textColor="#FFFFFFFF" android:textSize="15sp" android:maxLines="1"
+            android:maxWidth="150dp" android:ellipsize="end" />
+        <TextView android:id="@+id/ps4_widget_state0" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:gravity="end"
+            android:textColor="#FFB8B8BE" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/ps4_widget_row1" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingTop="4dp" android:visibility="gone">
+        <ImageView android:id="@+id/ps4_widget_dot1" android:layout_width="9dp"
+            android:layout_height="9dp" android:src="@drawable/ps4_widget_dot"
+            android:importantForAccessibility="no" />
+        <TextView android:id="@+id/ps4_widget_name1" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:textColor="#FFFFFFFF" android:textSize="15sp" android:maxLines="1"
+            android:maxWidth="150dp" android:ellipsize="end" />
+        <TextView android:id="@+id/ps4_widget_state1" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:gravity="end"
+            android:textColor="#FFB8B8BE" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/ps4_widget_row2" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingTop="4dp" android:visibility="gone">
+        <ImageView android:id="@+id/ps4_widget_dot2" android:layout_width="9dp"
+            android:layout_height="9dp" android:src="@drawable/ps4_widget_dot"
+            android:importantForAccessibility="no" />
+        <TextView android:id="@+id/ps4_widget_name2" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:textColor="#FFFFFFFF" android:textSize="15sp" android:maxLines="1"
+            android:maxWidth="150dp" android:ellipsize="end" />
+        <TextView android:id="@+id/ps4_widget_state2" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:gravity="end"
+            android:textColor="#FFB8B8BE" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/ps4_widget_job" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingTop="8dp" android:visibility="gone">
+        <TextView android:id="@+id/ps4_widget_job_title" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="#FFFFFFFF"
+            android:textSize="13sp" android:maxLines="1" android:ellipsize="middle" />
+        <ProgressBar android:id="@+id/ps4_widget_job_bar" style="@android:style/Widget.Material.ProgressBar.Horizontal"
+            android:layout_width="match_parent" android:layout_height="6dp"
+            android:layout_marginTop="4dp" android:max="100" />
+    </LinearLayout>
+</LinearLayout>

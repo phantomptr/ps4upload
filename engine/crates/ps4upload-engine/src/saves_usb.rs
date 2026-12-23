@@ -112,7 +112,7 @@ fn bad(msg: &str) -> Response {
     api_err(StatusCode::BAD_REQUEST, "bad_request", msg)
 }
 
-fn saves_base(st: &AppState) -> PathBuf {
+pub(crate) fn saves_base(st: &AppState) -> PathBuf {
     st.data_dir
         .clone()
         .unwrap_or_else(std::env::temp_dir)
@@ -121,7 +121,7 @@ fn saves_base(st: &AppState) -> PathBuf {
 
 /// The USB drives mounted now, from the helper's volume list: `/mnt/usbN` is always there as a
 /// folder, plugged in or not, so listing it tells nothing (seen on a PS4 Pro 9.00).
-async fn mounted_usb(c: &ps4upload_ava1::Client, addr: &str) -> Vec<&'static str> {
+pub(crate) async fn mounted_usb(c: &ps4upload_ava1::Client, addr: &str) -> Vec<&'static str> {
     let Ok(raw) = c
         .call(
             addr,
@@ -219,7 +219,7 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Res
 }
 
 /// The PS4's users as (folder, account id), from the helper's user list.
-async fn users_of(
+pub(crate) async fn users_of(
     c: &ps4upload_ava1::Client,
     addr: &str,
 ) -> Result<Vec<(String, Option<String>)>, Box<Response>> {
@@ -277,7 +277,7 @@ fn write_manifest(
 
 /// The `backup.json` of saves copied from the PS4 `from` for the PS4 `to`, whose user folders
 /// the copy now has: `console` is the PS4 it restores to, as for every backup.
-fn copied_manifest(
+pub(crate) fn copied_manifest(
     folder: &Path,
     tid: &str,
     to: &str,
@@ -445,7 +445,7 @@ pub struct ExportBody {
 }
 
 /// Makes each folder below `base` on the PS4, one by one (one that is there already is fine).
-async fn mkdirs(c: &ps4upload_ava1::Client, addr: &str, base: &str, rel: &[&str]) {
+pub(crate) async fn mkdirs(c: &ps4upload_ava1::Client, addr: &str, base: &str, rel: &[&str]) {
     let mut p = base.to_string();
     for part in rel {
         p = format!("{p}/{part}");

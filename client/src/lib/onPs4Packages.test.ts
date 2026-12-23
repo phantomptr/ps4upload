@@ -19,7 +19,7 @@ const pkg = (path: string, o: Partial<ConsolePackage>): ConsolePackage => ({
   contentType: "",
   hasIcon: false,
   onPs4: "not_installed",
-  unread: "",
+  unread: "", parts: [],
   ...o,
 });
 

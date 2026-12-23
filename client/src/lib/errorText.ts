@@ -53,6 +53,12 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   not_a_package: "install_err_not_a_package",
   bad_name: "err_bad_name",
   game_running: "err_game_running",
+  // Match another PS4.
+  match_from_game: "err_match_from_game",
+  match_locked: "err_match_locked",
+  match_firmware: "err_match_firmware",
+  match_needs_game: "err_match_needs_game",
+  no_matching_user: "err_no_matching_user",
   // Restoring saves (the engine's saves.rs, save_pairs.rs).
   uploads_running: "err_uploads_running",
   save_changed: "err_save_changed",

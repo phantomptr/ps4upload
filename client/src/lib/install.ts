@@ -62,6 +62,8 @@ export interface InstallItem {
   reinstall: boolean;
   /** Asked to install over the game the PS4 has. */
   over: boolean;
+  /** A package in parts on the PS4: how many (0: one file, or not known). */
+  parts: number;
   problem?: InstallProblem;
 }
 
@@ -147,6 +149,18 @@ function count(v: unknown): number {
   return typeof n === "number" && Number.isFinite(n) ? n : 0;
 }
 
+/** The part a refusal of a package in parts is about: what follows the first ": " of the engine's
+ *  words (its file name, which may have one too). */
+export function partName(message: string): string {
+  const at = message.indexOf(": ");
+  return at < 0 ? "?" : message.slice(at + 2);
+}
+
+/** A package installed on another PS4 (Match another PS4): it never replaces what is there. */
+export function isFromPs4(path: string): boolean {
+  return path.startsWith("ps4://");
+}
+
 /** Why an install item ended badly, in words. */
 export function queueProblem(item: QueueItem): InstallProblem | undefined {
   const code = item.code ?? "";
@@ -162,6 +176,15 @@ export function queueProblem(item: QueueItem): InstallProblem | undefined {
       return undefined;
   }
   switch (code) {
+    case "already_installed":
+      return { key: "install_state_already" };
+    case "part_missing":
+    case "part_size":
+    case "part_foreign":
+      return { key: `pkg_${code}`, params: { file: partName(item.error ?? "") } };
+    case "exists":
+      if (isFromPs4(text(item.request.src))) return { key: "install_state_already" };
+      break;
     case "install_failed":
       return toProblem(explainInstallCode(ps4, "install_failed_code"));
     case "install_lost":
@@ -187,7 +210,8 @@ export function queueProblem(item: QueueItem): InstallProblem | undefined {
 export function fromQueueItem(item: QueueItem): InstallItem {
   const src = text(item.request.src);
   const path = src || text(item.request.path);
-  const name = packageName(path) || item.label;
+  // On another PS4 every game is an "app.pkg": the label says which.
+  const name = (isFromPs4(path) ? item.label : "") || packageName(path) || item.label;
   const info = item.info;
   const progress = item.progress;
   let state: InstallRowState;
@@ -204,7 +228,8 @@ export function fromQueueItem(item: QueueItem): InstallItem {
       state = "done";
       break;
     default:
-      state = item.status === "failed" && item.code === "already_installed" ? "already" : "failed";
+      // ("already" offers to uninstall what is there or install over it.)
+      state = item.status === "failed" && item.code === "already_installed" && !isFromPs4(path) ? "already" : "failed";
   }
   const contentId = text(info.content_id);
   const type = text(info.type);
@@ -229,6 +254,7 @@ export function fromQueueItem(item: QueueItem): InstallItem {
     preparing: progress.preparing === true,
     reinstall: !!item.uninstallFirst,
     over: item.request.over === true,
+    parts: count(info.parts),
     problem: state === "already" ? undefined : queueProblem(item),
   };
 }

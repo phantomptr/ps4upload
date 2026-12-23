@@ -62,8 +62,8 @@ pub(crate) const ALREADY_CODES: [&str; 2] = ["0x80990088", "0x80990015"];
 pub enum Kind {
     /// A file or folder on this computer to a PS4 folder: `{src, dest}`.
     Upload,
-    /// A package: `{src}` on this computer, on a saved source (`remote://...`) or an http(s)
-    /// link (Stream & install), or `{path}` on the PS4.
+    /// A package: `{src}` on this computer, on a saved source (`remote://...`), installed on
+    /// another PS4 (`ps4://...`) or an http(s) link (Stream & install), or `{path}` on the PS4.
     Install,
     /// A `.zip`, `.7z`, `.rar` or tar on this computer extracted into a PS4 folder on the way:
     /// `{archive, dest, password?, excludes?, left_out?}` (`excludes`: the patterns of files to
@@ -157,7 +157,8 @@ pub struct Item {
     /// Uninstall this title before installing (asked by `resume` with `reinstall`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uninstall_first: Option<String>,
-    /// An install's start answer: `content_id`, `title_id`, `type`, `size`, `patch`.
+    /// An install's start answer: `content_id`, `title_id`, `type`, `size`, `patch`, and `parts`
+    /// (how many files on the PS4 make this package) when there is more than one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub info: Option<Value>,
     /// The latest figures: an upload's bytes and files, an install's `transferred`, `length`,
@@ -630,6 +631,16 @@ impl Queue {
             i.addr = to.to_string();
             if i.kind != Kind::Install {
                 left.extend(i.job.take());
+            }
+        }
+        // Games copied from that PS4 to another are read at its new address.
+        for i in self.book().items.iter_mut().filter(|i| i.status.can_run()) {
+            let named = i.request["src"]
+                .as_str()
+                .and_then(crate::console_source::parse)
+                .filter(|p| key(&p.addr) == was);
+            if let Some(p) = named {
+                i.request["src"] = json!(crate::console_source::link(to, &p.path));
             }
         }
         // A paused item's transfer would go on at the old address.
@@ -1184,6 +1195,7 @@ impl Queue {
             "type": reply.get("type"),
             "size": reply.get("size"),
             "patch": reply.get("patch"),
+            "parts": reply.get("parts"),
         });
         let title = reply
             .get("title_id")
@@ -1602,8 +1614,21 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
                 // comes (it reads the package's header there).
                 if !is_link_or_remote(&src) && !src.to_ascii_lowercase().ends_with(".pkg") {
                     return Err(
-                        "src must be a .pkg file, a remote:// package or an http(s) link".into(),
+                        "src must be a .pkg file, a remote:// package, a package installed on \
+                         another PS4 (ps4://) or an http(s) link"
+                            .into(),
                     );
+                }
+                if crate::console_source::is_console(&src) {
+                    // Every one of them is an `app.pkg`: named by its game.
+                    let named = crate::console_source::parse(&src).ok_or(
+                        "src on another PS4 must be an installed package, like \
+                         ps4://192.168.1.50/user/app/CUSA00001/app.pkg",
+                    )?;
+                    if fields.get("over") == Some(&json!(true)) {
+                        return Err("a copy from another PS4 never replaces what is there".into());
+                    }
+                    return Ok((json!({ "src": src }), named.title_id));
                 }
                 let label = last_part(&src);
                 Ok((with_over(json!({ "src": src }), &fields), label))
@@ -1850,6 +1875,16 @@ pub async fn resume(
             return no_such_item(&id);
         };
         let i = &mut book.items[at];
+        let from_ps4 = i.request["src"]
+            .as_str()
+            .is_some_and(crate::console_source::is_console);
+        if from_ps4 && (body.reinstall || body.over) {
+            return fail(
+                StatusCode::CONFLICT,
+                "exists",
+                "a copy from another PS4 never replaces what is there",
+            );
+        }
         if body.reinstall {
             let title = i.title_id.clone().filter(|_| {
                 i.kind == Kind::Install && i.code.as_deref() == Some("already_installed")

@@ -39,6 +39,12 @@ export const REUSED = [
   "payloads_err_file",
   "payloads_err_not_payload",
   "payloads_versions_none",
+  // A package in parts on the PS4 (payload/src/pkg_parts.h): the app says the same about it.
+  "pkg_parts_note",
+  "pkg_part_later",
+  "pkg_part_missing",
+  "pkg_part_size",
+  "pkg_part_foreign",
   // Stop install, the fan and USB eject: the same words and warnings as the app's.
   "fan_apply",
   "fan_confirm_title",

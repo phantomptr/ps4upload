@@ -825,6 +825,11 @@ pub(crate) fn call_timeout(method: u16, body: &Value) -> std::time::Duration {
 }
 
 /// [`text_call`], with the helper's `{ok:true, ...}` answer as a value for the caller to use.
+fn part_err(v: &Value, reason: &'static str, what: &str) -> Response {
+    let part = v.get("part").and_then(Value::as_str).unwrap_or("?");
+    api_err(StatusCode::CONFLICT, reason, format!("{what}: {part}"))
+}
+
 pub(crate) async fn text_call_value(
     st: &AppState,
     addr: Option<String>,
@@ -880,6 +885,29 @@ pub(crate) async fn text_call_value(
             StatusCode::BAD_REQUEST,
             "unsupported",
             "this kind of package cannot be installed",
+        ),
+        // A package in parts (payload/src/pkg_parts.h): the part's name is what follows ": ".
+        "part_missing" => part_err(&v, "part_missing", "a part of this package is missing"),
+        "part_size" => part_err(
+            &v,
+            "part_size",
+            "a part of this package is not as long as it should be",
+        ),
+        "part_foreign" => part_err(
+            &v,
+            "part_foreign",
+            "a package of its own is where the next part should be",
+        ),
+        "parts_busy" => api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            "other packages in parts are installing: try again when one is done",
+        ),
+        "parts_failed" | "parts_unavailable" => api_err(
+            StatusCode::BAD_GATEWAY,
+            "unsupported",
+            "the PS4 cannot install a package in parts right now: restart the helper and try again, \
+             or join the parts into one file",
         ),
         "protected" => api_err(
             StatusCode::FORBIDDEN,

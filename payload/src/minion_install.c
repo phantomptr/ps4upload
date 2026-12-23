@@ -35,6 +35,7 @@
 #include "minion_queue.h"
 #include "minion_server.h"
 #include "minion_smb.h"
+#include "pkg_parts.h"
 
 #define LIST_MAX 300
 #define DIR_READ_MAX 2000
@@ -274,9 +275,19 @@ static void entry_rows(mb_t *b, const mpg_t *pg, const mi_entry_t *e, int n, int
             snprintf(nm, sizeof nm, "%s/", e[i].name);
             open_row(b, pg, nm, "", mb_str(&h), "minion_install_open", "Open");
         } else {
-            href_of(&h, "/install/pkg", "src", child, NULL, NULL);
             mh_size_text(e[i].size, size);
-            open_row(b, pg, e[i].name, size, mb_str(&h), "minion_install_details", "Details");
+            if (!share_id && pkg_parts_is_later(child)) { /* it installs with its first part */
+                mb_put(b, "<div class=\"row\"><div class=\"grow\"><div class=\"name\">");
+                mb_esc(b, e[i].name);
+                mb_put(b, "</div><div class=\"muted\">");
+                mb_esc(b, size);
+                mb_put(b, " \xc2\xb7 ");
+                mp_t(b, pg, "pkg_part_later", "Part of a split package: it installs with its first part");
+                mb_put(b, "</div></div></div>");
+            } else {
+                href_of(&h, "/install/pkg", "src", child, NULL, NULL);
+                open_row(b, pg, e[i].name, size, mb_str(&h), "minion_install_details", "Details");
+            }
         }
         mb_free(&h);
         shown++;
@@ -537,7 +548,16 @@ static void package(mpg_t *pg) {
     mb_put(&b, "<h2>");
     mp_t(&b, pg, "minion_preflight", "Before installing");
     mb_put(&b, "</h2><div class=\"card\"><ul class=\"list\">");
-    if (info.h.bgft_type) {
+    if (info.part_err[0]) {
+        char why[400];
+        mb_t w;
+        mb_init(&w);
+        if (!mq_part_text(pg, info.part_err, why, sizeof why)) snprintf(why, sizeof why, "%s", info.part_err);
+        mb_esc(&w, why);
+        check_line(&b, pg, 0, "minion_check_package", "The package", mb_str(&w));
+        mb_free(&w);
+        warn = 1;
+    } else if (info.h.bgft_type) {
         check_line(&b, pg, 1, "minion_check_package", "The package", "");
     } else {
         const char *vars[] = { "why", "this kind of package cannot be installed", NULL };
@@ -590,14 +610,28 @@ static void package(mpg_t *pg) {
         }
     }
     mb_put(&b, "</ul></div>");
-    if (warn) {
+    if (warn && !info.part_err[0]) {
         d.len = 0;
         if (d.p) d.p[0] = 0;
         mp_t(&d, pg, "minion_preflight_warn", "Something above needs a look. You can still try to install it.");
         mp_note(&b, "warn", mb_str(&d));
     }
 
-    if (https) {
+    if (info.parts > 1 && !info.part_err[0]) {
+        char n[16];
+        const char *vars[] = { "n", n, NULL };
+        snprintf(n, sizeof n, "%u", info.parts);
+        d.len = 0;
+        if (d.p) d.p[0] = 0;
+        mp_tf(&d, pg, "pkg_parts_note",
+              "This package is in {n} parts. They install as one package, straight from where they are. The parts are "
+              "only read and are not deleted.",
+              vars);
+        mp_note(&b, "", mb_str(&d));
+    }
+    if (info.part_err[0]) {
+        /* Nothing to install until its parts are there. */
+    } else if (https) {
         d.len = 0;
         if (d.p) d.p[0] = 0;
         mp_t(&d, pg, "minion_install_https",
