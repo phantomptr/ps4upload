@@ -5,8 +5,8 @@ import type { Page } from "@playwright/test";
  * 11 and iOS 15 are what the apps say they run on): what that engine lacks is gone, and a pattern
  * it cannot read throws as it does there. Call it before the first page is opened.
  *
- * Not covered: how such an engine draws, and syntax the build should have lowered (the test also
- * looks for lookbehind in the built files).
+ * Not covered: how such an engine draws, and syntax the build should have lowered (the build itself
+ * refuses lookbehind: vite.pagePlugins.ts, looksBehind).
  */
 export async function olderEngine(page: Page): Promise<void> {
   await page.addInitScript(() => {

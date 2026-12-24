@@ -77,6 +77,10 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   Not tested on a PS4 yet.
 - **Scheduled rest mode is more careful:** the PS4 stays on while a game is open or someone uses Remote Play
   or a room, and running work is waited for, also from another device.
+- **Downloading a very large folder from the PS4 starts.** When the PS4 needed more than 10 minutes to read
+  the folder, the download ended with "the job could not be attached". Not tested on a PS4 yet.
+- **If the app can't start, you see why.** The message for that was there, but below the edge of the window,
+  so the window just stayed empty.
 - **A room opens only when you press the button,** and its link works for as long as the room is open.
 - **"Uninstall and install again" checks the package first,** so a missing part no longer costs you the game.
   If the PS4 goes away in the middle of it, PS4Upload waits, looks again and goes on, instead of saying

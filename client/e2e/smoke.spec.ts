@@ -1,6 +1,6 @@
 // The app's screens in a real browser, against a made-up engine (fixtures/engine.ts): each one
 // renders, shows its title and logs no error. No engine runs and no console is contacted.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 import { olderEngine } from "./fixtures/oldEngine";
@@ -101,11 +101,18 @@ test("every screen renders on an older Mac's web engine", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("no built file has a pattern an older Safari cannot read", () => {
-  const dir = new URL("../dist/assets/", import.meta.url);
-  const files = readdirSync(dir).filter((f) => f.endsWith(".js"));
-  expect(files.length).toBeGreaterThan(10);
-  expect(files.filter((f) => /\(\?<[=!]/.test(readFileSync(new URL(f, dir), "utf8")))).toEqual([]);
+test("an app that cannot start says so where it can be seen", async ({ page }) => {
+  await mockEngine(page);
+  // The app's scripts fail as they do on an engine that cannot read them.
+  await page.route(/\/assets\/.*\.js$/, (r) =>
+    r.fulfill({ contentType: "text/javascript", body: 'new RegExp("(");' }),
+  );
+  await page.goto("/");
+  const notice = page.locator("#ps4u-boot-notice");
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await expect(notice).toContainText("PS4Upload cannot start in this web view");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(notice).toBeInViewport({ ratio: 1 });
 });
 
 test("the app opens on Home once a PS4 is added, and on the setup steps before", async ({ page }) => {
