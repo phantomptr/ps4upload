@@ -42,8 +42,29 @@ pub enum Asked {
     NoAnswer,
 }
 
-/// The caller's `node.shutdown` to the helper at a host.
-pub type Shutdown = Arc<dyn Fn(&str) -> Asked + Send + Sync>;
+type InstanceOf = Arc<dyn Fn(&str) -> Option<u64> + Send + Sync>;
+
+/// The caller's calls to the helper at a host. Both are blocking and give up by themselves.
+#[derive(Clone)]
+pub struct Shutdown {
+    /// `node.shutdown`.
+    stop: Arc<dyn Fn(&str) -> Asked + Send + Sync>,
+    /// The number of the helper that answers now (`node.status`, `instance_id`): every start of a
+    /// helper has its own. None when nothing says it.
+    instance: InstanceOf,
+}
+
+impl Shutdown {
+    pub fn new(
+        stop: impl Fn(&str) -> Asked + Send + Sync + 'static,
+        instance: impl Fn(&str) -> Option<u64> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            stop: Arc::new(stop),
+            instance: Arc::new(instance),
+        }
+    }
+}
 
 /// The timings of a send. [`Lifecycle::default`] is what the engine uses; tests shorten them.
 #[derive(Debug, Clone)]
@@ -72,6 +93,8 @@ pub struct Lifecycle {
     /// A helper without 9131: a fixed wait after 9130 closes.
     pub no_life_settle: Duration,
     pub poll: Duration,
+    /// How often the helper that answers is asked for its number while the old one is waited for.
+    pub instance_every: Duration,
     /// One port probe.
     pub probe: Duration,
     /// A send making no progress for this long is given up.
@@ -95,6 +118,7 @@ impl Default for Lifecycle {
             life_settle: Duration::from_secs(1),
             no_life_settle: Duration::from_secs(15),
             poll: Duration::from_millis(100),
+            instance_every: Duration::from_millis(500),
             probe: Duration::from_millis(800),
             stall: Duration::from_secs(20),
         }
@@ -240,57 +264,102 @@ pub fn wait_port_closed(host: &str, port: u16, limit: Duration, lc: &Lifecycle) 
     }
 }
 
-/// After a helper agreed to stop: wait until it has really gone. `life`: it had the "still
-/// running" port before it was told to stop.
-///
-/// The next helper may open both ports again meanwhile (two sends in a row: it took over by
-/// itself). 9130 answering again after it was closed says so: the old one is gone, and waiting for
-/// 9131 to close would be waiting for a helper that is fine. True then: that one runs now, and
-/// nobody has asked it to stop.
-fn wait_old_helper_gone(host: &str, life: bool, lc: &Lifecycle) -> bool {
-    let mut closed = wait_port_closed(host, lc.helper_port, lc.exit_wait, lc);
-    let port = if closed { "closed" } else { "still open" };
-    if life {
-        let started = Instant::now();
-        let how = loop {
-            if !port_is_open(host, lc.life_port, lc.probe) {
-                break "gone";
-            }
-            let up = port_is_open(host, lc.helper_port, lc.probe);
-            if closed && up {
-                crate::clog!(
-                    Info,
-                    "payload",
-                    "old helper on {host}: gone, and the next one took over after {:.1} s; it is \
-                     asked to stop too",
-                    started.elapsed().as_secs_f32()
-                );
-                return true;
-            }
-            closed |= !up;
-            if started.elapsed() >= lc.life_wait {
-                break "still there";
-            }
-            std::thread::sleep(lc.poll);
+/// How the wait for an old helper ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wait {
+    Gone,
+    /// Another helper answers in its place: nobody has asked that one to stop.
+    Replaced,
+    TimedOut,
+}
+
+/// Waits until the "still running" port closes, once 9130 has. The next helper may open both again
+/// meanwhile (two sends in a row: it took over by itself), and waiting for 9131 to close would then
+/// be waiting for a helper that is fine. Two things say so: 9130 answers after it was closed, or,
+/// where no look came in between, `another` helper answers there.
+fn wait_ports_closed(host: &str, mut another: impl FnMut() -> bool, lc: &Lifecycle) -> Wait {
+    let started = Instant::now();
+    let mut closed = None;
+    loop {
+        let up = port_is_open(host, lc.helper_port, lc.probe);
+        if up && (closed.is_some() || another()) {
+            return Wait::Replaced;
+        }
+        if !up && closed.is_none() {
+            closed = Some(Instant::now());
+        }
+        let over = match closed {
+            Some(at) => at.elapsed() >= lc.life_wait,
+            None => started.elapsed() >= lc.exit_wait + lc.life_wait,
         };
+        // Without 9130 closed too, a closed 9131 is an old helper about to close it.
+        if !port_is_open(host, lc.life_port, lc.probe)
+            && (closed.is_some() || started.elapsed() >= lc.exit_wait)
+        {
+            return Wait::Gone;
+        }
+        if over {
+            return Wait::TimedOut;
+        }
+        std::thread::sleep(lc.poll);
+    }
+}
+
+/// After a helper agreed to stop: wait until it has really gone. `life`: it had the "still
+/// running" port before it was told to stop; `was`: its number, when it said it.
+fn wait_old_helper_gone(
+    host: &str,
+    life: bool,
+    was: Option<u64>,
+    instance: &InstanceOf,
+    lc: &Lifecycle,
+) -> Wait {
+    if !life {
+        let gone = wait_port_closed(host, lc.helper_port, lc.exit_wait, lc);
         crate::clog!(
             Info,
             "payload",
-            "old helper on {host}: port {port}; process {how} after {:.1} s; waiting {} ms more",
-            started.elapsed().as_secs_f32(),
-            lc.life_settle.as_millis()
-        );
-        std::thread::sleep(lc.life_settle);
-    } else {
-        crate::clog!(
-            Info,
-            "payload",
-            "old helper on {host}: port {port}; it cannot say when it is gone, so waiting {} ms",
+            "old helper on {host}: port {}; it cannot say when it is gone, so waiting {} ms",
+            if gone { "closed" } else { "still open" },
             lc.no_life_settle.as_millis()
         );
         std::thread::sleep(lc.no_life_settle);
+        return Wait::Gone;
     }
-    false
+    let started = Instant::now();
+    let mut looked: Option<Instant> = None;
+    let another = || {
+        if was.is_none() || looked.is_some_and(|t| t.elapsed() < lc.instance_every) {
+            return false;
+        }
+        let now = instance(host);
+        looked = Some(Instant::now());
+        now.is_some() && now != was
+    };
+    let end = wait_ports_closed(host, another, lc);
+    let took = started.elapsed().as_secs_f32();
+    match end {
+        Wait::Replaced => crate::clog!(
+            Info,
+            "payload",
+            "old helper on {host}: another one took over after {took:.1} s; it is asked to stop too"
+        ),
+        _ => {
+            crate::clog!(
+                Info,
+                "payload",
+                "old helper on {host}: process {} after {took:.1} s; waiting {} ms more",
+                if end == Wait::Gone {
+                    "gone"
+                } else {
+                    "still there"
+                },
+                lc.life_settle.as_millis()
+            );
+            std::thread::sleep(lc.life_settle);
+        }
+    }
+    end
 }
 
 /// How many helpers in a row are asked to stop, when others take over in between.
@@ -317,11 +386,12 @@ fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool
 /// not take connections yet, and the new one would then start next to it.
 fn evict_one(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> (bool, bool) {
     let life = port_is_open(host, lc.life_port, lc.probe);
+    let was = life.then(|| (shutdown.instance)(host)).flatten();
     let started = Instant::now();
     let mut again = 0;
     let acked = loop {
         let (tx, rx) = std::sync::mpsc::channel();
-        let (h, f) = (host.to_string(), shutdown.clone());
+        let (h, f) = (host.to_string(), shutdown.stop.clone());
         std::thread::spawn(move || {
             let _ = tx.send(f(&h));
         });
@@ -345,8 +415,15 @@ fn evict_one(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> (bool, bool) {
             "old helper on {host}: asked {again} more times, agreed: {acked}"
         );
     }
+    if !acked {
+        std::thread::sleep(lc.evict_grace);
+        return (false, false);
+    }
+    // Not known when it had only just started: it still answers for a moment after its yes.
+    let was = was.or_else(|| life.then(|| (shutdown.instance)(host)).flatten());
     std::thread::sleep(lc.evict_grace);
-    (acked, acked && wait_old_helper_gone(host, life, lc))
+    let end = wait_old_helper_gone(host, life, was, &shutdown.instance, lc);
+    (true, end == Wait::Replaced)
 }
 
 /// Before a send to the console's own loaders (9021, and 9090 for raw payloads): waits out nexHEN
@@ -592,6 +669,7 @@ mod tests {
             life_settle: Duration::from_millis(20),
             no_life_settle: Duration::from_millis(300),
             poll: Duration::from_millis(20),
+            instance_every: Duration::from_millis(40),
             probe: Duration::from_millis(200),
             stall: Duration::from_secs(3),
             ..Lifecycle::default()
@@ -634,7 +712,10 @@ mod tests {
     }
 
     fn never_called() -> Shutdown {
-        Arc::new(|_: &str| panic!("shutdown must not be called"))
+        Shutdown::new(
+            |_: &str| panic!("shutdown must not be called"),
+            |_: &str| panic!("no helper must be asked"),
+        )
     }
 
     #[test]
@@ -832,21 +913,24 @@ mod tests {
         let held = Arc::new(Mutex::new(Some((helper_l, life_l))));
         let shutdown: Shutdown = {
             let (held, life_closed, asked) = (held.clone(), life_closed.clone(), asked.clone());
-            Arc::new(move |host: &str| {
-                assert_eq!(host, "127.0.0.1");
-                asked.store(true, Ordering::SeqCst);
-                let (h, l) = held.lock().unwrap().take().unwrap();
-                let life_closed = life_closed.clone();
-                // The old helper's stop: 9130 closes first, its process (9131) ends later.
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(100));
-                    drop(h);
-                    std::thread::sleep(Duration::from_millis(500));
-                    *life_closed.lock().unwrap() = Some(Instant::now());
-                    drop(l);
-                });
-                Asked::Agreed
-            })
+            Shutdown::new(
+                move |host: &str| {
+                    assert_eq!(host, "127.0.0.1");
+                    asked.store(true, Ordering::SeqCst);
+                    let (h, l) = held.lock().unwrap().take().unwrap();
+                    let life_closed = life_closed.clone();
+                    // The old helper's stop: 9130 closes first, its process (9131) ends later.
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(100));
+                        drop(h);
+                        std::thread::sleep(Duration::from_millis(500));
+                        *life_closed.lock().unwrap() = Some(Instant::now());
+                        drop(l);
+                    });
+                    Asked::Agreed
+                },
+                |_: &str| None,
+            )
         };
         let image = elf(b"PS4UPLOAD_HELPER_VERSION=0.1.0;");
         let sent = send_payload_with(
@@ -882,10 +966,13 @@ mod tests {
         let held = Arc::new(Mutex::new(Some(helper_l)));
         let shutdown: Shutdown = {
             let held = held.clone();
-            Arc::new(move |_: &str| {
-                drop(held.lock().unwrap().take());
-                Asked::Agreed
-            })
+            Shutdown::new(
+                move |_: &str| {
+                    drop(held.lock().unwrap().take());
+                    Asked::Agreed
+                },
+                |_: &str| None,
+            )
         };
         let started = Instant::now();
         let sent = send_payload_with(
@@ -909,7 +996,7 @@ mod tests {
             life_port: closed_port(),
             ..fast()
         };
-        let shutdown: Shutdown = Arc::new(|_: &str| Asked::NoAnswer);
+        let shutdown = Shutdown::new(|_: &str| Asked::NoAnswer, |_: &str| None);
         let started = Instant::now();
         let sent = send_payload_with(
             "127.0.0.1",
@@ -938,15 +1025,18 @@ mod tests {
         let state = Arc::new(Mutex::new((0usize, Some(life_l))));
         let shutdown: Shutdown = {
             let state = state.clone();
-            Arc::new(move |_: &str| {
-                let mut s = state.lock().unwrap();
-                let a = answers[s.0.min(answers.len() - 1)];
-                s.0 += 1;
-                if a == Asked::Agreed {
-                    s.1 = None;
-                }
-                a
-            })
+            Shutdown::new(
+                move |_: &str| {
+                    let mut s = state.lock().unwrap();
+                    let a = answers[s.0.min(answers.len() - 1)];
+                    s.0 += 1;
+                    if a == Asked::Agreed {
+                        s.1 = None;
+                    }
+                    a
+                },
+                |_: &str| None,
+            )
         };
         let started = Instant::now();
         let sent = send_payload_with(
@@ -995,22 +1085,25 @@ mod tests {
         let asked = Arc::new(Mutex::new(0));
         let shutdown: Shutdown = {
             let (held, asked) = (held.clone(), asked.clone());
-            Arc::new(move |_: &str| {
-                let mut n = asked.lock().unwrap();
-                *n += 1;
-                held.lock().unwrap().0 = None;
-                if *n > 1 {
-                    held.lock().unwrap().1 = None;
-                    return Asked::Agreed;
-                }
-                let held = held.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(300));
-                    let next = TcpListener::bind(("127.0.0.1", helper_port)).unwrap();
-                    held.lock().unwrap().0 = Some(next);
-                });
-                Asked::Agreed
-            })
+            Shutdown::new(
+                move |_: &str| {
+                    let mut n = asked.lock().unwrap();
+                    *n += 1;
+                    held.lock().unwrap().0 = None;
+                    if *n > 1 {
+                        held.lock().unwrap().1 = None;
+                        return Asked::Agreed;
+                    }
+                    let held = held.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(300));
+                        let next = TcpListener::bind(("127.0.0.1", helper_port)).unwrap();
+                        held.lock().unwrap().0 = Some(next);
+                    });
+                    Asked::Agreed
+                },
+                |_: &str| None,
+            )
         };
         let started = Instant::now();
         let sent = send_payload_with(
@@ -1024,6 +1117,53 @@ mod tests {
         .unwrap();
         assert!(sent.evicted);
         assert_eq!(*asked.lock().unwrap(), 2);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        loader.join().unwrap();
+    }
+
+    /// The same, with both ports opened again before the first look: only the number of the helper
+    /// that answers says that it is another one.
+    #[test]
+    fn a_helper_that_took_over_unseen_is_told_by_its_number() {
+        let (helper_l, helper_port) = listener();
+        let (life_l, life_port) = listener();
+        let (port, loader) = fake_loader();
+        let lc = Lifecycle {
+            helper_port,
+            life_port,
+            exit_wait: Duration::from_secs(20),
+            life_wait: Duration::from_secs(20),
+            ..fast()
+        };
+        let held = Arc::new(Mutex::new(Some((helper_l, life_l))));
+        let asked = Arc::new(Mutex::new(0u64));
+        let shutdown = {
+            let (stops, now) = (asked.clone(), asked.clone());
+            Shutdown::new(
+                move |_: &str| {
+                    let mut n = stops.lock().unwrap();
+                    *n += 1;
+                    if *n == 3 {
+                        *held.lock().unwrap() = None;
+                    }
+                    Asked::Agreed
+                },
+                // Each stop lets the next helper take over at once.
+                move |_: &str| Some(100 + *now.lock().unwrap()),
+            )
+        };
+        let started = Instant::now();
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &elf(b"AVA1TRUST"),
+            &mut |_| {},
+            shutdown,
+            &lc,
+        )
+        .unwrap();
+        assert!(sent.evicted);
+        assert_eq!(*asked.lock().unwrap(), 3);
         assert!(started.elapsed() < Duration::from_secs(10));
         loader.join().unwrap();
     }

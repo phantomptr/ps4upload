@@ -2054,20 +2054,30 @@ struct SendQuery {
     confirm: Option<String>,
 }
 
-/// The `node.shutdown` the payload send uses to stop a running helper (on its own thread).
+/// The calls the payload send uses to stop a running helper (on its own thread).
 fn shutdown_hook(client: Option<Arc<Client>>) -> Shutdown {
     let handle = tokio::runtime::Handle::current();
-    Arc::new(move |host: &str| match &client {
-        Some(c) => match handle.block_on(c.node_shutdown(host)) {
-            Ok(()) => Asked::Agreed,
-            Err(e) => match ps4upload_ava1::classify(&e).reason {
-                ps4upload_ava1::client::UNREACHABLE
-                | ps4upload_ava1::client::HELPER_NOT_RUNNING => Asked::NoAnswer,
-                _ => Asked::Refused,
+    let (handle2, client2) = (handle.clone(), client.clone());
+    Shutdown::new(
+        move |host: &str| match &client {
+            Some(c) => match handle.block_on(c.node_shutdown(host)) {
+                Ok(()) => Asked::Agreed,
+                Err(e) => match ps4upload_ava1::classify(&e).reason {
+                    ps4upload_ava1::client::UNREACHABLE
+                    | ps4upload_ava1::client::HELPER_NOT_RUNNING => Asked::NoAnswer,
+                    _ => Asked::Refused,
+                },
             },
+            None => Asked::Refused,
         },
-        None => Asked::Refused,
-    })
+        move |host: &str| {
+            let c = client2.as_ref()?;
+            let status =
+                async { tokio::time::timeout(Duration::from_secs(2), c.node_status(host)).await };
+            let id = handle2.block_on(status).ok()?.ok()?.instance_id;
+            (id != 0).then_some(id)
+        },
+    )
 }
 
 /// The stamp a helper image gets: this engine's key and a launch token.
