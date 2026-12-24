@@ -44,6 +44,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+      pull-requests: read # pr-checks-cover.sh
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -126,7 +127,7 @@ jobs:
           (cd client/src-tauri && cargo metadata --locked --format-version 1 >/dev/null)
 
       # The bump goes on GITHUB_SHA (main's head when dispatched): a `ci` run on that commit must
-      # have passed. A run still going is waited for. A failed one gets 5 minutes before it stops
+      # have passed, or the pull request it came from with exactly the same files. A run still going is waited for. A failed one gets 5 minutes before it stops
       # the release: ci-runner-retry.yml re-runs a failure that was only the runner or a mirror,
       # and that re-run shows up as running again.
       - name: Wait for ci to pass on the commit the bump goes on
@@ -136,6 +137,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Main's run repeats the pull request's when both hold the same files: that pass counts.
+          if bash scripts/release/pr-checks-cover.sh "$GITHUB_SHA"; then
+            exit 0
+          fi
           absent=0
           failed=0
           while :; do
