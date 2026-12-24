@@ -284,6 +284,7 @@ const SHOTS: Shot[] = [
     route: "/home",
     named: "Living Room",
     before: async (p) => {
+      await expect(p.getByText("Neon Drift").first()).toBeVisible();
       await p.keyboard.press("Control+k");
       await p.getByRole("dialog").getByRole("combobox").or(p.getByRole("dialog").getByRole("textbox")).first().fill("wake the living room");
     },

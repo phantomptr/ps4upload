@@ -1306,7 +1306,8 @@ function Browser({
           </form>
         )}
         {space && (
-          <span className="ms-auto text-xs text-[var(--color-muted)]">
+          // Not on a phone: there it squeezed the path until its names broke, and the drives above say it.
+          <span className="ms-auto hidden shrink-0 text-xs text-[var(--color-muted)] sm:inline" data-testid="files-space">
             {tr("free_space", { free: formatBytes(space.free), total: formatBytes(space.total) })}
           </span>
         )}

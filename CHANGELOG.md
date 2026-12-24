@@ -53,6 +53,11 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   changed, one press switches to the new one.
 - **If your PS4 can't download from this computer,** you hear it before the install starts, and can copy the
   package to the PS4 first instead. An update waits for its game instead of failing with it.
+- **Connection has one card for each PS4:** how it is doing, every way to reach it and what happens after a
+  restart. **Add a PS4** finds one, or takes an invite or a typed address. You can also change a PS4's
+  address on its card, and its name and settings stay. Not tested on a PS4 yet.
+- **Files shows your files first.** Adding files and folders and the search are in the toolbar. In a browser
+  you can now drop files and folders on the page to upload them.
 - **A new look for Home:** what is running comes first, with the game's picture, and the card for Play takes
   its colours from the game you played last.
 - **Pages open at once.** The first visit to each page used to take a third of a second longer than needed.
