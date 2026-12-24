@@ -147,13 +147,13 @@ async fn a_failed_install_says_why_also_after_it_left_the_list() {
     let a = start(state(Some(node.client.clone()))).await;
     let start_it = body(json!({"addr": "localhost", "path": "/data/pkg/full.pkg"}));
     let (code, v) = req(a, "POST", "/api/ps4/install", &start_it).await;
-    assert_eq!((code, v["task"].as_i64()), (200, Some(8)), "{v}");
+    assert_eq!((code, v["task"].as_i64()), (200, Some(9)), "{v}");
     let id = v["install_id"].as_str().unwrap().to_string();
     let r = history_until(a, &id, |r| r["state"] != "running").await;
     assert_eq!(r["reason"], "install_failed", "{r}");
     assert_eq!(r["ps4_code"], "0x80990036", "{r}");
     for addr in ["localhost", "LOCALHOST"] {
-        let route = format!("/api/ps4/install/status?addr={addr}&task=8");
+        let route = format!("/api/ps4/install/status?addr={addr}&task=9");
         let (code, v) = req(a, "GET", &route, b"").await;
         assert_eq!((code, &v["error"]), (200, &json!("0x80990036")), "{v}");
     }

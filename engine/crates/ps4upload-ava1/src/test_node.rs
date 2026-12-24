@@ -94,7 +94,7 @@ struct NodeState {
     /// The packages its installer was given by link ([`TestNode::take_link_installs`]); None, it
     /// takes none.
     link_installs: Option<Vec<serde_json::Value>>,
-    /// The install that ran out of space (task 8) was taken off its installer's list.
+    /// The install that ran out of space (task 9) was taken off its installer's list.
     full_install_gone: bool,
     /// The drives `fs.volumes` lists; none, it does not know the method.
     drives: Vec<String>,
@@ -814,9 +814,9 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
         }
         gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
             Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
-            Some(8) => {
+            Some(9) => {
                 state.lock().unwrap().full_install_gone = true;
-                text(json!({ "ok": true, "task": 8, "unregistered": true }))
+                text(json!({ "ok": true, "task": 9, "unregistered": true }))
             }
             Some(_) => text(json!({ "ok": false, "err": "no_task" })),
             None => text(json!({ "ok": false, "err": "bad_request" })),
@@ -908,15 +908,15 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             Some("start") if b["path"] == "/data/pkg/full.pkg" => {
                 state.lock().unwrap().full_install_gone = false;
                 text(
-                    json!({ "ok": true, "task": 8, "content_id": "UP0000-CUSA00002_00-0000000000000000",
+                    json!({ "ok": true, "task": 9, "content_id": "UP0000-CUSA00002_00-0000000000000000",
                                           "title_id": "CUSA00002", "type": "PS4GD", "size": 10, "patch": false }),
                 )
             }
-            Some("status") if b["task"] == "8" => {
+            Some("status") if b["task"] == "9" => {
                 text(if state.lock().unwrap().full_install_gone {
                     json!({ "ok": false, "err": "refused", "code": "0x80990016" })
                 } else {
-                    json!({ "ok": true, "task": 8, "transferred": 4, "length": 10, "error": "0x80990036",
+                    json!({ "ok": true, "task": 9, "transferred": 4, "length": 10, "error": "0x80990036",
                                            "rest_sec": 0, "preparing": 0, "local_copy": 0 })
                 })
             }
