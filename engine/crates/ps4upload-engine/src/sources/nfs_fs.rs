@@ -1955,8 +1955,13 @@ mod tests {
 
     /// A port with nothing listening on it (TCP).
     async fn closed_port() -> u16 {
-        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        l.local_addr().unwrap().port()
+        // It stays taken for the rest of the run, without `listen`: one let go again can be given
+        // to another fake server of the same test.
+        let s = tokio::net::TcpSocket::new_v4().unwrap();
+        s.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let port = s.local_addr().unwrap().port();
+        std::mem::forget(s);
+        port
     }
 
     fn nfs_conn(port: u16) -> Connection {

@@ -6,7 +6,7 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-PS4Upload and PS5Upload now share one design and one version number, so this version is 14.0.0. It also
+PS4Upload and PS5Upload now share one design and one version number, so this version is 14.0.2. It also
 holds everything planned for 0.0.38. **Send the helper again after updating.**
 
 **New**
@@ -77,12 +77,19 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   Not tested on a PS4 yet.
 - **Scheduled rest mode is more careful:** the PS4 stays on while a game is open or someone uses Remote Play
   or a room, and running work is waited for, also from another device.
+- **Downloading a very large folder from the PS4 starts.** When the PS4 needed more than 10 minutes to read
+  the folder, the download ended with "the job could not be attached". Not tested on a PS4 yet.
+- **If the app can't start, you see why.** The message for that was there, but below the edge of the window,
+  so the window just stayed empty.
 - **A room opens only when you press the button,** and its link works for as long as the room is open.
 - **"Uninstall and install again" checks the package first,** so a missing part no longer costs you the game.
   If the PS4 goes away in the middle of it, PS4Upload waits, looks again and goes on, instead of saying
   that the uninstall failed when it had worked.
+- **An install that fails always says why.** Now and then the queue said that the PS4 stopped answering, when
+  the PS4 had given a reason, for example a full drive.
 - **Two helpers sent at the same moment no longer get in each other's way.** The one that came second could
-  wait for a minute and a half before it gave up.
+  wait for a minute and a half before it gave up. The same goes for pressing **Send helper** several times in
+  a row.
 - **"Helper could not start" can fix itself.** When the helper's folder on the PS4 (`/data/ps4upload`) is
   damaged, or a file sits in its place, the helper now moves it aside to `/data/ps4upload.broken-<time>` and
   makes a new one. Nothing is deleted, but the helper then starts fresh, and its settings and backups are in

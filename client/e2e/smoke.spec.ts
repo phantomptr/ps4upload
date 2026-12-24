@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { olderEngine } from "./fixtures/oldEngine";
 import { busyHub } from "./fixtures/rooms";
 
 /** The sidebar's screens, by their link (and title, when it differs). */
@@ -86,6 +87,32 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   expect(asked).toContain("/api/ps4/status");
   expect(asked).toContain("/api/transfers");
   expect(asked).toContain("/api/ps4/rp/status");
+});
+
+// The apps run on the system's own web engine, and the Mac's goes back to macOS 11: one pattern such
+// an engine cannot read, built while the app loads, leaves only a black window.
+test("every screen renders on an older Mac's web engine", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await olderEngine(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/connection", "Consoles");
+  await clickThrough(page);
+  expect(errors).toEqual([]);
+});
+
+test("an app that cannot start says so where it can be seen", async ({ page }) => {
+  await mockEngine(page);
+  // The app's scripts fail as they do on an engine that cannot read them.
+  await page.route(/\/assets\/.*\.js$/, (r) =>
+    r.fulfill({ contentType: "text/javascript", body: 'new RegExp("(");' }),
+  );
+  await page.goto("/");
+  const notice = page.locator("#ps4u-boot-notice");
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await expect(notice).toContainText("PS4Upload cannot start in this web view");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(notice).toBeInViewport({ ratio: 1 });
 });
 
 test("the app opens on Home once a PS4 is added, and on the setup steps before", async ({ page }) => {

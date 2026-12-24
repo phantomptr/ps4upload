@@ -56,6 +56,12 @@ export default tseslint.config(
           selector: "Literal[bigint]",
           message: "BigInt literals break old WebViews (build target safari13).",
         },
+        // No lookbehind in a pattern, also not in one built from text: Safari before 16.4 (macOS 11
+        // to 13, iOS 15) throws, and while a module loads that stops the whole app: a black window.
+        ...["Literal[regex.pattern=/\\(\\?<[=!]/]", "Literal[value=/\\(\\?<[=!]/]", "TemplateElement[value.raw=/\\(\\?<[=!]/]"].map((selector) => ({
+          selector,
+          message: "Safari before 16.4 has no lookbehind, (?<=…) or (?<!…). Keep the text before it in a group and put it back with $1.",
+        })),
       ],
       // Every user-visible string goes through useTr()/tr() (eslint-rules/no-untranslated-jsx.mjs).
       "local/no-untranslated-jsx": "error",

@@ -305,6 +305,13 @@ fn wait_ports_closed(host: &str, mut another: impl FnMut() -> bool, lc: &Lifecyc
     }
 }
 
+/// Whether the helper that answers with the number `now` is another one than the one asked to stop
+/// (`was`, when it said its number). One that was already stopping says none, so whoever answers
+/// then may be the next: it counts as another and is asked too, now with its number known.
+fn is_another(was: Option<u64>, now: Option<u64>) -> bool {
+    now.is_some() && now != was
+}
+
 /// After a helper agreed to stop: wait until it has really gone. `life`: it had the "still
 /// running" port before it was told to stop; `was`: its number, when it said it.
 fn wait_old_helper_gone(
@@ -329,12 +336,12 @@ fn wait_old_helper_gone(
     let started = Instant::now();
     let mut looked: Option<Instant> = None;
     let another = || {
-        if was.is_none() || looked.is_some_and(|t| t.elapsed() < lc.instance_every) {
+        if looked.is_some_and(|t| t.elapsed() < lc.instance_every) {
             return false;
         }
         let now = instance(host);
         looked = Some(Instant::now());
-        now.is_some() && now != was
+        is_another(was, now)
     };
     let end = wait_ports_closed(host, another, lc);
     let took = started.elapsed().as_secs_f32();
@@ -362,8 +369,9 @@ fn wait_old_helper_gone(
     end
 }
 
-/// How many helpers in a row are asked to stop, when others take over in between.
-const EVICT_ROUNDS: usize = 3;
+/// How many helpers in a row are asked to stop, when others take over in between. One more than
+/// three: a helper whose number was not known may be asked twice ([`is_another`]).
+const EVICT_ROUNDS: usize = 4;
 
 /// [`evict_one`], and the same for a helper that took over meanwhile. True when one agreed.
 fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool {
@@ -404,6 +412,7 @@ fn evict_one(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> (bool, bool) {
         std::thread::sleep(lc.ask_again_every);
         // Closed by now: it stopped (one may exit before it answers).
         if !port_is_open(host, lc.life_port, lc.probe) {
+            std::thread::sleep(lc.life_settle);
             break false;
         }
         again += 1;
@@ -1164,6 +1173,64 @@ mod tests {
         .unwrap();
         assert!(sent.evicted);
         assert_eq!(*asked.lock().unwrap(), 3);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        loader.join().unwrap();
+    }
+
+    /// The old helper was stopping already and said no number: whoever answers next is asked too,
+    /// instead of being waited for as if it had agreed to stop.
+    #[test]
+    fn whoever_answers_for_a_helper_that_gave_no_number_is_asked_too() {
+        assert!(is_another(Some(1), Some(2)));
+        assert!(!is_another(Some(1), Some(1)));
+        assert!(is_another(None, Some(2)));
+        assert!(!is_another(Some(1), None));
+        assert!(!is_another(None, None));
+
+        let (helper_l, helper_port) = listener();
+        let (life_l, life_port) = listener();
+        let (port, loader) = fake_loader();
+        let lc = Lifecycle {
+            helper_port,
+            life_port,
+            exit_wait: Duration::from_secs(20),
+            life_wait: Duration::from_secs(20),
+            ..fast()
+        };
+        let held = Arc::new(Mutex::new(Some((helper_l, life_l))));
+        let asked = Arc::new(Mutex::new(0));
+        let looks = Arc::new(Mutex::new(0));
+        let shutdown = {
+            let stops = asked.clone();
+            Shutdown::new(
+                move |_: &str| {
+                    let mut n = stops.lock().unwrap();
+                    *n += 1;
+                    if *n == 2 {
+                        *held.lock().unwrap() = None;
+                    }
+                    Asked::Agreed
+                },
+                // No number before the stop nor right after its yes; then the next one says its own.
+                move |_: &str| {
+                    let mut n = looks.lock().unwrap();
+                    *n += 1;
+                    (*n > 2).then_some(7)
+                },
+            )
+        };
+        let started = Instant::now();
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &elf(b"AVA1TRUST"),
+            &mut |_| {},
+            shutdown,
+            &lc,
+        )
+        .unwrap();
+        assert!(sent.evicted);
+        assert_eq!(*asked.lock().unwrap(), 2);
         assert!(started.elapsed() < Duration::from_secs(10));
         loader.join().unwrap();
     }
