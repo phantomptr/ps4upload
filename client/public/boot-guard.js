@@ -64,7 +64,7 @@
     var p = d.createElement("p");
     p.appendChild(
       d.createTextNode(
-        "The system component that draws this app is too old or blocked part of it. Update PS4Upload first. If it still does not start, update your operating system (on a Mac, also Safari) or the browser.",
+        "The system component that draws this app is too old or blocked part of it. Update PS4Upload first. If it still does not start, update your operating system (on a Mac, macOS itself: a newer Safari does not change it), or the browser if this is a web page.",
       ),
     );
     var q = d.createElement("p");
