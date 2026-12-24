@@ -8,7 +8,7 @@ ifneq ($(findstring toolchain/orbis.mk,$(PS4_PAYLOAD_SDK)),)
 override PS4_PAYLOAD_SDK := $(patsubst %/toolchain/orbis.mk,%,$(PS4_PAYLOAD_SDK))
 endif
 # macOS: an LLVM folder with ld.lld (Homebrew's llvm no longer ships it).
-LLVM_CONFIG ?= $(firstword $(wildcard $(HOME)/opt/ps4-llvm/bin/llvm-config))
+LLVM_CONFIG ?= $(firstword $(wildcard /opt/ps4-llvm/bin/llvm-config $(HOME)/opt/ps4-llvm/bin/llvm-config))
 export PS4_PAYLOAD_SDK LLVM_CONFIG
 
 PS4_HOST ?=

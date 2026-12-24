@@ -61,7 +61,7 @@ fi
 git fetch -q origin main --tags
 git merge-base --is-ancestor origin/main HEAD || fail "the branch is behind origin/main: git rebase origin/main"
 git rev-parse -q --verify "refs/tags/v$V" >/dev/null && fail "v$V already exists"
-LAST="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -1)"; LAST="${LAST#v}"
+LAST="$(scripts/release/last-release.sh "$REPO")"
 echo "branch $BRANCH, last release ${LAST:-none}, releasing $V"
 
 if [ -n "$LAST" ]; then

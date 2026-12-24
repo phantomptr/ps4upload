@@ -69,6 +69,7 @@ jobs:
         id: version
         env:
           VERSION_INPUT: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="$VERSION_INPUT"
@@ -87,6 +88,8 @@ jobs:
             echo "::error::$version is not newer than the last release, $previous"
             exit 1
           fi
+          # The notes go by what was published: a tag without a release has no section of its own.
+          previous="$(scripts/release/last-release.sh "$GITHUB_REPOSITORY")"
           echo "releasing $version (last release: ${previous:-none}) on top of $GITHUB_SHA"
           {
             echo "version=$version"
