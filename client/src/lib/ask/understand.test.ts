@@ -124,3 +124,15 @@ describe("the words of every language", () => {
     expect(first("what's running on the Pro")).toBe("running");
   });
 });
+
+describe("a name written against another script", () => {
+  it("gets a space on each side, and nothing else does", () => {
+    expect(plain("Proを起こして")).toBe("pro を起こして");
+    expect(plain("唤醒Pro")).toBe("唤醒 pro");
+    expect(plain("aあbいc")).toBe("a あ b い c");
+    expect(plain("PS4 Pro에 설치")).toBe("ps4 pro 에 설치");
+    expect(plain("เปิดPro")).toBe("เปิด pro");
+    expect(plain("星の海2をプレイ")).toBe("星の海 2 をプレイ");
+    expect(plain("Neon Drift")).toBe("neon drift");
+  });
+});

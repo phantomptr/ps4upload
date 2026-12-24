@@ -106,6 +106,26 @@ describe("boot guard", () => {
     expect(h.notice()).toBeDefined();
   });
 
+  it("shows the notice at once on a pattern the engine cannot read", () => {
+    const h = harness();
+    h.listeners.error[0]({ message: "Invalid regular expression: invalid group specifier name", target: {} });
+    expect(h.notice()).toBeDefined();
+  });
+
+  it("shows the notice when a part loaded later cannot run, and only before the app has started", () => {
+    const h = harness();
+    const reason = { name: "SyntaxError", message: "Invalid regular expression: invalid group specifier name" };
+    h.listeners.unhandledrejection[0]({ reason: { name: "TypeError", message: "Load failed" } });
+    h.listeners.unhandledrejection[0]({});
+    expect(h.notice()).toBeUndefined();
+    h.listeners.unhandledrejection[0]({ reason });
+    expect(h.notice()).toBeDefined();
+    const started = harness();
+    started.mount();
+    started.listeners.unhandledrejection[0]({ reason });
+    expect(started.notice()).toBeUndefined();
+  });
+
   it("shows the notice when a script fails to load", () => {
     const h = harness();
     h.listeners.error[0]({ target: { tagName: "SCRIPT" } });

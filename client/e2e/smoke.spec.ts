@@ -1,8 +1,9 @@
 // The app's screens in a real browser, against a made-up engine (fixtures/engine.ts): each one
 // renders, shows its title and logs no error. No engine runs and no console is contacted.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_PS4, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { olderEngine } from "./fixtures/oldEngine";
 import { busyHub } from "./fixtures/rooms";
 
 /** The sidebar's screens, by their link (and title, when it differs). */
@@ -86,6 +87,25 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   expect(asked).toContain("/api/ps4/status");
   expect(asked).toContain("/api/transfers");
   expect(asked).toContain("/api/ps4/rp/status");
+});
+
+// The apps run on the system's own web engine, and the Mac's goes back to macOS 11: one pattern such
+// an engine cannot read, built while the app loads, leaves only a black window.
+test("every screen renders on an older Mac's web engine", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await olderEngine(page);
+  await seedConsole(page);
+  await mockEngine(page);
+  await openScreen(page, "/connection", "Consoles");
+  await clickThrough(page);
+  expect(errors).toEqual([]);
+});
+
+test("no built file has a pattern an older Safari cannot read", () => {
+  const dir = new URL("../dist/assets/", import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".js"));
+  expect(files.length).toBeGreaterThan(10);
+  expect(files.filter((f) => /\(\?<[=!]/.test(readFileSync(new URL(f, dir), "utf8")))).toEqual([]);
 });
 
 test("the app opens on Home once a PS4 is added, and on the setup steps before", async ({ page }) => {

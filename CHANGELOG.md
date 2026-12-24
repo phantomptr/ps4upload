@@ -6,7 +6,7 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
-PS4Upload and PS5Upload now share one design and one version number, so this version is 14.0.0. It also
+PS4Upload and PS5Upload now share one design and one version number, so this version is 14.0.2. It also
 holds everything planned for 0.0.38. **Send the helper again after updating.**
 
 **New**
