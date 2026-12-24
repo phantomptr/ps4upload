@@ -214,6 +214,7 @@ test("Files on a phone: the count beside the sort buttons stays on one line", as
       ? { body: { path: "/data", entries: [{ name: "pkg", kind: "dir", size: 0, mtime: 1765000000 }, { name: "note.txt", kind: "file", size: 5, mtime: 1765000000 }], more: false } }
       : undefined,
   );
+  await page.addInitScript(() => window.localStorage.setItem("ps4upload.files.folders.v1", JSON.stringify(["/data/pkg", "/data/homebrew", "/mnt/usb0/games"])));
   await page.goto("/#/files");
   const count = shown(page).getByText("Items: 2");
   await expect(count).toBeVisible();
@@ -221,9 +222,9 @@ test("Files on a phone: the count beside the sort buttons stays on one line", as
   // One line of small text, not a letter per line.
   expect(box.height).toBeLessThan(30);
   expect(box.width).toBeGreaterThan(40);
-  // The toolbar is one row that scrolls sideways: its cut edge fades.
-  const toolbar = shown(page).getByRole("toolbar");
-  await expect.poll(() => toolbar.evaluate((el) => (el.scrollWidth > el.clientWidth ? parseFloat(el.style.getPropertyValue("--fade-end")) : -1))).toBeGreaterThan(0);
+  // The drives and saved folders are one row that scrolls sideways: its cut edge fades.
+  const places = shown(page).getByTestId("files-drives");
+  await expect.poll(() => places.evaluate((el) => (el.scrollWidth > el.clientWidth ? parseFloat(el.style.getPropertyValue("--fade-end")) : -1))).toBeGreaterThan(0);
 });
 
 test("Saves on a phone lists the games before the long Automatic backups card", async ({ page }) => {

@@ -4,7 +4,7 @@
 // connect" on, the device asks, and this sheet (or any device that uses the PS4) answers.
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Loader2, ShieldCheck } from "lucide-react";
+import { Check, Copy, Loader2 } from "lucide-react";
 
 import { meshDevice, meshRequireApproval, type MeshState } from "../api/mesh";
 import { bareHost } from "../api/tailnet";
@@ -14,6 +14,7 @@ import { useTr } from "../state/lang";
 import { pollMesh, refreshMesh, useMesh } from "../state/mesh";
 import { consoleOnTailnet, useTailnet } from "../state/tailnet";
 import { Button } from "./Button";
+import { DeviceAsks } from "./DeviceAsks";
 import { Dialog } from "./Dialog";
 import { QrCode } from "./QrCode";
 import { Toggle } from "./Toggle";
@@ -92,24 +93,7 @@ export function InviteView({
               {tr("cs_invite_waiting")}
             </p>
           ) : null}
-          {asks.map((a) => (
-            <div
-              key={a.id}
-              className="flex flex-wrap items-center gap-2 rounded-[var(--radius-field)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm"
-              data-testid="consoles-invite-ask"
-            >
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-accent-bright)]" aria-hidden />
-              <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                {tr("cs_ask_line", { device: a.name || a.ip || tr("mesh_another_device"), console: consoleName })}
-              </span>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => onAnswer("allow", a.id)}>
-                {tr("cs_ask_allow")}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAnswer("decline", a.id)}>
-                {tr("cs_ask_decline")}
-              </Button>
-            </div>
-          ))}
+          <DeviceAsks asks={asks} consoleName={consoleName} busy={busy} onAnswer={onAnswer} testId="consoles-invite-ask" />
         </div>
       ) : null}
       {error ? (

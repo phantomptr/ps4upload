@@ -51,7 +51,7 @@ const TEST_SECS = 120;
  * Headscale server. A guided setup: this PS4 (1), each device you play from (2), then "Test it
  * now" (3), which sends this PS4 through Tailscale from home so you can see it work.
  */
-export function Ps4Tailscale({ host }: { host: string }) {
+export function Ps4Tailscale({ host, onStatus }: { host: string; /** Told what the PS4 says, each time it is read. */ onStatus?: (st: TailnetStatus) => void }) {
   const tr = useTr();
   const navigate = useNavigate();
   const { confirm, dialog } = useConfirm();
@@ -67,6 +67,10 @@ export function Ps4Tailscale({ host }: { host: string }) {
   /** "Test it now": until when, and what it found. */
   const [testUntil, setTestUntil] = useState(0);
   const [testVia, setTestVia] = useState("");
+
+  useEffect(() => {
+    if (st) onStatus?.(st);
+  }, [st, onStatus]);
 
   const refresh = useCallback(async () => {
     try {

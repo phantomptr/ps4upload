@@ -5,7 +5,7 @@ import { usePayloadsStore, type LoaderHost } from "../lib/payloads";
 import { useTr } from "../state/lang";
 
 /** Names, the same in every language. */
-const NAMES: Record<LoaderHost, string> = { goldhen: "GoldHEN", nexhen: "nexHEN" };
+export const HOST_NAMES: Record<LoaderHost, string> = { goldhen: "GoldHEN", nexhen: "nexHEN" };
 
 export function LoaderHostChoice({ addr, legend = false, disabled }: { addr: string; /** Its question is shown above it. */ legend?: boolean; disabled?: boolean }) {
   const tr = useTr();
@@ -15,7 +15,7 @@ export function LoaderHostChoice({ addr, legend = false, disabled }: { addr: str
   return (
     <fieldset className="flex flex-col gap-2 text-sm" disabled={disabled} data-testid="loader-host">
       <legend className={legend ? "mb-2 text-[var(--color-muted)]" : "sr-only"}>{tr("firstrun_loader_title")}</legend>
-      {([...(Object.keys(NAMES) as LoaderHost[]), null] as const).map((r) => (
+      {([...(Object.keys(HOST_NAMES) as LoaderHost[]), null] as const).map((r) => (
         <label key={r ?? "unsure"} className="flex items-center gap-3">
           <input
             type="radio"
@@ -24,7 +24,7 @@ export function LoaderHostChoice({ addr, legend = false, disabled }: { addr: str
             checked={(runs ?? null) === r}
             onChange={() => say(addr, { runs: r })}
           />
-          <span>{r ? NAMES[r] : tr("firstrun_runs_unsure")}</span>
+          <span>{r ? HOST_NAMES[r] : tr("firstrun_runs_unsure")}</span>
         </label>
       ))}
     </fieldset>

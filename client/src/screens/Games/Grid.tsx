@@ -451,6 +451,15 @@ export function GamesGrid({ addr }: { addr?: string }) {
   const loading = !settings || (scan.running && !lib) || (ps4.state === "loading" && !ps4.games);
   const nothing = allGames.length === 0;
   const ps4Error = ps4.state === "error" ? ps4.error : null;
+  /** The line above the grid that has something to add to the PS4, if any: its button is the main one
+   *  then, not Scan's. */
+  const offer = !ps4Read
+    ? null
+    : cCounts.addons > 0
+      ? "addons"
+      : v.consoleFilter === "missing" && shown.some((g) => g.installNext.length > 0)
+        ? "missing"
+        : null;
 
   return (
     <div className="flex flex-col" role="region" aria-label={tr("nav_games")}>
@@ -458,7 +467,8 @@ export function GamesGrid({ addr }: { addr?: string }) {
         <ServingLinks />
         <Button
           size="sm"
-          variant="primary"
+          // Without a folder there is only the PS4's list to read again: a small thing.
+          variant={anyFolder && !offer ? "primary" : "secondary"}
           loading={scan.running || ps4.state === "loading"}
           leftIcon={<RefreshCw size={12} aria-hidden />}
           onClick={refresh}
@@ -669,7 +679,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
                 ))}
             </div>
           )}
-          {ps4Read && cCounts.addons > 0 && (
+          {offer === "addons" && (
             <Banner
               text={tr("collection.uptodate_banner_v2", { u: cCounts.update, d: cCounts.dlc })}
               button={tr("collection.update_all")}
@@ -677,7 +687,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
             />
           )}
           {ps4Read && v.consoleFilter === "missing" && shown.some((g) => g.installNext.length > 0) && (
-            <Banner text={tr("collection.console_missing_hint")} button={tr("library_install_all_missing")} onClick={() => void queueAll("missing")} />
+            <Banner main={offer === "missing"} text={tr("collection.console_missing_hint")} button={tr("library_install_all_missing")} onClick={() => void queueAll("missing")} />
           )}
 
           {shown.length === 0 ? (
@@ -854,11 +864,11 @@ function Chip({
   );
 }
 
-function Banner({ text, button, onClick }: { text: string; button: string; onClick: () => void }) {
+function Banner({ text, button, main = true, onClick }: { text: string; button: string; /** The page's main button. */ main?: boolean; onClick: () => void }) {
   return (
     <div className="surface-panel mb-5 flex flex-wrap items-center gap-3 !rounded-[var(--radius-card)] px-5 py-3 text-sm">
       <span className="min-w-0 flex-1 basis-[12rem]">{text}</span>
-      <Button size="sm" variant="primary" onClick={onClick}>
+      <Button size="sm" variant={main ? "primary" : "secondary"} onClick={onClick}>
         {button}
       </Button>
     </div>

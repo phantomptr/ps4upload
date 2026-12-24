@@ -16,12 +16,15 @@ export function ConsoleAway({
   addr,
   text,
   wake = false,
+  main = true,
   onMoved,
 }: {
   addr: string;
   text: string;
   /** With Wake & sign in. */
   wake?: boolean;
+  /** Its button is the page's main one. */
+  main?: boolean;
   /** The app uses it at `to` now. */
   onMoved?: (to: string) => void;
 }) {
@@ -51,7 +54,7 @@ export function ConsoleAway({
     <div className="flex flex-col items-start gap-2 text-sm" data-testid="console-away">
       <p className="text-[var(--color-muted)]">{text}</p>
       {!to && (
-        <Button variant="primary" loading={looking} leftIcon={<Search className="h-4 w-4" aria-hidden />} onClick={() => void look()} data-testid="console-look">
+        <Button variant={main ? "primary" : "secondary"} loading={looking} leftIcon={<Search className="h-4 w-4" aria-hidden />} onClick={() => void look()} data-testid="console-look">
           {tr(looking ? "finding" : "console_look")}
         </Button>
       )}

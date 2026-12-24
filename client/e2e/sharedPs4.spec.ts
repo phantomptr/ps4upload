@@ -125,7 +125,7 @@ test("an older engine's refusal is the pairing state too, not a PS4 that is off"
       ? { status: 403, body: { error: "This PS4 has not accepted this computer yet.", reason: "not_paired" } }
       : undefined,
   );
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await expect(page.getByRole("dialog", { name: "Pair with this PS4" })).toContainText("This helper lets no new device in");
   await page.getByTestId("dialog-close").click();
   await expect(page.getByTestId("needs-pairing")).toBeVisible();

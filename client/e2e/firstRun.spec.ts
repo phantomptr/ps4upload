@@ -213,7 +213,8 @@ test("a wrong address is changed in place, and the PS4 taken off the list leaves
   expect(await list()).toEqual(["192.0.2.20"]);
   // Taken off on Connection: the steps start over, with nothing of it.
   await page.goto("/#/connection");
-  await page.getByRole("button", { name: "Forget PS4?" }).click();
+  await page.getByTestId("console-card").getByRole("button", { name: "Options for PS4" }).click();
+  await page.getByTestId("console-forget").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Forget" }).click();
   await page.getByRole("link", { name: "Set up step by step" }).first().click();
   await expect(page.getByRole("region", { name: "Step 1: Add your PS4" })).toHaveAttribute("aria-current", "step");
@@ -239,23 +240,26 @@ test("the helper's own port is on the PS4's card, and is not kept for one added 
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await mockEngine(page);
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   const row = page.getByTestId("loader-port-row");
-  await row.getByText("Loader port: 9021").click();
+  await expect(row).toContainText("Loader port9021");
+  await page.getByTestId("loader-port-row-toggle").click();
   await expect(row.getByRole("radio", { name: /9090/ })).toHaveCount(0);
   await row.getByLabel("Another port").check();
   // Nothing it is on its way to a number (909) is saved.
   await row.getByLabel("Port number").pressSequentially("9090");
   await expect(row).toContainText("Don't send the helper itself to port 9090");
   await row.getByLabel("Port number").press("Enter");
-  await expect(row.getByText("Loader port: 9021")).toBeVisible();
+  await expect(row).toContainText("Loader port9021");
   await row.getByLabel("Port number").fill("9100");
   await row.getByLabel("Port number").press("Enter");
-  await expect(row.getByText("Loader port: 9100")).toBeVisible();
-  await page.getByRole("button", { name: `Forget ${TEST_PS4.name}?` }).click();
+  await expect(row).toContainText("Loader port9100");
+  await page.getByTestId("console-card").getByRole("button", { name: `Options for ${TEST_PS4.name}` }).click();
+  await page.getByTestId("console-forget").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Forget" }).click();
+  await page.getByTestId("consoles-add-open").click();
   await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(row.getByText("Loader port: 9021")).toBeVisible();
+  await expect(row).toContainText("Loader port9021");
   expect(errors).toEqual([]);
 });

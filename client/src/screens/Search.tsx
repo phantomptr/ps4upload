@@ -33,18 +33,26 @@ const POLL_MS = 700;
 /** Games shown at most. */
 const MAX_GAMES = 50;
 
+/** A search asked for in Files' toolbar: a new `n` is a new press. */
+export interface SearchRequest {
+  n: number;
+  /** What was typed; empty opens the form and runs nothing. */
+  pattern: string;
+  folder: string;
+}
+
 /** Files' Search view: files and folders on the PS4 by name under a folder, and games by title or
  *  ID. */
-export function SearchPanel({ addr }: { addr: string }) {
+export function SearchPanel({ addr, request = null }: { addr: string; request?: SearchRequest | null }) {
   return (
     <div className="flex flex-col gap-4">
-      <FileSearch addr={addr} />
+      <FileSearch addr={addr} request={request} />
       <GameSearch addr={addr} />
     </div>
   );
 }
 
-function FileSearch({ addr }: { addr: string }) {
+function FileSearch({ addr, request }: { addr: string; request: SearchRequest | null }) {
   const tr = useTr();
   const navigate = useNavigate();
   const desktop = isDesktopApp();
@@ -109,10 +117,7 @@ function FileSearch({ addr }: { addr: string }) {
     }
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const p = pattern.trim();
-    const f = folder.trim();
+  const run = async (p: string, f: string) => {
     if (!p || /^\*+$/.test(p)) {
       setError(tr("search_type_name"));
       return;
@@ -138,6 +143,22 @@ function FileSearch({ addr }: { addr: string }) {
       setStarting(false);
     }
   };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void run(pattern.trim(), folder.trim());
+  };
+  const runRef = useRef(run);
+  useEffect(() => {
+    runRef.current = run;
+  });
+  useEffect(() => {
+    if (!request) return;
+    setFolder(request.folder);
+    if (!request.pattern) return;
+    setPattern(request.pattern);
+    void runRef.current(request.pattern, request.folder);
+  }, [request]);
 
   const systemRead = useSystemRead();
   const stop = () => {

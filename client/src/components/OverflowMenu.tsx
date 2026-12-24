@@ -18,6 +18,7 @@ export interface OverflowMenuProps {
   size?: ButtonSize;
   /** A labelled trigger ("Add ▾") instead of the bare ⋯, for when the menu is the main way in. */
   triggerLabel?: string;
+  /** Beside the label, or in place of the ⋯. */
   triggerIcon?: ReactNode;
   triggerVariant?: ButtonVariant;
   triggerClassName?: string;
@@ -122,7 +123,7 @@ export function OverflowMenu({
           {triggerLabel}
         </Button>
       ) : (
-        <Button {...triggerProps} leftIcon={<MoreHorizontal size={16} aria-hidden />} />
+        <Button {...triggerProps} leftIcon={triggerIcon ?? <MoreHorizontal size={16} aria-hidden />} />
       )}
       {open && createPortal(
         <MenuList

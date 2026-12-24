@@ -12,7 +12,7 @@ import { recheckSoon } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 
-export function WakeSignIn({ addr }: { addr: string }) {
+export function WakeSignIn({ addr, main = false }: { addr: string; /** What this place is for now: its main button. */ main?: boolean }) {
   const tr = useTr();
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<{ id: string; retry: boolean } | null>(null);
@@ -59,9 +59,9 @@ export function WakeSignIn({ addr }: { addr: string }) {
   };
 
   return (
-    <div className="mt-3 flex flex-col gap-2" data-testid="wake-sign-in">
+    <div className={`flex flex-col gap-2 ${main ? "" : "mt-3"}`} data-testid="wake-sign-in">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" loading={busy && !ask} disabled={busy || !!ask} leftIcon={<LogIn className="h-3.5 w-3.5" aria-hidden />} onClick={start}>
+        <Button size={main ? "md" : "sm"} variant={main ? "primary" : "secondary"} loading={busy && !ask} disabled={busy || !!ask} leftIcon={<LogIn className="h-3.5 w-3.5" aria-hidden />} onClick={start}>
           {tr("power_wake_login")}
         </Button>
         <span className="text-xs text-[var(--color-muted)]">{tr("power_wake_login_hint")}</span>

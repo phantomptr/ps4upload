@@ -43,7 +43,7 @@ You can check a download against `SHA256SUMS` on the same page.
 
 1. Jailbreak the PS4 and get the **ELF loader running on port 9021**: see
    [GoldHEN or nexHEN](#how-do-i-get-it-working-with-goldhen-or-nexhen).
-2. Open PS4Upload. On the **Connection** screen, press **Find PS4s**, or type the PS4's IP address
+2. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
 3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
 

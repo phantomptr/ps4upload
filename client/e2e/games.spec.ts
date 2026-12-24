@@ -163,6 +163,28 @@ test("Bring this PS4 up to date asks, then lists the update", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test("with updates to add, bringing the PS4 up to date is the one main button beside the games' Play", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page, (path) => (path === "/api/settings/experimental" ? { body: { launch_games: true } } : answers(true)(path)));
+  await openScreen(page, "/games", "Games");
+  // Play is on what the PS4 has, and only there.
+  await expect(card(page, "Game One").getByTestId("card-play")).toHaveAccessibleName("Play: Game One");
+  await expect(card(page, "Game Two").getByTestId("card-play")).toBeVisible();
+  // What the update is stays readable beside it.
+  const tag = card(page, "Game One").getByText("Update 01.05");
+  expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(card(page, "Game Nine").getByTestId("card-play")).toHaveCount(0);
+  await expect(page.getByText("Games with an update this PS4 can take from your collection: 1.", { exact: false })).toBeVisible();
+  const primary = await page
+    .getByRole("main")
+    .locator("a, button:not([data-testid=card-play])")
+    .evaluateAll((els) => els.filter((e) => e.className.includes("var(--accent-fill)")).map((e) => e.textContent?.trim()));
+  expect(primary).toEqual(["Bring this PS4 up to date"]);
+  expect(asked).not.toContain("/api/ps4/apps/launch");
+  expect(errors).toEqual([]);
+});
+
 test("several games are picked and sent to the PS4", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
