@@ -78,16 +78,19 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   or a room, and running work is waited for, also from another device.
 - **A room opens only when you press the button,** and its link works for as long as the room is open.
 - **"Uninstall and install again" checks the package first,** so a missing part no longer costs you the game.
+  If the PS4 goes away in the middle of it, PS4Upload waits, looks again and goes on, instead of saying
+  that the uninstall failed when it had worked.
 - **Two helpers sent at the same moment no longer get in each other's way.** The one that came second could
   wait for a minute and a half before it gave up.
 - **The fan card shows the PS4's real setting** instead of assuming 79 °C.
 - **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
   sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by
   the sign-in's files. Not tested on 5.05 yet.
-- **Safer uploads: AVA1 1.0.23.** Many fixes in the part that moves your files. A file that changed while
+- **Safer uploads: AVA1 1.0.24.** Many fixes in the part that moves your files. A file that changed while
   an upload was stopped can't end up half old and half new, files you removed meanwhile are not sent, and
-  some uploads no longer hang. Tested on a PS4 Pro (FW 9.00): 950 MB and 3,000 small files, stopped,
-  changed and resumed.
+  some uploads and downloads no longer hang. A folder sent again after a full drive or a power cut no longer
+  gets stuck. Tested on a PS4 Pro (FW 9.00) with the version just before: 950 MB and 3,000 small files,
+  stopped, changed and resumed.
 - **PS4Upload's own ELF loader can't be stopped by a broken payload.** It refuses such a file and goes on.
   Tested on a PS4 Pro (FW 9.00); still not tested on 13.52 to 14.04.
 - **Uninstall says it is done only when the game's files are gone.** Before, the space could still be
