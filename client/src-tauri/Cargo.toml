@@ -103,6 +103,10 @@ hidapi = { version = "2.6", default-features = false, features = ["windows-nativ
 # ps4upload:// link (`deep-link`: on Windows and Linux a link arrives as a second launch).
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
+# This Windows' build number: a window has to be shown before its webview on some (pip_window.rs).
+[target.'cfg(windows)'.dependencies]
+windows-version = "0.1"
+
 [features]
 default = []
 

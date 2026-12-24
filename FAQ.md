@@ -43,7 +43,7 @@ You can check a download against `SHA256SUMS` on the same page.
 
 1. Jailbreak the PS4 and get the **ELF loader running on port 9021**: see
    [GoldHEN or nexHEN](#how-do-i-get-it-working-with-goldhen-or-nexhen).
-2. Open PS4Upload. On the **Connection** screen, press **Find PS4s**, or type the PS4's IP address
+2. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
 3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
 
@@ -272,7 +272,9 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 ## How do I set up Remote Play?
 
-Your PS4 needs firmware **8.00 or newer**: an older one refuses to pair with PS4Upload.
+A PS4 on firmware below **8.00** speaks an older Remote Play. PS4Upload can use that too, but it is not
+tested on a PS4 yet. Below 7.00 the PS4 also wants your online ID: if it does not say it by itself, the
+pairing form asks you for it.
 
 **Play › Set up** lists the steps and ticks each one it can read from the PS4. Home shows how far you are.
 
@@ -391,14 +393,32 @@ device), and on your other devices press **Keep on this device**. Not tested on 
 **Save Data** copies a game's saves from the PS4 to this computer as they are, and puts a backup
 back. A backup goes back to the same PS4 and the same user it came from. With the PS4 off, the screen
 still lists the backups on this computer. The app can also back up
-saves on a schedule: **Settings › Automation › Scheduled tasks**. Close the game before you put its
-saves back.
+saves on a schedule: **[Settings › Automations](#can-ps4upload-do-things-by-itself-at-night)**. Close
+the game before you put its saves back.
 
 A disc and the digital edition of a game (or two regions) keep separate saves. **Copy to another
 version of the game** puts your save of one into your save of the other. Start the other version once
 as the same user and save, in every slot the save uses. Your save there is backed up first. We
 tested the copy on a PS4 Pro, but not a game loading it yet: if the save doesn't load, put the old one
 back from **Versions**.
+
+## Can PS4Upload do things by itself at night?
+
+Yes: **Settings › Automations › Add an automation**. Pick a PS4, a time and what to do, in this
+order: wake the PS4, install new packages from a folder, run what waits in the queue, back up its
+saves, look for leftovers, then rest mode. It works with the window closed, as long as PS4Upload
+runs on that computer or NAS and the computer is on.
+
+- **Rest mode** comes only when nobody uses the PS4: no open game, no Remote Play or Play Room, and
+  nothing being uploaded, installed or backed up, also from another device. Work under way is waited
+  for, up to 3 hours.
+- **Waking** needs Remote Play paired with that PS4 in PS4Upload.
+- **Installing** takes each package once, and never goes over a game that is on the PS4. A package
+  still being copied into the folder waits for the next run.
+- A run missed because PS4Upload was not running is not done late. The app shows it, and you can run
+  it then.
+
+Tasks you had under Scheduled tasks are there too, and do what they did. Not tested on a PS4 yet.
 
 ## What does activating a user offline do?
 
@@ -413,6 +433,34 @@ Yes: **Console › Fan** sets the temperature at which the fan speeds up. A lowe
 fan louder and the PS4 cooler; the PS4 still protects itself from overheating. The PS4 forgets the
 setting when it loses power, so the app sets it again each time the helper starts. "Back to the
 PS4's own" undoes it. Not tested on a PS4 yet.
+
+## Can I get a message on my phone when an install is done?
+
+Yes: **Settings › Notifications › Alerts on your phone › Add alerts**. PS4Upload then sends a
+message through ntfy, Discord, Telegram or an address of your own when an install finishes or
+fails, an upload fails, a save backup fails or a PS4 runs hot, also when you are not at home. You
+pick what it tells you, and quiet hours in which only a hot PS4 is reported. **Send a test** shows
+at once whether it arrives.
+
+PS4Upload has to be running for it: the app on your computer, or the Docker image on a NAS. A
+message holds the game's name and the PS4's name, never an address or a file path. The addresses
+and tokens you enter are kept encrypted on the computer PS4Upload runs on and are never shown
+again. Not tested on a PS4 yet.
+
+## Can Home Assistant show my PS4?
+
+Yes, through an MQTT broker, such as the Mosquitto app of Home Assistant. Turn on the MQTT
+integration there, then enter the broker's address in **Settings › Home Assistant** and press
+**Connect**. Each PS4 saved in PS4Upload appears by itself: on, resting or off, the game that runs,
+and its temperatures while the helper runs.
+
+If you turn on **Let Home Assistant wake a PS4 and put it in rest mode**, two buttons appear there
+too. A PS4 with a game open, Remote Play or a Play Room running, or an upload, an install or a save
+copy going on is left on. Waking needs Remote Play paired with that PS4 in PS4Upload.
+
+A PS4 shows as "unknown" when its network discovery does not reach PS4Upload, as in a Docker
+container without host networking, and its helper does not answer. Broker connections are not
+encrypted, so use a broker on your own network. Not tested on a PS4 yet.
 
 ## Can I use PS4Upload from the PS4's own browser?
 

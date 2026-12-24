@@ -6,8 +6,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { History, Trash2 } from "lucide-react";
+import { resetPlayHistory } from "../../api/engine";
 import { Button, useConfirm } from "../../components";
 import { CollectionCover } from "../../components/CollectionParts";
+import { logAction } from "../../lib/appLog";
 import type { GridGame } from "../../lib/collectionView";
 import { formatDate } from "../../lib/formatDate";
 import { gamePageLink } from "../../lib/gamesTab";
@@ -50,7 +52,10 @@ export function RecentlyPlayed({ addr, games, runningId }: { addr: string; games
       danger: true,
       confirmLabel: tr("game_activity_reset_confirm"),
     });
-    if (yes) reset(addr);
+    if (!yes) return;
+    reset(addr);
+    // And what the engine counted, for Stats. An older one has none.
+    await resetPlayHistory(addr, { quiet: true }).catch((e: unknown) => logAction(`play time: the engine's was not reset: ${String(e)}`));
   };
   return (
     <section className="flex flex-col gap-2" aria-label={tr("games_recently_played")} data-testid="recently-played">

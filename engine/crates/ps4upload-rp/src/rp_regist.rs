@@ -28,6 +28,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
 use crate::rp_regist_keys::{PS4_AERO_KEY, PS4_INIT_KEY};
+use crate::rp_version::RpVersion;
 
 type Aes128CfbEnc = cfb_mode::Encryptor<aes::Aes128>;
 type Aes128CfbDec = cfb_mode::Decryptor<aes::Aes128>;
@@ -37,26 +38,36 @@ pub const REGIST_PORT: u16 = 9295;
 /// The most of the console's registration reply that is read: a short HTTP answer.
 const REGIST_REPLY_MAX: u64 = 1024 * 1024;
 
-/// The PS4 registration path on system software 8.0 and later. Before 8.0 it was
-/// `/sce/rp/regist`, with a different cipher: not supported here.
-const REGIST_PATH: &str = "/sie/ps4/rp/sess/rgst";
-
-/// Remote Play protocol version a PS4 on system software 8.0 or later speaks ("PS4_10"). Sent as
-/// an `RP-Version` header; a mismatch is refused with reason `80108b11`.
-pub const RP_VERSION: &str = "10.0";
-
 /// The search datagram and its answer on UDP 9295 (a PS5 uses SRC3/RES3).
 const SEARCH: &[u8] = b"SRC2";
 const SEARCH_ANSWER: &[u8] = b"RES2";
 
 /// Identifies us as the Windows Remote Play client (the same value for PS4_10 and PS5).
 const CLIENT_TYPE: &str = "dabfa2ec873de5839bee8d3f4c0239c4282c07c25c6077a2931afcf0adc0d34f";
+/// The same before 8.0 (`client_type_ps4_pre10` in regist.c).
+const CLIENT_TYPE_PRE10: &str = "Windows";
 
 /// HMAC key the IV is derived with, PS4 on system software 8.0 and later (`hmac_key_ps4` in
 /// rpcrypt.c, `RemotePlayVersion.PS4_10` in the ISC source: the same bytes).
 const HMAC_KEY_PS4: [u8; 16] = [
     0x20, 0xd6, 0x6f, 0x59, 0x04, 0xea, 0x7c, 0x14, 0xe5, 0x57, 0xff, 0xc5, 0x2e, 0x48, 0x8a, 0xc8,
 ];
+/// The same before 8.0 (`hmac_key_ps4_pre10`; both sources have these bytes).
+const HMAC_KEY_PRE10: [u8; 16] = [
+    0xac, 0x07, 0x88, 0x83, 0xc8, 0x3a, 0x1f, 0xe8, 0x11, 0x46, 0x3a, 0xf3, 0x9e, 0xe3, 0xe3, 0x77,
+];
+
+/// Before 8.0 the registration key is one fixed key with the PIN in its first four bytes
+/// (`chiaki_rpcrypt_init_regist_ps4_pre10`, the ISC source's legacy.ts).
+const REGIST_KEY_PRE10: [u8; 16] = [
+    0x3f, 0x1c, 0xc4, 0xb6, 0xdc, 0xbb, 0x3e, 0xcc, 0x50, 0xba, 0xed, 0xef, 0x97, 0x34, 0xc7, 0xc9,
+];
+/// `echo_b` in rpcrypt.c, `ECHO_B` in legacy.ts: the pre-8.0 aeropause and session key.
+pub(crate) const ECHO_B: [u8; 16] = [
+    0xe1, 0xec, 0x9c, 0x3a, 0xdd, 0xbd, 0x08, 0x85, 0xfc, 0x0e, 0x1d, 0x78, 0x90, 0x32, 0xc0, 0x04,
+];
+/// Where the pre-8.0 aeropause sits in the preface, in one piece.
+const AEROPAUSE_AT_PRE10: usize = 0x11c;
 
 /// What the aeropause adds to each byte on a PS4 (`wurzelbert`; a PS5 uses -0x2d).
 const AEROPAUSE_ADD: u8 = 0x29;
@@ -166,9 +177,14 @@ fn generate_aeropause(nonce: &[u8; NONCE_LEN], padding: &[u8]) -> [u8; NONCE_LEN
 
 /// IV for the record cipher: HMAC-SHA256 over the nonce and a counter, truncated to the block
 /// size. Registration always uses counter 0; the ctrl session uses one counter per field.
-pub fn generate_iv(nonce: &[u8; NONCE_LEN], counter: u64) -> [u8; 16] {
-    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&HMAC_KEY_PS4)
-        .expect("HMAC accepts any key length");
+pub fn generate_iv(version: RpVersion, nonce: &[u8; NONCE_LEN], counter: u64) -> [u8; 16] {
+    let key = if version.pre10() {
+        &HMAC_KEY_PRE10
+    } else {
+        &HMAC_KEY_PS4
+    };
+    let mut mac =
+        <Hmac<Sha256> as KeyInit>::new_from_slice(key).expect("HMAC accepts any key length");
     mac.update(nonce);
     mac.update(&counter.to_be_bytes());
     let digest = mac.finalize().into_bytes();
@@ -203,20 +219,56 @@ pub struct RegistRequest {
     pub iv: [u8; 16],
 }
 
-/// Build the request body for a PIN and account id.
+/// The preface and the key before 8.0.
+fn preface_pre10(pin: u32, nonce: &[u8; NONCE_LEN]) -> ([u8; PADDING_BYTES], [u8; 16]) {
+    let mut padding = [b'A'; PADDING_BYTES];
+    for (i, k) in ECHO_B.iter().enumerate() {
+        padding[AEROPAUSE_AT_PRE10 + i] =
+            nonce[i].wrapping_sub(i as u8).wrapping_sub(AEROPAUSE_ADD) ^ k;
+    }
+    let mut seed = REGIST_KEY_PRE10;
+    for (s, p) in seed.iter_mut().zip(pin.to_be_bytes()) {
+        *s ^= p;
+    }
+    (padding, seed)
+}
+
+/// Who pairs: the user the PS4's Add Device screen is open for.
+#[derive(Clone, Copy)]
+pub enum Who<'a> {
+    /// The PSN account id: the base64 of its 8 bytes.
+    Account(&'a str),
+    /// The online ID, before system software 7.00.
+    OnlineId(&'a str),
+}
+
+/// Build the request body for a PIN and a user.
 ///
 /// Split out from the network so it can be tested against the reference implementation's
 /// vectors.
 pub fn build_request_body(
-    account_id_b64: &str,
+    version: RpVersion,
+    who: Who,
     pin: u32,
     nonce: &[u8; NONCE_LEN],
 ) -> RegistRequest {
-    let (padding, init_key_off) = build_preface(nonce);
-    let seed = generate_seed(pin, init_key_off);
-    let iv = generate_iv(nonce, 0);
+    let (padding, seed) = if version.pre10() {
+        preface_pre10(pin, nonce)
+    } else {
+        let (padding, init_key_off) = build_preface(nonce);
+        (padding, generate_seed(pin, init_key_off))
+    };
+    let iv = generate_iv(version, nonce, 0);
 
-    let record = format!("Client-Type: {CLIENT_TYPE}\r\nNp-AccountId: {account_id_b64}\r\n");
+    let client = if version.pre10() {
+        CLIENT_TYPE_PRE10
+    } else {
+        CLIENT_TYPE
+    };
+    let record = match who {
+        Who::Account(id) => format!("Client-Type: {client}\r\nNp-AccountId: {id}\r\n"),
+        Who::OnlineId(id) => format!("Client-Type: {client}\r\nNp-Online-Id: {id}\r\n"),
+    };
     let mut encrypted = record.into_bytes();
     Aes128CfbEnc::new(&seed.into(), &iv.into()).encrypt(&mut encrypted);
 
@@ -508,32 +560,65 @@ fn exchange(
 }
 
 /// The HTTP head of a registration request for a body of `body_len` bytes.
-fn request_head(body_len: usize) -> String {
+fn request_head(version: RpVersion, body_len: usize) -> String {
+    // The oldest protocol names no version here (regist.c).
+    let named = match version {
+        RpVersion::V8 => String::new(),
+        v => format!("RP-Version: {}\r\n", v.as_str()),
+    };
     format!(
-        "POST {REGIST_PATH} HTTP/1.1\r\n\
+        "POST {} HTTP/1.1\r\n\
          HOST: 10.0.2.15\r\n\
          User-Agent: remoteplay Windows\r\n\
          Connection: close\r\n\
          Content-Length: {body_len}\r\n\
-         RP-Version: {RP_VERSION}\r\n\r\n"
+         {named}\r\n",
+        version.regist_path()
     )
 }
 
-/// Register with a console and come back with its keys.
-///
-/// The console must be awake with its Add Device screen showing the PIN; PINs expire, so this is
-/// not something to retry much later.
-pub fn register(host: &str, account_id_b64: &str, pin: u32) -> Result<Registration> {
-    if account_id_b64.trim().is_empty() {
-        bail!("an account id is required to register");
-    }
-    // Fail here rather than let the console reject an 8-byte field that is the wrong size,
-    // which it reports only as a generic refusal.
+/// Fail here rather than let the console reject an 8-byte field that is the wrong size, which it
+/// reports only as a generic refusal.
+fn account_id_ok(account_id_b64: &str) -> Result<()> {
     let decoded = base64::engine::general_purpose::STANDARD
         .decode(account_id_b64.trim())
         .map_err(|e| anyhow!("account id is not base64: {e}"))?;
     if decoded.len() != 8 {
         bail!("account id should decode to 8 bytes, got {}", decoded.len());
+    }
+    Ok(())
+}
+
+/// An online ID as the PS4 has them: 3 to 16 letters, digits, `-` and `_`. Anything else would
+/// also end or add a line of the request.
+fn online_id_ok(id: &str) -> bool {
+    (3..=16).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Pairing this PS4 needs the user's online ID, and none (or no valid one) was given.
+#[derive(Debug)]
+pub struct NeedsOnlineId;
+
+impl std::fmt::Display for NeedsOnlineId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(
+            "a PS4 on firmware below 7.00 pairs with the user's online ID, and this user has none",
+        )
+    }
+}
+
+impl std::error::Error for NeedsOnlineId {}
+
+/// Register with a console and come back with its keys.
+///
+/// The console must be awake with its Add Device screen showing the PIN; PINs expire, so this is
+/// not something to retry much later.
+pub fn register(host: &str, version: RpVersion, who: Who, pin: u32) -> Result<Registration> {
+    if let Who::Account(id) = who {
+        account_id_ok(id)?;
     }
 
     crate::clog!(
@@ -550,10 +635,10 @@ pub fn register(host: &str, account_id_b64: &str, pin: u32) -> Result<Registrati
 
     let mut nonce = [0u8; NONCE_LEN];
     getrandom_bytes(&mut nonce)?;
-    let req_built = build_request_body(account_id_b64.trim(), pin, &nonce);
+    let req_built = build_request_body(version, who, pin, &nonce);
 
     let addr = regist_addr(host)?;
-    let mut req = request_head(req_built.body.len()).into_bytes();
+    let mut req = request_head(version, req_built.body.len()).into_bytes();
     req.extend_from_slice(&req_built.body);
 
     // Keeping our side open until the console answers, as real clients do. One that gives
@@ -733,19 +818,33 @@ fn with_retries<T>(
 
 /// Pair with the PIN the PS4 shows (Settings › Remote Play Connection Settings › Add Device).
 /// `account_id_b64` is the PSN account id of the user the console pairs (the base64 of its 8
-/// bytes).
-pub fn pair_with_pin(host: &str, account_id_b64: &str, pin: &str) -> Result<Credentials> {
+/// bytes); `online_id` the same user's, which only a PS4 below 7.00 is paired with.
+pub fn pair_with_pin(
+    host: &str,
+    version: RpVersion,
+    account_id_b64: &str,
+    online_id: Option<&str>,
+    pin: &str,
+) -> Result<Credentials> {
     let pin = parse_manual_pin(pin)?;
-    if account_id_b64.trim().is_empty() {
+    let who = if version.pairs_by_online_id() {
+        match online_id.map(str::trim).filter(|id| online_id_ok(id)) {
+            Some(id) => Who::OnlineId(id),
+            None => return Err(NeedsOnlineId.into()),
+        }
+    } else if account_id_b64.trim().is_empty() {
         bail!("pairing with the PS4's PIN needs the account ID of the user on the console");
-    }
+    } else {
+        Who::Account(account_id_b64.trim())
+    };
     crate::clog!(
         Debug,
         "pairing",
-        "rp_regist: {host}: pairing with the PIN the PS4 shows"
+        "rp_regist: {host}: pairing with the PIN the PS4 shows (Remote Play {})",
+        version.as_str()
     );
     let reg = with_retries(PIN_TRIES, PIN_RETRY_WAIT, || {
-        register(host, account_id_b64, pin)
+        register(host, version, who, pin)
     })
     .inspect_err(|e| {
         crate::clog!(
@@ -792,7 +891,7 @@ mod tests {
             0xda, 0xb5,
         ];
         assert_eq!(
-            generate_iv(&nonce, 0),
+            generate_iv(RpVersion::V10, &nonce, 0),
             [
                 0xac, 0x48, 0x99, 0x77, 0xf9, 0x2a, 0xc5, 0x5b, 0xb9, 0x09, 0x3c, 0x33, 0xb6, 0x11,
                 0x3c, 0x46,
@@ -810,7 +909,12 @@ mod tests {
             0x13, 0x37, 0xde, 0xad, 0xbe, 0xef, 0xc0, 0xff, 0xee, 0x42, 0x63, 0x68, 0x69, 0x61,
             0x6b, 0x69,
         ];
-        let built = build_request_body("AAAAAAAAAEI=", 13374201, &nonce);
+        let built = build_request_body(
+            RpVersion::V10,
+            Who::Account("AAAAAAAAAEI="),
+            13374201,
+            &nonce,
+        );
         let aeropause = [
             0x75, 0x06, 0x4b, 0x81, 0x5c, 0x8d, 0xb1, 0xe9, 0x79, 0x99, 0xfe, 0x46, 0x37, 0xe3,
             0x59, 0x69,
@@ -852,7 +956,7 @@ mod tests {
 
     #[test]
     fn the_request_names_the_ps4_path_and_version() {
-        let h = request_head(587);
+        let h = request_head(RpVersion::V10, 587);
         assert!(
             h.starts_with("POST /sie/ps4/rp/sess/rgst HTTP/1.1\r\n"),
             "{h}"
@@ -860,6 +964,80 @@ mod tests {
         assert!(h.contains("RP-Version: 10.0\r\n"), "{h}");
         assert!(h.contains("Content-Length: 587\r\n"), "{h}");
         assert!(h.ends_with("\r\n\r\n"));
+    }
+
+    /// Before 8.0: another path, and the oldest names no version.
+    #[test]
+    fn an_older_ps4_is_asked_on_its_own_path() {
+        let nine = request_head(RpVersion::V9, 587);
+        assert!(
+            nine.starts_with("POST /sce/rp/regist HTTP/1.1\r\n"),
+            "{nine}"
+        );
+        assert!(nine.ends_with("RP-Version: 9.0\r\n\r\n"), "{nine}");
+        let eight = request_head(RpVersion::V8, 587);
+        assert!(eight.starts_with("POST /sce/rp/regist HTTP/1.1\r\n"));
+        assert!(eight.ends_with("Content-Length: 587\r\n\r\n"), "{eight}");
+    }
+
+    /// The console's side of a pre-8.0 body: it reads the nonce back out of the preface, and the
+    /// record with the PIN it shows.
+    #[test]
+    fn an_older_ps4_can_read_its_request() {
+        let nonce: [u8; 16] = std::array::from_fn(|i| (i * 13 + 5) as u8);
+        for (version, who, want) in [
+            (
+                RpVersion::V9,
+                Who::Account("iHdmVUQzIhE="),
+                "Client-Type: Windows\r\nNp-AccountId: iHdmVUQzIhE=\r\n",
+            ),
+            (
+                RpVersion::V8,
+                Who::OnlineId("Player_1"),
+                "Client-Type: Windows\r\nNp-Online-Id: Player_1\r\n",
+            ),
+        ] {
+            let pin = 13_374_201;
+            let body = build_request_body(version, who, pin, &nonce).body;
+            let sent: [u8; 16] = std::array::from_fn(|i| {
+                (body[AEROPAUSE_AT_PRE10 + i] ^ ECHO_B[i])
+                    .wrapping_add(AEROPAUSE_ADD)
+                    .wrapping_add(i as u8)
+            });
+            assert_eq!(sent, nonce);
+            assert!(body[..AEROPAUSE_AT_PRE10].iter().all(|b| *b == b'A'));
+            let mut key = REGIST_KEY_PRE10;
+            for (k, p) in key.iter_mut().zip(pin.to_be_bytes()) {
+                *k ^= p;
+            }
+            let iv = generate_iv(version, &sent, 0);
+            let mut record = body[PADDING_BYTES..].to_vec();
+            Aes128CfbDec::new(&key.into(), &iv.into()).decrypt(&mut record);
+            assert_eq!(String::from_utf8(record).unwrap(), want);
+        }
+    }
+
+    /// Below 7.00 the user is named by online ID: a missing or impossible one is said, not sent.
+    #[test]
+    fn the_oldest_ps4_needs_an_online_id() {
+        for id in [
+            None,
+            Some(""),
+            Some("ab"),
+            Some("a\r\nX: y"),
+            Some("name with space"),
+        ] {
+            let e = pair_with_pin(
+                "no-such-host.invalid",
+                RpVersion::V8,
+                "AAAAAAAAAAE=",
+                id,
+                "12345678",
+            )
+            .unwrap_err();
+            assert!(e.is::<NeedsOnlineId>(), "{id:?}: {e:#}");
+        }
+        assert!(online_id_ok("Player_1") && online_id_ok("a-b"));
     }
 
     #[test]
@@ -963,7 +1141,12 @@ mod tests {
         // same operation the reply goes through.
         let mut nonce = [0u8; NONCE_LEN];
         getrandom_bytes(&mut nonce).unwrap();
-        let built = build_request_body("iHdmVUQzIhE=", 99887766, &nonce);
+        let built = build_request_body(
+            RpVersion::V10,
+            Who::Account("iHdmVUQzIhE="),
+            99887766,
+            &nonce,
+        );
         let mut plain = built.body[PADDING_BYTES..].to_vec();
         Aes128CfbDec::new(&built.seed.into(), &built.iv.into()).decrypt(&mut plain);
         let text = String::from_utf8_lossy(&plain);
@@ -1101,11 +1284,14 @@ mod tests {
     #[test]
     fn a_manual_pin_needs_an_account_and_is_checked_before_any_network() {
         // Both fail before a socket opens (the host would not resolve).
-        let e = pair_with_pin("no-such-host.invalid", "AAAAAAAAAAE=", "123").unwrap_err();
+        let v10 = |account: &str, pin: &str| {
+            pair_with_pin("no-such-host.invalid", RpVersion::V10, account, None, pin)
+        };
+        let e = v10("AAAAAAAAAAE=", "123").unwrap_err();
         assert!(e.to_string().contains("8 digits"), "{e}");
-        let e = pair_with_pin("no-such-host.invalid", " ", "12345678").unwrap_err();
+        let e = v10(" ", "12345678").unwrap_err();
         assert!(e.to_string().contains("account ID"), "{e}");
-        let e = pair_with_pin("no-such-host.invalid", "AAAA", "12345678").unwrap_err();
+        let e = v10("AAAA", "12345678").unwrap_err();
         assert!(e.to_string().contains("8 bytes"), "{e}");
     }
 }

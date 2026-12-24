@@ -69,6 +69,9 @@ int mq_needs_helper(void);
  * `buttons`, the row's actions (move, remove, retry, stop). */
 #include "minion_page.h"
 void mq_row_html(mb_t *b, const mpg_t *pg, const mq_item_t *it, int buttons);
+/* What is wrong with a package in parts ("part_missing: Game_1.pkg", mpk_info_t part_err), in words
+ * (not escaped): 1, or 0 when `err` is about something else. */
+int mq_part_text(const mpg_t *pg, const char *err, char *out, size_t cap);
 /* The item's state in words, raw (not escaped): "Waiting", "Installing 42%", "Failed: <why>". */
 void mq_state_text(const mpg_t *pg, const mq_item_t *it, char *out, size_t cap);
 

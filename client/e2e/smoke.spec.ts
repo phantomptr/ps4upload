@@ -25,7 +25,7 @@ const SIDEBAR: (string | [string, string])[] = [
   "Payloads",
   "Accounts",
   "Backup & Restore",
-  "Connection",
+  ["Connection", "Consoles"],
   "Activity & Logs",
   "Notifications",
   "Settings",
@@ -42,6 +42,10 @@ async function clickThrough(page: Page): Promise<void> {
     const [link, title] = typeof entry === "string" ? [entry, entry] : entry;
     await nav.getByRole("link", { name: link, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+    // With no PS4 on the list, adding one opens by itself there.
+    const add = page.getByTestId("consoles-add");
+    if (await add.isVisible()) await page.getByTestId("dialog-close").click();
+    await expect(add).toHaveCount(0);
   }
   for (const tab of HELP_TABS) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
@@ -60,7 +64,10 @@ test("every screen renders with no PS4 added yet", async ({ page }) => {
   await mockEngine(page);
   // With no PS4, Play opens on Rooms, which asks the rooms hub.
   await busyHub(page);
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
+  // With none on the list, adding one opens by itself.
+  await expect(page.getByTestId("consoles-add")).toBeVisible();
+  await page.getByTestId("dialog-close").click();
   await clickThrough(page);
   expect(errors).toEqual([]);
 });
@@ -69,8 +76,8 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/connection", "Connection");
-  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await openScreen(page, "/connection", "Consoles");
+  await expect(page.getByTestId("console-card-status")).toHaveText(`Online · Home network ${TEST_PS4.addr}`);
   await clickThrough(page);
   // Transfers is Activity & Logs › Tasks › Now.
   await openScreen(page, "/transfers", "Activity & Logs");
@@ -188,14 +195,19 @@ test("Connection renames a saved PS4, stops its helper after asking, and forgets
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/connection", "Connection");
-  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await openScreen(page, "/connection", "Consoles");
+  await expect(page.getByTestId("console-card-status")).toHaveText(`Online · Home network ${TEST_PS4.addr}`);
 
-  await page.getByRole("button", { name: `Rename ${TEST_PS4.name}` }).click();
+  const card = page.getByTestId("console-card");
+  const menu = async (name: string, item: string) => {
+    await card.getByRole("button", { name: `Options for ${name}` }).click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+  };
+  await menu(TEST_PS4.name, "Rename");
   const field = page.getByRole("textbox", { name: `New name for ${TEST_PS4.name}` });
   await field.fill("Bedroom");
   await field.press("Enter");
-  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Bedroom" })).toBeVisible();
 
   await page.getByRole("button", { name: "Stop helper" }).click();
   const stop = page.getByRole("alertdialog", { name: "Stop the helper?" });
@@ -203,14 +215,14 @@ test("Connection renames a saved PS4, stops its helper after asking, and forgets
   await expect(page.getByText("The helper is stopped.", { exact: false })).toBeVisible();
   expect(asked).toContain("/api/ps4/shutdown");
 
-  await page.getByRole("button", { name: "Forget Bedroom?" }).click();
+  await menu("Bedroom", "Forget");
   const forget = page.getByRole("alertdialog", { name: "Forget Bedroom?" });
   await expect(forget.getByText("Nothing changes on the PS4", { exact: false })).toBeVisible();
   await forget.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toBeVisible();
-  await page.getByRole("button", { name: "Forget Bedroom?" }).click();
+  await expect(card.getByRole("heading", { name: "Bedroom" })).toBeVisible();
+  await menu("Bedroom", "Forget");
   await page.getByRole("alertdialog", { name: "Forget Bedroom?" }).getByRole("button", { name: "Forget" }).click();
-  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toHaveCount(0);
+  await expect(card).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -224,16 +236,15 @@ test("the sidebar switches between saved PS4s", async ({ page }) => {
   }, TEST_PS4);
   await mockEngine(page);
   await openScreen(page, "/console", "Hardware");
-  // The console card under the brand opens a menu of the saved PS4s.
-  const card = page.getByTestId("console-switcher");
-  await expect(card).toContainText(TEST_PS4.name);
-  await card.click();
-  await page.getByRole("menuitemradio", { name: /Office/ }).click();
-  await expect(card).toContainText("Office");
-  // The console tabs above the screen follow: Office is the one on show.
-  await expect(page.locator('[data-top-row] [aria-current="page"]')).toContainText("Office");
-  await page.locator('[data-top-row]').getByRole("button", { name: new RegExp(TEST_PS4.name) }).click();
-  await expect(card).toContainText(TEST_PS4.name);
+  // The list under the brand (all of it: console-switcher.spec.ts).
+  const list = page.getByRole("list", { name: "Your PS4s" });
+  await expect(list.locator("[aria-current]")).toContainText(TEST_PS4.name);
+  await list.getByRole("button", { name: /Office/ }).click();
+  await expect(list.locator("[aria-current]")).toContainText("Office");
+  // The screen is the same one, now about Office.
+  await expect(page).toHaveURL(/#\/console$/);
+  await list.getByRole("button", { name: new RegExp(TEST_PS4.name) }).click();
+  await expect(list.locator("[aria-current]")).toContainText(TEST_PS4.name);
   expect(errors).toEqual([]);
 });
 
@@ -281,7 +292,8 @@ test("Files copies a folder as a job, sets permissions and writes a text file", 
   await perms.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("saves now has permissions 755.")).toBeVisible();
 
-  await page.getByRole("button", { name: "New text file" }).click();
+  await page.getByRole("toolbar", { name: "File actions" }).getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "New text file" }).click();
   const text = page.getByRole("dialog", { name: "New text file" });
   await text.getByRole("textbox").first().fill("note.txt");
   await text.getByRole("textbox").nth(1).fill("hello");
@@ -349,7 +361,8 @@ test("Hardware sets the fan threshold after a warning", async ({ page }) => {
   await seedConsole(page);
   const asked = await mockEngine(page);
   await openScreen(page, "/console", "Hardware");
-  await expect(page.getByText("The PS4 says 79 °C now.", { exact: false })).toBeVisible();
+  // Nothing saved: what the PS4 itself says, not a number the app assumes.
+  await expect(page.getByText("the PS4 uses its own setting (79 °C)", { exact: false })).toBeVisible();
   await page.getByRole("slider").fill("70");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -473,7 +486,7 @@ test("a console backup runs to the end, and Games reports a game missing from th
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
 
   // A typo is caught before anything is saved.
   await page.getByLabel("PS4 IP address").fill("192.0.2");
@@ -486,7 +499,7 @@ test("adding a PS4 on Connection", async ({ page }) => {
   await page.getByLabel("Name (optional)").fill(TEST_PS4.name);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("main").getByText(TEST_PS4.name).first()).toBeVisible();
-  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByTestId("console-card-status")).toHaveText(`Online · Home network ${TEST_PS4.addr}`);
 
   // It is kept for the next start.
   const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
@@ -552,10 +565,6 @@ test("the setup steps add a PS4, send the helper to the picked port and see it a
   await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Added:")).toBeVisible();
-  // Nothing can be sent before the PS4 is said to be jailbroken.
-  await expect(page.getByRole("button", { name: "Send helper" })).toHaveCount(0);
-  await page.getByLabel("The PS4 is jailbroken").check();
-
   await page.getByRole("button", { name: "Send helper" }).click();
   await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.", { timeout: 15000 });
   expect(new URL(sent).searchParams.get("port")).toBe("9021");
@@ -640,7 +649,7 @@ test("the command palette opens a screen and ? lists the shortcuts", async ({ pa
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await expect(palette).toBeVisible();
-  await page.getByRole("combobox", { name: "Type a screen or an action…" }).fill("hardw");
+  await page.getByRole("combobox", { name: /^Search, or just say it/ }).fill("hardw");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Hardware", exact: true })).toBeVisible();
   await expect(palette).toHaveCount(0);
@@ -692,7 +701,7 @@ test("a failure is shown in plain words, with its code on a details line", async
   expect(text.split("\n").length).toBeGreaterThanOrEqual(2);
   // What to do next is one click away.
   await page.getByRole("link", { name: "Open Connection" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Consoles", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -924,7 +933,7 @@ test("Saves: automatic backups turn on for this PS4, and a game's versions can b
     add_console: TEST_PS4.addr,
   });
   await expect(page.getByText("Games backed up: 1.")).toBeVisible();
-  await page.getByRole("button", { name: "Versions" }).click();
+  await page.getByRole("button", { name: "Restore…" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("/b/CUSA00001/20261208-093000-auto")).toBeVisible();
   await expect(dialog.getByText("Automatic", { exact: false })).toBeVisible();
@@ -934,7 +943,7 @@ test("Saves: automatic backups turn on for this PS4, and a game's versions can b
   expect(errors).toEqual([]);
 });
 
-test("Settings: a scheduled task is added, shown with its last run, and run by hand", async ({ page }) => {
+test("Settings: an automation is added and changed, shown with its last run, and run by hand", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const posted: { path: string; body: Record<string, unknown> }[] = [];
@@ -961,7 +970,7 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
     if (path === "/api/schedules") {
       if (req.method() === "POST") {
         const b = req.postDataJSON() as Record<string, unknown>;
-        const t = { id: "s2", label: "Save backup", enabled: true, running: false, weekdays: [], ...b };
+        const t = { id: "s2", label: "Automation", action: "steps", enabled: true, running: false, weekdays: [], ...b };
         tasks.push(t);
         return { status: 201, body: t };
       }
@@ -977,16 +986,33 @@ test("Settings: a scheduled task is added, shown with its last run, and run by h
   await page.getByRole("button", { name: "Run now" }).click();
   await expect.poll(() => posted.map((p) => p.path)).toContain("/api/schedules/s1/run");
 
-  await page.getByRole("button", { name: "Add a task" }).first().click();
-  await page.getByLabel("Time", { exact: true }).fill("04:15");
-  await page.getByRole("button", { name: "Add a task" }).last().click();
+  // A night: what to do, where the packages are, and when.
+  await page.getByRole("button", { name: "Add an automation" }).click();
+  const form = page.getByTestId("automation-form");
+  await form.getByLabel("Time", { exact: true }).fill("04:15");
+  await form.getByLabel("Install new packages from a folder").check();
+  await expect(form.getByText("Pick a folder on the computer PS4Upload runs on.")).toBeVisible();
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await form.getByLabel("Folder on the computer PS4Upload runs on").fill("/games/new");
+  await form.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => posted.find((p) => p.path === "/api/schedules")?.body).toMatchObject({
-    action: "save_backup",
+    steps: [{ do: "wake" }, { do: "install_folder", path: "/games/new" }, { do: "back_up_saves" }, { do: "rest" }],
     addr: TEST_PS4.addr,
     repeat: "daily",
     time: "04:15",
   });
-  expect(typeof posted.find((p) => p.path === "/api/schedules")?.body.tz_offset_min).toBe("number");
+  const sent = posted.find((p) => p.path === "/api/schedules")?.body;
+  expect(typeof sent?.tz_offset_min).toBe("number");
+  expect(typeof sent?.tz).toBe("string");
+
+  // A task from before there were steps opens as what it does, and a new name leaves that alone.
+  await page.getByTestId("automation").first().getByRole("button", { name: "Change" }).click();
+  await expect(form.getByLabel("Look for leftovers")).toBeChecked();
+  await expect(form.getByLabel("Wake the PS4")).not.toBeChecked();
+  await form.getByLabel("Name (optional)").fill("Sundays");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => posted.find((p) => p.path === "/api/schedules/s1")?.body).toMatchObject({ label: "Sundays" });
+  expect(posted.find((p) => p.path === "/api/schedules/s1")?.body.steps).toBeUndefined();
   expect(errors).toEqual([]);
 });
 
@@ -1185,18 +1211,20 @@ test("an upload asks before replacing a file already in the folder", async ({ pa
   });
   await page.goto("/#/files?path=%2Fdata");
   await expect(page.getByText("game.pkg")).toBeVisible();
-  await page.getByText("Or type a path on the engine's computer").click();
-  const field = page.getByLabel("Upload from a path on the computer running the app");
+  const byPath = async (src: string) => {
+    await page.getByRole("button", { name: "Other ways to add" }).click();
+    await page.getByTestId("files-add-by-path").click();
+    await page.getByRole("dialog").getByRole("textbox").fill(src);
+    await page.getByRole("button", { name: "Upload here" }).click();
+  };
   // Left out: nothing is sent.
-  await field.fill("/home/me/game.pkg");
-  await page.getByRole("button", { name: "Upload here" }).click();
+  await byPath("/home/me/game.pkg");
   const ask = page.getByRole("alertdialog", { name: "Already in this folder: 1" });
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: "Leave these out" }).click();
   expect(sent).toEqual([]);
   // Replaced: sent.
-  await field.fill("/home/me/game.pkg");
-  await page.getByRole("button", { name: "Upload here" }).click();
+  await byPath("/home/me/game.pkg");
   await page.getByRole("alertdialog", { name: "Already in this folder: 1" }).getByRole("button", { name: "Replace" }).click();
   await expect.poll(() => sent).toEqual(["/home/me/game.pkg"]);
   expect(errors).toEqual([]);
@@ -1351,7 +1379,7 @@ test("Connection says when the PS4's helper is newer than the app", async ({ pag
   await mockEngine(page, (path) =>
     path === "/api/ps4/status" ? { body: { ok: true, firmware: "9.00", model: "CUH-7215B", version: "99.0.0", paired: true } } : undefined,
   );
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await expect(page.getByTestId("helper-newer")).toContainText("runs helper v99.0.0, newer than this app");
   expect(errors).toEqual([]);
 });
@@ -1405,7 +1433,8 @@ test("Connection removes PS4Upload from a PS4 after asking, keeping the sign-in 
     }
     return undefined;
   });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
+  await page.getByTestId("console-card").getByRole("button", { name: `Options for ${TEST_PS4.name}` }).click();
   await page.getByTestId("remove-ps4upload").click();
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("pairing keys (/data/ps4upload/ava) stay");
@@ -1427,11 +1456,14 @@ test("Connection offers to start the helper with nexHEN when nexHEN is there", a
     }
     return undefined;
   });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
+  await expect(page.getByTestId("consoles-restart-row")).toContainText("You send the helper");
+  await page.getByTestId("consoles-restart-row-toggle").click();
   const line = page.getByTestId("nexhen-line");
   await expect(line).toContainText("nexHEN is running on this PS4");
   await page.getByTestId("nexhen-autoload").check();
   await expect(page.getByTestId("nexhen-autoload")).toBeChecked();
+  await expect(page.getByTestId("consoles-restart-row")).toContainText("The helper starts by itself");
   expect(sets).toEqual([{ addr: "192.0.2.10", on: true }]);
   expect(errors).toEqual([]);
 });

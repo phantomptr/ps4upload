@@ -32,7 +32,9 @@ export function preflightLines(item: PreflightItem): PreflightLine[] {
     switch (c.check) {
       case "package":
         out.push(
-          item.pkg
+          item.reason === "later_part"
+            ? { key: "pkg_later_part_alone", tone: "warn" }
+            : item.pkg
             ? { key: "preflight_not_installable", tone: "warn" }
             : { key: "preflight_unreadable", tone: "warn", params: { why: item.why } },
         );

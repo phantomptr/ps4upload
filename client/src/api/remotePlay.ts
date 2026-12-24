@@ -51,7 +51,7 @@ export interface RpPairAttempt {
   ok: boolean;
   /** The PS4's refusal code, such as 80108b09. */
   code: string | null;
-  /** not_answering, wrong_pin, no_account, refused. */
+  /** not_answering, wrong_pin, no_account, no_online_id, refused. */
   reason: string | null;
 }
 
@@ -153,13 +153,14 @@ function registeredFrom(v: unknown): RpRegistered {
 }
 
 /** Pair with the 8-digit PIN from the PS4's Add Device screen. The engine reads the PSN account id
- *  from the PS4 through the helper, unless one is given. */
-export async function rpRegister(addr: string, pin: string, opts?: RequestOptions & { accountIdB64?: string }): Promise<RpRegistered> {
-  const { accountIdB64, ...rest } = opts ?? {};
+ *  from the PS4 through the helper, unless one is given. `onlineId`: only a PS4 below firmware 7.00
+ *  is paired with it, and the engine asks for it (`no_online_id`) when the PS4 does not say it. */
+export async function rpRegister(addr: string, pin: string, opts?: RequestOptions & { accountIdB64?: string; onlineId?: string }): Promise<RpRegistered> {
+  const { accountIdB64, onlineId, ...rest } = opts ?? {};
   return registeredFrom(
     await request("/api/ps4/rp/regist", {
       method: "POST",
-      json: { addr, pin, ...(accountIdB64 ? { account_id: accountIdB64 } : {}) },
+      json: { addr, pin, ...(accountIdB64 ? { account_id: accountIdB64 } : {}), ...(onlineId ? { online_id: onlineId } : {}) },
       timeoutMs: REGIST_TIMEOUT_MS,
       ...rest,
     }),

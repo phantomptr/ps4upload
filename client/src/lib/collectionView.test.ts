@@ -110,6 +110,14 @@ describe("the grid", () => {
   });
 });
 
+describe("a filter that can't be told now", () => {
+  it("narrows nothing: the grid went empty when the PS4 it asks about was off", () => {
+    expect(viewGames(all, { ...q, console: "firmware" }, { ps4: true })).toHaveLength(all.length);
+    expect(viewGames(all, { ...q, filter: "cheats" }, { ps4: true, cheatIds: null })).toHaveLength(all.length);
+    expect(viewGames(all, { ...q, filter: "cheats" }, { ps4: true, cheatIds: new Set() })).toHaveLength(0);
+  });
+});
+
 describe("a game's facts", () => {
   it("says the update an installed game can take", () => {
     expect(updateFor(all[0])).toBe("01.05");

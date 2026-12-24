@@ -8,12 +8,11 @@
  * profile (the size the ioctl numbers encode) read with 0xC01C8F08, byte 5 (the threshold in °C)
  * changed, written back with 0xC01C8F07, then read again to check. Only that byte changes. When
  * the read is refused, the write uses a zeroed profile with byte 5 set (as the simplest of those
- * payloads does). The PS4's own setting is 79 °C; the helper takes 60..79 only, so the PS4 never
- * runs hotter than its own setting. The PS4 keeps its own overheating protection. The value lasts
+ * payloads does). 79 °C is what those tools call the PS4's own; the helper takes 60..79 only. The PS4 keeps its own overheating protection. The value lasts
  * until the PS4 loses power or another program changes it.
  *
  * Implemented from the documented behaviour of the public PS4 fan-control tools (README credits);
- * no code is taken from them. Not tried on a PS4 yet. */
+ * no code is taken from them. Tried on a PS4 Pro (FW 9.00), which had 83 there before. */
 #ifndef PS4UPLOAD_FAN_H
 #define PS4UPLOAD_FAN_H
 

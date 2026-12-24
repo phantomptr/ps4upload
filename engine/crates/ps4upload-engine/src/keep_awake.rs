@@ -72,6 +72,7 @@ pub fn busy(st: &AppState) -> bool {
         || st.pkg_host.any_served_within(SERVED)
         || st.saves_auto.any_running()
         || crate::console_backup::any_running()
+        || st.schedules.any_running()
         || crate::sources::fetch::any_running()
         || st.fpkg.any_running()
         // Someone plays through this computer from another device: nobody is at this one.

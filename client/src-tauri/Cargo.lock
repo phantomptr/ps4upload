@@ -309,9 +309,9 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "ava1"
-version = "1.0.23"
+version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16a3b269b1f27d186b2c64de3cd9a20785e52469a1e70adb9c5a8506e019b1dd"
+checksum = "31a72d7aa22590d1bc44f70ab4c66fd99b8219fb0b6ebd0e53e5190ee99aabf0"
 dependencies = [
  "blake2",
  "blake3",
@@ -2750,6 +2750,7 @@ checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
  "jiff-core",
  "jiff-static",
+ "jiff-tzdb",
  "js-sys",
  "log",
  "portable-atomic",
@@ -2779,6 +2780,12 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
 
 [[package]]
 name = "jni"
@@ -4231,6 +4238,7 @@ dependencies = [
  "tokio",
  "webkit2gtk",
  "webkit2gtk-sys",
+ "windows-version",
  "zbus 6.7.0",
  "zip",
 ]
@@ -4262,6 +4270,7 @@ dependencies = [
  "if-addrs",
  "igd-next",
  "image",
+ "jiff",
  "lzma-rust2 0.26.1",
  "md-5",
  "p256",

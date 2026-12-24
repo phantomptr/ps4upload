@@ -82,6 +82,8 @@ export class EngineError extends Error {
   friends?: string[];
   /** What a helper send would cut off (409 `console_busy`): `upload`, `install`, `extract`, `saves`… */
   running?: string[];
+  /** Seconds until a helper may be sent there again (429 `cooldown`). */
+  retryAfterS?: number;
   constructor(
     kind: EngineErrorKind,
     message: string,
@@ -130,6 +132,16 @@ function wordsIn(body: string, field: "friends" | "running"): string[] {
     return Array.isArray(f) ? f.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
   } catch {
     return [];
+  }
+}
+
+/** A whole number in the engine's refusal, 0 when it has none. */
+function numberIn(body: string, field: string): number {
+  try {
+    const n = (JSON.parse(body) as Record<string, unknown>)[field];
+    return typeof n === "number" && n > 0 ? Math.ceil(n) : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -272,6 +284,7 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<T> {
     if (power) err.power = power;
     if (res.status === 409 && code === "friends_playing") err.friends = wordsIn(body, "friends");
     if (res.status === 409 && reason === "console_busy") err.running = wordsIn(body, "running");
+    if (res.status === 429) err.retryAfterS = numberIn(body, "retry_after_s");
     throw err;
   }
   if (!body.trim()) return {} as T;
@@ -622,6 +635,8 @@ export interface FoundConsole {
   firmware?: string;
   /** Its helper answers (true) or does not (false); left out by an engine that does not look. */
   helperRunning?: boolean;
+  /** It is in rest mode. */
+  resting?: boolean;
   /** The game or app open on it (its title id), as the PS4 itself says on the network. */
   runningTitle?: string;
 }
@@ -651,10 +666,14 @@ export async function moveConsole(from: string, to: string, opts?: RequestOption
 
 /** Look for PS4s on the local network. */
 export async function discoverConsoles(
-  opts?: RequestOptions & { quick?: boolean },
+  opts?: RequestOptions & {
+    quick?: boolean;
+    /** Told how many networks were looked on; not by an engine that does not say. */
+    onSwept?: (networks: number) => void;
+  },
 ): Promise<FoundConsole[]> {
   // quick: answers once one PS4 running the helper is found.
-  const { quick, ...rest } = opts ?? {};
+  const { quick, onSwept, ...rest } = opts ?? {};
   const json = await request(`/api/consoles/discover${quick ? "?quick=1" : ""}`, {
     timeoutMs: 20000,
     ...rest,
@@ -664,6 +683,8 @@ export async function discoverConsoles(
     : Array.isArray(obj(json).consoles)
       ? (obj(json).consoles as unknown[])
       : [];
+  const { swept } = Array.isArray(json) ? {} as Record<string, unknown> : obj(json);
+  if (Array.isArray(swept)) onSwept?.(swept.length);
   const out: FoundConsole[] = [];
   for (const item of list) {
     if (typeof item === "string") {
@@ -679,6 +700,7 @@ export async function discoverConsoles(
       hostId: str(o, "host_id", "hostId") || undefined,
       ...(str(o, "firmware") ? { firmware: str(o, "firmware") } : {}),
       ...(typeof o.helper_running === "boolean" ? { helperRunning: o.helper_running } : {}),
+      ...(str(o, "status") === "standby" ? { resting: true } : {}),
       ...(str(o, "running_app_titleid") ? { runningTitle: str(o, "running_app_titleid") } : {}),
     });
   }
@@ -2092,6 +2114,8 @@ export interface ConsolePackage extends LibraryPackage {
   drive: string;
   /** Why its header could not be read ("" when it was). */
   unread: string;
+  /** A package in parts: its files, the first one (its `path`) first. Empty for one file. */
+  parts: string[];
 }
 
 /** The packages on the PS4's drives and in its /data, each compared with what is installed. */
@@ -2101,7 +2125,8 @@ export async function consolePackages(addr: string, opts?: RequestOptions): Prom
   for (const item of Array.isArray(json.packages) ? json.packages : []) {
     const p = parsePackage(item);
     const o = obj(item);
-    if (p) out.push({ ...p, drive: str(o, "drive") ?? "", unread: str(o, "unread") ?? "" });
+    const parts = Array.isArray(o.parts) ? o.parts.filter((x): x is string => typeof x === "string") : [];
+    if (p) out.push({ ...p, drive: str(o, "drive") ?? "", unread: str(o, "unread") ?? "", parts });
   }
   return out;
 }
@@ -2506,6 +2531,8 @@ export interface PreflightItem {
   /** The package, or null when it couldn't be read (`why` says why). */
   pkg: LibraryPackage | null;
   why: string;
+  /** "later_part": a later part of a package, which installs with its first part. */
+  reason?: string;
   checks: PreflightCheck[];
   /** Every check is ok. */
   ok: boolean;
@@ -2522,6 +2549,13 @@ export interface Preflight {
 }
 
 /** Checks packages on this computer against the PS4 before installing them. Reads only. */
+/** Whether the PS4 can download from this computer, asked of the PS4 (a small connection, nothing is
+ *  sent). False only when it was tried and did not work: not known is no reason to stop. */
+export async function canReachThisComputer(addr: string, opts?: RequestOptions): Promise<boolean> {
+  const json = obj(await request(`/api/ps4/install/reach?addr=${encodeURIComponent(addr)}`, { timeoutMs: 30000, ...opts }));
+  return json.ok !== false;
+}
+
 export async function preflightInstall(
   addr: string,
   paths: string[],
@@ -2556,6 +2590,7 @@ export async function preflightInstall(
       file: str(o, "file") ?? path.split(/[\\/]/).pop() ?? path,
       pkg: o.package ? parsePackage(o.package) : null,
       why: str(o, "why") ?? "",
+      reason: str(o, "reason"),
       checks,
       ok: o.ok === true,
     });
@@ -4216,6 +4251,36 @@ export interface SaveVersion {
   users: string[];
   files: number;
   bytes: number;
+  /** What it shows; none for one of an older engine, or when nothing is known. */
+  moment?: SaveMoment;
+}
+
+/** What a save backup was: read from the PS4 right after it was made. */
+export interface SaveMoment {
+  /** What the game says about the save, in its own language. */
+  words?: string;
+  /** How long the game had been played by then, as the engine counted it. */
+  playSecs?: number;
+  /** The picture's name ({@link saveMomentUrl}). */
+  picture?: string;
+  /** The picture is a screenshot from around then, not the save's icon. */
+  screenshot: boolean;
+}
+
+function parseMoment(v: unknown): SaveMoment | undefined {
+  const o = obj(v);
+  const m: SaveMoment = {
+    words: str(o, "words") || undefined,
+    playSecs: num(o.play_secs) || undefined,
+    picture: str(o, "picture") || undefined,
+    screenshot: o.screenshot === true,
+  };
+  return m.words || m.playSecs || m.picture ? m : undefined;
+}
+
+/** The picture of a backup's moment (a small JPEG). */
+export function saveMomentUrl(folder: string, picture: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/ps4/saves/backups/picture?folder=${q(folder)}&name=${q(picture)}`;
 }
 
 /** A restore the engine stopped in the middle of, which it could neither finish nor undo: the save
@@ -4257,6 +4322,7 @@ export async function listSaveBackups(
       users: Array.isArray(o.users) ? o.users.filter((u): u is string => typeof u === "string") : [],
       files: num(o.files),
       bytes: num(o.bytes),
+      moment: parseMoment(o.moment),
     };
   });
   // Left out by an older engine.
@@ -4288,10 +4354,26 @@ export async function deleteSaveBackup(folder: string, opts?: RequestOptions): P
   await request("/api/ps4/saves/backups/delete", { method: "POST", json: { folder }, ...opts });
 }
 
-// ---------------------------------------------------------------- Scheduled tasks
+// ---------------------------------------------------------------- Automations (scheduled tasks)
 
-export type ScheduleAction = "save_backup" | "cleanup_scan" | "rest" | "reminder";
+/** One step alone has a name of its own; every other list of steps is `steps`. */
+export type ScheduleAction = "save_backup" | "cleanup_scan" | "rest" | "reminder" | "steps";
 export type ScheduleRepeat = "daily" | "weekly" | "once";
+
+/** One thing an automation does, in the engine's words (automations.rs). */
+export type ScheduleStep =
+  | { do: "wake" | "run_queue" | "back_up_saves" | "cleanup_scan" | "rest" | "reminder" }
+  | { do: "install_folder"; path: string };
+
+export interface ScheduleStepResult {
+  step: string;
+  /** It did what it is for. A PS4 left on because it is in use is false. */
+  ok: boolean;
+  code: string;
+  detail: string;
+  reason?: string;
+  figures: Record<string, unknown>;
+}
 
 export interface ScheduleRun {
   atMs: number;
@@ -4300,16 +4382,21 @@ export interface ScheduleRun {
   message: string;
   reason?: string;
   figures: Record<string, unknown>;
+  /** How each step went; empty for a run of an older engine, or one that was cut off. */
+  steps: ScheduleStepResult[];
 }
 
 export interface ScheduledTask {
   id: string;
   label: string;
   action: ScheduleAction;
+  steps: ScheduleStep[];
   addr?: string;
   repeat: ScheduleRepeat;
-  /** `HH:MM` on this device's clock (daily, weekly). */
+  /** `HH:MM` on the clock of `tz` (daily, weekly). */
   time?: string;
+  /** The time zone it was made in: `Europe/Berlin`. */
+  tz?: string;
   /** 0 Sunday to 6 Saturday. */
   weekdays: number[];
   atMs?: number;
@@ -4320,7 +4407,15 @@ export interface ScheduledTask {
   running: boolean;
 }
 
-const SCHEDULE_ACTIONS: readonly string[] = ["save_backup", "cleanup_scan", "rest", "reminder"];
+/** The step each single action is. */
+const ACTION_STEP: Readonly<Record<string, ScheduleStep["do"] | null>> = {
+  save_backup: "back_up_saves",
+  cleanup_scan: "cleanup_scan",
+  rest: "rest",
+  reminder: "reminder",
+  steps: null,
+};
+const STEPS: readonly string[] = ["wake", "install_folder", "run_queue", "back_up_saves", "cleanup_scan", "rest", "reminder"];
 const SCHEDULE_REPEATS: readonly string[] = ["daily", "weekly", "once"];
 
 /** Minutes east of UTC on this device's clock (what the engine counts task times in). */
@@ -4328,19 +4423,49 @@ export function tzOffsetMin(d = new Date()): number {
   return -d.getTimezoneOffset();
 }
 
+/** This device's time zone, by its name; undefined when it doesn't say. */
+export function timeZone(): string | undefined {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+}
+
+function parseSteps(v: unknown, action: string): ScheduleStep[] {
+  const alone = ACTION_STEP[action];
+  // An engine from before the steps does not send them.
+  if (!Array.isArray(v)) return alone ? [{ do: alone } as ScheduleStep] : [];
+  return v.map(obj).flatMap((s): ScheduleStep[] => {
+    const what = str(s, "do");
+    if (!what || !STEPS.includes(what)) return [];
+    return [(what === "install_folder" ? { do: what, path: str(s, "path") ?? "" } : { do: what }) as ScheduleStep];
+  });
+}
+
+function parseStepResult(v: unknown): ScheduleStepResult {
+  const o = obj(v);
+  return {
+    step: str(o, "step") ?? "",
+    ok: o.ok === true,
+    code: str(o, "code") ?? "",
+    detail: str(o, "detail") ?? "",
+    reason: str(o, "reason"),
+    figures: obj(o.figures),
+  };
+}
+
 export function parseScheduledTask(v: unknown): ScheduledTask | null {
   const o = obj(v);
   const id = str(o, "id");
-  if (!id || typeof o.action !== "string" || !SCHEDULE_ACTIONS.includes(o.action)) return null;
+  if (!id || typeof o.action !== "string" || !(o.action in ACTION_STEP)) return null;
   if (typeof o.repeat !== "string" || !SCHEDULE_REPEATS.includes(o.repeat)) return null;
   const last = obj(o.last);
   return {
     id,
     label: str(o, "label") ?? "",
     action: o.action as ScheduleAction,
+    steps: parseSteps(o.steps, o.action),
     addr: str(o, "addr"),
     repeat: o.repeat as ScheduleRepeat,
     time: str(o, "time"),
+    tz: str(o, "tz"),
     weekdays: Array.isArray(o.weekdays) ? o.weekdays.filter((d): d is number => typeof d === "number") : [],
     atMs: typeof o.at_ms === "number" ? o.at_ms : undefined,
     enabled: o.enabled === true,
@@ -4352,6 +4477,7 @@ export function parseScheduledTask(v: unknown): ScheduledTask | null {
             message: str(last, "message") ?? "",
             reason: str(last, "reason"),
             figures: obj(last.figures),
+            steps: Array.isArray(last.steps) ? last.steps.map(parseStepResult) : [],
           }
         : undefined,
     missedMs: typeof o.missed_ms === "number" ? o.missed_ms : undefined,
@@ -4360,9 +4486,11 @@ export function parseScheduledTask(v: unknown): ScheduledTask | null {
   };
 }
 
-/** The tasks; this device's clock offset goes with the call, so the engine counts in it. */
+/** The tasks; this device's clock goes with the call, for the tasks that have no time zone yet. */
 export async function listSchedules(opts?: RequestOptions): Promise<ScheduledTask[]> {
-  const json = obj(await request(`/api/schedules?tz_offset_min=${tzOffsetMin()}`, opts));
+  const tz = timeZone();
+  const clock = `tz_offset_min=${tzOffsetMin()}${tz ? `&tz=${q(tz)}` : ""}`;
+  const json = obj(await request(`/api/schedules?${clock}`, opts));
   return (Array.isArray(json.tasks) ? json.tasks : [])
     .map(parseScheduledTask)
     .filter((t): t is ScheduledTask => t !== null);
@@ -4370,10 +4498,12 @@ export async function listSchedules(opts?: RequestOptions): Promise<ScheduledTas
 
 export interface ScheduleFields {
   label?: string;
-  action?: ScheduleAction;
+  steps?: ScheduleStep[];
   addr?: string;
   repeat?: ScheduleRepeat;
   time?: string;
+  /** The time zone `time` is in. */
+  tz?: string;
   weekdays?: number[];
   atMs?: number;
   enabled?: boolean;
@@ -4383,10 +4513,11 @@ export interface ScheduleFields {
 function scheduleJson(f: ScheduleFields): Record<string, unknown> {
   const j: Record<string, unknown> = { tz_offset_min: tzOffsetMin() };
   if (f.label !== undefined) j.label = f.label;
-  if (f.action !== undefined) j.action = f.action;
+  if (f.steps !== undefined) j.steps = f.steps;
   if (f.addr !== undefined) j.addr = f.addr;
   if (f.repeat !== undefined) j.repeat = f.repeat;
   if (f.time !== undefined) j.time = f.time;
+  if (f.tz !== undefined) j.tz = f.tz;
   if (f.weekdays !== undefined) j.weekdays = f.weekdays;
   if (f.atMs !== undefined) j.at_ms = f.atMs;
   if (f.enabled !== undefined) j.enabled = f.enabled;
@@ -4410,6 +4541,11 @@ export async function removeSchedule(id: string, opts?: RequestOptions): Promise
 
 export async function runSchedule(id: string, opts?: RequestOptions): Promise<void> {
   await request(`/api/schedules/${q(id)}/run`, { method: "POST", ...opts });
+}
+
+/** Ends a running automation after the step it is at. */
+export async function stopSchedule(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/schedules/${q(id)}/stop`, { method: "POST", ...opts });
 }
 
 // ---------------------------------------------------------------- Network check and speed test
@@ -4548,6 +4684,44 @@ export async function listProcesses(addr: string, opts?: RequestOptions): Promis
   const json = obj(await request(`/api/ps4/process/list?addr=${q(addr)}`, opts));
   const list = Array.isArray(json.procs) ? json.procs : [];
   return list.map(parseProcess).filter((p): p is Ps4Process => p !== null);
+}
+
+/** How long the games on a PS4 were played, as far as the engine saw it (not the PS4's own count). */
+export interface PlayHistory {
+  /** In the time asked about. */
+  titles: { titleId: string; name?: string; secs: number }[];
+  /** When the first of it was counted (ms); null: nothing yet. */
+  since: number | null;
+  /** The last 32 days hour by hour: when the hour began (ms), and seconds by game. */
+  hours: { at: number; secs: Record<string, number> }[];
+}
+
+/** The play time from `from` until `to` (ms); left out: all of it. The PS4 can be off. */
+export async function playHistory(
+  addr: string,
+  range: { from?: number; to?: number } = {},
+  opts?: RequestOptions,
+): Promise<PlayHistory> {
+  const secs = (name: string, ms?: number) => (ms === undefined ? "" : `&${name}=${Math.floor(ms / 1000)}`);
+  const path = `/api/ps4/play-history?addr=${q(addr)}${secs("from", range.from)}${secs("to", range.to)}`;
+  const json = obj(await request(path, opts));
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(obj) : []);
+  return {
+    titles: list(json.titles).flatMap((t) => {
+      const titleId = str(t, "title_id");
+      return titleId ? [{ titleId, name: str(t, "name") || undefined, secs: num(t.secs) }] : [];
+    }),
+    since: typeof json.since === "number" ? json.since * 1000 : null,
+    hours: list(json.hours).map((h) => ({
+      at: num(h.at) * 1000,
+      secs: Object.fromEntries(Object.entries(obj(h.secs)).map(([id, s]) => [id, num(s)])),
+    })),
+  };
+}
+
+/** Forgets the play time the engine counted for this PS4. */
+export async function resetPlayHistory(addr: string, opts?: RequestOptions): Promise<void> {
+  await request("/api/ps4/play-history/reset", { method: "POST", json: { addr }, ...opts });
 }
 
 /** Stops one game, app or homebrew payload. Any other process is refused: 403 `protected`; the pid names another process

@@ -123,7 +123,7 @@ export function useCopiesLabel() {
 }
 
 /** What the PS4 has of this game; nothing when it lacks it. */
-function ConsoleBadge({ game }: { game: GridGame }) {
+function ConsoleBadge({ game, besidePlay }: { game: GridGame; /** Play is in the same corner: it says "installed", and leaves less room. */ besidePlay: boolean }) {
   const tr = useTr();
   if (!game.installed) return null;
   const update = updateFor(game);
@@ -131,7 +131,8 @@ function ConsoleBadge({ game }: { game: GridGame }) {
     return (
       <CoverTag tone="accent" title={tr("collection.badge_update_hint", { have: game.installed.version || "?", v: update })}>
         {/* Installed first: the update alone read as if the game were not on the PS4. */}
-        {tr("collection.badge_installed")} · {tr("collection.badge_update", { v: update })}
+        {!besidePlay && `${tr("collection.badge_installed")} · `}
+        {tr("collection.badge_update", { v: update })}
       </CoverTag>
     );
   const n = game.missingAddOns;
@@ -248,7 +249,7 @@ export const GameCard = memo(function GameCard({
                       {tr("installed_badge_playing")}
                     </CoverTag>
                   ) : (
-                    <ConsoleBadge game={game} />
+                    <ConsoleBadge game={game} besidePlay={showPlay} />
                   )}
                   {need && firmware && <FirmwareBadge need={need} have={firmware} />}
                   {act && <ActivityBadge activity={act} />}

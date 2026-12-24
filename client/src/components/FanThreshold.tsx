@@ -63,7 +63,7 @@ export function FanThreshold({ addr }: { addr: string }) {
         logAction("fan: back to the PS4's own threshold");
         await resetFanThreshold(addr);
         setValue(state?.default ?? 79);
-        setNotice(tr("fan_reset_done"));
+        setNotice(tr("fan_reset_done", { c: state?.default ?? 79 }));
       }
       await load();
     } catch (e) {
@@ -84,8 +84,8 @@ export function FanThreshold({ addr }: { addr: string }) {
           <p>{tr("fan_warning")}</p>
           {state && (
             <p className="text-[var(--color-muted)]">
-              {state.saved !== null ? tr("fan_saved", { c: state.saved }) : tr("fan_none_saved", { c: state.default })}
-              {state.ps4 !== null && ` ${tr("fan_ps4_says", { c: state.ps4 })}`}
+              {state.saved !== null ? tr("fan_saved", { c: state.saved }) : tr("fan_none_saved", { c: state.ps4 ?? state.default })}
+              {state.saved !== null && state.ps4 !== null && ` ${tr("fan_ps4_says", { c: state.ps4 })}`}
             </p>
           )}
           <label className="flex flex-col gap-1">
@@ -137,7 +137,6 @@ export function FanThreshold({ addr }: { addr: string }) {
       {ask && value !== null && (
         <Dialog title={tr("fan_confirm_title", { c: value })} onClose={() => setAsk(false)}>
           <p className="text-sm">{tr("fan_warning")}</p>
-          <p className="mt-2 text-xs text-[var(--color-muted)]">{tr("fan_untested")}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button onClick={() => setAsk(false)}>{tr("cancel")}</Button>
             <Button variant="primary" onClick={() => void run("apply")}>

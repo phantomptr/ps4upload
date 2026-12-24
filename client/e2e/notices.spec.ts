@@ -34,21 +34,17 @@ const doneTransfers = {
   },
 };
 
-test("five job messages at once: the newest three show, and every one goes on time", async ({ page }) => {
+test("five uploads that end together are one message with a number, and it goes on time", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
   await seedFiveUploads(page);
   await mockEngine(page, (path) => (path === "/api/transfers" ? doneTransfers : undefined));
   await page.goto("/#/home");
   const toasts = page.getByTestId("toast");
-  await expect(toasts).toHaveCount(3);
-  await expect(toasts.first()).toHaveAttribute("data-tone", "success");
-  const seen = await toasts.allTextContents();
-  expect(seen.join(" ")).toContain("game-e.pkg");
-  // The close button takes one away at once, and an older one that waited takes its place.
-  await toasts.first().getByRole("button", { name: "Dismiss" }).click();
-  await expect(toasts).toHaveCount(3);
-  // Each finished upload stays 3 s from when it ended, waiting or not.
+  await expect(toasts).toHaveCount(1);
+  await expect(toasts).toHaveAttribute("data-tone", "success");
+  await expect(toasts).toContainText("Upload finished (5)");
+  // It stays 3 s from the last that ended.
   await expect(toasts).toHaveCount(0, { timeout: 8000 });
   expect(errors).toEqual([]);
 });

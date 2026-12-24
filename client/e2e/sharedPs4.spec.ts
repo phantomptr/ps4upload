@@ -25,7 +25,7 @@ test.describe("a fresh app on a phone", () => {
     await expect(row.getByRole("button", { name: "Add" })).toBeFocused();
     await row.getByRole("button", { name: "Add" }).click();
     await expect(page.getByTestId("firstrun-ready")).toContainText("Your PS4 is ready.");
-    await expect(page.getByLabel("The PS4 is jailbroken")).toHaveCount(0);
+    await expect(page.getByTestId("loader-host")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Send helper" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -55,7 +55,8 @@ test.describe("a fresh app on a phone", () => {
     });
     await page.goto("/");
     await page.getByTestId("found-consoles").getByRole("button", { name: "Add" }).click();
-    await expect(page.getByLabel("The PS4 is jailbroken")).toBeVisible();
+    await expect(page.getByTestId("loader-host")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send helper" })).toBeEnabled();
   });
 
   test("waiting for another device's Allow gets in by itself", async ({ page }) => {
@@ -124,7 +125,7 @@ test("an older engine's refusal is the pairing state too, not a PS4 that is off"
       ? { status: 403, body: { error: "This PS4 has not accepted this computer yet.", reason: "not_paired" } }
       : undefined,
   );
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await expect(page.getByRole("dialog", { name: "Pair with this PS4" })).toContainText("This helper lets no new device in");
   await page.getByTestId("dialog-close").click();
   await expect(page.getByTestId("needs-pairing")).toBeVisible();
@@ -171,7 +172,9 @@ test("the code on the TV lets it in; a wrong one says so", async ({ page }) => {
 
 async function paletteSend(page: Page): Promise<void> {
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByRole("combobox", { name: "Type a screen or an action…" }).fill("Send the helper");
+  await page.getByRole("combobox", { name: /^Search, or just say it/ }).fill("Send the helper");
+  // Enter goes to the card's button, and presses it.
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
 }
 

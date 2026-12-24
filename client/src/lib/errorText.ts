@@ -22,6 +22,8 @@ type Tr = (key: string, vars?: Params) => string;
 const REASON_KEYS: Readonly<Record<string, string>> = {
   helper_not_running: "err_helper_not_running",
   loader_closed: "err_loader_closed",
+  // It takes a connection on every port: a VPN's own server (engine find_helper.rs).
+  not_a_console: "err_not_a_console",
   not_paired: "err_not_paired",
   wrong_console: "err_wrong_console",
   helper_too_new: "err_helper_too_new",
@@ -37,6 +39,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   copy_from_unreadable: "err_copy_from_unreadable",
   copy_to_gone: "err_copy_to_gone",
   unreachable: "err_console_unreachable",
+  // An install the PS4 downloads from this computer: its firewall, mostly (engine install_runs.rs).
+  console_cannot_reach: "err_cannot_reach_computer",
   // Reached through Tailscale now, which does not carry this.
   tailnet_home_only: "tn_home_only",
   exists: "err_exists",
@@ -49,10 +53,20 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   undone: "err_restore_undone",
   other_half: "err_restore_other_half",
   cross_device: "err_cross_device",
+  // On its way into rest mode the helper takes on nothing new (payload wake.h).
+  falling_asleep: "err_falling_asleep",
   not_allowed: "err_not_allowed",
   not_a_package: "install_err_not_a_package",
+  // Game_2.pkg or Game.pkg.002 sent without its first part.
+  later_part: "pkg_later_part_alone",
   bad_name: "err_bad_name",
   game_running: "err_game_running",
+  // Match another PS4.
+  match_from_game: "err_match_from_game",
+  match_locked: "err_match_locked",
+  match_firmware: "err_match_firmware",
+  match_needs_game: "err_match_needs_game",
+  no_matching_user: "err_no_matching_user",
   // Restoring saves (the engine's saves.rs, save_pairs.rs).
   uploads_running: "err_uploads_running",
   save_changed: "err_save_changed",
@@ -97,6 +111,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   wrong_pin: "rp_err_wrong_pin",
   not_answering: "rp_err_not_answering",
   no_account: "rp_err_no_account",
+  no_online_id: "rp_err_no_online_id",
   not_registered: "rp_err_not_registered",
   // Uploading an archive (extracted on the way).
   archive_unsupported: "err_archive_unsupported",
@@ -295,6 +310,11 @@ function joinDetails(...parts: (string | undefined)[]): string {
   return all.length > 300 ? `${all.slice(0, 299)}…` : all;
 }
 
+export function partName(message: string): string {
+  const at = message.indexOf(": ");
+  return at < 0 ? "?" : message.slice(at + 2);
+}
+
 /** A failure the engine reported by its reason token and text (a call's body, a transfer). */
 export function explainReason(
   reason: string | undefined,
@@ -302,6 +322,9 @@ export function explainReason(
   code?: string,
 ): PlainError {
   const details = joinDetails(reason, code, message);
+  // A package in parts: which file it is about is in the engine's words.
+  if (reason === "part_missing" || reason === "part_size" || reason === "part_foreign")
+    return { key: `pkg_${reason}`, params: { file: partName(message) }, details: "" };
   if (reason === "refused" || reason === undefined || reason === "") {
     if (code) {
       const key = installCodeKey(code);
@@ -403,7 +426,7 @@ export function helperSendError(tr: Tr, err: unknown): string {
       const work = [...new Set(err.running.flatMap((r) => (CUT_OFF_KEYS[r] ? [tr(CUT_OFF_KEYS[r])] : [])))];
       return tr("helper_replace_console_busy_body", { work: work.join(", ") });
     }
-    if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only" || err.reason === "loader_closed") return tr(REASON_KEYS[err.reason]);
+    if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only" || err.reason === "loader_closed" || err.reason === "not_a_console") return tr(REASON_KEYS[err.reason]);
   }
   return withDetails(tr, "send_failed", err);
 }

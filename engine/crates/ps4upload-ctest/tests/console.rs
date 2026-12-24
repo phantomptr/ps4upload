@@ -120,11 +120,20 @@ async fn power_control_reaches_the_ps4s_calls() {
         .unwrap();
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(count(Count::Reboots), reboots + 1);
+    // It is on its way down now: nothing new until it is back, and the reason is said. (The fake
+    // PS4 never goes: as if it had said no.)
+    let e = text(&c, gen::METHOD_POWER_CONTROL, json!({"op":"off"}))
+        .await
+        .unwrap_err();
+    assert!(e.to_string().contains("falling_asleep"), "{e}");
+    assert_eq!(count(Count::PowerOffs), offs);
+    unsafe { ffi::wake_rest_refused() };
     let r = text(&c, gen::METHOD_POWER_CONTROL, json!({"op":"off"}))
         .await
         .unwrap();
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(count(Count::PowerOffs), offs + 1);
+    unsafe { ffi::wake_rest_refused() };
     let r = text(&c, gen::METHOD_POWER_CONTROL, json!({"op":"explode"}))
         .await
         .unwrap();
@@ -708,6 +717,207 @@ async fn install_from_the_network_and_cancel() {
         .await
         .unwrap();
     assert_eq!(r["err"], "bad_request", "{r}");
+}
+
+/// What the installer gets at `url`, with this range: (status line, body).
+fn fetch(url: &str, range: &str) -> (String, Vec<u8>) {
+    use std::io::{Read, Write};
+    let rest = url.strip_prefix("http://").unwrap();
+    let (host, path) = rest.split_once('/').unwrap();
+    let mut s = std::net::TcpStream::connect(host).unwrap();
+    write!(
+        s,
+        "GET /{path} HTTP/1.1\r\nHost: x\r\nRange: {range}\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).unwrap();
+    let at = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+    let head = String::from_utf8_lossy(&out[..at]).to_string();
+    (head.lines().next().unwrap().to_string(), out.split_off(at))
+}
+
+/// A set counted from .001, a whole package with such a name, a later part sent alone, and `check`,
+/// which starts nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn install_a_counted_set_and_refuse_a_later_part_alone() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let d = h.dir("counted");
+    let mut whole = pkg_header("UP0001-CUSA00051_00-COUNTCOUNTCOUNTC", 0x1A, 0, 90_000);
+    whole.resize(90_000, 7);
+    let ask = |op: &'static str, name: &str| {
+        let (c, path) = (&c, format!("{d}/{name}"));
+        async move {
+            text(c, gen::METHOD_PKG_INSTALL, json!({"op": op, "path": path}))
+                .await
+                .unwrap()
+        }
+    };
+    let tasks = bgft_tasks().len();
+    std::fs::write(format!("{d}/Game.pkg.001"), &whole[..50_000]).unwrap();
+    let r = ask("check", "Game.pkg.001").await;
+    assert_eq!(
+        (r["err"].as_str(), r["part"].as_str()),
+        (Some("part_missing"), Some("Game.pkg.002")),
+        "{r}"
+    );
+    std::fs::write(format!("{d}/Game.pkg.002"), &whole[50_000..]).unwrap();
+    std::fs::write(format!("{d}/Alone_2.pkg"), &whole[50_000..]).unwrap();
+    for name in ["Game.pkg.002", "Alone_2.pkg"] {
+        for op in ["check", "start"] {
+            let r = ask(op, name).await;
+            assert_eq!(
+                (r["err"].as_str(), r["part"].as_str()),
+                (Some("later_part"), Some(name)),
+                "{r}"
+            );
+        }
+    }
+    assert_eq!(ask("check", "Game.pkg.001").await, json!({"ok": true}));
+    std::fs::write(format!("{d}/Named_2.pkg"), &whole).unwrap();
+    assert_eq!(ask("check", "Named_2.pkg").await, json!({"ok": true}));
+    assert_eq!(bgft_tasks().len(), tasks, "a check starts nothing");
+    assert_eq!(ask("start", "Named_2.pkg").await["ok"], true);
+
+    std::fs::write(format!("{d}/One.pkg.001"), &whole).unwrap();
+    for (name, parts) in [("Game.pkg.001", 2), ("One.pkg.001", 1)] {
+        let r = ask("start", name).await;
+        assert_eq!(
+            (&r["ok"], &r["parts"]),
+            (&json!(true), &json!(parts)),
+            "{r}"
+        );
+        let t = bgft_tasks().into_iter().find(|t| t["task"] == r["task"]);
+        let url = t.unwrap()["url"].as_str().unwrap().to_string();
+        assert!(url.ends_with(".pkg"), "{url}");
+        assert!(fetch(&url, "bytes=0-89999").1 == whole, "{name}");
+        let r = text(&c, gen::METHOD_INSTALL_CANCEL, json!({"task": r["task"]}))
+            .await
+            .unwrap();
+        assert_eq!(r["ok"], true, "{r}");
+    }
+}
+
+/// A package in parts on a drive: the installer reads the one package they make from the PS4's own
+/// address, and nothing is served any more once it is done, cancelled or refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn install_a_package_from_its_parts() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let d = h.dir("parts");
+    let cid = "UP0001-CUSA00050_00-PARTSPARTSPARTSP";
+    let mut whole = pkg_header(cid, 0x1A, 0, 90_000);
+    whole.resize(90_000, 7);
+    for (i, b) in whole.iter_mut().enumerate().skip(0x500) {
+        *b = (i % 251) as u8;
+    }
+    // A name that is no trouble in a file, and would be in JSON or in an address.
+    let name = |i: u32| format!("{d}/It's 100% <a>&b?#_{i}.pkg");
+    let write = |n: u32| {
+        for (i, part) in whole.chunks(40_000).enumerate().take(n as usize) {
+            std::fs::write(name(i as u32), part).unwrap();
+        }
+    };
+    let start = |path: String| {
+        let c = &c;
+        async move {
+            text(
+                c,
+                gen::METHOD_PKG_INSTALL,
+                json!({"op":"start","path": path}),
+            )
+            .await
+            .unwrap()
+        }
+    };
+    write(2);
+    let r = start(name(0)).await;
+    assert_eq!(
+        (r["err"].as_str(), r["part"].as_str()),
+        (Some("part_missing"), Some("It's 100% <a>&b?#_2.pkg")),
+        "{r}"
+    );
+    write(3);
+    std::fs::write(name(1), &whole[40_000..70_000]).unwrap();
+    let r = start(name(0)).await;
+    assert_eq!(
+        (r["err"].as_str(), r["part"].as_str()),
+        (Some("part_size"), Some("It's 100% <a>&b?#_1.pkg")),
+        "{r}"
+    );
+    write(3);
+    let served = |task: &serde_json::Value| {
+        let t = bgft_tasks().into_iter().find(|t| t["task"] == *task);
+        t.expect("the installer's task")["url"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let gone = |url: &str| {
+        let host = url["http://".len()..]
+            .split('/')
+            .next()
+            .unwrap()
+            .to_string();
+        for _ in 0..200 {
+            if std::net::TcpStream::connect(&host).is_err() {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        false
+    };
+    // Done.
+    let r = start(name(0)).await;
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(
+        (&r["parts"], &r["size"], &r["title_id"], &r["type"]),
+        (
+            &json!(3),
+            &json!(90_000),
+            &json!("CUSA00050"),
+            &json!("PS4GD")
+        )
+    );
+    let url = served(&r["task"]);
+    assert!(
+        url.starts_with("http://127.0.0.1:") && url.ends_with(&format!("/{cid}.pkg")),
+        "{url}"
+    );
+    let (status, body) = fetch(&url, "bytes=39990-80009");
+    assert!(status.contains("206"), "{status}");
+    assert_eq!(body, whole[39_990..=80_009]);
+    // The helper says that a newer one in its place would cut this off.
+    let st = c.node_status(CONSOLE).await.unwrap();
+    assert!(st.caps.unwrap().contains("\"install\":1"));
+    let ask = json!({"op":"status","task": r["task"].to_string()});
+    let st = text(&c, gen::METHOD_PKG_INSTALL, ask).await.unwrap();
+    assert_eq!(st["transferred"], 90_000, "{st}");
+    assert!(gone(&url));
+    // Cancelled.
+    let r = start(name(0)).await;
+    let url = served(&r["task"]);
+    assert!(fetch(&url, "bytes=0-3").0.contains("206"));
+    let r = text(&c, gen::METHOD_INSTALL_CANCEL, json!({"task": r["task"]}))
+        .await
+        .unwrap();
+    assert_eq!(r["ok"], true, "{r}");
+    assert!(gone(&url));
+    // Refused by the PS4. The parts are as they were, and nothing was put beside them.
+    unsafe { ffi::ctest_mark_installed(CString::new(cid).unwrap().as_ptr()) };
+    let r = start(name(0)).await;
+    assert_eq!(
+        (r["err"].as_str(), r["already_installed"].as_bool()),
+        (Some("refused"), Some(true)),
+        "{r}"
+    );
+    let st = c.node_status(CONSOLE).await.unwrap();
+    assert!(st.caps.unwrap().contains("\"install\":0"));
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 3);
+    for (i, part) in whole.chunks(40_000).enumerate() {
+        assert_eq!(std::fs::read(name(i as u32)).unwrap(), part);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

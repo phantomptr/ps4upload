@@ -58,3 +58,21 @@ async fn a_number_is_made_only_where_the_helper_can() {
     let (_, v) = req(a, "GET", "/api/ps4/rp/status?addr=127.0.0.1", b"").await;
     assert_eq!(v["auto_pair"], false, "{v}");
 }
+
+/// A PS4 below 7.00 is paired by online ID: read from its users, and said when there is none.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_online_id_is_the_one_of_the_account_that_pairs() {
+    let node = TestNode::start().await;
+    let st = state(Some(node.client.clone()));
+    let account = crate::rp_users::account_b64("1111111111111111").unwrap();
+    let id = || crate::rp_users::online_id_of_account(&st, "127.0.0.1", &account);
+    assert_eq!(id().await, None, "not signed in yet");
+    node.set_online_id("Player_1");
+    assert_eq!(id().await.as_deref(), Some("Player_1"));
+    let other = crate::rp_users::online_id_of_account(&st, "127.0.0.1", "AAAAAAAAAEI=").await;
+    assert_eq!(other, None, "another account's is never used");
+
+    let e = anyhow::Error::new(ps4upload_rp::NeedsOnlineId);
+    assert_eq!(crate::rp::regist_reason(&e), "no_online_id");
+    assert_eq!(crate::rp::regist_error(&e).status(), 409);
+}

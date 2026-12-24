@@ -3,7 +3,6 @@ import { Link, useLocation } from "react-router";
 import { ArrowDown, ArrowUp, ChevronRight, CloudDownload, Eye, EyeOff, LayoutGrid, Pin, PinOff, Search, X } from "lucide-react";
 import { EmptyState, Input, PageHeader } from "../components";
 import { t } from "../i18n";
-import { ConsoleSwitcher } from "../layout/ConsoleSwitcher";
 import {
   FIXED_NAV_ITEMS,
   HELP_ITEMS,
@@ -25,13 +24,13 @@ import { useSettingsDot } from "../state/updateNoticeRuntime";
 const updates: NavItem = { to: "/settings?tab=app", key: "update_title", icon: CloudDownload };
 
 /**
- * Every screen, in the sidebar's sections, for a phone (the bottom bar's More): the PS4 on show
- * and a search on top, the pinned screens, then the sections; the theme, reload and
+ * Every screen, in the sidebar's sections, for a phone (the bottom bar's More): a search
+ * on top (the PS4 on show is in the bar above), the pinned screens, then the sections; the theme, reload and
  * updates at the foot (notifications are in the bar on top). Any screen can be pinned; the Pinned group's Edit shows arrows to
  * reorder it without dragging. Hiding a screen from the sidebar is for wide windows, which have
  * one. A search finds a screen by its name in this language or in English.
  *
- * It has no scroller of its own: the page scrolls, and the switcher and search stay on top.
+ * It has no scroller of its own: the page scrolls, and the search stays on top.
  */
 export default function More() {
   const tr = useTr();
@@ -52,7 +51,6 @@ export default function More() {
       <PageHeader icon={LayoutGrid} title={tr("nav_more")} description={tr("more_description")} />
 
       <div className="glass-float sticky top-2 z-10 flex flex-col gap-3 rounded-[var(--radius-panel)] px-3 py-3" data-testid="more-top">
-        <ConsoleSwitcher className="" />
         <Input
           type="search"
           inputMode="search"
@@ -176,7 +174,7 @@ function Row({ item, order }: { item: NavItem; order?: { first: boolean; last: b
         className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-full px-4 text-[0.9375rem] transition-colors hover:bg-[var(--color-surface-3)] md:min-h-11 md:text-sm"
       >
         <Icon size={22} strokeWidth={1.75} className="shrink-0 text-[var(--color-muted)]" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="min-w-0 flex-1 leading-snug break-words">{label}</span>
         {hidden && <span className="hidden shrink-0 text-xs text-[var(--color-muted)] md:inline">{tr("nav_hidden_marker")}</span>}
         {hasUpdate && item.to === "/settings" && (
           <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--color-accent)]" aria-label={tr("update_available_short")} />

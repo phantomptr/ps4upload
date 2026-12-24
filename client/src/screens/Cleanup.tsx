@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { FileX, FolderX, Loader2, PackageX, Search, Sparkles, Square, SquareCheck, Trash2, Wand2 } from "lucide-react";
 import {
   cancelCleanupScan,
@@ -14,7 +14,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { EmptyState, ErrorCard } from "../components";
+import { EmptyState, ErrorCard, OpenConnectionLink } from "../components";
 import { Dialog } from "../components/Dialog";
 import { GameUpdates } from "../components/GameUpdates";
 import { SpacePlanner } from "../components/SpacePlanner";
@@ -281,13 +281,15 @@ function Leftovers({ addr }: { addr: string }) {
         <NotPlayedCard addr={addr} />
       )}
       <Card>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="danger" disabled={!total.count || running || removing} onClick={() => setAsk(true)}>
-            <Trash2 className="h-4 w-4" aria-hidden />
-            {tr("cleanup_delete_picked", { n: total.count, size: formatBytes(total.bytes) })}
-          </Button>
-        </div>
-        <p className="mt-3 text-xs text-[var(--color-muted)]">{tr("cleanup_hint")}</p>
+        {total.count > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Button variant="danger" disabled={running || removing} onClick={() => setAsk(true)}>
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {tr("cleanup_delete_picked", { n: total.count, size: formatBytes(total.bytes) })}
+            </Button>
+          </div>
+        )}
+        <p className="text-xs text-[var(--color-muted)]">{tr("cleanup_hint")}</p>
         {running && scan && (
           <div className="mt-3 flex flex-col gap-2 text-sm">
             <p className="text-[var(--color-muted)]">
@@ -313,13 +315,7 @@ function Leftovers({ addr }: { addr: string }) {
               error={error.error}
               onRetry={running ? undefined : () => void look()}
               retrying={starting}
-              action={
-                error.connection ? (
-                  <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                    {tr("open_connection")}
-                  </Link>
-                ) : undefined
-              }
+              action={error.connection ? <OpenConnectionLink /> : undefined}
             />
           </div>
         )}

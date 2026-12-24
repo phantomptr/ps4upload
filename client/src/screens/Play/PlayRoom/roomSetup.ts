@@ -1,8 +1,5 @@
-// "Create a Play Room" as stages (The room, Get your PS4 ready, Check and open): the logic, kept
-// apart from the screens so it is tested on its own.
-//
-// One stage the PS5 app has is not here: "Who will join?" picks the stream's video format, and a
-// PS4's is always H.264, which every device shows.
+// "Share your screen with a friend" before the room is open: the logic, kept apart from the screens
+// so it is tested on its own.
 
 import type { RoomDraft } from "../../../state/roomDraft";
 import { shownVisibility, type SavedRoom } from "../../../lib/room/room";
@@ -19,10 +16,11 @@ export interface ConsoleUserFacts {
   host: boolean;
 }
 
-/** The PS4's signed-in users, the host's marked. */
-export function consoleUsers(join: ProfilesState | null): ConsoleUserFacts[] {
+/** The PS4's signed-in users, the host's marked: the one the host chose, else the one Remote Play
+ *  plays as (`streamsAs`), else the one in front. */
+export function consoleUsers(join: ProfilesState | null, streamsAs: number | null = null): ConsoleUserFacts[] {
   const users = join?.users ?? [];
-  const chosen = join?.hostUser?.id;
+  const chosen = join?.hostUser?.id ?? users.find((u) => u.id === streamsAs)?.id;
   const host = users.find((u) => u.id === chosen) ?? users.find((u) => u.foreground);
   return users.map((u) => ({ id: u.id, name: u.name, signedIn: true, foreground: u.foreground, host: u.id === host?.id }));
 }
@@ -104,57 +102,23 @@ export function assignNeed(guest: JoinGuest): AssignNeed {
   return { kind: "choose" };
 }
 
-/** The stages of the flow. "stop" only while Remote Play runs on this PS4 and the host has not
- *  chosen to go on with it. */
-export type SetupStage = "stop" | "room" | "ready" | "check";
-
-export function setupStages(s: { streamingHere: boolean; continued: boolean } = { streamingHere: false, continued: false }): SetupStage[] {
-  return s.streamingHere && !s.continued ? ["stop", "room", "ready", "check"] : ["room", "ready", "check"];
-}
-
-/** Whether the step list may go to `to` from `at`: back to an earlier stage, never ahead (Next
- *  moves forward). */
-export function canGoTo(stages: SetupStage[], at: SetupStage, to: SetupStage): boolean {
-  const i = stages.indexOf(at);
-  const j = stages.indexOf(to);
-  return j >= 0 && i >= 0 && j < i;
-}
-
-/** What the form will open: size, who can see it, a password (as the create form shows them).
+/** What the form will open: size, who can see it, a password and whether it lets people in without
+ *  asking (as the create form shows them).
  *  `most`: the most players a room takes on this PS4. */
 export function draftFacts(
   d: RoomDraft,
   saved: SavedRoom | null,
   savedSize: number,
   most = 4,
-): { size: number; visibility: "private" | "public"; password: boolean } {
+): { size: number; visibility: "private" | "public"; password: boolean; passwordLetsIn: boolean; watch: boolean } {
   const pw = d.password ?? "";
   const kept = !!saved?.password && !d.password_remove && pw.length === 0;
+  const password = pw.length >= 4 || kept;
   return {
     size: Math.min(most, d.size ?? saved?.size ?? savedSize),
     visibility: shownVisibility(d.visibility ?? saved?.visibility ?? "private"),
-    password: pw.length >= 4 || kept,
+    password,
+    watch: d.watch_only ?? saved?.watchOnly ?? false,
+    passwordLetsIn: password && (d.approval ?? saved?.approval)?.password === true,
   };
-}
-
-/** Why the room is not fully ready (the yellow notes of Check and open). Never a reason not to
- *  open. */
-export type SetupNote =
-  | { kind: "rp" }
-  /** Someone other than the host is in front (or nobody): switch back before opening. */
-  | { kind: "front"; name: string };
-
-export function setupNotes(s: {
-  /** Remote Play runs already. */
-  streaming?: boolean;
-  /** The checks; left out: not read yet. */
-  checks?: ReadyChecks;
-}): SetupNote[] {
-  const out: SetupNote[] = [];
-  const c = s.checks;
-  if (!c) return out;
-  if (!c.remotePlay) out.push({ kind: "rp" });
-  // While streaming it already runs as the host: whoever is in front doesn't matter now.
-  if (!s.streaming && c.front?.kind === "switch") out.push({ kind: "front", name: c.front.name });
-  return out;
 }

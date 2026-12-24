@@ -25,6 +25,9 @@
 //!   landing, then it has failed). An install of a package the PS4 already has ends
 //!   `failed` with `code` `already_installed` and its `title_id`; `resume` with
 //!   `{"reinstall": true}` uninstalls that title first, then installs again.
+//! - When a game does not install, its updates and add-ons that wait behind it are `paused` with
+//!   `code` `game_not_installed` instead of failing one after another. They go back in line by
+//!   themselves once the game is installed; `resume` installs one anyway.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -56,14 +59,17 @@ const MAX_POLL_FAILURES: u32 = 15;
 /// The PS4's codes for "this package is already installed".
 pub(crate) const ALREADY_CODES: [&str; 2] = ["0x80990088", "0x80990015"];
 
+/// Why an update or add-on waits, paused: the game it is for did not install.
+pub(crate) const GAME_NOT_INSTALLED: &str = "game_not_installed";
+
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// A file or folder on this computer to a PS4 folder: `{src, dest}`.
     Upload,
-    /// A package: `{src}` on this computer, on a saved source (`remote://...`) or an http(s)
-    /// link (Stream & install), or `{path}` on the PS4.
+    /// A package: `{src}` on this computer, on a saved source (`remote://...`), installed on
+    /// another PS4 (`ps4://...`) or an http(s) link (Stream & install), or `{path}` on the PS4.
     Install,
     /// A `.zip`, `.7z`, `.rar` or tar on this computer extracted into a PS4 folder on the way:
     /// `{archive, dest, password?, excludes?, left_out?}` (`excludes`: the patterns of files to
@@ -145,7 +151,8 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Why it ended as it did: a route's reason token, `already_installed`, `install_failed`,
-    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`.
+    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`. Or why it is
+    /// paused: `game_not_installed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// The PS4's own code, when it refused or failed an install (`0x80990039`).
@@ -157,7 +164,8 @@ pub struct Item {
     /// Uninstall this title before installing (asked by `resume` with `reinstall`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uninstall_first: Option<String>,
-    /// An install's start answer: `content_id`, `title_id`, `type`, `size`, `patch`.
+    /// An install's start answer: `content_id`, `title_id`, `type`, `size`, `patch`, and `parts`
+    /// (how many files on the PS4 make this package) when there is more than one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub info: Option<Value>,
     /// The latest figures: an upload's bytes and files, an install's `transferred`, `length`,
@@ -294,6 +302,21 @@ impl Book {
         }
     }
 
+    /// `title` is installed: its updates and add-ons that waited for it are in line again.
+    fn release(&mut self, console: &str, title: &str) {
+        for i in &mut self.items {
+            if i.console == console
+                && i.status == Status::Paused
+                && i.code.as_deref() == Some(GAME_NOT_INSTALLED)
+                && i.title_id.as_deref() == Some(title)
+            {
+                i.status = Status::Queued;
+                i.code = None;
+                i.error = None;
+            }
+        }
+    }
+
     /// The oldest finished items of a PS4 go past the limit.
     fn prune(&mut self, console: &str) {
         let finished = self
@@ -348,6 +371,8 @@ pub struct Timing {
     pub settle: Duration,
     /// Between two looks at an install's status.
     pub install_poll: Duration,
+    /// How long a PS4 that went away in the middle of an uninstall is waited for.
+    pub back: Duration,
 }
 
 impl Default for Timing {
@@ -356,6 +381,7 @@ impl Default for Timing {
             tick: Duration::from_secs(1),
             settle: Duration::from_secs(2),
             install_poll: Duration::from_secs(2),
+            back: Duration::from_secs(180),
         }
     }
 }
@@ -543,6 +569,7 @@ impl Queue {
                 tick: Duration::from_millis(20),
                 settle: Duration::ZERO,
                 install_poll: Duration::from_millis(20),
+                back: Duration::from_millis(400),
             },
         )
     }
@@ -630,6 +657,16 @@ impl Queue {
             i.addr = to.to_string();
             if i.kind != Kind::Install {
                 left.extend(i.job.take());
+            }
+        }
+        // Games copied from that PS4 to another are read at its new address.
+        for i in self.book().items.iter_mut().filter(|i| i.status.can_run()) {
+            let named = i.request["src"]
+                .as_str()
+                .and_then(crate::console_source::parse)
+                .filter(|p| key(&p.addr) == was);
+            if let Some(p) = named {
+                i.request["src"] = json!(crate::console_source::link(to, &p.path));
             }
         }
         // A paused item's transfer would go on at the old address.
@@ -767,7 +804,7 @@ impl Queue {
         if self.transfers.get().is_some_and(|t| t.busy_on(&addr)) {
             return Step::Wait(Some(WaitingFor::OtherWork));
         }
-        if !(self.probe)(addr.clone()).await {
+        if !(self.probe)(addr.clone()).await || crate::falls_asleep::resting(&addr).await {
             return Step::Wait(Some(WaitingFor::Console));
         }
         let mut book = self.book();
@@ -853,6 +890,9 @@ impl Queue {
             let intent = book.items[at].intent.take();
             let console = book.items[at].console.clone();
             let at_once = end.status == Status::Done && next_at_once(&book.items[at]);
+            let installed = (end.status == Status::Done)
+                .then(|| installed_game(&book.items[at]))
+                .flatten();
             book.last_ended
                 .insert(console.clone(), (Instant::now(), at_once));
             if intent == Some(Intent::Remove) {
@@ -880,6 +920,9 @@ impl Queue {
                     i.title_id = end.title_id;
                 }
             }
+            if let Some(title) = installed {
+                book.release(&console, &title);
+            }
             book.prune(&console);
             console
         };
@@ -897,6 +940,12 @@ impl Queue {
             Kind::Upload | Kind::Archive => self.run_upload(&item).await,
             Kind::Install => self.run_install(&item).await,
         };
+        if item.kind == Kind::Install
+            && matches!(end.status, Status::Failed | Status::Cancelled)
+            && end.code.as_deref() != Some("already_installed")
+        {
+            self.hold_for_game(&item, end.title_id.clone()).await;
+        }
         self.finish(id, end).await;
     }
 
@@ -1042,9 +1091,18 @@ impl Queue {
         let text = |k: &str| item.request.get(k).and_then(Value::as_str);
         let addr = crate::mcp::encode_component(&item.addr);
         let Some(src) = text("src") else {
-            let path = crate::mcp::encode_component(text("path").unwrap_or_default());
-            let route = format!("/api/ps4/fs/stat?addr={addr}&path={path}");
-            return match self.call(Method::GET, &route, None).await {
+            let path = text("path").unwrap_or_default();
+            let at = crate::mcp::encode_component(path);
+            let route = format!("/api/ps4/fs/stat?addr={addr}&path={at}");
+            let (s, reply) = self.call(Method::GET, &route, None).await;
+            if !s.is_success() {
+                return Err(End::refused(s, &reply));
+            }
+            let ask = json!({ "addr": item.addr, "path": path });
+            return match self
+                .call(Method::POST, "/api/ps4/install/check", Some(&ask))
+                .await
+            {
                 (s, _) if s.is_success() => Ok(()),
                 (s, reply) => Err(End::refused(s, &reply)),
             };
@@ -1083,6 +1141,48 @@ impl Queue {
         (status.is_success() && v["action"] == "update").then(|| app.title_id.to_string())
     }
 
+    /// The uninstall before installing again. When the PS4 went away in the middle of it, nobody knows
+    /// whether the game is gone: once it is back it is asked again, and "not there" is what was wanted.
+    /// (Saying "could not uninstall" then was wrong as often as right.)
+    async fn uninstall_to_the_end(
+        &self,
+        item: &Item,
+        body: &Value,
+    ) -> Result<(StatusCode, Value), End> {
+        let mut since: Option<Instant> = None;
+        loop {
+            let r = self
+                .call(Method::POST, "/api/ps4/uninstall", Some(body))
+                .await;
+            if r.0 != StatusCode::BAD_GATEWAY {
+                return Ok(r);
+            }
+            let since = *since.get_or_insert_with(Instant::now);
+            self.set(&item.id, |i| i.phase = Some("waiting".into()));
+            loop {
+                if self.intent_of(&item.id).is_some() {
+                    return Err(End::with_status(Status::Cancelled));
+                }
+                if since.elapsed() >= self.timing.back {
+                    let mut end = End::refused(r.0, &r.1);
+                    end.error = Some(format!(
+                        "The PS4 went away while the old copy was being uninstalled, so it may be gone already. \
+                         Run this again when the PS4 is on: {}",
+                        end.error.unwrap_or_default()
+                    ));
+                    return Err(end);
+                }
+                tokio::time::sleep(self.timing.install_poll).await;
+                if (self.probe)(item.addr.clone()).await
+                    && !crate::falls_asleep::resting(&item.addr).await
+                {
+                    break;
+                }
+            }
+            self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
+        }
+    }
+
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {
         if let Some(task) = item.job.clone().filter(|_| item.attach) {
             let end = self.follow_install(item, &task).await;
@@ -1097,6 +1197,10 @@ impl Queue {
         if let Some(title) = first {
             // What cannot be installed is no reason to lose the game that is there.
             if let Err(mut end) = self.can_install(item).await {
+                // (A part's name follows the first ": " of its error.)
+                if end.code.as_deref().is_some_and(|c| c.starts_with("part_")) {
+                    return end;
+                }
                 end.error = Some(format!(
                     "Nothing was uninstalled: {}",
                     end.error.unwrap_or_default()
@@ -1105,9 +1209,10 @@ impl Queue {
             }
             self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
             let body = json!({ "addr": item.addr, "title_id": title, "what": "game" });
-            let (status, reply) = self
-                .call(Method::POST, "/api/ps4/uninstall", Some(&body))
-                .await;
+            let (status, reply) = match self.uninstall_to_the_end(item, &body).await {
+                Ok(r) => r,
+                Err(end) => return end,
+            };
             // Already gone is what was wanted.
             if !status.is_success() && reply.get("reason") != Some(&json!("not_found")) {
                 let mut end = End::refused(status, &reply);
@@ -1184,6 +1289,7 @@ impl Queue {
             "type": reply.get("type"),
             "size": reply.get("size"),
             "patch": reply.get("patch"),
+            "parts": reply.get("parts"),
         });
         let title = reply
             .get("title_id")
@@ -1199,6 +1305,86 @@ impl Queue {
         });
         self.save().await;
         self.follow_install(item, &task).await
+    }
+
+    /// `failed` did not install. The updates and add-ons of the same game that wait behind it could
+    /// not either: they are paused, as long as the PS4 is known not to have the game. (Before
+    /// `failed` ends, so none of them starts meanwhile.)
+    async fn hold_for_game(&self, failed: &Item, title: Option<String>) {
+        let src = |i: &Item| {
+            i.request["src"]
+                .as_str()
+                .filter(|s| !crate::console_source::is_console(s))
+                .map(|s| s.trim().to_string())
+        };
+        let (known, waiting) = {
+            let book = self.book();
+            let known = book
+                .find(&failed.id)
+                .and_then(|at| book.items[at].title_id.clone());
+            let waiting: Vec<(String, String)> = book
+                .items
+                .iter()
+                .filter(|i| {
+                    i.console == failed.console
+                        && i.kind == Kind::Install
+                        && i.status == Status::Queued
+                })
+                .filter_map(|i| Some((i.id.clone(), src(i)?)))
+                .take(100)
+                .collect();
+            (title.or(known), waiting)
+        };
+        if waiting.is_empty() {
+            return;
+        }
+        let check = |paths: Vec<String>| async move {
+            let body = json!({ "addr": failed.addr, "paths": paths });
+            let (s, v) = self
+                .call(Method::POST, "/api/ps4/install/preflight", Some(&body))
+                .await;
+            let items = v["items"].as_array().cloned().unwrap_or_default();
+            if s.is_success() {
+                items
+            } else {
+                Vec::new()
+            }
+        };
+        let title_of = |v: &Value| v["package"]["title_id"].as_str().map(String::from);
+        let title = match (known, src(failed)) {
+            (Some(t), _) => t,
+            (None, Some(s)) => match check(vec![s]).await.first().and_then(title_of) {
+                Some(t) => t,
+                None => return,
+            },
+            _ => return,
+        };
+        let checked = check(waiting.iter().map(|(_, s)| s.clone()).collect()).await;
+        let held: Vec<&String> = waiting
+            .iter()
+            .filter(|(_, src)| {
+                checked.iter().any(|v| {
+                    v["path"] == json!(src)
+                        && title_of(v).as_deref() == Some(title.as_str())
+                        && v["checks"].as_array().is_some_and(|c| {
+                            c.iter()
+                                .any(|c| c["check"] == "base_game" && c["state"] == "warn")
+                        })
+                })
+            })
+            .map(|(id, _)| id)
+            .collect();
+        for id in held {
+            self.set(id, |i| {
+                // Paused or taken off meanwhile: as it was left.
+                if i.status == Status::Queued {
+                    i.status = Status::Paused;
+                    i.code = Some(GAME_NOT_INSTALLED.into());
+                    i.error = Some("The game this belongs to did not install.".into());
+                    i.title_id = Some(title.clone());
+                }
+            });
+        }
     }
 
     /// Follows the PS4's install `task` to its end.
@@ -1272,6 +1458,14 @@ impl Queue {
             }
         }
     }
+}
+
+/// The title of a whole game `i` just installed; none for an update or add-on.
+fn installed_game(i: &Item) -> Option<String> {
+    let info = i.info.as_ref()?;
+    (i.kind == Kind::Install && info["type"] == "PS4GD" && info["patch"] != json!(true))
+        .then(|| i.title_id.clone())
+        .flatten()
 }
 
 /// Whether an install may start right after `i` ended. After an add-on: the game it is for is there.
@@ -1525,7 +1719,7 @@ fn is_link_or_remote(s: &str) -> bool {
     l.starts_with("http://") || l.starts_with("https://") || l.starts_with("remote://")
 }
 
-fn last_part(p: &str) -> String {
+pub(crate) fn last_part(p: &str) -> String {
     // A link's query and fragment are not part of its name.
     let p = if is_link_or_remote(p) {
         p.split(['?', '#']).next().unwrap_or(p)
@@ -1562,6 +1756,12 @@ fn with_over(mut request: Value, fields: &serde_json::Map<String, Value>) -> Val
 
 /// Checks an item's request before it goes on the line, so a mistake is refused now and not
 /// when its turn comes. The request as kept, and the label it gets by default.
+/// Named as a package, or as a part of one: the install says what is wrong with a later part.
+fn may_be_package(path: &str) -> bool {
+    let name = last_part(path);
+    crate::split_pkg::is_package_name(&name) || crate::split_pkg::named_as_later_part(&name)
+}
+
 fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> {
     let Value::Object(mut fields) = request else {
         return Err("request must be an object".into());
@@ -1600,16 +1800,29 @@ fn check_request(kind: Kind, request: Value) -> Result<(Value, String), String> 
             (Some(src), None) => {
                 // A link or a source's package is checked by the install route when its turn
                 // comes (it reads the package's header there).
-                if !is_link_or_remote(&src) && !src.to_ascii_lowercase().ends_with(".pkg") {
+                if !is_link_or_remote(&src) && !may_be_package(&src) {
                     return Err(
-                        "src must be a .pkg file, a remote:// package or an http(s) link".into(),
+                        "src must be a .pkg file, a remote:// package, a package installed on \
+                         another PS4 (ps4://) or an http(s) link"
+                            .into(),
                     );
+                }
+                if crate::console_source::is_console(&src) {
+                    // Every one of them is an `app.pkg`: named by its game.
+                    let named = crate::console_source::parse(&src).ok_or(
+                        "src on another PS4 must be an installed package, like \
+                         ps4://192.168.1.50/user/app/CUSA00001/app.pkg",
+                    )?;
+                    if fields.get("over") == Some(&json!(true)) {
+                        return Err("a copy from another PS4 never replaces what is there".into());
+                    }
+                    return Ok((json!({ "src": src }), named.title_id));
                 }
                 let label = last_part(&src);
                 Ok((with_over(json!({ "src": src }), &fields), label))
             }
             (None, Some(path)) => {
-                if !path.starts_with('/') || !path.to_ascii_lowercase().ends_with(".pkg") {
+                if !path.starts_with('/') || !may_be_package(&path) {
                     return Err("path must be a .pkg on the PS4, like /data/pkg/game.pkg".into());
                 }
                 let label = last_part(&path);
@@ -1850,6 +2063,16 @@ pub async fn resume(
             return no_such_item(&id);
         };
         let i = &mut book.items[at];
+        let from_ps4 = i.request["src"]
+            .as_str()
+            .is_some_and(crate::console_source::is_console);
+        if from_ps4 && (body.reinstall || body.over) {
+            return fail(
+                StatusCode::CONFLICT,
+                "exists",
+                "a copy from another PS4 never replaces what is there",
+            );
+        }
         if body.reinstall {
             let title = i.title_id.clone().filter(|_| {
                 i.kind == Kind::Install && i.code.as_deref() == Some("already_installed")

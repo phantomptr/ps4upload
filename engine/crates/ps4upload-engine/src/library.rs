@@ -421,6 +421,9 @@ pub async fn any_package(st: &AppState, raw: &str) -> Result<Package, String> {
         }
         return remote_package(&st.library, raw, None).await;
     }
+    if crate::split_pkg::is_later_file(Path::new(raw)) {
+        return Err(crate::split_pkg::LATER_PART.into());
+    }
     let path = local_pkg(Some(raw)).map_err(|_| "not a .pkg file on this computer".to_string())?;
     let cache = st.library.clone();
     tokio::task::spawn_blocking(move || cached_package(&cache, &path))
@@ -428,14 +431,15 @@ pub async fn any_package(st: &AppState, raw: &str) -> Result<Package, String> {
         .map_err(|_| "reading the package stopped".to_string())?
 }
 
-/// A .pkg on this computer a request names: an absolute path to a file ending in .pkg.
+/// A .pkg on this computer a request names: an absolute path to a file ending in .pkg (or the first
+/// of a counted set, `Game.pkg.001`).
 pub fn local_pkg(raw: Option<&str>) -> Result<PathBuf, Box<Response>> {
     let raw = raw.map(str::trim).unwrap_or_default();
     let path = PathBuf::from(raw);
     let is_pkg = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("pkg"));
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(crate::split_pkg::is_package_name);
     if raw.is_empty() || !path.is_absolute() || !is_pkg {
         return Err(Box::new(api_err(
             StatusCode::BAD_REQUEST,
@@ -495,7 +499,7 @@ pub(crate) fn find_pkgs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         let Ok(ft) = e.file_type() else { continue };
         if ft.is_dir() {
             find_pkgs(&p, depth + 1, out);
-        } else if ft.is_file() && name.to_ascii_lowercase().ends_with(".pkg") {
+        } else if ft.is_file() && crate::split_pkg::is_package_name(&name) {
             out.push(p);
             if out.len() >= MAX_FILES {
                 return;
@@ -759,6 +763,9 @@ async fn package_at(st: &AppState, raw: Option<&str>) -> Result<Package, Box<Res
         return remote_package(&st.library, remote, None)
             .await
             .map_err(|why| Box::new(api_err(StatusCode::BAD_REQUEST, "not_a_package", why)));
+    }
+    if raw.is_some_and(|r| crate::split_pkg::is_later_file(Path::new(r.trim()))) {
+        return Err(Box::new(crate::pkg_host::later_part()));
     }
     let path = local_pkg(raw)?;
     let cache = st.library.clone();

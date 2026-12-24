@@ -68,6 +68,8 @@ export const RULES = [
   { pattern: "branding/icon-minion.svg", lanes: ["engine"] },
   { pattern: "branding/png/icon-play-1024.png", lanes: ["play"] },
   { pattern: "branding/**", lanes: [] },
+  // Packages in parts: the helper's host test and the engine's read the same cases.
+  { pattern: "tests/pkg-parts-cases.txt", lanes: ["payload", "engine"] },
   // The hardware smoke test: run by hand against a PS4, never in ci.
   { pattern: "tests/**", lanes: [] },
 

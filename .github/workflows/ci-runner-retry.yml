@@ -50,6 +50,8 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
         run: |
           set -euo pipefail
           if [ "$ATTEMPT" -ge 3 ]; then
@@ -62,6 +64,12 @@ jobs:
           jq -r '.jobs[] | "\(.kind)\t\(.name): \(.reason)"' <<< "$out"
           if [ "$verdict" != infra ]; then
             echo "Verdict '$verdict': not an infrastructure-only failure, left for a person."
+            exit 0
+          fi
+          # One `ci` run per branch: re-running an older one cancels the run of what was pushed since.
+          newest="$(gh run list --repo "$REPO" --workflow ci --branch "$BRANCH" --event "$EVENT" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -n "$newest" ] && [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $newest is newer on this branch: run $RUN_ID is left as it is."
             exit 0
           fi
           echo "Re-running the failed jobs of run $RUN_ID (attempt $ATTEMPT): infrastructure only."

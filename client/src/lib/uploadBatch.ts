@@ -2,7 +2,8 @@
  *  the list does with it. Pure. */
 import type { FsEntry, LocalEntry } from "../api/engine";
 import { isArchivePath } from "./archive";
-import { isPackageLink, isPackagePath } from "./install";
+import { isPackageLink } from "./install";
+import { comesWithFirstPart, isInstallPath } from "./pkgParts";
 import { localBaseName } from "./ps4Path";
 
 export type SourceKind = "package" | "archive" | "folder" | "file";
@@ -16,7 +17,7 @@ export interface BatchRow {
 }
 
 export function kindOf(path: string, found?: LocalEntry): SourceKind {
-  if (isPackageLink(path) || isPackagePath(path)) return "package";
+  if (isPackageLink(path) || isInstallPath(path)) return "package";
   if (found?.kind === "dir") return "folder";
   return isArchivePath(path) ? "archive" : "file";
 }
@@ -24,16 +25,29 @@ export function kindOf(path: string, found?: LocalEntry): SourceKind {
 /** The choices a source has, the usual one first; a link can only be installed. */
 export function choicesFor(path: string): SourceChoice[] {
   if (isPackageLink(path)) return [];
-  if (isPackagePath(path)) return ["install", "copy"];
+  if (isInstallPath(path)) return ["install", "copy"];
   return isArchivePath(path) ? ["unpack", "as-is"] : [];
 }
 
-/** More sources on the list: each once, what is there stays as it was set. */
+/** `path` is a later volume of an archive whose first one is in the list too: "g.part2.rar" with
+ *  "g.part1.rar", "g.r00" with "g.rar". It is read along with that one. */
+export function comesWithFirstVolume(path: string, paths: readonly string[]): boolean {
+  const all = paths.map((p) => p.toLowerCase());
+  const p = path.toLowerCase();
+  const part = /^(.*\.part)(\d{1,5})(\.rar)$/.exec(p);
+  if (part) return Number(part[2]) > 1 && all.some((x) => x.startsWith(part[1]) && /^0*1\.rar$/.test(x.slice(part[1].length)));
+  const old = /^(.*)\.[r-z]\d\d$/.exec(p);
+  return !!old && all.includes(`${old[1]}.rar`);
+}
+
+/** More sources on the list: each once, what is there stays as it was set. The later parts of a
+ *  package or an archive are not ticked: they go with the first part. */
 export function addRows(rows: readonly BatchRow[], paths: readonly string[]): BatchRow[] {
   const out = [...rows];
+  const all = [...rows.map((r) => r.path), ...paths];
   for (const path of paths) {
     if (out.some((r) => r.path === path)) continue;
-    out.push({ path, include: true, choice: isPackageLink(path) ? "install" : (choicesFor(path)[0] ?? null) });
+    out.push({ path, include: !comesWithFirstPart(path, all) && !comesWithFirstVolume(path, all), choice: isPackageLink(path) ? "install" : (choicesFor(path)[0] ?? null) });
   }
   return out;
 }

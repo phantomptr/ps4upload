@@ -1,11 +1,12 @@
-import { Activity, useEffect, useRef, useState } from "react";
-import { Navigate, Route, Routes, useLocation, useNavigate, useParams, type Location } from "react-router";
+import { Activity, useEffect, useMemo, useState } from "react";
+import { Navigate, Route, Routes, parsePath, useLocation, useNavigate, useParams, type Location } from "react-router";
 import { RootErrorBoundary } from "./components/ErrorBoundary";
 import AppShell from "./layout/AppShell";
 import { ROOMS_ROUTE } from "./layout/navItems";
 import { KeptScreens, keepRecent } from "./layout/KeptScreens";
 import { lazyWithReload } from "./lib/lazyWithReload";
-import { recallRoute, rememberRoute, staysOnConsoleSwitch } from "./lib/consoleRoutes";
+import { startWarmingScreens } from "./lib/warmScreens";
+import { recallRoute, rememberRoute, routeAfterSwitch } from "./lib/consoleRoutes";
 import { gamePageLink } from "./lib/gamesTab";
 import { ConnectHub } from "./screens/ConnectHub";
 import { useConsolesStore } from "./state/consoles";
@@ -53,6 +54,37 @@ const Thanks = lazyWithReload(() => import("./screens/Thanks"));
 const Accounts = lazyWithReload(() => import("./screens/Accounts"));
 const TvHome = lazyWithReload(() => import("./screens/Tv"));
 
+// A screen's code is fetched as the pointer reaches its link: then it opens at once.
+startWarmingScreens({
+  "/volumes": Volumes,
+  "/console-backup": ConsoleBackup,
+  "/files": Files,
+  "/tasks": ActivityLogs,
+  "/notifications": Notifications,
+  "/shell": Shell,
+  "/send": Send,
+  "/workshop": Workshop,
+  "/games": GamesScreen,
+  "/play": RemotePlay,
+  "/saves": Saves,
+  "/captures": Captures,
+  "/share": Share,
+  "/cleanup": Cleanup,
+  "/cheats": Cheats,
+  "/payloads": Payloads,
+  "/console": Hardware,
+  "/accounts": Accounts,
+  "/bug-report": BugReport,
+  "/settings": Settings,
+  "/mcp-api": McpApi,
+  "/more": More,
+  "/faq": Help,
+  "/thanks": Thanks,
+  "/first-run": FirstRun,
+  "/shared-folders": SharedFolders,
+  "/tv": TvHome,
+});
+
 /** How many consoles keep their screens alive at once (the selected one included). */
 const KEPT_CONSOLES = 3;
 const NO_CONSOLE = "no-console";
@@ -63,33 +95,33 @@ interface Tree {
   location: Location;
 }
 
-/** Each PS4 keeps its own screen: the route is remembered for the console it was used with, and
- *  switching to a console goes back to where it was left (across restarts too). Nothing moves
- *  the first time a console is used here, or when its screen is the one already shown. Here,
- *  above the per-console trees: inside one, the console never changes. */
-function useConsoleRouteMemory() {
+/** Switching console keeps the page on show, now about the other PS4; or, when chosen in Settings,
+ *  goes back to the page last used with it. The rule is lib/consoleRoutes. The route is remembered for
+ *  the PS4 it was used with, across restarts. Here, above the per-console trees: inside one, the
+ *  console never changes.
+ *
+ *  Answers the address to show. Right after a switch that is already the one the address bar gets
+ *  a moment later: the other PS4's screens must never see this one's (a game to start in it). */
+function useConsoleRouteMemory(): Location {
   const location = useLocation();
   const navigate = useNavigate();
   const addr = useConsolesStore((s) => s.selected) ?? "";
-  const lastAddr = useRef(addr);
   const route = location.pathname + location.search;
   // TV mode's screens are about the console picked there: a switch stays on them.
   const tvScreen = useTvMode() && isTvRoute(location.pathname);
+  const [last, setLast] = useState<{ addr: string; from?: Location; to?: string }>({ addr });
+  if (addr !== last.addr) {
+    // A switch from one console to another (not the first console added).
+    const to = last.addr && addr && !tvScreen ? routeAfterSwitch(route, recallRoute(addr)) : null;
+    setLast(to ? { addr, from: location, to } : { addr });
+  }
+  // Until the address has changed.
+  const to = last.from === location ? last.to : undefined;
   useEffect(() => {
-    const before = lastAddr.current;
-    if (addr !== before) {
-      lastAddr.current = addr;
-      // A switch from one console to another (not the first console added).
-      if (before && addr && !staysOnConsoleSwitch(route) && !tvScreen) {
-        const back = recallRoute(addr);
-        if (back && back !== route) {
-          navigate(back);
-          return; // the new route is remembered when it lands
-        }
-      }
-    }
-    if (addr && !tvScreen) rememberRoute(addr, route);
-  }, [addr, route, navigate, tvScreen]);
+    if (to) void navigate(to, { replace: true });
+    else if (addr && !tvScreen) rememberRoute(addr, route); // (the new route once it lands)
+  }, [addr, route, navigate, tvScreen, to]);
+  return useMemo(() => (to ? { ...location, search: "", hash: "", ...parsePath(to) } : location), [location, to]);
 }
 
 export default function App() {
@@ -112,11 +144,10 @@ export default function App() {
  * live in stores outside the screens.
  */
 function ConsoleTrees() {
-  useConsoleRouteMemory();
+  const location = useConsoleRouteMemory();
   const selected = useConsolesStore((s) => s.selected);
   const saved = useConsolesStore((s) => s.consoles);
   const here = selected || NO_CONSOLE;
-  const location = useLocation();
   // `key` is the console a tree is for; `id` names the tree itself (React's key), so the tree
   // used before any PS4 was added becomes the first PS4's: the setup steps adding it stay on show.
   const [kept, setKept] = useState<Tree[]>(() => [{ key: here, id: here, location }]);

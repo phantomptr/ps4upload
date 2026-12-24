@@ -628,10 +628,57 @@ fn invites_expire_and_renew_and_a_code_works_while_the_invite_does() {
     assert_ne!(j.key, i.key);
     assert!(!p.key_ok(&i.key, t), "a new invite voids the old link");
     assert!(!p.code_ok(&i.code, t) || i.code == j.code);
+    // Opened only for a friend's ask: it lapses.
     let later = t + INVITE_TTL;
     assert!(!p.key_ok(&j.key, later) && !p.code_ok(&j.code, later));
+    p.for_ask = true;
     p.tick(later, Some(1));
     assert!(p.invite.is_none());
+}
+
+/// A link sent in a chat and opened hours later still works while its room is open: the same key
+/// and code, until New link. It lapsed after 30 minutes unless the host had the room on screen.
+#[test]
+fn an_invite_works_for_as_long_as_its_room_is_open() {
+    let mut p = party();
+    let t = Instant::now();
+    let i = p.invite(false, t).unwrap();
+    let mut now = t;
+    for _ in 0..40 {
+        now += Duration::from_secs(10 * 60);
+        p.tick(now, Some(1));
+        assert!(p.key_ok(&i.key, now) && p.code_ok(&i.code, now));
+    }
+    let shown = p.current_invite(now).unwrap();
+    assert_eq!((shown.key, shown.code), (i.key.clone(), i.code));
+    let renewed = p.invite(true, now).unwrap();
+    assert!(!p.key_ok(&i.key, now) && p.key_ok(&renewed.key, now));
+    // The host stopped and did not come back: it is not kept alive.
+    let end = now + INVITE_TTL + Duration::from_secs(1);
+    p.tick(now + Duration::from_secs(1), None);
+    p.tick(end, None);
+    assert!(!p.key_ok(&renewed.key, end));
+}
+
+/// An invite alone keeps a session without the host's page for its first 30 minutes only, however
+/// long the link itself works.
+#[test]
+fn an_invite_holds_the_session_only_for_a_while() {
+    let console = "10.77.0.61";
+    let past = Instant::now();
+    let mut p = Party::new(console, 1, "Desk".into(), Settings::default());
+    p.invite(false, past);
+    with_parties(|m| m.insert(host_key(console), p));
+    assert!(needs_session(console));
+    with_party(&host_key(console), |p| {
+        if let Some(i) = p.invite.as_mut() {
+            i.holds_until = Instant::now();
+        }
+        p.tick(Instant::now(), Some(1));
+        assert!(p.invite.is_some(), "the link still works");
+    });
+    assert!(!needs_session(console));
+    test_close_party(console);
 }
 
 /// The kept settings file read field by field: one that doesn't parse is left at its

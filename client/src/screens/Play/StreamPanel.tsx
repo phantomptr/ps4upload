@@ -88,7 +88,7 @@ import { useConsolesStore } from "../../state/consoles";
 import { remotePlayErrorText } from "../../lib/errorText";
 import type { RpUserPlace } from "../../lib/rpUsers";
 import { useGameLaunch } from "../../lib/useGameLaunch";
-import { usePlaySetupMarks } from "../../state/playSetup";
+import "../../state/playSetup";
 import { streamUserTarget, useRpPairing, useRpPairingStore } from "../../state/rpPairing";
 import { pushNotice } from "../../state/toasts";
 import { DropChoice, DropZone, useStreamDropZone } from "./game/DropToInstall";
@@ -179,7 +179,7 @@ import { KbmCaptureCard, KbmReleaseChip } from "./KbmHints";
 import { useKbmRelease } from "./useKbmRelease";
 import { RpPasscodeBox } from "./RpPasscodeBox";
 import { pressClosedSettings, SETTINGS_OPENER, SettingsDrawer } from "./SettingsDrawer";
-import { useRpQualityStore } from "../../state/rpQuality";
+import { above720, useRpQualityStore } from "../../state/rpQuality";
 
 type Tr = ReturnType<typeof useTr>;
 
@@ -483,6 +483,7 @@ export function StreamPanel({
   const phase = useRemotePlayStore((s) => s.phase);
   const error = useRemotePlayStore((s) => s.error);
   const startHeld = useRpQualityStore((s) => !!s.switching);
+  const lastQuality = useRemotePlayStore((s) => s.lastQuality);
   const stats = useRemotePlayStore((s) => s.stats);
   const light = useRemotePlayStore((s) => s.light);
   const prefs = useRemotePlayStore((s) => s.prefs);
@@ -1032,6 +1033,7 @@ export function StreamPanel({
     streamingHost: streaming && target ? target.host : null,
     // "busy" is waited out (startWhenFree): not a failure yet.
     streamFailed: !!error && error.code !== "busy",
+    starting: startHeld || error?.code === "busy",
     // The console asked for is the selected one (the runner checks).
     startStream: async () => {
       if (streaming && !running) await switchHere();
@@ -1947,8 +1949,8 @@ export function StreamPanel({
         </Callout>
       )}
 
-      {/* Play Room says so too: its Open room is greyed out. */}
-      {pairing.paired === false && !running && (
+      {/* (Sharing the screen says it in its own card.) */}
+      {pairing.paired === false && !running && !togetherOpen && (
         <Callout
           tone="info"
           title={tr("play_not_ready", undefined, "Set up Play for this console first")}
@@ -1999,23 +2001,32 @@ export function StreamPanel({
           action={
             errorHere.code === "rp_off" && rpOffSignedIn !== true ? (
               <OpenSignInStep />
-            ) : errorHere.code === "keys" || startNotPaired(errorHere) ? (
+            ) : startNotPaired(errorHere) ? (
               <Button size="sm" variant="primary" onClick={() => void navigate("/play/setup")} data-testid="rp-err-pair-again">
                 {tr("play_setup_title", undefined, "Set up Play")}
               </Button>
-            ) : errorHere.code === "pairing_unknown" ? (
-              // The PS4 forgot the pairing: Set up for this console, with the old pairing marked
-              // stale so the pair step opens. It stays until a new pairing replaces it.
+            ) : errorHere.code === "keys" || errorHere.code === "pairing_unknown" ? (
+              // The PS4 did not take the pairing: Set up for this console, whose pair step is open
+              // (state/playSetup marked it stale as the error came). It stays until a new pairing
+              // replaces it.
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => {
-                  if (pairing.chosen) usePlaySetupMarks.getState().markPairingStale(addr, pairing.chosen.id);
-                  void navigate("/play/setup?step=pair");
-                }}
-                data-testid="rp-err-pairing-unknown"
+                onClick={() => void navigate("/play/setup?step=pair")}
+                data-testid={errorHere.code === "keys" ? "rp-err-pair-again" : "rp-err-pairing-unknown"}
               >
                 {tr("rp_err_pairing_unknown_action", undefined, "Pair again")}
+              </Button>
+            ) : errorHere.code === "video_refused" && above720({ sessionQuality: lastQuality, prefs }) ? (
+              // For this session only: Settings keep the picture the person chose.
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={startHeld}
+                onClick={() => void start(false, undefined, { ...(lastQuality ?? {}), res: "1280x720" })}
+                data-testid="rp-err-start-720"
+              >
+                {tr("rp_err_start_720", undefined, "Start at 720p")}
               </Button>
             ) : sameUserEndMessage(tr, errorHere) ? (
               <SameUserEndAction />

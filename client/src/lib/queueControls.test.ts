@@ -13,6 +13,7 @@ describe("the queue's presses", () => {
     item("running-upload", { kind: "upload", status: "running", job: "t1" }),
     item("waiting", {}),
     item("paused", { status: "paused" }),
+    item("waits-for-game", { status: "paused", code: "game_not_installed" }),
     item("failed-install", { status: "failed" }),
     item("failed-upload", { kind: "upload", status: "failed" }),
     item("done", { status: "done" }),
@@ -26,7 +27,7 @@ describe("the queue's presses", () => {
     expect(plan.pauseItems).toEqual(["running-upload", "waiting"]);
     expect(plan.pauseTransfers).toEqual(["t2"]);
   });
-  it("Start resumes only what is paused", () => {
+  it("Start resumes only what is paused, and not what waits for its game", () => {
     expect(plan.resumeItems).toEqual(["paused"]);
     expect(plan.resumeTransfers).toEqual(["t3"]);
   });
@@ -34,11 +35,11 @@ describe("the queue's presses", () => {
     expect(plan.retryItems).toEqual(["failed-upload"]);
   });
   it("Clear all keeps a running install and the other PS4's line", () => {
-    expect(plan.removeItems).toEqual(["running-upload", "waiting", "paused", "failed-install", "failed-upload", "done"]);
+    expect(plan.removeItems).toEqual(["running-upload", "waiting", "paused", "waits-for-game", "failed-install", "failed-upload", "done"]);
     expect(plan.cancelTransfers).toEqual(["t2", "t3"]);
   });
   it("counts each thing once", () => {
-    expect(plan.counts).toEqual({ running: 3, waiting: 3, failed: 2, done: 1 });
+    expect(plan.counts).toEqual({ running: 3, waiting: 4, failed: 2, done: 1 });
   });
 });
 

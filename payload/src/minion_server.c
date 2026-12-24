@@ -1,6 +1,7 @@
 /* Minion on the PS4: the pages' listener (minion_server.h), after the helper's app API listener
  * (app_api_server.c) and PS5Upload's console page server. */
 #include "minion_server.h"
+#include "wake.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -272,6 +273,12 @@ static void serve(worker_t *w, int fd, uint32_t peer, uint64_t accepted) {
     /* Counted with the AVA1 workers' calls: the helper's stop waits for this page. */
     if (ava1_server_local_rpc_enter() != 0) {
         plain(fd, 503, "The helper is stopping.");
+        goto out;
+    }
+    /* The answer to the press itself is already on its way (this is the next page). */
+    if (wake_falling_asleep()) {
+        ava1_server_local_rpc_leave();
+        plain(fd, 503, "The PS4 is going into rest mode or turning off. This page works again when it is on.");
         goto out;
     }
     w->deadline = mono_ms() + SEND_MS;

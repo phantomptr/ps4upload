@@ -149,6 +149,9 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     if let Err(r) = crate::helper_send::check(&st, &addr, &image, pass).await {
         return *r;
     }
+    if let Some(r) = crate::not_a_console(&addr).await {
+        return r;
+    }
     crate::helper_send::announce(&st, &addr, &image).await;
     crate::nexhen::before_send(&st, &addr);
     let lc = st.lifecycle.clone();

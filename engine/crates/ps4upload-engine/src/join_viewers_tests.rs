@@ -1636,3 +1636,62 @@ async fn a_viewers_ask_for_a_seat_shows_to_the_host_who_answers_with_the_seat_mo
     close_party(console);
     set_live(console, 0);
 }
+
+/// "Just watch": someone who asks to play comes in to watch, with no seat and no controller; a page
+/// from before viewers gets no seat; the host can still give a seat; and a room the host opened to
+/// play is as it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn in_a_room_to_watch_nobody_comes_in_as_a_player() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = LIVE_TEST_LOCK.lock().await;
+    fresh(1);
+    let console = "10.77.0.219";
+    let url = serve().await;
+    set_live(console, 1);
+    let live = test_live::Session::start(console);
+    let s = open_room(console).await;
+    assert_eq!(s["room"]["watch_only"], false, "{s}");
+    let key = s["invite"]["key"].as_str().unwrap().to_string();
+    let (code, s) = set_room(console, serde_json::json!({"watch_only": true})).await;
+    assert_eq!((code, &s["room"]["watch_only"]), (StatusCode::OK, &true.into()), "{s}");
+    assert_eq!(s["room"]["viewers_max"], jr::VIEWERS_MAX, "all there is room for: {s}");
+
+    // Mia asks to play. The host is still asked, as for anyone, and sees that she will watch.
+    let mut mia = guest(&url, hello(&key, "Mia", "devMia-000000001", false)).await;
+    assert_eq!(next(&mut mia).await["stage"], "asking");
+    assert_eq!(host_state(console).await["pending"][0]["role"], "viewer");
+    allow_next(console, true).await;
+    let j = next_with(&mut mia, "stage").await;
+    assert_eq!((&j["stage"], &j["role"], &j["player"]), (&"joined".into(), &"viewer".into(), &0.into()), "{j}");
+    let s = host_state(console).await;
+    assert_eq!((&s["players_in"], &s["viewers_in"]), (&0.into(), &1.into()), "{s}");
+    assert_eq!(live.seat(), 0, "the controller stays the host's");
+
+    // A page that knows no viewers could only play.
+    let mut old = guest(
+        &url,
+        serde_json::json!({"hello": {"invite": key, "name": "Old", "proto": 2, "device": "devOld-000000001"}}),
+    )
+    .await;
+    let r = next(&mut old).await;
+    assert_eq!((&r["stage"], &r["why"], &r["allowed"]), (&"refused".into(), &"full".into(), &0.into()), "{r}");
+
+    // The list says no seat is free, and that watching is.
+    let card = room_api::card_input().unwrap();
+    assert_eq!((card.guests_in + 1, card.viewers_in), (card.size, 1));
+
+    // The host hands it over: that is the only way to a seat.
+    let id = s["viewers"][0]["id"].as_u64().unwrap();
+    let (code, s) = seat_route(console, serde_json::json!({"id": id, "to": "seat"})).await;
+    assert_eq!(code, StatusCode::OK, "{s}");
+    let r = next_with(&mut mia, "role").await;
+    assert_eq!((&r["role"]["role"], &r["role"]["player"]), (&"player".into(), &1.into()), "{r}");
+    assert_eq!(live.seat(), id, "the controller is hers now");
+
+    // Kept for the next room, and off again with Play together.
+    assert!(jr::RoomCfg::from_stored(settings().room.stored().as_ref()).watch_only);
+    let (_, s) = set_room(console, serde_json::json!({"watch_only": false})).await;
+    assert_eq!((&s["room"]["watch_only"], &s["room"]["viewers_max"]), (&false.into(), &2.into()), "{s}");
+    close_party(console);
+    set_live(console, 0);
+}

@@ -456,8 +456,153 @@ test("a text file is previewed, and a typed path opens its folder", async ({ pag
   await expect(dialog).toHaveCount(0);
 
   await page.getByTestId("files-go-to").click();
-  await page.getByRole("textbox", { name: "Go to path" }).fill("/data/pkg");
+  await page.getByRole("combobox", { name: "Go to path" }).fill("/data/pkg");
   await page.keyboard.press("Enter");
   await expect(files(page).getByText("one.pkg")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("one of the PS4's own files downloads after one question, and is not asked about again", async ({ page }) => {
+  await seedConsole(page);
+  const asked: (string | null)[] = [];
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/fs/list" ? { body: { entries: [{ name: "app.db", kind: "file", size: 10, mtime: 0 }, { name: "b.db", kind: "file", size: 10, mtime: 0 }], truncated: false } } : undefined,
+  );
+  page.on("download", (d) => void asked.push(new URL(d.url()).searchParams.get("unsafe_read")));
+  await openScreen(page, "/files?path=/system_data/priv/mms", "Files");
+  const save = async (name: string) => {
+    await page.getByRole("button", { name: `More for ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Download", exact: true }).click();
+  };
+  await save("app.db");
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Download one of the PS4's own files?");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(asked).toEqual([]);
+  await save("app.db");
+  await ask.getByRole("button", { name: "Download a copy" }).click();
+  await expect.poll(() => asked).toEqual(["1"]);
+  await save("b.db");
+  await expect.poll(() => asked).toEqual(["1", "1"]);
+  await expect(ask).toHaveCount(0);
+});
+
+test("a typed path may miss its slash, what is no path is said, and Recent keeps where you went", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) => (path === "/api/ps4/fs/list" ? { body: { entries: [{ name: "deep", kind: "dir", size: 0, mtime: 0 }], truncated: false } } : undefined));
+  await openScreen(page, "/files?path=/data", "Files");
+  const type = async (text: string) => {
+    await page.getByTestId("files-go-to").click();
+    const box = page.getByRole("combobox", { name: "Go to path" });
+    await box.fill(text);
+    await box.press("Enter");
+  };
+  await type("C:\\games");
+  await expect(page.getByText("That isn't a folder on the PS4. Type it like /data/pkg.")).toBeVisible();
+  await type("user/home");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ps4upload.files.recent.192.0.2.10") ?? "[]") as string[])).toContain("/user/home");
+  // Two folders further in: one place on the list, not three.
+  const deep = files(page).getByRole("button", { name: "deep", exact: true });
+  const where = page.getByRole("navigation", { name: "Location" });
+  await deep.click();
+  await expect(where.getByRole("button", { name: "deep" })).toHaveCount(1);
+  await deep.click();
+  await expect(where.getByRole("button", { name: "deep" })).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("ps4upload.files.recent.192.0.2.10") ?? "[]") as string[]).filter((p) => p.startsWith("/user")))).toEqual(["/user/home/deep/deep"]);
+});
+
+test("files and folders are added from the toolbar, and the list comes right after the path", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const staged: string[] = [];
+  const sent: unknown[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/upload/stage") {
+      const rel = new URL(req.url()).searchParams.get("relpath");
+      staged.push(rel ?? "file");
+      return { body: { upload_id: "u1", files: [{ path: `/srv/u1/${rel ?? "new.pkg"}` }], root: rel ? `/srv/u1/${rel.split("/")[0]}` : null } };
+    }
+    if (path === "/api/transfers" && req.method() === "POST") {
+      sent.push(bodyOf(req).src);
+      return { body: { id: `t${sent.length}` } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await expect(files(page).getByText("note.txt")).toBeVisible();
+  const bar = page.getByRole("toolbar", { name: "File actions" });
+  // One main button, with its words.
+  const primary = await page.getByRole("main").locator("a, button").evaluateAll((els) => els.filter((e) => e.className.includes("var(--accent-fill)")).map((e) => e.textContent?.trim()));
+  expect(primary).toEqual(["Add files"]);
+  const chooser = page.waitForEvent("filechooser");
+  await bar.getByRole("button", { name: "Add files" }).click();
+  await (await chooser).setFiles({ name: "new.pkg", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  await expect.poll(() => sent).toEqual(["/srv/u1/new.pkg"]);
+
+  // Nothing between the path and the list.
+  await page.getByRole("status").getByRole("button", { name: "Dismiss" }).click();
+  const path = (await page.getByRole("navigation", { name: "Location" }).locator("..").boundingBox())!;
+  const list = (await files(page).boundingBox())!;
+  expect(list.y - (path.y + path.height)).toBeLessThan(24);
+
+  // Dropped on the list: a file, and a folder with its files' places.
+  const drop = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(["x"], "dropped.pkg"));
+    return dt;
+  });
+  await files(page).dispatchEvent("dragover", { dataTransfer: drop });
+  await expect(page.getByText("Drop to upload", { exact: false })).toBeVisible();
+  await files(page).dispatchEvent("drop", { dataTransfer: drop });
+  await expect.poll(() => sent.length).toBe(2);
+  expect(staged).toEqual(["file", "file"]);
+  await expect(page.getByText("Drop to upload", { exact: false })).toHaveCount(0);
+
+  // A path on the engine's computer is one of the other ways.
+  await bar.getByRole("button", { name: "Other ways to add" }).click();
+  await page.getByTestId("files-add-by-path").click();
+  const dialog = page.getByRole("dialog", { name: "Upload from a path" });
+  await dialog.getByRole("textbox").fill("/srv/big.pkg");
+  await dialog.getByRole("button", { name: "Upload here" }).click();
+  await expect.poll(() => sent.at(-1)).toBe("/srv/big.pkg");
+  await expect(dialog).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the toolbar's search looks in the open folder", async ({ page }) => {
+  await seedConsole(page);
+  const started: Record<string, unknown>[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/fs/list") return listing(req);
+    if (path === "/api/ps4/search" && req.method() === "POST") started.push(bodyOf(req));
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata%2Fpkg");
+  const field = page.getByRole("searchbox", { name: "Search this folder" });
+  await field.fill("*.pkg");
+  await field.press("Enter");
+  await expect(page.getByText("Game One.pkg", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("*.pkg");
+  expect(started).toEqual([expect.objectContaining({ path: "/data/pkg", pattern: "*.pkg" })]);
+  // Pressed with nothing typed it only opens the search.
+  await page.getByRole("button", { name: "Back to files" }).click();
+  await field.fill("");
+  await page.getByTestId("files-search").click();
+  await expect(page.getByRole("button", { name: "Back to files" })).toBeVisible();
+  expect(started).toHaveLength(1);
+});
+
+test("on a phone the first file is on screen without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedConsole(page);
+  await page.addInitScript(() => window.localStorage.setItem("ps4upload.files.folders.v1", JSON.stringify(["/data/pkg", "/data/homebrew"])));
+  await mockEngine(page, (path, req) => (path === "/api/ps4/fs/list" ? listing(req) : undefined));
+  await page.goto("/#/files?path=%2Fdata%2Fpkg");
+  const first = files(page).getByText("one.pkg");
+  await expect(first).toBeVisible();
+  const nav = (await page.locator("[data-bottom-nav]").boundingBox())!;
+  const box = (await first.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(nav.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

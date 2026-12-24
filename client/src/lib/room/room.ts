@@ -423,6 +423,8 @@ export interface SavedRoom {
   startMuted: boolean | null;
   /** How many may watch the next room (0–16); null: an engine from before viewers. */
   viewersMax: number | null;
+  /** The last room was one to watch; null: an engine that can't open one. */
+  watchOnly: boolean | null;
   lang: string | null;
   /** A region, null (hidden), or undefined (the engine picks from the time zone). */
   region: Region | null | undefined;
@@ -448,6 +450,7 @@ export function readSavedRoom(v: unknown): SavedRoom | null {
     voice: readVoiceMode(o.voice),
     startMuted: typeof o.start_muted === "boolean" ? o.start_muted : null,
     viewersMax: readViewersMax(o.viewers_max),
+    watchOnly: typeof o.watch_only === "boolean" ? o.watch_only : null,
     lang: str(o.lang),
     region: o.region === "hidden" ? null : (readRegion(o.region) ?? undefined),
     nearby: o.nearby !== false,
@@ -476,6 +479,8 @@ export interface RoomBody {
   start_muted?: boolean;
   /** How many may watch (0–4). People already watching stay when it goes down. */
   viewers?: number;
+  /** "Just watch": everyone who comes in only watches, until the host gives someone a seat. */
+  watch_only?: boolean;
   lang?: string | null;
   region?: Region | null;
   nearby?: boolean;

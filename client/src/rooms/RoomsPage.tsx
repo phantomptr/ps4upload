@@ -65,8 +65,8 @@ export function RoomsPage({ hub = DEFAULT_HUB }: { hub?: string }) {
   // One object for the page's life: a new one each draw read the list again on every draw of
   // this page (opening the notice, picking a room).
   const source = useMemo(() => ({ base: hubHttpBase(hub, location), viaEngine: false }), [hub]);
-  // A room opens on the join page, which asks how to play (join/JoinChooser): the app, this
-  // browser, the friend's own PS5 / PS4, or watching.
+  // A room opens on the join page (join/JoinFlow): join in this browser, watch, or open it in the app
+  // or on the friend's own console.
   const openRoom = (card: PickedRoom, watch: boolean) => location.assign(joinUrl(card, hub, pagesBase(location.href), watch));
   const [first, setFirst] = useState(() => {
     try {

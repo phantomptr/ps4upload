@@ -113,6 +113,27 @@ impl NoAnswer {
     }
 }
 
+impl NoAnswer {
+    /// What the AI agent is told, so that it does not say that the person refused.
+    pub(crate) fn for_the_agent(self) -> &'static str {
+        match self {
+            Self::TooSoon(_) => {
+                "Nothing was done: this AI app answered the question by itself, before the user \
+                 could have seen it. The user did not refuse. Tell them this, and that the app's \
+                 approval settings may be the reason (in Codex, Full Access answers every question \
+                 with no; \"on request\" shows them). Don't try it another way; they can do it in \
+                 PS4Upload themselves."
+            }
+            _ => {
+                "Nothing was done: the question to the user came back without a yes or a no. The \
+                 AI app closed it, or could not show it. The user did not refuse. Tell them this \
+                 and don't try it another way; they can do it in PS4Upload themselves, or ask you \
+                 to try again."
+            }
+        }
+    }
+}
+
 /// Only a sent form with the box ticked is a yes; everything else keeps the tool from running.
 fn verdict_of(answer: &Value) -> Verdict {
     match answer.get("action").and_then(Value::as_str) {
@@ -456,6 +477,33 @@ mod tests {
         ));
     }
 
+    /// An automation puts a PS4 in rest mode, installs and runs the queue, at a time nobody is
+    /// there: each way an agent can add, change, start or remove one is asked about.
+    #[test]
+    fn an_agent_is_asked_about_before_it_touches_an_automation() {
+        let asks = Asks::new(true, Duration::ZERO);
+        let routes = super::super::catalog_routes::ROUTES
+            .iter()
+            .filter(|(_, path)| path.starts_with("/api/schedules"));
+        let mut changes = 0;
+        for (method, path) in routes {
+            let a = json!({"method": method, "path": path, "body": {
+                "addr": "192.0.2.10", "steps": [{"do": "install_folder", "path": "/games/new"}]}});
+            let p = params(json!({}), able());
+            let said = asks.check("api_request", "API", a.as_object().unwrap(), "me", &p);
+            match said {
+                Verdict::Run => assert_eq!(*method, "GET", "{path}"),
+                Verdict::Ask(q) => {
+                    changes += 1;
+                    let q = q["inputRequests"]["confirm"]["params"]["message"].to_string();
+                    assert!(q.contains("/games/new") && q.contains(path), "{q}");
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(changes, 5);
+    }
+
     #[test]
     fn a_yes_is_not_for_another_path_or_caller() {
         let asks = Asks::new(true, Duration::ZERO);
@@ -527,7 +575,11 @@ mod tests {
             let v = reply(&asks, &a, "me", &q["requestState"], answer);
             assert_eq!(v, Verdict::Unanswered(NoAnswer::TooSoon(what)));
             assert!(NoAnswer::TooSoon(what).for_log().contains(what));
+            assert!(NoAnswer::TooSoon(what)
+                .for_the_agent()
+                .contains("by itself"));
         }
+        assert!(!NoAnswer::Cancelled.for_the_agent().contains("by itself"));
         // A person's, a moment later.
         assert_eq!(timed(Verdict::Run, HUMAN, HUMAN), Verdict::Run);
         assert_eq!(

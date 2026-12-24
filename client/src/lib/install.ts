@@ -4,7 +4,7 @@
  * store that reads the queue is state/installQueue.ts; lib/install.test.ts covers this.
  */
 import type { PackageType, QueueItem } from "../api/engine";
-import { explainInstallCode, explainReason, type PlainError } from "./errorText";
+import { explainInstallCode, explainReason, installCodeKey, type PlainError, partName } from "./errorText";
 
 /** Where the package is: on this computer (Stream & install) or already on the PS4. */
 export type InstallSource = "computer" | "console";
@@ -48,6 +48,9 @@ export interface InstallItem {
   /** Paused on the engine's queue (by an assistant or another app): it waits until resumed. */
   paused: boolean;
   contentId: string;
+  /** Paused because the game it belongs to did not install (the engine puts it back in line once
+   *  the game is there). */
+  waitsForGame: boolean;
   /** From the PS4's answer, or from the file name until then ("" when neither says). */
   titleId: string;
   type: PackageType | null;
@@ -62,6 +65,8 @@ export interface InstallItem {
   reinstall: boolean;
   /** Asked to install over the game the PS4 has. */
   over: boolean;
+  /** A package in parts on the PS4: how many (0: one file, or not known). */
+  parts: number;
   problem?: InstallProblem;
 }
 
@@ -147,7 +152,27 @@ function count(v: unknown): number {
   return typeof n === "number" && Number.isFinite(n) ? n : 0;
 }
 
-/** Why an install item ended badly, in words. */
+/** The part a refusal of a package in parts is about: what follows the first ": " of the engine's
+ *  words (its file name, which may have one too). */
+
+/** What to do about a code this app has no words for: more than the bare code. */
+const unknownCode = (code: string) => (installCodeKey(code) ? undefined : "install_err_unknown_code");
+
+/** A package installed on another PS4 (Match another PS4): it never replaces what is there. */
+export function isFromPs4(path: string): boolean {
+  return path.startsWith("ps4://");
+}
+
+/** The engine's code for an update or add-on that waits because its game did not install. */
+export const GAME_NOT_INSTALLED = "game_not_installed";
+
+/** A package that can go to the PS4 as a file first and be installed from there: one file on this
+ *  computer or a network source. (A link, another PS4's game and a package in parts cannot.) */
+export function canCopyFirst(path: string): boolean {
+  return isPackagePath(path) && !isPackageLink(path) && !isFromPs4(path) && !/_0+\.pkg$/i.test(path);
+}
+
+/** Why an install item ended badly, or waits, in words. */
 export function queueProblem(item: QueueItem): InstallProblem | undefined {
   const code = item.code ?? "";
   const ps4 = item.ps4Code ?? "";
@@ -156,14 +181,27 @@ export function queueProblem(item: QueueItem): InstallProblem | undefined {
       return { key: "queue_err_install_interrupted" };
     case "cancelled":
       return { key: "err_cancelled" };
+    case "paused":
+      return code === GAME_NOT_INSTALLED ? { key: "install_waits_game" } : undefined;
     case "failed":
       break;
     default:
       return undefined;
   }
   switch (code) {
+    case "already_installed":
+      return { key: "install_state_already" };
+    case "later_part":
+      return { key: "pkg_later_part_alone" };
+    case "part_missing":
+    case "part_size":
+    case "part_foreign":
+      return { key: `pkg_${code}`, params: { file: partName(item.error ?? "") } };
+    case "exists":
+      if (isFromPs4(text(item.request.src))) return { key: "install_state_already" };
+      break;
     case "install_failed":
-      return toProblem(explainInstallCode(ps4, "install_failed_code"));
+      return toProblem(explainInstallCode(ps4, "install_failed_code"), unknownCode(ps4));
     case "install_lost":
       return { key: "install_err_lost" };
     case "uninstall_failed": {
@@ -174,7 +212,7 @@ export function queueProblem(item: QueueItem): InstallProblem | undefined {
       );
     }
     case "refused":
-      return ps4 ? toProblem(explainInstallCode(ps4)) : { key: "install_err_refused_no_code" };
+      return ps4 ? toProblem(explainInstallCode(ps4), unknownCode(ps4)) : { key: "install_err_refused_no_code" };
     case "not_a_package":
       return { key: "install_err_not_a_package" };
     case "unsupported":
@@ -187,7 +225,8 @@ export function queueProblem(item: QueueItem): InstallProblem | undefined {
 export function fromQueueItem(item: QueueItem): InstallItem {
   const src = text(item.request.src);
   const path = src || text(item.request.path);
-  const name = packageName(path) || item.label;
+  // On another PS4 every game is an "app.pkg": the label says which.
+  const name = (isFromPs4(path) ? item.label : "") || packageName(path) || item.label;
   const info = item.info;
   const progress = item.progress;
   let state: InstallRowState;
@@ -204,7 +243,8 @@ export function fromQueueItem(item: QueueItem): InstallItem {
       state = "done";
       break;
     default:
-      state = item.status === "failed" && item.code === "already_installed" ? "already" : "failed";
+      // ("already" offers to uninstall what is there or install over it.)
+      state = item.status === "failed" && item.code === "already_installed" && !isFromPs4(path) ? "already" : "failed";
   }
   const contentId = text(info.content_id);
   const type = text(info.type);
@@ -216,6 +256,7 @@ export function fromQueueItem(item: QueueItem): InstallItem {
     name,
     state,
     paused: item.status === "paused",
+    waitsForGame: item.status === "paused" && item.code === GAME_NOT_INSTALLED,
     contentId,
     titleId:
       item.titleId || text(info.title_id) || (contentId.length >= 16 ? contentId.slice(7, 16) : "") || titleIdFromName(name),
@@ -229,6 +270,7 @@ export function fromQueueItem(item: QueueItem): InstallItem {
     preparing: progress.preparing === true,
     reinstall: !!item.uninstallFirst,
     over: item.request.over === true,
+    parts: count(info.parts),
     problem: state === "already" ? undefined : queueProblem(item),
   };
 }

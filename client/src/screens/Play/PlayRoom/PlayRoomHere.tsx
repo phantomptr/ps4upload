@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { rpStatus, rpStop, type RpStatus } from "../../../api/remotePlay";
+import { rpStatus, type RpStatus } from "../../../api/remotePlay";
 import { remotePlayErrorText } from "../../../lib/errorText";
 import { useConsolesStore } from "../../../state/consoles";
 import { useTr } from "../../../state/lang";
@@ -25,12 +25,15 @@ const STATUS_MS = 2000;
 /** How long a start may take to show up before the button works again. */
 const START_MS = 30_000;
 
-/** Rooms the host closed while the stream went on: showing this again opens no new one by itself. */
+/** Rooms the host closed while the stream went on: said when this shows again. */
 const closedRooms = new Set<string>();
 
 /**
- * A PS4's Play Room, whole: "Create a Play Room" until Remote Play runs, then the room (which
- * opens with the choices made), the phones panel and what shows after Close room.
+ * A PS4's Play Room, whole: "Share your screen with a friend" until its button is pressed, then the
+ * room (which opens with the choices made), the phones panel and what shows after Close room.
+ *
+ * A room opens only on that press. Looking at this page while a stream ran used to open one, with
+ * the last room's settings: a Public one was listed again by a look.
  */
 export function PlayRoomHere({ addr }: { addr: string }) {
   const tr = useTr();
@@ -38,31 +41,34 @@ export function PlayRoomHere({ addr }: { addr: string }) {
   const name = useConsolesStore((s) => s.consoles.find((c) => c.addr === addr)?.name) || addr;
   const [state, setState] = useJoinHost(true, addr);
   const [status, setStatus] = useState<RpStatus | null | undefined>(undefined);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
+  /** When the room was asked for: it opens as soon as the stream runs. */
+  const [askedAt, setAskedAt] = useState<number | null>(null);
+  const toRoom = useRef(false);
   const [closed, setClosed] = useState(() => closedRooms.has(addr));
   const [phones, setPhones] = useState(false);
-  // A stream this app doesn't show (another window, the API): "Stop first", or go on with it.
-  const shownHere = useRemotePlayStore((s) => !!s.stream && s.target?.host === addr);
-  const [goOn, setGoOn] = useState(false);
+  // This app's stream of this PS4, starting or running: a wake can take a minute, and the room
+  // asked for still opens at its end.
+  const streamHere = useRemotePlayStore((s) => !!s.stream && s.phase !== "ended" && s.target?.host === addr);
+  const failed = useRemotePlayStore((s) => (s.target?.host === addr && s.error?.code !== "busy" ? s.error : null));
   const [pad, setPad] = usePadLink(phones, addr);
   const { confirm, dialog } = useConfirm();
   const { users } = useRpPairing(addr);
 
+  const coming = useRef(false);
+  useEffect(() => {
+    coming.current = streamHere;
+  }, [streamHere]);
   useEffect(() => {
     let alive = true;
     const read = async () => {
       const s = await rpStatus(addr, { quiet: true }).catch(() => null);
       if (!alive) return;
       setStatus(s);
-      const running = !!s && s.session !== "idle";
-      if (running) setStartedAt(null);
-      else {
-        // Over: the next stream's room opens again.
-        closedRooms.delete(addr);
-        setClosed(false);
-        setGoOn(false);
-        setStartedAt((at) => (at !== null && Date.now() - at > START_MS ? null : at));
-      }
+      if (!!s && s.session !== "idle") return;
+      // Over (or never came up): the next room is asked for again.
+      closedRooms.delete(addr);
+      setClosed(false);
+      setAskedAt((at) => (at !== null && !coming.current && Date.now() - at > START_MS ? null : at));
     };
     void read();
     const t = window.setInterval(() => void read(), STATUS_MS);
@@ -70,6 +76,31 @@ export function PlayRoomHere({ addr }: { addr: string }) {
       alive = false;
       window.clearInterval(t);
     };
+  }, [addr]);
+
+  // The start failed (the stream's own card above says why): the button is there for another try.
+  const askedRef = useRef(askedAt);
+  useEffect(() => {
+    askedRef.current = askedAt;
+  });
+  useEffect(() => {
+    if (failed && !streamHere && askedRef.current !== null) setAskedAt(null);
+  }, [failed, streamHere]);
+  const running = !!status && status.session !== "idle";
+  // The stream ended after it ran: nothing is asked for any more.
+  const ran = useRef(false);
+  const over = status?.session === "idle";
+  useEffect(() => {
+    if (running) ran.current = true;
+    else if (over && ran.current) {
+      ran.current = false;
+      setAskedAt(null);
+    }
+  }, [running, over]);
+  const onRoomClosed = useCallback(() => {
+    closedRooms.add(addr);
+    setClosed(true);
+    setAskedAt(null);
   }, [addr]);
 
   if (status === undefined) return null;
@@ -84,34 +115,28 @@ export function PlayRoomHere({ addr }: { addr: string }) {
     );
   const start = async () => {
     if (!(await okToStartPlay(tr, confirm))) return;
-    setStartedAt(Date.now());
+    toRoom.current = true;
+    setAskedAt(Date.now());
     try {
       await startRemotePlay(addr);
     } catch (e) {
-      setStartedAt(null);
+      setAskedAt(null);
       pushNotice("critical", remotePlayErrorText(tr, e));
     }
   };
-  const stop = async () => {
-    try {
-      await rpStop(addr);
-    } catch (e) {
-      pushNotice("critical", remotePlayErrorText(tr, e));
-    }
+  const openNow = () => {
+    toRoom.current = true;
+    closedRooms.delete(addr);
+    setClosed(false);
+    setAskedAt(Date.now());
   };
-  const running = !!status && status.session !== "idle";
+  const asked = askedAt !== null;
 
   return (
     <div className="flex flex-col gap-4" data-testid="play-room-here">
-      {state.open || (running && (shownHere || goOn)) ? (
+      {state.open || (running && (asked || closed)) ? (
         closed ? (
-          <RoomClosedCard
-            onOpen={() => {
-              closedRooms.delete(addr);
-              setClosed(false);
-            }}
-            onHide={toMine}
-          />
+          <RoomClosedCard onOpen={openNow} onHide={toMine} />
         ) : (
           <PlayTogetherPanel
             addr={addr}
@@ -121,11 +146,9 @@ export function PlayRoomHere({ addr }: { addr: string }) {
             onClose={() => {
               if (!closedRooms.has(addr)) toMine();
             }}
-            onRoomClosed={() => {
-              closedRooms.add(addr);
-              setClosed(true);
-            }}
+            onRoomClosed={onRoomClosed}
             onPhones={() => setPhones(true)}
+            focusOnOpen={toRoom}
           />
         )
       ) : (
@@ -135,11 +158,9 @@ export function PlayRoomHere({ addr }: { addr: string }) {
             host={addr}
             consoleName={name}
             streamingHere={running}
-            onStop={() => void stop()}
-            canStart={!!status?.registered && startedAt === null}
-            starting={startedAt !== null}
-            startLabel={tr("room_open_go", undefined, "Open room")}
-            onStart={() => (running ? setGoOn(true) : void start())}
+            canStart={!!status?.registered && !asked}
+            starting={asked}
+            onStart={() => (running ? openNow() : void start())}
             playAs={
               users.length > 0 && (
                 <>

@@ -6,6 +6,13 @@
  *                                       | {ok:false, err:"refused", code, already_installed}
  *     ("over":"1", here and for start_url: a game the PS4 refuses as already installed is asked
  *      for again as an install over it, see install_over)
+ *     A path that is the first of a package in parts (pkg_parts.h) installs all of them as one: they
+ *     are served to the installer on this PS4's own address (pkg_serve.h), and "parts" says how many
+ *     they are. {ok:false, err: part_missing|part_size|part_foreign, part:"Game_1.pkg"} when they are
+ *     not a whole package, parts_busy|parts_failed|parts_unavailable when they could not be served or
+ *     the installer cannot be used. {ok:false, err:"later_part", part} for a later one sent alone.
+ *   {"op":"check","path"}             -> {ok:true}, or what start would refuse the file with: nothing
+ *     is started (asked before a game is uninstalled to be installed again)
  *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
  *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
  *     (still_there: the PS4 took it, and the game's package was there 15 s later)
@@ -37,6 +44,8 @@
 #include "apps.h"
 #include "path_policy.h"
 #include "pkg_header.h"
+#include "pkg_parts.h"
+#include "pkg_serve.h"
 #include "proc_list.h"
 #include "start_trace.h"
 
@@ -255,18 +264,31 @@ static int install_over(bgft_download_param_ex_t *p, int refused, int *task) {
     return rc;
 }
 
-static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
-    char path[1024], url[1040];
+static int start_parts(const char *path, const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len);
+
+static int start_local(const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len) {
+    char path[1024], url[1040], name[PKG_PARTS_NAME_MAX];
     pkg_info_t info;
     bgft_download_param_ex_t p;
+    struct stat st;
     int32_t user = -1;
     int task = -1, rc;
     if (apps_json_str(body, len, "path", path, sizeof path) != 0 || !path_may_read(path, 0))
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
-    if ((rc = read_header(path, &info)) != 0)
+    if ((rc = read_header(path, &info)) != 0 && pkg_parts_bare_later(path)) {
+        pkg_parts_safe_name(path, name, sizeof name);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"later_part\",\"part\":\"%s\"}", name);
+    }
+    if (rc != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_a_package\",\"errno\":%d}", -rc);
     if (!info.bgft_type)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unsupported_type\",\"type\":%u}", (unsigned)info.content_type);
+    /* Shorter than its header says: the first of its parts, or a copy that broke off (-2: as before). A
+     * whole one named Game.pkg.001 goes the same way, so that the installer gets a name in .pkg. */
+    if (stat(path, &st) == 0 && ((uint64_t)st.st_size < info.size || pkg_parts_counted_first(path)) &&
+        (rc = start_parts(path, body, len, check, out, cap, out_len)) != -2)
+        return rc;
+    if (check) return reply(out, cap, out_len, "{\"ok\":true}");
     /* The installer reads /data under its real name. */
     if (strncmp(path, "/data/", 6) == 0) snprintf(url, sizeof url, "/user%s", path);
     else snprintf(url, sizeof url, "%s", path);
@@ -313,27 +335,20 @@ static int start_local(const char *body, size_t len, uint8_t *out, size_t cap, s
                  info.is_patch ? "true" : "false");
 }
 
-/* {"op":"start_url","url":"http://<computer>:19311/pkg-host/<token>/<content id>.pkg",
- *  "content_id","type":"PS4GD","size":"<bytes>","patch":"0"|"1"}: the engine read the header
- * on the computer and serves the file; the PS4's installer downloads and installs it. */
-static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
-    char url[512], cid[40], type[8], size_s[24], patch_s[4];
+/* The installer is given the link `url` to a package (checked by the caller). Its answer, or 0 with
+ * its number in *task; -1: it is not available (B.why, or `cannot`). `over`: see install_over. */
+static int from_url(const char *url, const char *cid, const char *type, uint64_t size, int patch, int over, int *task,
+                    const char **cannot) {
     bgft_download_param_ex_t p;
     int32_t user = -1;
-    int task = -1, rc, patch;
-    if (apps_json_str(body, len, "url", url, sizeof url) != 0 || strncmp(url, "http://", 7) != 0 ||
-        apps_json_str(body, len, "content_id", cid, sizeof cid) != 0 || strlen(cid) != 36 ||
-        apps_json_str(body, len, "type", type, sizeof type) != 0 ||
-        apps_json_str(body, len, "size", size_s, sizeof size_s) != 0)
-        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
-    if (strcmp(type, "PS4GD") && strcmp(type, "PS4AC") && strcmp(type, "PS4AL") && strcmp(type, "PS4DP"))
-        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unsupported_type\"}");
-    patch = apps_json_str(body, len, "patch", patch_s, sizeof patch_s) == 0 && patch_s[0] == '1';
+    int rc;
+    *cannot = NULL;
+    *task = -1;
     pthread_mutex_lock(&B.mu);
     if (bgft_ready() != 1 || !(patch ? (void *)B.register_patch : (void *)B.register_url)) {
+        *cannot = B.state == 1 ? "the installer cannot take this from the network" : B.why;
         pthread_mutex_unlock(&B.mu);
-        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}",
-                     B.state == 1 ? "the installer cannot take this from the network" : B.why);
+        return -1;
     }
     if (apps_foreground_user(&user) != 0) user = -1;
     memset(&p, 0, sizeof p);
@@ -347,24 +362,122 @@ static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, siz
     p.param.option = BGFT_OPT_DISABLE_CDN_QUERY_PARAM;
     p.param.package_type = type;
     p.param.package_sub_type = "";
-    p.param.package_size = strtoul(size_s, NULL, 10);
-    start_tracef("SONY bgft register url %s (%s, %s bytes, patch %d) begin", url, type, size_s, patch);
-    rc = patch ? B.register_patch(&p, &task) : B.register_url(&p.param, &task);
-    start_tracef("SONY bgft register url end rc=0x%x task=%d", (unsigned)rc, task);
+    p.param.package_size = (unsigned long)size;
+    start_tracef("SONY bgft register url %s (%s, %llu bytes, patch %d) begin", url, type, (unsigned long long)size, patch);
+    rc = patch ? B.register_patch(&p, task) : B.register_url(&p.param, task);
+    start_tracef("SONY bgft register url end rc=0x%x task=%d", (unsigned)rc, *task);
     if (rc == 0) {
-        start_tracef("SONY bgft start task %d begin", task);
-        rc = B.start(task);
-        start_tracef("SONY bgft start task %d end rc=0x%x", task, (unsigned)rc);
-        drop_unstarted(task, rc);
+        start_tracef("SONY bgft start task %d begin", *task);
+        rc = B.start(*task);
+        start_tracef("SONY bgft start task %d end rc=0x%x", *task, (unsigned)rc);
+        drop_unstarted(*task, rc);
     }
-    if (already_installed(rc) && wants_over(body, len)) rc = install_over(&p, rc, &task);
+    if (already_installed(rc) && over) rc = install_over(&p, rc, task);
     pthread_mutex_unlock(&B.mu);
-    fprintf(stderr, "[install] stream %s (%s): rc=0x%x task=%d\n", cid, type, (unsigned)rc, task);
-    if (rc != 0)
-        return reply(out, cap, out_len,
-                     "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
-                     (unsigned)rc, already_installed(rc) ? "true" : "false", cid);
+    fprintf(stderr, "[install] stream %s (%s): rc=0x%x task=%d\n", cid, type, (unsigned)rc, *task);
+    return rc;
+}
+
+static int refused(uint8_t *out, size_t cap, size_t *out_len, int rc, const char *cid) {
+    return reply(out, cap, out_len,
+                 "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
+                 (unsigned)rc, already_installed(rc) ? "true" : "false", cid);
+}
+
+/* {"op":"start_url","url":"http://<computer>:19311/pkg-host/<token>/<content id>.pkg",
+ *  "content_id","type":"PS4GD","size":"<bytes>","patch":"0"|"1"}: the engine read the header
+ * on the computer and serves the file; the PS4's installer downloads and installs it. */
+static int start_url(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    char url[512], cid[40], type[8], size_s[24], patch_s[4];
+    const char *cannot;
+    int task, rc, patch;
+    if (apps_json_str(body, len, "url", url, sizeof url) != 0 || strncmp(url, "http://", 7) != 0 ||
+        apps_json_str(body, len, "content_id", cid, sizeof cid) != 0 || strlen(cid) != 36 ||
+        apps_json_str(body, len, "type", type, sizeof type) != 0 ||
+        apps_json_str(body, len, "size", size_s, sizeof size_s) != 0)
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
+    if (strcmp(type, "PS4GD") && strcmp(type, "PS4AC") && strcmp(type, "PS4AL") && strcmp(type, "PS4DP"))
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unsupported_type\"}");
+    patch = apps_json_str(body, len, "patch", patch_s, sizeof patch_s) == 0 && patch_s[0] == '1';
+    rc = from_url(url, cid, type, strtoul(size_s, NULL, 10), patch, wants_over(body, len), &task, &cannot);
+    if (cannot) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", cannot);
+    if (rc != 0) return refused(out, cap, out_len, rc, cid);
     return reply(out, cap, out_len, "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\"}", task, cid);
+}
+
+/* pkg_serve_set_state: how a task of the installer stands, without waiting for its lock. */
+static int task_state(int task) {
+    bgft_progress_t pr;
+    int rc;
+    if (pthread_mutex_trylock(&B.mu) != 0) return -1;
+    if (B.state != 1) {
+        pthread_mutex_unlock(&B.mu);
+        return -1;
+    }
+    memset(&pr, 0, sizeof pr);
+    rc = B.progress(task, &pr);
+    pthread_mutex_unlock(&B.mu);
+    if (rc != 0) return -1; /* it does not know the task (any more): served until nobody reads it */
+    return pr.error_result != 0 || (pr.length > 0 && pr.transferred >= pr.length) ? 0 : 1;
+}
+
+/* The package whose first part is `path`: found, checked and served without the installer's lock, so
+ * no other install waits for a drive. The parts are only read. -2: it has no parts. */
+static int start_parts(const char *path, const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len) {
+    uint8_t head[PKG_HEADER_NEED];
+    char name[PKG_PARTS_NAME_MAX], url[128], *part;
+    const char *why = NULL, *cannot;
+    pkg_parts_t *set = pkg_parts_find(path, &why);
+    pkg_info_t info;
+    uint64_t total;
+    uint32_t session;
+    unsigned i, n;
+    int task, rc, ok = 1;
+    if (!set) return -2;
+    name[0] = 0;
+    why = pkg_parts_check(set, name, sizeof name);
+    n = pkg_parts_count(set);
+    if (!why && n == 1 && !pkg_parts_counted_first(path)) {
+        pkg_parts_free(set);
+        return -2;
+    }
+    if (why) {
+        pkg_parts_free(set);
+        fprintf(stderr, "[install] parts: %s %s\n", why, name);
+        if (!strcmp(why, "read_failed")) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_a_package\",\"errno\":%d}", EIO);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"%s\",\"part\":\"%s\"}", why, name);
+    }
+    /* Every part under the same rule as the first (none leads into a folder nobody reads). */
+    part = malloc(PKG_PARTS_PATH_MAX);
+    for (i = 1; i < n && ok; i++)
+        ok = part && pkg_parts_path(set, i, part, PKG_PARTS_PATH_MAX) == 0 && path_may_read(part, 0);
+    free(part);
+    total = pkg_parts_total(set);
+    if (!ok || pkg_parts_read(set, 0, head, sizeof head) != 0 || pkg_header_parse(head, sizeof head, &info) != 0 ||
+        info.size != total || !info.bgft_type) {
+        pkg_parts_free(set);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"%s\"}", ok ? "not_a_package" : "bad_request");
+    }
+    if (check) {
+        pkg_parts_free(set);
+        return reply(out, cap, out_len, "{\"ok\":true}");
+    }
+    pkg_serve_set_state(task_state);
+    session = pkg_serve_start(set, info.content_id, url, sizeof url, &why);
+    if (!session) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"parts_%s\"}", why);
+    rc = from_url(url, info.content_id, info.bgft_type, total, info.is_patch, wants_over(body, len), &task, &cannot);
+    if (rc != 0) {
+        pkg_serve_stop(session);
+        /* (Not "unavailable": the engine then has another installer take the path, which is one part.) */
+        if (cannot) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"parts_unavailable\",\"why\":\"%s\"}", cannot);
+        return refused(out, cap, out_len, rc, info.content_id);
+    }
+    pkg_serve_task(session, task);
+    return reply(out, cap, out_len,
+                 "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\",\"title_id\":\"%s\",\"type\":\"%s\",\"size\":%llu,\"patch\":%s,"
+                 "\"parts\":%u}",
+                 task, info.content_id, info.title_id, info.bgft_type, (unsigned long long)total,
+                 info.is_patch ? "true" : "false", n);
 }
 
 static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
@@ -384,6 +497,8 @@ static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t
     rc = B.progress(task, &pr);
     pthread_mutex_unlock(&B.mu);
     if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
+    /* Over: its parts are served no longer. */
+    if (pr.error_result != 0 || (pr.length > 0 && pr.transferred >= pr.length)) pkg_serve_task_over(task);
     return reply(out, cap, out_len,
                  "{\"ok\":true,\"task\":%d,\"transferred\":%lu,\"length\":%lu,\"error\":\"0x%08x\",\"rest_sec\":%u,"
                  "\"preparing\":%d,\"local_copy\":%d}",
@@ -550,6 +665,7 @@ int install_cancel_rpc(const char *body, size_t len, uint8_t *out, size_t cap, s
         start_tracef("SONY bgft unregister task %lld end rc=0x%x", task, (unsigned)rc_un);
     }
     pthread_mutex_unlock(&B.mu);
+    if (rc == 0) pkg_serve_task_over((int)task);
     fprintf(stderr, "[install] cancel task %lld: stop rc=0x%x unregister rc=0x%x\n", task, (unsigned)rc, (unsigned)rc_un);
     if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
     return reply(out, cap, out_len, "{\"ok\":true,\"task\":%lld,\"unregistered\":%s}", task, rc_un == 0 ? "true" : "false");
@@ -568,7 +684,8 @@ int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
         return reply(out, cap, out_len, "{\"ok\":true,\"available\":%s,\"why\":\"%s\",\"addon\":true}",
                      ok ? "true" : "false", ok ? "" : B.why);
     }
-    if (strcmp(op, "start") == 0) return start_local(body, len, out, cap, out_len);
+    if (strcmp(op, "start") == 0) return start_local(body, len, 0, out, cap, out_len);
+    if (strcmp(op, "check") == 0) return start_local(body, len, 1, out, cap, out_len);
     if (strcmp(op, "start_url") == 0) return start_url(body, len, out, cap, out_len);
     if (strcmp(op, "uninstall") == 0) return uninstall(body, len, out, cap, out_len);
     if (strcmp(op, "uninstall_addon") == 0) return uninstall_addon(body, len, out, cap, out_len);

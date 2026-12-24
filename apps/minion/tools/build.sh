@@ -22,7 +22,7 @@ content_id=UP9000-FAKE99266_00-PS4UPLOADMINION0
 title='PS4Upload Minion'
 # APP_VER/VERSION, NN.NN, as PS4Upload Play's (apps/play/tools/ps4-build.sh): major x 10 + minor,
 # then the patch.
-app_ver=$(awk -F. '{ if ($1 > 9 || $2 > 9 || $3 > 99) exit 1; printf "%02d.%02d", $1 * 10 + $2, $3 }' "$root/../../VERSION") || {
+app_ver=$(awk -F. '{ n = $1 < 14 ? $1 * 10 + $2 : 14 + ($1 - 14) * 10 + $2; if (($1 > 9 && $1 < 14) || $2 > 9 || $3 > 99 || n > 99) exit 1; printf "%02d.%02d", n, $3 }' "$root/../../VERSION") || {
     echo "VERSION $(cat "$root/../../VERSION") has no PS4 APP_VER form (NN.NN)" >&2
     exit 2
 }

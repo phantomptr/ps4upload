@@ -13,6 +13,7 @@
 
 #include "minion_smb.h"
 #include "net_fetch.h"
+#include "pkg_parts.h"
 
 static void set_err(char *err, size_t ecap, const char *t) {
     if (err && ecap) snprintf(err, ecap, "%s", t);
@@ -50,6 +51,29 @@ static int link_range(msrc_t *s, uint64_t off, uint8_t *buf, size_t len, size_t 
     return 0;
 }
 
+/* A file on the PS4 that is shorter than its own header says: the first of its parts, read as one
+ * from here on when they are whole. */
+static void open_parts(msrc_t *s, const char *src) {
+    uint8_t h[PKG_HEADER_NEED];
+    pkg_info_t info;
+    const char *why = NULL;
+    char name[PKG_PARTS_NAME_MAX] = "";
+    if (pread(s->fd, h, sizeof h, 0) != (ssize_t)sizeof h || pkg_header_parse(h, sizeof h, &info) != 0 ||
+        info.size <= s->size)
+        return;
+    s->set = pkg_parts_find(src, &why);
+    if (!s->set) return;
+    s->parts = pkg_parts_count(s->set);
+    why = pkg_parts_check(s->set, name, sizeof name);
+    if (why) snprintf(s->part_err, sizeof s->part_err, "%s: %s", why, name);
+    if (why || s->parts < 2) {
+        pkg_parts_free(s->set);
+        s->set = NULL;
+        return;
+    }
+    s->size = pkg_parts_total(s->set);
+}
+
 int msrc_open(msrc_t *s, const char *src, char *err, size_t ecap) {
     memset(s, 0, sizeof *s);
     s->fd = -1;
@@ -69,6 +93,7 @@ int msrc_open(msrc_t *s, const char *src, char *err, size_t ecap) {
             return -1;
         }
         s->size = (uint64_t)st.st_size;
+        open_parts(s, src);
         return 0;
     }
     case MPK_SRC_SMB: {
@@ -130,6 +155,7 @@ int msrc_read(void *arg, uint64_t off, void *buf, size_t len) {
     switch (s->kind) {
     case MPK_SRC_LOCAL: {
         size_t got = 0;
+        if (s->set) return pkg_parts_read(s->set, off, buf, len);
         while (got < len) {
             ssize_t r = pread(s->fd, (uint8_t *)buf + got, len - got, (off_t)(off + got));
             if (r < 0 && errno == EINTR) continue;
@@ -159,6 +185,8 @@ int msrc_read(void *arg, uint64_t off, void *buf, size_t len) {
 void msrc_close(msrc_t *s) {
     if (s->fd >= 0) close(s->fd);
     s->fd = -1;
+    pkg_parts_free(s->set);
+    s->set = NULL;
     free(s->head);
     s->head = NULL;
     s->head_len = 0;
@@ -171,8 +199,10 @@ int msrc_info(const char *src, mpk_info_t *info, uint64_t *size, char *err, size
     if (msrc_open(&s, src, err, ecap) != 0) return -1;
     rc = mpk_read_info(msrc_read, &s, s.size, info, &why);
     if (size) *size = s.size ? s.size : info->h.size;
+    info->parts = s.parts;
+    memcpy(info->part_err, s.part_err, sizeof info->part_err);
     msrc_close(&s);
-    if (rc != 0) set_err(err, ecap, why);
+    if (rc != 0) set_err(err, ecap, mpk_src_kind(src) == MPK_SRC_LOCAL && pkg_parts_bare_later(src) ? "later_part" : why);
     return rc;
 }
 

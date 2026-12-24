@@ -69,10 +69,16 @@ struct NodeState {
     installing: Option<String>,
     /// It keeps a list of devices (a helper from 0.0.9).
     devices: bool,
+    /// What the other device in that list does; None: it uploads.
+    activity: Option<serde_json::Value>,
+    /// The `power.control` ops it took ([`TestNode::power_calls`]).
+    power_calls: Vec<String>,
     /// What `rp.request` and `rp.cancel` were asked.
     rp_calls: Vec<serde_json::Value>,
     /// What `rp.status` says of pairing with no number to type.
     rp_auto_pair: bool,
+    /// The online ID of slot 2.
+    online_id: String,
     /// Methods it refuses: how many times more, and with which code ([`TestNode::refuse`]).
     refused: std::collections::HashMap<u16, (usize, u16)>,
     /// What runs there, as `node.status` says it in its caps; None, a helper that does not say.
@@ -85,6 +91,13 @@ struct NodeState {
     mesh_calls: Vec<serde_json::Value>,
     /// Minion on the PS4 (`minion.tile`): (enabled, lan, lang); None, a helper from before it.
     minion: Option<(bool, bool, String)>,
+    /// The packages its installer was given by link ([`TestNode::take_link_installs`]); None, it
+    /// takes none.
+    link_installs: Option<Vec<serde_json::Value>>,
+    /// The drives `fs.volumes` lists; none, it does not know the method.
+    drives: Vec<String>,
+    /// Room on its drives; None, the usual.
+    usable: Option<u64>,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -698,7 +711,8 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             match method {
                 gen::METHOD_PROFILE_NP_STATE => text(json!({
                     "ok": true, "slot": slot, "user_id": uid, "activated": slot == 2,
-                    "signed_in": false, "online_id": "", "dob": "", "sub_account": 0,
+                    "signed_in": false,
+                    "online_id": if slot == 2 { st.online_id.as_str() } else { "" }, "dob": "", "sub_account": 0,
                     "offline_adult": null, "age": null, "login_flag": 6,
                     "files": { "auth_dat": false, "config_dat": true, "account_dat": false, "token_dat": false },
                     "backup": slot == 2 && st.np_backup, "backup_slot": if slot == 2 && st.np_backup { 2 } else { 0 },
@@ -767,7 +781,8 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             match method {
                 gen::METHOD_MESH_STATE => text(json!({"ok": true, "rev": 7, "you": "aa",
                     "devices": [{"id": "bb", "name": "Mac", "online": true,
-                                 "activity": [{"kind": "Upload", "title": "A"}]}]})),
+                                 "activity": st.activity.clone().unwrap_or_else(
+                                     || json!([{"kind": "Upload", "title": "A"}]))}]})),
                 gen::METHOD_MESH_LOCK => match &st.installing {
                     Some(by) if b["op"] == "take" && b["force"] != true => text(json!({"ok": true,
                         "got": false, "same_device": false, "by": "bb", "by_name": by,
@@ -789,6 +804,11 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
         // This one does not restart.
         gen::METHOD_POWER_CONTROL if b["op"] == "reboot" => {
             text(json!({ "ok": false, "err": "refused", "code": "0x80020001" }))
+        }
+        gen::METHOD_POWER_CONTROL if matches!(b["op"].as_str(), Some("rest" | "tick")) => {
+            let op = b["op"].as_str().unwrap_or("").to_string();
+            state.lock().unwrap().power_calls.push(op);
+            text(json!({ "ok": true }))
         }
         gen::METHOD_INSTALL_CANCEL => match b["task"].as_i64() {
             Some(7) => text(json!({ "ok": true, "task": 7, "unregistered": true })),
@@ -852,21 +872,41 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
             Some("/mnt/usb1") => text(json!({ "ok": false, "err": "busy" })),
             _ => text(json!({ "ok": false, "err": "not_mounted" })),
         },
+        gen::METHOD_FS_VOLUMES if !state.lock().unwrap().drives.is_empty() => {
+            let drives = state.lock().unwrap().drives.clone();
+            let list: Vec<_> = drives.iter().map(|d| json!({ "path": d })).collect();
+            text(json!({ "ok": true, "volumes": list }))
+        }
         gen::METHOD_PKG_INSTALL => match b["op"].as_str() {
+            Some("start_url") if state.lock().unwrap().link_installs.is_some() => {
+                let reply = json!({ "ok": true, "task": 7, "content_id": b["content_id"] });
+                if let Some(l) = &mut state.lock().unwrap().link_installs {
+                    l.push(b);
+                }
+                text(reply)
+            }
             // As payload/src/install.c says what cannot be installed.
-            Some("start") if b["path"] == "/data/pkg/none.pkg" => {
+            Some("start" | "check") if b["path"] == "/data/pkg/none.pkg" => {
                 text(json!({ "ok": false, "err": "not_a_package", "errno": 2 }))
             }
-            Some("start") if b["path"] == "/data/pkg/text.pkg" => {
+            Some("start" | "check") if b["path"] == "/data/pkg/text.pkg" => {
                 text(json!({ "ok": false, "err": "not_a_package", "errno": 22 }))
             }
-            Some("start") if b["path"] == "/data/pkg/theme.pkg" => {
+            Some("start" | "check") if b["path"] == "/data/pkg/Set_0.pkg" => {
+                text(json!({ "ok": false, "err": "part_missing", "part": "Set_1.pkg" }))
+            }
+            Some("start" | "check") if b["path"] == "/data/pkg/theme.pkg" => {
                 text(json!({ "ok": false, "err": "unsupported_type", "type": 27 }))
             }
             Some("start") => text(
                 json!({ "ok": true, "task": 7, "content_id": "UP0000-CUSA00001_00-0000000000000000",
                                           "title_id": "CUSA00001", "type": "PS4GD", "size": 10, "patch": false }),
             ),
+            // A helper from before `check`.
+            Some("check") if b["path"] == "/data/pkg/before.pkg" => {
+                text(json!({ "ok": false, "err": "bad_request" }))
+            }
+            Some("check") => text(json!({ "ok": true })),
             Some("status") => text(
                 json!({ "ok": true, "task": 7, "transferred": 10, "length": 10, "error": "0x00000000",
                                            "rest_sec": 0, "preparing": 100, "local_copy": 100 }),
@@ -1187,7 +1227,7 @@ fn handle(
             .unwrap())
         }
         gen::METHOD_FS_FREESPACE => ok(gen::FsFreeSpace {
-            usable: 900 << 20,
+            usable: state.lock().unwrap().usable.unwrap_or(900 << 20),
             free: 1000 << 20,
             total: 4000 << 20,
             reserve: 100 << 20,
@@ -1435,6 +1475,16 @@ impl TestNode {
         st.installing = installing.map(String::from);
     }
 
+    /// What the other device in the list does from now on ([`TestNode::with_devices`] is needed too).
+    pub fn set_activity(&self, items: serde_json::Value) {
+        self.state.lock().unwrap().activity = Some(items);
+    }
+
+    /// The `power.control` ops it took (`rest`, `tick`), in order.
+    pub fn power_calls(&self) -> Vec<String> {
+        self.state.lock().unwrap().power_calls.clone()
+    }
+
     /// From now on it serves Minion on the PS4 (a helper from before does not): on, only for the
     /// PS4's own browser, as a new helper starts.
     pub fn with_minion(&self) {
@@ -1460,6 +1510,31 @@ impl TestNode {
     /// The game in front from now on; None: no game runs.
     pub fn set_game(&self, title: Option<&str>) {
         self.state.lock().unwrap().game = title.map(String::from);
+    }
+
+    pub fn set_online_id(&self, id: &str) {
+        self.state.lock().unwrap().online_id = id.to_string();
+    }
+
+    /// From now on its installer takes packages by link.
+    pub fn take_link_installs(&self) {
+        self.state.lock().unwrap().link_installs = Some(Vec::new());
+    }
+
+    /// The packages its installer was given by link: the `start_url` bodies.
+    pub fn link_installs(&self) -> Vec<serde_json::Value> {
+        let st = self.state.lock().unwrap();
+        st.link_installs.clone().unwrap_or_default()
+    }
+
+    /// The drives it has from now on, like `/mnt/usb0`.
+    pub fn set_drives(&self, drives: &[&str]) {
+        self.state.lock().unwrap().drives = drives.iter().map(|d| d.to_string()).collect();
+    }
+
+    /// The room on its drives from now on.
+    pub fn set_usable(&self, bytes: u64) {
+        self.state.lock().unwrap().usable = Some(bytes);
     }
 
     pub fn set_rp_auto_pair(&self, can: bool) {

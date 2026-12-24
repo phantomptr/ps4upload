@@ -89,6 +89,7 @@ if [ "$(uname)" = Darwin ]; then
   llvm_bin="$(brew --prefix llvm)/bin"
   lld_bin="$(brew --prefix lld)/bin"
   shim="$HOME/opt/ps4-llvm/bin"
+  if [ -w /opt/ps4-llvm ] || { [ ! -e /opt/ps4-llvm ] && [ -w /opt ]; }; then shim=/opt/ps4-llvm/bin; fi
   rm -rf "$shim"
   mkdir -p "$shim"
   for f in "$llvm_bin"/*; do ln -s "$f" "$shim/"; done

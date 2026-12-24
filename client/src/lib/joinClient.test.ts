@@ -306,6 +306,20 @@ describe("join client", () => {
     expect(last().texts[0]).toEqual({ hello: { name: "Ann", invite: "INVITE", resume: "SAVED" } });
   });
 
+  it("a link that was replaced is not called a lost place; a place that is gone is", () => {
+    const refusal = (saved: string | null) => {
+      stages = [];
+      if (saved) storage.setItem(tokenKey("INVITE"), saved);
+      const c = client();
+      c.start();
+      last().open();
+      last().say({ stage: "refused", why: "expired" });
+      return stages[stages.length - 1];
+    };
+    expect(refusal(null)).toEqual({ kind: "refused", why: "key" });
+    expect(refusal("OLD")).toEqual({ kind: "refused", why: "expired" });
+  });
+
   it("shows refusals and forgets the token", () => {
     for (const why of ["key", "full", "denied", "closed", "old_helper", "not_playing"] as const) {
       stages = [];

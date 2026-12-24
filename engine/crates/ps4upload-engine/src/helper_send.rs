@@ -162,7 +162,7 @@ fn cut_off(busy: &Value) -> Vec<&'static str> {
 }
 
 /// What runs on `addr`, asked of its helper (bounded: a few seconds).
-async fn replaced(st: &AppState, addr: &str) -> Replaced {
+pub(crate) async fn replaced(st: &AppState, addr: &str) -> Replaced {
     let status = match &st.client {
         Some(c) => c.node_status(addr).await.ok(),
         None => None,
@@ -295,7 +295,7 @@ fn running_with(st: &AppState, addr: &str, helper_up: bool, there: &Replaced) ->
 }
 
 /// Whether a helper listens on `addr` now (its AVA1 port opens within a second).
-async fn helper_answers(st: &AppState, addr: &str) -> bool {
+pub(crate) async fn helper_answers(st: &AppState, addr: &str) -> bool {
     let host = ps4upload_ava1::client::host_of(addr);
     let port = st.lifecycle.helper_port;
     matches!(

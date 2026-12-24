@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { ListChecks, Square, Wand2 } from "lucide-react";
 import { getCollection } from "../api/collection";
 import {
@@ -16,6 +17,7 @@ import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { formatDate } from "../lib/formatDate";
+import { LARGEST_GAMES_LINK } from "../lib/gamesTab";
 import {
   gibText,
   parseSizeGib,
@@ -103,6 +105,7 @@ export function SpacePlanner({
   onRan: () => void;
 }) {
   const tr = useTr();
+  const navigate = useNavigate();
   const lang = useLangStore((s) => s.lang);
   const played = usePlayTime((s) => s.byConsole[addr]);
   const { confirm, dialog } = useConfirm();
@@ -299,7 +302,16 @@ export function SpacePlanner({
               {tr("cleanup_plan_totals", { freed: formatBytes(plan.freedBytes), needed: formatBytes(plan.shortBytes) })}
             </p>
             {plan.missingBytes > 0 && !steps && (
-              <Callout tone="warn" title={tr("cleanup_plan_short_title")}>
+              <Callout
+                tone="warn"
+                title={tr("cleanup_plan_short_title")}
+                action={
+                  // What the plan never offers by itself: a game with no copy to install again.
+                  <Button size="sm" onClick={() => void navigate(LARGEST_GAMES_LINK)} data-testid="plan-other-games">
+                    {tr("cleanup_plan_other_games", undefined, "Installed games, largest first")}
+                  </Button>
+                }
+              >
                 {plan.candidates.length === 0
                   ? tr("cleanup_plan_nothing")
                   : tr("cleanup_plan_short_body", { size: formatBytes(plan.missingBytes) })}

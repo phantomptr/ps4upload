@@ -8,7 +8,7 @@
 //! The routes are docs/API.md (the v0.1 contract). Errors are JSON: `{"error": "<message>",
 //! "reason": "<token>"}` (`helper_not_running`, `not_paired`, `unsupported`, `busy`,
 //! `bad_request`, `not_found`, `unreachable`, and a few more precise ones: `exists`,
-//! `cross_device`, `not_allowed`, `refused`, `wrong_console`).
+//! `cross_device`, `falling_asleep`, `not_allowed`, `refused`, `wrong_console`).
 
 /// A log line in a category (the room code's spelling of `ps4upload_core::clog!`).
 #[macro_export]
@@ -32,10 +32,13 @@ macro_rules! log_warn {
 
 pub mod accounts;
 mod ai_help;
+mod alert_watch;
+pub mod alerts;
 pub mod api;
 mod app_icon;
 pub mod archives;
 pub mod audit;
+mod automations;
 pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
@@ -49,9 +52,12 @@ pub mod collection;
 pub mod console_backup;
 pub mod console_copy;
 pub mod console_logs;
+pub mod console_look;
+pub mod console_match;
 mod console_move;
 pub mod console_packages;
 mod console_pad;
+pub mod console_source;
 pub mod console_tools;
 pub mod crash_reports;
 pub mod disk_usage;
@@ -59,6 +65,7 @@ pub mod drive_names;
 pub mod event_journal;
 pub mod events;
 pub mod experimental;
+pub mod falls_asleep;
 pub mod fan;
 pub(crate) mod ffmpeg_tool;
 pub mod file_tools;
@@ -74,6 +81,7 @@ pub(crate) mod golive_ffmpeg;
 pub mod health;
 pub mod helper_send;
 mod helper_silence;
+pub mod home_assistant;
 mod host_helper;
 pub mod https_serve;
 mod hub_status;
@@ -122,6 +130,7 @@ pub mod pkg_rename;
 mod play_app;
 mod play_app_install;
 mod play_discovery;
+pub mod play_history;
 pub mod preflight;
 mod public_limit;
 pub mod queue;
@@ -141,6 +150,7 @@ pub(crate) mod rp_page;
 pub mod rp_replay;
 pub(crate) mod rp_users;
 pub mod rp_ws;
+mod save_moments;
 mod save_pairs;
 pub mod saves;
 pub mod saves_auto;
@@ -192,7 +202,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use ps4upload_ava1::{classify, gen, Client};
-use ps4upload_core::payload::{self, Lifecycle, Shutdown};
+use ps4upload_core::payload::{self, Asked, Lifecycle, Shutdown};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -250,10 +260,18 @@ pub struct AppState {
     pub queue: Arc<queue::Queue>,
     /// The automatic save backups (settings and state kept in the data folder).
     pub saves_auto: Arc<saves_auto::AutoBackup>,
+    /// How long each game was played, as the engine saw it (kept in the data folder).
+    pub play: Arc<play_history::PlayHistory>,
     /// The cheats that are on, per PS4 and game (kept in the data folder).
     pub cheats_live: Arc<cheats_live::Live>,
     /// Scheduled tasks (kept in the data folder).
     pub schedules: Arc<schedules::Schedules>,
+    /// Alerts to the person's phone: where they go (kept in the data folder).
+    pub alerts: Arc<alerts::Alerts>,
+    /// How each saved PS4 is, for what watches it with no window open.
+    pub looks: Arc<console_look::Looks>,
+    /// The PS4s in Home Assistant, through the person's MQTT broker.
+    pub home_assistant: Arc<home_assistant::HomeAssistant>,
     /// Speed tests to a PS4, running or just ended.
     pub speed_tests: Arc<net_doctor::SpeedTests>,
     /// Minion: the pages for the PS4's own browser, and the owner's switch for them.
@@ -326,10 +344,18 @@ impl AppState {
             saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
+            play: Arc::new(play_history::PlayHistory::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
             cheats_live: Arc::new(cheats_live::Live::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
             schedules: Arc::new(schedules::Schedules::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            alerts: Arc::new(alerts::Alerts::load(data_dir_for_queue.as_deref())),
+            looks: Arc::default(),
+            home_assistant: Arc::new(home_assistant::HomeAssistant::load(
                 data_dir_for_queue.as_deref(),
             )),
             speed_tests: Arc::default(),
@@ -441,6 +467,10 @@ pub(crate) fn ava1_err(e: &ava1::Ava1Error) -> Response {
         (c::REFUSED, ava1::Ava1Error::Refused { code, message }) => match *code {
             gen::ERR_EXISTS => (StatusCode::CONFLICT, "exists"),
             gen::ERR_CROSS_DEVICE => (StatusCode::CONFLICT, "cross_device"),
+            // On its way into rest mode the helper takes on nothing new (payload wake.h).
+            gen::ERR_BUSY if message == "falling_asleep" => {
+                (StatusCode::CONFLICT, "falling_asleep")
+            }
             gen::ERR_BUSY => (StatusCode::CONFLICT, "busy"),
             gen::ERR_PATH => (StatusCode::FORBIDDEN, "not_allowed"),
             gen::ERR_UNKNOWN_JOB => (StatusCode::NOT_FOUND, "not_found"),
@@ -478,6 +508,7 @@ pub fn router(state: AppState) -> Router {
     // Play Together reads the Remote Play sessions and calls the helper (room_rp.rs).
     room_rp::attach(state.clone());
     let schedules = state.schedules.clone();
+    let home_assistant = state.home_assistant.clone();
     let minion = state.minion.clone();
     // The routes added in their own blocks below that read the state.
     let later_state = state.clone();
@@ -559,6 +590,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/fs/extract", post(file_tools::extract))
         .route("/api/ps4/fs/copy-to", post(console_copy::start))
         .route("/api/ps4/fs/copy-to/check", post(console_copy::check))
+        .route("/api/ps4/match", get(console_match::compare))
+        .route("/api/ps4/match/saves", post(console_match::copy_saves))
+        .route(
+            "/api/ps4/match/saves/usb",
+            post(console_match::saves_to_usb),
+        )
         .route("/api/ps4/users", get(accounts::list))
         .route("/api/ps4/backup", post(console_backup::start))
         .route("/api/ps4/backup/snapshot", post(snapshots::snapshot))
@@ -844,6 +881,8 @@ pub fn router(state: AppState) -> Router {
             "/api/stream/tools/ffmpeg/install",
             post(rp_golive::install_ffmpeg),
         )
+        .route("/api/ps4/play-history", get(play_history::get))
+        .route("/api/ps4/play-history/reset", post(play_history::reset))
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/power/tick", post(api::power_tick))
         .route("/api/ps4/power/wake-login", post(wake_login::wake_login))
@@ -852,6 +891,7 @@ pub fn router(state: AppState) -> Router {
             post(wake_login::answer),
         )
         .route("/api/ps4/install", post(api::install_start))
+        .route("/api/ps4/install/check", post(api::install_check))
         .route("/api/ps4/install/probe", get(api::install_probe))
         .route("/api/ps4/install/stream", post(pkg_host::install_stream))
         .route("/api/ps4/install/links", get(pkg_host::links))
@@ -1049,6 +1089,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/saves/backups", get(saves_auto::backups))
         .route("/api/ps4/saves/backups/name", post(saves_auto::name_backup))
+        .route("/api/ps4/saves/backups/picture", get(save_moments::picture))
         .route(
             "/api/ps4/saves/backups/delete",
             post(saves_auto::delete_backup),
@@ -1068,6 +1109,19 @@ pub fn router(state: AppState) -> Router {
         .route("/api/schedules/{id}", post(schedules::update))
         .route("/api/schedules/{id}/remove", post(schedules::remove))
         .route("/api/schedules/{id}/run", post(schedules::run_now))
+        .route("/api/schedules/{id}/stop", post(schedules::stop_now))
+        // Alerts to the person's phone (alerts.rs).
+        .route("/api/alerts", get(alerts::get_list).post(alerts::post_add))
+        .route(
+            "/api/alerts/{id}",
+            post(alerts::post_change).delete(alerts::delete_one),
+        )
+        .route("/api/alerts/{id}/test", post(alerts::post_test))
+        // The PS4s in Home Assistant (home_assistant.rs).
+        .route(
+            "/api/home-assistant",
+            get(home_assistant::get_view).put(home_assistant::put_settings),
+        )
         // The engine's queue of uploads and installs.
         .route("/api/queue", get(queue::list).post(queue::add))
         .route("/api/queue/{id}", get(queue::get_one))
@@ -1347,6 +1401,7 @@ pub fn router(state: AppState) -> Router {
     // The queue's items call the API as it stands here (attached once, by the first router).
     queue.attach(api.clone(), transfers);
     schedules.attach(api.clone());
+    home_assistant.attach(api.clone());
     // The MCP server holds a clone of the API as it stands here, without /mcp itself: its tools
     // call the same routes a script does.
     let mcp_state = mcp::McpState::new(api.clone(), data_dir.as_deref());
@@ -1421,8 +1476,12 @@ pub async fn serve_with(
     if first {
         // The event feed's watcher: transfers, the queue and folder scans (events.rs).
         events::start_watcher(state.clone());
+        // What ended, and what runs hot, told to who asked (alert_watch.rs).
+        alert_watch::start(state.clone());
+        // The PS4s in Home Assistant, while it is switched on (home_assistant.rs).
+        home_assistant::start(state.clone());
         // Installs an earlier engine was in the middle of go on.
-        state.pkg_host.go_on().await;
+        state.pkg_host.go_on(state.client.as_ref()).await;
         install_runs::go_on(&state);
         // Saves it was in the middle of putting back are finished, or undone.
         save_pairs::go_on(&state);
@@ -1571,19 +1630,23 @@ struct DiscoverQuery {
     quick: Option<String>,
 }
 
-/// One found console as the contract has it (`addr`, `name`, `firmware` like "9.00", `status`
-/// "on" | "standby"), with DDP's own fields kept beside them.
-fn console_json(f: &ps4upload_core::ddp::Found) -> serde_json::Value {
-    let mut v = serde_json::to_value(f).unwrap_or_else(|_| json!({}));
-    let sv = &f.status.system_version;
-    let firmware = (sv.len() >= 4 && sv.bytes().all(|b| b.is_ascii_hexdigit())).then(|| {
+/// Discovery's system version (`09008031`) as people write it: `9.00`.
+pub(crate) fn firmware_text(sv: &str) -> Option<String> {
+    (sv.len() >= 4 && sv.bytes().all(|b| b.is_ascii_hexdigit())).then(|| {
         let major = sv[..2].trim_start_matches('0');
         format!(
             "{}.{}",
             if major.is_empty() { "0" } else { major },
             &sv[2..4]
         )
-    });
+    })
+}
+
+/// One found console as the contract has it (`addr`, `name`, `firmware` like "9.00", `status`
+/// "on" | "standby"), with DDP's own fields kept beside them.
+fn console_json(f: &ps4upload_core::ddp::Found) -> serde_json::Value {
+    let mut v = serde_json::to_value(f).unwrap_or_else(|_| json!({}));
+    let firmware = firmware_text(&f.status.system_version);
     v["addr"] = json!(f.ip);
     v["name"] = json!(f.status.host_name);
     v["firmware"] = json!(firmware);
@@ -1991,13 +2054,30 @@ struct SendQuery {
     confirm: Option<String>,
 }
 
-/// The `node.shutdown` the payload send uses to stop a running helper (on its own thread).
+/// The calls the payload send uses to stop a running helper (on its own thread).
 fn shutdown_hook(client: Option<Arc<Client>>) -> Shutdown {
     let handle = tokio::runtime::Handle::current();
-    Arc::new(move |host: &str| match &client {
-        Some(c) => handle.block_on(c.node_shutdown(host)).is_ok(),
-        None => false,
-    })
+    let (handle2, client2) = (handle.clone(), client.clone());
+    Shutdown::new(
+        move |host: &str| match &client {
+            Some(c) => match handle.block_on(c.node_shutdown(host)) {
+                Ok(()) => Asked::Agreed,
+                Err(e) => match ps4upload_ava1::classify(&e).reason {
+                    ps4upload_ava1::client::UNREACHABLE
+                    | ps4upload_ava1::client::HELPER_NOT_RUNNING => Asked::NoAnswer,
+                    _ => Asked::Refused,
+                },
+            },
+            None => Asked::Refused,
+        },
+        move |host: &str| {
+            let c = client2.as_ref()?;
+            let status =
+                async { tokio::time::timeout(Duration::from_secs(2), c.node_status(host)).await };
+            let id = handle2.block_on(status).ok()?.ok()?.instance_id;
+            (id != 0).then_some(id)
+        },
+    )
 }
 
 /// The stamp a helper image gets: this engine's key and a launch token.
@@ -2028,6 +2108,18 @@ pub(crate) async fn helper_image(st: &AppState) -> Result<Vec<u8>, Box<Response>
             format!("no helper to send: this engine was built without one; put {HELPER_FILE_NAME} next to the engine or set {HELPER_ELF_ENV}"),
         ))),
     }
+}
+
+/// 502 `not_a_console` for an address that answers on every port (a VPN's own server): it would
+/// take the file too, and nothing would ever start.
+pub(crate) async fn not_a_console(host: &str) -> Option<Response> {
+    find_helper::answers_everything(host).await.then(|| {
+        api_err(
+            StatusCode::BAD_GATEWAY,
+            "not_a_console",
+            format!("{host} answers on every port: not a PS4, probably a VPN; nothing was sent"),
+        )
+    })
 }
 
 /// A failed send to a loader: 502 `loader_closed` when nothing took the connection on the port
@@ -2072,6 +2164,9 @@ async fn payload_send(
     let pass = helper_send::Pass::new(yes(&q.confirm), yes(&q.force));
     if let Err(r) = helper_send::check(&st, &host, &image, pass).await {
         return *r;
+    }
+    if let Some(r) = not_a_console(&host).await {
+        return r;
     }
     helper_send::announce(&st, &host, &image).await;
     let shutdown = shutdown_hook(st.client.clone());

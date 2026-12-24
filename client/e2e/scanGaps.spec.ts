@@ -127,8 +127,9 @@ test("a folder over one further down the list still asks, and says what it chang
   });
   await openScreen(page, "/files?path=/data", "Files");
   await expect(page.getByText("a0.bin")).toBeVisible();
-  await page.locator("details > summary").click();
-  await page.locator("details form input").fill("/home/me/zgame");
+  await page.getByRole("button", { name: "Other ways to add" }).click();
+  await page.getByTestId("files-add-by-path").click();
+  await page.getByRole("dialog").getByRole("textbox").fill("/home/me/zgame");
   await page.getByRole("button", { name: "Upload here" }).click();
   await expect(page.getByTestId("folder-diff")).toContainText("New: 1. Different on the PS4, replaced: 1. Same size: 7.");
   await page.getByRole("button", { name: "Leave these out" }).click();

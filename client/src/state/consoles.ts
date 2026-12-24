@@ -45,7 +45,7 @@ interface ConsolesState extends Stored {
   select: (addr: string) => void;
   /** A saved PS4's name (an empty one goes back to the default "PS4"); the selection stays. */
   rename: (addr: string, name: string) => void;
-  /** Moves a saved PS4 to another place in the list (the console tabs' order). */
+  /** Moves a saved PS4 to another place in the list (the console switcher's order). */
   move: (from: number, to: number) => void;
   /** The saved PS4 at `from` answers at `to` now: same name and place, the new address, picked. */
   readdress: (from: string, to: string) => void;

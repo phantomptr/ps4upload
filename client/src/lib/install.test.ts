@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { QueueItem } from "../api/engine";
 import {
+  canInstallOver,
   canRemove,
   fromQueueItem,
   installSummary,
@@ -149,18 +150,20 @@ describe("why an install ended badly, in words", () => {
     queueProblem(qi({ status: "failed", code, ps4Code, error }));
 
   it("a refusal or a stop shows the PS4's code in words when it is known", () => {
-    expect(failed("refused", "0x80990001")).toEqual({ key: "install_err_refused", params: { code: "0x80990001" } });
+    expect(failed("refused", "0x80990001")).toEqual({ key: "install_err_refused", params: { code: "0x80990001" }, also: "install_err_unknown_code" });
     expect(failed("refused")).toEqual({ key: "install_err_refused_no_code" });
     expect(failed("refused", "0x80990039")).toEqual({ key: "install_err_no_space", details: "0x80990039" });
     expect(failed("install_failed", "0x80990001")).toEqual({
       key: "install_failed_code",
       params: { code: "0x80990001" },
+      also: "install_err_unknown_code",
     });
     expect(failed("install_failed", "0x80A30008")).toEqual({ key: "install_err_damaged", details: "0x80a30008" });
   });
 
   it("not a package, a kind that can't be installed, lost, interrupted, stopped", () => {
     expect(failed("not_a_package")).toEqual({ key: "install_err_not_a_package" });
+    expect(failed("later_part")).toEqual({ key: "pkg_later_part_alone" });
     expect(failed("unsupported")).toEqual({ key: "install_err_unsupported" });
     expect(failed("install_lost")).toEqual({ key: "install_err_lost" });
     expect(queueProblem(qi({ status: "interrupted", code: "interrupted" }))).toEqual({
@@ -190,6 +193,30 @@ describe("why an install ended badly, in words", () => {
   });
 });
 
+describe("an update whose game did not install", () => {
+  it("waits, says why, and can be started anyway", () => {
+    const row = fromQueueItem(qi({ status: "paused", code: "game_not_installed" }));
+    expect([row.state, row.paused, row.waitsForGame, row.problem?.key]).toEqual(["waiting", true, true, "install_waits_game"]);
+    const paused = fromQueueItem(qi({ status: "paused" }));
+    expect([paused.waitsForGame, paused.problem]).toEqual([false, undefined]);
+  });
+});
+
+describe("a code the app does not know", () => {
+  it("says what to do, not only the code", () => {
+    expect(queueProblem(qi({ status: "failed", code: "install_failed", ps4Code: "0x80991234" }))).toEqual({
+      key: "install_failed_code",
+      params: { code: "0x80991234" },
+      also: "install_err_unknown_code",
+    });
+    expect(queueProblem(qi({ status: "failed", code: "refused", ps4Code: "0x80990039" }))?.also).toBeUndefined();
+  });
+
+  it("a PS4 that can't reach this computer is not a code at all", () => {
+    expect(queueProblem(qi({ status: "failed", code: "console_cannot_reach", error: "timed out" }))?.key).toBe("err_cannot_reach_computer");
+  });
+});
+
 describe("the list's counts", () => {
   it("waiting, busy, done and failed", () => {
     const rows = [
@@ -202,6 +229,17 @@ describe("the list's counts", () => {
     expect(installSummary(rows)).toEqual({ waiting: 1, busy: 1, done: 1, failed: 1 });
     expect(rows.map(canRemove)).toEqual([true, false, true, true, true]);
     expect(rows.map(isBusy)).toEqual([false, true, false, false, false]);
+  });
+});
+
+describe("a game copied from another PS4", () => {
+  const src = "ps4://192.0.2.10/user/app/CUSA00001/app.pkg";
+  it("goes by its label, and is never offered over what is there", () => {
+    for (const code of ["already_installed", "exists"]) {
+      const row = fromQueueItem(qi({ status: "failed", code, label: "My game", request: { src } }));
+      expect([row.name, row.state, row.problem?.key]).toEqual(["My game", "failed", "install_state_already"]);
+      expect(canInstallOver(row)).toBe(false);
+    }
   });
 });
 

@@ -72,6 +72,27 @@ pub(crate) fn changes_ps4_minion(method: &str, path: &str) -> bool {
         )
 }
 
+/// A change of where the alerts go (`alerts.rs`), or a test message to it, however the path is
+/// written: those settings hold secrets, and messages leave the house. Reading them is fine: the
+/// answer never holds an address or a token.
+pub(crate) fn changes_alerts(method: &str, path: &str) -> bool {
+    !method.eq_ignore_ascii_case("GET")
+        && !method.eq_ignore_ascii_case("HEAD")
+        && reaches(path.split('?').next().unwrap_or(path), crate::alerts::ROUTE)
+}
+
+/// A change of the Home Assistant connection (`home_assistant.rs`: the broker's password, and
+/// whether Home Assistant may wake and rest a PS4), however the path is written. Reading it is
+/// fine: the password is never in the answer.
+pub(crate) fn changes_home_assistant(method: &str, path: &str) -> bool {
+    !method.eq_ignore_ascii_case("GET")
+        && !method.eq_ignore_ascii_case("HEAD")
+        && reaches(
+            path.split('?').next().unwrap_or(path),
+            crate::home_assistant::ROUTE,
+        )
+}
+
 /// A document the PS4 keeps for its devices that holds keys or passwords: every saved PS4
 /// (`consoles`, `state`), a device's settings backup, the Mesh Drives with their password hashes.
 fn is_key_document(name: &str) -> bool {
@@ -166,6 +187,11 @@ fn reaches(path: &str, route: &str) -> bool {
 /// MCP endpoint itself and the owner's switch for agents (`/mcp`, `/api/mcp/access`) are not in
 /// it: they are not for a tool to call.
 pub(crate) const ROUTES: &[(&str, &str)] = &[
+    ("GET", "/api/alerts"),
+    ("POST", "/api/alerts"),
+    ("DELETE", "/api/alerts/{id}"),
+    ("POST", "/api/alerts/{id}"),
+    ("POST", "/api/alerts/{id}/test"),
     ("GET", "/api/audit"),
     ("POST", "/api/bugreport"),
     ("POST", "/api/bugreport/ai-help"),
@@ -218,6 +244,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/fpkg/unchecked"),
     ("POST", "/api/fpkg/unchecked/delete"),
     ("POST", "/api/fpkg/unchecked/finish"),
+    ("GET", "/api/home-assistant"),
+    ("PUT", "/api/home-assistant"),
     ("GET", "/api/jobs"),
     ("GET", "/api/join"),
     ("POST", "/api/join/assign"),
@@ -405,6 +433,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/hw/info"),
     ("POST", "/api/ps4/install"),
     ("POST", "/api/ps4/install/cancel"),
+    ("POST", "/api/ps4/install/check"),
     ("GET", "/api/ps4/install/history"),
     ("POST", "/api/ps4/install/history/clear"),
     ("GET", "/api/ps4/install/links"),
@@ -421,6 +450,9 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/log-level"),
     ("POST", "/api/ps4/log-level"),
     ("GET", "/api/ps4/logs"),
+    ("GET", "/api/ps4/match"),
+    ("POST", "/api/ps4/match/saves"),
+    ("POST", "/api/ps4/match/saves/usb"),
     ("GET", "/api/ps4/minion"),
     ("PUT", "/api/ps4/minion"),
     ("GET", "/api/ps4/net/interfaces"),
@@ -441,6 +473,8 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/pair"),
     ("POST", "/api/ps4/payloads/send"),
     ("POST", "/api/ps4/peripheral"),
+    ("GET", "/api/ps4/play-history"),
+    ("POST", "/api/ps4/play-history/reset"),
     ("POST", "/api/ps4/power"),
     ("GET", "/api/ps4/power/telemetry"),
     ("POST", "/api/ps4/power/tick"),
@@ -501,6 +535,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/ps4/saves/backups"),
     ("POST", "/api/ps4/saves/backups/delete"),
     ("POST", "/api/ps4/saves/backups/name"),
+    ("GET", "/api/ps4/saves/backups/picture"),
     ("POST", "/api/ps4/saves/convert"),
     ("POST", "/api/ps4/saves/copy-to"),
     ("GET", "/api/ps4/saves/folders"),
@@ -553,6 +588,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/schedules/{id}"),
     ("POST", "/api/schedules/{id}/remove"),
     ("POST", "/api/schedules/{id}/run"),
+    ("POST", "/api/schedules/{id}/stop"),
     ("GET", "/api/settings"),
     ("PATCH", "/api/settings"),
     ("GET", "/api/settings-backup"),

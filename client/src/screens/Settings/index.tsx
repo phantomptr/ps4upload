@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router";
 import { AppWindow, Gamepad2, Search, TriangleAlert } from "lucide-react";
 import { EmptyState, Input, PageHeader, Tabs, tabId } from "../../components";
-import { Schedules } from "../../components/Schedules";
+import { Automations } from "../../components/Automations";
 import { SpeedLimit } from "../../components/SpeedLimitCard";
 import { AccessibilitySettings } from "../../components/settings/AccessibilitySettings";
+import { AlertsSettings } from "../../components/settings/AlertsSettings";
 import { AppUpdates } from "../../components/settings/AppUpdatesCard";
 import { BackupSettings } from "../../components/settings/BackupSettings";
 import { ExperimentalSettings } from "../../components/settings/ExperimentalSettings";
+import { HomeAssistantSettings } from "../../components/settings/HomeAssistantSettings";
 import { KeepAwakeSettings, keepsScreenOnly } from "../../components/settings/KeepAwakeSettings";
 import { LinuxGraphicsSettings } from "../../components/settings/LinuxGraphicsSettings";
 import { EngineSettings } from "../../components/settings/EngineSettings";
@@ -33,7 +35,7 @@ import { useTr } from "../../state/lang";
 import { useSelectedAddr } from "../../state/selectedConsole";
 import { trayPossible } from "../../state/tray";
 import { PlayAppInstall } from "../Play/PlayAppInstall";
-import { LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
+import { ConsoleSwitchSetting, LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
 import { Connecting, NoPs4, OnOtherScreens, Ps4Name, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
 import { SecureConnection } from "./SecureConnection";
 import { ArtworkCache, FolderSizesSetting, SystemFiles, UploadBehavior } from "./UploadSections";
@@ -85,6 +87,7 @@ export default function Settings() {
     setParams({ tab: "ps4" }, { replace: true });
   }, [tab, requested, selected, consoles, setParams]);
   const ps4 = settingsConsole(requested, consoles, selected);
+  const several = consoles.length > 1;
   const root = useRef<HTMLDivElement>(null);
   useScrollToSection(root, anchor, location.key);
 
@@ -92,7 +95,7 @@ export default function Settings() {
   const [search, setSearch] = useState({ text: "", at: "" });
   const query = anchor && search.at !== location.key ? "" : search.text;
   const searching = query.trim() !== "";
-  const groups = useMemo(() => [...appGroups(), ...(ps4 ? ps4Groups(ps4) : [])], [ps4]);
+  const groups = useMemo(() => [...appGroups(several), ...(ps4 ? ps4Groups(ps4) : [])], [ps4, several]);
   const shown = useMemo(
     () =>
       searching
@@ -186,7 +189,7 @@ export default function Settings() {
 }
 
 /** Settings › App: this device's preferences and the choices that are the same for every console. */
-function appGroups(): Group[] {
+function appGroups(several: boolean): Group[] {
   const tauri = isTauriEnv();
   const groups: Group[] = [
     {
@@ -197,6 +200,9 @@ function appGroups(): Group[] {
         { id: "language", titleKey: "language", full: true, node: <LanguagePicker /> },
         { id: "theme", titleKey: "theme_title", words: ["dark", "light", "theme"], node: <ThemePicker /> },
         { id: "scale", titleKey: "ui_scale_title", words: ["size", "zoom", "font"], node: <TextSizePicker /> },
+        ...(several
+          ? [{ id: "switch", titleKey: "settings_console_switch", words: ["switch", "console", "page"], node: <ConsoleSwitchSetting /> }]
+          : []),
         { id: "tv", titleKey: "tv_mode", words: ["tv", "controller", "couch"], node: <TvModeSettings /> },
         {
           id: "awake",
@@ -283,6 +289,27 @@ function appGroups(): Group[] {
           full: true,
           node: <NotificationSettings />,
         },
+        {
+          id: "alerts",
+          titleKey: "alerts_title",
+          words: ["alert", "phone", "push", "message", "ntfy", "discord", "telegram", "webhook", "quiet", "hot"],
+          full: true,
+          node: <AlertsSettings />,
+        },
+      ],
+    },
+    {
+      id: "home-assistant",
+      tab: "app",
+      titleKey: "ha_title",
+      entries: [
+        {
+          id: "homeassistant",
+          titleKey: "ha_title",
+          words: ["home assistant", "mqtt", "broker", "smart home", "wake", "rest", "temperature"],
+          full: true,
+          node: <HomeAssistantSettings />,
+        },
       ],
     },
     {
@@ -332,8 +359,8 @@ function appGroups(): Group[] {
     {
       id: "automation",
       tab: "app",
-      titleKey: "settings_group_automation",
-      entries: [{ id: "schedules", titleKey: "schedules_title", words: ["schedule", "backup", "cleanup", "reminder"], full: true, node: <Schedules /> }],
+      titleKey: "schedules_title",
+      entries: [{ id: "schedules", titleKey: "schedules_title", words: ["automation", "schedule", "backup", "cleanup", "reminder", "wake", "install", "rest", "night"], full: true, node: <Automations /> }],
     },
     {
       id: "experimental",

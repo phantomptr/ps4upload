@@ -117,7 +117,7 @@ export function usePlaySetup(address: string | null | undefined, opts: { poll?: 
   const read = connected ? now.user : null;
   const signIn = signInPhase(mark, read, now.bootSec);
   const signInWaitsRestart = signIn.kind === "restart" && (!read?.userId || read.userId >>> 0 === signIn.mark.uid >>> 0);
-  const states = setupStates({ connected, read, np: now.np, paired, on, restOk, played, signInWaitsRestart });
+  const states = setupStates({ connected, read, np: now.np, paired, stale: pairing.paired === true && stale, on, restOk, played, signInWaitsRestart });
 
   // The console is back from its restart with that user signed in: the run is over.
   const signInOver = signIn.kind === "back" && states.signin === "ok";

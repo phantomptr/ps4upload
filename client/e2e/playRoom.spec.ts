@@ -14,6 +14,9 @@ const FRIEND_LOBBY = "F".repeat(22);
 function roomEngine() {
   const s = {
     open: false,
+    registered: true,
+    /** Ben watches from the moment the room opens. */
+    ben: true,
     session: "idle",
     holder: null as null | "Ben",
     viewers: 16,
@@ -29,14 +32,14 @@ function roomEngine() {
       ? { key: "0f".repeat(16), code: "K7M2QX", url: "https://ps4upload.phantomptr.com/join/#room=abc&k=def&hub=ps4hub.phantomptr.com", urls: [], expires_in_s: 1800 }
       : null,
     guests: s.holder ? [{ id: 2, name: "Ben", player: 1, state: "playing", stream_seat: true, passed: true }] : [],
-    viewers: s.open && !s.holder ? [{ id: 2, name: "Ben", state: "watching", can_play: true }] : [],
+    viewers: s.open && s.ben && !s.holder ? [{ id: 2, name: "Ben", state: "watching", can_play: true }] : [],
     asks: [],
     settings: { max_players: 1, internet_invites: true, invites: "wifi" },
     room: { name: "Sam's room", visibility: "private", viewers_max: s.viewers, chat: s.chat, voice: "off" },
-    room_saved: { name: null, name_default: "Sam's room", player: null, player_default: "Sam", visibility: "private", size: 2 },
+    room_saved: { name: null, name_default: "Sam's room", player: null, player_default: "Sam", visibility: "private", size: 2, watch_only: false },
   });
   const answer = (path: string, req: Request) => {
-    if (path === "/api/ps4/rp/status") return { body: { registered: true, nickname: "PS4-123", session: s.session, session_id: 1 } };
+    if (path === "/api/ps4/rp/status") return { body: { registered: s.registered, nickname: "PS4-123", session: s.session, session_id: 1 } };
     if (path === "/api/ps4/rp/start") {
       s.session = "streaming";
       return { body: { ok: true, width: 1280, height: 720, fps: 30 } };
@@ -89,15 +92,118 @@ async function noHub(page: Page): Promise<void> {
   });
 }
 
-/** "Create a Play Room" to its end: the room opens once Remote Play runs. */
+/** "Share your screen with a friend": one press, and the room opens once Remote Play runs. */
 async function createRoom(page: Page): Promise<void> {
-  await page.getByTestId("room-setup-next").click();
-  await expect(page.getByTestId("room-setup-check-rp")).toHaveAttribute("data-ok", "yes");
-  await page.getByTestId("room-setup-next").click();
   await expect(page.getByTestId("room-setup-summary")).toContainText("2 players · Private");
   await page.getByTestId("pt-start-invite").click();
   await expect(page.getByTestId("pt-panel")).toBeVisible();
 }
+
+test("Share your screen with a friend: from Home, one press ends with the link to send", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await noHub(page);
+  await streamSocket(page);
+  const eng = roomEngine();
+  eng.s.ben = false;
+  await mockEngine(page, eng.answer);
+  await openScreen(page, "/home", "Home");
+  await page.getByTestId("home-play-share").click();
+
+  const card = page.getByTestId("pt-start");
+  await expect(card.getByRole("heading", { name: "Share your screen with a friend" })).toBeVisible();
+  // The friend needs a browser and nothing else; the app for the PS4 is folded and named optional.
+  await expect(card).toContainText("they open it in any browser. Nothing to install.");
+  await expect(page.getByTestId("room-play-app-fold")).toHaveText(/optional, not needed to share your screen/);
+  // Nothing is open before the press.
+  expect(eng.s.calls).toEqual([]);
+
+  await page.getByTestId("pt-start-invite").click();
+  const send = page.getByTestId("room-empty");
+  await expect(send).toContainText("Send this link to your friend");
+  // On screen, not somewhere under the picture that just started.
+  await expect(send.getByTestId("pt-copy")).toBeInViewport();
+  await expect(send.getByTestId("pt-url")).toContainText("ps4upload.phantomptr.com/join/");
+  await send.getByTestId("pt-copy").click();
+  await expect(send.getByTestId("pt-copy")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("ps4upload.phantomptr.com/join/");
+  expect(eng.s.calls.filter((c) => c.path === "/api/join/open")).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+for (const width of [1280, 390])
+  test(`Just watch: the room is opened so that friends only watch (${width}px)`, async ({ page }) => {
+    const { errors } = watchErrors(page);
+    await page.setViewportSize({ width, height: 844 });
+    await seedConsole(page);
+    await noHub(page);
+    await streamSocket(page);
+    const eng = roomEngine();
+    eng.s.ben = false;
+    await mockEngine(page, eng.answer);
+    await openScreen(page, "/home", "Home");
+    await page.getByTestId("home-play-share").click();
+    const may = page.getByRole("group", { name: "What can your friend do?" });
+    // As it always was, until the host picks otherwise.
+    await expect(may.getByRole("radio", { name: /^Play together/ })).toBeChecked();
+    await expect(page.getByTestId("room-local-mp-note")).toBeVisible();
+    await may.getByRole("radio", { name: /^Just watch/ }).check();
+    await expect(page.getByTestId("room-setup-summary")).toHaveText("Just watch · Private");
+    // Nothing about taking turns with the controller: nobody plays.
+    await expect(page.getByTestId("room-local-mp-note")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByTestId("pt-start-invite").click();
+    await expect(page.getByTestId("room-empty")).toContainText("Send this link to your friend");
+    const open = eng.s.calls.filter((c) => c.path === "/api/join/open");
+    expect(open).toHaveLength(1);
+    expect(open[0].body.room).toMatchObject({ watch_only: true });
+    expect(errors).toEqual([]);
+  });
+
+test("sharing with Play not set up: the button leads to Set up, which leads back", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await noHub(page);
+  const eng = roomEngine();
+  eng.s.registered = false;
+  await mockEngine(page, eng.answer);
+  await openScreen(page, "/play", "Play");
+  await expect(page.getByTestId("play-share-open")).toBeInViewport();
+  await page.getByTestId("play-share-open").click();
+  await expect(page.getByTestId("room-setup-left")).toContainText(/\d of \d steps are done/);
+  await expect(page.getByTestId("pt-start-invite")).toHaveCount(0);
+  // Said once on the page, not by the stream's card as well.
+  await expect(page.getByTestId("play-open-setup")).toHaveCount(0);
+  await page.getByTestId("room-setup-play").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up Play" })).toBeVisible();
+  await expect(page.getByTestId("play-setup-to-share")).toHaveCount(0);
+  eng.s.registered = true;
+  await page.getByTestId("play-setup-to-share").click({ timeout: 15_000 });
+  await expect(page.getByTestId("pt-start-invite")).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test("looking at Your room while a stream runs opens no room", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await noHub(page);
+  await streamSocket(page);
+  const eng = roomEngine();
+  eng.s.session = "streaming";
+  await mockEngine(page, eng.answer);
+  await openScreen(page, "/play?mode=together", "Play");
+  // The stream plays here, as it does when the Rooms tab is pressed while playing.
+  await page.getByRole("button", { name: "Show it here" }).click();
+  await expect(page.getByTestId("rp-toolbar")).toBeVisible();
+  await expect(page.getByTestId("pt-start-invite")).toHaveText("Get the link");
+  await page.waitForTimeout(2500);
+  expect(eng.s.calls.map((c) => c.path)).toEqual([]);
+  await page.getByTestId("pt-start-invite").click();
+  await expect(page.getByTestId("pt-panel")).toBeVisible();
+  expect(eng.s.calls.filter((c) => c.path === "/api/join/open")).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
 
 test("create your room, pass the controller to someone watching, take it back, close the room", async ({ page }) => {
   const { errors } = watchErrors(page);
@@ -110,6 +216,8 @@ test("create your room, pass the controller to someone watching, take it back, c
 
   // One controller on this PS4: no size to pick, one friend at a time.
   await expect(page.getByTestId("room-local-mp-note")).toContainText("One friend plays at a time");
+  await page.getByTestId("room-setup-change").click();
+  await expect(page.getByTestId("room-create")).toBeVisible();
   await expect(page.getByTestId("room-size")).toHaveCount(0);
   await createRoom(page);
   await expect(page.getByTestId("pt-url")).toContainText("ps4upload.phantomptr.com/join/");

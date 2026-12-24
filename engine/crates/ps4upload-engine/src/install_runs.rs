@@ -60,7 +60,8 @@ pub struct Run {
     pub id: String,
     pub addr: String,
     /// `console` (a package already on the PS4), `stream` (this computer), `remote` (a saved
-    /// network source) or `link` (an http(s) link the PS4 downloads itself).
+    /// network source), `ps4` (installed on another PS4) or `link` (an http(s) link the PS4
+    /// downloads itself).
     pub source: String,
     pub src: String,
     /// `running`, `done` or `failed`.
@@ -154,6 +155,16 @@ pub fn go_on(st: &AppState) {
             },
         );
     }
+}
+
+/// The runs in memory, the oldest first: those that run, and the last ones that ended.
+pub(crate) fn recent() -> Vec<Run> {
+    runs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|r| r.lock().unwrap_or_else(|e| e.into_inner()).clone())
+        .collect()
 }
 
 /// Whether an install the engine follows runs on `host` (lower case).

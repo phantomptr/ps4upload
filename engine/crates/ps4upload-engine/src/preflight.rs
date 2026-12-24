@@ -53,6 +53,9 @@ pub struct PreflightItem {
     pub package: Option<Package>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub why: String,
+    /// `later_part` when it is a later part of a package, which installs only with its first part.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub reason: &'static str,
     pub checks: Vec<Check>,
     /// Every check is `ok`.
     pub ok: bool,
@@ -97,6 +100,7 @@ pub fn evaluate(
             file,
             package: None,
             why: String::new(),
+            reason: "",
             checks: Vec::new(),
             ok: false,
         };
@@ -110,6 +114,9 @@ pub fn evaluate(
             }
             Ok(p) => p,
             Err(why) => {
+                if why == crate::split_pkg::LATER_PART {
+                    item.reason = "later_part";
+                }
                 item.why = why;
                 item.checks.push(check("package", "warn", json!({})));
                 out.push(item);
@@ -209,7 +216,7 @@ pub struct PreflightBody {
 }
 
 /// `POST /api/ps4/install/preflight {addr, paths:[<.pkg on this computer>]}` → `{firmware, free,
-/// need, ok, items:[{path, file, package, why?, ok, checks:[{check, state, ...}]}]}`: what stands
+/// need, ok, items:[{path, file, package, why?, reason?, ok, checks:[{check, state, ...}]}]}`: what stands
 /// in the way of installing these packages on the PS4, in the order given. Each `check` is
 /// `package` (it can be read and installed), `space` (`need`, `need_total` for it and the ones
 /// before it, `free` on the internal storage), `firmware` (`required`, `firmware`), `installed`

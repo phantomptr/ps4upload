@@ -52,7 +52,7 @@ const STORE_KEYS: Record<string, string> = {
 
 /** Moves everything kept for the PS4, then switches to it: its screens read the new address with
  *  everything there already. */
-async function switchTo(from: string, to: string): Promise<void> {
+export async function switchTo(from: string, to: string): Promise<void> {
   if (useMovedStore.getState().moving) return;
   useMovedStore.setState({ moving: true, error: null });
   logAction(`console moved: ${from} -> ${to}`);

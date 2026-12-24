@@ -1252,3 +1252,65 @@ async fn packages_on_the_ps4_are_listed_with_what_is_in_them() {
     );
     assert_eq!(v["truncated"], false);
 }
+
+/// A package in parts is one package: listed as its first file, with the others named.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_package_in_parts_on_the_ps4_is_listed_once() {
+    use crate::library::fixture;
+    let node = TestNode::start().await;
+    let whole = fixture::bytes(&fixture::Pkg::default());
+    let cut = whole.len() - 40;
+    node.put("/mnt/usb0/a/Game_0.pkg", whole[..cut].to_vec());
+    node.put("/mnt/usb0/a/Game_1.pkg", whole[cut..].to_vec());
+    // A whole package that only looks like the next part.
+    node.put("/mnt/usb0/a/Game_2.pkg", whole.clone());
+    node.put("/mnt/usb0/b/Game.pkg", whole[..cut].to_vec());
+    node.put("/mnt/usb0/b/Game.pkg.0", whole[cut..].to_vec());
+    node.put("/mnt/usb0/d/Game.pkg.001", whole[..cut].to_vec());
+    node.put("/mnt/usb0/d/Game.pkg.002", whole[cut..].to_vec());
+    // One of its parts is not there: cut off, as before.
+    node.put("/mnt/usb0/c/Game_0.pkg", whole[..cut].to_vec());
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(a, "GET", "/api/ps4/packages?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    let got: Vec<_> = v["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["path"].as_str().unwrap(),
+                p["size"].as_u64().unwrap() as usize,
+                p["incomplete"].as_bool().unwrap(),
+                p["parts"].clone(),
+            )
+        })
+        .collect();
+    let none = serde_json::Value::Null;
+    assert_eq!(
+        got,
+        [
+            (
+                "/mnt/usb0/a/Game_0.pkg",
+                whole.len(),
+                false,
+                json!(["/mnt/usb0/a/Game_0.pkg", "/mnt/usb0/a/Game_1.pkg"])
+            ),
+            ("/mnt/usb0/a/Game_2.pkg", whole.len(), false, none.clone()),
+            (
+                "/mnt/usb0/b/Game.pkg",
+                whole.len(),
+                false,
+                json!(["/mnt/usb0/b/Game.pkg", "/mnt/usb0/b/Game.pkg.0"])
+            ),
+            ("/mnt/usb0/c/Game_0.pkg", cut, true, none),
+            (
+                "/mnt/usb0/d/Game.pkg.001",
+                whole.len(),
+                false,
+                json!(["/mnt/usb0/d/Game.pkg.001", "/mnt/usb0/d/Game.pkg.002"])
+            ),
+        ],
+        "{v}"
+    );
+}

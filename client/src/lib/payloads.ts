@@ -25,6 +25,18 @@ export interface RecentPayload {
   error?: string;
 }
 
+/** What runs on a PS4 and starts its ELF loader, as the person said it (the app can't tell before
+ *  the helper runs). GoldHEN: the app starts it through port 9090 when a helper send finds none;
+ *  nexHEN brings its own. */
+export type LoaderHost = "goldhen" | "nexhen";
+
+/** What the person said of a PS4: what runs on it, and its firmware where it doesn't say it
+ *  itself. */
+export interface LoaderSaid {
+  runs?: LoaderHost;
+  firmware?: string;
+}
+
 export interface PayloadsStored {
   recent: RecentPayload[];
   /** Loader port per PS4 address: where Payloads sends. */
@@ -32,6 +44,8 @@ export interface PayloadsStored {
   /** The helper's own port per PS4 address, where the person typed another one than the ELF
    *  loader's (Connection). Never GoldHEN's: there every payload shares one process. */
   helperPorts: Record<string, number>;
+  /** What was said of each PS4, by address. */
+  said: Record<string, LoaderSaid>;
 }
 
 export function validPort(n: unknown): n is number {
@@ -48,9 +62,22 @@ export function portChoice(port: number): "9021" | "9090" | "custom" {
   return port === ELF_LOADER_PORT ? "9021" : port === GOLDHEN_PORT ? "9090" : "custom";
 }
 
+function parseSaid(v: unknown): Record<string, LoaderSaid> {
+  const out: Record<string, LoaderSaid> = {};
+  for (const [addr, x] of Object.entries(v && typeof v === "object" ? v : {})) {
+    const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    const one: LoaderSaid = {
+      ...(o.runs === "goldhen" || o.runs === "nexhen" ? { runs: o.runs } : {}),
+      ...(typeof o.firmware === "string" && o.firmware ? { firmware: o.firmware } : {}),
+    };
+    if (one.runs || one.firmware) out[addr] = one;
+  }
+  return out;
+}
+
 /** The stored state, with anything unreadable left out. */
 export function parseStored(raw: string | null): PayloadsStored {
-  const empty: PayloadsStored = { recent: [], ports: {}, helperPorts: {} };
+  const empty: PayloadsStored = { recent: [], ports: {}, helperPorts: {}, said: {} };
   if (!raw) return empty;
   try {
     const p = JSON.parse(raw) as Partial<Record<keyof PayloadsStored, unknown>>;
@@ -73,7 +100,7 @@ export function parseStored(raw: string | null): PayloadsStored {
     const portsOf = (v: unknown, ok: (n: unknown) => n is number): Record<string, number> =>
       Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter((e): e is [string, number] => ok(e[1])));
     // Before 0.0.36 one port was for both: one the person typed goes on for the helper too.
-    return { recent, ports: portsOf(p.ports, validPort), helperPorts: portsOf(p.helperPorts ?? p.ports, validHelperPort) };
+    return { recent, ports: portsOf(p.ports, validPort), helperPorts: portsOf(p.helperPorts ?? p.ports, validHelperPort), said: parseSaid(p.said) };
   } catch {
     return empty;
   }
@@ -102,6 +129,8 @@ interface PayloadsState extends PayloadsStored {
   /** Where the helper goes: the ELF loader, unless another port was typed for it. */
   helperPortFor: (addr: string) => number;
   setHelperPort: (addr: string, port: number) => void;
+  /** What runs on a PS4 (null: not sure), or its firmware. */
+  say: (addr: string, what: { runs?: LoaderHost | null; firmware?: string }) => void;
   /** A PS4 that answers at a new address keeps its ports. */
   movePorts: (from: string, to: string) => void;
   /** Back to the defaults (the PS4 is taken off the list). */
@@ -112,10 +141,10 @@ interface PayloadsState extends PayloadsStored {
 }
 
 function save(s: PayloadsStored) {
-  safeSetItem(PAYLOADS_STORAGE_KEY, JSON.stringify({ recent: s.recent, ports: s.ports, helperPorts: s.helperPorts }));
+  safeSetItem(PAYLOADS_STORAGE_KEY, JSON.stringify({ recent: s.recent, ports: s.ports, helperPorts: s.helperPorts, said: s.said }));
 }
 
-function without(ports: Record<string, number>, addr: string): Record<string, number> {
+function without<T>(ports: Record<string, T>, addr: string): Record<string, T> {
   const { [addr]: _gone, ...rest } = ports;
   return rest;
 }
@@ -136,17 +165,25 @@ export const usePayloadsStore = create<PayloadsState>((set, get) => ({
     save({ ...get(), helperPorts });
     set({ helperPorts });
   },
+  say: (addr, what) => {
+    const { runs, firmware, ...rest } = { ...get().said[addr], ...what };
+    const one: LoaderSaid = { ...rest, ...(runs ? { runs } : {}), ...(firmware ? { firmware } : {}) };
+    const said = { ...without(get().said, addr), ...(one.runs || one.firmware ? { [addr]: one } : {}) };
+    save({ ...get(), said });
+    set({ said });
+  },
   movePorts: (from, to) => {
-    const { ports, helperPorts } = get();
+    const { ports, helperPorts, said } = get();
     const next = {
       ports: ports[from] ? { ...without(ports, from), [to]: ports[from] } : ports,
       helperPorts: helperPorts[from] ? { ...without(helperPorts, from), [to]: helperPorts[from] } : helperPorts,
+      said: said[from] ? { ...without(said, from), [to]: said[from] } : said,
     };
     save({ ...get(), ...next });
     set(next);
   },
   forgetPorts: (addr) => {
-    const next = { ports: without(get().ports, addr), helperPorts: without(get().helperPorts, addr) };
+    const next = { ports: without(get().ports, addr), helperPorts: without(get().helperPorts, addr), said: without(get().said, addr) };
     save({ ...get(), ...next });
     set(next);
   },

@@ -1,6 +1,6 @@
 //! The audit log, as the sibling app's: every request that changes something (not a GET, not the
 //! Remote Play controller's stream of input), with when, what, on which PS4, who asked (the app,
-//! an AI assistant over MCP, the install queue or a schedule) and how it ended.
+//! an AI assistant over MCP, the install queue, a schedule or Home Assistant) and how it ended.
 //!
 //! `GET /api/audit?limit=` → `{"entries":[{"at_ms","method","path","addr","via","status","ms"}]}`,
 //! newest first. Kept in memory (the last [`KEEP`]) and in `<data>/audit.jsonl` (cut back to the
@@ -28,7 +28,8 @@ pub const KEEP: usize = 2000;
 pub const FILE_MAX: u64 = 4 << 20;
 /// A JSON body larger than this is not read for its `addr`.
 const BODY_PEEK: usize = 64 << 10;
-/// The header an internal caller names itself with: "mcp", "queue", "schedule", "minion".
+/// The header an internal caller names itself with: "mcp", "queue", "schedule", "minion",
+/// "home_assistant".
 pub const VIA_HEADER: &str = "x-ps4upload-via";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -137,7 +138,10 @@ pub(crate) fn body_len(req: &Request) -> Option<u64> {
 
 /// Who may name itself as the asker: the engine's own callers.
 fn is_via(v: &str) -> bool {
-    matches!(v, "mcp" | "queue" | "schedule" | "minion")
+    matches!(
+        v,
+        "mcp" | "queue" | "schedule" | "minion" | "home_assistant"
+    )
 }
 
 fn addr_in_query(q: Option<&str>) -> Option<String> {
@@ -156,6 +160,52 @@ fn addr_in_json(bytes: &[u8]) -> Option<String> {
         .iter()
         .find_map(|k| v.get(*k).and_then(|x| x.as_str()).map(str::to_string))
         .filter(|s| !s.is_empty() && s.len() <= 64)
+}
+
+/// The PS4s the changes running now are about (host, lower case), one entry each.
+static CHANGING: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// A change that runs, until it is dropped: ended, or its caller went away.
+pub(crate) struct Changing(Vec<String>);
+
+impl Changing {
+    pub(crate) fn begin(addrs: impl IntoIterator<Item = String>) -> Changing {
+        let hosts: Vec<String> = addrs
+            .into_iter()
+            .map(|a| ps4upload_ava1::client::host_of(&a).to_ascii_lowercase())
+            .collect();
+        let mut g = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+        g.extend(hosts.iter().cloned());
+        Changing(hosts)
+    }
+}
+
+impl Drop for Changing {
+    fn drop(&mut self) {
+        let mut g = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+        for h in &self.0 {
+            if let Some(at) = g.iter().position(|x| x == h) {
+                g.swap_remove(at);
+            }
+        }
+    }
+}
+
+/// Whether a change of the PS4 at `addr` runs now: a save copied by hand, files moved, a payload
+/// sent... (What goes on after its answer, an upload or an install, has a list of its own.)
+pub(crate) fn changing(addr: &str) -> bool {
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    CHANGING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&host)
+}
+
+/// The other PS4 of a copy between two (`to`).
+fn to_in_json(bytes: &[u8]) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let to = v.get("to")?.as_str()?;
+    (!to.is_empty() && to.len() <= 64).then(|| to.to_string())
 }
 
 /// The middleware: records each request [`recorded`] says to keep.
@@ -179,11 +229,13 @@ pub async fn record(req: Request, next: Next) -> Response {
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("application/json"));
     let small = body_len(&req).is_some_and(|n| n <= BODY_PEEK as u64);
+    let mut to = None;
     let req = if addr.is_none() && is_json && small {
         let (parts, body) = req.into_parts();
         match to_bytes(body, BODY_PEEK).await {
             Ok(bytes) => {
                 addr = addr_in_json(&bytes);
+                to = to_in_json(&bytes);
                 Request::from_parts(parts, Body::from(bytes))
             }
             Err(_) => Request::from_parts(parts, Body::empty()),
@@ -192,7 +244,10 @@ pub async fn record(req: Request, next: Next) -> Response {
         req
     };
     let started = Instant::now();
+    // An automation's own requests are not work somebody else does there.
+    let running = (via != "schedule").then(|| Changing::begin(addr.iter().cloned().chain(to)));
     let resp = next.run(req).await;
+    drop(running);
     let at_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64);
@@ -230,7 +285,7 @@ mod tests {
 
     #[test]
     fn the_engines_own_callers_are_named() {
-        for v in ["mcp", "queue", "schedule", "minion"] {
+        for v in ["mcp", "queue", "schedule", "minion", "home_assistant"] {
             assert!(is_via(v), "{v}");
         }
         assert!(!is_via("app") && !is_via("") && !is_via("someone"));

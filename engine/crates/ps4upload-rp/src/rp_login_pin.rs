@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
 
-use crate::rp_session::auth_encrypt;
+use crate::rp_session::{auth_encrypt, Ambassador};
 
 pub(crate) const CTRL_LOGIN_PIN_REQ: u16 = 0x0004;
 pub(crate) const CTRL_LOGIN_PIN_REP: u16 = 0x8004;
@@ -79,7 +79,7 @@ pub(crate) fn ctrl_message(
     kind: u16,
     payload: &[u8],
     brt: &[u8; 16],
-    amb: &[u8; 16],
+    amb: &Ambassador,
     counter: u64,
 ) -> Vec<u8> {
     let mut m = Vec::with_capacity(8 + payload.len());
@@ -152,7 +152,7 @@ impl PinFlow {
         &mut self,
         w: &mut dyn Write,
         brt: &[u8; 16],
-        amb: &[u8; 16],
+        amb: &Ambassador,
         counter_local: &mut u64,
         prompt: &mut dyn PasscodePrompt,
     ) -> Result<bool> {
@@ -184,12 +184,16 @@ pub(crate) mod test_support {
     //! A fake console's side of ctrl, for the stream tests.
     use super::*;
     use crate::rp_session::auth_decrypt;
+    use crate::rp_version::RpVersion;
     use std::collections::VecDeque;
     use std::io::Read;
     use std::net::TcpStream;
 
     pub const BRT: [u8; 16] = [7u8; 16];
-    pub const AMB: [u8; 16] = [9u8; 16];
+    pub const AMB: Ambassador = Ambassador {
+        version: RpVersion::V10,
+        bytes: [9u8; 16],
+    };
 
     /// A console's ctrl message: its payload encrypted on the console's counter.
     pub fn console_msg(kind: u16, payload: &[u8], counter: &mut u64) -> Vec<u8> {

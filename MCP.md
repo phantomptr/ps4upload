@@ -64,6 +64,10 @@ codex mcp add ps4upload --url http://127.0.0.1:19310/mcp
 codex mcp list
 ```
 
+PS4Upload asks you before it uninstalls, deletes, overwrites or sends something. Codex shows that question
+only when its approvals are on (`approval_policy = "on-request"`). With **Full Access**
+(`approval_policy = "never"`) Codex answers no by itself, and nothing is done.
+
 ### OpenCode
 
 ```sh
@@ -164,7 +168,9 @@ capability), the engine asks you before these run, whatever the agent decided: `
 `files_copy`, `files_move` and `files_extract` with `overwrite`, and `queue_resume` with `reinstall`
 (it uninstalls the game first), and `saves_auto_backup_set` with `keep` (older automatic save backups
 go). You see which PS4, what, and its arguments, a long value by its start
-and its end, with how much is left out. **Allow it once** is already ticked, so **Accept** is your yes
+and its end, with how much is left out. Automations (`/api/schedules`: what the engine does by itself at
+a set time) have no tool of their own: an agent adds, changes, starts and removes them through
+`api_request`, so each of those is asked about too, with its steps. **Allow it once** is already ticked, so **Accept** is your yes
 and **Decline** your no. A yes is good for that one call, once, for five minutes.
 
 If the client closes the question, can't show it, or answers it by itself (within a second, sooner than
@@ -204,6 +210,9 @@ directly, since the API has no password.
   for `rp_start` only when you want a stream. `rp_frame` takes the picture from the app's Remote
   Play screen when it shows the stream, otherwise from the stream through Go live's ffmpeg when it
   is installed. Not tried on a PS4 yet.
+- **Alerts and Home Assistant.** An agent may read where alerts go and how the Home Assistant
+  connection is, without the addresses, tokens and password in them. Changing either, or sending a
+  test alert, is refused: do that in the app under **Settings**.
 - **Launching and closing games** (`games_launch`, `games_stop`) are refused unless you turned
   launching games on in the app under Settings › Experimental: a launch once crashed the PS4's home
   screen.

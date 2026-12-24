@@ -103,7 +103,7 @@ export function TailscaleSettings() {
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs text-[var(--color-muted)]" data-testid="tailscale-ps4-step">
-          {tr("tn_app_ps4_step", { panel: tr("tn_title_ps4") })}
+          {tr("tn_app_ps4_step", { panel: tr("cs_reach_tailscale") })}
         </p>
         <Button size="sm" variant="ghost" leftIcon={<Cable size={14} />} onClick={() => navigate("/connection")}>
           {tr("tn_open_connection")}

@@ -25,6 +25,16 @@ export function baseName(path: string): string {
   return n === "/" ? "/" : n.slice(n.lastIndexOf("/") + 1);
 }
 
+/** Whether something put into `dest` can show in the list of `folder`: there, above it (a folder sent
+ *  that `folder` is in) or below it. A place nobody named counts as anywhere. */
+export function touchesFolder(dest: string | undefined, folder: string): boolean {
+  if (!dest) return true;
+  const inside = (a: string, b: string) => a === b || b === "/" || a.startsWith(`${b}/`);
+  const d = normalize(dest);
+  const f = normalize(folder);
+  return inside(d, f) || inside(f, d);
+}
+
 /** The breadcrumb trail: `/data/pkg` → [{name:"/",path:"/"},{name:"data",path:"/data"},…]. */
 export function crumbs(path: string): { name: string; path: string }[] {
   const n = normalize(path);
@@ -35,6 +45,20 @@ export function crumbs(path: string): { name: string; path: string }[] {
     out.push({ name: part, path: acc });
   }
   return out;
+}
+
+/** Outside the folders the helper reads for anyone (its path_policy.c WRITE_ROOTS: the data folder,
+ *  USB and extended storage): the PS4's own files, games and saves, read only when that is allowed. */
+export function needsSystemRead(path: string): boolean {
+  return !/^\/(?:data|user\/data|mnt\/usb[0-7]|mnt\/ext[01])(?:\/|$)/.test(normalize(path));
+}
+
+/** What was typed as a folder on the PS4 (a missing first slash is added), or null for what is none:
+ *  nothing, `C:\\games`, `smb://nas`. */
+export function typedPath(raw: string): string | null {
+  const t = raw.trim();
+  if (!t || t.includes("\\") || /^[a-z][a-z0-9+.-]*:/i.test(t)) return null;
+  return normalize(t);
 }
 
 /** A new name for a file or folder: not empty, no "/", not "." or "..". */

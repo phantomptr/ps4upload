@@ -39,9 +39,11 @@ int takeover_port_answers(int port) {
     return rc == 0;
 }
 
-static int flag_write(uint64_t id) {
-    char tmp[] = PS4UPLOAD_TAKEOVER_FLAG ".tmp", buf[32];
+static int id_write(const char *path, uint64_t id) {
+    char tmp[128], buf[32];
     int n = snprintf(buf, sizeof buf, "%" PRIu64 "\n", id), fd;
+    /* (Its own name for each helper: two that start at once never write into one file.) */
+    snprintf(tmp, sizeof tmp, "%s.%" PRIu64 ".tmp", path, id);
     fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) return -1;
     if (write(fd, buf, (size_t)n) != n) {
@@ -51,14 +53,16 @@ static int flag_write(uint64_t id) {
     }
     (void)fsync(fd);
     close(fd);
-    return rename(tmp, PS4UPLOAD_TAKEOVER_FLAG) == 0 ? 0 : -1; /* same folder */
+    if (rename(tmp, path) == 0) return 0; /* same folder */
+    (void)unlink(tmp);
+    return -1;
 }
 
-/* 1 and the id when the flag exists and reads. */
-static int flag_read(uint64_t *id) {
+/* 1 and the id when the file exists and reads. */
+static int id_read(const char *path, uint64_t *id) {
     char buf[32];
     ssize_t n;
-    int fd = open(PS4UPLOAD_TAKEOVER_FLAG, O_RDONLY);
+    int fd = open(path, O_RDONLY);
     if (fd < 0) return 0;
     n = read(fd, buf, sizeof buf - 1);
     close(fd);
@@ -68,11 +72,22 @@ static int flag_read(uint64_t *id) {
     return *id != 0;
 }
 
+static int flag_write(uint64_t id) { return id_write(PS4UPLOAD_TAKEOVER_FLAG, id); }
+static int flag_read(uint64_t *id) { return id_read(PS4UPLOAD_TAKEOVER_FLAG, id); }
+
+/* Which helper started last, 0 when none said so (a helper from before 14.0.0 never does). */
+static uint64_t owner_read(void) {
+    uint64_t id = 0;
+    return id_read(PS4UPLOAD_TAKEOVER_OWNER, &id) ? id : 0;
+}
+
 int takeover_claim(uint64_t my_id, int port) {
     int waited;
+    uint64_t before = owner_read(), now;
     if (!takeover_port_answers(port)) {
         /* Nothing serves: a flag left by a crash or a reboot is not a request. */
         (void)unlink(PS4UPLOAD_TAKEOVER_FLAG);
+        (void)id_write(PS4UPLOAD_TAKEOVER_OWNER, my_id);
         start_tracef("TAKEOVER port %d free", port);
         return 0;
     }
@@ -91,7 +106,16 @@ int takeover_claim(uint64_t my_id, int port) {
             start_trace("TAKEOVER the other helper is stopping: waiting for it");
         }
         usleep(TAKEOVER_STEP_MS * 1000);
+        /* Another helper sent at the same time was faster: it runs now, and there is nothing to wait
+         * for. (Its port looks like the old one's that is still stopping.) */
+        now = owner_read();
+        if (now != before && now != 0) {
+            start_tracef("TAKEOVER another new helper %" PRIu64 " took over first", now);
+            if (flag_read(&seen) && seen == my_id) (void)unlink(PS4UPLOAD_TAKEOVER_FLAG);
+            return -1;
+        }
         if (!takeover_port_answers(port)) {
+            (void)id_write(PS4UPLOAD_TAKEOVER_OWNER, my_id);
             start_tracef("TAKEOVER port %d released after %d ms", port, waited + TAKEOVER_STEP_MS);
             return 0;
         }

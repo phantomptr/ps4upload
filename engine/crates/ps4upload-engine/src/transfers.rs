@@ -677,6 +677,15 @@ impl Transfers {
             .collect()
     }
 
+    /// The transfers the engine's queue runs: it speaks of them (alert_watch.rs).
+    pub fn queued_ids(&self) -> HashSet<String> {
+        self.items()
+            .iter()
+            .filter(|i| i.queued)
+            .map(|i| i.view.id.clone())
+            .collect()
+    }
+
     /// The PS4s an upload waits for: one that runs and has not moved for a while, and one that
     /// goes on by itself when its PS4 is back.
     pub fn waits_for(&self) -> Vec<String> {

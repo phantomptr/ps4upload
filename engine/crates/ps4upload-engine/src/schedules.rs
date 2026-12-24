@@ -1,17 +1,24 @@
-//! Scheduled tasks, run by the engine at a time of day: `GET/POST /api/schedules`,
-//! `POST /api/schedules/{id}`, `POST /api/schedules/{id}/remove`, `POST /api/schedules/{id}/run`.
+//! Automations (scheduled tasks), run by the engine at a time of day: `GET/POST /api/schedules`,
+//! `POST /api/schedules/{id}`, `POST /api/schedules/{id}/remove`, `POST /api/schedules/{id}/run`,
+//! `POST /api/schedules/{id}/stop`.
 //!
 //! A task is daily, weekly (on chosen days) or once, at a wall-clock time of the person's clock,
-//! and does one thing: `save_backup` (a pass of the automatic save backups for a PS4),
-//! `cleanup_scan` (look for leftovers on a PS4: nothing is deleted), `rest` (put a PS4 in rest
-//! mode, only when nothing runs on it) or `reminder` (only a note in the app's Activity).
+//! and does a list of `steps` for a PS4 (automations.rs): wake it, install new packages from a
+//! folder, run the queue, back up saves, look for leftovers, rest mode, or only a reminder. One
+//! step alone is kept as the `action` it was before there were steps (`save_backup`,
+//! `cleanup_scan`, `rest`, `reminder`); every other list has the action `steps`.
 //!
-//! The engine runs them, so they happen with no app window open while the engine runs. A run that
-//! came due while the engine was not running is not done late (more than 15 minutes): it is marked
-//! missed, and the app shows it. The clock: the engine keeps the offset from UTC that the app last
-//! sent (`tz_offset_min`, minutes east of UTC); a client that sends a different one (summer time)
-//! moves every task with it. Kept in `<data dir>/schedules.json`.
+//! The engine runs them, so they happen with no app window open while the engine runs. On one PS4
+//! they run one at a time: one that comes due meanwhile is next. A run that came due while the
+//! engine was not running is not done late (more than 15 minutes): it is marked missed, and the
+//! app shows it. A run the engine was closed in the middle of is not started again.
+//!
+//! The clock: each task keeps the time zone of the app that made it (`tz`, `Europe/Berlin`), so
+//! summer time needs nobody. A task from before that takes the zone of the next app that looks; a
+//! client that only sends an offset from UTC (`tz_offset_min`, minutes east) moves the tasks that
+//! have no zone. Kept in `<data dir>/schedules.json`.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -22,10 +29,13 @@ use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::{header, Method, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
+use jiff::tz::{Offset, TimeZone};
+use jiff::{civil, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+use crate::automations::{check_steps, Memory, Step, StepResult};
 use crate::{api_err, AppState};
 
 pub const FILE: &str = "schedules.json";
@@ -40,8 +50,8 @@ const WRONG_CLOCK_MS: u64 = 2 * DAY_MS as u64;
 /// 2026-12-01, before there was a PS4Upload: an earlier time is from a clock not set yet (a small
 /// computer starts at 1970 until it has asked the network), and says nothing about any task.
 const CLOCK_SET_MS: u64 = 1_796_083_200_000;
-/// The longest a task's work is followed (a big cleanup scan, a long backup).
-const MAX_RUN: Duration = Duration::from_secs(2 * 60 * 60);
+/// How often a task's work is looked at while it runs.
+const POLL: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -50,11 +60,44 @@ pub enum Action {
     CleanupScan,
     Rest,
     Reminder,
+    /// Its `steps`, in order.
+    Steps,
 }
 
 impl Action {
-    fn needs_console(self) -> bool {
-        self != Action::Reminder
+    /// As it is stored, and as alerts.rs knows it.
+    fn name(self) -> &'static str {
+        match self {
+            Action::SaveBackup => "save_backup",
+            Action::CleanupScan => "cleanup_scan",
+            Action::Rest => "rest",
+            Action::Reminder => "reminder",
+            Action::Steps => "steps",
+        }
+    }
+
+    /// The one step it stands for.
+    fn step(self) -> Option<Step> {
+        Some(match self {
+            Action::SaveBackup => Step::BackUpSaves,
+            Action::CleanupScan => Step::CleanupScan,
+            Action::Rest => Step::Rest,
+            Action::Reminder => Step::Reminder,
+            Action::Steps => return None,
+        })
+    }
+
+    /// The action that does just `steps`, else [`Action::Steps`].
+    fn of(steps: &[Step]) -> Action {
+        [
+            Action::SaveBackup,
+            Action::CleanupScan,
+            Action::Rest,
+            Action::Reminder,
+        ]
+        .into_iter()
+        .find(|a| a.step().as_slice() == steps)
+        .unwrap_or(Action::Steps)
     }
 }
 
@@ -79,6 +122,28 @@ pub struct RunResult {
     /// Figures: backed-up games, leftovers found and their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub figures: Option<Value>,
+    /// How each step went, in order. (None from an engine before 0.0.39, or a run cut off.)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<StepResult>,
+}
+
+impl RunResult {
+    /// A run that did `steps`.
+    fn of(steps: Vec<StepResult>) -> RunResult {
+        let failed = steps.iter().find(|s| !s.ok);
+        RunResult {
+            at_ms: crate::logs::now_ms(),
+            ok: failed.is_none(),
+            message: steps
+                .iter()
+                .map(StepResult::words)
+                .collect::<Vec<_>>()
+                .join("; "),
+            reason: failed.map(|s| s.reason.clone().unwrap_or_else(|| s.code.clone())),
+            figures: steps.iter().find_map(|s| s.figures.clone()),
+            steps,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -86,7 +151,10 @@ pub struct Task {
     pub id: String,
     pub label: String,
     pub action: Action,
-    /// The PS4 (every action but `reminder`).
+    /// What it does, for the action `steps`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<Step>,
+    /// The PS4 (every task but one that only reminds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub addr: Option<String>,
     pub repeat: Repeat,
@@ -99,6 +167,9 @@ pub struct Task {
     /// When, for `once`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at_ms: Option<u64>,
+    /// The time zone `time` is in, as its IANA name; None: the offset the engine keeps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tz: Option<String>,
     pub enabled: bool,
     /// Runs due before this are neither run nor missed (added, or switched on, then).
     pub armed_ms: u64,
@@ -110,6 +181,37 @@ pub struct Task {
     /// The latest run that came due while the engine could not start it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub missed_ms: Option<u64>,
+    /// It runs since then. Still there when the engine starts: it was closed in the middle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_ms: Option<u64>,
+    /// The packages it installed from its folder.
+    #[serde(default, skip_serializing_if = "Memory::is_empty")]
+    pub memory: Memory,
+}
+
+impl Task {
+    fn all_steps(&self) -> Vec<Step> {
+        self.action
+            .step()
+            .map_or_else(|| self.steps.clone(), |s| vec![s])
+    }
+
+    fn needs_console(&self) -> bool {
+        self.all_steps().iter().any(|s| *s != Step::Reminder)
+    }
+
+    /// The clock its time of day is on; `offset_min` for a task with no zone of its own.
+    fn zone(&self, offset_min: i32) -> TimeZone {
+        self.tz
+            .as_deref()
+            .and_then(|z| TimeZone::get(z).ok())
+            .unwrap_or_else(|| fixed(offset_min))
+    }
+}
+
+/// A clock `offset_min` minutes east of UTC.
+fn fixed(offset_min: i32) -> TimeZone {
+    Offset::from_seconds(offset_min.saturating_mul(60)).map_or(TimeZone::UTC, TimeZone::fixed)
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -118,6 +220,18 @@ struct Stored {
     tz_offset_min: i32,
     #[serde(default)]
     tasks: Vec<Task>,
+    /// In the file only: the tasks with `steps`. An engine from before them reads `tasks` as it
+    /// always did and passes over these, rather than finding the whole file unreadable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    automations: Vec<Task>,
+}
+
+/// A task that runs now.
+struct Running {
+    /// Its PS4 (lower case), when it has one: one task at a time there.
+    host: Option<String>,
+    /// Set: it ends after the step it is at.
+    stop: AtomicBool,
 }
 
 pub struct Schedules {
@@ -126,7 +240,9 @@ pub struct Schedules {
     /// Held while the file is written ([`Self::save`]).
     saving: Mutex<()>,
     api: OnceLock<Router>,
-    running: Mutex<std::collections::HashSet<String>>,
+    running: Mutex<HashMap<String, Arc<Running>>>,
+    /// Due times that found another task busy with the same PS4: next in turn, however late.
+    waiting: Mutex<HashMap<String, u64>>,
     started: AtomicBool,
     next: AtomicU64,
     pub tick: Duration,
@@ -136,7 +252,7 @@ pub struct Schedules {
 
 impl Default for Schedules {
     fn default() -> Self {
-        Schedules::build(None, Duration::from_secs(30), Duration::from_secs(2))
+        Schedules::build(None, Duration::from_secs(30), POLL)
     }
 }
 
@@ -154,78 +270,108 @@ pub fn parse_time(t: &str) -> Option<(i64, i64)> {
     ((0..24).contains(&h) && (0..60).contains(&m)).then_some((h, m))
 }
 
-/// The latest time at or before `now_ms` the task was due, on a clock `offset_min` east of UTC.
-pub fn latest_due(t: &Task, now_ms: u64, offset_min: i32) -> Option<u64> {
-    match t.repeat {
-        Repeat::Once => t.at_ms.filter(|a| *a <= now_ms),
-        Repeat::Daily | Repeat::Weekly => {
-            let (h, m) = parse_time(t.time.as_deref()?)?;
-            if t.repeat == Repeat::Weekly && t.weekdays.is_empty() {
-                return None;
-            }
-            let off = i64::from(offset_min) * 60_000;
-            let local_now = now_ms as i64 + off;
-            let today = local_now.div_euclid(DAY_MS);
-            for back in 0..=7 {
-                let day = today - back;
-                // 1970-01-01 was a Thursday (4).
-                let weekday = (day + 4).rem_euclid(7) as u8;
-                if t.repeat == Repeat::Weekly && !t.weekdays.contains(&weekday) {
-                    continue;
-                }
-                let local = day * DAY_MS + h * 3_600_000 + m * 60_000;
-                if local <= local_now {
-                    return u64::try_from(local - off).ok();
-                }
-            }
-            None
-        }
+/// When a daily or weekly task is due on `day`. A time the clocks skip in spring is the moment
+/// after the gap; one that comes twice in autumn is the first of the two.
+fn due_on(t: &Task, day: civil::Date, zone: &TimeZone) -> Option<u64> {
+    let (h, m) = parse_time(t.time.as_deref()?)?;
+    let weekday = day.weekday().to_sunday_zero_offset() as u8;
+    if t.repeat == Repeat::Weekly && !t.weekdays.contains(&weekday) {
+        return None;
     }
+    let time = civil::Time::new(h as i8, m as i8, 0, 0).ok()?;
+    instant(day.to_datetime(time), zone)
 }
 
-/// A task's `last_due_ms` after the clock moved `moved_ms` east: the same day's run on the new
-/// clock. A daily or weekly run already dealt with today is at another instant on the new clock
-/// (an hour later after summer time ends); left where it was, that run read as a new one and was
-/// started again or marked missed.
-fn moved_due(t: &Task, moved_ms: i64) -> u64 {
-    if t.repeat == Repeat::Once || t.last_due_ms == 0 {
-        return t.last_due_ms;
+fn instant(at: civil::DateTime, zone: &TimeZone) -> Option<u64> {
+    let at = zone.to_ambiguous_zoned_datetime(at).compatible().ok()?;
+    u64::try_from(at.timestamp().as_millisecond()).ok()
+}
+
+/// The wall clock of `zone` at `ms`.
+fn wall(ms: u64, zone: &TimeZone) -> Option<civil::DateTime> {
+    let at = Timestamp::from_millisecond(i64::try_from(ms).ok()?).ok()?;
+    Some(zone.to_datetime(at))
+}
+
+/// The due times from `now_ms`'s day on, one for each day `step` days further (8 days: a week from
+/// any day of it).
+fn dues<'a>(
+    t: &'a Task,
+    now_ms: u64,
+    zone: &'a TimeZone,
+    step: i64,
+) -> impl Iterator<Item = u64> + 'a {
+    let today = wall(now_ms, zone).map(|w| w.date());
+    (0..=8).filter_map(move |n| {
+        let day = today?.checked_add(jiff::Span::new().days(n * step)).ok()?;
+        due_on(t, day, zone)
+    })
+}
+
+/// The latest time at or before `now_ms` the task was due, on a clock `offset_min` east of UTC
+/// (unless it has a zone of its own).
+pub fn latest_due(t: &Task, now_ms: u64, offset_min: i32) -> Option<u64> {
+    if t.repeat == Repeat::Once {
+        return t.at_ms.filter(|a| *a <= now_ms);
     }
-    u64::try_from(t.last_due_ms as i64 - moved_ms).unwrap_or(0)
+    let zone = t.zone(offset_min);
+    let latest = dues(t, now_ms, &zone, -1).find(|d| *d <= now_ms);
+    latest
 }
 
 /// The next time after `now_ms` the task is due.
 pub fn next_due(t: &Task, now_ms: u64, offset_min: i32) -> Option<u64> {
-    match t.repeat {
-        Repeat::Once => t.at_ms.filter(|a| *a > now_ms),
-        Repeat::Daily | Repeat::Weekly => {
-            // The latest due time seen from up to 8 days ahead, walked back a day at a time.
-            let mut best = None;
-            for ahead in 1..=8u64 {
-                let probe = now_ms + ahead * DAY_MS as u64;
-                if let Some(d) = latest_due(t, probe, offset_min) {
-                    if d > now_ms && best.is_none_or(|b| d < b) {
-                        best = Some(d);
-                    }
-                }
-            }
-            best
-        }
+    if t.repeat == Repeat::Once {
+        return t.at_ms.filter(|a| *a > now_ms);
     }
+    let zone = t.zone(offset_min);
+    let next = dues(t, now_ms, &zone, 1).find(|d| *d > now_ms);
+    next
+}
+
+/// A task's `last_due_ms` after its clock changed from `was` to `now`: the same day's run on the
+/// new clock. A daily or weekly run already dealt with today is at another instant on the new
+/// clock (an hour later after summer time ends); left where it was, that run read as a new one and
+/// was started again or marked missed.
+fn moved_due(t: &Task, was: &TimeZone, now: &TimeZone) -> u64 {
+    if t.repeat == Repeat::Once || t.last_due_ms == 0 {
+        return t.last_due_ms;
+    }
+    wall(t.last_due_ms, was)
+        .and_then(|at| instant(at, now))
+        .unwrap_or(0)
+}
+
+fn host_key(addr: &str) -> String {
+    ps4upload_ava1::client::host_of(addr).to_ascii_lowercase()
 }
 
 impl Schedules {
     pub fn build(file: Option<PathBuf>, tick: Duration, poll: Duration) -> Schedules {
-        let stored = file
+        let mut stored = file
             .as_ref()
             .and_then(|f| crate::settings_store::read_kept_or_aside::<Stored>(f))
             .unwrap_or_default();
+        let automations = std::mem::take(&mut stored.automations);
+        stored.tasks.extend(automations);
+        for t in &mut stored.tasks {
+            if let Some(at_ms) = t.started_ms.take() {
+                t.last = Some(RunResult {
+                    at_ms,
+                    ok: false,
+                    message: "PS4Upload was closed while it ran".into(),
+                    reason: Some("interrupted".into()),
+                    ..RunResult::default()
+                });
+            }
+        }
         Schedules {
             file,
             stored: Mutex::new(stored),
             saving: Mutex::new(()),
             api: OnceLock::new(),
             running: Mutex::default(),
+            waiting: Mutex::default(),
             started: AtomicBool::new(false),
             next: AtomicU64::new(0),
             tick,
@@ -234,11 +380,12 @@ impl Schedules {
     }
 
     pub fn from_data_dir(dir: Option<&std::path::Path>) -> Schedules {
-        Schedules::build(
-            dir.map(|d| d.join(FILE)),
-            Duration::from_secs(30),
-            Duration::from_secs(2),
-        )
+        Schedules::build(dir.map(|d| d.join(FILE)), Duration::from_secs(30), POLL)
+    }
+
+    /// A wait of `d`, as much shorter as `poll` is in a test.
+    pub fn scaled(&self, d: Duration) -> Duration {
+        d.mul_f64(self.poll.as_secs_f64() / POLL.as_secs_f64())
     }
 
     #[cfg(test)]
@@ -266,7 +413,12 @@ impl Schedules {
         // One save at a time, what it writes read inside: a run's end and a removal save at the
         // same moment, and the older list written last brought the removed task back.
         let _saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
-        let bytes = serde_json::to_vec_pretty(&*self.lock()).unwrap_or_default();
+        let mut stored = self.lock().clone();
+        let (automations, tasks) = std::mem::take(&mut stored.tasks)
+            .into_iter()
+            .partition(|t| t.action == Action::Steps);
+        (stored.automations, stored.tasks) = (automations, tasks);
+        let bytes = serde_json::to_vec_pretty(&stored).unwrap_or_default();
         // Its own temporary file each time: the runner and a request save at the same moment, and
         // one shared name let the file be renamed into place half written.
         crate::settings_store::write_atomic(f, &bytes)
@@ -285,21 +437,84 @@ impl Schedules {
         self.try_save()
     }
 
-    fn note_offset(&self, offset: Option<i32>) {
-        let Some(o) = offset.filter(|o| (-14 * 60..=14 * 60).contains(o)) else {
-            return;
-        };
+    /// A client's clock: its offset from UTC, and its time zone when it says one. The tasks with no
+    /// zone of their own go by it: they take that zone, else the offset.
+    fn note_clock(&self, offset: Option<i32>, tz: Option<&str>) {
+        let offset = offset.filter(|o| (-14 * 60..=14 * 60).contains(o));
+        let tz = tz.filter(|z| zone_ok(z));
         let changed = {
             let mut s = self.lock();
-            let changed = s.tz_offset_min != o;
-            if changed {
-                let moved = i64::from(o - s.tz_offset_min) * 60_000;
-                for t in s.tasks.iter_mut() {
-                    t.last_due_ms = moved_due(t, moved);
+            let was = s.tz_offset_min;
+            let now = offset.unwrap_or(was);
+            s.tz_offset_min = now;
+            let mut changed = was != now;
+            let clock_tasks = s
+                .tasks
+                .iter_mut()
+                .filter(|t| t.tz.is_none() && t.repeat != Repeat::Once);
+            for t in clock_tasks {
+                if let Some(tz) = tz {
+                    t.tz = Some(tz.to_string());
+                    changed = true;
+                }
+                let (before, after) = (fixed(was), t.zone(now));
+                if after != before {
+                    t.last_due_ms = moved_due(t, &before, &after);
                 }
             }
-            s.tz_offset_min = o;
             changed
+        };
+        if changed {
+            self.save();
+        }
+    }
+
+    fn running(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Running>>> {
+        self.running.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Whether a task runs now.
+    pub fn any_running(&self) -> bool {
+        !self.running().is_empty()
+    }
+
+    /// Takes a task to run it: None when it runs already, or another one does on its PS4.
+    fn claim(&self, t: &Task) -> Option<Arc<Running>> {
+        let host = t
+            .addr
+            .as_deref()
+            .map(host_key)
+            .filter(|_| t.needs_console());
+        let mut running = self.running();
+        let busy = running.contains_key(&t.id)
+            || host.is_some() && running.values().any(|r| r.host == host);
+        if busy {
+            return None;
+        }
+        let r = Arc::new(Running {
+            host,
+            stop: AtomicBool::new(false),
+        });
+        running.insert(t.id.clone(), r.clone());
+        Some(r)
+    }
+
+    /// Ends a running task after the step it is at. False when it does not run.
+    fn stop(&self, id: &str) -> bool {
+        self.running()
+            .get(id)
+            .map(|r| r.stop.store(true, Ordering::SeqCst))
+            .is_some()
+    }
+
+    /// Keeps what a running task installed ([`Memory`]).
+    pub(crate) fn remember(&self, id: &str, memory: &Memory) {
+        let changed = match self.lock().tasks.iter_mut().find(|t| t.id == id) {
+            Some(t) if t.memory != *memory => {
+                t.memory = memory.clone();
+                true
+            }
+            _ => false,
         };
         if changed {
             self.save();
@@ -335,8 +550,13 @@ impl Schedules {
         let mut changed = false;
         {
             let mut s = self.lock();
+            let mut waiting = self.waiting.lock().unwrap_or_else(|e| e.into_inner());
+            waiting.retain(|id, _| s.tasks.iter().any(|t| t.enabled && t.id == *id));
             let off = s.tz_offset_min;
-            for t in s.tasks.iter_mut().filter(|t| t.enabled) {
+            // Due together on one PS4: rest mode comes last.
+            let mut in_turn: Vec<&mut Task> = s.tasks.iter_mut().filter(|t| t.enabled).collect();
+            in_turn.sort_by_key(|t| t.all_steps().contains(&Step::Rest));
+            for t in in_turn {
                 // Written while this computer's clock was days ahead: they would hold the task
                 // back until it got there.
                 let ahead = |at: u64| at > now + WRONG_CLOCK_MS;
@@ -353,68 +573,84 @@ impl Schedules {
                 if due <= t.last_due_ms || due < t.armed_ms {
                     continue;
                 }
-                t.last_due_ms = due;
-                changed = true;
-                if now - due > CATCH_UP_MS {
+                let its_turn = waiting.get(&t.id) == Some(&due);
+                let runs = self.running().contains_key(&t.id);
+                if runs {
+                    // Still at it when its next time comes: that is this run, not another one.
+                } else if now - due > CATCH_UP_MS && !its_turn {
                     // (Whether that one ran, before the clock was set back, is not known.)
                     if !set_back {
                         t.missed_ms = Some(due);
                     }
+                } else if let Some(r) = self.claim(t) {
+                    t.started_ms = Some(now);
+                    to_run.push((t.clone(), r));
                 } else {
-                    to_run.push((t.id.clone(), due));
+                    // Another one is busy with that PS4: this one is next.
+                    waiting.insert(t.id.clone(), due);
+                    continue;
                 }
+                waiting.remove(&t.id);
+                t.last_due_ms = due;
+                changed = true;
                 if t.repeat == Repeat::Once {
                     t.enabled = false;
                 }
             }
         }
+        // Written down before it starts: an engine that stops now does not run it again.
         if changed {
             self.save();
         }
-        let mut skipped = false;
-        for (id, due) in to_run {
-            // Its last run is still going (a long backup): this one is not run on top of it.
-            if !self.spawn_run(st.clone(), &id) {
-                if let Some(t) = self.lock().tasks.iter_mut().find(|t| t.id == id) {
-                    t.missed_ms = Some(due);
-                    skipped = true;
-                }
-            }
-        }
-        if skipped {
-            self.save();
+        for (t, r) in to_run {
+            self.run_claimed(st.clone(), t, r);
         }
     }
 
-    /// Runs a task now in the background. False when it runs already or is not there.
+    /// Runs a task now in the background. False when it is not there, runs already, or another one
+    /// runs on its PS4.
     pub fn spawn_run(self: &Arc<Self>, st: AppState, id: &str) -> bool {
-        let Some(task) = self.lock().tasks.iter().find(|t| t.id == id).cloned() else {
-            return false;
+        let (task, r) = {
+            let mut s = self.lock();
+            let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) else {
+                return false;
+            };
+            let Some(r) = self.claim(t) else {
+                return false;
+            };
+            t.started_ms = Some(crate::logs::now_ms());
+            (t.clone(), r)
         };
-        if !self
-            .running
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(id.to_string())
-        {
-            return false;
-        }
+        self.save();
+        self.run_claimed(st, task, r);
+        true
+    }
+
+    fn run_claimed(self: &Arc<Self>, st: AppState, task: Task, running: Arc<Running>) {
         let me = self.clone();
-        let id = id.to_string();
         tokio::spawn(async move {
-            ps4upload_core::clog!(Info, "schedule", "{id} ({:?}) starts", task.action);
-            let r = match tokio::time::timeout(MAX_RUN, me.run(&st, &task)).await {
-                Ok(r) => r,
+            let id = task.id.clone();
+            let steps = task.all_steps();
+            let names: Vec<_> = steps.iter().map(Step::name).collect();
+            let told = (
+                st.clone(),
+                task.action,
+                task.label.clone(),
+                task.addr.clone(),
+            );
+            ps4upload_core::clog!(Info, "schedule", "{id} ({}) starts", names.join(", "));
+            // On a task of its own: one that panics still ends as a run that failed.
+            let work = tokio::spawn(async move {
+                crate::automations::run(&st, &task, &steps, &running.stop).await
+            });
+            let r = match work.await {
+                Ok(steps) => RunResult::of(steps),
                 Err(_) => RunResult {
-                    ok: false,
-                    message: "it did not finish in two hours".into(),
-                    reason: Some("timeout".into()),
+                    at_ms: crate::logs::now_ms(),
+                    message: "it stopped unexpectedly (see the engine log)".into(),
+                    reason: Some("internal".into()),
                     ..RunResult::default()
                 },
-            };
-            let r = RunResult {
-                at_ms: crate::logs::now_ms(),
-                ..r
             };
             ps4upload_core::clog!(Info, "schedule", "{id} ended: {}", r.message);
             crate::events::notify(
@@ -427,19 +663,27 @@ impl Schedules {
                 None,
                 &format!("scheduled task {id}: {}", r.message),
             );
+            // To the person's phone, when they asked for that. Not of a run they stopped.
+            if r.reason.as_deref() != Some("stopped") {
+                let (st, action, label, addr) = &told;
+                let addr = addr.as_deref();
+                crate::alerts::task_ended(st, action.name(), label, addr, r.ok, &r.message);
+            }
             if let Some(t) = me.lock().tasks.iter_mut().find(|t| t.id == id) {
                 t.last = Some(r);
+                t.started_ms = None;
             }
             me.save();
-            me.running
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .remove(&id);
+            me.running().remove(&id);
         });
-        true
     }
 
-    async fn call(&self, method: Method, path: &str, body: Option<Value>) -> (StatusCode, Value) {
+    pub(crate) async fn call(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
         let Some(api) = self.api.get() else {
             return (
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -474,161 +718,17 @@ impl Schedules {
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
     }
-
-    fn failed(status: StatusCode, reply: &Value) -> RunResult {
-        RunResult {
-            ok: false,
-            message: reply
-                .get("error")
-                .and_then(Value::as_str)
-                .map_or_else(|| format!("the engine answered {status}"), String::from),
-            reason: Some(
-                reply
-                    .get("reason")
-                    .and_then(Value::as_str)
-                    .unwrap_or("internal")
-                    .to_string(),
-            ),
-            ..RunResult::default()
-        }
-    }
-
-    async fn run(&self, st: &AppState, t: &Task) -> RunResult {
-        let addr = t.addr.clone().unwrap_or_default();
-        match t.action {
-            Action::Reminder => RunResult {
-                ok: true,
-                message: t.label.clone(),
-                ..RunResult::default()
-            },
-            Action::Rest => {
-                let mut running = crate::helper_send::running_on(st, &addr);
-                if st.saves_auto.running_for(&addr) || crate::console_backup::running_on(&addr) {
-                    running.push("backup");
-                }
-                if !running.is_empty() {
-                    return RunResult {
-                        ok: false,
-                        message: format!(
-                            "the PS4 was busy ({}), so it was left on",
-                            running.join(", ")
-                        ),
-                        reason: Some("busy".into()),
-                        ..RunResult::default()
-                    };
-                }
-                let (status, reply) = self
-                    .call(
-                        Method::POST,
-                        "/api/ps4/power",
-                        Some(json!({ "addr": addr, "op": "rest" })),
-                    )
-                    .await;
-                if !status.is_success() {
-                    return Self::failed(status, &reply);
-                }
-                RunResult {
-                    ok: true,
-                    message: "the PS4 went to rest mode".into(),
-                    ..RunResult::default()
-                }
-            }
-            Action::SaveBackup => {
-                if !st.saves_auto.spawn_pass(st.clone(), addr.clone()) {
-                    return RunResult {
-                        ok: false,
-                        message: "a backup of this PS4's saves was running already".into(),
-                        reason: Some("busy".into()),
-                        ..RunResult::default()
-                    };
-                }
-                while st.saves_auto.running_for(&addr) {
-                    tokio::time::sleep(self.poll).await;
-                }
-                let pass = st.saves_auto.last_pass(&addr).unwrap_or_default();
-                match pass.error {
-                    Some(e) => RunResult {
-                        ok: false,
-                        message: e,
-                        reason: pass.reason,
-                        ..RunResult::default()
-                    },
-                    None => RunResult {
-                        ok: true,
-                        message: format!(
-                            "games backed up: {}, unchanged: {}, waiting: {}",
-                            pass.backed_up.len(),
-                            pass.unchanged,
-                            pass.waiting.len()
-                        ),
-                        figures: Some(json!({
-                            "backed_up": pass.backed_up.len(),
-                            "unchanged": pass.unchanged,
-                            "waiting": pass.waiting.len(),
-                        })),
-                        ..RunResult::default()
-                    },
-                }
-            }
-            Action::CleanupScan => {
-                let (status, reply) = self
-                    .call(
-                        Method::POST,
-                        "/api/ps4/cleanup/scan",
-                        Some(json!({ "addr": addr })),
-                    )
-                    .await;
-                if !status.is_success() {
-                    return Self::failed(status, &reply);
-                }
-                let Some(id) = reply.get("id").and_then(Value::as_str).map(String::from) else {
-                    return Self::failed(status, &json!({ "error": "the scan has no id" }));
-                };
-                let mut last = reply;
-                while last.get("state").and_then(Value::as_str) == Some("running") {
-                    tokio::time::sleep(self.poll).await;
-                    let (status, r) = self
-                        .call(Method::GET, &format!("/api/ps4/cleanup/scan/{id}"), None)
-                        .await;
-                    if !status.is_success() {
-                        return Self::failed(status, &r);
-                    }
-                    last = r;
-                }
-                if last.get("state").and_then(Value::as_str) != Some("done") {
-                    return RunResult {
-                        ok: false,
-                        message: last
-                            .get("error")
-                            .and_then(Value::as_str)
-                            .unwrap_or("the scan stopped")
-                            .to_string(),
-                        reason: Some("cancelled".into()),
-                        ..RunResult::default()
-                    };
-                }
-                let items = last
-                    .get("items")
-                    .and_then(Value::as_array)
-                    .map_or(0, Vec::len);
-                let bytes = last.get("total_bytes").and_then(Value::as_u64).unwrap_or(0);
-                RunResult {
-                    ok: true,
-                    message: format!(
-                        "leftovers found: {items} ({bytes} bytes); nothing was deleted"
-                    ),
-                    figures: Some(json!({ "items": items, "bytes": bytes })),
-                    ..RunResult::default()
-                }
-            }
-        }
-    }
 }
 
 // ─── Routes ──────────────────────────────────────────────────────────────────
 
 fn task_json(t: &Task, now: u64, off: i32, running: bool) -> Value {
     let mut v = json!(t);
+    if let Some(o) = v.as_object_mut() {
+        o.remove("memory");
+        o.remove("started_ms");
+    }
+    v["steps"] = json!(t.all_steps());
     v["next_ms"] = json!(t.enabled.then(|| next_due(t, now, off)).flatten());
     v["running"] = json!(running);
     v
@@ -637,7 +737,7 @@ fn task_json(t: &Task, now: u64, off: i32, running: bool) -> Value {
 fn list_json(s: &Schedules) -> Value {
     let now = crate::logs::now_ms();
     let stored = s.lock().clone();
-    let running = s.running.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let running: Vec<String> = s.running().keys().cloned().collect();
     json!({
         "tz_offset_min": stored.tz_offset_min,
         "tasks": stored
@@ -651,14 +751,17 @@ fn list_json(s: &Schedules) -> Value {
 #[derive(Deserialize)]
 pub struct ListQuery {
     tz_offset_min: Option<i32>,
+    /// The person's time zone: `Europe/Berlin`.
+    tz: Option<String>,
 }
 
-/// `GET /api/schedules?tz_offset_min=` → `{tz_offset_min, tasks:[{id, label, action, addr?,
-/// repeat, time?, weekdays?, at_ms?, enabled, armed_ms, last_due_ms, last?:{at_ms, ok, message,
-/// reason?, figures?}, missed_ms?, next_ms, running}]}`. `tz_offset_min` (minutes east of UTC, the
-/// person's clock) is kept for every task's time of day.
+/// `GET /api/schedules?tz_offset_min=&tz=` → `{tz_offset_min, tasks:[{id, label, action, steps,
+/// addr?, repeat, time?, weekdays?, at_ms?, tz?, enabled, armed_ms, last_due_ms, last?:{at_ms, ok,
+/// message, reason?, figures?, steps?:[{step, ok, code, detail?, reason?, figures?}]}, missed_ms?,
+/// next_ms, running}]}`. `tz` (the person's time zone) and `tz_offset_min` (minutes east of UTC)
+/// are for the tasks that have no zone of their own yet.
 pub async fn list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Response {
-    st.schedules.note_offset(q.tz_offset_min);
+    st.schedules.note_clock(q.tz_offset_min, q.tz.as_deref());
     Json(list_json(&st.schedules)).into_response()
 }
 
@@ -666,6 +769,8 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Res
 pub struct TaskBody {
     label: Option<String>,
     action: Option<Action>,
+    /// What it does, in order; `action` can then be left out.
+    steps: Option<Vec<Step>>,
     #[serde(alias = "console", alias = "host")]
     addr: Option<String>,
     repeat: Option<Repeat>,
@@ -674,21 +779,56 @@ pub struct TaskBody {
     at_ms: Option<u64>,
     enabled: Option<bool>,
     tz_offset_min: Option<i32>,
+    /// The time zone `time` is in: `Europe/Berlin`.
+    tz: Option<String>,
     /// Forget the last missed run (it was dealt with).
     clear_missed: Option<bool>,
 }
 
+fn zone_ok(tz: &str) -> bool {
+    tz.len() <= 64 && TimeZone::get(tz).is_ok()
+}
+
 /// Applies `b` to `t`, then checks the whole task.
 fn apply(t: &mut Task, b: TaskBody) -> Result<(), String> {
-    let when = (t.repeat, t.time.clone(), t.weekdays.clone(), t.at_ms);
+    let when = |t: &Task| {
+        (
+            t.repeat,
+            t.time.clone(),
+            t.weekdays.clone(),
+            t.at_ms,
+            t.tz.clone(),
+        )
+    };
+    let was = when(t);
     if let Some(l) = b.label {
         t.label = l.trim().chars().take(MAX_LABEL_CHARS).collect();
     }
-    if let Some(a) = b.action {
+    if let Some(steps) = b.steps {
+        check_steps(&steps)?;
+        t.action = Action::of(&steps);
+        t.steps = steps;
+    } else if let Some(a) = b.action {
         t.action = a;
     }
+    if t.action != Action::Steps {
+        t.steps.clear();
+    } else if t.steps.is_empty() {
+        return Err("the action steps needs a list of steps".into());
+    }
     if let Some(a) = b.addr {
-        t.addr = crate::given_addr(Some(a));
+        let to = crate::given_addr(Some(a));
+        if to.as_deref().map(host_key) != t.addr.as_deref().map(host_key) {
+            // What it installed is on the PS4 it was for.
+            t.memory = Memory::default();
+        }
+        t.addr = to;
+    }
+    if let Some(tz) = b.tz {
+        if !zone_ok(&tz) {
+            return Err("tz is a time zone, like Europe/Berlin".into());
+        }
+        t.tz = Some(tz);
     }
     if let Some(r) = b.repeat {
         t.repeat = r;
@@ -717,10 +857,10 @@ fn apply(t: &mut Task, b: TaskBody) -> Result<(), String> {
     }
     // Its time changed: it counts from now. The new time may be one that passed earlier today,
     // which is not a run to start at once or to call missed.
-    if when != (t.repeat, t.time.clone(), t.weekdays.clone(), t.at_ms) {
+    if was != when(t) {
         t.armed_ms = crate::logs::now_ms();
     }
-    if t.action.needs_console() && t.addr.is_none() {
+    if t.needs_console() && t.addr.is_none() {
         return Err("addr is the PS4 this task acts on".into());
     }
     match t.repeat {
@@ -739,22 +879,27 @@ fn apply(t: &mut Task, b: TaskBody) -> Result<(), String> {
             Action::CleanupScan => "Look for leftovers",
             Action::Rest => "Rest mode",
             Action::Reminder => "Reminder",
+            Action::Steps => "Automation",
         }
         .to_string();
     }
     Ok(())
 }
 
-/// `POST /api/schedules {label?, action: save_backup|cleanup_scan|rest|reminder, addr?, repeat:
-/// daily|weekly|once, time?: "HH:MM", weekdays?: [0-6], at_ms?, enabled?, tz_offset_min?}` → 201
-/// with the task. A task that does not fit: 400 `bad_request`.
+/// `POST /api/schedules {label?, steps:[{do: wake|install_folder|run_queue|back_up_saves|
+/// cleanup_scan|rest|reminder, path?}], addr?, repeat: daily|weekly|once, time?: "HH:MM",
+/// weekdays?: [0-6], at_ms?, enabled?, tz?: "Europe/Berlin", tz_offset_min?}` → 201 with the task.
+/// `path` is the folder of `install_folder`, on the engine's computer. `action`
+/// (save_backup|cleanup_scan|rest|reminder) in place of `steps` does that one thing. A task that
+/// does not fit: 400 `bad_request`.
 pub async fn add(State(st): State<AppState>, Json(b): Json<TaskBody>) -> Response {
-    st.schedules.note_offset(b.tz_offset_min);
-    let (Some(action), Some(repeat)) = (b.action, b.repeat) else {
+    st.schedules.note_clock(b.tz_offset_min, None);
+    let action = b.action.or(b.steps.is_some().then_some(Action::Steps));
+    let (Some(action), Some(repeat)) = (action, b.repeat) else {
         return api_err(
             StatusCode::BAD_REQUEST,
             "bad_request",
-            "action and repeat are needed",
+            "steps (or action) and repeat are needed",
         );
     };
     let now = crate::logs::now_ms();
@@ -763,16 +908,20 @@ pub async fn add(State(st): State<AppState>, Json(b): Json<TaskBody>) -> Respons
         id: format!("s{now}-{n}"),
         label: String::new(),
         action,
+        steps: Vec::new(),
         addr: None,
         repeat,
         time: None,
         weekdays: Vec::new(),
         at_ms: None,
+        tz: None,
         enabled: true,
         armed_ms: now,
         last_due_ms: 0,
         last: None,
         missed_ms: None,
+        started_ms: None,
+        memory: Memory::default(),
     };
     let enabled = b.enabled.unwrap_or(true);
     if let Err(e) = apply(&mut t, TaskBody { enabled: None, ..b }) {
@@ -802,7 +951,7 @@ pub async fn update(
     UrlPath(id): UrlPath<String>,
     Json(b): Json<TaskBody>,
 ) -> Response {
-    st.schedules.note_offset(b.tz_offset_min);
+    st.schedules.note_clock(b.tz_offset_min, None);
     let t = {
         let mut s = st.schedules.lock();
         let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) else {
@@ -817,10 +966,12 @@ pub async fn update(
     };
     st.schedules.save();
     let off = st.schedules.lock().tz_offset_min;
-    Json(task_json(&t, crate::logs::now_ms(), off, false)).into_response()
+    let running = st.schedules.running().contains_key(&id);
+    Json(task_json(&t, crate::logs::now_ms(), off, running)).into_response()
 }
 
-/// `POST /api/schedules/{id}/remove` → `{removed: true, id}`.
+/// `POST /api/schedules/{id}/remove` → `{removed: true, id}`. One that runs stops, as
+/// `POST /api/schedules/{id}/stop` does it.
 pub async fn remove(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
     let gone = {
         let mut s = st.schedules.lock();
@@ -832,20 +983,32 @@ pub async fn remove(State(st): State<AppState>, UrlPath(id): UrlPath<String>) ->
         return api_err(StatusCode::NOT_FOUND, "not_found", "no such task");
     }
     st.schedules.save();
+    st.schedules.stop(&id);
     Json(json!({ "removed": true, "id": id })).into_response()
 }
 
-/// `POST /api/schedules/{id}/run` → 202 `{started: true}`: the task now, whatever its time. One
-/// already running: 409 `busy`.
+/// `POST /api/schedules/{id}/run` → 202 `{started: true}`: the task now, whatever its time. It,
+/// or another one for the same PS4, runs already: 409 `busy`.
 pub async fn run_now(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
     if !st.schedules.lock().tasks.iter().any(|t| t.id == id) {
         return api_err(StatusCode::NOT_FOUND, "not_found", "no such task");
     }
     let s = st.schedules.clone();
     if !s.spawn_run(st.clone(), &id) {
-        return api_err(StatusCode::CONFLICT, "busy", "this task is running already");
+        return api_err(
+            StatusCode::CONFLICT,
+            "busy",
+            "this task, or another one for this PS4, is running already",
+        );
     }
     (StatusCode::ACCEPTED, Json(json!({ "started": true }))).into_response()
+}
+
+/// `POST /api/schedules/{id}/stop` → `{stopping}`: a running task ends after what it is doing now
+/// (an install under way is finished, and the ones it put behind it are taken off the queue).
+/// `false`: it does not run.
+pub async fn stop_now(State(st): State<AppState>, UrlPath(id): UrlPath<String>) -> Response {
+    Json(json!({ "stopping": st.schedules.stop(&id) })).into_response()
 }
 
 #[cfg(test)]
@@ -857,17 +1020,239 @@ mod tests {
             id: "s".into(),
             label: "x".into(),
             action: Action::Reminder,
+            steps: vec![],
             addr: None,
             repeat,
             time: Some(time.into()),
             weekdays,
             at_ms: None,
+            tz: None,
             enabled: true,
             armed_ms: 0,
             last_due_ms: 0,
             last: None,
             missed_ms: None,
+            started_ms: None,
+            memory: Memory::default(),
         }
+    }
+
+    fn unix(s: &str) -> u64 {
+        s.parse::<Timestamp>().unwrap().as_millisecond() as u64
+    }
+
+    #[test]
+    fn a_zone_needs_nobody_for_summer_time() {
+        let mut t = task(Repeat::Daily, "02:00", vec![]);
+        t.tz = Some("America/Los_Angeles".into());
+        // Winter: 10:00 UTC. Summer: 9:00. The engine's own offset says nothing about it.
+        for (now, due) in [
+            ("2026-12-22T11:00:00Z", "2026-12-22T10:00:00Z"),
+            ("2027-07-01T11:00:00Z", "2027-07-01T09:00:00Z"),
+        ] {
+            assert_eq!(latest_due(&t, unix(now), 60), Some(unix(due)));
+        }
+        assert_eq!(
+            next_due(&t, unix("2027-03-13T11:00:00Z"), 0),
+            Some(unix("2027-03-14T10:00:00Z")),
+            "2:00 is skipped that night: 3:00 daylight time"
+        );
+        // 1:30 comes twice on 2027-11-07: only the first one counts.
+        t.time = Some("01:30".into());
+        let first = unix("2027-11-07T08:30:00Z");
+        for later in [1, 3_600_000 + 1, 7_200_000] {
+            assert_eq!(latest_due(&t, first + later, 0), Some(first));
+        }
+    }
+
+    #[test]
+    fn a_task_from_before_zones_takes_the_apps_and_owes_nothing_for_it() {
+        let s = Schedules::build(None, Duration::from_secs(30), POLL);
+        let mut done = task(Repeat::Daily, "03:30", vec![]);
+        done.last_due_ms = unix("2026-12-08T02:30:00Z");
+        let mut own = done.clone();
+        own.tz = Some("Asia/Tokyo".into());
+        s.lock().tasks = vec![done, own];
+        s.note_clock(Some(60), None);
+        s.note_clock(Some(60), Some("Mars/Base"));
+        assert_eq!(s.lock().tasks[0].tz, None);
+        s.lock().tasks[0].last_due_ms = unix("2026-12-08T02:30:00Z");
+        s.note_clock(Some(60), Some("Europe/Berlin"));
+        let berlin = s.lock().tasks[0].clone();
+        assert_eq!(berlin.tz.as_deref(), Some("Europe/Berlin"));
+        assert_eq!(berlin.last_due_ms, unix("2026-12-08T02:30:00Z"));
+        // Looked at from somewhere else: the ones with a zone stay where they are.
+        s.note_clock(Some(-480), Some("America/Los_Angeles"));
+        let now = s.lock().tasks.clone();
+        assert_eq!(now[0], berlin);
+        assert_eq!(now[1].tz.as_deref(), Some("Asia/Tokyo"));
+    }
+
+    /// The file as 0.0.38 wrote it: every task is there and does what it did.
+    const FROM_0_0_38: &str = r#"{"tz_offset_min": 60, "tasks": [
+        {"id": "s1", "label": "Nightly", "action": "save_backup", "addr": "192.0.2.10",
+         "repeat": "daily", "time": "03:30", "enabled": true, "armed_ms": 5, "last_due_ms": 7,
+         "last": {"at_ms": 8, "ok": true, "message": "m", "figures": {"backed_up": 2}}},
+        {"id": "s2", "label": "Look", "action": "cleanup_scan", "addr": "192.0.2.10",
+         "repeat": "weekly", "time": "04:00", "weekdays": [0, 6], "enabled": false, "armed_ms": 5,
+         "last_due_ms": 0, "missed_ms": 6},
+        {"id": "s3", "label": "Sleep", "action": "rest", "addr": "192.0.2.11", "repeat": "once",
+         "at_ms": 99, "enabled": true, "armed_ms": 5, "last_due_ms": 0},
+        {"id": "s4", "label": "Cheats", "action": "reminder", "repeat": "daily", "time": "20:00",
+         "enabled": true, "armed_ms": 5, "last_due_ms": 0}]}"#;
+
+    #[test]
+    fn the_tasks_people_have_are_kept_and_an_older_engine_still_reads_them() {
+        let dir = crate::library::fixture::temp_dir("schedules-old");
+        let file = dir.join(FILE);
+        std::fs::write(&file, FROM_0_0_38).unwrap();
+        let s = Schedules::from_data_dir(Some(&dir));
+        let was = s.lock().tasks.clone();
+        assert_eq!(
+            was.iter().map(Task::all_steps).collect::<Vec<_>>(),
+            [
+                [Step::BackUpSaves],
+                [Step::CleanupScan],
+                [Step::Rest],
+                [Step::Reminder]
+            ]
+        );
+        assert_eq!((was[1].missed_ms, was[2].at_ms), (Some(6), Some(99)));
+        // One with steps beside them, and one of them changed into one.
+        let steps = |t: &mut Task, v: Value| {
+            let b: TaskBody = serde_json::from_value(json!({ "steps": v })).unwrap();
+            apply(t, b).unwrap();
+        };
+        let mut night = was[0].clone();
+        night.id = "s5".into();
+        steps(&mut night, json!([{"do": "wake"}, {"do": "rest"}]));
+        night.memory.installed.insert("a.pkg|1|2".into());
+        s.lock().tasks.push(night.clone());
+        s.save();
+        // What an older engine reads: its own tasks, as they were, and no action it does not know.
+        let v: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let old: Value = serde_json::from_str(FROM_0_0_38).unwrap();
+        assert_eq!(v["tasks"], old["tasks"]);
+        assert_eq!(v["automations"][0]["id"], "s5");
+        // And after a restart everything is there.
+        let again = Schedules::from_data_dir(Some(&dir));
+        let mut all = was;
+        all.push(night);
+        assert_eq!(again.lock().tasks, all);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_run_the_engine_was_closed_in_is_said_and_not_done_again() {
+        let dir = crate::library::fixture::temp_dir("schedules-cut");
+        let st = crate::tests::state(None);
+        let s = Arc::new(Schedules::from_data_dir(Some(&dir)));
+        let mut t = task(Repeat::Daily, "10:00", vec![]);
+        t.action = Action::Rest;
+        t.addr = Some("192.0.2.10".into());
+        s.lock().tasks = vec![t];
+        s.tick_once_at(&st, at(10, 0));
+        assert!(s.any_running());
+        // Closed there, and started again a minute later: still within the time a run may be late.
+        let again = Arc::new(Schedules::from_data_dir(Some(&dir)));
+        let t = again.lock().tasks[0].clone();
+        assert_eq!(t.last.unwrap().reason.as_deref(), Some("interrupted"));
+        assert_eq!((t.started_ms, t.last_due_ms), (None, at(10, 0)));
+        again.tick_once_at(&st, at(10, 1));
+        assert!(!again.any_running());
+        assert_eq!(again.lock().tasks[0].missed_ms, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn one_step_alone_is_the_action_it_was() {
+        let mut t = task(Repeat::Daily, "03:30", vec![]);
+        t.addr = Some("192.0.2.10".into());
+        let mut set = |v: Value| -> Result<(Action, Vec<Step>), String> {
+            apply(&mut t, serde_json::from_value(v).unwrap())?;
+            Ok((t.action, t.steps.clone()))
+        };
+        assert_eq!(
+            set(json!({"steps": [{"do": "rest"}]})),
+            Ok((Action::Rest, vec![]))
+        );
+        let two = vec![Step::Wake, Step::Rest];
+        assert_eq!(
+            set(json!({"steps": [{"do": "wake"}, {"do": "rest"}]})),
+            Ok((Action::Steps, two.clone()))
+        );
+        // Another field changed: the steps stay. One action chosen: they go.
+        assert_eq!(set(json!({"label": "x"})), Ok((Action::Steps, two)));
+        assert_eq!(
+            set(json!({"action": "save_backup"})),
+            Ok((Action::SaveBackup, vec![]))
+        );
+        assert!(set(json!({"action": "steps"})).is_err());
+        assert!(set(json!({"steps": []})).is_err());
+        assert!(set(json!({"steps": [{"do": "install_folder", "path": "games"}]})).is_err());
+        assert!(set(json!({"tz": "Mars/Base"})).is_err());
+    }
+
+    #[test]
+    fn what_was_installed_counts_for_its_ps4_only() {
+        let mut t = task(Repeat::Daily, "03:30", vec![]);
+        t.addr = Some("192.0.2.10".into());
+        t.memory.installed.insert("a.pkg|1|2".into());
+        let mut to = |addr: &str| {
+            let b = serde_json::from_value(json!({ "addr": addr })).unwrap();
+            apply(&mut t, b).unwrap();
+            t.memory.installed.len()
+        };
+        assert_eq!((to("192.0.2.10:9130"), to("192.0.2.11")), (1, 0));
+    }
+
+    /// Two for the same PS4 at the same time: one after the other, rest mode last. One still at it
+    /// when its next time comes is neither run twice nor called missed.
+    #[tokio::test]
+    async fn one_at_a_time_on_a_ps4() {
+        let s = Arc::new(Schedules::quick());
+        let st = crate::tests::state(None);
+        let for_ps4 = |id: &str, steps: Value, addr: &str| {
+            let mut t = task(Repeat::Daily, "10:00", vec![]);
+            t.id = id.into();
+            let b = json!({ "steps": steps, "addr": addr });
+            apply(&mut t, serde_json::from_value(b).unwrap()).unwrap();
+            t
+        };
+        s.lock().tasks = vec![
+            for_ps4("rest", json!([{"do": "rest"}]), "192.0.2.10"),
+            for_ps4(
+                "backup",
+                json!([{"do": "back_up_saves"}]),
+                "192.0.2.10:9130",
+            ),
+            for_ps4("other", json!([{"do": "back_up_saves"}]), "192.0.2.11"),
+        ];
+        let get = |id: &str| s.lock().tasks.iter().find(|t| t.id == id).cloned().unwrap();
+        let running = || {
+            let mut ids: Vec<String> = s.running().keys().cloned().collect();
+            ids.sort();
+            ids
+        };
+        s.tick_once_at(&st, at(10, 0));
+        assert_eq!(running(), ["backup", "other"]);
+        assert_eq!(get("rest").last_due_ms, 0, "its turn is still to come");
+        assert!(!s.spawn_run(st.clone(), "rest"));
+        // Long after its time, still not missed; and tomorrow's time of the one that runs is that
+        // same run.
+        s.tick_once_at(&st, at(12, 0));
+        assert_eq!(get("rest").missed_ms, None);
+        s.tick_once_at(&st, at(10, 1) + DAY_MS as u64);
+        let b = get("backup");
+        assert_eq!(
+            (b.last_due_ms, b.missed_ms),
+            (at(10, 0) + DAY_MS as u64, None)
+        );
+        // It ends: the other one's turn.
+        s.running().remove("backup");
+        s.tick_once_at(&st, at(10, 2) + DAY_MS as u64);
+        assert!(running().contains(&"rest".to_string()));
+        assert!(s.stop("rest") && !s.stop("backup"));
     }
 
     /// 2026-12-08 (a Tuesday) at `h:m` UTC.
@@ -908,7 +1293,7 @@ mod tests {
         let file = dir.join("schedules.json");
         std::fs::write(&file, b"{\"tasks\": [cut").unwrap();
         let s = Schedules::build(Some(file.clone()), Duration::ZERO, Duration::ZERO);
-        s.note_offset(Some(60));
+        s.note_clock(Some(60), None);
         let aside = std::fs::read(dir.join("schedules.json.bad")).unwrap();
         assert_eq!(aside, b"{\"tasks\": [cut");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1011,7 +1396,7 @@ mod tests {
             st.tz_offset_min = 120;
             st.tasks.push(t);
         }
-        s.note_offset(Some(60));
+        s.note_clock(Some(60), None);
         let st = s.lock();
         let due = latest_due(&st.tasks[0], at(10, 0), st.tz_offset_min).unwrap();
         assert_eq!(due, at(2, 30));
@@ -1021,15 +1406,15 @@ mod tests {
         );
         drop(st);
         // And back: still the same day's run, and tomorrow's is still ahead.
-        s.note_offset(Some(120));
+        s.note_clock(Some(120), None);
         let st = s.lock();
         assert_eq!(st.tasks[0].last_due_ms, at(1, 30));
         // A task that never ran, and one that runs once, stay as they are.
         let mut once = task(Repeat::Once, "00:00", vec![]);
         once.last_due_ms = 5;
-        assert_eq!(moved_due(&once, 3_600_000), 5);
+        assert_eq!(moved_due(&once, &fixed(60), &fixed(0)), 5);
         assert_eq!(
-            moved_due(&task(Repeat::Daily, "03:30", vec![]), 3_600_000),
+            moved_due(&task(Repeat::Daily, "03:30", vec![]), &fixed(60), &fixed(0)),
             0
         );
     }

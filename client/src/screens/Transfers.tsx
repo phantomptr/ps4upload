@@ -20,6 +20,7 @@ import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "
 import { explainReason, plainText } from "../lib/errorText";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { localBaseName } from "../lib/ps4Path";
+import { spacePlanLink } from "../lib/spacePlan";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 import { followTransfers, isFollowed, useActivity } from "../state/activity";
@@ -322,6 +323,18 @@ function TransfersView({ only }: { only?: string }) {
               )}
               {t.state === "failed" && (
                 <p className="text-xs text-[var(--color-muted)]">{tr("retry_resumes")}</p>
+              )}
+              {/* Retry alone fails again until there is room. */}
+              {t.state === "failed" && explainReason(t.reason, t.error).key === "err_no_space" && (
+                <div>
+                  <Link
+                    to={spacePlanLink(Math.max(0, t.bytesTotal - t.bytesDone))}
+                    className="inline-flex min-h-8 items-center rounded-[var(--radius-control)] bg-[var(--color-surface-3)] px-3 text-xs font-medium"
+                    data-testid="transfer-make-room"
+                  >
+                    {tr("install_fix_free_space")}
+                  </Link>
+                </div>
               )}
               {t.state === "failed" && t.fromAddr && t.reason === "exists" && (
                 <div>

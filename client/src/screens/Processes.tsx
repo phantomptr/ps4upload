@@ -37,7 +37,7 @@ function FailureLine({ error, onRetry, retrying }: { error: Failure; onRetry?: (
       words={error.text}
       onRetry={onRetry}
       retrying={retrying}
-      action={error.connection ? <OpenConnectionLink /> : undefined}
+      action={error.connection ? <OpenConnectionLink onBack={onRetry} /> : undefined}
     />
   );
 }

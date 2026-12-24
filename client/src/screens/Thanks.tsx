@@ -48,7 +48,7 @@ export default function Thanks({ list = supporters as SupporterList }: { list?: 
           <span className="flex h-14 w-14 items-center justify-center rounded-full text-white shadow-[0_10px_30px_-8px_rgb(255_61_110/0.7)] [background-image:linear-gradient(135deg,#ff3d6e,#ff9a3c)]">
             <Heart size={26} fill="currentColor" aria-hidden className="support-heart" />
           </span>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{tr("thanks_title")}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">{tr("thanks_title")}</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-muted)] sm:text-base">{tr("thanks_intro")}</p>
         </div>
       </header>

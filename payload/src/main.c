@@ -33,9 +33,11 @@
 #include "minion_saves.h"
 #include "minion_server.h"
 #include "minion_smb.h"
+#include "data_root.h"
 #include "klog_relay.h"
 #include "life_port.h"
 #include "notify.h"
+#include "pkg_serve.h"
 #include "proc_self.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
@@ -202,7 +204,12 @@ int main(void) {
 
     bad = elevate_self();
     /* /data may only be writable after elevation: try again, and log where it lands now. */
-    if (mkdir(PS4UPLOAD_ROOT, 0777) != 0 && errno != EEXIST) start_tracef("MKDIR " PS4UPLOAD_ROOT " errno=%d", errno);
+    {
+        /* A damaged folder, or a file in its place, is moved aside once (data_root.h). What still fails
+         * is in the log, and ends the start where the folder is needed. */
+        static const data_dir_t needed[] = { { PS4UPLOAD_AVA1_DIR, 0700 }, { PS4UPLOAD_JOBS_DIR, 0777 } };
+        (void)data_root_ensure(PS4UPLOAD_ROOT, needed, sizeof needed / sizeof needed[0]);
+    }
     redirect_stdio_to_file();
     catch_fatal();
     if (bad) start_tracef("ELEVATE incomplete (mask 0x%x): continuing with what took", (unsigned)bad);
@@ -264,6 +271,7 @@ int main(void) {
         if (ms_busy()) start_trace("MINION saves still busy at the stop; left to finish");
     }
     msmb_shutdown();
+    if (!pkg_serve_shutdown(5000)) start_trace("PARTS server still busy at the stop; left to finish");
     tailnet_node_shutdown(); /* its threads end here, before this code can go away */
     {
         pthread_t t;

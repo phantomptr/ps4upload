@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { BadgeCheck, RefreshCw, Undo2, UserRound, Check, Copy, Download, FileText } from "lucide-react";
 import {
-  activateUser,
   listAccountBackups,
   getConsoleStatus,
   listUsers,
@@ -11,16 +10,16 @@ import {
   type AccountBackup,
   type Ps4User,
 } from "../api/engine";
-import { Button, ErrorCard, Spinner } from "../components";
+import { Button, ErrorCard, OpenConnectionLink, Spinner } from "../components";
 import { RemotePlaySection } from "./AccountsRemotePlay";
 import { NpSigninCard } from "../components/NpSignin";
 import { AvatarBackups, UserActions } from "../components/UserManage";
 import { Card, PageHeader } from "../components/Card";
+import { ActivateDialog } from "../components/ActivateDialog";
 import { Dialog } from "../components/Dialog";
-import { Toggle } from "../components/Toggle";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { KeptUserGoneNote } from "../components/KeptUserGoneNote";
-import { forgetAccountId, keepAccountId } from "../lib/accountIdMemory";
+import { forgetAccountId } from "../lib/accountIdMemory";
 import { accountIdToPairingB64 } from "../lib/remoteplay";
 import { logAction } from "../lib/appLog";
 import { errorText, needsConnection } from "../lib/errorText";
@@ -31,9 +30,6 @@ import { saveTextFile } from "../lib/desktop";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { formatDate } from "../lib/formatDate";
-
-const fieldClass =
-  "min-h-10 w-full rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm placeholder:text-[var(--color-muted)]";
 
 /** The PS4's local users, offline activation (with a backup first and an undo). */
 export default function Accounts() {
@@ -121,13 +117,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                 error={error.error}
                 onRetry={() => void load()}
                 retrying={loading}
-                action={
-                  error.connection ? (
-                    <Link to="/connection" className="text-sm font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                      {tr("open_connection")}
-                    </Link>
-                  ) : undefined
-                }
+                action={error.connection ? <OpenConnectionLink onBack={() => void load()} /> : undefined}
               />
             )}
             {users === null && !error && (
@@ -284,78 +274,6 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
         </Dialog>
       )}
     </>
-  );
-}
-
-function ActivateDialog({
-  addr,
-  user,
-  onClose,
-  onDone,
-}: {
-  addr: string;
-  user: Ps4User;
-  onClose: () => void;
-  onDone: (notice: string) => void;
-}) {
-  const tr = useTr();
-  const [id, setId] = useState("");
-  const [replace, setReplace] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const hasId = !!user.accountId;
-  const idOk = id.trim() === "" || /^[0-9a-fA-F]{16}$/.test(id.trim());
-  const go = async () => {
-    setBusy(true);
-    setError(null);
-    logAction(`users: activate slot ${user.slot}`);
-    const { start, finish } = useActivity.getState();
-    const act = start("account_activate", user.name || `slot ${user.slot}`, { addr });
-    try {
-      const r = await activateUser(addr, user.slot, id.trim() || undefined, replace, undefined, user.userId);
-      finish(act, "done");
-      // Kept, so Play › Set up can put the same one back if a restart drops it.
-      keepAccountId(addr, user.userId, r.accountId, user.name);
-      onDone(tr("users_activated_done", { name: user.name, id: r.accountId }));
-    } catch (e) {
-      finish(act, "failed", { error: errorWords(e) });
-      setError(errorText(tr, e));
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog title={tr("users_activate_title", { name: user.name })} onClose={onClose}>
-      <div className="flex flex-col gap-3 text-sm">
-        <p>{tr("users_activate_confirm")}</p>
-        <label className="flex flex-col gap-1">
-          <span className="text-[var(--color-muted)]">{tr("users_account_id")}</span>
-          <input
-            className={`${fieldClass} font-mono`}
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-            placeholder={tr("users_account_id_placeholder")}
-            maxLength={16}
-            autoComplete="off"
-            spellCheck={false}
-            dir="ltr"
-            aria-invalid={idOk ? undefined : true}
-          />
-        </label>
-        {hasId && <Toggle checked={replace} onChange={setReplace} label={tr("users_replace")} hint={tr("users_replace_hint")} />}
-        <p className="text-xs text-[var(--color-muted)]">{tr("users_untested")}</p>
-        {error && (
-          <p role="alert" className="error-text text-[var(--color-bad)]">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>{tr("cancel")}</Button>
-          <Button variant="danger" disabled={busy || !idOk || (hasId && !replace)} onClick={() => void go()}>
-            {tr("users_activate")}
-          </Button>
-        </div>
-      </div>
-    </Dialog>
   );
 }
 

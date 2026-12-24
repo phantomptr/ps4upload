@@ -244,6 +244,9 @@ each source kept; repository failures are 502 `repos_unreachable`. Not tried on 
 | `POST /api/ps4/fs/copy` `{"addr","from","to","overwrite"?}` | `{"job":"<id>"}` (a job, see Jobs; kind `copy`): the helper copies on the PS4 itself; `to` is the new path. `to` there and no `overwrite`: the job fails (`exists`). Into itself: 400 `bad_request`; the trust store or save data: 403 `not_allowed` |
 | `POST /api/ps4/fs/copy-to/check` `{"addr","path","to","dest"}` | `{"target","folder","files","bytes","links","exists","replaceable","free_bytes","fits"}`: what copying `path` from the PS4 `addr` into the folder `dest` of the PS4 `to` would move. Changes nothing. `exists`: that name is there already, `replaceable`: it can be copied over (a file over a file, a folder into a folder); `links`: symbolic links, which are left out |
 | `POST /api/ps4/fs/copy-to` `{"addr","path","to","dest","overwrite"?,"job_id"?,"adopt"?:"take","paused"?}` | `{"id"}`: a transfer, through this computer, shown in `GET /api/transfers` with `from_addr`; it pauses, resumes, cancels and retries like an upload. The name is there already and no `overwrite`: 409 `exists`. A PS4 that does not answer: 502 `copy_from_gone` or `copy_to_gone`; not enough room: the transfer fails with `no_room` before anything is sent. Retry goes on over what the copy itself put there, never over anything else. The same PS4 twice: 400; outside the writable folders, the helper's own folder or save data: 403 `not_allowed`. With an earlier copy's `job_id` and `adopt: "take"` it takes up a copy another device started (it replaces files with the same names and goes on from what the PS4 holds); one another device still runs is ended on the receiving PS4 first. `paused`: added paused. Not tried on a PS4 yet |
+| `GET /api/ps4/match?addr=&to=` | `{"firmware","free_bytes","usb","games":[{"title_id","name","state","why"?,"size","packages":[{"src","kind","title","version","size"}],"left_out":[{"kind","title","why"}]}],"users":[{"user","name","to_user","to_name"}],"saves":[{"title_id","user","state","slots","size"}]}`: what the PS4 `addr` has that the PS4 `to` does not. A game's `state` is `copy` (its `packages`, in that order, go on the queue of `to`: `POST /api/queue` with `kind: "install"` and `request: {"src": "ps4://..."}`) or `install_again` (`why`: `locked`, `not_found`, `incomplete`, `unreadable`, `firmware`, `not_looked_at`). A save's is `copy`, `first_save` (that user has no save of the game there yet) or `no_user` (nobody there has the same account). `free_bytes` and `usb` are `to`'s. Changes nothing. Not tested between two PS4s yet |
+| `POST /api/ps4/match/saves` `{"addr","to","title_id","user"}` | `{"ok","title_id","slots","folder","transfers"}`: copies the save slots the user with the same account on `to` does not have; those there stay. 409 `no_target_save`, `no_matching_user`, `game_running` (on `to`), `match_from_game` (on `addr`), `uploads_running`, `no_room`, `save_changed`, or `exists` when nothing is missing. Follow the transfers in `GET /api/transfers` |
+| `POST /api/ps4/match/saves/usb` `{"addr","to","title_id","user","usb"}` | the same answer: the save goes on the USB drive `usb` in `to`, in the layout of the PS4's own copy to USB, from where its Settings copy it in. For a game that user has no save of there; 409 `exists` when they do, or when the drive has saves of it for that account |
 | `POST /api/ps4/fs/move` `{"addr","from","to","overwrite"?}` | on one drive `{"ok":true,"moved":true}` (a rename); to another drive `{"job":"<id>"}` (kind `move`: copied, then each file deleted from the first drive once its copy is safe) |
 | `POST /api/ps4/fs/chmod` `{"addr","path","mode":"755"}` | `{"ok":true,"mode":"755"}`: one file or folder, not what is inside it; `mode` is octal (text) or the bits (a number), at most 7777 |
 | `POST /api/ps4/fs/extract` `{"addr","path":"<a .zip on the PS4>","dest","overwrite"?}` | `{"job":"<id>"}` (a job, kind `extract`): the helper unpacks the zip into `dest` (made when missing). Stored and deflate entries, zip64 sizes; not encrypted, split or other methods. Every name (no absolute path, no `..`), the files already there (unless `overwrite`) and the free space are checked before anything is written; each file is checked against its CRC-32. Not a .zip: 400 `archive_unsupported`; `dest` in the helper's folder or save data: 403 `not_allowed`. Not tried on a PS4 yet |
@@ -296,6 +299,19 @@ The engine copies the PS4's own home-screen databases (`/system_data/priv/mms/ap
 `addcont.db`) read-only over AVA1 and reads them on the computer; a copy is reused while the
 PS4's file is unchanged. `version` is the version that runs (a patch's when one is installed).
 Apps built into the firmware and home-screen folders are left out. Icons are kept on disk.
+
+### How long the games were played
+
+| Route | Answer |
+|---|---|
+| `GET /api/ps4/play-history?addr=[&from=&to=]` | `{"titles":[{"title_id","name","secs"}],"since","hours":[{"at","secs":{<title id>:secs}}]}`: how long each game was played, in the time asked about (Unix seconds, whole hours; left out: all of it). `since`: the first hour anything was counted, or null; `hours`: the last 32 days hour by hour. Apps that are not games are left out |
+| `POST /api/ps4/play-history/reset` `{"addr"}` | `{"ok":true}`: forgets it for that PS4; nothing on the PS4 changes |
+
+The PS4's own play time is not read: the engine counts from the answers to `process/list` that
+pass through it (an open app asks once a minute) and from the automatic save backups' own looks.
+A game gets the time between two looks that both saw it, at most 150 seconds apart, whichever
+window or device asked, so nothing is counted twice and time nobody looked at is missing. Kept per
+PS4 in `play-history.json` in the data folder. Not tested on a PS4 yet.
 
 ## Drives, temperatures, running game, power
 
@@ -594,7 +610,7 @@ limit itself); every other route here is the host's: this computer, or `PS4UPLOA
 | `GET /api/join?addr=` | The room on that PS4: `open`, `invite` (`url`, `key`, `code`, `expires_s`), `guests` (players), `viewers`, `pending` asks, `settings`, `room`, chat and voice modes. |
 | `POST /api/join/open` `{addr}` | Opens Play Together for the PS4 being played (409 `not_playing` without a running Remote Play session). |
 | `POST /api/join/close` `{addr}` | Closes it: every guest is told, asks are answered. |
-| `POST /api/join/invite` `{addr}` | A new invite link and code; the old ones stop working. |
+| `POST /api/join/invite` `{addr, new?}` | The room's invite link and code: the same ones while the room is open. With `new` it makes new ones, and the old ones stop working. |
 | `POST /api/join/owner` `{addr}` | `{"owner_link":{"url","works","lan_url","made_s","opened","guest"}}`: a private link for the host's own device in an open Play Room. The first device that opens it plays as the host, with no ask; a new one ends the old one. No room open: 409 `closed` |
 | `POST /api/join/owner/end` `{addr}` | `{"ok":true}`: that link stops working and the device on it is let go; the stream and the room stay |
 | `GET /api/join/self` `?addr=` | **Play from another device** (Play › Another device): `{"page","page_url","car_page","ready","why","code":{"code","display","expires_in_s","console","console_name"}\|null,"active":{"name","device","since_s","connected","console"}\|null,"devices":[{"id","name","added_unix","last_used_unix","console","console_name"}],"host","start","can_start","starting":{"device","console","stage"}\|null,"started","ending","picture":{"height","fps","own"}}`. The device is let in as the host; when nothing streams, the engine wakes the PS4 and starts Remote Play for it, and ends it about a minute after it left (at most 3 starts in 5 minutes). `start`: whether it may; `can_start`: false, `addr` isn't paired here. No Play Room is opened or listed. Not tried on a PS4 yet |
@@ -750,7 +766,7 @@ live feed with this ffmpeg (the next keyframe, at most one a second); without ff
 
 | Route | Answer |
 |---|---|
-| `GET /api/ps4/packages?addr=` | `{"packages":[...],"truncated"}`: the .pkg files on the drives plugged into the PS4 and in its own `/data`, each as `library/scan` gives it plus `"drive"` (`/mnt/usb0`, `/data`) and `"unread"` (why its header could not be read). At most 256, folders five deep; never the installed games on an extended-storage drive. Nothing is changed |
+| `GET /api/ps4/packages?addr=` | `{"packages":[...],"truncated"}`: the .pkg files on the drives plugged into the PS4 and in its own `/data`, each as `library/scan` gives it plus `"drive"` (`/mnt/usb0`, `/data`) and `"unread"` (why its header could not be read). At most 256, folders five deep; never the installed games on an extended-storage drive. Nothing is changed. A whole package in parts is listed once, as its first file, with its files' paths in `"parts"` and the size of them all |
 | `POST /api/ps4/packages/names` `{"addr","path":"/mnt/usb0/x.pkg","patterns":["{title} [{title_id}]",...]}` | `{"path","file","content_id","title_id","title","kind","version","names":[{"pattern","name"}\|{"pattern","error"}]}`: what a .pkg on the PS4 says about itself, and the file name each pattern gives it (the words of `library/rename`; each name once; none given: the default pattern; at most 20). Nothing is changed: rename it with `fs/rename`. Not a package: 400 `not_a_package` |
 | `GET /api/library/scan?dir=<folder>[&addr=<PS4>]` | `{"dir","packages":[{"path","file","size","content_id","title_id","title","kind":"game"\|"update"\|"addon"\|"other","version","category","app_ver","pkg_ver","system_ver","content_type","has_icon","on_ps4"?}],"unreadable":[{"path","why"}],"truncated","ps4"}` |
 | `GET /api/library/package?path=<.pkg>[&addr=<PS4>]` | One package, the same fields, with `"ps4"` and, with a PS4, `"on_ps4"` and `"installed_version"` (its game's version there, `""` when it is not installed); not a package: 400 `not_a_package` |
@@ -900,10 +916,10 @@ itself: everything happens in the output folder. A work folder inside the game (
 |---|---|
 | `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
-| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg","over"?:bool}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too) |
+| `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg","over"?:bool}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too). A `path` that is the first of a package in parts (`Game.pkg` with `Game.pkg.0`…, `Game_0.pkg` with `Game_1.pkg`…) installs them all as one: the answer has `"parts"`. The parts are only read. 409 `part_missing`, `part_size` or `part_foreign`, with the part's name after the first `: ` of `error`, when they are not a whole package |
 | `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length`. An install through nexHEN also has `"via":"nexhen"`, and `message` when it failed (`error` `nexhen_failed`, `nexhen_paused` or `nexhen_stuck`) |
 
-| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>","over"?:bool}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach` |
+| `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>","over"?:bool}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach`. `src` can also be a package installed on another PS4 (`ps4://<address>/user/app/<title>/app.pkg`, as `GET /api/ps4/match` lists them): read from there and passed on, never over anything (`over`: 409 `exists`); also 409 `exists`, `no_room`, `match_locked`, `match_firmware` or `match_needs_game` |
 | `GET /api/ps4/install/links` | `{"links":[{"id","name","url","size","sent","requests","idle_s","src"}]}`: the packages this computer is serving to a PS4's installer (Stream & install), the most recently asked for first. `sent` counts every byte sent (a part asked for again counts again); `name` is the content ID |
 | `POST /api/ps4/install/links/stop` `{"ids":[...]}` | `{"stopped"}`: those links answer 404 from now on; an install still downloading one stops getting it |
 | `GET /api/ps4/install/reach?addr=` | `{"ok","host","port","engine_ok","console":"ok"\|"failed"\|"not_checked","console_ms"?,"error"?}`: can the PS4 reach this computer's package server? |
@@ -967,7 +983,7 @@ a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","mtime","saves":[{"name","size","complete","mtime"}]}]}`; `mtime`: when it last changed (Unix seconds, left out when the PS4 does not say) |
-| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest or data folder/save-backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file |
+| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest, else the backup folder of the automatic backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file |
 
 | `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; uploads to this PS4 running or waiting: 409 `uploads_running` (the saves would wait behind them, and go over what is played meanwhile); nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title): 400 `wrong_title`. Each save is its image, then its key, and the key is sent only once the image is on the PS4: an image that fails leaves the PS4's own save as it was and its key `failed` with `reason: "other_half"` (retry the image; the key then follows by itself; cancel the image and the key is cancelled). An image that arrived whose key then failed or was cancelled: the image the PS4 had before goes back from `safety_backup` as a new transfer, and the key's transfer ends `failed` with `reason: "undone"`, as does an image's that had failed all the same (its `error` names that transfer; `POST /api/transfers/{id}/retry` on it: 409 `undone`). Right before each file is sent, with Retry too, the PS4 is looked at again: a game that runs fails the transfer with `reason: "game_running"` (but for the key of an image that is there already: it completes the save), a save that is not the one in `safety_backup` any more with `reason: "save_changed"`, and nothing is written. The image from before goes back once the PS4 answers and no game runs. A restore the engine stopped in the middle of is finished, or undone, when the PS4 answers again; one that can be neither, or still waits after an hour, is in `cut_off` of `GET /api/ps4/saves/backups` and a failed transfer names its safety backup. Not tested on a PS4 yet |
 
@@ -1007,7 +1023,8 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `POST /api/ps4/saves/folders/restore` `{"addr","from","path","file"}` | `{"ok","files","kept"}`: the folder backup's files written back into that PS4 folder, over the ones there; what it held is zipped first (`kept`, tagged `beforerestore`); files the backup does not have stay. Not tried on a PS4 yet |
 | `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
-| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","name"?,"console","console_id"?,"console_now"?,"console_name"?,"users","files","bytes"}],"cut_off":[{"title_id","user","save","console","safety_backup","at_ms","why"}]}`, newest first (`console`: the PS4's address when it was made; `console_id`: which PS4 that was, whatever its address; `console_now`: where that PS4 last answered, when that is another address; `console_name`: its name on the list of saved PS4s; `cut_off`: restores that were cut off and could be neither finished nor undone, or not yet after an hour, kept 30 days or until the save is restored again or its safety backup is deleted): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","name"?,"console","console_id"?,"console_now"?,"console_name"?,"users","files","bytes","moment"?}],"cut_off":[{"title_id","user","save","console","safety_backup","at_ms","why"}]}`, newest first (`console`: the PS4's address when it was made; `console_id`: which PS4 that was, whatever its address; `console_now`: where that PS4 last answered, when that is another address; `console_name`: its name on the list of saved PS4s; `cut_off`: restores that were cut off and could be neither finished nor undone, or not yet after an hour, kept 30 days or until the save is restored again or its safety backup is deleted): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
+| `GET /api/ps4/saves/backups/picture?folder=&name=` | the picture of a backup's `moment` (a JPEG at most 480 pixels wide or high): its `folder` and `moment.picture` in the list. Not one of them: 404 |
 | `POST /api/ps4/saves/backups/name` `{"folder","name"?}` | `{"ok","folder","name"}`: names one of those backups (up to 60 characters; empty takes the name away). A named automatic backup stays when newer ones come. Not one of them: 404 |
 | `POST /api/ps4/saves/backups/delete` `{"folder"}` | `{"ok","folder"}`: removes one of those backups from this computer, for good. Not one of them: 404; being put back: 409 `busy` |
 | `GET /api/ps4/saves/server?title_id=` | `{"configured","backups":[{"console","title_id","version","created","console_id"?,"console_now"?,"console_name"?}]}`: one game's backups on the server automatic backups also go to, newest first |
@@ -1024,6 +1041,16 @@ backups made by hand and the copies made before a restore are never removed. Rea
 PS4. A PS4 save backup goes back only to the same PS4 and user (`POST /api/ps4/saves/restore`
 takes any `folder` listed here). Settings and what was backed up last: `save-auto-backup.json` in
 the data folder.
+
+`moment` is what a backup shows, looked for once the backup is made (so it can appear a little
+later) and left out when nothing is known: `{"words"?,"saved_at","play_secs"?,"picture"?,
+"screenshot"?}`. `words` is what the game says about the newest save in it (the details the PS4
+keeps apart from the save, in `/user/home/<user>/savedata_meta/user/<title>/`; the save itself is
+never opened), `saved_at` when that was written (Unix seconds), `play_secs` how long the game had
+been played as the engine counted it (`GET /api/ps4/play-history`), `picture` a screenshot taken
+from two hours before the save to ten minutes after it (`screenshot: true`), else the save's icon.
+Read-only on the PS4. Kept in `.moments` beside the game's backups, never in a backup: a copy on a
+server or a PS4 drive has none. Not tested on a PS4 yet.
 
 ## Screenshots and video clips
 
@@ -1265,7 +1292,7 @@ memory (the last 2000) and in `<data>/audit.jsonl`.
 
 | Route | Answer |
 |---|---|
-| `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule"\|"minion","status","ms"}]}`, newest first (`minion`: asked from the page in the PS4's browser) |
+| `GET /api/audit?limit=` | `{"entries":[{"at_ms","method","path","addr"?,"via":"app"\|"mcp"\|"queue"\|"schedule"\|"home_assistant"\|"minion","status","ms"}]}`, newest first (`minion`: asked from the page in the PS4's browser) |
 
 ## Settings files, and their backup
 
@@ -1424,7 +1451,8 @@ An item is `{"id","console","addr","kind","label","status","request","added_at_m
 gets its own `job_id`; `POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
 said they leave out, kept to show; the password stays in memory only, so after a restart such an item comes back `interrupted` with
 `code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
-a saved network source, or an http(s) link: `POST /api/ps4/install/stream`) or `{"path"}` (a .pkg
+a saved network source, installed on another PS4, or an http(s) link:
+`POST /api/ps4/install/stream`) or `{"path"}` (a .pkg
 on the PS4). `status` is `queued`, `running`, `paused`, `done`, `failed`, `cancelled` or
 `interrupted`; `phase` is `uploading`, `uninstalling`, `starting` or `installing`.
 
@@ -1444,27 +1472,83 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`.
 
-## Scheduled tasks
+## Alerts on the owner's phone
+
+Messages the engine sends through ntfy, Discord, Telegram or a webhook, with no window open. Nothing
+is sent before a target is added. Agents may read the list; every change is refused to them.
 
 | Route | Answer |
 |---|---|
-| `GET /api/schedules?tz_offset_min=` | `{"tz_offset_min","tasks":[{"id","label","action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled","armed_ms","last_due_ms","last"?:{"at_ms","ok","message","reason"?,"figures"?},"missed_ms"?,"next_ms","running"}]}` |
-| `POST /api/schedules` `{"label"?,"action","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled"?,"tz_offset_min"?}` | 201 with the task; a task that does not fit: 400 `bad_request` |
-| `POST /api/schedules/{id}` `{..fields to change,"clear_missed"?}` | the task |
-| `POST /api/schedules/{id}/remove` | `{"removed":true,"id"}` |
-| `POST /api/schedules/{id}/run` | 202 `{"started":true}`; running already: 409 `busy` |
+| `GET /api/alerts` | `{"targets":[{"id","kind","name","enabled","events","texts","quiet"?}],"events":[..]}`: never an address or a token |
+| `POST /api/alerts` `{"kind":"ntfy"\|"discord"\|"telegram"\|"webhook","url"?,"token"?,"chat"?,"name"?,"events"?,"texts"?,"quiet"?:{"from_min","to_min","utc_offset_min"?,"zone"?}}` | the new target; what does not fit: 400 with `code` `url`, `ntfy`, `discord`, `token`, `access_token`, `chat`, `kind` or `too_many` |
+| `POST /api/alerts/{id}` | the same fields, each optional; `"quiet":null` turns quiet hours off. A new server is not sent the old one's token |
+| `POST /api/alerts/{id}/test` | sends a message now: `{"ok":true}`, or 502 `not_sent` with why |
+| `DELETE /api/alerts/{id}` | `{"ok":true}` |
 
-`action` is `save_backup` (a pass of the automatic save backups for the PS4 `addr`: its changed
-saves are backed up, whether or not automatic backups are on), `cleanup_scan` (looks for
-leftovers on the PS4; nothing is deleted), `rest` (puts the PS4 in rest mode, but not while an
-upload, a queue item, an install, a folder scan or a backup runs there: then `reason` `busy`) or `reminder` (only a note: the app shows
-it in Activity). `repeat` is `daily` or `weekly` (`time` `HH:MM`, `weekdays` 0 Sunday to 6
-Saturday) or `once` (`at_ms`, then it switches itself off). The engine runs them while it runs,
-with no app window open. A run that came due while it was not running is not done more than 15
-minutes late: it is kept as `missed_ms` (`clear_missed` forgets it). Times are on the person's
-clock: the engine keeps the offset from UTC a client last sent (`tz_offset_min`, minutes east of
-UTC), so a change for summer time moves every task with it. Kept in `schedules.json` in the data
-folder.
+`events`: `install_done`, `install_failed`, `transfer_done`, `transfer_failed`, `backup_done`,
+`backup_failed`, `too_hot` (88 °C three minutes in a row; again only after 80 °C), `automation_done`,
+`automation_failed`, `reminder`, `friend_asks`. `texts` are the messages by event, with `{name}`,
+`{ps4}` and `{why}` in them. A webhook gets `{"source":"ps4upload","event","failed","text"}`. A
+target gets at most 15 messages in ten minutes; redirects are not followed. Kept in `alerts.json`
+in the data folder, its addresses and tokens encrypted.
+
+## Home Assistant
+
+| Route | Answer |
+|---|---|
+| `GET /api/home-assistant` | `{"enabled","host","port","user","has_password","control","connected","error","consoles":[names]}` |
+| `PUT /api/home-assistant` `{"enabled"?,"host"?,"port"?,"user"?,"password"?,"control"?,"words"?}` | the same, after the change; what is left out stays. A new `host` without a `password` drops the one kept |
+
+Over MQTT 3.1.1, with Home Assistant's discovery messages. The state of each PS4 is on
+`ps4upload/ps4_<id>/state`: `{"state":"on"\|"rest"\|"off"\|"unknown","game","cpu","soc"}`. With
+`control` on, `wake` or `rest` on `ps4upload/ps4_<id>/command` is done; rest mode only when nothing
+uses the PS4. Agents may read the settings; every change is refused to them.
+
+## Automations (scheduled tasks)
+
+| Route | Answer |
+|---|---|
+| `GET /api/schedules?tz_offset_min=&tz=` | `{"tz_offset_min","tasks":[{"id","label","action","steps":[{"do","path"?}],"addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"tz"?,"enabled","armed_ms","last_due_ms","last"?:{"at_ms","ok","message","reason"?,"figures"?,"steps"?:[{"step","ok","code","detail"?,"reason"?,"figures"?}]},"missed_ms"?,"next_ms","running"}]}` |
+| `POST /api/schedules` `{"label"?,"steps","addr"?,"repeat","time"?,"weekdays"?,"at_ms"?,"enabled"?,"tz"?,"tz_offset_min"?}` | 201 with the task; a task that does not fit: 400 `bad_request` |
+| `POST /api/schedules/{id}` `{..fields to change,"clear_missed"?}` | the task |
+| `POST /api/schedules/{id}/remove` | `{"removed":true,"id"}`; one that runs is stopped too |
+| `POST /api/schedules/{id}/run` | 202 `{"started":true}`; it, or another one for the same PS4, runs already: 409 `busy` |
+| `POST /api/schedules/{id}/stop` | `{"stopping"}`: it ends after what it is doing now. An install under way is finished; the ones it put behind it are taken off the queue. `false`: it does not run |
+
+An automation does its `steps` in order on the PS4 `addr`, each `{"do": ...}`:
+
+| `do` | What it does | `code` when it went well | `code` when it did not |
+|---|---|---|---|
+| `wake` | wakes the PS4 and signs its user in (Remote Play has to be paired), then waits up to 4 minutes for the helper | `awake`, `awake_already` | `not_paired`, `no_wake`, `no_helper` (it is on, but the helper does not answer) |
+| `install_folder` with `path`, a folder on the engine's computer | installs the packages right in that folder, each one once: games first, then the newest update of each, then add-ons | `installed`, `nothing_new`, `left_out` | `some_failed`, `folder`, `games_unread` |
+| `run_queue` | starts what waits on the PS4's queue, paused items too, and waits for it | `installed`, `nothing_waiting` | `some_failed` |
+| `back_up_saves` | a pass of the automatic save backups: the changed saves, whether or not automatic backups are on | `backed_up`, `saves_wait` (a game is open) | `backup` |
+| `cleanup_scan` | looks for leftovers; nothing is deleted | `scanned` | `scan` |
+| `rest` | rest mode, unless the PS4 is in use | `resting`, `resting_already` | `game_open`, `remote_play`, `friends_playing`, `busy`, `left_on` (it can't be told), `no_rest` |
+| `reminder` | only a note: the app shows `label` in Activity | `reminder` | |
+
+Any step can also end with `no_answer` (the PS4 did not answer, so nothing was done), `too_long` or
+`stopped`. A step that did not go well does not hold up the ones behind it, except `wake`.
+
+- **Rest mode** is asked for only when no game is open, nobody uses Remote Play or a Play Room, and
+  nothing is uploaded, installed, copied, backed up or scanned there, by this device or any other
+  that uses the PS4. Work that ends by itself is waited for, up to 3 hours.
+- **Installs** never go over a game that is on the PS4. A package that changed in the last minute,
+  that still changes, or that is not whole is left for the next run (`left_out` names them). So is
+  an update or add-on whose game is not there.
+- **On one PS4 they run one at a time:** one that comes due meanwhile is next.
+
+`action` is `steps`, or the name of a single step, which can be sent in place of `steps`:
+`save_backup`, `cleanup_scan`, `rest` or `reminder`. `repeat` is `daily` or `weekly` (`time`
+`HH:MM`, `weekdays` 0 Sunday to 6 Saturday) or `once` (`at_ms`, then it switches itself off).
+
+The engine runs them while it runs, with no app window open. One that came due while it was not
+running is not done more than 15 minutes late: it is kept as `missed_ms` (`clear_missed` forgets
+it). One the engine was closed in the middle of is not started again (`last.reason` `interrupted`).
+`time` is on the clock of the time zone `tz` (`Europe/Berlin`), so summer time needs nobody. A task
+without one takes the `tz` of the next `GET`; until then it goes by the offset from UTC a client
+last sent (`tz_offset_min`, minutes east). Kept in `schedules.json` in the data folder. Not tried on
+a PS4 yet.
 
 ## Jobs on the PS4
 

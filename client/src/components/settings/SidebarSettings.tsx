@@ -46,7 +46,7 @@ export function SidebarSettings() {
                   }}
                 />
                 <Icon className="h-4 w-4 shrink-0 text-[var(--color-muted)]" aria-hidden />
-                <span className={clsx("truncate", isHidden && "text-[var(--color-muted)] line-through")}>{name}</span>
+                <span className={clsx("leading-snug break-words", isHidden && "text-[var(--color-muted)] line-through")}>{name}</span>
               </label>
               <button
                 type="button"

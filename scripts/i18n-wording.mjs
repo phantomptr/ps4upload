@@ -70,6 +70,8 @@ const TERMS_OFF = {
 export function checkWording(code, en, strings) {
   const out = [];
   for (const [key, value] of strings) {
+    // What people type into the Ask bar, any way they say it: never shown (lib/ask/understand.ts).
+    if (key.startsWith("ask_words_")) continue;
     const add = (problem) => out.push({ key, problem });
     const english = en.get(key) ?? "";
     const ps5 = PS5.exec(value);

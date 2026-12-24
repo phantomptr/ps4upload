@@ -83,4 +83,29 @@ describe("scheduled tasks in Activity", () => {
     expect(e).toMatchObject({ kind: "schedule", label: "Back up the cheats", outcome: "done" });
     expect(seen).toEqual({ s1: 20 });
   });
+
+  it("an automation's run says each step in the app's words", () => {
+    const night = parseScheduledTask({
+      id: "s2",
+      label: "Automation",
+      action: "steps",
+      steps: [{ do: "wake" }, { do: "rest" }],
+      repeat: "daily",
+      time: "02:00",
+      enabled: true,
+      last: {
+        at_ms: 5,
+        ok: false,
+        message: "x",
+        steps: [
+          { step: "wake", ok: true, code: "awake" },
+          { step: "rest", ok: false, code: "game_open", detail: "CUSA00001" },
+        ],
+      },
+    })!;
+    noteRuns([night], {}, false);
+    const [e] = useActivity.getState().entries;
+    expect(e).toMatchObject({ label: "Wake the PS4, Rest mode", outcome: "failed" });
+    expect(e.error).toBe("The PS4 woke up\nLeft on: a game is open");
+  });
 });

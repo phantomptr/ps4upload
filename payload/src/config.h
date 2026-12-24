@@ -18,7 +18,11 @@
 #define PS4UPLOAD_EVENTS_LOG PS4UPLOAD_ROOT "/ava1_events.log"
 #define PS4UPLOAD_STARTUP_LOG PS4UPLOAD_ROOT "/startup.log"
 #define PS4UPLOAD_STDERR_LOG PS4UPLOAD_ROOT "/stderr.log" /* stdout + stderr: AVA1's own messages */
-#define PS4UPLOAD_TAKEOVER_FLAG PS4UPLOAD_ROOT "/takeover"
+#ifndef PS4UPLOAD_TAKEOVER_DIR
+#define PS4UPLOAD_TAKEOVER_DIR PS4UPLOAD_ROOT /* (a host test has its own) */
+#endif
+#define PS4UPLOAD_TAKEOVER_FLAG PS4UPLOAD_TAKEOVER_DIR "/takeover"
+#define PS4UPLOAD_TAKEOVER_OWNER PS4UPLOAD_TAKEOVER_DIR "/takeover-owner" /* the helper that started last */
 
 /* The helper's ports on the PS4: its own, not PS5Upload's (9130/9131), so the two apps' helpers
  * and engines never answer for each other. AVA1 server, and the "still running" port: */
@@ -33,5 +37,10 @@
 #define MINION_APP_TITLE_ID "FAKE99266"
 /* A package on a network share, served to the PS4's installer (minion_smb.h): 127.0.0.1 only. */
 #define PS4UPLOAD_MINION_SERVE_PORT 9134
+/* A package in parts, served to the PS4's installer as one (pkg_serve.h): 127.0.0.1 only, and only
+ * while one installs. */
+#ifndef PS4UPLOAD_PARTS_SERVE_PORT
+#define PS4UPLOAD_PARTS_SERVE_PORT 9135
+#endif
 
 #endif

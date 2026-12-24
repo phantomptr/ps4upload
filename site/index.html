@@ -19,6 +19,7 @@
   <link rel="canonical" id="canonical" href="https://ps4upload.phantomptr.com/" />
   <link rel="icon" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="style.css" />
   <!-- The language, decided before anything is drawn (the same list as app.js): the page waits
        for its words instead of flashing English, and right-to-left languages lay out that way
@@ -98,18 +99,11 @@
       <nav class="nav" data-i18n-attr="aria-label:nav.sections" aria-label="Sections">
         <a class="nav-cta" href="play/" data-i18n="nav.play_now">Play now</a>
         <a href="rooms/" data-i18n="nav.find_room">Find a room</a>
-        <a href="#rooms" data-i18n="nav.rooms">Play Rooms</a>
-        <a href="#consoles" data-i18n="nav.consoles">Your PS4s</a>
-        <a href="#share" data-i18n="nav.share">Share</a>
-        <a href="#play" data-i18n="nav.play">Play</a>
-        <a href="#all" data-i18n="nav.features">All features</a>
+        <a href="#download" data-i18n="nav.download">Download</a>
         <a href="#guide" data-i18n="nav.guide">Guide</a>
         <a href="faq/" data-i18n="nav.faq">FAQ</a>
-        <a href="#download" data-i18n="nav.download">Download</a>
-        <a href="#docker" data-i18n="nav.docker">Docker</a>
-        <a href="#phones" data-i18n="nav.phones">Use it from a phone</a>
+        <a href="#all" data-i18n="nav.features">All features</a>
         <a href="#news" data-i18n="nav.news">News</a>
-        <a href="#thanks" data-i18n="nav.thanks">Thanks &amp; Support</a>
       </nav>
       <div class="top-actions">
         <a class="btn small coffee" href="#thanks" data-i18n-attr="title:nav.coffee_title" title="PS4Upload is free. A coffee for me, or tokens for the AI that writes the code, keeps it going.">☕ <span data-i18n="nav.coffee">Coffee or tokens</span></a>
@@ -130,9 +124,7 @@
   <main id="main">
     <!-- Hero: what is tested first (sending and installing), with the rest of the app around it. -->
     <section class="hero">
-      <div class="hero-glow" aria-hidden="true"></div>
-      <div class="wrap hero-row">
-        <div class="hero-text">
+      <div class="wrap hero-head">
           <div class="hero-pills">
             <p class="eyebrow" id="hero-version" data-i18n="hero.eyebrow">Free and open source</p>
             <a class="hero-new" href="#rooms">
@@ -142,7 +134,10 @@
             </a>
           </div>
           <h1 data-i18n="hero.title2">Everything for your PS4, in <span class="grad">one app</span>.</h1>
+        <div class="hero-side">
           <p class="lead" data-i18n="hero.lead">An app for your computer that sends games, apps and homebrew to a jailbroken PS4 over your home network. Uploads are fast and pick up where they stopped if something goes wrong.</p>
+        </div>
+        <div class="hero-act">
           <div class="hero-cta">
             <a class="btn primary" id="hero-download" href="https://github.com/phantomptr/ps4upload/releases">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
@@ -159,23 +154,26 @@
           <p class="rooms-live" data-rooms-live hidden><span class="live-dot" aria-hidden="true"></span><a href="rooms/" data-rooms-live-text></a></p>
           <p class="fine" id="hero-fine">macOS · Windows · Linux · Android · iPhone · Docker</p>
         </div>
-        <div class="hero-stage">
-          <figure class="device laptop">
-            <div class="screen">
-              <picture>
-                <source srcset="assets/shots/home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home" />
-                <img src="assets/shots/home-light.webp" data-i18n-attr="alt:alt.home" alt="Home: the PS4 is connected, with its temperatures, free space and the games installed lately." width="1600" height="1000" data-theme-img="home" />
-              </picture>
-            </div>
-          </figure>
-          <figure class="device phone hero-phone">
-            <div class="screen">
-              <picture>
-                <source srcset="assets/shots/m-home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="m-home" />
-                <img src="assets/shots/m-home-light.webp" data-i18n-attr="alt:alt.m_home" alt="PS4Upload on a phone: Home with the Play card." width="390" height="844" data-theme-img="m-home" />
-              </picture>
-            </div>
-          </figure>
+      </div>
+      <!-- One game, live on two screens (hero.js), and a real picture of the app on the laptop. -->
+      <div class="hero-stage" data-hero-stage role="group" tabindex="0" data-i18n-attr="aria-label:hero.stage" aria-label="A racing game on a TV and a phone. Steer with the arrow keys.">
+        <canvas class="hero-glow" data-hero-glow width="48" height="27" aria-hidden="true"></canvas>
+        <div class="hero-tv" aria-hidden="true"><canvas data-hero-screen width="1200" height="675"></canvas></div>
+        <div class="hero-laptop">
+          <div class="hero-lid">
+            <picture>
+              <source srcset="assets/shots/home-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home" />
+              <img src="assets/shots/home-light.webp" data-i18n-attr="alt:alt.home" alt="Home: the PS4 is connected, with its temperatures, free space and the games installed lately." width="1600" height="1000" data-theme-img="home" />
+            </picture>
+          </div>
+        </div>
+        <div class="hero-handheld" aria-hidden="true"><canvas data-hero-screen width="640" height="360"></canvas></div>
+        <div class="wrap hero-foot">
+          <p data-i18n="hero.steer">Go on, steer: mouse, finger or arrow keys.</p>
+          <button type="button" data-hero-pause>
+            <span class="when-running" data-i18n="hero.pause">Pause</span>
+            <span class="when-still" data-i18n="hero.run">Start the race</span>
+          </button>
         </div>
       </div>
       <ul class="wrap badges" data-i18n-attr="aria-label:badges.label" aria-label="At a glance">
@@ -189,7 +187,6 @@
     <!-- Play Rooms: friends join the PS4's Remote Play from a browser. A PS4 carries one controller
          over Remote Play, so one friend plays at a time (the app's own words, ps4_room_one_seat). -->
     <section class="section together" id="rooms" aria-labelledby="rooms-title">
-      <div class="together-glow" aria-hidden="true"></div>
       <div class="wrap together-head">
         <p class="kicker" data-i18n="rooms.kicker">A room for your game</p>
         <h2 id="rooms-title" data-i18n="rooms.title">Play Rooms: friends join your PS4 game</h2>
@@ -334,12 +331,11 @@
               <li data-i18n="cs.find.t4">Health Check: the common problems, a network check and a speed test</li>
               <li data-i18n="cs.find.t5">On a PS4 running nexHEN, the helper can start at every boot, so you no longer send it</li>
             </ul>
-            <p class="muted" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
           </div>
           <figure class="shot tilt-l">
             <picture>
               <source srcset="assets/shots/connection-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="connection" />
-              <img src="assets/shots/connection-light.webp" data-i18n-attr="alt:alt.connection2" alt="Connection: a PS4 with its helper running, firmware, temperatures and free space, a field to add a PS4 by its address, and Find PS4s." width="1600" height="1000" loading="lazy" data-theme-img="connection" />
+              <img src="assets/shots/connection-light.webp" data-i18n-attr="alt:alt.connection3" alt="Consoles: a PS4 with its helper running, its firmware, temperatures and free space, and every way to reach it." width="1600" height="1000" loading="lazy" data-theme-img="connection" />
             </picture>
           </figure>
         </div>
@@ -356,7 +352,7 @@
       <div class="wrap">
         <div class="card">
           <ol>
-            <li data-i18n="howto.away.ts1">At home, open <b>Connection</b>, press <b>Put this PS4 on Tailscale</b> and sign in to your Tailscale account (a free one works).</li>
+            <li data-i18n="howto.away.ts1">At home, open <b>Connection › Tailscale</b>, press <b>Put this PS4 on Tailscale</b> and sign in to your Tailscale account (a free one works).</li>
             <li data-i18n="howto.away.ts2">On the phone or laptop you'll take with you, open <b>Settings › Tailscale</b> and sign in to the same account. No Tailscale app needed.</li>
             <li data-i18n="howto.away.ts3">Away from home, connect and play as usual. The status bar shows <i>via Tailscale</i>, direct or relayed, with the delay.</li>
           </ol>
@@ -406,12 +402,12 @@
       </div>
     </section>
 
-    <!-- Play: Remote Play. In progress and not tried on a PS4, as the app's own text says. -->
+    <!-- Play: Remote Play. Tested on a PS4 Pro (9.00). -->
     <section class="section" id="play" aria-labelledby="play-title">
       <div class="wrap">
         <p class="kicker" data-i18n="play.kicker2">Remote Play, built in</p>
         <h2 id="play-title" data-i18n="play.title2">Play your PS4 on the screen in front of you</h2>
-        <p class="section-lead" data-i18n="play.lead2">Play your PS4 on this computer: its picture and sound here, your controller or keyboard on the PS4. In progress: not tried on a PS4 yet.</p>
+        <p class="section-lead" data-i18n="play.lead2">Play your PS4 on this computer: its picture and sound here, your controller or keyboard on the PS4.</p>
       </div>
       <div class="wrap tour">
         <div class="tour-row">
@@ -423,7 +419,7 @@
               <li data-i18n="play.setup.s2">Sign in to a user and give it an account ID</li>
               <li data-i18n="play.setup.s3">Sign the account in, offline</li>
               <li data-i18n="play.setup.s4">Turn Remote Play on</li>
-              <li data-i18n="play.setup.p5">Pair this app with the PIN the PS4 shows</li>
+              <li data-i18n="play.setup.p5">Press Pair: the PS4 makes the number by itself</li>
             </ol>
           </div>
           <figure class="shot tilt-l">
@@ -473,6 +469,38 @@
         <p class="section-lead" data-i18n="tour.lead">Everything between your devices and your PS4, built on its own fast transfer protocol.</p>
       </div>
       <div class="wrap tour">
+        <div class="tour-row">
+          <div class="tour-text">
+            <h3 data-i18n="tour.now.title">Home shows what's going on</h3>
+            <p data-i18n="tour.now.text">While something uploads or installs, Home starts with it: the game's own picture, how far it is, how fast and how long it still takes. Then comes the game you last played, one press away.</p>
+            <ul class="ticks">
+              <li data-i18n="tour.now.t1">All your PS4s in one list, each with its own colour and what it is doing right now</li>
+              <li data-i18n="tour.now.t2">One click switches to another PS4, and you stay on the page you are on</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-l">
+            <picture>
+              <source srcset="assets/shots/home-now-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="home-now" />
+              <img src="assets/shots/home-now-light.webp" data-i18n-attr="alt:alt.now" alt="Home while a game uploads: its cover, 37 percent, the speed and the time left, and the Play card below." width="1600" height="1000" loading="lazy" data-theme-img="home-now" />
+            </picture>
+          </figure>
+        </div>
+        <div class="tour-row flip">
+          <div class="tour-text">
+            <h3 data-i18n="tour.ask.title">Just say it</h3>
+            <p data-i18n="tour.ask.text">Press <kbd>Ctrl</kbd> <kbd>K</kbd> and write what you want in your own words: “wake the living room”, “how much space is left”. You see what will happen first, and nothing happens before you press the button.</p>
+            <ul class="ticks">
+              <li data-i18n="tour.ask.t1">Works without any AI and without an account, in every language of the app</li>
+              <li data-i18n="tour.ask.t2">Restarting and shutting down are asked twice</li>
+            </ul>
+          </div>
+          <figure class="shot tilt-r">
+            <picture>
+              <source srcset="assets/shots/ask-dark.webp" media="(prefers-color-scheme: dark)" data-theme-src="ask" />
+              <img src="assets/shots/ask-light.webp" data-i18n-attr="alt:alt.ask" alt="The Ask bar with “wake the living room” typed in, and a card with one button: Wake." width="1600" height="1000" loading="lazy" data-theme-img="ask" />
+            </picture>
+          </figure>
+        </div>
         <div class="tour-row">
           <div class="tour-text">
             <h3 data-i18n="feat.install.title">Upload &amp; Install</h3>
@@ -532,7 +560,6 @@
             <p data-i18n="minion.care.text2">Uninstall games, add cheats, send payloads you downloaded, back up saves, and use rest mode, restart and the fan. Anything that removes or replaces something asks first.</p>
           </div>
         </div>
-        <p class="muted note" data-i18n="rooms.note">Not tried on a PS4 yet.</p>
       </div>
       <details class="fold">
         <summary class="fold-sum"><span class="fold-more" data-i18n="fold.more">Show more</span><span class="fold-less" data-i18n="fold.less">Show less</span></summary>
@@ -629,7 +656,7 @@
         </div>
         <div class="all-grid">
         <details class="all-group" id="all-send">
-          <summary><span class="all-ico" aria-hidden="true">📤</span><span class="all-name" data-i18n="all.g.send">Send &amp; install</span><span class="all-count">9</span></summary>
+          <summary><span class="all-ico" aria-hidden="true">📤</span><span class="all-name" data-i18n="all.g.send">Send &amp; install</span><span class="all-count">10</span></summary>
           <ul>
             <li data-i18n="feat.upload.text">Uploads from this device to your PS4. A stopped upload continues from where it left off.</li>
             <li data-i18n="all.send.4">Unpack .zip, .7z and .rar on the way, or send the archive as it is</li>
@@ -640,10 +667,11 @@
             <li data-i18n="all.send.checks">Before an install, the app checks the space, the firmware, whether it is already installed and whether its game is there</li>
             <li data-i18n="all.send.sources">Your NAS or another computer as a place for packages: browse it, install from it, add its folders to Games, or send its files to the PS4. An install reads the package straight from the source.</li>
             <li data-i18n="all.send.library">Find the .pkg files in folders on this computer, see which ones your PS4 doesn't have yet or has an older version of, and install them.</li>
+            <li data-i18n="all.send.parts">Packages split into parts install as one, from your computer or right on the PS4, without joining them first</li>
           </ul>
         </details>
         <details class="all-group" id="all-games">
-          <summary><span class="all-ico" aria-hidden="true">🎮</span><span class="all-name" data-i18n="all.g.games">Games &amp; library</span><span class="all-count">7</span></summary>
+          <summary><span class="all-ico" aria-hidden="true">🎮</span><span class="all-name" data-i18n="all.g.games">Games &amp; library</span><span class="all-count">8</span></summary>
           <ul>
             <li data-i18n="all.games.installed">The games and apps installed on your PS4. Choose one to see its details.</li>
             <li data-i18n="tour.games.text2">Every PS4 game you have in one place: the packages in your folders on this computer and the games on your PS4, each with its updates and add-ons.</li>
@@ -652,6 +680,7 @@
             <li data-i18n="tour.games.t2">Find packages you have twice, or older versions of ones you have newer</li>
             <li data-i18n="all.games.captures">The screenshots and video clips on the PS4 and on its USB drives. Download them to this device.</li>
             <li data-i18n="feat.extras.text">GoldHEN applies cheats and patches from its own menu during a game. Here you see which of your games have them, and add new files.</li>
+            <li data-i18n="all.games.playtime">Your play time as a picture: how long you played each game, as a card you can save and share</li>
           </ul>
         </details>
         <details class="all-group" id="all-workshop">
@@ -676,13 +705,15 @@
           </ul>
         </details>
         <details class="all-group" id="all-saves">
-          <summary><span class="all-ico" aria-hidden="true">💾</span><span class="all-name" data-i18n="all.g.saves">Saves</span><span class="all-count">5</span></summary>
+          <summary><span class="all-ico" aria-hidden="true">💾</span><span class="all-name" data-i18n="all.g.saves">Saves</span><span class="all-count">7</span></summary>
           <ul>
             <li data-i18n="tour.saves.p1">Copies the saves as they are and puts a backup back. A backup goes back to the same PS4 and user.</li>
             <li data-i18n="all.saves.1">Back up saves on a schedule or with one press</li>
             <li data-i18n="tour.saves.t1">Back up saves on a schedule, to this computer and to a network server</li>
             <li data-i18n="tour.saves.t2">Saves on a USB drive, and a game's saves copied to another PS4</li>
             <li data-i18n="sh.receive.text2">What a friend sends goes into a new folder on your computer. It goes to the PS4 only when you say so, and your own saves are backed up first. The PS4 ties a save to the account that made it, so a friend's save may not load for you.</li>
+            <li data-i18n="all.saves.moment">Each save backup shows its moment: what the game says about it, a picture and how long you had played</li>
+            <li data-i18n="all.saves.match">Match another PS4: compare two of your PS4s and copy over the games and saves one of them doesn't have</li>
           </ul>
         </details>
         <details class="all-group" id="all-play">
@@ -715,7 +746,7 @@
           </ul>
         </details>
         <details class="all-group" id="all-console">
-          <summary><span class="all-ico" aria-hidden="true">🧰</span><span class="all-name" data-i18n="all.g.console">Console tools</span><span class="all-count">10</span></summary>
+          <summary><span class="all-ico" aria-hidden="true">🧰</span><span class="all-name" data-i18n="all.g.console">Console tools</span><span class="all-count">12</span></summary>
           <ul>
             <li data-i18n="all.console.payloads">Send a payload file (.elf or .bin) from this computer to your PS4's loader. Every file you send stays in a list, so after each PS4 start you can send it again in one click.</li>
             <li data-i18n="all.console.library">Payloads has a Library: download a payload, see its versions, update it or go back to an older one</li>
@@ -727,10 +758,12 @@
             <li data-i18n="feat.minion.text">Pages made for the controller, opened in your PS4's own Internet Browser: install packages, games, cheats, payloads, saves and power. The PS4Upload helper serves them on the PS4 itself, so no computer needs to be on.</li>
             <li data-i18n="cs.find.t5">On a PS4 running nexHEN, the helper can start at every boot, so you no longer send it</li>
             <li data-i18n="howto.help.s1">Open <b>Bug Report</b> in the sidebar: it builds a report with the app's logs.</li>
+            <li data-i18n="all.console.auto">Automations: at a set time, wake the PS4, install new packages from a folder, back up saves, then rest</li>
+            <li data-i18n="all.console.alerts">Alerts on your phone when an install finishes, an upload fails or a PS4 runs hot, through ntfy, Discord, Telegram or a webhook</li>
           </ul>
         </details>
         <details class="all-group" id="all-platforms">
-          <summary><span class="all-ico" aria-hidden="true">💻</span><span class="all-name" data-i18n="all.g.platforms">Platforms</span><span class="all-count">7</span></summary>
+          <summary><span class="all-ico" aria-hidden="true">💻</span><span class="all-name" data-i18n="all.g.platforms">Platforms</span><span class="all-count">8</span></summary>
           <ul>
             <li data-i18n="all.platforms.1">Apps for Windows, macOS and Linux, on x64 and ARM</li>
             <li data-i18n="all.platforms.phones">An Android app, and an iPhone app to sideload or add from an AltStore or SideStore source</li>
@@ -739,16 +772,18 @@
             <li data-i18n="all.platforms.5">Several consoles in one app; switch with a tap</li>
             <li data-i18n="all.platforms.8">Updates itself in the background, and installs the update when you quit</li>
             <li data-i18n="all.platforms.10">Light and dark themes, plus OLED black and Peach</li>
+            <li data-i18n="all.platforms.widget">On Android, a home screen widget for your PS4s, and an upload's progress on the lock screen</li>
           </ul>
         </details>
         <details class="all-group" id="all-agents">
-          <summary><span class="all-ico" aria-hidden="true">🤖</span><span class="all-name" data-i18n="all.g.agents">AI agents &amp; scripts</span><span class="all-count">5</span></summary>
+          <summary><span class="all-ico" aria-hidden="true">🤖</span><span class="all-name" data-i18n="all.g.agents">AI agents &amp; scripts</span><span class="all-count">6</span></summary>
           <ul>
             <li data-i18n="agents.lead_ps4">MCP lets an AI agent drive your PS4 with tools it understands: send files, install games, check temperatures, and more. Add it once, then just ask.</li>
             <li data-i18n="all.agents.4b">A switch in the app decides whether agents can change things or only look; risky tools ask first</li>
             <li data-i18n="all.agents.5">An HTTP API for everything, described in OpenAPI</li>
             <li data-i18n="all.agents.queue">Uploads and installs waiting their turn on each PS4, one at a time. The engine keeps this list over a restart, and every app and AI assistant using it sees the same one.</li>
             <li data-i18n="all.agents.7">Live events, so scripts can follow progress</li>
+            <li data-i18n="all.agents.ha">Your PS4s in Home Assistant: on or resting, the running game and temperatures, over your own MQTT broker</li>
           </ul>
         </details>
         </div>
@@ -914,7 +949,6 @@
           <li data-i18n="docker.files">Use container paths for server files, such as <code>/pkgs/game.pkg</code>.</li>
           <li data-i18n="docker.minion">Minion runs on the PS4 itself. Turn on <b>Minion from this computer</b> to reach the server's own folders from it too.</li>
         </ul>
-        <p class="muted note" data-i18n="note.untested_ps4">Not tested with a PS4 yet.</p>
       </div>
     </section>
 
@@ -962,7 +996,6 @@
             <p data-i18n="agents.safe.text">There is no password, so by default it answers only the computer it runs on. You choose who else can reach it. Keep it off the internet.</p>
           </a>
         </div>
-        <p class="muted note" data-i18n="agents.note">Not tested with a PS4 yet.</p>
       </div>
     </section>
 
@@ -1081,6 +1114,7 @@
   </footer>
 
   <script src="platform.js" defer></script>
+  <script src="hero.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

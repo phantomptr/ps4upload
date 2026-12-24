@@ -1,11 +1,16 @@
 # ps4upload-rp
 
-Remote Play for a PS4 on system software 8.0 or later (the "PS4_10" protocol: `RP-Version: 10.0`,
-Takion version 9), such as the PS4 Pro on 9.00: pairing with the console's PIN, the wake
-credential, and a stream of H.264 video and Opus sound with DualShock 4 input and rumble.
+Remote Play for a PS4: pairing with the console's PIN, the wake credential, and a stream of H.264
+video and Opus sound with DualShock 4 input and rumble.
 
-Not tested on a PS4 yet. Everything here is checked against source code and the upstream test
-vectors only (see "Tests" below).
+| System software | `RP-Version` | Paths | Pairs with |
+|---|---|---|---|
+| 8.00 and later | 10.0 | `/sie/ps4/rp/sess/{rgst,init,ctrl}` | the account ID |
+| 7.00 to 7.55 | 9.0 | `/sce/rp/{regist,session,session/ctrl}` | the account ID |
+| before 7.00 | 8.0 | the same | the online ID |
+
+Tested on a PS4 Pro on 9.00 (pairing, wake, picture). The two older protocols are not tested on a
+PS4 yet: they are checked against both sources and the upstream test vectors only.
 
 ## Where it comes from
 
@@ -55,6 +60,11 @@ and playactor's `src/remoteplay/` (`crypto/keys.ts`, `crypto/modern.ts`, `crypto
 - Pad state v9: 0x19 bytes (`feedback_state_format_v9`), no trailing three bytes of v12.
 - H.264 only; microphone packets without the PS5's extra byte; controller type DualShock 4.
 - Wake: DDP `WAKEUP` on UDP 987, protocol version `00020020`, credential from the regist key.
+
+Before 8.0 (`rp_version.rs`; `*_ps4_pre10` in rpcrypt.c, the ISC source's `crypto/legacy.ts`): one
+fixed registration key with the PIN in bytes 0..4, the aeropause in one piece at 0x11c, its own IV
+HMAC key, `Client-Type: Windows`, no `RP-StartBitrate` (three encrypted fields). A session is asked
+for as 10.0 first; a PS4 that refuses it names its own version, which is asked next.
 
 Left out (PS5 only, or not needed yet): DualSense haptics, adaptive triggers and its ctrl
 messages; HEVC and HDR; motion and orientation (the pad state always says "held still and

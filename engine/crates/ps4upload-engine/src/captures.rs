@@ -1,12 +1,12 @@
 //! Screenshots and video clips on the PS4: `GET /api/ps4/captures`, `GET /api/ps4/captures/file`,
 //! `GET /api/ps4/captures/thumb` and `POST /api/ps4/captures/delete`.
 //!
-//! Where the PS4 keeps them (community knowledge, NOT yet confirmed on a PS4 by this project):
+//! Where the PS4 keeps them:
 //!
-//! * the Capture Gallery: `/user/av_contents/photo/<game>/...` (`.jpg`, or `.png` when the PS4 is
-//!   set to save PNG) and `/user/av_contents/video/<game>/...` (`.mp4`). The folder under
-//!   `photo`/`video` is taken as the game's name; how deep the files sit is not certain, so the
-//!   walk looks [`MAX_DEPTH`] folders down. The PS4's own small pictures
+//! * the Capture Gallery: `/user/av_contents/photo/NPXS20001/<title id>/<xxx>/<stamp>.jpg` (seen on
+//!   a PS4 Pro 9.00; `.png` when the PS4 is set to save PNG) and `/user/av_contents/video/...`
+//!   (`.mp4`, not confirmed). Other layouts may exist, so the walk looks [`MAX_DEPTH`] folders down
+//!   and [`game_of`] picks the game. The PS4's own small pictures
 //!   (`/user/av_contents/thumbnails`) are not used: their layout is unknown.
 //! * "Copy to USB Storage Device": `/mnt/usbN/PS4/SHARE/Screenshots/<game>/` and
 //!   `/mnt/usbN/PS4/SHARE/Video Clips/<game>/`.
@@ -45,6 +45,8 @@ const USB_PHOTO: &str = "PS4/SHARE/Screenshots";
 const USB_VIDEO: &str = "PS4/SHARE/Video Clips";
 /// How many folders below a root the walk looks.
 const MAX_DEPTH: usize = 4;
+/// How many folders one game's screenshots are looked for in.
+const GAME_FOLDERS: usize = 32;
 /// At most this many captures are listed (the newest are not picked: the walk's first ones are).
 const MAX_ITEMS: usize = 10_000;
 /// A picture bigger than this gets no thumbnail.
@@ -97,7 +99,7 @@ pub struct Capture {
     pub path: String,
     pub name: String,
     pub kind: Kind,
-    /// The folder it is in (the game's name), "" when it is directly in the root.
+    /// The game's name (its title id when it is not installed), "" when it is of no game.
     pub game: String,
     pub size: u64,
     pub mtime: u64,
@@ -158,16 +160,39 @@ pub fn is_capture_path(p: &str) -> bool {
         .any(|(root, k)| *k == kind && under(p, root, true))
 }
 
-/// The game folder of `path` under `root`: the first name below the root, when the file is not
-/// directly in it.
+/// A title id as the folders have it: CUSA07211, NPXS20001.
+fn is_title(name: &str) -> bool {
+    name.len() == 9
+        && name.bytes().take(4).all(|b| b.is_ascii_uppercase())
+        && name.bytes().skip(4).all(|b| b.is_ascii_digit())
+}
+
+/// The game folder of `path` under `root`: `photo/NPXS20001/CUSA07211/0b2/<stamp>.jpg` is of
+/// CUSA07211 (a PS4 Pro 9.00; the first is the home screen, which took it), so the last title id
+/// of the folders; without one, the first name below the root. None for a file directly in it.
 fn game_of(root: &str, path: &str) -> String {
     let rest = path
         .strip_prefix(root)
         .unwrap_or_default()
         .trim_start_matches('/');
-    match rest.split_once('/') {
-        Some((game, _)) => game.to_string(),
-        None => String::new(),
+    let Some((folders, _)) = rest.rsplit_once('/') else {
+        return String::new();
+    };
+    let mut names = folders.split('/');
+    let first = names.clone().next().unwrap_or_default();
+    names.rfind(|n| is_title(n)).unwrap_or(first).to_string()
+}
+
+/// A capture whose folder is a title id gets that game's name; the id stays for a game that is not
+/// installed any more. The system's own (`NPXS…`: the home screen) are of no game.
+fn named(i: &mut Capture, name: impl Fn(&str) -> Option<String>) {
+    if !is_title(&i.game) {
+        return;
+    }
+    if i.game.starts_with("NPXS") {
+        i.game.clear();
+    } else if let Some(n) = name(&i.game).filter(|n| !n.trim().is_empty()) {
+        i.game = n;
     }
 }
 
@@ -227,6 +252,41 @@ async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::A
     Ok((items, truncated))
 }
 
+/// The screenshots of one game in the PS4's own storage (path, size, when it was taken), at most
+/// [`GAME_FOLDERS`] folders of them. None found and not readable are the same here.
+pub(crate) async fn photos_of(c: &Client, addr: &str, title_id: &str) -> Vec<(String, u64, u64)> {
+    // `photo/<title>/…`, or one folder further down (see [`game_of`]).
+    let mut queue = VecDeque::from([(format!("{PHOTO_ROOT}/{title_id}"), 1usize)]);
+    for e in list_all(c, addr, PHOTO_ROOT).await.unwrap_or_default() {
+        if e.is_dir() && e.name != title_id {
+            queue.push_back((format!("{PHOTO_ROOT}/{}/{title_id}", e.name), 2));
+        }
+    }
+    let (mut out, mut looked) = (Vec::new(), 0);
+    while let Some((dir, depth)) = queue.pop_front() {
+        looked += 1;
+        if looked > GAME_FOLDERS {
+            break;
+        }
+        for e in list_all(c, addr, &dir).await.unwrap_or_default() {
+            let path = join(&dir, &e.name);
+            if e.is_dir() && depth < MAX_DEPTH {
+                queue.push_back((path, depth + 1));
+            } else if e.is_file() && is_capture_path(&path) && kind_of(&e.name) == Some(Kind::Photo)
+            {
+                out.push((path, e.size, e.mtime));
+            }
+        }
+    }
+    out
+}
+
+/// The PS4's own small picture of a screenshot in its storage.
+pub(crate) fn small_copy(photo: &str) -> Option<String> {
+    let rel = photo.strip_prefix(PHOTO_ROOT)?;
+    Some(format!("{PHOTO_THUMB_ROOT}{rel}.jpg"))
+}
+
 #[derive(Deserialize)]
 pub struct AddrQuery {
     #[serde(alias = "host", alias = "console")]
@@ -243,8 +303,22 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Res
         return no_client();
     };
     match collect(&c, &addr).await {
-        Ok((items, truncated)) => {
+        Ok((mut items, truncated)) => {
             ps4upload_core::clog!(Info, "captures", "{addr}: {} captures", items.len());
+            if items.iter().any(|i| is_title(&i.game)) {
+                // By name, as the rest of the app shows games; the list is extra.
+                let games = crate::games::installed(&st, &c, &addr)
+                    .await
+                    .unwrap_or_default();
+                for i in &mut items {
+                    named(i, |id| {
+                        games
+                            .iter()
+                            .find(|g| g.title_id == id)
+                            .map(|g| g.name.clone())
+                    });
+                }
+            }
             Json(json!({ "items": items, "truncated": truncated })).into_response()
         }
         Err(e) => ava1_err(&e),
@@ -610,7 +684,40 @@ mod tests {
     }
 
     #[test]
-    fn the_game_is_the_first_folder() {
+    fn a_capture_is_named_after_its_installed_game() {
+        let of = |game: &str| {
+            let mut c = Capture {
+                path: String::new(),
+                name: String::new(),
+                kind: Kind::Photo,
+                game: game.into(),
+                size: 0,
+                mtime: 0,
+                location: "internal",
+                deletable: false,
+            };
+            named(&mut c, |id| {
+                (id == "CUSA07211").then(|| "Horizon".to_string())
+            });
+            c.game
+        };
+        assert_eq!(of("CUSA07211"), "Horizon");
+        assert_eq!(of("CUSA00411"), "CUSA00411");
+        assert_eq!(of("NPXS20001"), "");
+        assert_eq!(of("Copied Game"), "Copied Game");
+    }
+
+    #[test]
+    fn the_game_is_the_last_title_or_the_first_folder() {
+        // As a PS4 Pro 9.00 has them: a game's shot, and one of the home screen.
+        let of = |rest: &str| game_of(PHOTO_ROOT, &format!("{PHOTO_ROOT}/{rest}"));
+        assert_eq!(
+            of("NPXS20001/CUSA07211/0b2/20260209_214903_00225350.jpg"),
+            "CUSA07211"
+        );
+        assert_eq!(of("NPXS20001/NPXS20001/368/a.jpg"), "NPXS20001");
+        assert_eq!(of("CUSA00001/CUSA00001/1/a.jpg"), "CUSA00001");
+        assert_eq!(of("Ünïcode/x/a.jpg"), "Ünïcode");
         assert_eq!(
             game_of(PHOTO_ROOT, "/user/av_contents/photo/Game/a.jpg"),
             "Game"

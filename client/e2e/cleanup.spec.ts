@@ -18,7 +18,7 @@ test("Cleanup asks for a PS4 first", async ({ page }) => {
   await openScreen(page, "/cleanup", "Clean Up");
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Open Connection" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Consoles", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -28,7 +28,8 @@ test("Cleanup says what to press before a look, then lists the leftovers by kind
   const asked = await mockEngine(page);
   await openScreen(page, "/cleanup", "Clean Up");
   await expect(page.getByText("Press Look for leftovers to find files the PS4 no longer needs.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Delete 0/ })).toBeDisabled();
+  // Nothing picked: no button that would delete nothing.
+  await expect(page.getByRole("button", { name: /^Delete \d/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Look for leftovers" }).click();
   await expect(page.getByRole("region", { name: "Package files" })).toContainText("game.pkg");
   await expect(page.getByRole("region", { name: "Empty folders" })).toContainText("/data/empty");
@@ -208,4 +209,18 @@ test("the update of an installed game is removed only when picked and confirmed"
   await expect.poll(() => gone).toEqual([{ addr: "192.0.2.10", title_id: "CUSA00001", what: "patch" }]);
   await expect(updates.getByRole("checkbox")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a plan that falls short leads to the installed games, largest first", async ({ page }) => {
+  await seedConsole(page);
+  const games = [
+    { title_id: "CUSA00001", name: "Small", version: "01.00", kind: "game", size: 1e9, location: "internal" },
+    { title_id: "CUSA00002", name: "Huge", version: "01.00", kind: "game", size: 90e9, location: "internal" },
+  ];
+  await mockEngine(page, (path) => (path === "/api/ps4/games" ? { body: { games } } : undefined));
+  await page.goto(`/#/cleanup?plan=1&need=${900 * 1024 ** 3}`);
+  await page.getByTestId("space-planner").getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByTestId("plan-other-games").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Games" })).toBeVisible();
+  await expect(page.getByTestId("games-grid").getByRole("article").or(page.getByTestId("games-grid").locator("> *")).first()).toContainText("Huge");
 });

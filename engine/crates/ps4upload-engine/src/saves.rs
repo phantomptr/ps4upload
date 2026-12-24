@@ -287,7 +287,8 @@ pub(crate) async fn copy_file(
 }
 
 /// `POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:
-/// every save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`,
+/// every save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`
+/// (`dest`: the backup folder of the automatic backups when left out),
 /// with `backup.json` describing it. Read-only on the PS4.
 pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
@@ -317,11 +318,8 @@ pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Re
     }
     let base = match b.dest.filter(|d| !d.trim().is_empty()) {
         Some(d) => PathBuf::from(d),
-        None => st
-            .data_dir
-            .clone()
-            .unwrap_or_else(std::env::temp_dir)
-            .join("save-backups"),
+        // The backup folder, as the automatic ones go to: where the app lists them from.
+        None => st.saves_auto.dir(st.data_dir.as_deref()),
     };
     let stamp = chrono_like_stamp();
     let folder = base.join(&tid).join(&stamp);
@@ -333,6 +331,7 @@ pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Re
         Ok(v) => v,
         Err((code, reason, msg)) => return api_err(code, reason, msg),
     };
+    crate::save_moments::note_later(&st, &addr, &tid, &titles, &folder);
     ps4upload_core::clog!(
         Info,
         "saves",
@@ -725,6 +724,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             format!("the safety backup failed, nothing was restored: {msg}"),
         );
     }
+    crate::save_moments::note_later(&st, &addr, &tid, &now, &safety);
     let mut ids = Vec::new();
     let mut watched = Vec::new();
     let internal =

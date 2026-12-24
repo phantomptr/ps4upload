@@ -284,11 +284,12 @@ impl Pg {
         if crate::link::is_link(src) {
             return true;
         }
-        let is_pkg = src.to_ascii_lowercase().ends_with(".pkg");
         if crate::sources::path::is_remote(src) {
-            return is_pkg && !src.split('/').any(|s| s == "..");
+            // (A package in parts is put together only on a drive of this computer.)
+            return src.to_ascii_lowercase().ends_with(".pkg")
+                && !src.split('/').any(|s| s == "..");
         }
-        if !is_pkg {
+        if !crate::split_pkg::is_package_name(src) {
             return false;
         }
         if self.in_library(src).await {
@@ -2789,6 +2790,7 @@ async fn power(
         let default = n(&f, "default").clamp(min, max);
         let saved = f.get("saved").and_then(Value::as_u64);
         let now = saved.unwrap_or(default);
+        let ps4 = f.get("ps4").and_then(Value::as_u64);
         b.push_str(&format!(
             "<h2>{}</h2><div class=\"card\"><p>{}</p>",
             pg.t("fan_title"),
@@ -2798,10 +2800,14 @@ async fn power(
             "<p>{}</p>",
             match saved {
                 Some(s) => pg.tf("fan_saved", &[("c", &s.to_string())]),
-                None => pg.tf("fan_none_saved", &[("c", &default.to_string())]),
+                // What the PS4 itself says, not a number assumed to be its own.
+                None => pg.tf(
+                    "fan_none_saved",
+                    &[("c", &ps4.unwrap_or(default).to_string())]
+                ),
             }
         ));
-        if let Some(p) = f.get("ps4").and_then(Value::as_u64) {
+        if let Some(p) = ps4.filter(|_| saved.is_some()) {
             b.push_str(&format!(
                 "<p class=\"muted\">{}</p>",
                 pg.tf("fan_ps4_says", &[("c", &p.to_string())])
@@ -2830,9 +2836,8 @@ async fn power(
             ));
         }
         b.push_str(&format!(
-            "<p class=\"muted\">{} {}</p></div>",
+            "<p class=\"muted\">{}</p></div>",
             pg.t("fan_reapply_hint"),
-            pg.t("fan_untested")
         ));
     }
     // USB drives, to pull out safely.
@@ -3173,9 +3178,8 @@ async fn fan_ask(
     };
     let cs = c.to_string();
     let b = format!(
-        "{}{}{}{}",
+        "{}{}{}",
         note("warn", &pg.t("fan_warning")),
-        note("", &pg.t("fan_untested")),
         post_button(
             &pg.action("/power/fan"),
             &pg.token(),
@@ -3207,7 +3211,11 @@ async fn fan_set(
     let c = need_console!(pg, Nav::Power);
     if field(&f, "reset") == "1" {
         return match pg.post("/api/ps4/fan/default", json!({ "addr": c })).await {
-            Ok(_) => pg.result(Nav::Power, "ok", &pg.t("fan_reset_done"), "/power"),
+            Ok(v) => {
+                let c = v.get("celsius").and_then(Value::as_u64).unwrap_or(79);
+                let done = pg.tf("fan_reset_done", &[("c", &c.to_string())]);
+                pg.result(Nav::Power, "ok", &done, "/power")
+            }
             Err(e) => pg.failed(Nav::Power, &e, "/power"),
         };
     }

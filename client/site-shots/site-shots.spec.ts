@@ -99,6 +99,9 @@ const TRANSFERS = [
 /** Your room, open: a link, a QR code and a room code (all made up), one friend watching and one
  *  asking. `open` turns true when the page presses Open room. */
 const room = { open: false };
+/** Home while an upload runs (the picture "home-now"): 37 percent of Neon Drift. */
+const work = { on: false, asked: 0 };
+const RUNNING = move("t1", "Neon Drift", "running", 13.65e9, 38.2e9, 58e6);
 function roomState() {
   return {
     open: room.open,
@@ -183,7 +186,7 @@ function answer(path: string, req: Request): Answer | undefined {
     case "/api/ps4/fs/freespace":
       return { body: { free: 412e9, total: 862e9, usable: 402e9, reserve: 10e9 } };
     case "/api/transfers":
-      return { body: { transfers: TRANSFERS } };
+      return { body: { transfers: work.on ? [{ ...RUNNING, bytes_done: RUNNING.bytes_done + 87e6 * work.asked++ }] : TRANSFERS } };
     case "/api/ps4/notif/list":
       return { body: { ok: true, notifications: [], next_seq: 0 } };
     case "/api/ps4/rp/status":
@@ -199,23 +202,49 @@ function answer(path: string, req: Request): Answer | undefined {
   }
 }
 
-async function open(page: Page, lang: string, theme: string, route: string, tv = false) {
+async function open(page: Page, lang: string, theme: string, s: Shot) {
+  const { route, tv = false } = s;
   room.open = false;
-  await page.clock.setFixedTime(NOW);
+  work.on = !!s.working;
+  work.asked = 0;
+  // While an upload runs the clock runs too: its speed comes from what was sent since.
+  if (s.working) await page.clock.install({ time: NOW });
+  else await page.clock.setFixedTime(NOW);
   await page.addInitScript(
-    ({ ps4, lang, theme, tv }) => {
+    ({ ps4, lang, theme, tv, working }) => {
       localStorage.setItem("ps4upload.consoles.v1", JSON.stringify({ consoles: [ps4], selected: ps4.addr }));
       localStorage.setItem("ps4upload.lang", lang);
       localStorage.setItem("ps4upload.settings.v1", JSON.stringify({ theme }));
       if (tv) localStorage.setItem("ps4upload.tv_mode.v1", "on");
+      if (working) localStorage.setItem("ps4upload.activity.v1", JSON.stringify([working]));
     },
-    { ps4: PS4, lang, theme, tv },
+    {
+      ps4: { ...PS4, name: s.named ?? PS4.name },
+      lang,
+      theme,
+      tv,
+      working: s.working && {
+        id: "a1",
+        kind: "upload",
+        label: "Neon Drift.pkg",
+        addr: PS4.addr,
+        startedAt: +NOW - 245_000,
+        endedAt: null,
+        outcome: "running",
+        bytes: RUNNING.bytes_done,
+        totalBytes: RUNNING.bytes_total,
+        transfers: [RUNNING.id],
+      },
+    },
   );
   // Nothing outside this computer is asked.
   await page.route((url) => url.hostname !== "127.0.0.1", (r) => r.abort());
   await mockEngine(page, answer);
   await page.route("**/api/ps4/games/icon*", (r) =>
     r.fulfill({ contentType: "image/svg+xml", body: cover(new URL(r.request().url()).searchParams.get("title_id") ?? "") }),
+  );
+  await page.route("**/api/collection/games/*/cover*", (r) =>
+    r.fulfill({ contentType: "image/svg+xml", body: cover(/games\/([A-Z0-9]+)\/cover/.exec(r.request().url())?.[1] ?? "") }),
   );
   await page.goto(tv ? "/" : `/#${route}`);
   if (!tv) await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();
@@ -229,9 +258,38 @@ interface Shot {
   ready: (page: Page) => Locator;
   before?: (page: Page) => Promise<void>;
   tv?: boolean;
+  /** An upload runs. */
+  working?: boolean;
+  /** What the PS4 is called here. */
+  named?: string;
 }
 const SHOTS: Shot[] = [
   { name: "home", route: "/home", ready: (p) => p.getByText("Neon Drift").first() },
+  {
+    name: "home-now",
+    route: "/home",
+    working: true,
+    before: async (p) => {
+      await expect(p.getByTestId("home-now-art").locator("img")).toBeVisible();
+      for (let i = 0; i < 6; i++) {
+        await p.clock.runFor(1500);
+        await p.waitForTimeout(60);
+      }
+    },
+    ready: (p) => p.getByTestId("home-now-pct"),
+  },
+  // The Ask bar: a sentence, and the one button that does it. English is understood in every language.
+  {
+    name: "ask",
+    route: "/home",
+    named: "Living Room",
+    before: async (p) => {
+      await expect(p.getByText("Neon Drift").first()).toBeVisible();
+      await p.keyboard.press("Control+k");
+      await p.getByRole("dialog").getByRole("combobox").or(p.getByRole("dialog").getByRole("textbox")).first().fill("wake the living room");
+    },
+    ready: (p) => p.getByTestId("ask-go"),
+  },
   { name: "games", route: "/games", ready: (p) => p.getByText("Neon Drift").first() },
   { name: "files", route: "/files?path=%2Fdata%2Fpkg", ready: (p) => p.getByText("Neon Drift.pkg").first() },
   { name: "transfers", route: "/transfers", ready: (p) => p.getByText("Neon Drift.pkg").first() },
@@ -282,7 +340,7 @@ function take(lang: string, theme: "dark" | "light", s: Shot) {
   const out = lang === "en" ? OUT : `${OUT}/${lang}`;
   test(`${lang} ${s.name} (${theme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    await open(page, lang, theme, s.route, s.tv);
+    await open(page, lang, theme, s);
     await s.before?.(page);
     await expect(s.ready(page)).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", lang);

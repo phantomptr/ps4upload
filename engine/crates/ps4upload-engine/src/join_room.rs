@@ -228,6 +228,10 @@ pub(crate) struct RoomCfg {
     /// it is and an older engine reading a newer one falls back to its default for 3 or 4.
     #[serde(default = "two", rename = "watchers")]
     pub viewers: u8,
+    /// "Just watch": everyone who comes in is a viewer, whatever they asked for. The controller
+    /// stays the host's until the host gives someone a seat.
+    #[serde(default)]
+    pub watch_only: bool,
     /// One of [`LANGS`]; None: any.
     #[serde(default)]
     pub lang: Option<String>,
@@ -266,6 +270,7 @@ impl Default for RoomCfg {
             voice: None,
             start_muted: None,
             viewers: VIEWERS_DEFAULT,
+            watch_only: false,
             lang: None,
             region: None,
             region_auto: None,
@@ -290,6 +295,15 @@ impl RoomCfg {
             Visibility::Public => VoiceMode::Ptt,
             _ => VoiceMode::Open,
         })
+    }
+
+    /// How many may watch: all there is room for when nobody comes to play.
+    pub(crate) fn viewers_max(&self) -> u8 {
+        if self.watch_only {
+            VIEWERS_MAX
+        } else {
+            self.viewers.min(VIEWERS_MAX)
+        }
     }
 
     pub(crate) fn start_muted(&self) -> bool {
@@ -348,6 +362,9 @@ impl RoomCfg {
         c.start_muted = f(o, "start_muted");
         if let Some(w) = f::<u8>(o, "watchers").filter(|w| *w <= VIEWERS_MAX) {
             c.viewers = w;
+        }
+        if let Some(v) = f(o, "watch_only") {
+            c.watch_only = v;
         }
         c.lang = f::<String>(o, "lang").filter(|l| LANGS.contains(&l.as_str()));
         c.region = f::<String>(o, "region").filter(|r| region_ok(r));
@@ -1653,7 +1670,7 @@ pub(crate) fn ad(
     let caps = [
         "web", "ps5app", "preview", "knock", "sealed", "chat", "voice", "viewers",
     ];
-    let viewers_max = cfg.viewers.min(VIEWERS_MAX);
+    let viewers_max = cfg.viewers_max();
     let host: String = crate::join_names::effective(host)
         .chars()
         .take(24)

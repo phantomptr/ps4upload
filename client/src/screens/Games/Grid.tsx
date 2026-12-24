@@ -47,6 +47,7 @@ import { useFormatDate } from "../../lib/formatDate";
 import { gamePageLink } from "../../lib/gamesTab";
 import { isBusy } from "../../lib/install";
 import { parseFolders } from "../../lib/library";
+import { rememberedGames, rememberGames } from "../../lib/rememberedGames";
 import { readLookAgain, saveLookAgain } from "../../lib/lookAgain";
 import { makePackageLink } from "../../lib/packageBuild";
 import { safeGetItem, safeSetItem } from "../../lib/safeStorage";
@@ -91,6 +92,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
   const navigate = useNavigate();
+  const formatWhen = useFormatDate();
   const v = useGamesView();
   const { confirm, dialog } = useConfirm();
   const queue = useInstallQueue((s) => s.items);
@@ -171,7 +173,9 @@ export function GamesGrid({ addr }: { addr?: string }) {
       setPs4((p) => ({ state: "loading", games: "games" in p ? p.games : undefined }));
       try {
         const games = await listGames(addr, refresh);
-        if (listSeq.current === mine) setPs4({ state: "ok", games });
+        if (listSeq.current !== mine) return;
+        setPs4({ state: "ok", games });
+        rememberGames(addr, games);
       } catch (error) {
         if (listSeq.current === mine) setPs4((p) => ({ state: "error", error, games: "games" in p ? p.games : undefined }));
       }
@@ -212,7 +216,11 @@ export function GamesGrid({ addr }: { addr?: string }) {
 
   // ── the games ────────────────────────────────────────────────────────────
   const lib = scan.lib;
-  const installedGames = "games" in ps4 ? (ps4.games ?? null) : null;
+  // The PS4 does not answer and was not read since the app opened: what was on it the last time. The
+  // grid said nothing of games that are only on the PS4, and a new person was asked for a folder.
+  const readNow = "games" in ps4 ? (ps4.games ?? null) : null;
+  const lastSeen = useMemo(() => (addr && ps4.state === "error" && !readNow ? rememberedGames(addr) : null), [addr, ps4.state, readNow]);
+  const installedGames = readNow ?? lastSeen?.games ?? null;
   const allGames = useMemo(() => gridGames(lib?.titles ?? [], installedGames), [lib, installedGames]);
   // Titles the user hid (apps, mostly) are left out of the grid and its counts; the Hidden chip
   // shows only them.
@@ -297,7 +305,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
   const nameOf = useCallback((id: string) => allGames.find((g) => g.titleId === id)?.name ?? id, [allGames]);
   const launcher = useGameLaunch(addr, { nameOf });
   const playOf = (g: GridGame): PlayState | undefined => {
-    if (!showLaunch || !addr || !g.installed || !g.titleId) return undefined;
+    if (!showLaunch || !addr || !g.installed || !g.titleId || lastSeen) return undefined;
     if (launcher.stoppingId === g.titleId) return "closing";
     if (launcher.launchingId === g.titleId) return "starting";
     if (runningId === g.titleId) return "running";
@@ -355,6 +363,11 @@ export function GamesGrid({ addr }: { addr?: string }) {
     setSelecting(false);
     setSelected(new Set());
   };
+  // What each button can work on: counted on it, and it is off when there is nothing.
+  const sendable = picked.filter((g) => g.copies.length > 0).length;
+  const convertible = picked.filter((g) => g.copies.some((c) => c.kind === "game")).length;
+  const checkable = picked.flatMap(packagePaths).length;
+  const withCount = (text: string, n: number) => (n > 0 ? `${text} (${n})` : text);
   // Unhide when every pick is already hidden (the Hidden chip is on). Kept by title ID.
   const pickedIds = picked.filter((g) => !!g.titleId);
   const pickedAllHidden = pickedIds.length > 0 && pickedIds.every(isHidden);
@@ -438,6 +451,15 @@ export function GamesGrid({ addr }: { addr?: string }) {
   const loading = !settings || (scan.running && !lib) || (ps4.state === "loading" && !ps4.games);
   const nothing = allGames.length === 0;
   const ps4Error = ps4.state === "error" ? ps4.error : null;
+  /** The line above the grid that has something to add to the PS4, if any: its button is the main one
+   *  then, not Scan's. */
+  const offer = !ps4Read
+    ? null
+    : cCounts.addons > 0
+      ? "addons"
+      : v.consoleFilter === "missing" && shown.some((g) => g.installNext.length > 0)
+        ? "missing"
+        : null;
 
   return (
     <div className="flex flex-col" role="region" aria-label={tr("nav_games")}>
@@ -445,7 +467,8 @@ export function GamesGrid({ addr }: { addr?: string }) {
         <ServingLinks />
         <Button
           size="sm"
-          variant="primary"
+          // Without a folder there is only the PS4's list to read again: a small thing.
+          variant={anyFolder && !offer ? "primary" : "secondary"}
           loading={scan.running || ps4.state === "loading"}
           leftIcon={<RefreshCw size={12} aria-hidden />}
           onClick={refresh}
@@ -497,6 +520,11 @@ export function GamesGrid({ addr }: { addr?: string }) {
             action={needsConnection(ps4Error) ? <OpenConnectionLink /> : undefined}
           />
         </div>
+      )}
+      {lastSeen && (
+        <p className="mb-4 text-sm text-[var(--color-muted)]" data-testid="games-last-seen">
+          {tr("games_last_seen", { when: formatWhen(lastSeen.at) }, `This is what was on it on ${formatWhen(lastSeen.at)}.`)}
+        </p>
       )}
       {!!scan.error && (
         <div className="mb-4">
@@ -651,7 +679,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
                 ))}
             </div>
           )}
-          {ps4Read && cCounts.addons > 0 && (
+          {offer === "addons" && (
             <Banner
               text={tr("collection.uptodate_banner_v2", { u: cCounts.update, d: cCounts.dlc })}
               button={tr("collection.update_all")}
@@ -659,7 +687,7 @@ export function GamesGrid({ addr }: { addr?: string }) {
             />
           )}
           {ps4Read && v.consoleFilter === "missing" && shown.some((g) => g.installNext.length > 0) && (
-            <Banner text={tr("collection.console_missing_hint")} button={tr("library_install_all_missing")} onClick={() => void queueAll("missing")} />
+            <Banner main={offer === "missing"} text={tr("collection.console_missing_hint")} button={tr("library_install_all_missing")} onClick={() => void queueAll("missing")} />
           )}
 
           {shown.length === 0 ? (
@@ -732,19 +760,19 @@ export function GamesGrid({ addr }: { addr?: string }) {
           <Button size="sm" variant="ghost" onClick={() => setSelected(allPicked ? new Set() : new Set(shown.map((g) => g.key)))}>
             {allPicked ? tr("collection.select_none") : tr("collection.select_all", { n: shown.length })}
           </Button>
-          <Button size="sm" variant="primary" leftIcon={<Send size={13} aria-hidden />} disabled={!picked.some((g) => g.copies.length > 0)} onClick={() => setSendOpen(true)}>
-            {tr("collection.send_many")}
+          <Button size="sm" variant="primary" leftIcon={<Send size={13} aria-hidden />} disabled={sendable === 0} onClick={() => setSendOpen(true)}>
+            {withCount(tr("collection.send_many"), sendable)}
           </Button>
           <Button
             size="sm"
             leftIcon={<PackageOpen size={13} aria-hidden />}
-            disabled={!picked.some((g) => g.copies.some((c) => c.kind === "game"))}
+            disabled={convertible === 0}
             onClick={() => convert(picked)}
           >
-            {tr("collection.convert_many")}
+            {withCount(tr("collection.convert_many"), convertible)}
           </Button>
-          <Button size="sm" leftIcon={<ShieldCheck size={13} aria-hidden />} disabled={!picked.some((g) => g.copies.length > 0)} onClick={() => check(picked)}>
-            {tr("collection.check_many_go")}
+          <Button size="sm" leftIcon={<ShieldCheck size={13} aria-hidden />} disabled={checkable === 0} onClick={() => check(picked)}>
+            {withCount(tr("collection.check_many_go"), checkable)}
           </Button>
           <Button
             size="sm"
@@ -836,11 +864,11 @@ function Chip({
   );
 }
 
-function Banner({ text, button, onClick }: { text: string; button: string; onClick: () => void }) {
+function Banner({ text, button, main = true, onClick }: { text: string; button: string; /** The page's main button. */ main?: boolean; onClick: () => void }) {
   return (
     <div className="surface-panel mb-5 flex flex-wrap items-center gap-3 !rounded-[var(--radius-card)] px-5 py-3 text-sm">
       <span className="min-w-0 flex-1 basis-[12rem]">{text}</span>
-      <Button size="sm" variant="primary" onClick={onClick}>
+      <Button size="sm" variant={main ? "primary" : "secondary"} onClick={onClick}>
         {button}
       </Button>
     </div>

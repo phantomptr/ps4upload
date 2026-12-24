@@ -45,8 +45,14 @@ pub(crate) fn state(client: Option<Arc<Client>>) -> AppState {
         experimental: Arc::default(),
         queue: Arc::new(queue::Queue::quick()),
         saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
+        play: Arc::default(),
         cheats_live: Arc::default(),
         schedules: Arc::new(schedules::Schedules::quick()),
+        // No data folder: nothing kept, and nothing sent.
+        alerts: Arc::default(),
+        // Discovery is silent unless a test brings its own.
+        looks: Arc::new(console_look::Looks::asking(Arc::new(|_| None))),
+        home_assistant: Arc::default(),
         speed_tests: Arc::default(),
         minion: Arc::default(),
     }
@@ -1373,11 +1379,78 @@ async fn a_package_on_the_ps4_that_cannot_be_installed_says_why() {
         ("/data/pkg/none.pkg", 404, "not_found"),
         ("/data/pkg/text.pkg", 400, "not_a_package"),
         ("/data/pkg/theme.pkg", 400, "unsupported"),
+        ("/data/pkg/Set_0.pkg", 409, "part_missing"),
     ] {
         let b = body(json!({"addr": "127.0.0.1", "path": path}));
-        let (got, v) = req(a, "POST", "/api/ps4/install", &b).await;
-        assert_eq!((got, v["reason"].as_str()), (code, Some(reason)), "{v}");
+        for route in ["/api/ps4/install", "/api/ps4/install/check"] {
+            let (got, v) = req(a, "POST", route, &b).await;
+            assert_eq!((got, v["reason"].as_str()), (code, Some(reason)), "{v}");
+            if reason == "part_missing" {
+                // Which part, after the first ": ".
+                let words = v["error"].as_str().unwrap();
+                assert_eq!(words.split_once(": ").unwrap().1, "Set_1.pkg");
+            }
+        }
     }
+    for (path, checked) in [
+        ("/data/pkg/good.pkg", true),
+        ("/data/pkg/before.pkg", false),
+    ] {
+        let b = body(json!({"addr": "127.0.0.1", "path": path}));
+        let (got, v) = req(a, "POST", "/api/ps4/install/check", &b).await;
+        assert_eq!((got, v), (200, json!({"ok": true, "checked": checked})));
+    }
+}
+
+/// A later part of a package sent alone, from the PS4 or from this computer: refused with its own
+/// reason and with nothing sent to the PS4's installer. A package that only has such a name installs.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_later_part_alone_is_refused_and_a_package_named_so_is_not() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    for name in ["Game_2.pkg", "Game.pkg.002", "Game.pkg.0"] {
+        let path = format!("/data/pkg/{name}");
+        let b = body(json!({"addr": "127.0.0.1", "path": path}));
+        node.put(&path, b"a part of it".to_vec());
+        for route in ["/api/ps4/install", "/api/ps4/install/check"] {
+            let (got, v) = req(a, "POST", route, &b).await;
+            assert_eq!(
+                (got, v["reason"].as_str()),
+                (400, Some("later_part")),
+                "{v}"
+            );
+        }
+        node.put(&path, b"\x7fCNT and the rest".to_vec());
+        let (got, v) = req(a, "POST", "/api/ps4/install", &b).await;
+        assert_eq!((got, v["task"].as_i64()), (200, Some(7)), "{v}");
+    }
+
+    let dir = crate::library::fixture::temp_dir("later-part");
+    let part = dir.join("Game_2.pkg");
+    std::fs::write(&part, b"a part of it").unwrap();
+    let src = part.to_str().unwrap();
+    let b = body(json!({"addr": "127.0.0.1", "src": src}));
+    let (got, v) = req(a, "POST", "/api/ps4/install/stream", &b).await;
+    assert_eq!(
+        (got, v["reason"].as_str()),
+        (400, Some("later_part")),
+        "{v}"
+    );
+    let b = body(json!({"addr": "127.0.0.1", "paths": [src]}));
+    let (got, v) = req(a, "POST", "/api/ps4/install/preflight", &b).await;
+    assert_eq!(
+        (got, v["items"][0]["reason"].as_str()),
+        (200, Some("later_part")),
+        "{v}"
+    );
+    let whole = crate::library::fixture::write(&dir, "Named_2.pkg", &Default::default());
+    let b = body(json!({"addr": "127.0.0.1", "paths": [whole]}));
+    let (_, v) = req(a, "POST", "/api/ps4/install/preflight", &b).await;
+    assert!(
+        v["items"][0]["reason"].is_null() && v["items"][0]["package"].is_object(),
+        "{v}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Power: what the PS4 refuses is no success, and neither is one that was never reached.
@@ -2520,15 +2593,19 @@ async fn remote_play_ws_refuses_other_sites() {
     assert!(text.starts_with("HTTP/1.1 403"), "{text}");
 }
 mod access;
+mod alerts;
+mod automations;
 mod cheat_repos;
 mod cheats_live;
 mod console_apps;
 mod console_copy;
+mod console_match;
 mod console_move;
 mod devices;
 mod events;
 mod health;
 mod helper_send;
+mod home_assistant;
 mod install_runs;
 mod link;
 mod ops;
@@ -2948,7 +3025,7 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
     let start = move |Json(b): Json<serde_json::Value>| {
         let gone = gone.clone();
         async move {
-            let src = b["src"].as_str().unwrap_or("").to_string();
+            let src = b["src"].as_str().or(b["path"].as_str()).unwrap_or("");
             if src.ends_with("old.pkg") && gone.load(Ordering::SeqCst) == 0 && b["over"] != true {
                 return (
                     StatusCode::CONFLICT,
@@ -2986,7 +3063,20 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
         }
     };
     Router::new()
-        .route("/api/ps4/install/stream", post(start))
+        .route("/api/ps4/install/stream", post(start.clone()))
+        .route("/api/ps4/install", post(start))
+        .route(
+            "/api/ps4/fs/stat",
+            get(|| async { Json(json!({"ok": true})) }),
+        )
+        .route(
+            "/api/ps4/install/check",
+            post(|| async {
+                let v = json!({ "error": "a part of this package is missing: Cut_3.pkg",
+                                "reason": "part_missing" });
+                (StatusCode::CONFLICT, Json(v))
+            }),
+        )
         .route("/api/ps4/install/status", get(status))
         .route(
             "/api/ps4/install/reach",
@@ -3050,6 +3140,25 @@ async fn the_queue_installs_and_reinstalls_on_request() {
         .contains("Nothing was uninstalled"));
     assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
     std::fs::rename(&away, &pkg).unwrap();
+    // One already on the PS4 that is now a part of a package: the game there stays.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/queue",
+        &body(json!({"addr": "192.0.2.10", "kind": "install",
+                     "request": {"path": "/data/pkg/Cut_2.old.pkg"}})),
+    )
+    .await;
+    assert_eq!(code, 201, "{v}");
+    let part_id = v["id"].as_str().unwrap().to_string();
+    queue_wait(a, &part_id, |v| v["status"] == "failed").await;
+    let again = body(json!({"reinstall": true}));
+    let (code, v) = req(a, "POST", &format!("/api/queue/{part_id}/resume"), &again).await;
+    assert_eq!(code, 200, "{v}");
+    let v = queue_wait(a, &part_id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "part_missing", "{v}");
+    assert_eq!(v["error"], "a part of this package is missing: Cut_3.pkg");
+    assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
     let (code, v) = req(a, "POST", &format!("/api/queue/{old_id}/resume"), b"").await;
     assert_eq!(code, 200, "{v}");
     let v = queue_wait(a, &old_id, |v| v["status"] == "done").await;
@@ -3058,6 +3167,69 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let (code, _) = req(a, "POST", &format!("/api/queue/{new_id}/remove"), b"").await;
     assert_eq!(code, 200);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The PS4 goes away in the middle of "uninstall and install again" (its helper died, the power went):
+/// once it is back it is asked again, and a game that is gone by then counts as uninstalled. One that
+/// stays away: the item says that the game may be gone, not that it could not be uninstalled.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_again() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    for comes_back in [true, false] {
+        let st = state(None);
+        let asked = Arc::new(AtomicUsize::new(0));
+        // (What it counts as uninstalled: the install after it works.)
+        let gone = Arc::new(AtomicUsize::new(0));
+        let (n, g) = (asked.clone(), gone.clone());
+        let uninstall = move || {
+            let (n, g) = (n.clone(), g.clone());
+            async move {
+                let first = n.fetch_add(1, Ordering::SeqCst) == 0;
+                if first || !comes_back {
+                    g.store(1, Ordering::SeqCst); // it went through, but nobody heard
+                    let v = json!({"error": "the connection ended", "reason": "unreachable"});
+                    return (StatusCode::BAD_GATEWAY, Json(v));
+                }
+                let v = json!({"error": "not installed", "reason": "not_found"});
+                (StatusCode::NOT_FOUND, Json(v))
+            }
+        };
+        let api = Router::new()
+            .route("/api/ps4/uninstall", post(uninstall))
+            .fallback_service(fake_install_api(gone.clone()));
+        st.queue.attach(api, st.transfers.clone());
+        let a = start(st).await;
+        let dir = crate::library::fixture::temp_dir("uninstall-lost");
+        let pkg = crate::library::fixture::write(&dir, "old.pkg", &Default::default());
+        let add = body(
+            json!({"addr": "192.0.2.10", "kind": "install", "request": {"src": pkg.to_str().unwrap()}}),
+        );
+        let (_, v) = req(a, "POST", "/api/queue", &add).await;
+        let id = v["id"].as_str().unwrap().to_string();
+        queue_wait(a, &id, |v| v["status"] == "failed").await;
+        let again = body(json!({"reinstall": true}));
+        let (code, v) = req(a, "POST", &format!("/api/queue/{id}/resume"), &again).await;
+        assert_eq!(code, 200, "{v}");
+        let v = queue_wait(a, &id, |v| v["status"] == "done" || v["status"] == "failed").await;
+        if comes_back {
+            assert_eq!(v["status"], "done", "{v}");
+            assert_eq!(asked.load(Ordering::SeqCst), 2);
+            assert!(v["uninstall_first"].is_null(), "{v}");
+        } else {
+            assert_eq!(
+                (&v["status"], &v["code"]),
+                (&"failed".into(), &"unreachable".into()),
+                "{v}"
+            );
+            assert!(
+                v["error"].as_str().unwrap().contains("may be gone already"),
+                "{v}"
+            );
+            // Run again, it starts with the uninstall.
+            assert_eq!(v["uninstall_first"], "CUSA00001", "{v}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// A backport that is a whole game: installed over the game that is there, nothing uninstalled.
@@ -3080,6 +3252,98 @@ async fn the_queue_installs_over_a_game_on_request() {
     let v = queue_wait(a, &id, |v| v["status"] == "done").await;
     assert_eq!(v["request"]["over"], true, "{v}");
     assert_eq!(uninstalls.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+/// A game that does not install: its update and add-on wait for it, what is not its own goes on, and
+/// they follow once the game is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_waits_when_its_game_did_not_install() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let st = state(None);
+    let works = Arc::new(AtomicBool::new(false));
+    let started: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    // The game starts once the others are in line behind it.
+    let in_line = Arc::new(tokio::sync::Semaphore::new(0));
+    let (ok, seen, go) = (works.clone(), started.clone(), in_line.clone());
+    let begin = move |Json(b): Json<serde_json::Value>| {
+        let (ok, seen, go) = (ok.clone(), seen.clone(), go.clone());
+        async move {
+            drop(go.acquire().await.unwrap());
+            let src = b["src"].as_str().unwrap().to_string();
+            seen.lock().unwrap().push(src.clone());
+            if src == "/pc/game.pkg" && !ok.load(Ordering::SeqCst) {
+                let v = json!({ "error": "no room", "reason": "refused", "code": "0x80990039" });
+                return (StatusCode::CONFLICT, Json(v));
+            }
+            let game = src == "/pc/game.pkg";
+            let title = if src.contains("other") {
+                "CUSA00009"
+            } else {
+                "CUSA00001"
+            };
+            let v = json!({ "ok": true, "task": 7, "title_id": title,
+                            "type": if game { "PS4GD" } else { "PS4DP" }, "patch": !game });
+            (StatusCode::OK, Json(v))
+        }
+    };
+    let ended = || async {
+        Json(json!({"ok": true, "task": 7, "transferred": 9, "length": 9, "error": "0x00000000"}))
+    };
+    // What the PS4 has, and what each package is: the game is missing.
+    let checks = |Json(b): Json<serde_json::Value>| async move {
+        let items: Vec<_> = b["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                let path = p.as_str().unwrap();
+                let title = if path.contains("other") {
+                    "CUSA00009"
+                } else {
+                    "CUSA00001"
+                };
+                let checks = if path.contains("game") {
+                    json!([])
+                } else {
+                    json!([{ "check": "base_game", "state": "warn" }])
+                };
+                json!({ "path": path, "package": { "title_id": title }, "checks": checks })
+            })
+            .collect();
+        Json(json!({ "items": items }))
+    };
+    let api = Router::new()
+        .route("/api/ps4/install/stream", post(begin))
+        .route("/api/ps4/install/preflight", post(checks))
+        .route("/api/ps4/install/status", get(ended));
+    st.queue.attach(api, st.transfers.clone());
+    let a = start(st).await;
+    let mut ids = Vec::new();
+    for src in ["game", "update", "other", "addon"] {
+        let b = body(json!({"addr": "192.0.2.12", "kind": "install",
+                            "request": {"src": format!("/pc/{src}.pkg")}}));
+        let (code, v) = req(a, "POST", "/api/queue", &b).await;
+        assert_eq!(code, 201, "{v}");
+        ids.push(v["id"].as_str().unwrap().to_string());
+    }
+    in_line.add_permits(1);
+    let v = queue_wait(a, &ids[0], |v| v["status"] == "failed").await;
+    assert_eq!(v["ps4_code"], "0x80990039", "{v}");
+    queue_wait(a, &ids[2], |v| v["status"] == "done").await;
+    for id in [&ids[1], &ids[3]] {
+        let v = queue_item(a, id).await;
+        assert_eq!(v["status"], "paused", "{v}");
+        assert_eq!(v["code"], "game_not_installed", "{v}");
+    }
+    assert_eq!(*started.lock().unwrap(), ["/pc/game.pkg", "/pc/other.pkg"]);
+    // The game again, and it works: the two follow by themselves.
+    works.store(true, Ordering::SeqCst);
+    let (code, _) = req(a, "POST", &format!("/api/queue/{}/resume", ids[0]), b"").await;
+    assert_eq!(code, 200);
+    for id in [&ids[0], &ids[1], &ids[3]] {
+        let v = queue_wait(a, id, |v| v["status"] == "done").await;
+        assert!(v["code"].is_null(), "{v}");
+    }
 }
 
 /// An install cancelled on the PS4 ends in the queue as cancelled, though the PS4 goes on showing
@@ -3170,9 +3434,10 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
     let big = data(8 << 20);
     let mine = node.local_file("mine.bin", &big);
     let other = node.local_file("other.bin", &data(8 << 20));
-    let slow = || {
+    // (The first one slowly: it is stopped in the middle, also on a computer busy with other tests.)
+    let slow = |mib: u64| {
         Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
-            bandwidth_cap: Some(4 << 20),
+            bandwidth_cap: Some(mib << 20),
             backoff: Some(Duration::from_millis(20)),
             ..Default::default()
         }))
@@ -3185,6 +3450,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
                 tick: Duration::from_millis(20),
                 settle: Duration::ZERO,
                 install_poll: Duration::from_millis(20),
+                back: Duration::from_millis(400),
             },
         ))
     };
@@ -3193,7 +3459,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
         node.scratch().join("q2.json"),
     );
     let mut st = state(Some(node.client.clone()));
-    (st.transfers, st.queue) = (slow(), from_file(one.clone()));
+    (st.transfers, st.queue) = (slow(1), from_file(one.clone()));
     let a = start(st).await;
     let (code, v) = req(
         a,
@@ -3222,7 +3488,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
     wait_for(a, "t1", |t| t["state"] == "cancelled").await;
 
     let mut st = state(Some(node.client.clone()));
-    (st.transfers, st.queue) = (slow(), from_file(two));
+    (st.transfers, st.queue) = (slow(4), from_file(two));
     let a = start(st).await;
     assert_eq!(queue_item(a, &id).await["status"], "interrupted");
     // Someone's own upload is the new engine's t1.
@@ -3586,6 +3852,37 @@ async fn a_backup_never_leaves_a_user_out_quietly() {
     assert_eq!(last["backed_up"], json!([]));
 }
 
+/// "Back up" with no folder named goes to the backup folder chosen for the automatic ones: the
+/// list Restore… opens reads it there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_by_hand_goes_to_the_backup_folder_that_was_chosen() {
+    let node = TestNode::start().await;
+    let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+    node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{save}/SAVE0.bin"), data(96));
+    let a = start(state(Some(node.client.clone()))).await;
+    let chosen = node.scratch().join("chosen");
+    req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({ "dir": chosen })),
+    )
+    .await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/backup",
+        &body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let folder = v["folder"].as_str().unwrap().to_string();
+    assert!(std::path::Path::new(&folder).starts_with(&chosen), "{v}");
+    let (_, list) = req(a, "GET", "/api/ps4/saves/backups?title_id=CUSA00001", b"").await;
+    assert_eq!(list["backups"][0]["folder"], folder.as_str(), "{list}");
+}
+
 /// A backup counts its files and bytes as it goes, for the Saves screen's progress line; the
 /// progress route says nothing runs once it is over.
 #[tokio::test(flavor = "multi_thread")]
@@ -3936,7 +4233,8 @@ async fn schedule_task(a: SocketAddr, id: &str) -> serde_json::Value {
 }
 
 async fn schedule_ran(a: SocketAddr, id: &str) -> serde_json::Value {
-    for _ in 0..400 {
+    // Up to 30 s: a PS4 that does not answer is looked at a few times.
+    for _ in 0..1200 {
         let t = schedule_task(a, id).await;
         if t["last"].is_object() && t["running"] == false {
             return t;
@@ -3979,6 +4277,16 @@ async fn a_scheduled_save_backup_runs_at_its_time() {
     assert_eq!(code, 404);
 }
 
+/// A PS4 that is on, with a helper that says all it does (nothing) and one other device that does
+/// nothing either.
+async fn quiet_ps4() -> TestNode {
+    let node = TestNode::start().await;
+    node.with_devices(None);
+    node.set_activity(json!([]));
+    node.set_busy(json!({"uploads": 0, "install": 0, "extract": 0, "saves": 0}));
+    node
+}
+
 /// A stand-in for the routes a task calls: rest mode, and a cleanup scan done at the second look.
 fn fake_task_api(power: Arc<std::sync::Mutex<Vec<serde_json::Value>>>) -> Router {
     let looks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -4008,7 +4316,8 @@ fn fake_task_api(power: Arc<std::sync::Mutex<Vec<serde_json::Value>>>) -> Router
 
 #[tokio::test(flavor = "multi_thread")]
 async fn tasks_run_by_hand_rest_scan_and_remind() {
-    let st = state(None);
+    let node = quiet_ps4().await;
+    let st = state(Some(node.client.clone()));
     let power = Arc::new(std::sync::Mutex::new(Vec::new()));
     st.schedules.attach(fake_task_api(power.clone()));
     let a = start(st).await;
@@ -4017,7 +4326,7 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
         a,
         "POST",
         "/api/schedules",
-        &add(json!({"action": "rest", "addr": "192.0.2.10", "repeat": "daily", "time": "02:00"})),
+        &add(json!({"action": "rest", "addr": "127.0.0.1", "repeat": "daily", "time": "02:00"})),
     )
     .await;
     assert_eq!(code, 201, "{v}");
@@ -4027,7 +4336,7 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
         a,
         "POST",
         "/api/schedules",
-        &add(json!({"action": "cleanup_scan", "addr": "192.0.2.10", "repeat": "weekly", "time": "03:00", "weekdays": [0, 6]})),
+        &add(json!({"action": "cleanup_scan", "addr": "127.0.0.1", "repeat": "weekly", "time": "03:00", "weekdays": [0, 6]})),
     )
     .await;
     let scan = v["id"].as_str().unwrap().to_string();
@@ -4040,15 +4349,17 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
     .await;
     let note = v["id"].as_str().unwrap().to_string();
 
+    // One at a time on a PS4: each when the one before it ended.
     for id in [&rest, &scan, &note] {
         let (code, _) = req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
         assert_eq!(code, 202);
+        schedule_ran(a, id).await;
     }
     let t = schedule_ran(a, &rest).await;
     assert_eq!(t["last"]["ok"], true, "{t}");
     assert_eq!(
         power.lock().unwrap()[0],
-        json!({"addr": "192.0.2.10", "op": "rest"})
+        json!({"addr": "127.0.0.1", "op": "rest"})
     );
     let t = schedule_ran(a, &scan).await;
     assert_eq!(
@@ -4091,24 +4402,26 @@ async fn tasks_run_by_hand_rest_scan_and_remind() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rest_mode_waits_for_an_install_started_outside_the_queue() {
-    let st = state(None);
-    let power = Arc::new(std::sync::Mutex::new(Vec::new()));
-    st.schedules.attach(fake_task_api(power.clone()));
+    let node = quiet_ps4().await;
+    let st = state(Some(node.client.clone()));
     let a = start(st.clone()).await;
     let (_, v) = req(
         a,
         "POST",
         "/api/schedules",
-        &body(json!({"action": "rest", "addr": "192.0.2.77", "repeat": "daily", "time": "02:00"})),
+        &body(json!({"action": "rest", "addr": "127.0.0.1", "repeat": "daily", "time": "02:00"})),
     )
     .await;
     let id = v["id"].as_str().unwrap().to_string();
-    let run = crate::install_runs::RunHandle::begin(&st, "192.0.2.77", "stream", "/pc/a.pkg");
+    let run = crate::install_runs::RunHandle::begin(&st, "127.0.0.1", "stream", "/pc/a.pkg");
     req(a, "POST", &format!("/api/schedules/{id}/run"), b"").await;
-    let t = schedule_ran(a, &id).await;
-    assert_eq!(t["last"]["reason"], "busy", "{t}");
-    assert!(power.lock().unwrap().is_empty());
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert_eq!(schedule_task(a, &id).await["running"], true);
+    assert!(node.power_calls().is_empty());
     run.fail("cancelled", "stopped", None);
+    let t = schedule_ran(a, &id).await;
+    assert_eq!(t["last"]["steps"][0]["code"], "resting", "{t}");
+    assert_eq!(node.power_calls().last().map(String::as_str), Some("rest"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -4483,4 +4796,20 @@ async fn stop_and_close_ask_while_friends_play() {
     let (code, v) = req(a, "POST", "/api/ps4/rp/stop", br#"{"addr":"192.0.2.61"}"#).await;
     assert_eq!(code, 200, "{v}");
     crate::join::test_close_party(c);
+}
+
+/// A helper on a PS4 that is going into rest mode takes on nothing new, and the app says so instead of
+/// "busy".
+#[tokio::test]
+async fn a_ps4_going_into_rest_mode_is_told_apart_from_a_busy_one() {
+    for (cause, reason) in [("falling_asleep", "falling_asleep"), ("klog_busy", "busy")] {
+        let r = crate::ava1_err(&ava1::Ava1Error::Refused {
+            code: ps4upload_ava1::gen::ERR_BUSY,
+            message: cause.into(),
+        });
+        assert_eq!(r.status(), axum::http::StatusCode::CONFLICT);
+        let b = axum::body::to_bytes(r.into_body(), 4096).await.unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(v["reason"], reason, "{v}");
+    }
 }

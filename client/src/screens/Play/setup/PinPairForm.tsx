@@ -19,6 +19,11 @@ export function canPairWithPin(pin: string, accountId: string): boolean {
   return pin.length === 8 && accountIdToPairingB64(accountId) !== null;
 }
 
+/** The engine wants the online ID too. */
+export function needsOnlineId(e: unknown): boolean {
+  return (e as { reason?: unknown } | null)?.reason === "no_online_id";
+}
+
 /**
  * Pairing with the PIN the PS4 itself shows, the console's own Remote Play pairing: Settings ›
  * Remote Play Connection Settings › Add Device shows eight digits, the user types them here and
@@ -40,6 +45,8 @@ export function PinPairForm({
   const [account, setAccount] = useState(() => accountIdToHex(accountIdB64 ?? ""));
   /** The user typed in the account field: what the helper reads no longer goes in by itself. */
   const [typed, setTyped] = useState(false);
+  /** Asked for only once the engine says it needs it (a PS4 below firmware 7.00). */
+  const [onlineId, setOnlineId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -73,12 +80,13 @@ export function PinPairForm({
     setError(null);
     logAction("remote play: pair");
     try {
-      const r = await rpRegister(addr, pin, { accountIdB64: b64 });
+      const r = await rpRegister(addr, pin, { accountIdB64: b64, onlineId: onlineId?.trim() || undefined });
       await useRpPairingStore.getState().refresh(addr);
       setDone(true);
       setPin("");
       onPaired?.(r.nickname || null);
     } catch (e) {
+      if (needsOnlineId(e)) setOnlineId((id) => id ?? "");
       setError(remotePlayErrorText(tr, e));
     } finally {
       setBusy(false);
@@ -126,6 +134,21 @@ export function PinPairForm({
             data-testid="pin-pair-account"
           />
         </label>
+        {onlineId !== null && (
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-[var(--color-muted)]">
+            {tr("rp_pin_pair_online_id")}
+            <input
+              className="input py-1"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={16}
+              dir="ltr"
+              value={onlineId}
+              onChange={(e) => setOnlineId(e.target.value)}
+              data-testid="pin-pair-online-id"
+            />
+          </label>
+        )}
         <Button type="submit" size="sm" variant="primary" loading={busy} disabled={busy || !canPairWithPin(pin, account)} data-testid="pin-pair-go">
           {busy ? tr("rp_pairing") : tr("play_setup_pair", undefined, "Pair")}
         </Button>

@@ -5,12 +5,15 @@ import { ArrowRight, Search } from "lucide-react";
 import { listGames, type Game } from "../api/engine";
 import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
 import { isArrangeable, togglePin } from "../layout/navPrefs";
+import { SHARE_SCREEN_ROUTE } from "../lib/consoleRoutes";
 import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
 import { sendHelperTo } from "../state/helperSend";
 import { useConsolesStore } from "../state/consoles";
 import { useExperimental } from "../state/experimental";
 import { useTr } from "../state/lang";
 import { resolveTheme, useSettings } from "../state/settings";
+import { AskCard } from "./ask/AskCard";
+import { useAsk } from "./ask/useAsk";
 import { openShortcuts } from "./ShortcutsOverlay";
 
 /** The event that opens the palette from a button (it is otherwise opened with Cmd/Ctrl+K). */
@@ -47,7 +50,7 @@ const NAV_KEYWORDS: Record<string, string[]> = {
   "/files?view=snapshots": ["backup", "restore"],
   "/files?view=space": ["disk usage", "size", "free space"],
   "/volumes": ["usb", "drive", "eject", "extended storage"],
-  "/console-backup": ["backup", "reset", "restore"],
+  "/console-backup": ["backup", "reset", "restore", "match"],
   "/accounts": ["users", "account", "activate", "offline", "psn", "remote play"],
   "/payloads?tab=ps4&open=processes": ["process", "kill", "task manager", "ports", "network"],
   "/shell": ["terminal"],
@@ -125,6 +128,13 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
         keywords: ["setup", "wizard", "first", "goldhen", "jailbreak", "helper"],
         group: "screens",
         run: go("/first-run"),
+      },
+      {
+        id: "nav:share-screen",
+        label: tr("friend_share_title"),
+        keywords: ["share play", "shareplay", "share screen", "room", "invite", "watch", "together", "link", "stream", "multiplayer"],
+        group: "screens",
+        run: go(SHARE_SCREEN_ROUTE),
       },
       {
         id: "nav:/settings?tab=ps4",
@@ -233,6 +243,7 @@ export function CommandPalette() {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const close = useMemo(
     () => () => {
@@ -243,6 +254,7 @@ export function CommandPalette() {
     [],
   );
   const commands = useCommands(close, usePlayable(open));
+  const { asked, games } = useAsk(open, query);
   const grouped = useMemo(() => groupCommands(filterCommands(commands, query)), [commands, query]);
   // In the order shown: the arrow keys and Enter follow the rows on screen.
   const filtered = useMemo(() => grouped.flatMap((g) => g.items), [grouped]);
@@ -302,10 +314,14 @@ export function CommandPalette() {
       setActive((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      void filtered[active]?.run();
+      // A task that was understood comes first: Enter goes to its button, which says what it does.
+      const go = asked.length ? panelRef.current?.querySelector<HTMLElement>("[data-testid=ask-go]") : null;
+      if (go && active === 0 && e.target === inputRef.current) go.focus();
+      else if (e.target === inputRef.current) void filtered[active]?.run();
+      else (e.target as HTMLElement).click();
     } else if (e.key === "Tab") {
-      // One field and a list driven by the arrows: Tab stays in the field.
-      e.preventDefault();
+      // One field and a list driven by the arrows: Tab stays there, unless a card has buttons.
+      if (!asked.length) e.preventDefault();
     }
   };
 
@@ -318,6 +334,7 @@ export function CommandPalette() {
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={tr("cmd_title")}
@@ -333,21 +350,28 @@ export function CommandPalette() {
             aria-expanded="true"
             aria-controls="command-list"
             aria-activedescendant={filtered[active] ? `cmd-${active}` : undefined}
-            aria-label={tr("cmd_search")}
-            placeholder={tr("cmd_search")}
+            aria-label={tr("ask_placeholder")}
+            placeholder={tr("ask_placeholder")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               setActive(0);
             }}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--color-muted)]"
+            className="min-w-0 flex-1 bg-transparent text-base !outline-none placeholder:text-[var(--color-muted)]"
           />
           <kbd className="rounded border border-[var(--color-border)] px-1.5 py-0.5 font-mono text-xs text-[var(--color-muted)]">
             {ESC_KEY}
           </kbd>
         </div>
-        <div id="command-list" role="listbox" aria-label={tr("cmd_title")} className="max-h-[50vh] overflow-y-auto p-2">
-          {filtered.length === 0 ? (
+        {asked.length > 0 && (
+          <div className="max-h-[45vh] space-y-2 overflow-y-auto border-b border-[var(--color-border)] p-2" data-testid="ask-cards">
+            {asked.map((a, i) => (
+              <AskCard key={`${a.kind} ${a.console} ${a.games.join()}`} asked={a} games={games} first={i === 0} onClose={close} />
+            ))}
+          </div>
+        )}
+        <div id="command-list" role="listbox" aria-label={tr("cmd_title")} className="max-h-[50vh] overflow-y-auto p-2 empty:hidden">
+          {filtered.length === 0 && asked.length > 0 ? null : filtered.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-[var(--color-muted)]">{tr("cmd_no_match", { query })}</p>
           ) : (
             grouped.map(({ group, items }) => (
@@ -368,7 +392,11 @@ export function CommandPalette() {
                       role="option"
                       aria-selected={isActive}
                       tabIndex={-1}
-                      onMouseEnter={() => setActive(idx)}
+                      // Only a pointer that moves picks a row: one that rests where the list appears did
+                      // too, and Enter then ran that row instead of the first match.
+                      onMouseMove={(e) => {
+                        if (e.movementX || e.movementY) setActive(idx);
+                      }}
                       onClick={() => void c.run()}
                       className={
                         "flex w-full items-center gap-2 rounded-[var(--radius-field)] px-3 py-2 text-start text-sm " +

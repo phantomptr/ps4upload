@@ -186,6 +186,62 @@ async fn files_deleted_on_the_ps4_come_back_with_the_same_job() {
     }
 }
 
+/// A folder sent on after it changed (an upload, or a copy from another PS4, which is one): a file
+/// that is gone from the source since is not in the copy either.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_that_changed_before_the_retry_leaves_nothing_old_behind() {
+    let h = helper(Trust::Launcher);
+    let dest = h.dir("up-changed");
+    let src = local_dir("Changed");
+    for n in 0..12 {
+        std::fs::write(src.join(format!("{n}.bin")), data(600_000 + n)).unwrap();
+    }
+    let job = id();
+    let progress: Arc<Progress> = Arc::default();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let slow = Tuning {
+        bandwidth_cap: Some(2 * 1024 * 1024),
+        ..Tuning::default()
+    };
+    let run = {
+        let (c, src, dest) = (h.client(), src.clone(), dest.clone());
+        let (progress, cancel) = (progress.clone(), cancel.clone());
+        tokio::spawn(
+            async move { upload(&c, CONSOLE, job, &src, &dest, progress, cancel, &slow).await },
+        )
+    };
+    let landed = ps4upload_ctest::eventually(20, || {
+        progress.bytes_durable.load(Ordering::Relaxed) >= 2 * 1024 * 1024
+    })
+    .await;
+    assert!(landed, "nothing became durable");
+    cancel.store(true, Ordering::Relaxed);
+    run.await.unwrap().expect_err("cancelled");
+
+    for n in 0..11 {
+        std::fs::remove_file(src.join(format!("{n}.bin"))).unwrap();
+    }
+    std::fs::write(src.join("new.bin"), data(1000)).unwrap();
+    upload(
+        &h.client(),
+        CONSOLE,
+        job,
+        &src,
+        &dest,
+        Arc::default(),
+        Arc::default(),
+        &Tuning::default(),
+    )
+    .await
+    .expect("sent on");
+    let mut got: Vec<String> = std::fs::read_dir(format!("{dest}/Changed"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    got.sort();
+    assert_eq!(got, ["11.bin", "new.bin"]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancel_at_the_start_then_the_same_job_again_at_once() {
     let h = helper(Trust::Launcher);

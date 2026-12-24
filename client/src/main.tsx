@@ -24,6 +24,7 @@ import { openConsolesShare } from "./state/consolesShare";
 import { startKeepPs4Awake } from "./state/keepPs4Awake";
 import { startBringUpWatch } from "./state/bringUp";
 import { startKeepAwake } from "./state/keepAwake";
+import { startAndroidWidget } from "./lib/androidWidget";
 import { installNativePad } from "./lib/nativePad";
 import { startNativePads } from "./lib/nativePadDesktop";
 import { installPadTouchReceiver } from "./lib/padTouchpad";
@@ -41,11 +42,13 @@ import { installNumberInputWheelGuard } from "./lib/numberInputWheel";
 import { installSystemBack } from "./lib/systemBack";
 import { announceGpuRendererRevert, announceVideoRecovery } from "./lib/videoDecoderNotice";
 import "./index.css";
+import "./display-font.css";
 
 // The bell's notifications: jobs that ended, a newer version, a helper that does not match.
 startNotificationFeeds();
 // This device stays awake, and on Android the app keeps going in the background, while a job runs.
 startKeepAwake();
+startAndroidWidget();
 startKeepPs4Awake();
 // Bringing a PS4 up by itself, and the playlist that runs when its helper starts to answer.
 startBringUpWatch();

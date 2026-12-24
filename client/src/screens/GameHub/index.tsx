@@ -77,7 +77,9 @@ import { pushNotice } from "../../state/toasts";
 import { useRunningGame } from "../Play/game/runningGame";
 import { useStreamLaunch } from "../Play/game/streamLaunch";
 import { GameCheats } from "../Cheats";
+import { OfflineBackups } from "../../components/OfflineBackups";
 import { SavesView } from "../Saves";
+import { PickPackage } from "./PickPackage";
 import { SharePanel } from "../Share/SharePanel";
 import { CardTitle } from "./CardTitle";
 import { ConsolesCard } from "./ConsolesCard";
@@ -230,6 +232,9 @@ function Hub({
   const running = useRunningGame(addr && light.light === "up" ? addr : null) === loadedTitle.titleId;
 
   const [params, setParams] = useSearchParams();
+  // The Ask bar's Install: this page's own install question, once. Used up at once, so coming back
+  // does not ask again.
+  const wantsInstall = params.get("install") !== null;
   const tab = gameTab(params.get("tab"));
   const setTab = (id: string) =>
     setParams(
@@ -278,6 +283,18 @@ function Hub({
   };
 
   const next = nextToInstall(t, active);
+  useEffect(() => {
+    if (!wantsInstall) return;
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        q.delete("install");
+        return q;
+      },
+      { replace: true },
+    );
+    if (addr && next.paths.length) setPending({ addr, paths: next.paths });
+  }, [wantsInstall, setParams, addr, next.paths]);
   const badge = stateBadge(t);
   const extraCount = t.copies.filter((c) => c.extra).length;
 
@@ -442,7 +459,12 @@ function Hub({
       />
       <div id="game-panel" role="tabpanel" aria-labelledby={tabId("game", tab)} className="flex flex-col gap-4">
       {tab === "cheats" && (addr ? <GameCheats key={addr} addr={addr} titleId={t.titleId} /> : <NeedConsole />)}
-      {tab === "saves" && (addr ? <SavesView key={addr} addr={addr} name={name} only={t.titleId} /> : <NeedConsole />)}
+      {tab === "saves" && (addr ? <SavesView key={addr} addr={addr} name={name} only={t.titleId} /> : (
+        <>
+          <NeedConsole />
+          <OfflineBackups only={t.titleId} nameOf={() => t.name} />
+        </>
+      ))}
       {(tab === "cheats" || tab === "saves") && addr && ps4 && (
         <p className="-mb-1 text-xs text-[var(--color-muted)]" data-testid="game-tab-console">
           {tr(t.installed ? "game_tab_on" : "game_tab_not_on", { name: consoleName })}
@@ -524,6 +546,7 @@ function Hub({
           ) : (
             <ul className="flex flex-col gap-2">{updates.map(copyRow)}</ul>
           )}
+          {addr && <PickPackage titleId={t.titleId} addr={addr} onPick={(path) => setPending({ addr, paths: [path] })} />}
         </Card>
       )}
       {tab === "addons" && (
@@ -885,6 +908,7 @@ function AddOnsTab({
           </p>
         )}
         {t.addOns.length === 0 && <p className="text-sm text-[var(--color-muted)]">{tr("game_addons_none")}</p>}
+        {addr && <PickPackage titleId={t.titleId} addr={addr} onPick={onInstall} />}
         {section("installed", tr("library_badge_on_ps4"), installed)}
         {section("missing", tr("library_badge_not_on_ps4"), missing)}
         {section("unknown", tr("collection_addon_here"), unknown)}

@@ -163,6 +163,28 @@ test("Bring this PS4 up to date asks, then lists the update", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test("with updates to add, bringing the PS4 up to date is the one main button beside the games' Play", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const asked = await mockEngine(page, (path) => (path === "/api/settings/experimental" ? { body: { launch_games: true } } : answers(true)(path)));
+  await openScreen(page, "/games", "Games");
+  // Play is on what the PS4 has, and only there.
+  await expect(card(page, "Game One").getByTestId("card-play")).toHaveAccessibleName("Play: Game One");
+  await expect(card(page, "Game Two").getByTestId("card-play")).toBeVisible();
+  // What the update is stays readable beside it.
+  const tag = card(page, "Game One").getByText("Update 01.05");
+  expect(await tag.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(card(page, "Game Nine").getByTestId("card-play")).toHaveCount(0);
+  await expect(page.getByText("Games with an update this PS4 can take from your collection: 1.", { exact: false })).toBeVisible();
+  const primary = await page
+    .getByRole("main")
+    .locator("a, button:not([data-testid=card-play])")
+    .evaluateAll((els) => els.filter((e) => e.className.includes("var(--accent-fill)")).map((e) => e.textContent?.trim()));
+  expect(primary).toEqual(["Bring this PS4 up to date"]);
+  expect(asked).not.toContain("/api/ps4/apps/launch");
+  expect(errors).toEqual([]);
+});
+
 test("several games are picked and sent to the PS4", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);
@@ -181,6 +203,8 @@ test("several games are picked and sent to the PS4", async ({ page }) => {
   await expect(bar).toContainText("0 selected");
   await bar.getByRole("button", { name: "Select all 4" }).click();
   await expect(bar).toContainText("4 selected");
+  // Each button counts what it can work on.
+  await expect(bar.getByRole("button", { name: "Send to PS4… (2)" })).toBeEnabled();
   await bar.getByRole("button", { name: "Send to PS4…" }).click();
   // Only the two with packages here can be sent.
   const dialog = page.getByRole("dialog", { name: "Send 2 games" });
@@ -290,4 +314,35 @@ test("the grid can be a table, and the choice is kept", async ({ page }) => {
   await table.getByRole("button", { name: "Game One", exact: true }).click();
   await expect(page).toHaveURL(/#\/games\/CUSA07211$/);
   expect(errors).toEqual([]);
+});
+
+test("a game that is only on the PS4: the buttons that need a copy are off", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, answers(true));
+  await openScreen(page, "/games", "Games");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("searchbox").first().fill("Media Player");
+  const bar = page.getByTestId("games-selection");
+  await bar.getByRole("button", { name: "Select all 1" }).click();
+  await expect(bar).toContainText("1 selected");
+  for (const name of ["Send to PS4…", "Convert", "Check copies"]) await expect(bar.getByRole("button", { name, exact: true })).toBeDisabled();
+});
+
+test("with the PS4 off, Games shows what was on it the last time", async ({ page }) => {
+  const { allow } = watchErrors(page);
+  allow(/status of 502/);
+  await seedConsole(page);
+  let off = false;
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/games") return off ? { status: 502, body: { error: "The PS4 does not answer.", reason: "helper_not_running" } } : GAMES;
+    if (path === "/api/ps4/status" && off) return { status: 502, body: { error: "The PS4 does not answer.", reason: "helper_not_running" } };
+    return undefined;
+  });
+  await openScreen(page, "/games", "Games");
+  await expect(cards(page)).toHaveCount(3);
+  off = true;
+  await page.reload();
+  await expect(page.getByTestId("games-last-seen")).toBeVisible();
+  await expect(cards(page)).toHaveCount(3);
+  await expect(page.getByTestId("games-grid")).toContainText("Game Two");
 });

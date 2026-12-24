@@ -235,17 +235,16 @@ pub fn plan_with(
             state: "unreadable",
             why: String::new(),
         };
-        let is_pkg = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("pkg"));
+        let is_pkg = crate::split_pkg::is_package_name(&item.from);
         if !path.is_absolute() || !is_pkg || !path.is_file() {
             item.why = "not a .pkg file on this computer".into();
             out.push(item);
             continue;
         }
         // Its parts are found by their names: renamed alone, the first would lose the others.
-        if crate::split_pkg::parts_of(path).is_some() {
+        if crate::split_pkg::parts_of(path).is_some()
+            || crate::split_pkg::counted_first(&item.from).is_some()
+        {
             item.why = "a package in several files keeps its names".into();
             out.push(item);
             continue;

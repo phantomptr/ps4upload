@@ -12,6 +12,7 @@ import { withDetails } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import { installedFolders, savedName, type InstalledFile } from "../../lib/installedFiles";
 import { join } from "../../lib/ps4Path";
+import { useSystemRead } from "../../lib/useSystemRead";
 import { errorWords, setStopper, useActivity } from "../../state/activity";
 import { useTr } from "../../state/lang";
 import { pushNotice } from "../../state/toasts";
@@ -56,7 +57,11 @@ export function InstalledFiles({ addr, titleId, name, onClose }: { addr: string;
     };
   }, [addr, titleId]);
 
+  const systemRead = useSystemRead();
   const save = async (f: InstalledFile) => {
+    // A game's own files are outside the folders the helper reads for anyone: every one of these
+    // was refused until a switch in Settings was found.
+    if (!(await systemRead.ok(f.path))) return;
     const as = savedName(titleId, f);
     const url = downloadUrl(addr, f.path);
     logAction(`game: save ${f.path}`);
@@ -100,6 +105,7 @@ export function InstalledFiles({ addr, titleId, name, onClose }: { addr: string;
 
   return (
     <Dialog title={`${tr("game_files_button")}: ${name}`} onClose={onClose} wide>
+      {systemRead.dialog}
       <p className="mb-3 text-sm text-[var(--color-muted)]">{tr("game_files_hint")}</p>
       {error !== null ? (
         <ErrorCard error={error} />

@@ -34,6 +34,30 @@ int main(void) {
     wake_note_rest();
     CHECK(wake_look_at(r += 900, m += 1) == WAKE_REST && wake_count() == 2);
     CHECK(wake_look_at(r += 900, m += 1) == WAKE_REST_UNSURE && wake_count() == 3);
+
+    /* One wake whose clocks jump one after the other counts once; a rest of its own counts. */
+    CHECK(wake_look_at(r += 5, m += 167) == WAKE_REST && wake_count() == 4);
+    CHECK(wake_look_at(r += 1, m += 1) == WAKE_STEADY);
+    CHECK(wake_look_at(r += 171, m += 8) == WAKE_STEADY && wake_count() == 4);
+    CHECK(wake_look_at(r += 171, m += 8) == WAKE_REST_UNSURE && wake_count() == 5); /* paid already */
+    CHECK(wake_look_at(r += 5, m += 167) == WAKE_REST && wake_count() == 6);
+    CHECK(wake_look_at(r += 900, m += 1) == WAKE_REST_UNSURE && wake_count() == 7); /* another length */
+
+    /* Falling asleep: from the ask until the wake is seen, never for good. */
+    {
+        int64_t t;
+        CHECK(!wake_falling_asleep()); /* the wake above ended the one before */
+        wake_note_rest();
+        t = wake_rest_asked();
+        CHECK(wake_falling_asleep() && wake_falling_asleep_at(t) && wake_falling_asleep_at(t + 17));
+        CHECK(wake_falling_asleep_at(t + WAKE_FALLING_S - 1) && !wake_falling_asleep_at(t + WAKE_FALLING_S));
+        CHECK(!wake_falling_asleep_at(t - 5)); /* the clock was set back */
+        wake_rest_refused();                   /* the PS4 said no */
+        CHECK(!wake_falling_asleep() && !wake_falling_asleep_at(t));
+        wake_note_rest();
+        /* It woke (unsure only because this test's clock is far ahead of the ask's). */
+        CHECK(wake_look_at(r += 900, m += 1) == WAKE_REST_UNSURE && !wake_falling_asleep());
+    }
     if (fails) {
         printf("wake selftest: %d failure(s)\n", fails);
         return 1;

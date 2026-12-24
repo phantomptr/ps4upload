@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
@@ -101,7 +102,10 @@ class TransferService : Service() {
   companion object {
     private const val TAG = "PS4UploadTransfer"
     private const val PROGRESS_ID = 1
-    private const val CH_PROGRESS = "ps4upload_transfers"
+    // Of normal importance with no sound: Android leaves a silent (low) one off the lock screen.
+    // An app cannot raise a channel it made, so this one replaced the low "ps4upload_transfers".
+    private const val CH_PROGRESS = "ps4upload_progress"
+    private const val CH_PROGRESS_OLD = "ps4upload_transfers"
     private const val LOCK_MS = 10 * 60 * 1000L
 
     @Volatile private var title = ""
@@ -115,8 +119,9 @@ class TransferService : Service() {
     @JvmStatic
     fun start(ctx: Context, title: String, text: String, percent: Int, channelName: String) {
       set(title, text, percent)
+      tellWidget(ctx, title)
       wanted = true
-      channel(ctx, CH_PROGRESS, channelName, NotificationManager.IMPORTANCE_LOW)
+      progressChannel(ctx, channelName)
       startService(ctx)
     }
 
@@ -140,6 +145,7 @@ class TransferService : Service() {
     @JvmStatic
     fun update(ctx: Context, title: String, text: String, percent: Int) {
       set(title, text, percent)
+      tellWidget(ctx, title)
       post(ctx, PROGRESS_ID, progressNotification(ctx))
       instance?.refreshLocks()
     }
@@ -147,6 +153,7 @@ class TransferService : Service() {
     @JvmStatic
     fun stop(ctx: Context) {
       wanted = false
+      tellWidget(ctx, null)
       try {
         ctx.stopService(Intent(ctx, TransferService::class.java))
       } catch (e: Exception) {
@@ -161,6 +168,9 @@ class TransferService : Service() {
       percent = p
     }
 
+    // The home screen widget shows the same line.
+    private fun tellWidget(ctx: Context, t: String?) = Ps4Widget.transfer(ctx, t, percent)
+
     private fun progressNotification(ctx: Context): Notification {
       val b = NotificationCompat.Builder(ctx, CH_PROGRESS)
         .setSmallIcon(android.R.drawable.stat_sys_upload)
@@ -168,13 +178,30 @@ class TransferService : Service() {
         .setContentText(text)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
-        .setSilent(true)
         .setCategory(NotificationCompat.CATEGORY_PROGRESS)
         .setContentIntent(openApp(ctx))
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-      if (percent >= 0) b.setProgress(100, percent, false) else b.setProgress(0, 0, true)
+      bar(b)
+      // Android 16+: a Live Update, on the lock screen and as a chip in the status bar. The keys
+      // are what Notification.Builder.setRequestPromotedOngoing and setShortCriticalText write;
+      // an older Android ignores them.
+      b.addExtras(Bundle().apply {
+        putBoolean("android.requestPromotedOngoing", true)
+        if (percent >= 0) putString("android.shortCriticalText", "$percent%")
+      })
+      // For someone who hides private notifications on the lock screen: the progress, no names.
+      b.setPublicVersion(
+        bar(
+          NotificationCompat.Builder(ctx, CH_PROGRESS)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("PS4Upload"),
+        ).build(),
+      )
       return b.build()
     }
+
+    private fun bar(b: NotificationCompat.Builder) =
+      if (percent >= 0) b.setProgress(100, percent, false) else b.setProgress(0, 0, true)
 
     // A tap brings the running app forward, as its launcher icon would.
     private fun openApp(ctx: Context): PendingIntent {
@@ -187,11 +214,24 @@ class TransferService : Service() {
       )
     }
 
-    private fun channel(ctx: Context, id: String, name: String, importance: Int) {
+    private fun progressChannel(ctx: Context, name: String) {
       if (Build.VERSION.SDK_INT < 26) return
+      val m = ctx.getSystemService(NotificationManager::class.java) ?: return
+      // Someone who switched the old one off keeps the progress off.
+      val old = m.getNotificationChannel(CH_PROGRESS_OLD)
+      val off = old?.importance == NotificationManager.IMPORTANCE_NONE
       // Creating an existing channel only renames it (the language may have changed).
-      ctx.getSystemService(NotificationManager::class.java)
-        ?.createNotificationChannel(NotificationChannel(id, name, importance))
+      m.createNotificationChannel(
+        NotificationChannel(
+          CH_PROGRESS, name,
+          if (off) NotificationManager.IMPORTANCE_NONE else NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+          setSound(null, null)
+          enableVibration(false)
+          setShowBadge(false)
+        },
+      )
+      if (old != null) m.deleteNotificationChannel(CH_PROGRESS_OLD)
     }
 
     // Without POST_NOTIFICATIONS (Android 13+, refused) the service still runs; only the

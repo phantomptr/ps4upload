@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { droppedPayload, fileName, MAX_RECENT, parseStored, portChoice, validPort, withRecent } from "./payloads";
+import { droppedPayload, fileName, MAX_RECENT, parseStored, portChoice, usePayloadsStore, validPort, withRecent } from "./payloads";
 
 describe("payloads memory", () => {
   it("reads what it stored and drops what it can't read", () => {
-    expect(parseStored(null)).toEqual({ recent: [], ports: {}, helperPorts: {} });
-    expect(parseStored("not json")).toEqual({ recent: [], ports: {}, helperPorts: {} });
+    expect(parseStored(null)).toEqual({ recent: [], ports: {}, helperPorts: {}, said: {} });
+    expect(parseStored("not json")).toEqual({ recent: [], ports: {}, helperPorts: {}, said: {} });
     const got = parseStored(
       JSON.stringify({
         recent: [
@@ -49,6 +49,26 @@ describe("payloads memory", () => {
   it("names a file from either kind of path", () => {
     expect(fileName("/Users/me/payloads/tool.elf")).toBe("tool.elf");
     expect(fileName("C:\\payloads\\tool.bin")).toBe("tool.bin");
+  });
+});
+
+describe("what runs on a PS4", () => {
+  it("is kept per PS4, moves with it, and goes with it", () => {
+    const s = () => usePayloadsStore.getState();
+    s().say("10.0.0.2", { runs: "goldhen" });
+    s().say("10.0.0.2", { firmware: "5.05" });
+    expect(s().said["10.0.0.2"]).toEqual({ runs: "goldhen", firmware: "5.05" });
+    s().movePorts("10.0.0.2", "10.0.0.9");
+    expect(s().said).toEqual({ "10.0.0.9": { runs: "goldhen", firmware: "5.05" } });
+    // Not sure any more: the firmware stays.
+    s().say("10.0.0.9", { runs: null });
+    expect(s().said["10.0.0.9"]).toEqual({ firmware: "5.05" });
+    s().forgetPorts("10.0.0.9");
+    expect(s().said).toEqual({});
+  });
+
+  it("is read back, without what it doesn't know", () => {
+    expect(parseStored(JSON.stringify({ said: { a: { runs: "goldhen" }, b: { runs: "x", firmware: 9 }, c: null } })).said).toEqual({ a: { runs: "goldhen" } });
   });
 });
 

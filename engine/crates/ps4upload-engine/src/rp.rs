@@ -30,7 +30,9 @@ use ps4upload_rp::rp_stream::{
     KeyboardInput, Passcode, PASSCODE_CANCELLED, PASSCODE_CONSOLE_GAVE_UP, PASSCODE_TIMEOUT,
     PASSCODE_TOO_MANY,
 };
-use ps4upload_rp::{ControllerState, Credentials, NotAnswering, StreamConfig};
+use ps4upload_rp::{
+    ControllerState, Credentials, NeedsOnlineId, NotAnswering, RpVersion, StreamConfig,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -502,6 +504,21 @@ impl RpState {
     /// The next session number.
     pub fn next_id(&self) -> u64 {
         self.next_id.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// A session with `addr` that runs, with no stream behind it.
+    #[cfg(test)]
+    pub(crate) fn test_running(&self, addr: &str) {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let session = Arc::new(Session::new(
+            self.next_id(),
+            addr,
+            StreamConfig::preset(720, 30),
+            Arc::new(Shared::new()),
+            tx,
+            None,
+        ));
+        assert!(self.insert(session).is_ok());
     }
 
     /// Put a session in place of the one with the same PS4, unless that one still runs. For the
@@ -1163,6 +1180,9 @@ pub struct RegistBody {
     pin: Option<String>,
     /// The PSN account id (base64 of 8 bytes); read from the PS4 through the helper when absent.
     account_id: Option<String>,
+    /// The same user's online ID, which a PS4 below firmware 7.00 is paired with; read from the
+    /// PS4 through the helper when absent.
+    online_id: Option<String>,
     /// That user's name, to list it by; read from the PS4 through the helper when absent.
     user_name: Option<String>,
 }
@@ -1171,6 +1191,8 @@ pub struct RegistBody {
 pub fn regist_reason(e: &anyhow::Error) -> &'static str {
     if e.chain().any(|c| c.is::<NotAnswering>()) {
         "not_answering"
+    } else if e.chain().any(|c| c.is::<NeedsOnlineId>()) {
+        "no_online_id"
     } else if format!("{e:#}").to_ascii_lowercase().contains("80108b09") {
         "wrong_pin"
     } else {
@@ -1209,6 +1231,14 @@ pub fn regist_error(e: &anyhow::Error) -> Response {
              Connection Settings › Add Device and keep that screen open while you pair.",
         );
     }
+    if e.chain().any(|c| c.is::<NeedsOnlineId>()) {
+        return api_err(
+            StatusCode::CONFLICT,
+            "no_online_id",
+            "A PS4 on firmware below 7.00 pairs with the user's online ID, and this one did not \
+             say it. Pair with the number the PS4 shows, and give `online_id`.",
+        );
+    }
     let text = format!("{e:#}");
     if text.to_ascii_lowercase().contains("80108b09") {
         return api_err(
@@ -1224,7 +1254,7 @@ pub fn regist_error(e: &anyhow::Error) -> Response {
     )
 }
 
-/// `POST /api/ps4/rp/regist {addr, pin, account_id?}` → `{ok, nickname, mac}`.
+/// `POST /api/ps4/rp/regist {addr, pin, account_id?, online_id?}` → `{ok, nickname, mac}`.
 pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Response {
     let addr = tri!(need(b.addr));
     let dir = tri!(data_dir(&st)).to_path_buf();
@@ -1258,7 +1288,32 @@ pub async fn regist(State(st): State<AppState>, Json(b): Json<RegistBody>) -> Re
             }
         }
     };
-    complete_pairing(&st, &dir, &addr, pin, account, b.user_name).await
+    let who = PairUser {
+        account,
+        online_id: b.online_id,
+        name: b.user_name,
+    };
+    complete_pairing(&st, &dir, &addr, pin, who).await
+}
+
+/// The Remote Play protocol of this PS4: from its own answer on the network, else from the
+/// firmware its helper names. `None`: neither said.
+async fn version_of(st: &AppState, addr: &str) -> Option<RpVersion> {
+    let host = addr.to_string();
+    let asked = tokio::task::spawn_blocking(move || ps4upload_rp::version_of(&host)).await;
+    if let Ok(Some(v)) = asked {
+        return Some(v);
+    }
+    let client = st.client.as_ref()?;
+    let status = client.node_status(addr).await.ok()?;
+    RpVersion::of_firmware(&status.ps5_kernel)
+}
+
+/// Who is paired: as given, the rest is read from the PS4.
+struct PairUser {
+    account: String,
+    online_id: Option<String>,
+    name: Option<String>,
 }
 
 /// The registration with the number `pin`, kept when it works.
@@ -1267,14 +1322,28 @@ async fn complete_pairing(
     dir: &Path,
     addr: &str,
     pin: String,
-    account: String,
-    user_name: Option<String>,
+    who: PairUser,
 ) -> Response {
+    let PairUser {
+        account,
+        online_id,
+        name: user_name,
+    } = who;
     ps4upload_core::clog!(Info, LOG, "pairing with {addr}");
     let host = addr.to_string();
     let account_id = account.trim().to_string();
-    let r =
-        tokio::task::spawn_blocking(move || ps4upload_rp::register(&host, &pin, &account)).await;
+    let version = version_of(st, addr).await;
+    let online_id = online_id.filter(|id| !id.trim().is_empty());
+    let online_id = match version {
+        Some(v) if v.pairs_by_online_id() && online_id.is_none() => {
+            crate::rp_users::online_id_of_account(st, addr, &account_id).await
+        }
+        _ => online_id,
+    };
+    let r = tokio::task::spawn_blocking(move || {
+        ps4upload_rp::register(&host, version, &pin, &account, online_id.as_deref())
+    })
+    .await;
     let creds = match r {
         Ok(Ok(c)) => c,
         Ok(Err(e)) => {
@@ -1502,7 +1571,12 @@ async fn pair_alone(st: &AppState, dir: &Path, addr: &str, b: PairBody) -> Respo
         return Json(json!({ "ok": true, "steps": v["steps"] })).into_response();
     }
     let account = v["account_id"].as_str().unwrap_or_default().to_string();
-    let r = complete_pairing(st, dir, addr, pin, account, b.user_name).await;
+    let who = PairUser {
+        account,
+        online_id: None,
+        name: b.user_name,
+    };
+    let r = complete_pairing(st, dir, addr, pin, who).await;
     let _ = end(r.status().is_success()).await;
     r
 }

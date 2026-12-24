@@ -495,7 +495,7 @@ impl AutoBackup {
                     trigger = "closed";
                 }
             }
-            if due {
+            if due && !crate::falls_asleep::resting(&addr).await {
                 self.spawn_pass_with(st.clone(), addr, trigger, None);
             }
         }
@@ -515,7 +515,7 @@ impl AutoBackup {
             return false;
         }
         let Some(c) = &st.client else { return false };
-        let titles = crate::console_tools::running_titles(c, addr).await.ok();
+        let titles = crate::console_tools::running_titles(st, c, addr).await.ok();
         let nothing_open = titles.is_some() && !game_open(c, addr).await;
         let mut all = lock();
         // What ran before an answer that did not come says nothing about what closed: the next
@@ -577,6 +577,12 @@ impl AutoBackup {
             }
             if let Some(why) = me.newly_failed(&key, &trigger, &pass) {
                 crate::events::notify("warn", "save_backup_failed", Some(&addr), &why);
+                let why = failure(&pass).unwrap_or(why);
+                st.alerts
+                    .tell(crate::alerts::What::BackupFailed, &addr, "", &why);
+            } else if let Some(count) = backed_up(&pass) {
+                st.alerts
+                    .tell(crate::alerts::What::BackupDone, &addr, "", &count);
             }
             {
                 let mut stored = me.lock();
@@ -869,7 +875,15 @@ impl AutoBackup {
                             "files": files,
                             "bytes": bytes,
                         }));
-                        prune(&title_dir, &key, ps4, keep, Some(&folder));
+                        crate::save_moments::note_then(
+                            st,
+                            addr,
+                            &tid,
+                            &u.saves_of,
+                            &folder,
+                            || prune(&title_dir, &key, ps4, keep, Some(&folder)),
+                        )
+                        .await;
                         made = Some(folder.clone());
                         folder
                     }
@@ -1306,7 +1320,7 @@ fn titles_being_written(transfers: &[crate::transfers::View], addr: &str) -> Has
 
 /// Why a pass failed, or the first of what it could not back up. None: nothing failed (saves that
 /// wait for a game to close did not).
-fn failure(p: &Pass) -> Option<String> {
+pub(crate) fn failure(p: &Pass) -> Option<String> {
     if p.error.is_some() || p.reason.is_some() {
         return p.error.clone().or_else(|| p.reason.clone());
     }
@@ -1317,6 +1331,13 @@ fn failure(p: &Pass) -> Option<String> {
         Some(t) => format!("{t}: {why}"),
         None => why.to_string(),
     })
+}
+
+/// How many games a pass that went well backed up, of how many that needed it ("2/3": one waits
+/// for its game to close). None: nothing new, or something failed.
+fn backed_up(p: &Pass) -> Option<String> {
+    let n = p.backed_up.len();
+    (n > 0 && failure(p).is_none()).then(|| format!("{n}/{}", n + p.waiting.len()))
 }
 
 /// What the PS4 shows when a check ends. None when there is nothing to say there: the PS4 could not
@@ -1428,7 +1449,7 @@ fn same_saves(a: &Path, b: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
-fn same_file(a: &Path, b: &Path) -> std::io::Result<bool> {
+pub(crate) fn same_file(a: &Path, b: &Path) -> std::io::Result<bool> {
     use std::io::Read;
     let (mut a, mut b) = (std::fs::File::open(a)?, std::fs::File::open(b)?);
     let (mut x, mut y) = (Vec::new(), Vec::new());
@@ -1510,7 +1531,7 @@ async fn list_saves(
 /// Whether a game or app is open on the PS4. A helper that can't say counts as "no" (the
 /// manual backup doesn't ask either); one that did not answer this time, as "yes": the saves
 /// wait.
-async fn game_open(c: &Client, addr: &str) -> bool {
+pub(crate) async fn game_open(c: &Client, addr: &str) -> bool {
     match c
         .call(
             addr,
@@ -1778,6 +1799,7 @@ pub fn prune(
         if let Err(e) = std::fs::remove_dir_all(&old.folder) {
             ps4upload_core::clog!(Warn, "saves", "cannot remove {}: {e}", old.folder);
         }
+        crate::save_moments::forget(Path::new(&old.folder));
     }
 }
 
@@ -2020,7 +2042,8 @@ pub struct VersionsQuery {
 }
 
 /// `GET /api/ps4/saves/backups?title_id=` → `{dir, backups:[{title_id, folder, created, auto,
-/// before_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes}],
+/// before_restore, name?, console, console_id?, console_now?, console_name?, users, files, bytes,
+/// moment?:{words?, saved_at, play_secs?, picture?, screenshot?}}],
 /// cut_off:[{title_id, user, save, console, safety_backup, at_ms, why}]}` (`cut_off`: restores that
 /// were cut off and could be neither finished nor undone, or not yet after an hour): the backups in the backup folder (automatic,
 /// made by hand, and the copies made before a restore), newest first; with another folder chosen
@@ -2038,12 +2061,23 @@ pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>)
     }
     let dir = st.saves_auto.dir(st.data_dir.as_deref());
     let dirs = backup_dirs(&st);
-    let list = tokio::task::spawn_blocking(move || versions_in(&dirs, title.as_deref()))
-        .await
-        .unwrap_or_default();
+    let list = tokio::task::spawn_blocking(move || {
+        versions_in(&dirs, title.as_deref())
+            .into_iter()
+            .map(|v| (crate::save_moments::tell(Path::new(&v.folder)), v))
+            .collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_default();
     let list: Vec<Value> = list
         .iter()
-        .map(|v| with_whose(&st, v, &v.console, v.console_id.as_deref()))
+        .map(|(moment, v)| {
+            let mut row = with_whose(&st, v, &v.console, v.console_id.as_deref());
+            if let Some(m) = moment {
+                row["moment"] = json!(m);
+            }
+            row
+        })
         .collect();
     Json(json!({
         "dir": dir.display().to_string(),
@@ -2054,7 +2088,7 @@ pub async fn backups(State(st): State<AppState>, Query(q): Query<VersionsQuery>)
 }
 
 /// The folders backups are in: the chosen one, and the engine's own.
-fn backup_dirs(st: &AppState) -> Vec<PathBuf> {
+pub(crate) fn backup_dirs(st: &AppState) -> Vec<PathBuf> {
     let dir = st.saves_auto.dir(st.data_dir.as_deref());
     // With another folder chosen for backups, the copy made before a restore (and a set read
     // from a USB drive or a friend) is still in the engine's own: listed too, or the copy that
@@ -2164,7 +2198,12 @@ pub async fn delete_backup(State(st): State<AppState>, Json(b): Json<DeleteBody>
             "this backup is being put back: wait until it is done",
         );
     }
-    match tokio::task::spawn_blocking(move || std::fs::remove_dir_all(&folder)).await {
+    let remove = move || {
+        std::fs::remove_dir_all(&folder)?;
+        crate::save_moments::forget(&folder);
+        Ok::<_, std::io::Error>(())
+    };
+    match tokio::task::spawn_blocking(remove).await {
         Ok(Ok(())) => {
             ps4upload_core::clog!(Info, "saves", "backup {} removed", v.folder);
             Json(json!({ "ok": true, "folder": v.folder })).into_response()
@@ -2568,6 +2607,21 @@ mod tests {
         prune(&title, "192.0.2.10", None, 1, None);
         assert_eq!(left().len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_backup_is_told_with_its_count_and_only_when_something_was_copied() {
+        let pass = |done: usize, waiting: Value| Pass {
+            backed_up: vec![json!({}); done],
+            waiting: waiting.as_array().cloned().unwrap_or_default(),
+            ..Pass::default()
+        };
+        assert_eq!(backed_up(&pass(0, json!([]))), None);
+        assert_eq!(backed_up(&pass(2, json!([]))).as_deref(), Some("2/2"));
+        let open = json!([{"title_id": "CUSA00001", "why": "game_open"}]);
+        assert_eq!(backed_up(&pass(2, open)).as_deref(), Some("2/3"));
+        let bad = json!([{"title_id": "CUSA00001", "why": "disk_full"}]);
+        assert_eq!(backed_up(&pass(2, bad)), None);
     }
 
     #[test]

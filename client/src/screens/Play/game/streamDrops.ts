@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { stageFiles } from "../../../lib/browserUpload";
 import { explainError, plainText } from "../../../lib/errorText";
 import { isPackagePath } from "../../../lib/install";
+import { isInstallPath } from "../../../lib/pkgParts";
 import { trStatic } from "../../../lib/trStatic";
 import { useInstallQueue } from "../../../state/installQueue";
 import { tr } from "../../../state/lang";
@@ -51,7 +52,8 @@ export const useStreamDrops = create<State>((set, get) => ({
   asking: [],
   held: [],
   drop: (items) => {
-    const pkgs = items.filter((x) => isPackagePath(x.path ?? x.name));
+    // One the browser hands over comes alone: without the other parts of its set.
+    const pkgs = items.filter((x) => (x.path ? isInstallPath(x.path) : isPackagePath(x.name)));
     if (!pkgs.length) {
       pushNotice("info", trStatic("rp_drop_not_pkg", "Only .pkg install packages can be dropped on the stream."));
       return;

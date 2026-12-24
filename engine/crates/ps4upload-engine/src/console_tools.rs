@@ -25,11 +25,21 @@ pub struct AddrQuery {
 /// memory_mib, threads, kind: "app"|"payload"|"system", is_self, protected: null|"helper"|
 /// "kernel"|"system"}], self, truncated}` (`protected` null only for games, apps and payloads).
 pub async fn process_list(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
-    crate::api::text_call_pub(&st, q.addr, gen::METHOD_PROC_LIST, json!({})).await
+    let addr = crate::need_addr(q.addr.clone()).unwrap_or_default();
+    match crate::api::text_call_value(&st, q.addr, gen::METHOD_PROC_LIST, json!({})).await {
+        Ok(v) => {
+            if let Some(c) = &st.client {
+                crate::play_history::seen(&st, c, &addr, &titles_in(&v)).await;
+            }
+            Json(v).into_response()
+        }
+        Err(r) => *r,
+    }
 }
 
 /// The games and apps running on the PS4 (their title IDs; not the PS4's own apps).
 pub(crate) async fn running_titles(
+    st: &AppState,
     c: &ps4upload_ava1::Client,
     addr: &str,
 ) -> Result<std::collections::BTreeSet<String>, ava1::Ava1Error> {
@@ -41,7 +51,9 @@ pub(crate) async fn running_titles(
             ps4upload_ava1::CALL_TIMEOUT,
         )
         .await?;
-    Ok(titles_in(&serde_json::from_slice(&r).unwrap_or_default()))
+    let titles = titles_in(&serde_json::from_slice(&r).unwrap_or_default());
+    crate::play_history::seen(st, c, addr, &titles).await;
+    Ok(titles)
 }
 
 fn titles_in(list: &Value) -> std::collections::BTreeSet<String> {
