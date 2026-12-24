@@ -382,6 +382,7 @@ const pl: Translations = {
   err_request_failed: "Nie udało się. Spróbuj ponownie.",
   err_helper_not_running: "Pomocnik nie działa na tej PS4. Wyślij go z ekranu Połączenie.",
   err_loader_closed: "Nic nie odpowiedziało na porcie loadera PS4, więc nic nie zostało wysłane. Uruchom loader na PS4 (loader ELF na porcie 9021) i spróbuj ponownie.",
+  err_not_a_console: "Ten adres odpowiada na każdym porcie, więc to nie jest twoja PS4. To prawdopodobnie VPN. Wpisz adres IP swojej PS4 (na PS4: Ustawienia › Sieć › Wyświetl stan połączenia).",
   err_not_paired: "Ta PS4 nie jest jeszcze sparowana z tą aplikacją. Sparuj ją na ekranie Połączenie.",
   err_unsupported: "Pomocnik na tej PS4 tego nie potrafi. Wyślij najnowszego pomocnika z ekranu Połączenie.",
   err_local_only: "Może to zrobić tylko komputer, na którym działa PS4Upload.",

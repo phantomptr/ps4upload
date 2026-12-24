@@ -382,6 +382,7 @@ const hu: Translations = {
   err_request_failed: "Nem sikerült. Próbáld újra.",
   err_helper_not_running: "A segéd nem fut ezen a PS4-en. Küldd el a Kapcsolat képernyőről.",
   err_loader_closed: "A PS4 betöltőportján semmi sem válaszolt, ezért semmi sem lett elküldve. Indítsd el a betöltőt a PS4-en (az ELF-betöltőt a 9021-es porton), majd próbáld újra.",
+  err_not_a_console: "Ez a cím minden porton válaszol, tehát nem a PS4-ed. Valószínűleg egy VPN. Add meg a PS4-ed saját IP-címét (a PS4-en: Beállítások › Hálózat › Kapcsolat állapotának megtekintése).",
   err_not_paired: "Ez a PS4 még nincs párosítva ezzel az alkalmazással. Párosítsd a Kapcsolat képernyőn.",
   err_unsupported: "A segéd ezen a PS4-en erre nem képes. Küldd el a legújabb segédet a Kapcsolat képernyőről.",
   err_local_only: "Ezt csak az a számítógép teheti meg, amelyen a PS4Upload fut.",

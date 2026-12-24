@@ -2093,6 +2093,18 @@ pub(crate) async fn helper_image(st: &AppState) -> Result<Vec<u8>, Box<Response>
     }
 }
 
+/// 502 `not_a_console` for an address that answers on every port (a VPN's own server): it would
+/// take the file too, and nothing would ever start.
+pub(crate) async fn not_a_console(host: &str) -> Option<Response> {
+    find_helper::answers_everything(host).await.then(|| {
+        api_err(
+            StatusCode::BAD_GATEWAY,
+            "not_a_console",
+            format!("{host} answers on every port: not a PS4, probably a VPN; nothing was sent"),
+        )
+    })
+}
+
 /// A failed send to a loader: 502 `loader_closed` when nothing took the connection on the port
 /// (no loader runs there; nothing was sent), else 502 `unreachable` with what went wrong.
 pub(crate) fn send_failed(e: String) -> Response {
@@ -2135,6 +2147,9 @@ async fn payload_send(
     let pass = helper_send::Pass::new(yes(&q.confirm), yes(&q.force));
     if let Err(r) = helper_send::check(&st, &host, &image, pass).await {
         return *r;
+    }
+    if let Some(r) = not_a_console(&host).await {
+        return r;
     }
     helper_send::announce(&st, &host, &image).await;
     let shutdown = shutdown_hook(st.client.clone());

@@ -384,6 +384,7 @@ const en: Translations = {
   err_request_failed: "That didn't work. Try again.",
   err_helper_not_running: "The helper isn't running on this PS4. Send it from the Connection screen.",
   err_loader_closed: "Nothing answered on the PS4's loader port, so nothing was sent. Start the loader on the PS4 (the ELF loader on port 9021), then try again.",
+  err_not_a_console: "This address answers on every port, so it isn't your PS4. It is probably a VPN. Enter your PS4's own IP address: on the PS4, open Settings › Network › View Connection Status.",
   err_not_paired: "This PS4 isn't paired with this app yet. Pair it on the Connection screen.",
   err_unsupported: "The helper on this PS4 can't do that. Send the latest helper from the Connection screen.",
   err_local_only: "Only the computer PS4Upload runs on can do this.",

@@ -19,6 +19,8 @@ use tokio::time::{timeout, timeout_at, Instant};
 const AT_ONCE: usize = 96;
 /// How long one address may take to answer.
 const CONNECT: Duration = Duration::from_millis(500);
+/// Ports no console, router or computer listens on.
+const NOBODYS_PORTS: [u16; 2] = [47_113, 58_317];
 /// How long the helper's line may take.
 const LINE: Duration = Duration::from_millis(400);
 /// Once a helper was found and the caller is in a hurry, how long the others are given.
@@ -86,16 +88,37 @@ pub async fn version_line(host: &str, ports: Ports) -> Option<String> {
     life_line(host, ports.life).await.flatten()
 }
 
+/// Whether whatever is at `host` takes a connection on any port, also on ones nobody uses: a VPN's
+/// own server does, then never says a word. It is no PS4.
+pub async fn answers_everything(host: &str) -> bool {
+    answers_on_all(host, NOBODYS_PORTS).await
+}
+
+async fn answers_on_all(host: &str, ports: [u16; 2]) -> bool {
+    let open = |port| async move {
+        matches!(
+            timeout(CONNECT, TcpStream::connect((host, port))).await,
+            Ok(Ok(_))
+        )
+    };
+    let (a, b) = tokio::join!(open(ports[0]), open(ports[1]));
+    a && b
+}
+
 /// Whether the helper runs on `host`. Both of its ports have to be open: something else may
-/// listen on one of them.
+/// listen on one of them. One that does not say its version is only believed when the address does
+/// not answer on every port.
 pub async fn look(host: &str, ports: Ports) -> Option<Helper> {
     match timeout(CONNECT, TcpStream::connect((host, ports.helper))).await {
         Ok(Ok(_)) => {}
         _ => return None,
     }
-    Some(Helper {
-        version: life_line(host, ports.life).await?,
-    })
+    let version = life_line(host, ports.life).await?;
+    if version.is_none() && answers_everything(host).await {
+        ps4upload_core::clog!(Info, "net", "{host} answers on every port: not a PS4");
+        return None;
+    }
+    Some(Helper { version })
 }
 
 /// The helpers among `hosts`, asked for at most `budget`. `quick`: the answer comes as soon as one
@@ -199,6 +222,21 @@ pub(crate) mod tests {
         assert_eq!(budget(Duration::from_millis(50), 1).as_millis(), 1800);
         assert_eq!(budget(s(3), 1), s(3));
         assert_eq!(budget(s(1), 4), s(5));
+    }
+
+    #[tokio::test]
+    async fn an_address_that_takes_every_connection_is_told_from_one_with_open_ports() {
+        let a = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let b = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let ports = [
+            a.local_addr().unwrap().port(),
+            b.local_addr().unwrap().port(),
+        ];
+        assert!(answers_on_all("127.0.0.1", ports).await);
+        drop(b);
+        assert!(!answers_on_all("127.0.0.1", ports).await);
+        // This computer listens on neither of them.
+        assert!(!answers_everything("127.0.0.1").await);
     }
 
     #[tokio::test]

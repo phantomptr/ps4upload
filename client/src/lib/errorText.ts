@@ -22,6 +22,8 @@ type Tr = (key: string, vars?: Params) => string;
 const REASON_KEYS: Readonly<Record<string, string>> = {
   helper_not_running: "err_helper_not_running",
   loader_closed: "err_loader_closed",
+  // It takes a connection on every port: a VPN's own server (engine find_helper.rs).
+  not_a_console: "err_not_a_console",
   not_paired: "err_not_paired",
   wrong_console: "err_wrong_console",
   helper_too_new: "err_helper_too_new",
@@ -424,7 +426,7 @@ export function helperSendError(tr: Tr, err: unknown): string {
       const work = [...new Set(err.running.flatMap((r) => (CUT_OFF_KEYS[r] ? [tr(CUT_OFF_KEYS[r])] : [])))];
       return tr("helper_replace_console_busy_body", { work: work.join(", ") });
     }
-    if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only" || err.reason === "loader_closed") return tr(REASON_KEYS[err.reason]);
+    if (err.reason === "cooldown" || err.reason === "console_busy" || err.reason === "tailnet_home_only" || err.reason === "loader_closed" || err.reason === "not_a_console") return tr(REASON_KEYS[err.reason]);
   }
   return withDetails(tr, "send_failed", err);
 }

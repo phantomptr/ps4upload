@@ -382,6 +382,7 @@ const tr: Translations = {
   err_request_failed: "Olmadı. Yeniden deneyin.",
   err_helper_not_running: "Bu PS4'te yardımcı çalışmıyor. Bağlantı ekranından gönderin.",
   err_loader_closed: "PS4'ün yükleyici bağlantı noktasında yanıt veren olmadı, bu yüzden hiçbir şey gönderilmedi. PS4'te yükleyiciyi başlatın (9021 numaralı bağlantı noktasındaki ELF yükleyici), sonra yeniden deneyin.",
+  err_not_a_console: "Bu adres her bağlantı noktasında yanıt veriyor, yani PS4'ünüz değil. Büyük olasılıkla bir VPN. PS4'ünüzün kendi IP adresini girin (PS4'te: Settings › Network › View Connection Status).",
   err_not_paired: "Bu PS4 henüz bu uygulamayla eşleştirilmedi. Bağlantı ekranından eşleştirin.",
   err_unsupported: "Bu PS4'teki yardımcı bunu yapamıyor. Bağlantı ekranından en son yardımcıyı gönderin.",
   err_local_only: "Bunu yalnızca PS4Upload'ın çalıştığı bilgisayar yapabilir.",

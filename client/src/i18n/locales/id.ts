@@ -382,6 +382,7 @@ const id: Translations = {
   err_request_failed: "Tidak berhasil. Coba lagi.",
   err_helper_not_running: "Helper tidak berjalan di PS4 ini. Kirim dari layar Koneksi.",
   err_loader_closed: "Tidak ada yang menjawab di port pemuat PS4, jadi tidak ada yang dikirim. Jalankan pemuat di PS4 (pemuat ELF di port 9021), lalu coba lagi.",
+  err_not_a_console: "Alamat ini menjawab di semua port, jadi itu bukan PS4 Anda. Kemungkinan itu VPN. Masukkan alamat IP PS4 Anda sendiri (di PS4: Settings › Network › View Connection Status).",
   err_not_paired: "PS4 ini belum dipasangkan dengan aplikasi ini. Pasangkan di layar Koneksi.",
   err_unsupported: "Helper di PS4 ini tidak bisa melakukannya. Kirim helper terbaru dari layar Koneksi.",
   err_local_only: "Hanya komputer tempat PS4Upload berjalan yang bisa melakukan ini.",

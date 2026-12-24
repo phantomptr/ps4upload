@@ -382,6 +382,7 @@ const es: Translations = {
   err_request_failed: "No funcionó. Inténtalo de nuevo.",
   err_helper_not_running: "El asistente no está en marcha en esta PS4. Envíalo desde la pantalla Conexión.",
   err_loader_closed: "Nada respondió en el puerto del cargador de la PS4, así que no se envió nada. Abre el cargador en la PS4 (el cargador ELF en el puerto 9021) y vuelve a intentarlo.",
+  err_not_a_console: "Esta dirección responde en todos los puertos, así que no es tu PS4. Probablemente sea una VPN. Escribe la dirección IP de tu PS4 (en la PS4: Ajustes › Red › Ver estado de la conexión).",
   err_not_paired: "Esta PS4 aún no está vinculada con esta app. Vincúlala en la pantalla Conexión.",
   err_unsupported: "El asistente de esta PS4 no puede hacer eso. Envía el asistente más reciente desde la pantalla Conexión.",
   err_local_only: "Solo puede hacerlo el ordenador en el que se ejecuta PS4Upload.",

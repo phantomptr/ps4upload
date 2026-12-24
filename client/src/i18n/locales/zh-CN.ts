@@ -382,6 +382,7 @@ const zhCN: Translations = {
   err_request_failed: "操作没有成功。请重试。",
   err_helper_not_running: "这台 PS4 上的助手没有运行。请在连接页面发送助手。",
   err_loader_closed: "PS4 的加载器端口没有响应，因此没有发送任何内容。请先在 PS4 上启动加载器（端口 9021 上的 ELF 加载器），然后重试。",
+  err_not_a_console: "这个地址在所有端口上都有响应，所以它不是你的 PS4，很可能是 VPN。请输入 PS4 自己的 IP 地址（在 PS4 上：Settings › Network › View Connection Status）。",
   err_not_paired: "这台 PS4 还没有与本应用配对。请在连接页面进行配对。",
   err_unsupported: "这台 PS4 上的助手不支持此操作。请在连接页面发送最新的助手。",
   err_local_only: "只有运行 PS4Upload 的电脑才能执行此操作。",

@@ -382,6 +382,7 @@ const de: Translations = {
   err_request_failed: "Das hat nicht geklappt. Versuche es erneut.",
   err_helper_not_running: "Der Helfer läuft nicht auf dieser PS4. Sende ihn im Bildschirm Verbindung.",
   err_loader_closed: "Am Loader-Port der PS4 hat nichts geantwortet, daher wurde nichts gesendet. Starte den Loader auf der PS4 (den ELF-Loader auf Port 9021) und versuche es dann erneut.",
+  err_not_a_console: "Diese Adresse antwortet auf jedem Port und ist deshalb nicht deine PS4. Wahrscheinlich ist es ein VPN. Gib die eigene IP-Adresse deiner PS4 ein (auf der PS4: Einstellungen › Netzwerk › Verbindungsstatus anzeigen).",
   err_not_paired: "Diese PS4 ist noch nicht mit dieser App gekoppelt. Kopple sie im Bildschirm Verbindung.",
   err_unsupported: "Der Helfer auf dieser PS4 kann das nicht. Sende im Bildschirm Verbindung den neuesten Helfer.",
   err_local_only: "Das geht nur an dem Computer, auf dem PS4Upload läuft.",

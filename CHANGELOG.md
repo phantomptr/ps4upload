@@ -82,6 +82,10 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   that the uninstall failed when it had worked.
 - **Two helpers sent at the same moment no longer get in each other's way.** The one that came second could
   wait for a minute and a half before it gave up.
+- **A friend who leaves a room is gone at once.** The message could get lost on the way, and you saw them as
+  reconnecting while their place stayed taken.
+- **A VPN is no longer taken for your PS4.** Some VPNs answer on every port, and the search listed such an
+  address as a PS4 with the helper. If you type one in, Send helper now tells you to use your PS4's own address.
 - **The fan card shows the PS4's real setting** instead of assuming 79 °C.
 - **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
   sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by

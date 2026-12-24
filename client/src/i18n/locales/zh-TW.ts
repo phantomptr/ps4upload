@@ -382,6 +382,7 @@ const zhTW: Translations = {
   err_request_failed: "沒有成功。請再試一次。",
   err_helper_not_running: "這台 PS4 上的小幫手沒有執行。請在連線畫面傳送小幫手。",
   err_loader_closed: "PS4 的載入器連接埠沒有回應，因此沒有傳送任何內容。請先在 PS4 上啟動載入器（連接埠 9021 上的 ELF 載入器），然後再試一次。",
+  err_not_a_console: "這個位址在所有連接埠上都有回應，所以它不是你的 PS4，很可能是 VPN。請輸入 PS4 自己的 IP 位址（在 PS4 上：Settings › Network › View Connection Status）。",
   err_not_paired: "這台 PS4 尚未與這個應用程式配對。請在連線畫面進行配對。",
   err_unsupported: "這台 PS4 上的小幫手無法執行這個動作。請在連線畫面傳送最新的小幫手。",
   err_local_only: "只有執行 PS4Upload 的電腦才能這麼做。",

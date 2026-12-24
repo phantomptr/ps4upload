@@ -263,6 +263,8 @@ describe("a helper send that failed", () => {
     const closed = http(502, "loader_closed", "connect 192.0.2.10:9021: Connection refused (os error 61)");
     expect(helperSendError(tr, closed)).toBe(en.err_loader_closed);
     expect(explainError(closed).key).toBe("err_loader_closed");
+    const vpn = http(502, "not_a_console", "10.2.0.1 answers on every port: not a PS4, probably a VPN; nothing was sent");
+    expect(helperSendError(tr, vpn)).toBe(en.err_not_a_console);
   });
   it("keeps the loader's own words for anything else", () => {
     expect(helperSendError(tr, http(502, "unreachable", "connection refused"))).toBe(

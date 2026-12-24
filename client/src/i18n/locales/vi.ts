@@ -382,6 +382,7 @@ const vi: Translations = {
   err_request_failed: "Không thành công. Hãy thử lại.",
   err_helper_not_running: "Trình hỗ trợ chưa chạy trên PS4 này. Hãy gửi nó từ màn hình Kết nối.",
   err_loader_closed: "Không có gì phản hồi ở cổng trình nạp của PS4, nên chưa có gì được gửi. Hãy mở trình nạp trên PS4 (trình nạp ELF ở cổng 9021), rồi thử lại.",
+  err_not_a_console: "Địa chỉ này trả lời trên mọi cổng nên không phải là PS4 của bạn. Có lẽ đó là VPN. Hãy nhập địa chỉ IP của chính PS4 (trên PS4: Settings › Network › View Connection Status).",
   err_not_paired: "PS4 này chưa được ghép đôi với ứng dụng. Hãy ghép đôi ở màn hình Kết nối.",
   err_unsupported: "Trình hỗ trợ trên PS4 này không làm được việc đó. Hãy gửi trình hỗ trợ mới nhất từ màn hình Kết nối.",
   err_local_only: "Chỉ máy tính đang chạy PS4Upload mới làm được việc này.",
