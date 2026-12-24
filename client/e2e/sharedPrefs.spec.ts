@@ -36,21 +36,29 @@ test("TV mode's menus work with only a controller", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("ps4upload.tv_mode.v1", "on");
     const held = new Set<number>();
-    const w = window as unknown as { hold: (i: number) => void; release: () => void };
+    const w = window as unknown as { hold: (i: number) => void; release: () => void; reads: number };
+    w.reads = 0;
     w.hold = (i) => void held.add(i);
     w.release = () => held.clear();
-    navigator.getGamepads = () =>
-      [{ id: "Wireless Controller (STANDARD GAMEPAD)", index: 0, mapping: "standard", connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held.has(i) })) }] as unknown as (Gamepad | null)[];
+    navigator.getGamepads = () => {
+      w.reads++;
+      return [{ id: "Wireless Controller (STANDARD GAMEPAD)", index: 0, mapping: "standard", connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held.has(i) })) }] as unknown as (Gamepad | null)[];
+    };
   });
   await mockEngine(page, (path) => (path === "/api/ps4/rp/status" ? { body: { registered: true, nickname: "x", session: "idle" } } : undefined));
   await page.goto("/");
   await expect(page.getByTestId("tv-play")).toBeFocused();
-  const press = async (i: number) => {
-    await page.evaluate((b) => (window as unknown as { hold: (i: number) => void }).hold(b), i);
-    await page.waitForTimeout(120);
-    await page.evaluate(() => (window as unknown as { release: () => void }).release());
-    await page.waitForTimeout(120);
+  // Held and let go for as long as the app needs to see it, however busy the computer is.
+  const seen = async (from: number) => {
+    await page.waitForFunction((n) => (window as unknown as { reads: number }).reads >= n + 4, from);
+    await page.waitForTimeout(60);
   };
+  const press = async (i: number) => {
+    await seen(await page.evaluate((b) => (window as unknown as { hold: (i: number) => void; reads: number }).hold(b) ?? (window as unknown as { reads: number }).reads, i));
+    await seen(await page.evaluate(() => (window as unknown as { release: () => void; reads: number }).release() ?? (window as unknown as { reads: number }).reads));
+  };
+  // What is held at the app's first look at the controller is no press: let it look first.
+  await seen(0);
   // Right to Play settings: Cross opens them, Circle closes them and the focus comes back.
   await press(15);
   await expect(page.getByTestId("tv-settings-open")).toBeFocused();
