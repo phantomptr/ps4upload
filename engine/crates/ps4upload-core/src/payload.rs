@@ -94,7 +94,7 @@ impl Default for Lifecycle {
             life_wait: Duration::from_secs(75),
             life_settle: Duration::from_secs(1),
             no_life_settle: Duration::from_secs(15),
-            poll: Duration::from_millis(250),
+            poll: Duration::from_millis(100),
             probe: Duration::from_millis(800),
             stall: Duration::from_secs(20),
         }
@@ -245,19 +245,29 @@ pub fn wait_port_closed(host: &str, port: u16, limit: Duration, lc: &Lifecycle) 
 ///
 /// The next helper may open both ports again meanwhile (two sends in a row: it took over by
 /// itself). 9130 answering again after it was closed says so: the old one is gone, and waiting for
-/// 9131 to close would be waiting for a helper that is fine.
-fn wait_old_helper_gone(host: &str, life: bool, lc: &Lifecycle) {
-    let gone = wait_port_closed(host, lc.helper_port, lc.exit_wait, lc);
-    let port = if gone { "closed" } else { "still open" };
+/// 9131 to close would be waiting for a helper that is fine. True then: that one runs now, and
+/// nobody has asked it to stop.
+fn wait_old_helper_gone(host: &str, life: bool, lc: &Lifecycle) -> bool {
+    let mut closed = wait_port_closed(host, lc.helper_port, lc.exit_wait, lc);
+    let port = if closed { "closed" } else { "still open" };
     if life {
         let started = Instant::now();
         let how = loop {
             if !port_is_open(host, lc.life_port, lc.probe) {
                 break "gone";
             }
-            if gone && port_is_open(host, lc.helper_port, lc.probe) {
-                break "gone, and the next one runs already";
+            let up = port_is_open(host, lc.helper_port, lc.probe);
+            if closed && up {
+                crate::clog!(
+                    Info,
+                    "payload",
+                    "old helper on {host}: gone, and the next one took over after {:.1} s; it is \
+                     asked to stop too",
+                    started.elapsed().as_secs_f32()
+                );
+                return true;
             }
+            closed |= !up;
             if started.elapsed() >= lc.life_wait {
                 break "still there";
             }
@@ -280,15 +290,32 @@ fn wait_old_helper_gone(host: &str, life: bool, lc: &Lifecycle) {
         );
         std::thread::sleep(lc.no_life_settle);
     }
+    false
+}
+
+/// How many helpers in a row are asked to stop, when others take over in between.
+const EVICT_ROUNDS: usize = 3;
+
+/// [`evict_one`], and the same for a helper that took over meanwhile. True when one agreed.
+fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool {
+    let mut evicted = false;
+    for _ in 0..EVICT_ROUNDS {
+        let (acked, another) = evict_one(host, shutdown, lc);
+        evicted |= acked;
+        if !another {
+            break;
+        }
+    }
+    evicted
 }
 
 /// Asks the running helper to stop (within [`Lifecycle::evict_budget`]) and waits until it has
-/// gone. True when it agreed. A late answer changes nothing: a new helper that finds an old one
+/// gone: whether it agreed, and whether another one runs in its place now. A late answer changes nothing: a new helper that finds an old one
 /// alive takes over by itself.
 ///
 /// One that runs and gave no answer is asked again for a while: a helper that has just started may
 /// not take connections yet, and the new one would then start next to it.
-fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool {
+fn evict_one(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> (bool, bool) {
     let life = port_is_open(host, lc.life_port, lc.probe);
     let started = Instant::now();
     let mut again = 0;
@@ -319,10 +346,7 @@ fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool
         );
     }
     std::thread::sleep(lc.evict_grace);
-    if acked {
-        wait_old_helper_gone(host, life, lc);
-    }
-    acked
+    (acked, acked && wait_old_helper_gone(host, life, lc))
 }
 
 /// Before a send to the console's own loaders (9021, and 9090 for raw payloads): waits out nexHEN
@@ -954,11 +978,12 @@ mod tests {
     }
 
     /// Two sends in a row: the helper between them opens both ports again while the old one is
-    /// waited for (9131 so soon that no look sees it closed).
+    /// waited for (9131 so soon that no look sees it closed). It is not waited for as if it were the
+    /// old one, and it is asked to stop as well.
     #[test]
-    fn a_helper_that_took_over_meanwhile_is_not_waited_for() {
+    fn a_helper_that_took_over_meanwhile_is_asked_to_stop_too() {
         let (helper_l, helper_port) = listener();
-        let (_life, life_port) = listener();
+        let (life_l, life_port) = listener();
         let (port, loader) = fake_loader();
         let lc = Lifecycle {
             helper_port,
@@ -966,16 +991,23 @@ mod tests {
             life_wait: Duration::from_secs(20),
             ..fast()
         };
-        let held = Arc::new(Mutex::new(Some(helper_l)));
+        let held = Arc::new(Mutex::new((Some(helper_l), Some(life_l))));
+        let asked = Arc::new(Mutex::new(0));
         let shutdown: Shutdown = {
-            let held = held.clone();
+            let (held, asked) = (held.clone(), asked.clone());
             Arc::new(move |_: &str| {
-                *held.lock().unwrap() = None;
+                let mut n = asked.lock().unwrap();
+                *n += 1;
+                held.lock().unwrap().0 = None;
+                if *n > 1 {
+                    held.lock().unwrap().1 = None;
+                    return Asked::Agreed;
+                }
                 let held = held.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(300));
                     let next = TcpListener::bind(("127.0.0.1", helper_port)).unwrap();
-                    *held.lock().unwrap() = Some(next);
+                    held.lock().unwrap().0 = Some(next);
                 });
                 Asked::Agreed
             })
@@ -991,6 +1023,7 @@ mod tests {
         )
         .unwrap();
         assert!(sent.evicted);
+        assert_eq!(*asked.lock().unwrap(), 2);
         assert!(started.elapsed() < Duration::from_secs(10));
         loader.join().unwrap();
     }
