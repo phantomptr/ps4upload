@@ -86,7 +86,8 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   If the PS4 goes away in the middle of it, PS4Upload waits, looks again and goes on, instead of saying
   that the uninstall failed when it had worked.
 - **Two helpers sent at the same moment no longer get in each other's way.** The one that came second could
-  wait for a minute and a half before it gave up.
+  wait for a minute and a half before it gave up. The same goes for pressing **Send helper** several times in
+  a row.
 - **"Helper could not start" can fix itself.** When the helper's folder on the PS4 (`/data/ps4upload`) is
   damaged, or a file sits in its place, the helper now moves it aside to `/data/ps4upload.broken-<time>` and
   makes a new one. Nothing is deleted, but the helper then starts fresh, and its settings and backups are in
