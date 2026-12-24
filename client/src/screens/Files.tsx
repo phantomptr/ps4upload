@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { takeOpenedArchives, useOpenedArchives } from "../layout/OpenedWithApp";
 import { canBrowsePhone } from "../lib/androidStorage";
@@ -16,12 +16,9 @@ import {
   Download,
   File as FileIcon,
   FileArchive,
-  FilePen,
-  FilePlus,
   Folder,
   FolderInput,
   FolderOpen,
-  FolderPlus,
   FolderSync,
   HardDrive,
   History,
@@ -35,12 +32,10 @@ import {
   Pencil,
   Rocket,
   Star,
-  RefreshCw,
-  Ruler,
   Scissors,
   Search as SearchIcon,
   Trash2,
-  X, Columns2, Tags } from "lucide-react";
+  X, Tags } from "lucide-react";
 import {
   EngineError,
   cancelJob,
@@ -69,7 +64,7 @@ import { BrowseEngine } from "../components/BrowseEngine";
 import { useConsoleRuntime } from "../state/consoleStatus";
 import { useMeshDriveShortcuts } from "./MeshDrive/useMeshDriveShortcuts";
 import { Button, EmptyState, ErrorCard, OverflowMenu, RateFigures, useConfirm, type OverflowMenuItem } from "../components";
-import { BrowserPick } from "../components/BrowserPick";
+import { useBrowserPick } from "../components/BrowserPick";
 import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
 import { FilePreview } from "../components/FilePreview";
 import { FilesViewFrame } from "../components/FilesViewFrame";
@@ -102,6 +97,7 @@ import {
   canShowInFolder,
   showInFolder,
 } from "../lib/desktop";
+import { droppedEntries, groupDropped } from "../lib/droppedFiles";
 import { useEdgeFade } from "../lib/edgeFade";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
@@ -122,9 +118,9 @@ import { useSelectedConsole } from "../state/selectedConsole";
 import { pushNotice } from "../state/toasts";
 import { uploadTo } from "../state/uploadTo";
 import { useUploadElsewhere } from "../components/UploadElsewhereDialog";
-import { filesPathKey, filesViewLink, parseFilesView } from "../lib/filesViews";
+import { filesPathKey, parseFilesView } from "../lib/filesViews";
 import { DiskUsagePanel } from "./DiskUsage";
-import { SearchPanel } from "./Search";
+import { SearchPanel, type SearchRequest } from "./Search";
 import {
   filesKeyAction,
   nextSort,
@@ -138,6 +134,7 @@ import {
   type SortKey,
   type SortOrder,
 } from "./files/filesView";
+import { FilesToolbar } from "./files/FilesToolbar";
 import { SnapshotsPanel, type SnapshotPrefill } from "./files/Snapshots";
 import { SelectionBar, type SelectionAction } from "./files/SelectionBar";
 import { LinkToFolderDialog } from "./files/LinkToFolder";
@@ -160,6 +157,7 @@ type Listing =
 
 type Ask =
   | { kind: "mkdir" }
+  | { kind: "by_path" }
   | { kind: "text" }
   | { kind: "rename"; entry: FsEntry }
   | { kind: "rename_title"; entry: FsEntry }
@@ -218,6 +216,16 @@ function FilesViews({ addr }: { addr: string }) {
   const [params, setParams] = useSearchParams();
   const view = parseFilesView(params.get("view"));
   const [searched, setSearched] = useState(view === "search");
+  /** What the toolbar's field asked for: the search runs it. */
+  const [request, setRequest] = useState<SearchRequest | null>(null);
+  const search = (pattern: string, folder: string) => {
+    setRequest((cur) => ({ n: (cur?.n ?? 0) + 1, pattern, folder }));
+    setParams((p) => {
+      const q = new URLSearchParams(p);
+      q.set("view", "search");
+      return q;
+    });
+  };
   useEffect(() => {
     if (view === "search") setSearched(true);
   }, [view]);
@@ -245,7 +253,7 @@ function FilesViews({ addr }: { addr: string }) {
       {(searched || view === "search") && (
         <div hidden={view !== "search"}>
           <FilesViewFrame icon={SearchIcon} title={tr("nav_search")} description={tr("search_intro")} backLabel={tr("fs_view_back")} onBack={back}>
-            <SearchPanel addr={addr} />
+            <SearchPanel addr={addr} request={request} />
           </FilesViewFrame>
         </div>
       )}
@@ -266,7 +274,7 @@ function FilesViews({ addr }: { addr: string }) {
         </FilesViewFrame>
       )}
       <div hidden={view !== null}>
-        <Browser addr={addr} shown={view === null} onSnapshot={snapshotOf} onSnapshots={openSnapshots} />
+        <Browser addr={addr} shown={view === null} onSearch={search} onSnapshot={snapshotOf} onSnapshots={openSnapshots} />
       </div>
     </>
   );
@@ -275,11 +283,13 @@ function FilesViews({ addr }: { addr: string }) {
 function Browser({
   addr,
   shown,
+  onSearch,
   onSnapshot,
   onSnapshots,
 }: {
   addr: string;
   shown: boolean;
+  onSearch: (pattern: string, folder: string) => void;
   onSnapshot: (paths: string[]) => void;
   onSnapshots: () => void;
 }) {
@@ -517,6 +527,32 @@ function Browser({
       unlisten?.();
     };
   }, [desktop, shown, upload]);
+
+  // In a browser: picked with its own file window or dropped on the page, sent to the engine first.
+  const picker = useBrowserPick({ folder: true, onStaged: (st) => void upload(st.root ? [st.root] : st.paths) });
+  const pageDrop = desktop
+    ? {}
+    : {
+        onDragOver: (e: DragEvent) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setDragOver(true);
+        },
+        onDragLeave: (e: DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+        },
+        onDrop: (e: DragEvent) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDragOver(false);
+          void groupDropped(droppedEntries(e.dataTransfer))
+            .then(picker.send)
+            .catch((err: unknown) => setNotice({ tone: "bad", text: errorText(tr, err) }));
+        },
+      };
+  /** What there is to know about adding here, under the list. */
+  const addHint = !desktop ? tr("browser_pick_hint") : !phone ? tr("upload_drop_hint") : inPlace ? "" : tr("picked_copy_hint");
 
   const pick = async (folder: boolean) => {
     try {
@@ -1065,13 +1101,13 @@ function Browser({
     return formatDate(mtime * 1000, "datetime", lang);
   };
 
-  // On a phone the toolbar is one sideways-scrolling row: its cut edge fades, so the half button
+  // On a phone the places are one sideways-scrolling row: its cut edge fades, so the half button
   // there reads as "more this way".
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  useEdgeFade(toolbarRef, `${listing.state}:${lang}`);
+  const placesRef = useRef<HTMLDivElement | null>(null);
+  useEdgeFade(placesRef, `${drives.length}:${savedFolders.length}:${meshDrives.length}:${lang}`);
 
   const ps4Pane = (
-    <div className="relative flex flex-col gap-4">
+    <div className="relative flex flex-col gap-3 md:gap-4" {...pageDrop}>
       {confirmDialog}
       {elsewhere.dialog}
       {systemRead.dialog}
@@ -1084,96 +1120,41 @@ function Browser({
         </div>
       )}
 
-      <div ref={toolbarRef} className="fade-x flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-1 [&>*]:shrink-0" role="toolbar" aria-label={tr("files_toolbar")}>
-        {!phone && (
-          <button
-            type="button"
-            className="chip min-h-9 gap-2 px-4 text-sm"
-            aria-pressed={twoPane}
-            onClick={() => setTwoPane(!twoPane)}
-            data-testid="files-two-pane"
-          >
-            <Columns2 size={14} aria-hidden />
-            {tr("files_this_computer")}
-          </button>
-        )}
-        <Link to={filesViewLink("search")} className="chip min-h-9 gap-2 px-4 text-sm text-[var(--color-muted)]" data-testid="files-search">
-          <SearchIcon size={14} aria-hidden />
-          {tr("files_search_drives")}
-        </Link>
-        <Link to={filesViewLink("space")} className="chip min-h-9 gap-2 px-4 text-sm" data-testid="files-space">
-          <ChartPie size={14} aria-hidden />
-          {tr("nav_disk_usage")}
-        </Link>
-        {desktop && (
-          <>
-            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm font-medium" onClick={() => void pick(false)}>
-              <FilePlus size={15} aria-hidden />
-              {tr("upload_files_here")}
-            </button>
-            {inPlace && (
-              <button type="button" className="chip min-h-9 gap-2 px-4 text-sm font-medium" onClick={() => void pick(true)}>
-                <FolderInput size={15} aria-hidden />
-                {tr("upload_folder_here")}
-              </button>
-            )}
-            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void chooseArchive()}>
-              <FileArchive size={15} aria-hidden />
-              {tr("upload_archive_here")}
-            </button>
-          </>
-        )}
-        <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => setAsk({ kind: "mkdir" })}>
-          <FolderPlus size={15} aria-hidden />
-          {tr("new_folder")}
-        </button>
-        <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => setAsk({ kind: "text" })}>
-          <FilePen size={15} aria-hidden />
-          {tr("fileops_new_text")}
-        </button>
-        <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void load(path)} title={tr("refresh")}>
-          <RefreshCw size={15} aria-hidden />
-          {tr("refresh")}
-        </button>
-        <button
-          type="button"
-          className="chip min-h-9 gap-2 px-4 text-sm"
-          onClick={() => void (folderSizes.measuring ? folderSizes.cancel() : folderSizes.measure())}
-          title={tr("files_measure_hint")}
-          data-testid="files-measure"
-        >
-          <Ruler size={15} aria-hidden />
-          {folderSizes.measuring ? tr("files_measure_stop") : tr("files_measure")}
-        </button>
-        <OverflowMenu
-          size="sm"
-          items={[
-            {
-              label: tr("snap_folder"),
-              icon: <Archive className={menuIcon} />,
-              onSelect: () => onSnapshot([path]),
-              disabled: path === "/",
-            },
-            { label: tr("snap_see"), icon: <Archive className={menuIcon} />, onSelect: onSnapshots },
-            {
-              label: tr("fs_link_download"),
-              icon: <Link2 className={menuIcon} />,
-              onSelect: () => setAsk({ kind: "link" }),
-              disabled: path === "/",
-              separator: true,
-            },
-          ]}
-        />
-      </div>
+      <FilesToolbar
+        path={path}
+        adding={picker.busy}
+        onSearch={(pattern) => onSearch(pattern, path)}
+        onAddFiles={() => (desktop ? void pick(false) : picker.pickFiles())}
+        onAddFolder={!desktop ? picker.pickFolder : inPlace ? () => void pick(true) : undefined}
+        onAddArchive={desktop ? () => void chooseArchive() : undefined}
+        onAddByPath={desktop ? undefined : () => setAsk({ kind: "by_path" })}
+        onAddLink={() => setAsk({ kind: "link" })}
+        onNewFolder={() => setAsk({ kind: "mkdir" })}
+        onNewText={() => setAsk({ kind: "text" })}
+        onRefresh={() => void load(path)}
+        loading={listing.state === "loading"}
+        twoPane={phone ? undefined : { on: twoPane, set: setTwoPane }}
+        measuring={folderSizes.measuring}
+        onMeasure={() => void (folderSizes.measuring ? folderSizes.cancel() : folderSizes.measure())}
+        onSnapshot={() => onSnapshot([path])}
+        onSnapshots={onSnapshots}
+      />
+      {!desktop && picker.inputs}
       {folderSizes.error ? (
         <p role="alert" className="text-xs text-[var(--color-bad)]">
           {errorText(tr, folderSizes.error)}
         </p>
       ) : null}
 
-      {drives.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" data-testid="files-drives">
-          <span className="flex items-center gap-1.5 text-xs text-[var(--color-muted)]">
+      {/* Where to go in one press: one line that scrolls sideways on a phone, so the list is not
+          pushed down by it. */}
+      {drives.length + savedFolders.length + meshDrives.length > 0 && (
+        <div
+          ref={placesRef}
+          className="fade-x flex flex-wrap items-center gap-2 max-md:-mx-1 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-1 max-md:pb-0.5 [&>*]:shrink-0"
+          data-testid="files-drives"
+        >
+          <span className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] max-md:sr-only">
             <HardDrive size={13} aria-hidden />
             {tr("files_drives")}
           </span>
@@ -1199,6 +1180,36 @@ function Browser({
               </button>
             );
           })}
+          {meshDrives.map((d) => (
+            <button
+              key={`mesh:${d.id}`}
+              type="button"
+              className="chip max-w-64 min-h-8 gap-1.5 px-3 text-xs"
+              aria-pressed={path === d.hub || path.startsWith(`${d.hub}/`)}
+              onClick={() => setPath(d.hub)}
+              title={tr("fs_mesh_drive_shortcut", { name: d.name, path: d.hub })}
+            >
+              <FolderSync size={13} className="shrink-0 text-[var(--color-accent-bright)]" aria-hidden />
+              <span className="min-w-0 truncate" dir="auto">
+                {d.name}
+              </span>
+            </button>
+          ))}
+          {savedFolders.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className="chip max-w-64 min-h-8 gap-1.5 px-3 text-xs"
+              aria-pressed={f === path}
+              onClick={() => setPath(f)}
+              title={f}
+            >
+              <Star size={13} className="shrink-0" aria-hidden />
+              <span className="min-w-0 truncate" dir="ltr">
+                {f}
+              </span>
+            </button>
+          ))}
         </div>
       )}
 
@@ -1333,54 +1344,7 @@ function Browser({
         )}
       </div>
 
-      {savedFolders.length + meshDrives.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" data-testid="files-saved-folders">
-          {meshDrives.map((d) => (
-            <button
-              key={`mesh:${d.id}`}
-              type="button"
-              className="chip max-w-full min-h-9 gap-1.5 px-3 text-xs"
-              aria-pressed={path === d.hub || path.startsWith(`${d.hub}/`)}
-              onClick={() => setPath(d.hub)}
-              title={tr("fs_mesh_drive_shortcut", { name: d.name, path: d.hub })}
-            >
-              <FolderSync size={13} className="shrink-0 text-[var(--color-accent-bright)]" aria-hidden />
-              <span className="min-w-0 truncate" dir="auto">
-                {d.name}
-              </span>
-            </button>
-          ))}
-          {savedFolders.map((f) => (
-            <button
-              key={f}
-              type="button"
-              className="chip max-w-full min-h-9 gap-1.5 px-3 text-xs"
-              aria-pressed={f === path}
-              onClick={() => setPath(f)}
-              title={f}
-            >
-              <Star size={13} className="shrink-0" aria-hidden />
-              <span className="min-w-0 truncate" dir="ltr">
-                {f}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {desktop ? (
-        (!phone || !inPlace) && <p className="text-xs text-[var(--color-muted)]">{tr(phone ? "picked_copy_hint" : "upload_drop_hint")}</p>
-      ) : (
-        <Card>
-          <BrowserPick folder onStaged={(st) => void upload(st.root ? [st.root] : st.paths)} />
-          <details className="mt-3">
-            <summary className="cursor-pointer text-xs text-[var(--color-muted)]">{tr("browser_pick_by_path")}</summary>
-            <div className="mt-2">
-              <UploadByPath onUpload={(p) => void upload([p])} onArchive={askArchive} />
-            </div>
-          </details>
-        </Card>
-      )}
+      {!desktop && picker.status}
 
       {notice && (
         <div
@@ -1695,8 +1659,23 @@ function Browser({
             </Button>
           </div>
         )}
+        {listing.state === "ok" && addHint && <p className="px-3 text-xs text-[var(--color-muted)] sm:px-4">{addHint}</p>}
       </section>
 
+      {ask?.kind === "by_path" && (
+        <Dialog title={tr("upload_by_path")} wide="form" onClose={() => setAsk(null)}>
+          <UploadByPath
+            onUpload={(p) => {
+              setAsk(null);
+              void upload([p]);
+            }}
+            onArchive={(p) => {
+              setAsk(null);
+              askArchive(p);
+            }}
+          />
+        </Dialog>
+      )}
       {ask?.kind === "mkdir" && (
         <NameDialog
           title={tr("new_folder")}

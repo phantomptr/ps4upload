@@ -197,8 +197,6 @@ const ar: Translations = {
   free_space: "{free} متاحة من {total}",
   up_one_level: "الصعود مستوى واحدًا",
   new_folder: "مجلد جديد",
-  upload_files_here: "رفع ملفات إلى هنا",
-  upload_folder_here: "رفع مجلد إلى هنا",
   upload_pick_files: "اختر الملفات المراد رفعها",
   upload_pick_folder: "اختر مجلدًا لرفعه",
   upload_drop_hint: "يمكنك أيضًا إفلات الملفات والمجلدات على هذه النافذة لرفعها إلى هذا المجلد.",
@@ -255,7 +253,7 @@ const ar: Translations = {
   // Transfers
   transfers_intro: "عمليات الرفع من هذا الجهاز إلى جهاز PS4. عملية الرفع المتوقفة تُستأنف من حيث توقفت.",
   transfers_empty_title: "لا توجد عمليات رفع بعد",
-  transfers_empty_body: "افتح الملفات، وانتقل إلى المجلد على جهاز PS4 الذي تريد وضع الملفات فيه، ثم اختر رفع ملفات إلى هنا أو رفع مجلد إلى هنا. على الحاسوب يمكنك أيضًا إفلات الملفات على النافذة.",
+  transfers_empty_body: "افتح الملفات، وانتقل إلى المجلد على جهاز PS4 الذي تريد وضع الملفات فيه، ثم اختر إضافة ملفات أو إضافة مجلد. على الحاسوب يمكنك أيضًا إفلات الملفات على النافذة.",
   open_files: "فتح الملفات",
   transfers_summary_idle: "لا يوجد رفع حاليًا.",
   transfer_to: "إلى {name}",
@@ -6690,6 +6688,14 @@ const ar: Translations = {
   cs_add_type_title: "أو اكتب عنوانه",
   connection_ps4_settings_open: "إعدادات جهاز PS4 هذا",
   cs_home_taken: "هذا العنوان موجود في قائمتك بالفعل.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "إضافة ملفات",
+  fs_add_folder: "إضافة مجلد",
+  fs_search_this_folder: "البحث في هذا المجلد",
+  fs_search_folder_placeholder: "البحث في هذا المجلد (*.pkg)",
+  fs_search_all_drives: "البحث في كل الأقراص",
+  files_add_more: "طرق أخرى للإضافة",
 };
 
 export default ar;

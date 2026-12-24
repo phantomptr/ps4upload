@@ -292,7 +292,8 @@ test("Files copies a folder as a job, sets permissions and writes a text file", 
   await perms.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("saves now has permissions 755.")).toBeVisible();
 
-  await page.getByRole("button", { name: "New text file" }).click();
+  await page.getByRole("toolbar", { name: "File actions" }).getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "New text file" }).click();
   const text = page.getByRole("dialog", { name: "New text file" });
   await text.getByRole("textbox").first().fill("note.txt");
   await text.getByRole("textbox").nth(1).fill("hello");
@@ -1210,18 +1211,20 @@ test("an upload asks before replacing a file already in the folder", async ({ pa
   });
   await page.goto("/#/files?path=%2Fdata");
   await expect(page.getByText("game.pkg")).toBeVisible();
-  await page.getByText("Or type a path on the engine's computer").click();
-  const field = page.getByLabel("Upload from a path on the computer running the app");
+  const byPath = async (src: string) => {
+    await page.getByRole("button", { name: "Other ways to add" }).click();
+    await page.getByTestId("files-add-by-path").click();
+    await page.getByRole("dialog").getByRole("textbox").fill(src);
+    await page.getByRole("button", { name: "Upload here" }).click();
+  };
   // Left out: nothing is sent.
-  await field.fill("/home/me/game.pkg");
-  await page.getByRole("button", { name: "Upload here" }).click();
+  await byPath("/home/me/game.pkg");
   const ask = page.getByRole("alertdialog", { name: "Already in this folder: 1" });
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: "Leave these out" }).click();
   expect(sent).toEqual([]);
   // Replaced: sent.
-  await field.fill("/home/me/game.pkg");
-  await page.getByRole("button", { name: "Upload here" }).click();
+  await byPath("/home/me/game.pkg");
   await page.getByRole("alertdialog", { name: "Already in this folder: 1" }).getByRole("button", { name: "Replace" }).click();
   await expect.poll(() => sent).toEqual(["/home/me/game.pkg"]);
   expect(errors).toEqual([]);

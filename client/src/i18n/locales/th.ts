@@ -197,8 +197,6 @@ const th: Translations = {
   free_space: "ว่าง {free} จาก {total}",
   up_one_level: "ขึ้นไปหนึ่งระดับ",
   new_folder: "โฟลเดอร์ใหม่",
-  upload_files_here: "อัปโหลดไฟล์มาที่นี่",
-  upload_folder_here: "อัปโหลดโฟลเดอร์มาที่นี่",
   upload_pick_files: "เลือกไฟล์ที่จะอัปโหลด",
   upload_pick_folder: "เลือกโฟลเดอร์ที่จะอัปโหลด",
   upload_drop_hint: "คุณยังลากไฟล์และโฟลเดอร์มาวางในหน้าต่างนี้เพื่ออัปโหลดเข้าโฟลเดอร์นี้ได้ด้วย",
@@ -255,7 +253,7 @@ const th: Translations = {
   // Transfers
   transfers_intro: "การอัปโหลดจากอุปกรณ์นี้ไปยัง PS4 ของคุณ การอัปโหลดที่หยุดไปจะทำต่อจากจุดเดิม",
   transfers_empty_title: "ยังไม่มีการอัปโหลด",
-  transfers_empty_body: "เปิดหน้าไฟล์ ไปที่โฟลเดอร์บน PS4 ที่ต้องการ แล้วเลือก อัปโหลดไฟล์มาที่นี่ หรือ อัปโหลดโฟลเดอร์มาที่นี่ บนคอมพิวเตอร์คุณยังลากไฟล์มาวางที่หน้าต่างได้ด้วย",
+  transfers_empty_body: "เปิดหน้าไฟล์ ไปที่โฟลเดอร์บน PS4 ที่ต้องการ แล้วเลือก เพิ่มไฟล์ หรือ เพิ่มโฟลเดอร์ บนคอมพิวเตอร์คุณยังลากไฟล์มาวางที่หน้าต่างได้ด้วย",
   open_files: "เปิดหน้าไฟล์",
   transfers_summary_idle: "ตอนนี้ไม่มีอะไรกำลังอัปโหลด",
   transfer_to: "ไปที่ {name}",
@@ -6690,6 +6688,14 @@ const th: Translations = {
   cs_add_type_title: "หรือพิมพ์ที่อยู่",
   connection_ps4_settings_open: "การตั้งค่าของ PS4 เครื่องนี้",
   cs_home_taken: "ที่อยู่นี้อยู่ในรายการของคุณแล้ว",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "เพิ่มไฟล์",
+  fs_add_folder: "เพิ่มโฟลเดอร์",
+  fs_search_this_folder: "ค้นหาในโฟลเดอร์นี้",
+  fs_search_folder_placeholder: "ค้นหาในโฟลเดอร์นี้ (*.pkg)",
+  fs_search_all_drives: "ค้นหาทุกไดรฟ์",
+  files_add_more: "วิธีเพิ่มแบบอื่น",
 };
 
 export default th;

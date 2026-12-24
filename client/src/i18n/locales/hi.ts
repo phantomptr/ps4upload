@@ -197,8 +197,6 @@ const hi: Translations = {
   free_space: "{total} में से {free} खाली",
   up_one_level: "एक स्तर ऊपर",
   new_folder: "नया फ़ोल्डर",
-  upload_files_here: "फ़ाइलें यहाँ अपलोड करें",
-  upload_folder_here: "फ़ोल्डर यहाँ अपलोड करें",
   upload_pick_files: "अपलोड करने के लिए फ़ाइलें चुनें",
   upload_pick_folder: "अपलोड करने के लिए फ़ोल्डर चुनें",
   upload_drop_hint: "आप फ़ाइलें और फ़ोल्डर इस विंडो पर छोड़कर भी उन्हें इस फ़ोल्डर में अपलोड कर सकते हैं।",
@@ -255,7 +253,7 @@ const hi: Translations = {
   // Transfers
   transfers_intro: "इस डिवाइस से आपके PS4 पर होने वाले अपलोड। रुका हुआ अपलोड वहीं से आगे चलता है जहाँ रुका था।",
   transfers_empty_title: "अभी तक कोई अपलोड नहीं",
-  transfers_empty_body: "फ़ाइलें खोलें, अपने PS4 पर उस फ़ोल्डर में जाएँ जहाँ चीज़ें रखनी हैं, और फ़ाइलें यहाँ अपलोड करें या फ़ोल्डर यहाँ अपलोड करें चुनें। कंप्यूटर पर आप फ़ाइलें विंडो पर छोड़ भी सकते हैं।",
+  transfers_empty_body: "फ़ाइलें खोलें, अपने PS4 पर उस फ़ोल्डर में जाएँ जहाँ चीज़ें रखनी हैं, और फ़ाइलें जोड़ें या फ़ोल्डर जोड़ें चुनें। कंप्यूटर पर आप फ़ाइलें विंडो पर छोड़ भी सकते हैं।",
   open_files: "फ़ाइलें खोलें",
   transfers_summary_idle: "अभी कुछ भी अपलोड नहीं हो रहा।",
   transfer_to: "{name} पर",
@@ -6690,6 +6688,14 @@ const hi: Translations = {
   cs_add_type_title: "या इसका पता लिखें",
   connection_ps4_settings_open: "इस PS4 की सेटिंग्स",
   cs_home_taken: "यह पता पहले से आपकी सूची में है।",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "फ़ाइलें जोड़ें",
+  fs_add_folder: "फ़ोल्डर जोड़ें",
+  fs_search_this_folder: "इस फ़ोल्डर में खोजें",
+  fs_search_folder_placeholder: "इस फ़ोल्डर में खोजें (*.pkg)",
+  fs_search_all_drives: "सभी ड्राइव में खोजें",
+  files_add_more: "जोड़ने के दूसरे तरीके",
 };
 
 export default hi;

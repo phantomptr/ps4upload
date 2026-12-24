@@ -197,8 +197,6 @@ const vi: Translations = {
   free_space: "Còn trống {free} / {total}",
   up_one_level: "Lên một cấp",
   new_folder: "Thư mục mới",
-  upload_files_here: "Tải tệp lên đây",
-  upload_folder_here: "Tải thư mục lên đây",
   upload_pick_files: "Chọn tệp để tải lên",
   upload_pick_folder: "Chọn thư mục để tải lên",
   upload_drop_hint: "Bạn cũng có thể thả tệp và thư mục vào cửa sổ này để tải chúng lên thư mục này.",
@@ -255,7 +253,7 @@ const vi: Translations = {
   // Transfers
   transfers_intro: "Các lượt tải lên từ thiết bị này sang PS4. Lượt tải lên bị dừng sẽ tiếp tục từ chỗ đã dừng.",
   transfers_empty_title: "Chưa có lượt tải lên nào",
-  transfers_empty_body: "Mở Tệp, vào thư mục trên PS4 nơi bạn muốn đặt tệp, rồi chọn Tải tệp lên đây hoặc Tải thư mục lên đây. Trên máy tính, bạn cũng có thể thả tệp vào cửa sổ.",
+  transfers_empty_body: "Mở Tệp, vào thư mục trên PS4 nơi bạn muốn đặt tệp, rồi chọn Thêm tệp hoặc Thêm thư mục. Trên máy tính, bạn cũng có thể thả tệp vào cửa sổ.",
   open_files: "Mở Tệp",
   transfers_summary_idle: "Hiện không có gì đang tải lên.",
   transfer_to: "Đến {name}",
@@ -6690,6 +6688,14 @@ const vi: Translations = {
   cs_add_type_title: "Hoặc nhập địa chỉ của nó",
   connection_ps4_settings_open: "Cài đặt cho PS4 này",
   cs_home_taken: "Địa chỉ đó đã có trong danh sách của bạn.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Thêm tệp",
+  fs_add_folder: "Thêm thư mục",
+  fs_search_this_folder: "Tìm trong thư mục này",
+  fs_search_folder_placeholder: "Tìm trong thư mục này (*.pkg)",
+  fs_search_all_drives: "Tìm trên mọi ổ đĩa",
+  files_add_more: "Cách thêm khác",
 };
 
 export default vi;

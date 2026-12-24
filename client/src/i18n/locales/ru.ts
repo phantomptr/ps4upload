@@ -197,8 +197,6 @@ const ru: Translations = {
   free_space: "Свободно {free} из {total}",
   up_one_level: "На уровень выше",
   new_folder: "Новая папка",
-  upload_files_here: "Загрузить файлы сюда",
-  upload_folder_here: "Загрузить папку сюда",
   upload_pick_files: "Выберите файлы для загрузки",
   upload_pick_folder: "Выберите папку для загрузки",
   upload_drop_hint: "Можно также перетащить файлы и папки в это окно, чтобы загрузить их в эту папку.",
@@ -255,7 +253,7 @@ const ru: Translations = {
   // Transfers
   transfers_intro: "Загрузки с этого устройства на вашу PS4. Остановленная загрузка продолжится с того места, где прервалась.",
   transfers_empty_title: "Загрузок пока нет",
-  transfers_empty_body: "Откройте «Файлы», перейдите в нужную папку на PS4 и выберите «Загрузить файлы сюда» или «Загрузить папку сюда». На компьютере можно также перетащить файлы в окно.",
+  transfers_empty_body: "Откройте «Файлы», перейдите в нужную папку на PS4 и выберите «Добавить файлы» или «Добавить папку». На компьютере можно также перетащить файлы в окно.",
   open_files: "Открыть «Файлы»",
   transfers_summary_idle: "Сейчас ничего не загружается.",
   transfer_to: "На {name}",
@@ -6690,6 +6688,14 @@ const ru: Translations = {
   cs_add_type_title: "Или введите её адрес",
   connection_ps4_settings_open: "Настройки этой PS4",
   cs_home_taken: "Этот адрес уже есть в вашем списке.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Добавить файлы",
+  fs_add_folder: "Добавить папку",
+  fs_search_this_folder: "Искать в этой папке",
+  fs_search_folder_placeholder: "Искать в этой папке (*.pkg)",
+  fs_search_all_drives: "Поиск по всем дискам",
+  files_add_more: "Другие способы добавить",
 };
 
 export default ru;

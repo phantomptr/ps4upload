@@ -197,8 +197,6 @@ const fr: Translations = {
   free_space: "{free} libres sur {total}",
   up_one_level: "Remonter d'un niveau",
   new_folder: "Nouveau dossier",
-  upload_files_here: "Envoyer des fichiers ici",
-  upload_folder_here: "Envoyer un dossier ici",
   upload_pick_files: "Choisir les fichiers à envoyer",
   upload_pick_folder: "Choisir un dossier à envoyer",
   upload_drop_hint: "Vous pouvez aussi déposer des fichiers et des dossiers sur cette fenêtre pour les envoyer dans ce dossier.",
@@ -255,7 +253,7 @@ const fr: Translations = {
   // Transfers
   transfers_intro: "Les envois de cet appareil vers votre PS4. Un envoi arrêté reprend là où il s'était arrêté.",
   transfers_empty_title: "Aucun envoi pour l'instant",
-  transfers_empty_body: "Ouvrez Fichiers, allez dans le dossier de votre PS4 où les mettre, puis choisissez Envoyer des fichiers ici ou Envoyer un dossier ici. Sur un ordinateur, vous pouvez aussi déposer des fichiers sur la fenêtre.",
+  transfers_empty_body: "Ouvrez Fichiers, allez dans le dossier de votre PS4 où les mettre, puis choisissez Ajouter des fichiers ou Ajouter un dossier. Sur un ordinateur, vous pouvez aussi déposer des fichiers sur la fenêtre.",
   open_files: "Ouvrir Fichiers",
   transfers_summary_idle: "Aucun envoi en cours.",
   transfer_to: "Vers {name}",
@@ -6690,6 +6688,14 @@ const fr: Translations = {
   cs_add_type_title: "Ou saisissez son adresse",
   connection_ps4_settings_open: "Réglages de cette PS4",
   cs_home_taken: "Cette adresse est déjà dans votre liste.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Ajouter des fichiers",
+  fs_add_folder: "Ajouter un dossier",
+  fs_search_this_folder: "Rechercher dans ce dossier",
+  fs_search_folder_placeholder: "Rechercher dans ce dossier (*.pkg)",
+  fs_search_all_drives: "Rechercher sur tous les disques",
+  files_add_more: "Autres façons d'ajouter",
 };
 
 export default fr;

@@ -197,8 +197,6 @@ const bn: Translations = {
   free_space: "{total}-এর মধ্যে {free} খালি",
   up_one_level: "এক ধাপ ওপরে",
   new_folder: "নতুন ফোল্ডার",
-  upload_files_here: "এখানে ফাইল আপলোড করুন",
-  upload_folder_here: "এখানে ফোল্ডার আপলোড করুন",
   upload_pick_files: "আপলোডের জন্য ফাইল বাছুন",
   upload_pick_folder: "আপলোডের জন্য ফোল্ডার বাছুন",
   upload_drop_hint: "এই উইন্ডোতে ফাইল ও ফোল্ডার ছেড়ে দিয়েও এই ফোল্ডারে আপলোড করতে পারেন।",
@@ -255,7 +253,7 @@ const bn: Translations = {
   // Transfers
   transfers_intro: "এই ডিভাইস থেকে আপনার PS4-এ আপলোড। থেমে যাওয়া আপলোড যেখানে থেমেছিল সেখান থেকে আবার চলে।",
   transfers_empty_title: "এখনও কোনো আপলোড নেই",
-  transfers_empty_body: "ফাইল খুলুন, আপনার PS4-এ যে ফোল্ডারে জিনিস রাখতে চান সেখানে যান, তারপর এখানে ফাইল আপলোড করুন বা এখানে ফোল্ডার আপলোড করুন বাছুন। কম্পিউটারে উইন্ডোতে ফাইল ছেড়েও দিতে পারেন।",
+  transfers_empty_body: "ফাইল খুলুন, আপনার PS4-এ যে ফোল্ডারে জিনিস রাখতে চান সেখানে যান, তারপর ফাইল যোগ করুন বা ফোল্ডার যোগ করুন বাছুন। কম্পিউটারে উইন্ডোতে ফাইল ছেড়েও দিতে পারেন।",
   open_files: "ফাইল খুলুন",
   transfers_summary_idle: "এখন কিছুই আপলোড হচ্ছে না।",
   transfer_to: "{name}-এ",
@@ -6690,6 +6688,14 @@ const bn: Translations = {
   cs_add_type_title: "অথবা এর ঠিকানা লিখুন",
   connection_ps4_settings_open: "এই PS4-এর সেটিংস",
   cs_home_taken: "এই ঠিকানাটি আগে থেকেই আপনার তালিকায় আছে।",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "ফাইল যোগ করুন",
+  fs_add_folder: "ফোল্ডার যোগ করুন",
+  fs_search_this_folder: "এই ফোল্ডারে খুঁজুন",
+  fs_search_folder_placeholder: "এই ফোল্ডারে খুঁজুন (*.pkg)",
+  fs_search_all_drives: "সব ড্রাইভে খুঁজুন",
+  files_add_more: "যোগ করার অন্য উপায়",
 };
 
 export default bn;

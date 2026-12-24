@@ -197,8 +197,6 @@ const fa: Translations = {
   free_space: "{free} آزاد از {total}",
   up_one_level: "یک سطح بالاتر",
   new_folder: "پوشه جدید",
-  upload_files_here: "بارگذاری فایل‌ها در اینجا",
-  upload_folder_here: "بارگذاری پوشه در اینجا",
   upload_pick_files: "فایل‌هایی را برای بارگذاری انتخاب کنید",
   upload_pick_folder: "پوشه‌ای را برای بارگذاری انتخاب کنید",
   upload_drop_hint: "می‌توانید فایل‌ها و پوشه‌ها را روی این پنجره رها کنید تا در این پوشه بارگذاری شوند.",
@@ -255,7 +253,7 @@ const fa: Translations = {
   // Transfers
   transfers_intro: "بارگذاری‌ها از این دستگاه به PS4 شما. بارگذاری متوقف‌شده از همان جایی که مانده بود ادامه پیدا می‌کند.",
   transfers_empty_title: "هنوز بارگذاری‌ای نیست",
-  transfers_empty_body: "فایل‌ها را باز کنید، به پوشه‌ای در PS4 بروید که می‌خواهید چیزها آنجا قرار بگیرند، و بارگذاری فایل‌ها در اینجا یا بارگذاری پوشه در اینجا را انتخاب کنید. روی رایانه می‌توانید فایل‌ها را روی پنجره هم رها کنید.",
+  transfers_empty_body: "فایل‌ها را باز کنید، به پوشه‌ای در PS4 بروید که می‌خواهید چیزها آنجا قرار بگیرند، و افزودن فایل‌ها یا افزودن پوشه را انتخاب کنید. روی رایانه می‌توانید فایل‌ها را روی پنجره هم رها کنید.",
   open_files: "باز کردن فایل‌ها",
   transfers_summary_idle: "اکنون چیزی بارگذاری نمی‌شود.",
   transfer_to: "به {name}",
@@ -6690,6 +6688,14 @@ const fa: Translations = {
   cs_add_type_title: "یا نشانی‌اش را بنویسید",
   connection_ps4_settings_open: "تنظیمات این PS4",
   cs_home_taken: "این نشانی از قبل در فهرست شماست.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "افزودن فایل‌ها",
+  fs_add_folder: "افزودن پوشه",
+  fs_search_this_folder: "جستجو در این پوشه",
+  fs_search_folder_placeholder: "جستجو در این پوشه (*.pkg)",
+  fs_search_all_drives: "جستجو در همه درایوها",
+  files_add_more: "راه‌های دیگر افزودن",
 };
 
 export default fa;

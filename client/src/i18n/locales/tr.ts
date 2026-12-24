@@ -197,8 +197,6 @@ const tr: Translations = {
   free_space: "{total} alanın {free} kadarı boş",
   up_one_level: "Bir üst klasör",
   new_folder: "Yeni klasör",
-  upload_files_here: "Buraya dosya yükle",
-  upload_folder_here: "Buraya klasör yükle",
   upload_pick_files: "Yüklenecek dosyaları seçin",
   upload_pick_folder: "Yüklenecek klasörü seçin",
   upload_drop_hint: "Dosya ve klasörleri bu klasöre yüklemek için bu pencereye sürükleyip bırakabilirsiniz.",
@@ -255,7 +253,7 @@ const tr: Translations = {
   // Transfers
   transfers_intro: "Bu cihazdan PS4'ünüze yapılan yüklemeler. Durdurulan bir yükleme kaldığı yerden devam eder.",
   transfers_empty_title: "Henüz yükleme yok",
-  transfers_empty_body: "Dosyalar'ı açın, PS4'ünüzde dosyaların gideceği klasöre gidin ve Buraya dosya yükle ya da Buraya klasör yükle'yi seçin. Bilgisayarda dosyaları pencereye de bırakabilirsiniz.",
+  transfers_empty_body: "Dosyalar'ı açın, PS4'ünüzde dosyaların gideceği klasöre gidin ve Dosya ekle ya da Klasör ekle'yi seçin. Bilgisayarda dosyaları pencereye de bırakabilirsiniz.",
   open_files: "Dosyalar'ı aç",
   transfers_summary_idle: "Şu anda yüklenen bir şey yok.",
   transfer_to: "Hedef: {name}",
@@ -6690,6 +6688,14 @@ const tr: Translations = {
   cs_add_type_title: "Ya da adresini yazın",
   connection_ps4_settings_open: "Bu PS4'ün ayarları",
   cs_home_taken: "Bu adres zaten listenizde.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Dosya ekle",
+  fs_add_folder: "Klasör ekle",
+  fs_search_this_folder: "Bu klasörde ara",
+  fs_search_folder_placeholder: "Bu klasörde ara (*.pkg)",
+  fs_search_all_drives: "Tüm sürücülerde ara",
+  files_add_more: "Eklemenin diğer yolları",
 };
 
 export default tr;

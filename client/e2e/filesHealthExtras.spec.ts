@@ -25,7 +25,7 @@ test("a link's file is queued into the open folder, under the link's file name",
     return undefined;
   });
   await page.goto("/#/files?path=%2Fdata%2Fpkg");
-  await page.getByRole("toolbar", { name: "File actions" }).getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("toolbar", { name: "File actions" }).getByRole("button", { name: "Other ways to add" }).click();
   await page.getByRole("menuitem", { name: "Download from a link" }).click();
   const dialog = page.getByRole("dialog", { name: "Download from a link" });
   await dialog.getByRole("textbox", { name: "Link" }).fill("https://example.com/files/");

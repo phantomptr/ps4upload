@@ -197,8 +197,6 @@ const de: Translations = {
   free_space: "{free} von {total} frei",
   up_one_level: "Eine Ebene höher",
   new_folder: "Neuer Ordner",
-  upload_files_here: "Dateien hier hochladen",
-  upload_folder_here: "Ordner hier hochladen",
   upload_pick_files: "Dateien zum Hochladen auswählen",
   upload_pick_folder: "Ordner zum Hochladen auswählen",
   upload_drop_hint: "Du kannst Dateien und Ordner auch auf dieses Fenster ziehen, um sie in diesen Ordner hochzuladen.",
@@ -255,7 +253,7 @@ const de: Translations = {
   // Transfers
   transfers_intro: "Uploads von diesem Gerät auf deine PS4. Ein gestoppter Upload macht dort weiter, wo er aufgehört hat.",
   transfers_empty_title: "Noch keine Uploads",
-  transfers_empty_body: "Öffne Dateien, gehe auf deiner PS4 in den Zielordner und wähle Dateien hier hochladen oder Ordner hier hochladen. Auf einem Computer kannst du Dateien auch auf das Fenster ziehen.",
+  transfers_empty_body: "Öffne Dateien, gehe auf deiner PS4 in den Zielordner und wähle Dateien hinzufügen oder Ordner hinzufügen. Auf einem Computer kannst du Dateien auch auf das Fenster ziehen.",
   open_files: "Dateien öffnen",
   transfers_summary_idle: "Gerade wird nichts hochgeladen.",
   transfer_to: "Nach {name}",
@@ -6690,6 +6688,14 @@ const de: Translations = {
   cs_add_type_title: "Oder gib ihre Adresse ein",
   connection_ps4_settings_open: "Einstellungen für diese PS4",
   cs_home_taken: "Diese Adresse steht schon auf deiner Liste.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Dateien hinzufügen",
+  fs_add_folder: "Ordner hinzufügen",
+  fs_search_this_folder: "Diesen Ordner durchsuchen",
+  fs_search_folder_placeholder: "Diesen Ordner durchsuchen (*.pkg)",
+  fs_search_all_drives: "Alle Laufwerke durchsuchen",
+  files_add_more: "Weitere Wege zum Hinzufügen",
 };
 
 export default de;

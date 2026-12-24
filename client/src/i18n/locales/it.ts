@@ -197,8 +197,6 @@ const it: Translations = {
   free_space: "{free} liberi su {total}",
   up_one_level: "Su di un livello",
   new_folder: "Nuova cartella",
-  upload_files_here: "Carica file qui",
-  upload_folder_here: "Carica una cartella qui",
   upload_pick_files: "Scegli i file da caricare",
   upload_pick_folder: "Scegli una cartella da caricare",
   upload_drop_hint: "Puoi anche trascinare file e cartelle su questa finestra per caricarli in questa cartella.",
@@ -255,7 +253,7 @@ const it: Translations = {
   // Transfers
   transfers_intro: "Caricamenti da questo dispositivo alla tua PS4. Un caricamento interrotto riprende da dove si era fermato.",
   transfers_empty_title: "Ancora nessun caricamento",
-  transfers_empty_body: "Apri File, vai alla cartella della PS4 in cui mettere i contenuti e scegli Carica file qui o Carica una cartella qui. Su un computer puoi anche trascinare i file sulla finestra.",
+  transfers_empty_body: "Apri File, vai alla cartella della PS4 in cui mettere i contenuti e scegli Aggiungi file o Aggiungi cartella. Su un computer puoi anche trascinare i file sulla finestra.",
   open_files: "Apri File",
   transfers_summary_idle: "Nessun caricamento in corso.",
   transfer_to: "Verso {name}",
@@ -6690,6 +6688,14 @@ const it: Translations = {
   cs_add_type_title: "Oppure scrivi il suo indirizzo",
   connection_ps4_settings_open: "Impostazioni di questa PS4",
   cs_home_taken: "Questo indirizzo è già nel tuo elenco.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Aggiungi file",
+  fs_add_folder: "Aggiungi cartella",
+  fs_search_this_folder: "Cerca in questa cartella",
+  fs_search_folder_placeholder: "Cerca in questa cartella (*.pkg)",
+  fs_search_all_drives: "Cerca in tutte le unità",
+  files_add_more: "Altri modi per aggiungere",
 };
 
 export default it;

@@ -128,7 +128,7 @@ export function MenuList({
             <span className="mt-0.5 shrink-0 empty:hidden">{item.loading ? <Spinner size={14} tone="inherit" /> : item.icon}</span>
             <span className="min-w-0">
               <span className="block">{item.label}</span>
-              {item.description && <span className="block text-xs text-[var(--color-muted)]">{item.description}</span>}
+              {item.description && <span className="block max-w-sm text-xs text-[var(--color-muted)]">{item.description}</span>}
             </span>
           </button>
         </div>

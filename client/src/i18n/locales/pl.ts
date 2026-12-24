@@ -197,8 +197,6 @@ const pl: Translations = {
   free_space: "Wolne: {free} z {total}",
   up_one_level: "Poziom wyżej",
   new_folder: "Nowy folder",
-  upload_files_here: "Wyślij pliki tutaj",
-  upload_folder_here: "Wyślij folder tutaj",
   upload_pick_files: "Wybierz pliki do wysłania",
   upload_pick_folder: "Wybierz folder do wysłania",
   upload_drop_hint: "Możesz też upuścić pliki i foldery na to okno, aby wysłać je do tego folderu.",
@@ -255,7 +253,7 @@ const pl: Translations = {
   // Transfers
   transfers_intro: "Wysyłki z tego urządzenia na PS4. Zatrzymana wysyłka wznowi się od miejsca, w którym się zatrzymała.",
   transfers_empty_title: "Brak wysyłek",
-  transfers_empty_body: "Otwórz Pliki, przejdź na PS4 do folderu docelowego i wybierz Wyślij pliki tutaj albo Wyślij folder tutaj. Na komputerze możesz też upuścić pliki na okno.",
+  transfers_empty_body: "Otwórz Pliki, przejdź na PS4 do folderu docelowego i wybierz Dodaj pliki albo Dodaj folder. Na komputerze możesz też upuścić pliki na okno.",
   open_files: "Otwórz Pliki",
   transfers_summary_idle: "Teraz nic się nie wysyła.",
   transfer_to: "Do {name}",
@@ -6690,6 +6688,14 @@ const pl: Translations = {
   cs_add_type_title: "Albo wpisz jej adres",
   connection_ps4_settings_open: "Ustawienia tej PS4",
   cs_home_taken: "Ten adres jest już na twojej liście.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Dodaj pliki",
+  fs_add_folder: "Dodaj folder",
+  fs_search_this_folder: "Szukaj w tym folderze",
+  fs_search_folder_placeholder: "Szukaj w tym folderze (*.pkg)",
+  fs_search_all_drives: "Szukaj na wszystkich dyskach",
+  files_add_more: "Inne sposoby dodawania",
 };
 
 export default pl;

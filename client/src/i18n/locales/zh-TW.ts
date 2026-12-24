@@ -197,8 +197,6 @@ const zhTW: Translations = {
   free_space: "可用 {free}，共 {total}",
   up_one_level: "回上一層",
   new_folder: "新增資料夾",
-  upload_files_here: "上傳檔案到這裡",
-  upload_folder_here: "上傳資料夾到這裡",
   upload_pick_files: "選擇要上傳的檔案",
   upload_pick_folder: "選擇要上傳的資料夾",
   upload_drop_hint: "你也可以把檔案和資料夾拖到這個視窗，上傳到這個資料夾。",
@@ -255,7 +253,7 @@ const zhTW: Translations = {
   // Transfers
   transfers_intro: "從這台裝置上傳到你的 PS4。停止的上傳會從中斷的地方繼續。",
   transfers_empty_title: "還沒有上傳",
-  transfers_empty_body: "開啟檔案，進入 PS4 上要存放內容的資料夾，然後選擇上傳檔案到這裡或上傳資料夾到這裡。在電腦上也可以把檔案拖到視窗中。",
+  transfers_empty_body: "開啟檔案，進入 PS4 上要存放內容的資料夾，然後選擇加入檔案或新增資料夾。在電腦上也可以把檔案拖到視窗中。",
   open_files: "開啟檔案",
   transfers_summary_idle: "目前沒有正在上傳的內容。",
   transfer_to: "到 {name}",
@@ -6690,6 +6688,14 @@ const zhTW: Translations = {
   cs_add_type_title: "或輸入它的位址",
   connection_ps4_settings_open: "這台 PS4 的設定",
   cs_home_taken: "這個位址已在你的清單中。",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "加入檔案",
+  fs_add_folder: "新增資料夾",
+  fs_search_this_folder: "搜尋此資料夾",
+  fs_search_folder_placeholder: "搜尋此資料夾 (*.pkg)",
+  fs_search_all_drives: "搜尋所有磁碟",
+  files_add_more: "其他新增方式",
 };
 
 export default zhTW;

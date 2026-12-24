@@ -197,8 +197,6 @@ const ko: Translations = {
   free_space: "{total} 중 {free} 남음",
   up_one_level: "상위 폴더로",
   new_folder: "새 폴더",
-  upload_files_here: "여기에 파일 업로드",
-  upload_folder_here: "여기에 폴더 업로드",
   upload_pick_files: "업로드할 파일 선택",
   upload_pick_folder: "업로드할 폴더 선택",
   upload_drop_hint: "파일과 폴더를 이 창에 끌어다 놓아 이 폴더에 업로드할 수도 있습니다.",
@@ -255,7 +253,7 @@ const ko: Translations = {
   // Transfers
   transfers_intro: "이 기기에서 PS4로 보내는 업로드입니다. 중단된 업로드는 멈춘 곳부터 이어서 진행됩니다.",
   transfers_empty_title: "아직 업로드가 없습니다",
-  transfers_empty_body: "파일을 열고 PS4에서 넣을 폴더로 이동한 다음 여기에 파일 업로드 또는 여기에 폴더 업로드를 선택하세요. 컴퓨터에서는 파일을 창에 끌어다 놓을 수도 있습니다.",
+  transfers_empty_body: "파일을 열고 PS4에서 넣을 폴더로 이동한 다음 파일 추가 또는 폴더 추가를 선택하세요. 컴퓨터에서는 파일을 창에 끌어다 놓을 수도 있습니다.",
   open_files: "파일 열기",
   transfers_summary_idle: "지금 업로드 중인 항목이 없습니다.",
   transfer_to: "{name}(으)로",
@@ -6690,6 +6688,14 @@ const ko: Translations = {
   cs_add_type_title: "또는 주소 입력",
   connection_ps4_settings_open: "이 PS4의 설정",
   cs_home_taken: "그 주소는 이미 목록에 있습니다.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "파일 추가",
+  fs_add_folder: "폴더 추가",
+  fs_search_this_folder: "이 폴더에서 검색",
+  fs_search_folder_placeholder: "이 폴더에서 검색 (*.pkg)",
+  fs_search_all_drives: "모든 드라이브 검색",
+  files_add_more: "다른 추가 방법",
 };
 
 export default ko;

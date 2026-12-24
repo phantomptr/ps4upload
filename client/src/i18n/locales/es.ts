@@ -197,8 +197,6 @@ const es: Translations = {
   free_space: "{free} libres de {total}",
   up_one_level: "Subir un nivel",
   new_folder: "Nueva carpeta",
-  upload_files_here: "Subir archivos aquí",
-  upload_folder_here: "Subir una carpeta aquí",
   upload_pick_files: "Elige los archivos que subir",
   upload_pick_folder: "Elige una carpeta que subir",
   upload_drop_hint: "También puedes soltar archivos y carpetas en esta ventana para subirlos a esta carpeta.",
@@ -255,7 +253,7 @@ const es: Translations = {
   // Transfers
   transfers_intro: "Subidas desde este dispositivo a tu PS4. Una subida detenida continúa donde se quedó.",
   transfers_empty_title: "Aún no hay subidas",
-  transfers_empty_body: "Abre Archivos, ve a la carpeta de tu PS4 donde quieras ponerlo y elige Subir archivos aquí o Subir una carpeta aquí. En un ordenador también puedes soltar archivos en la ventana.",
+  transfers_empty_body: "Abre Archivos, ve a la carpeta de tu PS4 donde quieras ponerlo y elige Añadir archivos o Añadir carpeta. En un ordenador también puedes soltar archivos en la ventana.",
   open_files: "Abrir Archivos",
   transfers_summary_idle: "No se está subiendo nada ahora mismo.",
   transfer_to: "A {name}",
@@ -6690,6 +6688,14 @@ const es: Translations = {
   cs_add_type_title: "O escribe su dirección",
   connection_ps4_settings_open: "Ajustes de esta PS4",
   cs_home_taken: "Esa dirección ya está en tu lista.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Añadir archivos",
+  fs_add_folder: "Añadir carpeta",
+  fs_search_this_folder: "Buscar en esta carpeta",
+  fs_search_folder_placeholder: "Buscar en esta carpeta (*.pkg)",
+  fs_search_all_drives: "Buscar en todas las unidades",
+  files_add_more: "Otras formas de añadir",
 };
 
 export default es;

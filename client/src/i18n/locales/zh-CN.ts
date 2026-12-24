@@ -197,8 +197,6 @@ const zhCN: Translations = {
   free_space: "可用 {free}，共 {total}",
   up_one_level: "返回上一级",
   new_folder: "新建文件夹",
-  upload_files_here: "上传文件到这里",
-  upload_folder_here: "上传文件夹到这里",
   upload_pick_files: "选择要上传的文件",
   upload_pick_folder: "选择要上传的文件夹",
   upload_drop_hint: "你也可以把文件和文件夹拖到此窗口，上传到这个文件夹。",
@@ -255,7 +253,7 @@ const zhCN: Translations = {
   // Transfers
   transfers_intro: "从本设备上传到你的 PS4。停止的上传会从中断的地方继续。",
   transfers_empty_title: "还没有上传",
-  transfers_empty_body: "打开文件，进入 PS4 上要存放内容的文件夹，然后选择上传文件到这里或上传文件夹到这里。在电脑上也可以把文件拖到窗口中。",
+  transfers_empty_body: "打开文件，进入 PS4 上要存放内容的文件夹，然后选择添加文件或添加文件夹。在电脑上也可以把文件拖到窗口中。",
   open_files: "打开文件",
   transfers_summary_idle: "当前没有正在上传的内容。",
   transfer_to: "到 {name}",
@@ -6690,6 +6688,14 @@ const zhCN: Translations = {
   cs_add_type_title: "或输入它的地址",
   connection_ps4_settings_open: "这台 PS4 的设置",
   cs_home_taken: "这个地址已在你的列表中。",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "添加文件",
+  fs_add_folder: "添加文件夹",
+  fs_search_this_folder: "搜索此文件夹",
+  fs_search_folder_placeholder: "搜索此文件夹 (*.pkg)",
+  fs_search_all_drives: "搜索所有驱动器",
+  files_add_more: "其他添加方式",
 };
 
 export default zhCN;

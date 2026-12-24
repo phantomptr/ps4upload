@@ -198,8 +198,6 @@ const en: Translations = {
   free_space: "{free} free of {total}",
   up_one_level: "Up one level",
   new_folder: "New folder",
-  upload_files_here: "Upload files here",
-  upload_folder_here: "Upload a folder here",
   upload_pick_files: "Choose files to upload",
   upload_pick_folder: "Choose a folder to upload",
   upload_drop_hint: "You can also drop files and folders on this window to upload them into this folder.",
@@ -256,7 +254,7 @@ const en: Translations = {
   // Transfers
   transfers_intro: "Uploads from this device to your PS4. A stopped upload continues from where it left off.",
   transfers_empty_title: "No uploads yet",
-  transfers_empty_body: "Open Files, go to the folder on your PS4 where things should go, and choose Upload files here or Upload a folder here. On a computer you can also drop files on the window.",
+  transfers_empty_body: "Open Files, go to the folder on your PS4 where things should go, and choose Add files or Add folder. On a computer you can also drop files on the window.",
   open_files: "Open Files",
   transfers_summary_idle: "Nothing uploading right now.",
   transfer_to: "To {name}",
@@ -6697,6 +6695,14 @@ const en: Translations = {
   cs_add_type_title: "Or type its address",
   connection_ps4_settings_open: "Settings for this PS4",
   cs_home_taken: "That address is on your list already.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Add files",
+  fs_add_folder: "Add folder",
+  fs_search_this_folder: "Search this folder",
+  fs_search_folder_placeholder: "Search this folder (*.pkg)",
+  fs_search_all_drives: "Search all drives",
+  files_add_more: "Other ways to add",
 };
 
 export default en;

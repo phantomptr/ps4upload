@@ -197,8 +197,6 @@ const id: Translations = {
   free_space: "{free} kosong dari {total}",
   up_one_level: "Naik satu tingkat",
   new_folder: "Folder baru",
-  upload_files_here: "Unggah file ke sini",
-  upload_folder_here: "Unggah folder ke sini",
   upload_pick_files: "Pilih file untuk diunggah",
   upload_pick_folder: "Pilih folder untuk diunggah",
   upload_drop_hint: "Anda juga bisa menjatuhkan file dan folder ke jendela ini untuk mengunggahnya ke folder ini.",
@@ -255,7 +253,7 @@ const id: Translations = {
   // Transfers
   transfers_intro: "Unggahan dari perangkat ini ke PS4 Anda. Unggahan yang berhenti akan lanjut dari titik terakhirnya.",
   transfers_empty_title: "Belum ada unggahan",
-  transfers_empty_body: "Buka File, masuk ke folder di PS4 tempat file akan disimpan, lalu pilih Unggah file ke sini atau Unggah folder ke sini. Di komputer, Anda juga bisa menjatuhkan file ke jendela.",
+  transfers_empty_body: "Buka File, masuk ke folder di PS4 tempat file akan disimpan, lalu pilih Tambah berkas atau Tambah folder. Di komputer, Anda juga bisa menjatuhkan file ke jendela.",
   open_files: "Buka File",
   transfers_summary_idle: "Tidak ada yang sedang diunggah.",
   transfer_to: "Ke {name}",
@@ -6690,6 +6688,14 @@ const id: Translations = {
   cs_add_type_title: "Atau ketik alamatnya",
   connection_ps4_settings_open: "Pengaturan untuk PS4 ini",
   cs_home_taken: "Alamat itu sudah ada di daftar Anda.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Tambah berkas",
+  fs_add_folder: "Tambah folder",
+  fs_search_this_folder: "Cari di folder ini",
+  fs_search_folder_placeholder: "Cari di folder ini (*.pkg)",
+  fs_search_all_drives: "Cari di semua drive",
+  files_add_more: "Cara lain untuk menambah",
 };
 
 export default id;

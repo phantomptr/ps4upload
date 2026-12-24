@@ -197,8 +197,6 @@ const ja: Translations = {
   free_space: "{total} 中 {free} 空き",
   up_one_level: "1 つ上へ",
   new_folder: "新しいフォルダー",
-  upload_files_here: "ここにファイルをアップロード",
-  upload_folder_here: "ここにフォルダーをアップロード",
   upload_pick_files: "アップロードするファイルを選択",
   upload_pick_folder: "アップロードするフォルダーを選択",
   upload_drop_hint: "ファイルやフォルダーをこのウィンドウにドロップして、このフォルダーにアップロードすることもできます。",
@@ -255,7 +253,7 @@ const ja: Translations = {
   // Transfers
   transfers_intro: "このデバイスから PS4 へのアップロードです。止まったアップロードは、続きから再開します。",
   transfers_empty_title: "まだアップロードはありません",
-  transfers_empty_body: "「ファイル」を開き、PS4 上の置きたいフォルダーに移動して、「ここにファイルをアップロード」か「ここにフォルダーをアップロード」を選んでください。コンピューターではウィンドウにファイルをドロップすることもできます。",
+  transfers_empty_body: "「ファイル」を開き、PS4 上の置きたいフォルダーに移動して、「ファイルを追加」か「フォルダーを追加」を選んでください。コンピューターではウィンドウにファイルをドロップすることもできます。",
   open_files: "「ファイル」を開く",
   transfers_summary_idle: "今アップロード中のものはありません。",
   transfer_to: "{name} へ",
@@ -6690,6 +6688,14 @@ const ja: Translations = {
   cs_add_type_title: "またはアドレスを入力",
   connection_ps4_settings_open: "この PS4 の設定",
   cs_home_taken: "そのアドレスはすでにリストにあります。",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "ファイルを追加",
+  fs_add_folder: "フォルダーを追加",
+  fs_search_this_folder: "このフォルダーを検索",
+  fs_search_folder_placeholder: "このフォルダーを検索 (*.pkg)",
+  fs_search_all_drives: "すべてのドライブを検索",
+  files_add_more: "ほかの追加方法",
 };
 
 export default ja;

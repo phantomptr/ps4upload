@@ -197,8 +197,6 @@ const hu: Translations = {
   free_space: "{free} szabad, összesen {total}",
   up_one_level: "Egy szinttel feljebb",
   new_folder: "Új mappa",
-  upload_files_here: "Fájlok feltöltése ide",
-  upload_folder_here: "Mappa feltöltése ide",
   upload_pick_files: "Válaszd ki a feltöltendő fájlokat",
   upload_pick_folder: "Válassz egy feltöltendő mappát",
   upload_drop_hint: "Fájlokat és mappákat erre az ablakra húzva is feltöltheted ebbe a mappába.",
@@ -255,7 +253,7 @@ const hu: Translations = {
   // Transfers
   transfers_intro: "Feltöltések erről az eszközről a PS4-edre. A leállított feltöltés onnan folytatódik, ahol abbamaradt.",
   transfers_empty_title: "Még nincs feltöltés",
-  transfers_empty_body: "Nyisd meg a Fájlokat, lépj a PS4 azon mappájába, ahová a dolgokat szánod, és válaszd a Fájlok feltöltése ide vagy a Mappa feltöltése ide lehetőséget. Számítógépen a fájlokat az ablakra is húzhatod.",
+  transfers_empty_body: "Nyisd meg a Fájlokat, lépj a PS4 azon mappájába, ahová a dolgokat szánod, és válaszd a Fájlok hozzáadása vagy a Mappa hozzáadása lehetőséget. Számítógépen a fájlokat az ablakra is húzhatod.",
   open_files: "Fájlok megnyitása",
   transfers_summary_idle: "Most nincs folyamatban feltöltés.",
   transfer_to: "Cél: {name}",
@@ -6690,6 +6688,14 @@ const hu: Translations = {
   cs_add_type_title: "Vagy írd be a címét",
   connection_ps4_settings_open: "A PS4 beállításai",
   cs_home_taken: "Ez a cím már szerepel a listádon.",
+
+  // Files: adding and searching from the toolbar.
+  fs_add_files: "Fájlok hozzáadása",
+  fs_add_folder: "Mappa hozzáadása",
+  fs_search_this_folder: "Keresés ebben a mappában",
+  fs_search_folder_placeholder: "Keresés ebben a mappában (*.pkg)",
+  fs_search_all_drives: "Keresés minden meghajtón",
+  files_add_more: "A hozzáadás más módjai",
 };
 
 export default hu;
