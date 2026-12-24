@@ -69,7 +69,9 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
 - **Screenshots know their game.** On a PS4, every picture was listed under the same wrong name, so the
   filter and the link from a game's page didn't work.
 - **Nothing starts on a PS4 that is falling asleep.** It says it is in rest mode at once, but still answers
-  for a while. An automation or a save backup in that moment may have left a PS4 stuck.
+  for some 20 seconds. In a test, work that began in that time was followed by a PS4 that needed its power
+  button. The app now waits, and the helper on the PS4 takes on nothing new until the PS4 is on again,
+  whichever app or device asks. Not tested on a PS4 yet.
 - **Scheduled rest mode is more careful:** the PS4 stays on while a game is open or someone uses Remote Play
   or a room, and running work is waited for, also from another device.
 - **A room opens only when you press the button,** and its link works for as long as the room is open.

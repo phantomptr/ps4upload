@@ -386,6 +386,7 @@ const vi: Translations = {
   err_unsupported: "Trình hỗ trợ trên PS4 này không làm được việc đó. Hãy gửi trình hỗ trợ mới nhất từ màn hình Kết nối.",
   err_local_only: "Chỉ máy tính đang chạy PS4Upload mới làm được việc này.",
   err_busy: "PS4 đang bận. Hãy thử lại sau giây lát.",
+  err_falling_asleep: "PS4 đang chuyển sang chế độ nghỉ. Hãy thử lại khi máy đã bật.",
   err_not_found: "Mục này không còn ở đó nữa. Hãy làm mới rồi thử lại.",
   err_console_unreachable: "PS4 không phản hồi. Hãy kiểm tra máy đã bật và ở cùng mạng.",
   err_details: "Chi tiết: {details}",

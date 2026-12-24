@@ -345,6 +345,7 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     }
     pthread_mutex_unlock(&g_sony);
+    if (rc != 0 && strcmp(op, "rest") == 0) wake_rest_refused();
     start_tracef("SONY power %s end rc=0x%x", op, (unsigned)rc);
     fprintf(stderr, "[power] %s: rc=0x%x\n", op, (unsigned)rc);
     if (rc == 0) return reply(out, cap, out_len, "{\"ok\":true}");

@@ -14,6 +14,7 @@
 #include "minion_games.h"
 #include "minion_pkg.h"
 #include "minion_smb.h"
+#include "wake.h"
 #include "net_fetch.h"
 
 #include "minion_fakepkg.h"
@@ -317,6 +318,16 @@ static void test_runs(void) {
     CHECK(__atomic_load_n(&g_kept, __ATOMIC_ACQUIRE) == 3 && __atomic_load_n(&g_needed_at_start, __ATOMIC_ACQUIRE));
     CHECK(mq_get(id, &it) && !strcmp(it.label, "Fake Game") && !strcmp(it.title_id, "CUSA12345") &&
           !strcmp(it.version, "01.00") && it.done == it.size && it.size == 300);
+
+    /* The PS4 goes into rest mode: what waits is not started until that is over. */
+    reset_log();
+    wake_note_rest();
+    id = mq_add("smb://" SHARE "/games/x.pkg", "", 0, err, sizeof err);
+    usleep(300 * 1000);
+    CHECK(id && mq_get(id, &it) && it.state == MQ_WAITING && !found_log("\"op\":\"start_url\""));
+    wake_rest_refused();
+    CHECK(wait_state(id, MQ_DONE));
+    CHECK(wait_serve_stopped(5));
 
     /* From a link: its head read with a range, the link itself handed over. */
     reset_log();

@@ -19,6 +19,16 @@ unsigned wake_count(void) { return __atomic_load_n(&g_wakes, __ATOMIC_ACQUIRE); 
 
 void wake_note_rest(void) { __atomic_store_n(&g_rest_asked_s, clock_s(CLOCK_REALTIME), __ATOMIC_RELEASE); }
 
+void wake_rest_refused(void) { __atomic_store_n(&g_rest_asked_s, (int64_t)0, __ATOMIC_RELEASE); }
+
+int wake_falling_asleep_at(int64_t real_s) {
+    int64_t asked = wake_rest_asked();
+    /* (A clock set back since: nothing can be said, so nothing is held back.) */
+    return asked != 0 && real_s >= asked && real_s - asked < WAKE_FALLING_S;
+}
+
+int wake_falling_asleep(void) { return wake_falling_asleep_at(clock_s(CLOCK_REALTIME)); }
+
 int64_t wake_rest_asked(void) { return __atomic_load_n(&g_rest_asked_s, __ATOMIC_ACQUIRE); }
 
 int wake_look_at(int64_t real_s, int64_t mono_s) {

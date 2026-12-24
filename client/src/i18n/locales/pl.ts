@@ -386,6 +386,7 @@ const pl: Translations = {
   err_unsupported: "Pomocnik na tej PS4 tego nie potrafi. Wyślij najnowszego pomocnika z ekranu Połączenie.",
   err_local_only: "Może to zrobić tylko komputer, na którym działa PS4Upload.",
   err_busy: "PS4 jest zajęta. Spróbuj ponownie za chwilę.",
+  err_falling_asleep: "PS4 przechodzi w tryb spoczynku. Spróbuj ponownie, gdy będzie włączona.",
   err_not_found: "Tego już tam nie ma. Odśwież i spróbuj ponownie.",
   err_console_unreachable: "PS4 nie odpowiada. Sprawdź, czy jest włączona i w tej samej sieci.",
   err_details: "Szczegóły: {details}",

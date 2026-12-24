@@ -278,7 +278,7 @@ host-test:
 	./$(B)/host/minion_smb_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DPATH_POLICY_HOST_TEST -o $(B)/host/minion_pkg_selftest tests/minion_pkg_selftest.c src/minion_pkg.c src/pkg_header.c src/path_policy.c
 	./$(B)/host/minion_pkg_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMINION_QUEUE_HOST_TEST -DPATH_POLICY_HOST_TEST -DMPK_TEST_ROOT='"$(CURDIR)/$(B)/host"' -o $(B)/host/minion_queue_selftest tests/minion_queue_selftest.c src/minion_queue.c src/minion_pkg.c src/minion_src.c src/pkg_header.c src/pkg_parts.c src/path_policy.c src/minion_http.c src/apps_json.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMINION_QUEUE_HOST_TEST -DPATH_POLICY_HOST_TEST -DMPK_TEST_ROOT='"$(CURDIR)/$(B)/host"' -o $(B)/host/minion_queue_selftest tests/minion_queue_selftest.c src/wake.c src/minion_queue.c src/minion_pkg.c src/minion_src.c src/pkg_header.c src/pkg_parts.c src/path_policy.c src/minion_http.c src/apps_json.c -lpthread
 	./$(B)/host/minion_queue_selftest $(B)/host
 
 # Minion's pages on this computer (harness/minion_harness.c: a program to look at, not a test): every screen with the PS4's own calls

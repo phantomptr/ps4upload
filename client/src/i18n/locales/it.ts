@@ -386,6 +386,7 @@ const it: Translations = {
   err_unsupported: "L'assistente su questa PS4 non può farlo. Invia l'assistente più recente dalla schermata Connessione.",
   err_local_only: "Può farlo solo il computer su cui gira PS4Upload.",
   err_busy: "La PS4 è occupata. Riprova tra un momento.",
+  err_falling_asleep: "La PS4 sta entrando in modalità di riposo. Riprova quando è accesa.",
   err_not_found: "Non c'è più. Aggiorna e riprova.",
   err_console_unreachable: "La PS4 non risponde. Controlla che sia accesa e sulla stessa rete.",
   err_details: "Dettagli: {details}",

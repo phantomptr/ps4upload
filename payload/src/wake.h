@@ -43,6 +43,18 @@ int wake_look_at(int64_t real_s, int64_t mono_s);
 unsigned wake_count(void);
 /* The app asked for rest mode through this helper. Any thread. */
 void wake_note_rest(void);
+/* The PS4 said no to it: nothing is falling asleep. Any thread. */
+void wake_rest_refused(void);
+/* After a rest was asked for the PS4 shuts down piece by piece for some 20 seconds, with this helper
+ * still running and answering. A PS4 Pro (9.00) that was given work then dropped off the network and
+ * needed its power button. So from the ask until a wake is seen the helper takes on nothing new
+ * (ava1_glue.c, minion_server.c, minion_queue.c). At most this long: a rest the PS4 never went into must
+ * not leave a helper that refuses everything. */
+#define WAKE_FALLING_S 90
+/* Whether the PS4 is on its way into rest mode. Any thread. */
+int wake_falling_asleep(void);
+/* [wake_falling_asleep] with the wall clock given (the host test). */
+int wake_falling_asleep_at(int64_t real_s);
 /* When it did (wall seconds), 0 when it has not or the console has woken since. Any thread. */
 int64_t wake_rest_asked(void);
 

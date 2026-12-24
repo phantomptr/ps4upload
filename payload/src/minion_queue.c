@@ -14,6 +14,7 @@
  * Kept in MINION_DATA_DIR/queue.json (written whole through a temporary file and renamed) on every
  * change of state; an install that was starting or running when the helper stopped is "stopped". */
 #include "minion_queue.h"
+#include "wake.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -705,7 +706,8 @@ static void *worker(void *arg) {
         int i, found = 0;
         pthread_mutex_lock(&g_mu);
         load_locked();
-        for (i = 0; !g_paused && i < g_n; i++) {
+        /* Nothing starts on a PS4 that is going into rest mode: it waits for the wake (wake.h). */
+        for (i = 0; !g_paused && !wake_falling_asleep() && i < g_n; i++) {
             if (g_q[i].state != MQ_WAITING) continue;
             g_q[i].state = MQ_STARTING;
             g_q[i].err[0] = 0;

@@ -57,6 +57,7 @@
 #include "minion_saves.h"
 #include "fan.h"
 #include "fs_delete.h"
+#include "wake.h"
 #include "zip_extract.h"
 #include "mgmt_fs.h"
 #include "net_probe.h"
@@ -314,9 +315,28 @@ static int text_rc(int rc, uint8_t *out, size_t cap, size_t *out_len) {
     return AVA1_STATUS_OK;
 }
 
+/* What is still answered while the PS4 goes into rest mode (wake.h): who this is, how it is, its own
+ * stop, and what devices keep each other told with. Nothing that reads a drive or asks Sony's
+ * libraries for something. */
+static int answers_falling_asleep(uint16_t method) {
+    switch (method) {
+    case AVA1_METHOD_NODE_INFO:
+    case AVA1_METHOD_NODE_STATUS:
+    case AVA1_METHOD_NODE_SHUTDOWN:
+    case AVA1_METHOD_TIME_GET:
+    case AVA1_METHOD_MESH_HELLO:
+    case AVA1_METHOD_MESH_STATE: return 1;
+    default: return 0;
+    }
+}
+
 static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     __atomic_add_fetch(&g_calls, 1, __ATOMIC_RELAXED);
     PLOG(PLOG_TRACE, PLOG_API, "method %u, %u-byte body", (unsigned)method, (unsigned)body_len);
+    if (wake_falling_asleep() && !answers_falling_asleep(method)) {
+        PLOG(PLOG_DEBUG, PLOG_API, "method %u refused: the PS4 is going into rest mode", (unsigned)method);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "falling_asleep");
+    }
     /* The data plane first: its methods (job.*, disk.calibrate, c2c.*) win. -1: not one of them. */
     if (g_data_on) {
         int rc = ava1_data_rpc(method, body, body_len, out, cap, out_len);

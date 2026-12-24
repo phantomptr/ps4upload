@@ -386,6 +386,7 @@ const ko: Translations = {
   err_unsupported: "이 PS4의 헬퍼는 그 작업을 할 수 없습니다. 연결 화면에서 최신 헬퍼를 보내세요.",
   err_local_only: "PS4Upload가 실행 중인 컴퓨터에서만 할 수 있습니다.",
   err_busy: "PS4가 사용 중입니다. 잠시 후 다시 시도하세요.",
+  err_falling_asleep: "PS4가 휴식 모드로 들어가는 중입니다. 켜져 있을 때 다시 시도하세요.",
   err_not_found: "더 이상 존재하지 않습니다. 새로 고친 다음 다시 시도하세요.",
   err_console_unreachable: "PS4가 응답하지 않습니다. 전원이 켜져 있고 같은 네트워크에 있는지 확인하세요.",
   err_details: "세부 정보: {details}",

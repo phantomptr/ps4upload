@@ -4732,3 +4732,19 @@ async fn stop_and_close_ask_while_friends_play() {
     assert_eq!(code, 200, "{v}");
     crate::join::test_close_party(c);
 }
+
+/// A helper on a PS4 that is going into rest mode takes on nothing new, and the app says so instead of
+/// "busy".
+#[tokio::test]
+async fn a_ps4_going_into_rest_mode_is_told_apart_from_a_busy_one() {
+    for (cause, reason) in [("falling_asleep", "falling_asleep"), ("klog_busy", "busy")] {
+        let r = crate::ava1_err(&ava1::Ava1Error::Refused {
+            code: ps4upload_ava1::gen::ERR_BUSY,
+            message: cause.into(),
+        });
+        assert_eq!(r.status(), axum::http::StatusCode::CONFLICT);
+        let b = axum::body::to_bytes(r.into_body(), 4096).await.unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(v["reason"], reason, "{v}");
+    }
+}

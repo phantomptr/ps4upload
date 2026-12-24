@@ -386,6 +386,7 @@ const hu: Translations = {
   err_unsupported: "A segéd ezen a PS4-en erre nem képes. Küldd el a legújabb segédet a Kapcsolat képernyőről.",
   err_local_only: "Ezt csak az a számítógép teheti meg, amelyen a PS4Upload fut.",
   err_busy: "A PS4 foglalt. Próbáld újra egy kicsit később.",
+  err_falling_asleep: "A PS4 éppen pihenő módba lép. Próbáld újra, amikor be van kapcsolva.",
   err_not_found: "Már nincs ott. Frissíts, és próbáld újra.",
   err_console_unreachable: "A PS4 nem válaszol. Ellenőrizd, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e.",
   err_details: "Részletek: {details}",

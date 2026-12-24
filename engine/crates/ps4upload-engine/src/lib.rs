@@ -8,7 +8,7 @@
 //! The routes are docs/API.md (the v0.1 contract). Errors are JSON: `{"error": "<message>",
 //! "reason": "<token>"}` (`helper_not_running`, `not_paired`, `unsupported`, `busy`,
 //! `bad_request`, `not_found`, `unreachable`, and a few more precise ones: `exists`,
-//! `cross_device`, `not_allowed`, `refused`, `wrong_console`).
+//! `cross_device`, `falling_asleep`, `not_allowed`, `refused`, `wrong_console`).
 
 /// A log line in a category (the room code's spelling of `ps4upload_core::clog!`).
 #[macro_export]
@@ -467,6 +467,10 @@ pub(crate) fn ava1_err(e: &ava1::Ava1Error) -> Response {
         (c::REFUSED, ava1::Ava1Error::Refused { code, message }) => match *code {
             gen::ERR_EXISTS => (StatusCode::CONFLICT, "exists"),
             gen::ERR_CROSS_DEVICE => (StatusCode::CONFLICT, "cross_device"),
+            // On its way into rest mode the helper takes on nothing new (payload wake.h).
+            gen::ERR_BUSY if message == "falling_asleep" => {
+                (StatusCode::CONFLICT, "falling_asleep")
+            }
             gen::ERR_BUSY => (StatusCode::CONFLICT, "busy"),
             gen::ERR_PATH => (StatusCode::FORBIDDEN, "not_allowed"),
             gen::ERR_UNKNOWN_JOB => (StatusCode::NOT_FOUND, "not_found"),

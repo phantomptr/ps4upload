@@ -386,6 +386,7 @@ const ja: Translations = {
   err_unsupported: "この PS4 のヘルパーではそれができません。「接続」画面から最新のヘルパーを送ってください。",
   err_local_only: "これは PS4Upload を実行しているコンピューターでのみ行えます。",
   err_busy: "PS4 が処理中です。少し待ってからもう一度お試しください。",
+  err_falling_asleep: "PS4 はレストモードに入るところです。電源が入ってからもう一度お試しください。",
   err_not_found: "もう存在しません。更新してもう一度お試しください。",
   err_console_unreachable: "PS4 が応答しません。電源が入っていて同じネットワークにあるか確認してください。",
   err_details: "詳細: {details}",

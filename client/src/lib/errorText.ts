@@ -51,6 +51,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   undone: "err_restore_undone",
   other_half: "err_restore_other_half",
   cross_device: "err_cross_device",
+  // On its way into rest mode the helper takes on nothing new (payload wake.h).
+  falling_asleep: "err_falling_asleep",
   not_allowed: "err_not_allowed",
   not_a_package: "install_err_not_a_package",
   // Game_2.pkg or Game.pkg.002 sent without its first part.
