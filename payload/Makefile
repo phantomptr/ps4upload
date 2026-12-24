@@ -216,6 +216,8 @@ host-test:
 	./$(B)/host/klog_relay_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/wake_selftest tests/wake_selftest.c src/wake.c
 	./$(B)/host/wake_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -I$(AVA1) -DPS4UPLOAD_TAKEOVER_DIR='"$(B)/host"' -o $(B)/host/takeover_selftest tests/takeover_selftest.c src/takeover.c -lpthread
+	./$(B)/host/takeover_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/power_tick_selftest tests/power_tick_selftest.c src/power_tick.c
 	./$(B)/host/power_tick_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/life_port_selftest tests/life_port_selftest.c

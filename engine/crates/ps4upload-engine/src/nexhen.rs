@@ -431,6 +431,10 @@ pub fn refresh_autoload_copy(
     tokio::spawn(async move {
         for _ in 0..20 {
             tokio::time::sleep(Duration::from_secs(2)).await;
+            // Nothing by itself on a PS4 that is falling asleep (falls_asleep.rs).
+            if crate::falls_asleep::resting(&addr).await {
+                return;
+            }
             if c.fs_stat(&addr, "/data").await.is_ok() {
                 break;
             }
@@ -440,7 +444,7 @@ pub fn refresh_autoload_copy(
             return;
         }
         let ini = read_text(&c, &addr, PAYLOADS_INI).await.unwrap_or_default();
-        if !has_autoload(&ini) {
+        if !has_autoload(&ini) || crate::falls_asleep::resting(&addr).await {
             return;
         }
         match c.fs_write(&addr, &file, &image, false).await {
