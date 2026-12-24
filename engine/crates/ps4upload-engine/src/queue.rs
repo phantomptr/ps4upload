@@ -371,6 +371,8 @@ pub struct Timing {
     pub settle: Duration,
     /// Between two looks at an install's status.
     pub install_poll: Duration,
+    /// How long a PS4 that went away in the middle of an uninstall is waited for.
+    pub back: Duration,
 }
 
 impl Default for Timing {
@@ -379,6 +381,7 @@ impl Default for Timing {
             tick: Duration::from_secs(1),
             settle: Duration::from_secs(2),
             install_poll: Duration::from_secs(2),
+            back: Duration::from_secs(180),
         }
     }
 }
@@ -566,6 +569,7 @@ impl Queue {
                 tick: Duration::from_millis(20),
                 settle: Duration::ZERO,
                 install_poll: Duration::from_millis(20),
+                back: Duration::from_millis(400),
             },
         )
     }
@@ -1137,6 +1141,48 @@ impl Queue {
         (status.is_success() && v["action"] == "update").then(|| app.title_id.to_string())
     }
 
+    /// The uninstall before installing again. When the PS4 went away in the middle of it, nobody knows
+    /// whether the game is gone: once it is back it is asked again, and "not there" is what was wanted.
+    /// (Saying "could not uninstall" then was wrong as often as right.)
+    async fn uninstall_to_the_end(
+        &self,
+        item: &Item,
+        body: &Value,
+    ) -> Result<(StatusCode, Value), End> {
+        let mut since: Option<Instant> = None;
+        loop {
+            let r = self
+                .call(Method::POST, "/api/ps4/uninstall", Some(body))
+                .await;
+            if r.0 != StatusCode::BAD_GATEWAY {
+                return Ok(r);
+            }
+            let since = *since.get_or_insert_with(Instant::now);
+            self.set(&item.id, |i| i.phase = Some("waiting".into()));
+            loop {
+                if self.intent_of(&item.id).is_some() {
+                    return Err(End::with_status(Status::Cancelled));
+                }
+                if since.elapsed() >= self.timing.back {
+                    let mut end = End::refused(r.0, &r.1);
+                    end.error = Some(format!(
+                        "The PS4 went away while the old copy was being uninstalled, so it may be gone already. \
+                         Run this again when the PS4 is on: {}",
+                        end.error.unwrap_or_default()
+                    ));
+                    return Err(end);
+                }
+                tokio::time::sleep(self.timing.install_poll).await;
+                if (self.probe)(item.addr.clone()).await
+                    && !crate::falls_asleep::resting(&item.addr).await
+                {
+                    break;
+                }
+            }
+            self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
+        }
+    }
+
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {
         if let Some(task) = item.job.clone().filter(|_| item.attach) {
             let end = self.follow_install(item, &task).await;
@@ -1163,9 +1209,10 @@ impl Queue {
             }
             self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
             let body = json!({ "addr": item.addr, "title_id": title, "what": "game" });
-            let (status, reply) = self
-                .call(Method::POST, "/api/ps4/uninstall", Some(&body))
-                .await;
+            let (status, reply) = match self.uninstall_to_the_end(item, &body).await {
+                Ok(r) => r,
+                Err(end) => return end,
+            };
             // Already gone is what was wanted.
             if !status.is_success() && reply.get("reason") != Some(&json!("not_found")) {
                 let mut end = End::refused(status, &reply);

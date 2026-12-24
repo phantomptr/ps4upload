@@ -3169,6 +3169,69 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The PS4 goes away in the middle of "uninstall and install again" (its helper died, the power went):
+/// once it is back it is asked again, and a game that is gone by then counts as uninstalled. One that
+/// stays away: the item says that the game may be gone, not that it could not be uninstalled.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_again() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    for comes_back in [true, false] {
+        let st = state(None);
+        let asked = Arc::new(AtomicUsize::new(0));
+        // (What it counts as uninstalled: the install after it works.)
+        let gone = Arc::new(AtomicUsize::new(0));
+        let (n, g) = (asked.clone(), gone.clone());
+        let uninstall = move || {
+            let (n, g) = (n.clone(), g.clone());
+            async move {
+                let first = n.fetch_add(1, Ordering::SeqCst) == 0;
+                if first || !comes_back {
+                    g.store(1, Ordering::SeqCst); // it went through, but nobody heard
+                    let v = json!({"error": "the connection ended", "reason": "unreachable"});
+                    return (StatusCode::BAD_GATEWAY, Json(v));
+                }
+                let v = json!({"error": "not installed", "reason": "not_found"});
+                (StatusCode::NOT_FOUND, Json(v))
+            }
+        };
+        let api = Router::new()
+            .route("/api/ps4/uninstall", post(uninstall))
+            .fallback_service(fake_install_api(gone.clone()));
+        st.queue.attach(api, st.transfers.clone());
+        let a = start(st).await;
+        let dir = crate::library::fixture::temp_dir("uninstall-lost");
+        let pkg = crate::library::fixture::write(&dir, "old.pkg", &Default::default());
+        let add = body(
+            json!({"addr": "192.0.2.10", "kind": "install", "request": {"src": pkg.to_str().unwrap()}}),
+        );
+        let (_, v) = req(a, "POST", "/api/queue", &add).await;
+        let id = v["id"].as_str().unwrap().to_string();
+        queue_wait(a, &id, |v| v["status"] == "failed").await;
+        let again = body(json!({"reinstall": true}));
+        let (code, v) = req(a, "POST", &format!("/api/queue/{id}/resume"), &again).await;
+        assert_eq!(code, 200, "{v}");
+        let v = queue_wait(a, &id, |v| v["status"] == "done" || v["status"] == "failed").await;
+        if comes_back {
+            assert_eq!(v["status"], "done", "{v}");
+            assert_eq!(asked.load(Ordering::SeqCst), 2);
+            assert!(v["uninstall_first"].is_null(), "{v}");
+        } else {
+            assert_eq!(
+                (&v["status"], &v["code"]),
+                (&"failed".into(), &"unreachable".into()),
+                "{v}"
+            );
+            assert!(
+                v["error"].as_str().unwrap().contains("may be gone already"),
+                "{v}"
+            );
+            // Run again, it starts with the uninstall.
+            assert_eq!(v["uninstall_first"], "CUSA00001", "{v}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 /// A backport that is a whole game: installed over the game that is there, nothing uninstalled.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_queue_installs_over_a_game_on_request() {
@@ -3371,9 +3434,10 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
     let big = data(8 << 20);
     let mine = node.local_file("mine.bin", &big);
     let other = node.local_file("other.bin", &data(8 << 20));
-    let slow = || {
+    // (The first one slowly: it is stopped in the middle, also on a computer busy with other tests.)
+    let slow = |mib: u64| {
         Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
-            bandwidth_cap: Some(4 << 20),
+            bandwidth_cap: Some(mib << 20),
             backoff: Some(Duration::from_millis(20)),
             ..Default::default()
         }))
@@ -3386,6 +3450,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
                 tick: Duration::from_millis(20),
                 settle: Duration::ZERO,
                 install_poll: Duration::from_millis(20),
+                back: Duration::from_millis(400),
             },
         ))
     };
@@ -3394,7 +3459,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
         node.scratch().join("q2.json"),
     );
     let mut st = state(Some(node.client.clone()));
-    (st.transfers, st.queue) = (slow(), from_file(one.clone()));
+    (st.transfers, st.queue) = (slow(1), from_file(one.clone()));
     let a = start(st).await;
     let (code, v) = req(
         a,
@@ -3423,7 +3488,7 @@ async fn a_queued_upload_resumes_as_itself_after_a_restart() {
     wait_for(a, "t1", |t| t["state"] == "cancelled").await;
 
     let mut st = state(Some(node.client.clone()));
-    (st.transfers, st.queue) = (slow(), from_file(two));
+    (st.transfers, st.queue) = (slow(4), from_file(two));
     let a = start(st).await;
     assert_eq!(queue_item(a, &id).await["status"], "interrupted");
     // Someone's own upload is the new engine's t1.
