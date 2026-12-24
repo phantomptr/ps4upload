@@ -14,7 +14,7 @@ const th: Translations = {
   app_version_short: "เวอร์ชัน {version}",
   // Home
   nav_home: "หน้าแรก",
-  home_intro: "ดู PS4 ของคุณได้ในทันที: ตัวช่วย ไดรฟ์และอุณหภูมิ สิ่งที่กำลังทำงาน และขั้นต่อไป",
+  home_intro: "ดู PS4 ของคุณได้ในทันที",
   home_game_running: "มีเกมหรือแอปเปิดอยู่บน PS4",
   home_no_game_running: "ไม่มีเกมเปิดอยู่บน PS4",
   home_update_helper: "อัปเดตตัวช่วย",
@@ -522,6 +522,7 @@ const th: Translations = {
   saves_count: "เกมที่มีเซฟ: {count}",
   saves_reading: "กำลังอ่านเซฟบน PS4…",
   saves_empty: "PS4 เครื่องนี้ไม่มีเซฟ",
+  saves_empty_hint: "เมื่อเกมบันทึกแล้วจะแสดงที่นี่",
   saves_number: "เซฟ: {count}",
   saves_details: "แสดงเซฟ",
   saves_user: "ผู้ใช้ {user}",

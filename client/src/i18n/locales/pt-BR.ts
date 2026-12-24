@@ -14,7 +14,7 @@ const ptBR: Translations = {
   app_version_short: "Versão {version}",
   // Home
   nav_home: "Início",
-  home_intro: "Seu PS4 de relance: o assistente, as unidades e temperaturas, o que está rodando e para onde ir em seguida.",
+  home_intro: "Seu PS4 de relance.",
   home_game_running: "Um jogo ou app está aberto no PS4",
   home_no_game_running: "Nenhum jogo está aberto no PS4",
   home_update_helper: "Atualizar o assistente",
@@ -522,6 +522,7 @@ const ptBR: Translations = {
   saves_count: "Jogos com saves: {count}",
   saves_reading: "Lendo os saves do PS4…",
   saves_empty: "Nenhum save neste PS4.",
+  saves_empty_hint: "Assim que um jogo salvar, ele aparece aqui.",
   saves_number: "Saves: {count}",
   saves_details: "Mostrar os saves",
   saves_user: "usuário {user}",

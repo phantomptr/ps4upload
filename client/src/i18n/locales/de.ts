@@ -14,7 +14,7 @@ const de: Translations = {
   app_version_short: "Version {version}",
   // Home
   nav_home: "Start",
-  home_intro: "Deine PS4 auf einen Blick: Helfer, Laufwerke und Temperaturen, was gerade läuft und wohin es als Nächstes geht.",
+  home_intro: "Deine PS4 auf einen Blick.",
   home_game_running: "Auf der PS4 ist ein Spiel oder eine App geöffnet",
   home_no_game_running: "Auf der PS4 ist kein Spiel geöffnet",
   home_update_helper: "Helfer aktualisieren",
@@ -522,6 +522,7 @@ const de: Translations = {
   saves_count: "Spiele mit Spielständen: {count}",
   saves_reading: "Spielstände auf der PS4 werden gelesen…",
   saves_empty: "Keine Spielstände auf dieser PS4.",
+  saves_empty_hint: "Sobald ein Spiel gespeichert hat, erscheint es hier.",
   saves_number: "Spielstände: {count}",
   saves_details: "Spielstände zeigen",
   saves_user: "Benutzer {user}",

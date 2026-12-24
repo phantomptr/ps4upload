@@ -14,7 +14,7 @@ const vi: Translations = {
   app_version_short: "Phiên bản {version}",
   // Home
   nav_home: "Trang chủ",
-  home_intro: "Xem nhanh PS4 của bạn: trình hỗ trợ, ổ đĩa và nhiệt độ, những gì đang chạy và bước tiếp theo.",
+  home_intro: "Xem nhanh PS4 của bạn.",
   home_game_running: "Đang mở một trò chơi hoặc ứng dụng trên PS4",
   home_no_game_running: "Không có trò chơi nào đang mở trên PS4",
   home_update_helper: "Cập nhật trình hỗ trợ",
@@ -522,6 +522,7 @@ const vi: Translations = {
   saves_count: "Trò chơi có dữ liệu lưu: {count}",
   saves_reading: "Đang đọc dữ liệu lưu trên PS4…",
   saves_empty: "PS4 này không có dữ liệu lưu.",
+  saves_empty_hint: "Khi một trò chơi đã lưu, nó sẽ hiện ở đây.",
   saves_number: "Dữ liệu lưu: {count}",
   saves_details: "Xem dữ liệu lưu",
   saves_user: "người dùng {user}",

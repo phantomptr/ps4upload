@@ -14,7 +14,7 @@ const ko: Translations = {
   app_version_short: "버전 {version}",
   // Home
   nav_home: "홈",
-  home_intro: "PS4를 한눈에: 헬퍼, 드라이브와 온도, 실행 중인 항목, 다음에 갈 곳.",
+  home_intro: "PS4를 한눈에.",
   home_game_running: "PS4에 게임 또는 앱이 열려 있습니다",
   home_no_game_running: "PS4에 열려 있는 게임이 없습니다",
   home_update_helper: "헬퍼 업데이트",
@@ -522,6 +522,7 @@ const ko: Translations = {
   saves_count: "세이브가 있는 게임: {count}",
   saves_reading: "PS4의 세이브를 읽는 중…",
   saves_empty: "이 PS4에는 세이브가 없습니다.",
+  saves_empty_hint: "게임이 저장하면 여기에 표시됩니다.",
   saves_number: "세이브: {count}",
   saves_details: "세이브 보기",
   saves_user: "사용자 {user}",

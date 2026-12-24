@@ -14,7 +14,7 @@ const ru: Translations = {
   app_version_short: "Версия {version}",
   // Home
   nav_home: "Главная",
-  home_intro: "Ваша PS4 одним взглядом: помощник, накопители и температура, что сейчас работает и куда идти дальше.",
+  home_intro: "Ваша PS4 одним взглядом.",
   home_game_running: "На PS4 открыта игра или приложение",
   home_no_game_running: "На PS4 не открыта ни одна игра",
   home_update_helper: "Обновить помощника",
@@ -522,6 +522,7 @@ const ru: Translations = {
   saves_count: "Игры с сохранениями: {count}",
   saves_reading: "Читаем сохранения на PS4…",
   saves_empty: "На этой PS4 нет сохранений.",
+  saves_empty_hint: "Как только игра сохранится, она появится здесь.",
   saves_number: "Сохранений: {count}",
   saves_details: "Показать сохранения",
   saves_user: "пользователь {user}",

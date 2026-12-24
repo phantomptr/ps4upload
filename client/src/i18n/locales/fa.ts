@@ -14,7 +14,7 @@ const fa: Translations = {
   app_version_short: "نسخه {version}",
   // Home
   nav_home: "خانه",
-  home_intro: "نگاهی سریع به PS4 شما: دستیار، درایوها و دماها، آنچه در حال اجراست و قدم بعدی.",
+  home_intro: "نگاهی سریع به PS4 شما.",
   home_game_running: "یک بازی یا برنامه روی PS4 باز است",
   home_no_game_running: "هیچ بازی‌ای روی PS4 باز نیست",
   home_update_helper: "به‌روزرسانی دستیار",
@@ -522,6 +522,7 @@ const fa: Translations = {
   saves_count: "بازی‌های دارای ذخیره: {count}",
   saves_reading: "در حال خواندن ذخیره‌های PS4…",
   saves_empty: "این PS4 هیچ ذخیره‌ای ندارد.",
+  saves_empty_hint: "همین که یک بازی ذخیره کند، اینجا دیده می‌شود.",
   saves_number: "ذخیره‌ها: {count}",
   saves_details: "نمایش ذخیره‌ها",
   saves_user: "کاربر {user}",

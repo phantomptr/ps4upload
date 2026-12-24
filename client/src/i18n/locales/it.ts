@@ -14,7 +14,7 @@ const it: Translations = {
   app_version_short: "Versione {version}",
   // Home
   nav_home: "Home",
-  home_intro: "La tua PS4 a colpo d'occhio: assistente, unità e temperature, cosa è in corso e dove andare dopo.",
+  home_intro: "La tua PS4 a colpo d'occhio.",
   home_game_running: "Sulla PS4 è aperto un gioco o un'app",
   home_no_game_running: "Nessun gioco aperto sulla PS4",
   home_update_helper: "Aggiorna l'assistente",
@@ -522,6 +522,7 @@ const it: Translations = {
   saves_count: "Giochi con salvataggi: {count}",
   saves_reading: "Lettura dei salvataggi sulla PS4…",
   saves_empty: "Nessun salvataggio su questa PS4.",
+  saves_empty_hint: "Appena un gioco salva, compare qui.",
   saves_number: "Salvataggi: {count}",
   saves_details: "Mostra i salvataggi",
   saves_user: "utente {user}",

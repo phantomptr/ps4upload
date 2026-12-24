@@ -14,7 +14,7 @@ const id: Translations = {
   app_version_short: "Versi {version}",
   // Home
   nav_home: "Beranda",
-  home_intro: "Sekilas tentang PS4 Anda: helper, drive dan suhu, apa yang berjalan, dan ke mana selanjutnya.",
+  home_intro: "Sekilas tentang PS4 Anda.",
   home_game_running: "Ada game atau aplikasi yang terbuka di PS4",
   home_no_game_running: "Tidak ada game yang terbuka di PS4",
   home_update_helper: "Perbarui helper",
@@ -522,6 +522,7 @@ const id: Translations = {
   saves_count: "Game dengan simpanan: {count}",
   saves_reading: "Membaca simpanan di PS4…",
   saves_empty: "Tidak ada simpanan di PS4 ini.",
+  saves_empty_hint: "Begitu sebuah game menyimpan, datanya muncul di sini.",
   saves_number: "Simpanan: {count}",
   saves_details: "Lihat simpanan",
   saves_user: "pengguna {user}",

@@ -14,7 +14,7 @@ const pl: Translations = {
   app_version_short: "Wersja {version}",
   // Home
   nav_home: "Start",
-  home_intro: "Twoja PS4 w skrócie: pomocnik, dyski i temperatury, co jest uruchomione i dokąd dalej.",
+  home_intro: "Twoja PS4 w skrócie.",
   home_game_running: "Na PS4 jest otwarta gra lub aplikacja",
   home_no_game_running: "Na PS4 nie jest otwarta żadna gra",
   home_update_helper: "Zaktualizuj pomocnika",
@@ -522,6 +522,7 @@ const pl: Translations = {
   saves_count: "Gry z zapisami: {count}",
   saves_reading: "Odczytywanie zapisów z PS4…",
   saves_empty: "Brak zapisów na tej PS4.",
+  saves_empty_hint: "Gdy tylko gra coś zapisze, pojawi się to tutaj.",
   saves_number: "Zapisy: {count}",
   saves_details: "Pokaż zapisy",
   saves_user: "użytkownik {user}",

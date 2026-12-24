@@ -14,7 +14,7 @@ const en: Translations = {
   app_version_short: "Version {version}",
   // Home
   nav_home: "Home",
-  home_intro: "Your PS4 at a glance: its helper, drives and temperatures, what is running, and where to go next.",
+  home_intro: "Your PS4 at a glance.",
   home_game_running: "A game or app is open on the PS4",
   home_no_game_running: "No game is open on the PS4",
   home_update_helper: "Update the helper",
@@ -524,6 +524,7 @@ const en: Translations = {
   saves_count: "Games with saves: {count}",
   saves_reading: "Reading the saves on the PS4…",
   saves_empty: "No saves on this PS4.",
+  saves_empty_hint: "Once a game has saved, it shows up here.",
   saves_number: "Saves: {count}",
   saves_details: "Show the saves",
   saves_user: "user {user}",

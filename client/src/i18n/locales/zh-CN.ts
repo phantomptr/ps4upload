@@ -14,7 +14,7 @@ const zhCN: Translations = {
   app_version_short: "版本 {version}",
   // Home
   nav_home: "主页",
-  home_intro: "一眼看清你的 PS4：助手、驱动器和温度、正在运行的内容，以及下一步去哪里。",
+  home_intro: "一眼看清你的 PS4。",
   home_game_running: "PS4 上有游戏或应用正在打开",
   home_no_game_running: "PS4 上没有打开的游戏",
   home_update_helper: "更新助手",
@@ -522,6 +522,7 @@ const zhCN: Translations = {
   saves_count: "有存档的游戏：{count}",
   saves_reading: "正在读取 PS4 上的存档…",
   saves_empty: "这台 PS4 上没有存档。",
+  saves_empty_hint: "游戏一旦存档，就会显示在这里。",
   saves_number: "存档：{count}",
   saves_details: "查看存档",
   saves_user: "用户 {user}",

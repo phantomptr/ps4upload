@@ -14,7 +14,7 @@ const ja: Translations = {
   app_version_short: "バージョン {version}",
   // Home
   nav_home: "ホーム",
-  home_intro: "PS4 の状態をひと目で：ヘルパー、ドライブと温度、実行中のもの、次に行く場所。",
+  home_intro: "PS4 の状態をひと目で。",
   home_game_running: "PS4 でゲームまたはアプリが開いています",
   home_no_game_running: "PS4 で開いているゲームはありません",
   home_update_helper: "ヘルパーを更新",
@@ -522,6 +522,7 @@ const ja: Translations = {
   saves_count: "セーブデータのあるゲーム: {count}",
   saves_reading: "PS4 のセーブデータを読み込み中…",
   saves_empty: "この PS4 にはセーブデータがありません。",
+  saves_empty_hint: "ゲームがセーブすると、ここに表示されます。",
   saves_number: "セーブ数: {count}",
   saves_details: "セーブデータを表示",
   saves_user: "ユーザー {user}",

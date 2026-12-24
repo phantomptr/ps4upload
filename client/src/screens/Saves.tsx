@@ -561,7 +561,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
         />
       )}
       {list.state === "ok" && groups.length === 0 && (
-        <EmptyState icon={Gamepad2} title={tr(only ? "game_no_saves" : "saves_empty")} />
+        <EmptyState icon={Gamepad2} title={tr(only ? "game_no_saves" : "saves_empty")} body={tr("saves_empty_hint")} />
       )}
 
       {!only && (groups.length > 1 || owners.length > 1 || query !== "") && (

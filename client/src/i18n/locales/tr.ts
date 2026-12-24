@@ -14,7 +14,7 @@ const tr: Translations = {
   app_version_short: "Sürüm {version}",
   // Home
   nav_home: "Ana sayfa",
-  home_intro: "PS4'ünüze bir bakış: yardımcısı, sürücüleri ve sıcaklıkları, neyin çalıştığı ve sırada ne olduğu.",
+  home_intro: "PS4'ünüze bir bakış.",
   home_game_running: "PS4'te bir oyun ya da uygulama açık",
   home_no_game_running: "PS4'te açık oyun yok",
   home_update_helper: "Yardımcıyı güncelle",
@@ -522,6 +522,7 @@ const tr: Translations = {
   saves_count: "Kaydı olan oyunlar: {count}",
   saves_reading: "PS4'teki kayıtlar okunuyor…",
   saves_empty: "Bu PS4'te kayıt yok.",
+  saves_empty_hint: "Bir oyun kaydettiğinde burada görünür.",
   saves_number: "Kayıt: {count}",
   saves_details: "Kayıtları göster",
   saves_user: "kullanıcı {user}",

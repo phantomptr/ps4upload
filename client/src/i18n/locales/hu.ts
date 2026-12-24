@@ -14,7 +14,7 @@ const hu: Translations = {
   app_version_short: "Verzió: {version}",
   // Home
   nav_home: "Kezdőlap",
-  home_intro: "A PS4 egy pillantásra: a segéd, a meghajtók és a hőmérsékletek, mi fut, és merre tovább.",
+  home_intro: "A PS4 egy pillantásra.",
   home_game_running: "Egy játék vagy alkalmazás meg van nyitva a PS4-en",
   home_no_game_running: "Nincs megnyitott játék a PS4-en",
   home_update_helper: "A segéd frissítése",
@@ -522,6 +522,7 @@ const hu: Translations = {
   saves_count: "Játékok mentésekkel: {count}",
   saves_reading: "A PS4 mentéseinek olvasása…",
   saves_empty: "Ezen a PS4-en nincs mentés.",
+  saves_empty_hint: "Amint egy játék mentett, itt megjelenik.",
   saves_number: "Mentések: {count}",
   saves_details: "Mentések mutatása",
   saves_user: "felhasználó: {user}",

@@ -14,7 +14,7 @@ const ar: Translations = {
   app_version_short: "الإصدار {version}",
   // Home
   nav_home: "الرئيسية",
-  home_intro: "نظرة سريعة على PS4: المساعد ومحركات الأقراص ودرجات الحرارة وما يعمل الآن وإلى أين تذهب بعد ذلك.",
+  home_intro: "نظرة سريعة على PS4.",
   home_game_running: "لعبة أو تطبيق مفتوح على PS4",
   home_no_game_running: "لا توجد لعبة مفتوحة على PS4",
   home_update_helper: "تحديث المساعد",
@@ -522,6 +522,7 @@ const ar: Translations = {
   saves_count: "ألعاب لها ملفات حفظ: {count}",
   saves_reading: "جارٍ قراءة ملفات الحفظ على PS4…",
   saves_empty: "لا توجد ملفات حفظ على جهاز PS4 هذا.",
+  saves_empty_hint: "ما إن تحفظ لعبة تقدمك حتى يظهر الحفظ هنا.",
   saves_number: "ملفات الحفظ: {count}",
   saves_details: "عرض ملفات الحفظ",
   saves_user: "المستخدم {user}",

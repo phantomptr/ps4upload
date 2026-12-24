@@ -14,7 +14,7 @@ const bn: Translations = {
   app_version_short: "সংস্করণ {version}",
   // Home
   nav_home: "হোম",
-  home_intro: "এক নজরে আপনার PS4: হেল্পার, ড্রাইভ ও তাপমাত্রা, কী চলছে এবং এরপর কোথায় যাবেন।",
+  home_intro: "এক নজরে আপনার PS4।",
   home_game_running: "PS4-এ একটি গেম বা অ্যাপ খোলা আছে",
   home_no_game_running: "PS4-এ কোনো গেম খোলা নেই",
   home_update_helper: "হেল্পার আপডেট করুন",
@@ -522,6 +522,7 @@ const bn: Translations = {
   saves_count: "সেভ থাকা গেম: {count}",
   saves_reading: "PS4-এর সেভ পড়া হচ্ছে…",
   saves_empty: "এই PS4-এ কোনো সেভ নেই।",
+  saves_empty_hint: "কোনো গেম সেভ করলেই তা এখানে দেখা যাবে।",
   saves_number: "সেভ: {count}",
   saves_details: "সেভ দেখান",
   saves_user: "ব্যবহারকারী {user}",

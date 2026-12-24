@@ -14,7 +14,7 @@ const zhTW: Translations = {
   app_version_short: "版本 {version}",
   // Home
   nav_home: "首頁",
-  home_intro: "一眼看清你的 PS4：小幫手、磁碟機和溫度、正在執行的內容，以及下一步要去哪裡。",
+  home_intro: "一眼看清你的 PS4。",
   home_game_running: "PS4 上有遊戲或應用程式正在開啟",
   home_no_game_running: "PS4 上沒有開啟的遊戲",
   home_update_helper: "更新小幫手",
@@ -522,6 +522,7 @@ const zhTW: Translations = {
   saves_count: "有存檔的遊戲：{count}",
   saves_reading: "正在讀取 PS4 上的存檔…",
   saves_empty: "這台 PS4 上沒有存檔。",
+  saves_empty_hint: "遊戲一旦存檔，就會顯示在這裡。",
   saves_number: "存檔：{count}",
   saves_details: "查看存檔",
   saves_user: "使用者 {user}",

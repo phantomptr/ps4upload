@@ -14,7 +14,7 @@ const es: Translations = {
   app_version_short: "Versión {version}",
   // Home
   nav_home: "Inicio",
-  home_intro: "Tu PS4 de un vistazo: su asistente, unidades y temperaturas, lo que está en marcha y adónde ir después.",
+  home_intro: "Tu PS4 de un vistazo.",
   home_game_running: "Hay un juego o una app abiertos en la PS4",
   home_no_game_running: "No hay ningún juego abierto en la PS4",
   home_update_helper: "Actualizar el asistente",
@@ -522,6 +522,7 @@ const es: Translations = {
   saves_count: "Juegos con partidas: {count}",
   saves_reading: "Leyendo las partidas de la PS4…",
   saves_empty: "No hay partidas en esta PS4.",
+  saves_empty_hint: "En cuanto un juego guarde, aparecerá aquí.",
   saves_number: "Partidas: {count}",
   saves_details: "Ver las partidas",
   saves_user: "usuario {user}",
