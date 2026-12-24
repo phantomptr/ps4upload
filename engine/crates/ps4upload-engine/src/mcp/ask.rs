@@ -113,6 +113,27 @@ impl NoAnswer {
     }
 }
 
+impl NoAnswer {
+    /// What the AI agent is told, so that it does not say that the person refused.
+    pub(crate) fn for_the_agent(self) -> &'static str {
+        match self {
+            Self::TooSoon(_) => {
+                "Nothing was done: this AI app answered the question by itself, before the user \
+                 could have seen it. The user did not refuse. Tell them this, and that the app's \
+                 approval settings may be the reason (in Codex, Full Access answers every question \
+                 with no; \"on request\" shows them). Don't try it another way; they can do it in \
+                 PS4Upload themselves."
+            }
+            _ => {
+                "Nothing was done: the question to the user came back without a yes or a no. The \
+                 AI app closed it, or could not show it. The user did not refuse. Tell them this \
+                 and don't try it another way; they can do it in PS4Upload themselves, or ask you \
+                 to try again."
+            }
+        }
+    }
+}
+
 /// Only a sent form with the box ticked is a yes; everything else keeps the tool from running.
 fn verdict_of(answer: &Value) -> Verdict {
     match answer.get("action").and_then(Value::as_str) {
@@ -554,7 +575,11 @@ mod tests {
             let v = reply(&asks, &a, "me", &q["requestState"], answer);
             assert_eq!(v, Verdict::Unanswered(NoAnswer::TooSoon(what)));
             assert!(NoAnswer::TooSoon(what).for_log().contains(what));
+            assert!(NoAnswer::TooSoon(what)
+                .for_the_agent()
+                .contains("by itself"));
         }
+        assert!(!NoAnswer::Cancelled.for_the_agent().contains("by itself"));
         // A person's, a moment later.
         assert_eq!(timed(Verdict::Run, HUMAN, HUMAN), Verdict::Run);
         assert_eq!(

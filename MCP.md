@@ -64,6 +64,10 @@ codex mcp add ps4upload --url http://127.0.0.1:19310/mcp
 codex mcp list
 ```
 
+PS4Upload asks you before it uninstalls, deletes, overwrites or sends something. Codex shows that question
+only when its approvals are on (`approval_policy = "on-request"`). With **Full Access**
+(`approval_policy = "never"`) Codex answers no by itself, and nothing is done.
+
 ### OpenCode
 
 ```sh

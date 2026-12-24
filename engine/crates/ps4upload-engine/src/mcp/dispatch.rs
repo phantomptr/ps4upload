@@ -233,13 +233,7 @@ async fn call_tool(
                     "mcp: {name} did not run: the AI app's answer to the question was {}",
                     why.for_log()
                 );
-                return Ok(tools::ToolOutput::error(
-                    "Nothing was done: the question to the user came back without a yes or a no. \
-                     The AI app closed it, or could not show it. The user did not refuse. Tell \
-                     them this and don't try it another way; they can do it in PS4Upload \
-                     themselves, or ask you to try again.",
-                )
-                .to_result());
+                return Ok(tools::ToolOutput::error(why.for_the_agent()).to_result());
             }
             Verdict::Declined(how) => {
                 crate::log_info!("mcp: {name} did not run: the user said no ({how})");

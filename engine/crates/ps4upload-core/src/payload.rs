@@ -242,17 +242,31 @@ pub fn wait_port_closed(host: &str, port: u16, limit: Duration, lc: &Lifecycle) 
 
 /// After a helper agreed to stop: wait until it has really gone. `life`: it had the "still
 /// running" port before it was told to stop.
+///
+/// The next helper may open both ports again meanwhile (two sends in a row: it took over by
+/// itself). 9130 answering again after it was closed says so: the old one is gone, and waiting for
+/// 9131 to close would be waiting for a helper that is fine.
 fn wait_old_helper_gone(host: &str, life: bool, lc: &Lifecycle) {
     let gone = wait_port_closed(host, lc.helper_port, lc.exit_wait, lc);
     let port = if gone { "closed" } else { "still open" };
     if life {
         let started = Instant::now();
-        let ended = wait_port_closed(host, lc.life_port, lc.life_wait, lc);
+        let how = loop {
+            if !port_is_open(host, lc.life_port, lc.probe) {
+                break "gone";
+            }
+            if gone && port_is_open(host, lc.helper_port, lc.probe) {
+                break "gone, and the next one runs already";
+            }
+            if started.elapsed() >= lc.life_wait {
+                break "still there";
+            }
+            std::thread::sleep(lc.poll);
+        };
         crate::clog!(
             Info,
             "payload",
-            "old helper on {host}: port {port}; process {} after {:.1} s; waiting {} ms more",
-            if ended { "gone" } else { "still there" },
+            "old helper on {host}: port {port}; process {how} after {:.1} s; waiting {} ms more",
             started.elapsed().as_secs_f32(),
             lc.life_settle.as_millis()
         );
@@ -937,5 +951,47 @@ mod tests {
         // For good: it ends, and the new helper takes over by itself.
         let (n, took, agreed) = asked_until(vec![NoAnswer]);
         assert!(n > 1 && !agreed && took >= Duration::from_millis(600));
+    }
+
+    /// Two sends in a row: the helper between them opens both ports again while the old one is
+    /// waited for (9131 so soon that no look sees it closed).
+    #[test]
+    fn a_helper_that_took_over_meanwhile_is_not_waited_for() {
+        let (helper_l, helper_port) = listener();
+        let (_life, life_port) = listener();
+        let (port, loader) = fake_loader();
+        let lc = Lifecycle {
+            helper_port,
+            life_port,
+            life_wait: Duration::from_secs(20),
+            ..fast()
+        };
+        let held = Arc::new(Mutex::new(Some(helper_l)));
+        let shutdown: Shutdown = {
+            let held = held.clone();
+            Arc::new(move |_: &str| {
+                *held.lock().unwrap() = None;
+                let held = held.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(300));
+                    let next = TcpListener::bind(("127.0.0.1", helper_port)).unwrap();
+                    *held.lock().unwrap() = Some(next);
+                });
+                Asked::Agreed
+            })
+        };
+        let started = Instant::now();
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &elf(b"AVA1TRUST"),
+            &mut |_| {},
+            shutdown,
+            &lc,
+        )
+        .unwrap();
+        assert!(sent.evicted);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        loader.join().unwrap();
     }
 }
