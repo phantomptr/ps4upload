@@ -8,6 +8,7 @@ static unsigned g_wakes;       /* __atomic */
 static int64_t g_rest_asked_s; /* __atomic: wall clock, 0 = never */
 static int g_have;
 static int64_t g_real, g_mono;
+static int64_t g_owed, g_woke_mono; /* wake_catches_up */
 
 static int64_t clock_s(clockid_t id) {
     struct timespec ts;
@@ -39,7 +40,14 @@ int wake_look_at(int64_t real_s, int64_t mono_s) {
     g_have = 1;
     g_real = real_s;
     g_mono = mono_s;
+    if (wake_catches_up(saw, dr, dm, g_owed, mono_s - g_woke_mono)) {
+        g_owed = 0;
+        fprintf(stderr, "[power] the clock caught up %lld s with the rest just over\n", (long long)(dr - dm));
+        return WAKE_STEADY;
+    }
     if (saw == WAKE_REST || saw == WAKE_REST_UNSURE) {
+        g_owed = dm > dr ? dm - dr : 0;
+        g_woke_mono = mono_s;
         unsigned n = __atomic_add_fetch(&g_wakes, 1, __ATOMIC_ACQ_REL);
         __atomic_store_n(&g_rest_asked_s, (int64_t)0, __ATOMIC_RELEASE);
         fprintf(stderr, "[power] woke from rest after %lld s%s (wake %u)\n", (long long)(dr > dm ? dr : dm),

@@ -1,13 +1,13 @@
 //! A PS4 on its way into rest mode. It says "standby" at once, and its helper goes on answering for
 //! some 20 seconds. A PS4 Pro (9.00) that was given work in between dropped off the network and
 //! needed its power button. So nothing starts by itself on a PS4 that says it rests, however well its
-//! helper still answers: not the queue, not an automatic backup.
+//! helper still answers: not the queue, not an automatic backup. The same after a restart or power-off.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// How long after this engine sent a PS4 to rest its helper's answers count for nothing: where the
+/// How long after this engine sent a PS4 to rest, restarted it or turned it off its helper's answers count for nothing: where the
 /// PS4's own word is lost on the way (Docker, a VPN), this is all there is to go by.
 const AFTER_REST: Duration = Duration::from_secs(60);
 
@@ -20,7 +20,7 @@ fn key(addr: &str) -> String {
     ps4upload_ava1::client::host_of(addr).to_ascii_lowercase()
 }
 
-/// This engine just sent the PS4 at `addr` to rest mode.
+/// This engine just sent the PS4 at `addr` to rest mode, restarted it or turned it off.
 pub(crate) fn sent_to_rest(addr: &str) {
     let mut all = sent().lock().unwrap_or_else(|e| e.into_inner());
     all.retain(|_, t| t.elapsed() < AFTER_REST);

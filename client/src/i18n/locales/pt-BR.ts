@@ -387,7 +387,7 @@ const ptBR: Translations = {
   err_unsupported: "O assistente deste PS4 não consegue fazer isso. Envie o assistente mais recente pela tela Conexão.",
   err_local_only: "Só o computador em que o PS4Upload roda pode fazer isso.",
   err_busy: "O PS4 está ocupado. Tente de novo daqui a pouco.",
-  err_falling_asleep: "O PS4 está entrando no modo de repouso. Tente de novo quando ele estiver ligado.",
+  err_falling_asleep: "O PS4 está entrando no modo de repouso ou desligando. Tente de novo quando ele estiver ligado.",
   err_not_found: "Isso não está mais lá. Atualize e tente de novo.",
   err_console_unreachable: "O PS4 não está respondendo. Confira se ele está ligado e na mesma rede.",
   err_details: "Detalhes: {details}",

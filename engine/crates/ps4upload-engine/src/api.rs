@@ -1163,7 +1163,7 @@ pub struct PowerBody {
 
 /// Nothing starts by itself on a PS4 that falls asleep (falls_asleep.rs).
 fn left_for_rest(op: &str, addr: &str) {
-    if op == "rest" {
+    if matches!(op, "rest" | "off" | "reboot") {
         crate::falls_asleep::sent_to_rest(addr);
     }
 }

@@ -31,8 +31,19 @@ const AVA1_TRUST_MAGIC: &[u8] = b"AVA1TRUST";
 /// The marker the PS4 helper carries in its read-only data, followed by its version and a `;`.
 pub const HELPER_VERSION_MARKER: &[u8] = b"PS4UPLOAD_HELPER_VERSION=";
 
-/// The caller's `node.shutdown` to the helper at a host: true when the helper agreed to exit.
-pub type Shutdown = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+/// What came of asking a running helper to stop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    /// It agreed to exit.
+    Agreed,
+    /// It said no (it does not know this computer, say): asking again changes nothing.
+    Refused,
+    /// Nothing answered, so it may never have been asked.
+    NoAnswer,
+}
+
+/// The caller's `node.shutdown` to the helper at a host.
+pub type Shutdown = Arc<dyn Fn(&str) -> Asked + Send + Sync>;
 
 /// The timings of a send. [`Lifecycle::default`] is what the engine uses; tests shorten them.
 #[derive(Debug, Clone)]
@@ -47,6 +58,9 @@ pub struct Lifecycle {
     pub refused_retry: Duration,
     /// The longest the running helper is given to answer `node.shutdown`.
     pub evict_budget: Duration,
+    /// How long a helper that runs and gave no answer is asked again, and how often.
+    pub ask_again_for: Duration,
+    pub ask_again_every: Duration,
     /// For the OS to free 9130 after the old helper exits.
     pub evict_grace: Duration,
     /// How long a helper that agreed to stop is given to close 9130.
@@ -73,6 +87,8 @@ impl Default for Lifecycle {
             connect_timeout: Duration::from_secs(5),
             refused_retry: Duration::from_secs(8),
             evict_budget: Duration::from_secs(5),
+            ask_again_for: Duration::from_secs(14),
+            ask_again_every: Duration::from_millis(500),
             evict_grace: Duration::from_millis(600),
             exit_wait: Duration::from_secs(20),
             life_wait: Duration::from_secs(75),
@@ -255,14 +271,39 @@ fn wait_old_helper_gone(host: &str, life: bool, lc: &Lifecycle) {
 /// Asks the running helper to stop (within [`Lifecycle::evict_budget`]) and waits until it has
 /// gone. True when it agreed. A late answer changes nothing: a new helper that finds an old one
 /// alive takes over by itself.
+///
+/// One that runs and gave no answer is asked again for a while: a helper that has just started may
+/// not take connections yet, and the new one would then start next to it.
 fn evict_running_helper(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> bool {
     let life = port_is_open(host, lc.life_port, lc.probe);
-    let (tx, rx) = std::sync::mpsc::channel();
-    let (h, f) = (host.to_string(), shutdown.clone());
-    std::thread::spawn(move || {
-        let _ = tx.send(f(&h));
-    });
-    let acked = rx.recv_timeout(lc.evict_budget).unwrap_or(false);
+    let started = Instant::now();
+    let mut again = 0;
+    let acked = loop {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (h, f) = (host.to_string(), shutdown.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(f(&h));
+        });
+        match rx.recv_timeout(lc.evict_budget).unwrap_or(Asked::NoAnswer) {
+            Asked::Agreed => break true,
+            Asked::Refused => break false,
+            Asked::NoAnswer if !life || started.elapsed() >= lc.ask_again_for => break false,
+            Asked::NoAnswer => {}
+        }
+        std::thread::sleep(lc.ask_again_every);
+        // Closed by now: it stopped (one may exit before it answers).
+        if !port_is_open(host, lc.life_port, lc.probe) {
+            break false;
+        }
+        again += 1;
+    };
+    if again > 0 {
+        crate::clog!(
+            Info,
+            "payload",
+            "old helper on {host}: asked {again} more times, agreed: {acked}"
+        );
+    }
     std::thread::sleep(lc.evict_grace);
     if acked {
         wait_old_helper_gone(host, life, lc);
@@ -505,6 +546,8 @@ mod tests {
             refused_retry: Duration::ZERO,
             connect_timeout: Duration::from_secs(2),
             evict_budget: Duration::from_secs(2),
+            ask_again_for: Duration::from_millis(600),
+            ask_again_every: Duration::from_millis(20),
             evict_grace: Duration::from_millis(20),
             exit_wait: Duration::from_secs(3),
             life_wait: Duration::from_secs(3),
@@ -764,7 +807,7 @@ mod tests {
                     *life_closed.lock().unwrap() = Some(Instant::now());
                     drop(l);
                 });
-                true
+                Asked::Agreed
             })
         };
         let image = elf(b"PS4UPLOAD_HELPER_VERSION=0.1.0;");
@@ -803,7 +846,7 @@ mod tests {
             let held = held.clone();
             Arc::new(move |_: &str| {
                 drop(held.lock().unwrap().take());
-                true
+                Asked::Agreed
             })
         };
         let started = Instant::now();
@@ -828,7 +871,7 @@ mod tests {
             life_port: closed_port(),
             ..fast()
         };
-        let shutdown: Shutdown = Arc::new(|_: &str| false);
+        let shutdown: Shutdown = Arc::new(|_: &str| Asked::NoAnswer);
         let started = Instant::now();
         let sent = send_payload_with(
             "127.0.0.1",
@@ -842,5 +885,57 @@ mod tests {
         assert!(sent.helper && !sent.evicted);
         assert!(started.elapsed() < lc.no_life_settle);
         loader.join().unwrap();
+    }
+
+    /// Sends the helper while one runs that gives these answers; how often it was asked, how long
+    /// the send took and whether the old one agreed.
+    fn asked_until(answers: Vec<Asked>) -> (usize, Duration, bool) {
+        let (life_l, life_port) = listener();
+        let (port, loader) = fake_loader();
+        let lc = Lifecycle {
+            helper_port: closed_port(),
+            life_port,
+            ..fast()
+        };
+        let state = Arc::new(Mutex::new((0usize, Some(life_l))));
+        let shutdown: Shutdown = {
+            let state = state.clone();
+            Arc::new(move |_: &str| {
+                let mut s = state.lock().unwrap();
+                let a = answers[s.0.min(answers.len() - 1)];
+                s.0 += 1;
+                if a == Asked::Agreed {
+                    s.1 = None;
+                }
+                a
+            })
+        };
+        let started = Instant::now();
+        let sent = send_payload_with(
+            "127.0.0.1",
+            port,
+            &elf(b"AVA1TRUST"),
+            &mut |_| {},
+            shutdown,
+            &lc,
+        )
+        .unwrap();
+        let took = started.elapsed();
+        loader.join().unwrap();
+        let n = state.lock().unwrap().0;
+        (n, took, sent.evicted)
+    }
+
+    #[test]
+    fn a_running_helper_that_gave_no_answer_is_asked_again() {
+        use Asked::{Agreed, NoAnswer, Refused};
+        let (n, _, agreed) = asked_until(vec![NoAnswer, NoAnswer, Agreed]);
+        assert_eq!((n, agreed), (3, true));
+        // A no is a no.
+        let (n, _, agreed) = asked_until(vec![Refused]);
+        assert_eq!((n, agreed), (1, false));
+        // For good: it ends, and the new helper takes over by itself.
+        let (n, took, agreed) = asked_until(vec![NoAnswer]);
+        assert!(n > 1 && !agreed && took >= Duration::from_millis(600));
     }
 }

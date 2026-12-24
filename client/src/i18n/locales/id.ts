@@ -387,7 +387,7 @@ const id: Translations = {
   err_unsupported: "Helper di PS4 ini tidak bisa melakukannya. Kirim helper terbaru dari layar Koneksi.",
   err_local_only: "Hanya komputer tempat PS4Upload berjalan yang bisa melakukan ini.",
   err_busy: "PS4 sedang sibuk. Coba lagi sebentar lagi.",
-  err_falling_asleep: "PS4 sedang masuk ke mode istirahat. Coba lagi saat PS4 menyala.",
+  err_falling_asleep: "PS4 sedang masuk ke mode istirahat atau dimatikan. Coba lagi saat PS4 menyala.",
   err_not_found: "Sudah tidak ada. Muat ulang lalu coba lagi.",
   err_console_unreachable: "PS4 tidak menjawab. Pastikan PS4 menyala dan berada di jaringan yang sama.",
   err_details: "Detail: {details}",

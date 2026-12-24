@@ -278,7 +278,7 @@ static void serve(worker_t *w, int fd, uint32_t peer, uint64_t accepted) {
     /* The answer to the press itself is already on its way (this is the next page). */
     if (wake_falling_asleep()) {
         ava1_server_local_rpc_leave();
-        plain(fd, 503, "The PS4 is going into rest mode. This page works again when it is on.");
+        plain(fd, 503, "The PS4 is going into rest mode or turning off. This page works again when it is on.");
         goto out;
     }
     w->deadline = mono_ms() + SEND_MS;

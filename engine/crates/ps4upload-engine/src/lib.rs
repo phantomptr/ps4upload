@@ -202,7 +202,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use ps4upload_ava1::{classify, gen, Client};
-use ps4upload_core::payload::{self, Lifecycle, Shutdown};
+use ps4upload_core::payload::{self, Asked, Lifecycle, Shutdown};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -2058,8 +2058,15 @@ struct SendQuery {
 fn shutdown_hook(client: Option<Arc<Client>>) -> Shutdown {
     let handle = tokio::runtime::Handle::current();
     Arc::new(move |host: &str| match &client {
-        Some(c) => handle.block_on(c.node_shutdown(host)).is_ok(),
-        None => false,
+        Some(c) => match handle.block_on(c.node_shutdown(host)) {
+            Ok(()) => Asked::Agreed,
+            Err(e) => match ps4upload_ava1::classify(&e).reason {
+                ps4upload_ava1::client::UNREACHABLE
+                | ps4upload_ava1::client::HELPER_NOT_RUNNING => Asked::NoAnswer,
+                _ => Asked::Refused,
+            },
+        },
+        None => Asked::Refused,
     })
 }
 

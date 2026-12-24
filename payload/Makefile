@@ -56,7 +56,7 @@ SMB2_DIR := third_party/libsmb2
 SMB2_OBJS := $(patsubst $(SMB2_DIR)/lib/%.c,$(B)/smb2/%.o,$(wildcard $(SMB2_DIR)/lib/*.c))
 SMB2_CFLAGS = $(THIRD_CFLAGS) $(HEAP_RENAMES) -Os -DHAVE_CONFIG_H -I$(SMB2_DIR) -I$(SMB2_DIR)/include -I$(SMB2_DIR)/include/smb2
 
-SRCS := src/main.c src/start_trace.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
+SRCS := src/main.c src/start_trace.c src/data_root.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
         src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/pkg_parts.c src/pkg_serve.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/mounts.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/backup.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/console_hw.c src/ava1_glue.c \
         $(MINION_SRCS)
 
@@ -216,6 +216,8 @@ host-test:
 	./$(B)/host/klog_relay_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/wake_selftest tests/wake_selftest.c src/wake.c
 	./$(B)/host/wake_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/data_root_selftest tests/data_root_selftest.c src/data_root.c
+	./$(B)/host/data_root_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -I$(AVA1) -DPS4UPLOAD_TAKEOVER_DIR='"$(B)/host"' -o $(B)/host/takeover_selftest tests/takeover_selftest.c src/takeover.c -lpthread
 	./$(B)/host/takeover_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/power_tick_selftest tests/power_tick_selftest.c src/power_tick.c

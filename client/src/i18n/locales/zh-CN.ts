@@ -387,7 +387,7 @@ const zhCN: Translations = {
   err_unsupported: "这台 PS4 上的助手不支持此操作。请在连接页面发送最新的助手。",
   err_local_only: "只有运行 PS4Upload 的电脑才能执行此操作。",
   err_busy: "PS4 正忙。请稍后再试。",
-  err_falling_asleep: "PS4 正在进入休息模式。请在它开机后再试。",
+  err_falling_asleep: "PS4 正在进入休息模式或关机。请在它开机后再试。",
   err_not_found: "它已经不存在了。请刷新后重试。",
   err_console_unreachable: "PS4 没有响应。请确认它已开机并在同一网络中。",
   err_details: "详细信息：{details}",

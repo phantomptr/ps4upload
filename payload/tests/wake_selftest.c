@@ -35,6 +35,14 @@ int main(void) {
     CHECK(wake_look_at(r += 900, m += 1) == WAKE_REST && wake_count() == 2);
     CHECK(wake_look_at(r += 900, m += 1) == WAKE_REST_UNSURE && wake_count() == 3);
 
+    /* One wake whose clocks jump one after the other counts once; a rest of its own counts. */
+    CHECK(wake_look_at(r += 5, m += 167) == WAKE_REST && wake_count() == 4);
+    CHECK(wake_look_at(r += 1, m += 1) == WAKE_STEADY);
+    CHECK(wake_look_at(r += 171, m += 8) == WAKE_STEADY && wake_count() == 4);
+    CHECK(wake_look_at(r += 171, m += 8) == WAKE_REST_UNSURE && wake_count() == 5); /* paid already */
+    CHECK(wake_look_at(r += 5, m += 167) == WAKE_REST && wake_count() == 6);
+    CHECK(wake_look_at(r += 900, m += 1) == WAKE_REST_UNSURE && wake_count() == 7); /* another length */
+
     /* Falling asleep: from the ask until the wake is seen, never for good. */
     {
         int64_t t;

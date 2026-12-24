@@ -120,11 +120,20 @@ async fn power_control_reaches_the_ps4s_calls() {
         .unwrap();
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(count(Count::Reboots), reboots + 1);
+    // It is on its way down now: nothing new until it is back, and the reason is said. (The fake
+    // PS4 never goes: as if it had said no.)
+    let e = text(&c, gen::METHOD_POWER_CONTROL, json!({"op":"off"}))
+        .await
+        .unwrap_err();
+    assert!(e.to_string().contains("falling_asleep"), "{e}");
+    assert_eq!(count(Count::PowerOffs), offs);
+    unsafe { ffi::wake_rest_refused() };
     let r = text(&c, gen::METHOD_POWER_CONTROL, json!({"op":"off"}))
         .await
         .unwrap();
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(count(Count::PowerOffs), offs + 1);
+    unsafe { ffi::wake_rest_refused() };
     let r = text(&c, gen::METHOD_POWER_CONTROL, json!({"op":"explode"}))
         .await
         .unwrap();

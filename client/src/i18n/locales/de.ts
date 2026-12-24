@@ -387,7 +387,7 @@ const de: Translations = {
   err_unsupported: "Der Helfer auf dieser PS4 kann das nicht. Sende im Bildschirm Verbindung den neuesten Helfer.",
   err_local_only: "Das geht nur an dem Computer, auf dem PS4Upload läuft.",
   err_busy: "Die PS4 ist gerade beschäftigt. Versuche es gleich noch einmal.",
-  err_falling_asleep: "Die PS4 geht gerade in den Ruhemodus. Versuche es noch einmal, wenn sie an ist.",
+  err_falling_asleep: "Die PS4 geht gerade in den Ruhemodus oder schaltet sich aus. Versuche es noch einmal, wenn sie an ist.",
   err_not_found: "Das ist nicht mehr da. Aktualisiere und versuche es erneut.",
   err_console_unreachable: "Die PS4 antwortet nicht. Prüfe, ob sie eingeschaltet und im selben Netzwerk ist.",
   err_details: "Details: {details}",

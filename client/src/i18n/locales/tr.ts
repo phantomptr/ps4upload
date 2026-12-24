@@ -387,7 +387,7 @@ const tr: Translations = {
   err_unsupported: "Bu PS4'teki yardımcı bunu yapamıyor. Bağlantı ekranından en son yardımcıyı gönderin.",
   err_local_only: "Bunu yalnızca PS4Upload'ın çalıştığı bilgisayar yapabilir.",
   err_busy: "PS4 meşgul. Biraz sonra yeniden deneyin.",
-  err_falling_asleep: "PS4 dinlenme moduna geçiyor. Açıldığında yeniden deneyin.",
+  err_falling_asleep: "PS4 dinlenme moduna geçiyor veya kapanıyor. Açıldığında yeniden deneyin.",
   err_not_found: "Artık orada değil. Yenileyin ve yeniden deneyin.",
   err_console_unreachable: "PS4 yanıt vermiyor. Açık ve aynı ağda olduğunu kontrol edin.",
   err_details: "Ayrıntılar: {details}",

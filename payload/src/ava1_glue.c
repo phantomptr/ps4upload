@@ -48,6 +48,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_data.h"
 #include "ava1_events.h"
+#include "ava1_job.h"
 #include "ava1_server.h"
 #include "ava1_store.h"
 #include "ava1_trust.h"
@@ -316,25 +317,51 @@ static int text_rc(int rc, uint8_t *out, size_t cap, size_t *out_len) {
 }
 
 /* What is still answered while the PS4 goes into rest mode (wake.h): who this is, how it is, its own
- * stop, and what devices keep each other told with. Nothing that reads a drive or asks Sony's
- * libraries for something. */
-static int answers_falling_asleep(uint16_t method) {
+ * stop, what devices keep each other told with, and what carries on, ends or finishes something that
+ * runs: a folder being restored file by file, or a copy whose connection was lost and that is sent
+ * again under its id, must not be cut in half by this. Nothing that starts or looks for something. */
+static int answers_falling_asleep(uint16_t method, const uint8_t *body, uint32_t body_len) {
+    const uint8_t *id = NULL;
+    ava1_job_copy_t copy;
+    ava1_job_run_t run;
+    ava1_job_t *j;
     switch (method) {
+    case AVA1_METHOD_JOB_STATUS:
+    case AVA1_METHOD_JOB_CANCEL:
+    case AVA1_METHOD_JOB_LIST:
+    case AVA1_METHOD_JOB_PARKED:
+    case AVA1_METHOD_JOB_DISCARD:
+    case AVA1_METHOD_FS_WRITE:
+    case AVA1_METHOD_FS_MKDIR:
+    case AVA1_METHOD_FS_RENAME:
+    case AVA1_METHOD_INSTALL_CANCEL:
+    case AVA1_METHOD_RP_CANCEL:
+    case AVA1_METHOD_MESH_LOCK:
     case AVA1_METHOD_NODE_INFO:
     case AVA1_METHOD_NODE_STATUS:
     case AVA1_METHOD_NODE_SHUTDOWN:
     case AVA1_METHOD_TIME_GET:
     case AVA1_METHOD_MESH_HELLO:
     case AVA1_METHOD_MESH_STATE: return 1;
+    case AVA1_METHOD_JOB_COPY:
+        if (g_data_on && ava1_job_copy_decode(body, body_len, &copy) == 0) id = copy.job_id;
+        break;
+    case AVA1_METHOD_JOB_RUN:
+        if (g_data_on && ava1_job_run_decode(body, body_len, &run) == 0) id = run.job_id;
+        break;
     default: return 0;
     }
+    j = id ? ava1_job_find(id) : NULL;
+    if (!j) return 0;
+    ava1_job_put(j);
+    return 1;
 }
 
 static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t *out, size_t cap, size_t *out_len) {
     __atomic_add_fetch(&g_calls, 1, __ATOMIC_RELAXED);
     PLOG(PLOG_TRACE, PLOG_API, "method %u, %u-byte body", (unsigned)method, (unsigned)body_len);
-    if (wake_falling_asleep() && !answers_falling_asleep(method)) {
-        PLOG(PLOG_DEBUG, PLOG_API, "method %u refused: the PS4 is going into rest mode", (unsigned)method);
+    if (wake_falling_asleep() && !answers_falling_asleep(method, body, body_len)) {
+        PLOG(PLOG_DEBUG, PLOG_API, "method %u refused: the PS4 is going into rest mode or turning off", (unsigned)method);
         return mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "falling_asleep");
     }
     /* The data plane first: its methods (job.*, disk.calibrate, c2c.*) win. -1: not one of them. */

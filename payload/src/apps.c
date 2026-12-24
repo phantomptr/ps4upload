@@ -334,7 +334,7 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     if (apps_json_str(body, len, "op", op, sizeof op) != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     if (strcmp(op, "tick") == 0) return apps_tick(out, cap, out_len);
-    if (strcmp(op, "rest") == 0) wake_note_rest();
+    if (strcmp(op, "rest") == 0 || strcmp(op, "reboot") == 0 || strcmp(op, "off") == 0) wake_note_rest();
     pthread_mutex_lock(&g_sony);
     start_tracef("SONY power %s begin", op);
     if (strcmp(op, "reboot") == 0) rc = sceSystemServiceRequestReboot();
@@ -345,7 +345,7 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     }
     pthread_mutex_unlock(&g_sony);
-    if (rc != 0 && strcmp(op, "rest") == 0) wake_rest_refused();
+    if (rc != 0) wake_rest_refused();
     start_tracef("SONY power %s end rc=0x%x", op, (unsigned)rc);
     fprintf(stderr, "[power] %s: rc=0x%x\n", op, (unsigned)rc);
     if (rc == 0) return reply(out, cap, out_len, "{\"ok\":true}");

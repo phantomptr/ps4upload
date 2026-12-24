@@ -32,6 +32,8 @@ pub mod ffi {
         pub fn ctest_notification_count() -> u32;
         pub fn ctest_last_notification(out: *mut c_char, cap: usize);
         pub fn ctest_set_neo(neo: c_int);
+        /// wake.c: the PS4 said no to the rest, restart or power-off just asked for.
+        pub fn wake_rest_refused();
         pub fn ctest_set_temps(cpu: c_int, soc: c_int, rc: c_int);
         pub fn ctest_set_msgbuf(text: *const c_char);
         pub fn ctest_killed(out: *mut c_int, cap: u32) -> u32;

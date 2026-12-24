@@ -387,7 +387,7 @@ const zhTW: Translations = {
   err_unsupported: "這台 PS4 上的小幫手無法執行這個動作。請在連線畫面傳送最新的小幫手。",
   err_local_only: "只有執行 PS4Upload 的電腦才能這麼做。",
   err_busy: "PS4 正在忙碌。請稍後再試一次。",
-  err_falling_asleep: "PS4 正在進入休息模式。請在它開機後再試一次。",
+  err_falling_asleep: "PS4 正在進入休息模式或關機。請在它開機後再試一次。",
   err_not_found: "它已經不在了。請重新整理後再試一次。",
   err_console_unreachable: "PS4 沒有回應。請確認它已開機並在同一個網路中。",
   err_details: "詳細資訊：{details}",

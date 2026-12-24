@@ -389,7 +389,7 @@ const en: Translations = {
   err_unsupported: "The helper on this PS4 can't do that. Send the latest helper from the Connection screen.",
   err_local_only: "Only the computer PS4Upload runs on can do this.",
   err_busy: "The PS4 is busy. Try again in a moment.",
-  err_falling_asleep: "The PS4 is going into rest mode. Try again when it is on.",
+  err_falling_asleep: "The PS4 is going into rest mode or turning off. Try again when it is on.",
   err_not_found: "It isn't there anymore. Refresh and try again.",
   err_console_unreachable: "The PS4 isn't answering. Check that it is on and on the same network.",
   err_details: "Details: {details}",

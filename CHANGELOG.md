@@ -73,7 +73,8 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
 - **Nothing starts on a PS4 that is falling asleep.** It says it is in rest mode at once, but still answers
   for some 20 seconds. In a test, work that began in that time was followed by a PS4 that needed its power
   button. The app now waits, and the helper on the PS4 takes on nothing new until the PS4 is on again,
-  whichever app or device asks. Not tested on a PS4 yet.
+  whichever app or device asks. The same goes for a restart or power-off. What already runs may finish.
+  Not tested on a PS4 yet.
 - **Scheduled rest mode is more careful:** the PS4 stays on while a game is open or someone uses Remote Play
   or a room, and running work is waited for, also from another device.
 - **A room opens only when you press the button,** and its link works for as long as the room is open.
@@ -82,6 +83,10 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   that the uninstall failed when it had worked.
 - **Two helpers sent at the same moment no longer get in each other's way.** The one that came second could
   wait for a minute and a half before it gave up.
+- **"Helper could not start" can fix itself.** When the helper's folder on the PS4 (`/data/ps4upload`) is
+  damaged, or a file sits in its place, the helper now moves it aside to `/data/ps4upload.broken-<time>` and
+  makes a new one. Nothing is deleted, but the helper then starts fresh, and its settings and backups are in
+  the moved folder. Not tested on a PS4 yet.
 - **A friend who leaves a room is gone at once.** The message could get lost on the way, and you saw them as
   reconnecting while their place stayed taken.
 - **A VPN is no longer taken for your PS4.** Some VPNs answer on every port, and the search listed such an

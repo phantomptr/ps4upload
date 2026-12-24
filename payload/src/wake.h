@@ -34,6 +34,18 @@ static inline int wake_classify(int64_t real_s, int64_t mono_s, int rest_sign) {
     return WAKE_STEADY;
 }
 
+/* A wake can show on the monotonic clock at once and on the wall clock only seconds later (seen on a PS5:
+ * +167 s, then +171 s six seconds on). `owed_s`: how far the wall clock was behind at that wake,
+ * `since_s`: how long ago it was. A wall clock that now runs ahead by the same amount catches up with
+ * that rest and is no second one. */
+#define WAKE_CATCH_UP_S 60
+#define WAKE_CATCH_UP_SLACK_S 15
+static inline int wake_catches_up(int saw, int64_t real_s, int64_t mono_s, int64_t owed_s, int64_t since_s) {
+    int64_t off = real_s - mono_s - owed_s;
+    return saw == WAKE_REST_UNSURE && owed_s > 0 && since_s < WAKE_CATCH_UP_S && off <= WAKE_CATCH_UP_SLACK_S &&
+           off >= -WAKE_CATCH_UP_SLACK_S;
+}
+
 /* One look at the clocks; from one thread only, every few seconds at most (a minute between two
  * looks would read as a rest). Returns what it saw (WAKE_*). */
 int wake_look(void);
@@ -41,17 +53,17 @@ int wake_look(void);
 int wake_look_at(int64_t real_s, int64_t mono_s);
 /* Wakes seen since the helper started. Any thread. */
 unsigned wake_count(void);
-/* The app asked for rest mode through this helper. Any thread. */
+/* Rest mode, a restart or power-off was asked for through this helper. Any thread. */
 void wake_note_rest(void);
 /* The PS4 said no to it: nothing is falling asleep. Any thread. */
 void wake_rest_refused(void);
-/* After a rest was asked for the PS4 shuts down piece by piece for some 20 seconds, with this helper
+/* After a rest, a restart or power-off was asked for the PS4 shuts down piece by piece for some 20 seconds, with this helper
  * still running and answering. A PS4 Pro (9.00) that was given work then dropped off the network and
  * needed its power button. So from the ask until a wake is seen the helper takes on nothing new
- * (ava1_glue.c, minion_server.c, minion_queue.c). At most this long: a rest the PS4 never went into must
+ * (ava1_glue.c, minion_server.c, minion_queue.c); what runs may finish. At most this long: a rest the PS4 never went into must
  * not leave a helper that refuses everything. */
 #define WAKE_FALLING_S 90
-/* Whether the PS4 is on its way into rest mode. Any thread. */
+/* Whether the PS4 is on its way into rest mode, or off. Any thread. */
 int wake_falling_asleep(void);
 /* [wake_falling_asleep] with the wall clock given (the host test). */
 int wake_falling_asleep_at(int64_t real_s);
