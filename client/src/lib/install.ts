@@ -4,7 +4,7 @@
  * store that reads the queue is state/installQueue.ts; lib/install.test.ts covers this.
  */
 import type { PackageType, QueueItem } from "../api/engine";
-import { explainInstallCode, explainReason, installCodeKey, type PlainError } from "./errorText";
+import { explainInstallCode, explainReason, installCodeKey, type PlainError, partName } from "./errorText";
 
 /** Where the package is: on this computer (Stream & install) or already on the PS4. */
 export type InstallSource = "computer" | "console";
@@ -154,10 +154,6 @@ function count(v: unknown): number {
 
 /** The part a refusal of a package in parts is about: what follows the first ": " of the engine's
  *  words (its file name, which may have one too). */
-export function partName(message: string): string {
-  const at = message.indexOf(": ");
-  return at < 0 ? "?" : message.slice(at + 2);
-}
 
 /** What to do about a code this app has no words for: more than the bare code. */
 const unknownCode = (code: string) => (installCodeKey(code) ? undefined : "install_err_unknown_code");

@@ -33,7 +33,7 @@ function ToastItem({ toast }: { toast: Toast }) {
   const { color, Icon, role } = TONES[toast.tone];
   const good = toast.tone === "success" || toast.tone === "info";
   const what = toast.kind ? tr(`activity_kind_${toast.kind}`) : "";
-  const title = toast.text ?? tr(good ? "toast_job_done" : "toast_job_failed", { what });
+  const title = toast.text ?? tr(good ? "toast_job_done" : "toast_job_failed", { what }) + (toast.count ? ` (${toast.count})` : "");
   const error = toast.errorKey ? tr(toast.errorKey) : toast.error;
   return (
     <div

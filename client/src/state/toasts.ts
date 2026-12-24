@@ -6,7 +6,7 @@
  *
  * Four tones, each with its own time on screen: info 4 s, success 3 s, warn 6 s, critical stays
  * until closed. At most MAX_SHOWN show at once, the newest; older ones wait behind them until
- * a shown one goes. Each message's time starts when it is made, so one that waited behind newer
+ * a shown one goes. Jobs of one kind that end well while such a message is up are counted in it. Each message's time starts when it is made, so one that waited behind newer
  * ones still goes on time instead of showing up minutes later. Errors are not messages: they are said
  * where they happened and kept in the bell (state/notifications.ts); a job that failed is a warn.
  */
@@ -30,6 +30,8 @@ export interface Toast {
   /** The job it is about; none for a plain message (`text`). */
   kind?: ActivityKind;
   label: string;
+  /** How many jobs of this kind it stands for (`label` is the newest); none: one. */
+  count?: number;
   /** A message of its own instead of "<job> finished" (rest mode after the jobs, say). */
   text?: string;
   /** What went wrong, for a failed job. */
@@ -120,6 +122,15 @@ export const useToasts = create<ToastsState>((set, get) => {
   return {
     toasts: [],
     push: (t) => {
+      // Several of one kind that end one after another (five files sent to a folder) are one message
+      // with a number: stacked, they covered the list they were about.
+      const same = t.kind && t.tone === "success" && !t.text ? get().toasts.find((x) => x.kind === t.kind && x.tone === "success" && !x.text) : undefined;
+      if (same) {
+        clearTimer(same.id);
+        set({ toasts: get().toasts.map((x) => (x.id === same.id ? { ...x, label: t.label, count: (x.count ?? 1) + 1 } : x)) });
+        startShown();
+        return same.id;
+      }
       const id = next++;
       const duration = t.duration === undefined ? TONE_DURATION[t.tone] : t.duration;
       set({ toasts: [...get().toasts, { ...t, id, duration }] });

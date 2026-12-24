@@ -308,6 +308,11 @@ function joinDetails(...parts: (string | undefined)[]): string {
   return all.length > 300 ? `${all.slice(0, 299)}…` : all;
 }
 
+export function partName(message: string): string {
+  const at = message.indexOf(": ");
+  return at < 0 ? "?" : message.slice(at + 2);
+}
+
 /** A failure the engine reported by its reason token and text (a call's body, a transfer). */
 export function explainReason(
   reason: string | undefined,
@@ -315,6 +320,9 @@ export function explainReason(
   code?: string,
 ): PlainError {
   const details = joinDetails(reason, code, message);
+  // A package in parts: which file it is about is in the engine's words.
+  if (reason === "part_missing" || reason === "part_size" || reason === "part_foreign")
+    return { key: `pkg_${reason}`, params: { file: partName(message) }, details: "" };
   if (reason === "refused" || reason === undefined || reason === "") {
     if (code) {
       const key = installCodeKey(code);

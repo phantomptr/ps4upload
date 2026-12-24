@@ -78,6 +78,22 @@ describe("the message line", () => {
     expect(texts()).toEqual(["c"]);
   });
 
+  it("jobs of one kind that end well one after another are one message with a number", () => {
+    const push = useToasts.getState().push;
+    const first = push({ tone: "success", kind: "upload", label: "a.bin" });
+    push({ tone: "warn", kind: "upload", label: "b.bin" }); // what failed keeps its own
+    push({ tone: "success", kind: "install", label: "c.pkg" });
+    expect(push({ tone: "success", kind: "upload", label: "d.bin" })).toBe(first);
+    push({ tone: "success", kind: "upload", label: "e.bin" });
+    expect(useToasts.getState().toasts.map((t) => [t.label, t.count])).toEqual([
+      ["e.bin", 3],
+      ["b.bin", undefined],
+      ["c.pkg", undefined],
+    ]);
+    // Closed: the next one starts again.
+    useToasts.getState().dismiss(first);
+    expect(push({ tone: "success", kind: "upload", label: "f.bin" })).not.toBe(first);
+  });
   it("closing one lets the next in", () => {
     const ids = ["a", "b", "c", "d"].map((t) => pushNotice("warn", t));
     useToasts.getState().dismiss(ids[2]);

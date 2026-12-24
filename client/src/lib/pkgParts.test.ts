@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fromQueueItem, partName } from "./install";
+import { explainReason, partName } from "./errorText";
+import { fromQueueItem } from "./install";
 import { comesWithFirstPart, isCountedFirst, isInstallPath, mayBeLaterPart } from "./pkgParts";
 
 const named = (...names: string[]) => names.map((name) => ({ name }));
@@ -33,6 +34,8 @@ describe("a package in parts on the PS4", () => {
   it("names the part the PS4 is missing, whatever its name is", () => {
     expect(partName("a part of this package is missing: My: game_2.pkg")).toBe("My: game_2.pkg");
     expect(partName("odd")).toBe("?");
+    // Everywhere else it is shown too (the install history said "That didn't work").
+    expect(explainReason("part_missing", "a part of this package is missing: Game.pkg.002")).toEqual({ key: "pkg_part_missing", params: { file: "Game.pkg.002" }, details: "" });
     const row = fromQueueItem({
       id: "q",
       console: "a",
