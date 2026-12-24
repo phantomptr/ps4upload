@@ -73,7 +73,7 @@ test("Connection: nothing on 9021 starts the ELF loader through GoldHEN, then se
   allow(/status of 502/);
   await seedConsole(page);
   const seen = await closedPs4(page, { firmware: "9.00" });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await page.getByRole("button", { name: "Send helper" }).click();
   await expect(card(page)).toContainText("Nothing answered on port 9021: no ELF loader runs on the PS4.");
   await expect(card(page)).toContainText("With nexHEN: wait until its notifications stop");
@@ -94,8 +94,8 @@ test("said once that GoldHEN runs there, one press on Home starts the ELF loader
   allow(/status of 502/);
   await seedConsole(page);
   const seen = await closedPs4(page, { firmware: "9.00", kept: "v0.7" });
-  await openScreen(page, "/connection", "Connection");
-  await page.getByTestId("loader-port-row").getByText("Loader port: 9021").click();
+  await openScreen(page, "/connection", "Consoles");
+  await page.getByTestId("loader-port-row-toggle").click();
   await page.getByTestId("loader-host").getByLabel("GoldHEN").check();
   await expect(page.getByText("the app starts the ELF loader through GoldHEN first")).toBeVisible();
   expect(seen.helper).toEqual([]);
@@ -134,7 +134,7 @@ test("Connection: an old firmware gets v0.4, not the newer copy kept here", asyn
   allow(/status of 502/);
   await seedConsole(page);
   const seen = await closedPs4(page, { firmware: "5.05", kept: "v0.7" });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await page.getByRole("button", { name: "Send helper" }).click();
   await start(page).click();
   await expect(page.getByText("Helper sent", { exact: false })).toBeVisible({ timeout: 15000 });
@@ -148,7 +148,7 @@ test("Connection: a firmware that is not known is asked for, never guessed", asy
   allow(/status of 502/);
   await seedConsole(page);
   const seen = await closedPs4(page, { no9090: true });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await page.getByRole("button", { name: "Send helper" }).click();
   await expect(card(page).getByTestId("loader-firmware")).toContainText("Which firmware is on the PS4?");
   await expect(start(page)).toHaveCount(0);
@@ -170,7 +170,7 @@ test("Connection: a firmware that is not known is asked for, never guessed", asy
 for (const where of ["the update banner", "Connection"] as const) {
   const sendFrom = async (page: Page) => {
     if (where === "Connection") {
-      await openScreen(page, "/connection", "Connection");
+      await openScreen(page, "/connection", "Consoles");
       await page.getByRole("button", { name: "Send helper" }).click();
     } else {
       await openScreen(page, "/files", "Files");

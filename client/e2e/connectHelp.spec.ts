@@ -42,12 +42,15 @@ test("a saved PS4 found at a new address is updated, not added a second time", a
     if (path === "/api/consoles/discover") return { body: { consoles: [{ addr: at, name: "PS4-123", host_id: "A1B2C3D4E5F6", helper_running: true }] } };
     return undefined;
   });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
+  await page.getByTestId("consoles-add-open").click();
   const row = page.getByTestId("found-consoles").getByRole("listitem");
   await expect(row).toContainText(`This is ${TEST_PS4.name}, at a new address (it was ${TEST_PS4.addr}).`);
   await expect(row.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
   await row.getByRole("button", { name: "Update address" }).click();
-  await expect(row.getByRole("button", { name: "Added" })).toBeVisible();
+  // Its card is at the new address, and the sheet is gone.
+  await expect(page.getByTestId("consoles-reach-home")).toContainText(at);
+  await expect(page.getByTestId("consoles-add")).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.consoles.v1") ?? "{}"));
   expect(saved).toEqual({ consoles: [{ addr: at, name: TEST_PS4.name }], selected: at });
   expect(errors).toEqual([]);
@@ -59,8 +62,9 @@ for (const width of [1280, 390]) {
     await mockEngine(page, (path) => (path === "/api/ps4/status" ? NOT_RUNNING : undefined));
     const main = page.getByRole("main").locator("a, button").filter({ visible: true });
     const primary = () => main.evaluateAll((els) => els.filter((e) => e.className.includes("var(--accent-fill)")).map((e) => e.textContent?.trim()));
-    await openScreen(page, "/connection", "Connection");
-    await expect.poll(primary).toEqual(["Set up step by step"]);
+    await openScreen(page, "/connection", "Consoles");
+    // None yet: the sheet is open by itself, over the one button that opens it again.
+    await expect.poll(primary).toEqual(["Add a PS4"]);
     await page.getByLabel("PS4 IP address").fill(TEST_PS4.addr);
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect.poll(primary).toEqual(["Send helper"]);

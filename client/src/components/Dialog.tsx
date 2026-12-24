@@ -30,8 +30,8 @@ export function Dialog({
   describedBy?: string;
   /** What gets focus when it opens; the first control by default. */
   initialFocusRef?: RefObject<HTMLElement | null>;
-  /** A wide box, for a picture or a video. */
-  wide?: boolean;
+  /** A wide box, for a picture or a video; "form": room for a sheet with a few sections. */
+  wide?: boolean | "form";
   /** Buttons along the bottom, under a line. */
   footer?: ReactNode;
   /** An icon before the title. */
@@ -75,7 +75,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={describedBy}
         tabIndex={-1}
-        className={(wide ? "max-w-5xl " : "max-w-md ") + "anim-pop surface-panel surface-float flex max-h-[min(90dvh,calc(100dvh-var(--safe-top)-var(--safe-bottom)-1.5rem))] w-full flex-col overflow-hidden shadow-[var(--shadow-2)] outline-none"}
+        className={(wide === "form" ? "max-w-2xl " : wide ? "max-w-5xl " : "max-w-md ") + "anim-pop surface-panel surface-float flex max-h-[min(90dvh,calc(100dvh-var(--safe-top)-var(--safe-bottom)-1.5rem))] w-full flex-col overflow-hidden shadow-[var(--shadow-2)] outline-none"}
       >
         <header className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-3.5">
           <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-base font-semibold leading-snug tracking-[-0.01em]">

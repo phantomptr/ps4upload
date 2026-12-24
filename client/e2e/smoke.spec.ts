@@ -25,7 +25,7 @@ const SIDEBAR: (string | [string, string])[] = [
   "Payloads",
   "Accounts",
   "Backup & Restore",
-  "Connection",
+  ["Connection", "Consoles"],
   "Activity & Logs",
   "Notifications",
   "Settings",
@@ -42,6 +42,10 @@ async function clickThrough(page: Page): Promise<void> {
     const [link, title] = typeof entry === "string" ? [entry, entry] : entry;
     await nav.getByRole("link", { name: link, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+    // With no PS4 on the list, adding one opens by itself there.
+    const add = page.getByTestId("consoles-add");
+    if (await add.isVisible()) await page.getByTestId("dialog-close").click();
+    await expect(add).toHaveCount(0);
   }
   for (const tab of HELP_TABS) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
@@ -60,7 +64,10 @@ test("every screen renders with no PS4 added yet", async ({ page }) => {
   await mockEngine(page);
   // With no PS4, Play opens on Rooms, which asks the rooms hub.
   await busyHub(page);
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
+  // With none on the list, adding one opens by itself.
+  await expect(page.getByTestId("consoles-add")).toBeVisible();
+  await page.getByTestId("dialog-close").click();
   await clickThrough(page);
   expect(errors).toEqual([]);
 });
@@ -69,8 +76,8 @@ test("every screen renders with a PS4 whose helper answers", async ({ page }) =>
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/connection", "Connection");
-  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await openScreen(page, "/connection", "Consoles");
+  await expect(page.getByTestId("console-card-status")).toHaveText(`Online · Home network ${TEST_PS4.addr}`);
   await clickThrough(page);
   // Transfers is Activity & Logs › Tasks › Now.
   await openScreen(page, "/transfers", "Activity & Logs");
@@ -188,14 +195,19 @@ test("Connection renames a saved PS4, stops its helper after asking, and forgets
   const { errors } = watchErrors(page);
   await seedConsole(page);
   const asked = await mockEngine(page);
-  await openScreen(page, "/connection", "Connection");
-  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await openScreen(page, "/connection", "Consoles");
+  await expect(page.getByTestId("console-card-status")).toHaveText(`Online · Home network ${TEST_PS4.addr}`);
 
-  await page.getByRole("button", { name: `Rename ${TEST_PS4.name}` }).click();
+  const card = page.getByTestId("console-card");
+  const menu = async (name: string, item: string) => {
+    await card.getByRole("button", { name: `Options for ${name}` }).click();
+    await page.getByRole("menuitem", { name: item, exact: true }).click();
+  };
+  await menu(TEST_PS4.name, "Rename");
   const field = page.getByRole("textbox", { name: `New name for ${TEST_PS4.name}` });
   await field.fill("Bedroom");
   await field.press("Enter");
-  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Bedroom" })).toBeVisible();
 
   await page.getByRole("button", { name: "Stop helper" }).click();
   const stop = page.getByRole("alertdialog", { name: "Stop the helper?" });
@@ -203,14 +215,14 @@ test("Connection renames a saved PS4, stops its helper after asking, and forgets
   await expect(page.getByText("The helper is stopped.", { exact: false })).toBeVisible();
   expect(asked).toContain("/api/ps4/shutdown");
 
-  await page.getByRole("button", { name: "Forget Bedroom?" }).click();
+  await menu("Bedroom", "Forget");
   const forget = page.getByRole("alertdialog", { name: "Forget Bedroom?" });
   await expect(forget.getByText("Nothing changes on the PS4", { exact: false })).toBeVisible();
   await forget.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toBeVisible();
-  await page.getByRole("button", { name: "Forget Bedroom?" }).click();
+  await expect(card.getByRole("heading", { name: "Bedroom" })).toBeVisible();
+  await menu("Bedroom", "Forget");
   await page.getByRole("alertdialog", { name: "Forget Bedroom?" }).getByRole("button", { name: "Forget" }).click();
-  await expect(page.getByRole("button", { name: "Rename Bedroom" })).toHaveCount(0);
+  await expect(card).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -473,7 +485,7 @@ test("a console backup runs to the end, and Games reports a game missing from th
 test("adding a PS4 on Connection", async ({ page }) => {
   const { errors } = watchErrors(page);
   await mockEngine(page);
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
 
   // A typo is caught before anything is saved.
   await page.getByLabel("PS4 IP address").fill("192.0.2");
@@ -486,7 +498,7 @@ test("adding a PS4 on Connection", async ({ page }) => {
   await page.getByLabel("Name (optional)").fill(TEST_PS4.name);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("main").getByText(TEST_PS4.name).first()).toBeVisible();
-  await expect(page.getByRole("main").getByText("Helper running", { exact: false }).first()).toBeVisible();
+  await expect(page.getByTestId("console-card-status")).toHaveText(`Online · Home network ${TEST_PS4.addr}`);
 
   // It is kept for the next start.
   const saved = await page.evaluate(() => window.localStorage.getItem("ps4upload.consoles.v1"));
@@ -688,7 +700,7 @@ test("a failure is shown in plain words, with its code on a details line", async
   expect(text.split("\n").length).toBeGreaterThanOrEqual(2);
   // What to do next is one click away.
   await page.getByRole("link", { name: "Open Connection" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Consoles", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1364,7 +1376,7 @@ test("Connection says when the PS4's helper is newer than the app", async ({ pag
   await mockEngine(page, (path) =>
     path === "/api/ps4/status" ? { body: { ok: true, firmware: "9.00", model: "CUH-7215B", version: "99.0.0", paired: true } } : undefined,
   );
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await expect(page.getByTestId("helper-newer")).toContainText("runs helper v99.0.0, newer than this app");
   expect(errors).toEqual([]);
 });
@@ -1418,7 +1430,8 @@ test("Connection removes PS4Upload from a PS4 after asking, keeping the sign-in 
     }
     return undefined;
   });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
+  await page.getByTestId("console-card").getByRole("button", { name: `Options for ${TEST_PS4.name}` }).click();
   await page.getByTestId("remove-ps4upload").click();
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("pairing keys (/data/ps4upload/ava) stay");
@@ -1440,11 +1453,14 @@ test("Connection offers to start the helper with nexHEN when nexHEN is there", a
     }
     return undefined;
   });
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
+  await expect(page.getByTestId("consoles-restart-row")).toContainText("You send the helper");
+  await page.getByTestId("consoles-restart-row-toggle").click();
   const line = page.getByTestId("nexhen-line");
   await expect(line).toContainText("nexHEN is running on this PS4");
   await page.getByTestId("nexhen-autoload").check();
   await expect(page.getByTestId("nexhen-autoload")).toBeChecked();
+  await expect(page.getByTestId("consoles-restart-row")).toContainText("The helper starts by itself");
   expect(sets).toEqual([{ addr: "192.0.2.10", on: true }]);
   expect(errors).toEqual([]);
 });

@@ -20,7 +20,7 @@ export async function addOnTailscale(ip: string, lanHost: string | null, tailnet
 
 /** Connection: the PS4s on this device's Tailscale network that are not on its list. Nothing while
  *  this device is not on Tailscale, or when there are none. */
-export function FoundOnTailscale() {
+export function FoundOnTailscale({ panel = false, onAdded }: { /** A card of its own on the page. */ panel?: boolean; onAdded?: () => void }) {
   const tr = useTr();
   const st = useTailnet();
   const consoles = useConsolesStore((s) => s.consoles);
@@ -46,7 +46,11 @@ export function FoundOnTailscale() {
   const offer = on ? toOffer(found, consoles.map((c) => c.addr)) : [];
   if (offer.length === 0) return null;
   return (
-    <section className="mt-3 flex flex-col gap-2" data-testid="found-on-tailscale" aria-label={tr("cs_ts_found_title")}>
+    <section
+      className={panel ? "surface-panel flex flex-col gap-2 p-4 sm:p-5" : "mt-3 flex flex-col gap-2"}
+      data-testid="found-on-tailscale"
+      aria-label={tr("cs_ts_found_title")}
+    >
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         <Globe className="h-4 w-4 text-[var(--color-accent-bright)]" aria-hidden />
         {tr("cs_ts_found_title")}
@@ -66,7 +70,7 @@ export function FoundOnTailscale() {
               </span>
               {!c.reachable && <span className="text-xs text-[var(--color-warn)]">{tr("cs_ts_found_blocked")}</span>}
             </span>
-            <Button variant="primary" leftIcon={<Plus size={14} aria-hidden />} onClick={() => void addOnTailscale(c.tailnet_ip, c.lan_host, c.tailnet_name)}>
+            <Button leftIcon={<Plus size={14} aria-hidden />} onClick={() => void addOnTailscale(c.tailnet_ip, c.lan_host, c.tailnet_name).then(onAdded)}>
               {tr("add")}
             </Button>
           </li>

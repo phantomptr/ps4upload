@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Container, MonitorSmartphone, Monitor, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { Container, MonitorSmartphone, Monitor, Smartphone, type LucideIcon } from "lucide-react";
 import { meshDevice, meshRequireApproval, setMeshName, type MeshDevice } from "../api/mesh";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
@@ -8,6 +8,7 @@ import { useTr } from "../state/lang";
 import { deviceName, itemText, pollMesh, refreshMesh, useMesh } from "../state/mesh";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
+import { DeviceAsks } from "./DeviceAsks";
 import { useConfirm, usePrompt } from "./ConfirmDialog";
 import { EmptyState } from "./EmptyState";
 import { Spinner } from "./Spinner";
@@ -118,24 +119,7 @@ export function DevicesSection({ addr, name }: { addr: string; name: string }) {
       className="elev-1 flex flex-col gap-3 rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] p-4 sm:p-5"
       data-testid="devices"
     >
-      {state.asks.map((a) => (
-        <div
-          key={a.id}
-          className="flex flex-wrap items-center gap-2 rounded-[var(--radius-field)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm"
-          data-testid="device-ask"
-        >
-          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-accent-bright)]" aria-hidden />
-          <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-            {tr("cs_ask_line", { device: a.name || a.ip || tr("mesh_another_device"), console: name })}
-          </span>
-          <Button size="sm" variant="primary" disabled={busy} onClick={() => void run("allow", () => meshDevice(addr, "allow", a.id))}>
-            {tr("cs_ask_allow")}
-          </Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run("decline", () => meshDevice(addr, "decline", a.id))}>
-            {tr("cs_ask_decline")}
-          </Button>
-        </div>
-      ))}
+      <DeviceAsks asks={state.asks} consoleName={name} busy={busy} onAnswer={(op, id) => void run(op, () => meshDevice(addr, op, id))} testId="device-ask" />
       <ul className="flex flex-col divide-y divide-[var(--color-border)]">
         {sortDevices(state.devices, state.you).map((d) => {
           const me = d.id === state.you;

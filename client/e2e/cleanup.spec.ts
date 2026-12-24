@@ -18,7 +18,7 @@ test("Cleanup asks for a PS4 first", async ({ page }) => {
   await openScreen(page, "/cleanup", "Clean Up");
   await expect(page.getByText("Add a PS4 on the Connection screen first.")).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Open Connection" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Connection", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Consoles", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

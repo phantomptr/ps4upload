@@ -55,9 +55,9 @@ test("Put this PS4 on Tailscale is off until pressed, and lets in only the ticke
     return { body: ps4 };
   });
   await seedConsole(page);
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await expect(page.getByTestId("tailnet-panel")).toHaveCount(0);
-  await page.getByTestId("ps4-tailscale-toggle").click();
+  await page.getByTestId("consoles-reach-tailscale-toggle").click();
   const panel = page.getByTestId("tailnet-panel");
   await expect(panel.getByTestId("tailnet-enable")).toHaveText("Put this PS4 on Tailscale");
   expect(ops).toEqual([]);
@@ -83,14 +83,17 @@ test("away from home the bar says via Tailscale, and a PS4 found there is one pr
     return undefined;
   });
   await seedConsole(page);
-  await openScreen(page, "/connection", "Connection");
+  await openScreen(page, "/connection", "Consoles");
   await expect(page.getByTestId("tailnet-chip")).toHaveText("via Tailscale (direct, 12 ms)");
   const found = page.getByTestId("found-on-tailscale");
   // The one already on the list is not offered again.
   await expect(found.getByRole("listitem")).toHaveCount(1);
   await found.getByRole("button", { name: "Add" }).click();
   await expect(found).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Your PS4s" }).getByText("100.64.0.8")).toBeVisible();
+  // Its home address is not known yet: Tailscale's is on its own line.
+  const card = page.getByRole("article", { name: "attic" });
+  await expect(card.getByTestId("consoles-reach-home")).toContainText("Not known yet");
+  await expect(card.getByTestId("consoles-reach-tailscale")).toContainText("100.64.0.8");
 });
 
 test.describe("on a phone", () => {
@@ -106,8 +109,8 @@ test.describe("on a phone", () => {
     });
     await seedConsole(page);
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    await openScreen(page, "/connection", "Connection");
-    await page.getByTestId("ps4-tailscale-toggle").click();
+    await openScreen(page, "/connection", "Consoles");
+    await page.getByTestId("consoles-reach-tailscale-toggle").click();
     await expect(page.getByTestId("tailnet-blocked")).toContainText("pixel-9-ps4u tried to reach this PS4 over Tailscale.");
     expect(await fits()).toBe(true);
     if (process.env.PS4UPLOAD_E2E_SHOTS) await page.getByTestId("tailnet-panel").screenshot({ path: `${process.env.PS4UPLOAD_E2E_SHOTS}/ps4.png` });
