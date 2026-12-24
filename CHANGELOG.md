@@ -14,9 +14,10 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
 - **Say what you want.** Press Ctrl+K (Cmd+K on a Mac) and type it: "how much space is left", "wake the
   living room", "install Neon Drift". A card says what will happen, with one button to do it. It needs no
   AI and understands all 21 languages.
-- **Share your screen with a friend.** Press it on Home or in Play, and you get a link to send. Your friend
-  opens it in any browser: nothing to install, for them or on your PS4. Rooms have had little testing on
-  real PS4s so far.
+- **Share your screen with a friend.** Press it on Home or in Play, choose **Just watch** or **Play
+  together**, and you get a link to send. Your friend opens it in any browser: nothing to install, for them
+  or on your PS4. With Just watch the controller stays with you unless you hand it over. Rooms have had
+  little testing on real PS4s so far, and Just watch none yet.
 - **Automations.** Under **Settings › Automations**, PS4Upload does things by itself at a set time: wake the
   PS4, install new packages from a folder, back up its saves, then rest mode. It works with the window
   closed. Your scheduled tasks are there too. Backups and rest mode were tested on a PS4 Pro (FW 9.00);

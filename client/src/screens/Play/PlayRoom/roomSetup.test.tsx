@@ -22,8 +22,12 @@ describe("the room in one line", () => {
   });
 
   it("what the form opens", () => {
-    expect(draftFacts({ size: 4, visibility: "public", password: "abcd" }, null, 3)).toEqual({ size: 4, visibility: "public", password: true, passwordLetsIn: false });
-    expect(draftFacts({ size: 4 }, null, 3, 2)).toEqual({ size: 2, visibility: "private", password: false, passwordLetsIn: false });
+    expect(draftFacts({ size: 4, visibility: "public", password: "abcd" }, null, 3)).toEqual({ size: 4, visibility: "public", password: true, passwordLetsIn: false, watch: false });
+    expect(draftFacts({ size: 4 }, null, 3, 2)).toEqual({ size: 2, visibility: "private", password: false, passwordLetsIn: false, watch: false });
+    // "Just watch" stays for the next room, until the host picks the other.
+    const last = readSavedRoom({ watch_only: true });
+    expect(draftFacts({}, last, 2).watch).toBe(true);
+    expect(draftFacts({ watch_only: false }, last, 2).watch).toBe(false);
   });
 });
 
@@ -92,10 +96,9 @@ describe("Share your screen with a friend: one screen", () => {
     expect(view({ startOpen: true })).toContain('data-testid="room-create"');
   });
 
-  it("says the friend needs only a browser, and nothing goes on the PS4; not tested much, once", () => {
+  it("says the friend needs only a browser, and nothing is installed; not tested much, once", () => {
     const out = view();
-    expect(out).toContain("Your friend opens it in any browser");
-    expect(out).toContain("There is nothing to install: not for them, and not on your PS4.");
+    expect(out).toContain("You send a link, they open it in any browser. Nothing to install.");
     expect(out.match(/little testing on real PS4s/g)).toHaveLength(1);
   });
 

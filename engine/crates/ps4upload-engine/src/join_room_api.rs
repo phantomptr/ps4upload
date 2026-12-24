@@ -4,7 +4,7 @@
 //! Host routes (this computer, or a peer `PS4UPLOAD_ALLOW_IP` admits, like the rest of
 //! `/api/join`):
 //! * `POST /api/join/room {addr, name?, player?, visibility?, size?, password? ("" removes),
-//!   approval?, chat?, voice?, start_muted?, viewers?, lang?, region?, nearby?, preview?, cover_art?, lock?,
+//!   approval?, chat?, voice?, start_muted?, viewers?, watch_only?, lang?, region?, nearby?, preview?, cover_art?, lock?,
 //!   game?, public_ok?}` → the room (`room` of `GET /api/join`); 409 `size_below_players` (with
 //!   `in`), `public_needs_anywhere`, `public_not_accepted` (a public room needs the owner's yes,
 //!   `public_ok: true`, once: it is kept), `password_short`, `password_long`, `name` (with `why`; also
@@ -161,7 +161,12 @@ pub(crate) fn card_input() -> Option<CardIn> {
             locked: p.room.locked,
             host_away: p.host_gone.is_some(),
             game: p.room.game.clone(),
-            guests_in: p.guests_in() as u8,
+            // No seat is free for anyone who finds the room when people only watch in it.
+            guests_in: if p.watch_only() {
+                p.player_cap()
+            } else {
+                p.guests_in() as u8
+            },
             size: p.player_cap() + 1,
             viewers_in: p.viewers_in() as u8,
             open_s: p.room.opened_at.elapsed().as_secs(),
@@ -229,6 +234,9 @@ pub struct RoomBody {
     /// Show the game's cover, blurred, in the Rooms list.
     #[serde(default)]
     cover_art: Option<bool>,
+    /// "Just watch": everyone who comes in only watches.
+    #[serde(default)]
+    watch_only: Option<bool>,
     #[serde(default)]
     lock: Option<bool>,
     /// `{title, id}` picked before playing, or null to follow the console.
@@ -378,6 +386,9 @@ fn apply_room_checked(b: &RoomBody) -> Result<(), Response> {
     if let Some(p) = b.preview {
         room.preview = p;
     }
+    if let Some(w) = b.watch_only {
+        room.watch_only = w;
+    }
     if let Some(c) = b.cover_art {
         room.cover_art = c;
     }
@@ -511,6 +522,7 @@ pub(crate) fn room_view(p: &Party, now: Instant) -> serde_json::Value {
         "nearby": cfg.nearby,
         "preview_shows": cfg.preview,
         "cover_art": cfg.cover_art,
+        "watch_only": cfg.watch_only,
         "public_ok": cfg.public_ok,
         "game": p.room.game,
         "listed": p.room.listed.json(),
@@ -561,6 +573,7 @@ pub(crate) fn saved_view(s: &Settings, cap: u8) -> serde_json::Value {
         "nearby": cfg.nearby,
         "preview_shows": cfg.preview,
         "cover_art": cfg.cover_art,
+        "watch_only": cfg.watch_only,
         "public_ok": cfg.public_ok,
         // Blocked on this computer (kept); a room's own blocks end with the room.
         "blocked": jr::blocked_always_list().iter().map(Block::json).collect::<Vec<_>>(),

@@ -36,7 +36,7 @@ function roomEngine() {
     asks: [],
     settings: { max_players: 1, internet_invites: true, invites: "wifi" },
     room: { name: "Sam's room", visibility: "private", viewers_max: s.viewers, chat: s.chat, voice: "off" },
-    room_saved: { name: null, name_default: "Sam's room", player: null, player_default: "Sam", visibility: "private", size: 2 },
+    room_saved: { name: null, name_default: "Sam's room", player: null, player_default: "Sam", visibility: "private", size: 2, watch_only: false },
   });
   const answer = (path: string, req: Request) => {
     if (path === "/api/ps4/rp/status") return { body: { registered: s.registered, nickname: "PS4-123", session: s.session, session_id: 1 } };
@@ -114,7 +114,7 @@ test("Share your screen with a friend: from Home, one press ends with the link t
   const card = page.getByTestId("pt-start");
   await expect(card.getByRole("heading", { name: "Share your screen with a friend" })).toBeVisible();
   // The friend needs a browser and nothing else; the app for the PS4 is folded and named optional.
-  await expect(card).toContainText("There is nothing to install: not for them, and not on your PS4.");
+  await expect(card).toContainText("they open it in any browser. Nothing to install.");
   await expect(page.getByTestId("room-play-app-fold")).toHaveText(/optional, not needed to share your screen/);
   // Nothing is open before the press.
   expect(eng.s.calls).toEqual([]);
@@ -131,6 +131,35 @@ test("Share your screen with a friend: from Home, one press ends with the link t
   expect(eng.s.calls.filter((c) => c.path === "/api/join/open")).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+
+for (const width of [1280, 390])
+  test(`Just watch: the room is opened so that friends only watch (${width}px)`, async ({ page }) => {
+    const { errors } = watchErrors(page);
+    await page.setViewportSize({ width, height: 844 });
+    await seedConsole(page);
+    await noHub(page);
+    await streamSocket(page);
+    const eng = roomEngine();
+    eng.s.ben = false;
+    await mockEngine(page, eng.answer);
+    await openScreen(page, "/home", "Home");
+    await page.getByTestId("home-play-share").click();
+    const may = page.getByRole("group", { name: "What can your friend do?" });
+    // As it always was, until the host picks otherwise.
+    await expect(may.getByRole("radio", { name: /^Play together/ })).toBeChecked();
+    await expect(page.getByTestId("room-local-mp-note")).toBeVisible();
+    await may.getByRole("radio", { name: /^Just watch/ }).check();
+    await expect(page.getByTestId("room-setup-summary")).toHaveText("Just watch · Private");
+    // Nothing about taking turns with the controller: nobody plays.
+    await expect(page.getByTestId("room-local-mp-note")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByTestId("pt-start-invite").click();
+    await expect(page.getByTestId("room-empty")).toContainText("Send this link to your friend");
+    const open = eng.s.calls.filter((c) => c.path === "/api/join/open");
+    expect(open).toHaveLength(1);
+    expect(open[0].body.room).toMatchObject({ watch_only: true });
+    expect(errors).toEqual([]);
+  });
 
 test("sharing with Play not set up: the button leads to Set up, which leads back", async ({ page }) => {
   const { errors } = watchErrors(page);

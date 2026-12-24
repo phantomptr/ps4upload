@@ -5496,6 +5496,13 @@
               }
             ]
           },
+          "watch_only": {
+            "description": "\"Just watch\": everyone who comes in only watches.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "watchers": {
             "description": "`viewers` as 13.0 named it (0-2 then): held to the most allowed.",
             "minimum": 0,

@@ -2543,10 +2543,13 @@ impl Party {
 
     /// Viewers this room takes (0: none).
     fn viewers_max(&self) -> u8 {
-        self.settings
-            .room
-            .viewers
-            .min(crate::join_room::VIEWERS_MAX)
+        self.settings.room.viewers_max()
+    }
+
+    /// Everyone who comes in watches ("Just watch"). Never a room opened to answer one ask: that
+    /// friend asked to play, and the host said yes to it.
+    pub(crate) fn watch_only(&self) -> bool {
+        self.settings.room.watch_only && !self.for_ask
     }
 
     /// A new viewer: a guest with no player number and no pad, whose socket's input never
@@ -6927,6 +6930,19 @@ async fn ask<S: GuestSocket>(
     if !playing || session_of(&console).is_none() {
         return Some(Admit::Refused("not_playing"));
     }
+    // "Just watch": whoever asked to play comes in to watch (their "joined" says so, as after "Let
+    // them watch"). A page or app from before viewers could only play: no seat for it here.
+    if !meta.viewer
+        && !matches!(entry, Entry::Group(..))
+        && with_party(&key, |p| p.watch_only()).unwrap_or(false)
+    {
+        if !meta.can_watch() {
+            return Some(Admit::RefusedWith(
+                crate::join_room::Refusal::Full { allowed: 0, in_: 0 }.json(),
+            ));
+        }
+        meta.viewer = true;
+    }
     // A player may get a controller of their own when the helper has them (asked at most once
     // a minute); a viewer needs none. Without them they play on the session's controller.
     if !meta.viewer {
@@ -8467,7 +8483,7 @@ fn state_json_base(console: &str) -> serde_json::Value {
             "guests": [],
             "viewers": [],
             "viewers_in": 0,
-            "viewers_max": settings().room.viewers.min(crate::join_room::VIEWERS_MAX),
+            "viewers_max": settings().room.viewers_max(),
             "pending": [],
             "settings": settings_view(&settings()),
             // What the next room opens with (kept): "Create a Play Room" shows it.

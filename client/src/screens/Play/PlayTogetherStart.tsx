@@ -233,11 +233,7 @@ export function PlayTogetherStartView({
           {tr("friend_share_title", undefined, "Share your screen with a friend")}
         </h2>
         <p className="text-sm text-[var(--color-muted)]">
-          {tr(
-            "friend_share_intro",
-            undefined,
-            "You get a link to send. Your friend opens it in any browser, sees your PS4's screen and can play too. There is nothing to install: not for them, and not on your PS4.",
-          )}
+          {tr("friend_share_short", undefined, "You send a link, they open it in any browser. Nothing to install.")}
         </p>
       </div>
 

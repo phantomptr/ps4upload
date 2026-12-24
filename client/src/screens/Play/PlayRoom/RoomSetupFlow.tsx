@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ListChecks, Play, Settings2 } from "lucide-react";
+import { Eye, Gamepad2, ListChecks, Play, Settings2 } from "lucide-react";
 
 import { Button, Callout } from "../../../components";
 import type { SavedRoom } from "../../../lib/room/room";
@@ -13,12 +13,57 @@ import { consoleUsers, draftFacts, readyChecks } from "./roomSetup";
 
 type Tr = ReturnType<typeof useTr>;
 
+/** What a friend may do: only watch, or play too. The engine holds everyone to it. */
+function FriendMay({ watch, onPick }: { watch: boolean; onPick: (watch: boolean) => void }) {
+  const tr = useTr();
+  const choices = [
+    {
+      id: "watch",
+      on: true,
+      Icon: Eye,
+      label: tr("friend_may_watch", undefined, "Just watch"),
+      hint: tr("friend_may_watch_hint", undefined, "They see and hear your game. The controller stays with you unless you hand it over."),
+    },
+    {
+      id: "play",
+      on: false,
+      Icon: Gamepad2,
+      label: tr("friend_may_play", undefined, "Play together"),
+      hint: tr("friend_may_play_hint", undefined, "They see and hear your game and can play too, right in their browser."),
+    },
+  ];
+  return (
+    <fieldset data-testid="friend-may">
+      <legend className="mb-1.5 text-sm font-medium">{tr("friend_may_title", undefined, "What can your friend do?")}</legend>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {choices.map(({ id, on, Icon, label, hint }) => (
+          <label
+            key={id}
+            className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+              watch === on ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]" : "border-[var(--color-border)]"
+            }`}
+          >
+            <input type="radio" name="friend-may" className="mt-0.5 h-4 w-4 shrink-0" checked={watch === on} onChange={() => onPick(on)} data-testid={`friend-may-${id}`} />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Icon size={14} className="shrink-0" aria-hidden />
+                {label}
+              </span>
+              <span className="block text-xs text-[var(--color-muted)]">{hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /** "3 players · Public · password on". */
 export function setupSummary(
   tr: Tr,
-  s: { size: number; visibility: "private" | "public"; password: boolean },
+  s: { size: number; visibility: "private" | "public"; password: boolean; watch?: boolean },
 ): string {
-  const parts = [tr("room_size_n", { n: s.size }, `${s.size} players`)];
+  const parts = [s.watch ? tr("friend_may_watch", undefined, "Just watch") : tr("room_size_n", { n: s.size }, `${s.size} players`)];
   parts.push(visibilityText(tr, s.visibility).label);
   if (s.password) parts.push(tr("room_setup_sum_pw", undefined, "password on"));
   return parts.join(" · ");
@@ -121,6 +166,8 @@ export function RoomSetupFlow({
     <div className="space-y-4" data-testid="room-setup" data-state="ready">
       {front?.kind === "switch" && <FrontUserNeed front={front} />}
 
+      {saved?.watchOnly != null && <FriendMay watch={facts.watch} onPick={(watch_only) => useRoomDraft.getState().set({ watch_only })} />}
+
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="min-w-0 flex-1 basis-[14rem] text-sm">
           <span className="font-medium" data-testid="room-setup-summary">
@@ -188,7 +235,7 @@ export function RoomSetupFlow({
           </p>
         )}
       </div>
-      {!changing && (
+      {!changing && !facts.watch && (
         <div className="pt-2">
           <SeatsNote most={most} />
         </div>

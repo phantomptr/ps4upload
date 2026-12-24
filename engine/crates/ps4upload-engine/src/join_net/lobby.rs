@@ -671,10 +671,7 @@ fn card_now(card: &mut Card) -> Result<CardNow, Listed> {
     } else {
         OLD_HUB_VIEWERS
     };
-    let viewers = (
-        r.viewers_in.min(cap),
-        s.room.viewers.min(jr::VIEWERS_MAX).min(cap),
-    );
+    let viewers = (r.viewers_in.min(cap), s.room.viewers_max().min(cap));
     // The stream's codec ("h264" | "hevc"), so PS5Upload Play on a PS4 can mark rooms it can't show.
     let codec = crate::join::codec_word(&r.console);
     if private {

@@ -110,7 +110,7 @@ export function draftFacts(
   saved: SavedRoom | null,
   savedSize: number,
   most = 4,
-): { size: number; visibility: "private" | "public"; password: boolean; passwordLetsIn: boolean } {
+): { size: number; visibility: "private" | "public"; password: boolean; passwordLetsIn: boolean; watch: boolean } {
   const pw = d.password ?? "";
   const kept = !!saved?.password && !d.password_remove && pw.length === 0;
   const password = pw.length >= 4 || kept;
@@ -118,6 +118,7 @@ export function draftFacts(
     size: Math.min(most, d.size ?? saved?.size ?? savedSize),
     visibility: shownVisibility(d.visibility ?? saved?.visibility ?? "private"),
     password,
+    watch: d.watch_only ?? saved?.watchOnly ?? false,
     passwordLetsIn: password && (d.approval ?? saved?.approval)?.password === true,
   };
 }
