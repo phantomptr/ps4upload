@@ -57,7 +57,8 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   restart. **Add a PS4** finds one, or takes an invite or a typed address. You can also change a PS4's
   address on its card, and its name and settings stay. Not tested on a PS4 yet.
 - **Files shows your files first.** Adding files and folders and the search are in the toolbar. In a browser
-  you can now drop files and folders on the page to upload them.
+  you can now drop files and folders on the page to upload them. When an upload ends, its file appears in the
+  list by itself: it used to take a press on Refresh.
 - **A new look for Home:** what is running comes first, with the game's picture, and the card for Play takes
   its colours from the game you played last.
 - **Pages open at once.** The first visit to each page used to take a third of a second longer than needed.
@@ -76,6 +77,8 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
   or a room, and running work is waited for, also from another device.
 - **A room opens only when you press the button,** and its link works for as long as the room is open.
 - **"Uninstall and install again" checks the package first,** so a missing part no longer costs you the game.
+- **Two helpers sent at the same moment no longer get in each other's way.** The one that came second could
+  wait for a minute and a half before it gave up.
 - **The fan card shows the PS4's real setting** instead of assuming 79 °C.
 - **Play setup no longer gets stuck at the offline sign-in.** On some PS4s (seen on firmware 5.05) the
   sign-in works, but the PS4 leaves the online ID empty, and step 4 never got its tick. It now goes by

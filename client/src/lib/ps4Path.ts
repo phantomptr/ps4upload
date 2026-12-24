@@ -25,6 +25,16 @@ export function baseName(path: string): string {
   return n === "/" ? "/" : n.slice(n.lastIndexOf("/") + 1);
 }
 
+/** Whether something put into `dest` can show in the list of `folder`: there, above it (a folder sent
+ *  that `folder` is in) or below it. A place nobody named counts as anywhere. */
+export function touchesFolder(dest: string | undefined, folder: string): boolean {
+  if (!dest) return true;
+  const inside = (a: string, b: string) => a === b || b === "/" || a.startsWith(`${b}/`);
+  const d = normalize(dest);
+  const f = normalize(folder);
+  return inside(d, f) || inside(f, d);
+}
+
 /** The breadcrumb trail: `/data/pkg` → [{name:"/",path:"/"},{name:"data",path:"/data"},…]. */
 export function crumbs(path: string): { name: string; path: string }[] {
   const n = normalize(path);

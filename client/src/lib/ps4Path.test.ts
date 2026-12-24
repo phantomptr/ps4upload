@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, crumbs, join, localBaseName, normalize, needsSystemRead, parent, sortEntries, typedPath, validName } from "./ps4Path";
+import { baseName, crumbs, join, localBaseName, normalize, needsSystemRead, parent, sortEntries, touchesFolder, typedPath, validName } from "./ps4Path";
 
 describe("PS4 paths", () => {
   it("normalizes", () => {
@@ -56,5 +56,17 @@ describe("a path typed in Files", () => {
     expect(typedPath("data/pkg/")).toBe("/data/pkg");
     expect(typedPath(" /data//pkg ")).toBe("/data/pkg");
     for (const no of ["", "  ", "C:\\games", "smb://nas/games"]) expect(typedPath(no)).toBeNull();
+  });
+});
+
+describe("what an upload changes in the folder on screen", () => {
+  it("in it, above it and below it, and nowhere else", () => {
+    expect(touchesFolder("/data/films", "/data/films/")).toBe(true);
+    expect(touchesFolder("/data", "/data/Game")).toBe(true); // the folder "Game" was sent to /data
+    expect(touchesFolder("/data/films/new", "/data/films")).toBe(true);
+    expect(touchesFolder("/data/films2", "/data/films")).toBe(false);
+    expect(touchesFolder("/mnt/usb0", "/data/films")).toBe(false);
+    expect(touchesFolder("/data/films", "/")).toBe(true);
+    expect(touchesFolder(undefined, "/data")).toBe(true);
   });
 });

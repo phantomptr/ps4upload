@@ -102,13 +102,13 @@ import { useEdgeFade } from "../lib/edgeFade";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
 import { isPhoneApp, releaseCopy } from "../lib/pickedFiles";
-import { crumbs, join, localBaseName, normalize, parent, validName, typedPath } from "../lib/ps4Path";
+import { crumbs, join, localBaseName, normalize, parent, touchesFolder, validName, typedPath } from "../lib/ps4Path";
 import { isPackagePath } from "../lib/install";
 import { isInstallPath } from "../lib/pkgParts";
 import { usePayloadsStore } from "../lib/payloads";
 import { isHelperName, isPayloadName, runPayload, RunRefused } from "../lib/runPayload";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { errorWords, setStopper, track, useActivity } from "../state/activity";
+import { errorWords, onActivityFinished, setStopper, track, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { consoleInstallOrder, withoutLaterParts } from "../lib/consoleInstallOrder";
@@ -464,6 +464,44 @@ function Browser({
   useEffect(() => {
     void load(path);
   }, [load, path]);
+
+  // An upload into this folder has ended (whoever started it here): the list shows what is there now.
+  // Quietly: what is on screen stays until the new list is in, as far down as it was read, and a
+  // read that fails changes nothing.
+  const onScreen = useRef<{ state: Listing["state"]; count: number }>({ state: "loading", count: 0 });
+  onScreen.current = { state: listing.state, count: listing.state === "ok" ? listing.entries.length : 0 };
+  const reloadQuietly = useCallback(async () => {
+    const p = pathRef.current;
+    const seq = ++loadSeq.current;
+    const current = () => loadSeq.current === seq && pathRef.current === p;
+    try {
+      const entries: FsEntry[] = [];
+      let more: boolean;
+      const want = onScreen.current.count;
+      do {
+        const res = await listDir(addr, p, entries.length, PAGE);
+        if (!current()) return;
+        entries.push(...res.entries);
+        more = res.more && res.entries.length > 0;
+      } while (more && entries.length < want);
+      setListing({ state: "ok", entries, more, loadingMore: false });
+      const fs = await freeSpace(addr, p);
+      if (current()) setSpace(fs.total > 0 ? fs : null);
+    } catch {
+      if (!current()) return;
+      // The list on screen stays, and Refresh says what is wrong. With none on screen yet, this took
+      // the place of the read that was to bring it: that one runs again.
+      if (onScreen.current.state === "loading") void load(p);
+      else setListing((l) => (l.state === "ok" && l.loadingMore ? { ...l, loadingMore: false } : l));
+    }
+  }, [addr, load]);
+  useEffect(
+    () =>
+      onActivityFinished((e) => {
+        if (e.addr === addr && (e.kind === "upload" || e.kind === "extract") && touchesFolder(e.detail, pathRef.current)) void reloadQuietly();
+      }),
+    [addr, reloadQuietly],
+  );
 
   const loadMore = async () => {
     if (listing.state !== "ok") return;
