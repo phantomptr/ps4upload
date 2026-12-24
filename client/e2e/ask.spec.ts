@@ -60,6 +60,23 @@ test("a word that is no task searches as before", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Settings", exact: true })).toBeVisible();
 });
 
+test("a pointer that only rests where the results appear picks none of them", async ({ page }) => {
+  const { field } = await open(page);
+  await field.fill("settings");
+  const rows = page.getByRole("option");
+  const last = (await rows.last().boundingBox())!;
+  await page.keyboard.press("Escape");
+  await page.mouse.move(last.x + 40, last.y + last.height / 2);
+  await page.keyboard.press("Control+k");
+  await field.fill("settings");
+  await expect(rows.first()).toHaveAttribute("aria-selected", "true");
+  await page.waitForTimeout(300);
+  await expect(rows.first()).toHaveAttribute("aria-selected", "true");
+  // One that moves does.
+  await page.mouse.move(last.x + 60, last.y + last.height / 2, { steps: 3 });
+  await expect(rows.last()).toHaveAttribute("aria-selected", "true");
+});
+
 test("a game that nobody has is said, and nothing is offered", async ({ page }) => {
   const { field } = await open(page);
   await field.fill("install Bloodborne");

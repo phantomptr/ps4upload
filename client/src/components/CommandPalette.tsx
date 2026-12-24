@@ -392,7 +392,11 @@ export function CommandPalette() {
                       role="option"
                       aria-selected={isActive}
                       tabIndex={-1}
-                      onMouseEnter={() => setActive(idx)}
+                      // Only a pointer that moves picks a row: one that rests where the list appears did
+                      // too, and Enter then ran that row instead of the first match.
+                      onMouseMove={(e) => {
+                        if (e.movementX || e.movementY) setActive(idx);
+                      }}
                       onClick={() => void c.run()}
                       className={
                         "flex w-full items-center gap-2 rounded-[var(--radius-field)] px-3 py-2 text-start text-sm " +
