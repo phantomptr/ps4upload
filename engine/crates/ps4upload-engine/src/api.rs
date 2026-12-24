@@ -1437,13 +1437,78 @@ pub async fn uninstall(State(st): State<AppState>, Json(b): Json<UninstallBody>)
         "game"
     };
     ps4upload_core::clog!(Info, "install", "uninstall {what} {tid}");
-    text_call(
+    let done = text_call(
         &st,
-        b.addr,
+        b.addr.clone(),
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "uninstall", "title_id": tid, "what": what }),
     )
-    .await
+    .await;
+    if what == "game" && done.status().is_success() {
+        if let Ok((c, addr)) = client_and_addr(&st, b.addr) {
+            let listed = || async {
+                let games = crate::games::installed(&st, &c, &addr).await.ok()?;
+                Some(games.iter().any(|g| g.title_id == tid))
+            };
+            if !leaves_the_list(listed, UNLISTED_WAIT, UNLISTED_LOOK).await {
+                ps4upload_core::clog!(Info, "install", "{tid} is gone, its entry not yet");
+            }
+        }
+    }
+    done
+}
+
+/// How long a game's entry is waited for after its files are gone, and how often it is looked at.
+const UNLISTED_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+const UNLISTED_LOOK: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The PS4 takes a game's files first and its entry in the list after them, and does not say when it
+/// is through. An install of the same game that comes in between could lose its new entry to that
+/// (seen on the pretend PS4 only). `listed` is None when the list can't be read: not waited then.
+/// False when the entry stayed, which is no failed uninstall.
+async fn leaves_the_list<F: std::future::Future<Output = Option<bool>>>(
+    mut listed: impl FnMut() -> F,
+    wait: std::time::Duration,
+    look: std::time::Duration,
+) -> bool {
+    let started = std::time::Instant::now();
+    while listed().await == Some(true) {
+        if started.elapsed() >= wait {
+            return false;
+        }
+        tokio::time::sleep(look).await;
+    }
+    true
+}
+
+#[cfg(test)]
+mod unlisted_tests {
+    use super::leaves_the_list;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn an_uninstalled_game_is_waited_for_until_it_left_the_list() {
+        let run = |answers: Vec<Option<bool>>| async move {
+            let mut n = 0;
+            let left = leaves_the_list(
+                || {
+                    n += 1;
+                    std::future::ready(answers[(n - 1).min(answers.len() - 1)])
+                },
+                Duration::from_millis(60),
+                Duration::from_millis(5),
+            )
+            .await;
+            (left, n)
+        };
+        assert_eq!(run(vec![Some(false)]).await, (true, 1));
+        assert_eq!(
+            run(vec![Some(true), Some(true), Some(false)]).await,
+            (true, 3)
+        );
+        assert_eq!(run(vec![None]).await, (true, 1));
+        assert!(!run(vec![Some(true)]).await.0);
+    }
 }
 
 #[derive(Deserialize)]
