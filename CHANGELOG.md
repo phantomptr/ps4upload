@@ -4,6 +4,13 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+**Fixed**
+
+- **The right hint when a network folder can't be reached.** With some port numbers (those that begin with
+  522), PS4Upload showed a hint about FTP that had nothing to do with it.
+
 ## 14.0.2
 
 PS4Upload and PS5Upload now share one design and one version number, so this version is 14.0.2. It also
