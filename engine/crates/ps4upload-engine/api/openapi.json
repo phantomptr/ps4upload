@@ -36443,6 +36443,10 @@
             },
             "description": "Conflict"
           },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
           "501": {
             "$ref": "#/components/responses/Error",
             "description": "Not implemented"
