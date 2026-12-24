@@ -1555,13 +1555,16 @@ pub(crate) async fn install_state(
         };
         return crate::nexhen::install_status(&addr, task).await;
     }
-    text_call_value(
+    let host = need_addr(addr.clone()).unwrap_or_default();
+    let now = text_call_value(
         st,
         addr,
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "status", "task": task.to_string() }),
     )
-    .await
+    .await;
+    // A failed one was taken off the PS4's list: it is told as it ended, not as unknown.
+    now.or_else(|e| st.queue.install_failure(&host, task).ok_or(e))
 }
 
 /// The PS4's own installer could not be used for this one (`failed`, its answer): nexHEN's, when it

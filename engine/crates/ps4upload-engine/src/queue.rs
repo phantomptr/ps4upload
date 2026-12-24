@@ -418,6 +418,9 @@ pub struct Queue {
     written: Mutex<u64>,
     /// Installs stopped on a PS4 (its host, the install's number): nothing more comes of them.
     stopped: Mutex<HashSet<(String, i64)>>,
+    /// The last status of installs that failed. A failed one is taken off the PS4's list, which then
+    /// no longer knows it: whoever asks after that still hears why it failed.
+    failed: Mutex<HashMap<(String, i64), Value>>,
     next: std::sync::atomic::AtomicU64,
 }
 
@@ -533,6 +536,7 @@ impl Queue {
             timing,
             written: Mutex::new(0),
             stopped: Mutex::default(),
+            failed: Mutex::default(),
             next: std::sync::atomic::AtomicU64::new(0),
         };
         if changed {
@@ -553,6 +557,22 @@ impl Queue {
     /// An install `task` began on `addr` (a PS4 hands numbers out again).
     pub fn install_began(&self, addr: &str, task: i64) {
         self.stopped().remove(&install_key(addr, task));
+        self.failed().remove(&install_key(addr, task));
+    }
+
+    fn failed(&self) -> MutexGuard<'_, HashMap<(String, i64), Value>> {
+        self.failed.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The install `task` on `addr` failed with `status`: kept before the PS4 forgets it.
+    pub fn install_failed(&self, addr: &str, task: i64, status: &Value) {
+        self.failed()
+            .insert(install_key(addr, task), status.clone());
+    }
+
+    /// The status the install `task` on `addr` failed with.
+    pub fn install_failure(&self, addr: &str, task: i64) -> Option<Value> {
+        self.failed().get(&install_key(addr, task)).cloned()
     }
 
     pub fn install_was_stopped(&self, addr: &str, task: i64) -> bool {

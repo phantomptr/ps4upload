@@ -85,6 +85,8 @@ holds everything planned for 0.0.38. **Send the helper again after updating.**
 - **"Uninstall and install again" checks the package first,** so a missing part no longer costs you the game.
   If the PS4 goes away in the middle of it, PS4Upload waits, looks again and goes on, instead of saying
   that the uninstall failed when it had worked.
+- **An install that fails always says why.** Now and then the queue said that the PS4 stopped answering, when
+  the PS4 had given a reason, for example a full drive.
 - **Two helpers sent at the same moment no longer get in each other's way.** The one that came second could
   wait for a minute and a half before it gave up. The same goes for pressing **Send helper** several times in
   a row.

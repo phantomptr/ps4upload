@@ -139,6 +139,26 @@ async fn an_install_whose_folder_is_missing_is_not_verified() {
     );
 }
 
+/// A failed install is taken off the PS4's list at once, and whoever asks after that (the queue, an
+/// agent) still hears why it failed, not that the PS4 does not know it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_install_says_why_also_after_it_left_the_list() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let start_it = body(json!({"addr": "localhost", "path": "/data/pkg/full.pkg"}));
+    let (code, v) = req(a, "POST", "/api/ps4/install", &start_it).await;
+    assert_eq!((code, v["task"].as_i64()), (200, Some(8)), "{v}");
+    let id = v["install_id"].as_str().unwrap().to_string();
+    let r = history_until(a, &id, |r| r["state"] != "running").await;
+    assert_eq!(r["reason"], "install_failed", "{r}");
+    assert_eq!(r["ps4_code"], "0x80990036", "{r}");
+    for addr in ["localhost", "LOCALHOST"] {
+        let route = format!("/api/ps4/install/status?addr={addr}&task=8");
+        let (code, v) = req(a, "GET", &route, b"").await;
+        assert_eq!((code, &v["error"]), (200, &json!("0x80990036")), "{v}");
+    }
+}
+
 /// The PS4 says the install ended a moment before the game's folder is there.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_that_comes_late_is_still_found() {

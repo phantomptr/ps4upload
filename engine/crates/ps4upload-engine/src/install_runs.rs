@@ -856,6 +856,7 @@ pub fn follow(st: AppState, run: RunHandle) {
                 // Off the PS4's download list: a failed one left there makes it refuse the next
                 // try as already installed.
                 if !crate::nexhen::is_task(task) {
+                    st.queue.install_failed(&addr, task, &s);
                     let _ = crate::api::text_call_value(
                         &st,
                         Some(addr.clone()),
