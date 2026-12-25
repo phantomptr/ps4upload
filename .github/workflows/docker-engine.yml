@@ -1,9 +1,11 @@
 name: docker-engine
 
-# Builds the two engine images from the repo root:
-#   - ps4upload-engine        (engine/Dockerfile)       the engine alone
-#   - ps4upload-engine-webui  (engine/Dockerfile.webui) the engine with the app built in, for a
-#                                                       browser on the network
+# Builds the two engine images from the repo root (engine/Dockerfile):
+#   - ps4upload-engine        (target engine)  the engine alone
+#   - ps4upload-engine-webui  (target webui)   the engine with the app in it, for a browser on
+#                                              the network
+# The engine is the same program in both, so it is compiled once per architecture: one job builds
+# both images.
 #
 # A pull request that touches the engine, the client, the Dockerfiles or this workflow, and every
 # push to main: both images are built for amd64 and run (scripts/docker-smoke.sh). Nothing is
@@ -11,7 +13,7 @@ name: docker-engine
 #
 # A release tag (vX.Y.Z): the tag is checked against VERSION (as publish.yml does), the helper
 # (payload/ps4upload.elf) is built with the PS4 Payload SDK and staged for the engine to carry,
-# each image is built natively on amd64 and arm64, run, pushed by digest and joined into one
+# the images are built natively on amd64 and arm64, run, pushed by digest and joined into one
 # multi-arch :X.Y.Z on ghcr.io. Releases go out as pre-releases (publish.yml), so a tag publishes
 # only :X.Y.Z; :latest and :X.Y move when the release is promoted (`release: released`, the
 # `promote` job). `docker pull ...:latest` never gets a build nobody has tried on a PS4.
@@ -71,12 +73,6 @@ jobs:
       (github.event_name == 'workflow_dispatch' && github.event.inputs.tag == '')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: engine, file: engine/Dockerfile, smoke: "" }
-          - { name: engine-webui, file: engine/Dockerfile.webui, smoke: "--webui" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -85,32 +81,43 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
-      # No helper here (it needs the PS4 Payload SDK; ci.yml builds it): the image builds and
-      # runs without one. The release jobs below build it in.
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      # No helper here (it needs the PS4 Payload SDK; ci.yml builds it): the images build and run
+      # without one. The release jobs below build it in.
+      - name: Build the engine image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          file: ${{ matrix.file }}
+          file: engine/Dockerfile
+          target: engine
           platforms: linux/amd64
           push: false
           load: true
-          tags: ps4upload-${{ matrix.name }}:smoke
-          cache-from: type=gha,scope=${{ matrix.name }}
-          # Written by a push to main only; a pull request reads main's layers.
-          cache-to: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && format('type=gha,mode=min,scope={0}', matrix.name) || '' }}
+          tags: ps4upload-engine:smoke
+          cache-from: type=gha,scope=images
 
-      - name: Smoke-test the image
-        env:
-          SMOKE_IMAGE: ps4upload-${{ matrix.name }}:smoke
-          SMOKE_FLAG: ${{ matrix.smoke }}
-        run: scripts/docker-smoke.sh "$SMOKE_IMAGE" ${SMOKE_FLAG:+"$SMOKE_FLAG"}
+      # The engine comes from the step before; only the app is built here.
+      - name: Build the web UI image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: engine/Dockerfile
+          target: webui
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ps4upload-engine-webui:smoke
+          cache-from: type=gha,scope=images
+          # Written by a push to main only; a pull request reads main's layers. mode=max keeps the
+          # compiled engine, for a change that does not touch it.
+          cache-to: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'type=gha,mode=max,scope=images' || '' }}
 
-      - name: Smoke-test the same image under a URL prefix
-        env:
-          SMOKE_IMAGE: ps4upload-${{ matrix.name }}:smoke
-          SMOKE_FLAG: ${{ matrix.smoke }}
-          SMOKE_BASE_PATH: /ps4
-        run: scripts/docker-smoke.sh "$SMOKE_IMAGE" ${SMOKE_FLAG:+"$SMOKE_FLAG"}
+      - name: Smoke-test both images, also under a URL prefix
+        run: |
+          set -euo pipefail
+          for prefix in "" /ps4; do
+            SMOKE_BASE_PATH="$prefix" scripts/docker-smoke.sh ps4upload-engine:smoke
+            SMOKE_BASE_PATH="$prefix" scripts/docker-smoke.sh ps4upload-engine-webui:smoke --webui
+          done
 
   # ── Check the tag once; hand the trusted values to the jobs that publish ──
   resolve:
@@ -242,11 +249,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # ── Per image and architecture: build natively, run, push by digest ───────
+  # ── Per architecture: build both images natively, run them, push by digest ─
   build:
     needs: [resolve, build-payload]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    runs-on: ${{ matrix.arch.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -254,14 +261,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant:
-          - { name: engine, file: engine/Dockerfile, smoke: "" }
-          - { name: engine-webui, file: engine/Dockerfile.webui, smoke: "--webui" }
-        arch:
+        include:
           - { os: ubuntu-24.04, platform: linux/amd64, pair: linux-amd64 }
           - { os: ubuntu-24.04-arm, platform: linux/arm64, pair: linux-arm64 }
     env:
-      IMAGE: ${{ matrix.variant.name == 'engine' && needs.resolve.outputs.image || needs.resolve.outputs.image_webui }}
+      IMAGE: ${{ needs.resolve.outputs.image }}
+      IMAGE_WEBUI: ${{ needs.resolve.outputs.image_webui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -297,47 +302,83 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
 
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        id: meta_webui
+        with:
+          images: ${{ env.IMAGE_WEBUI }}
+
       # Built and run before anything is pushed: a tag cannot be moved, so a broken image would
-      # need a new release.
-      - name: Build for the smoke test
+      # need a new release. The first build compiles the engine; the others take it from there.
+      - name: Build the engine image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          file: ${{ matrix.variant.file }}
-          platforms: ${{ matrix.arch.platform }}
+          file: engine/Dockerfile
+          target: engine
+          platforms: ${{ matrix.platform }}
           load: true
-          tags: ps4upload-smoke:local
-          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch.pair }}
+          tags: ps4upload-engine:smoke
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.pair }}
 
-      - name: Smoke-test the image
+      - name: Build the web UI image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: engine/Dockerfile
+          target: webui
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: ps4upload-engine-webui:smoke
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.pair }}
+
+      - name: Smoke-test both images
         env:
-          SMOKE_FLAG: ${{ matrix.variant.smoke }}
           SMOKE_EXPECT_HELPER: "1"
-        run: scripts/docker-smoke.sh ps4upload-smoke:local ${SMOKE_FLAG:+"$SMOKE_FLAG"}
+        run: |
+          set -euo pipefail
+          scripts/docker-smoke.sh ps4upload-engine:smoke
+          scripts/docker-smoke.sh ps4upload-engine-webui:smoke --webui
 
-      - name: Build and push by digest
+      - name: Push the engine image by digest
         id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          file: ${{ matrix.variant.file }}
-          platforms: ${{ matrix.arch.platform }}
+          file: engine/Dockerfile
+          target: engine
+          platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch.pair }}
-          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch.pair }},mode=max
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.pair }}
 
-      - name: Export the digest
+      # Its cache holds the engine too, for another attempt of this run.
+      - name: Push the web UI image by digest
+        id: push_webui
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: engine/Dockerfile
+          target: webui
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta_webui.outputs.labels }}
+          outputs: type=image,name=${{ env.IMAGE_WEBUI }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.pair }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.pair }},mode=max
+
+      - name: Export the digests
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
+          DIGEST_WEBUI: ${{ steps.push_webui.outputs.digest }}
         run: |
-          mkdir -p "$RUNNER_TEMP/digests"
-          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/digests/engine" "$RUNNER_TEMP/digests/engine-webui"
+          touch "$RUNNER_TEMP/digests/engine/${DIGEST#sha256:}"
+          touch "$RUNNER_TEMP/digests/engine-webui/${DIGEST_WEBUI#sha256:}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: digests-${{ matrix.variant.name }}-${{ matrix.arch.pair }}
-          path: ${{ runner.temp }}/digests/*
+          name: digests-${{ matrix.pair }}
+          path: ${{ runner.temp }}/digests/
           if-no-files-found: error
           retention-days: 1
 
@@ -361,7 +402,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: ${{ runner.temp }}/digests
-          pattern: digests-${{ matrix.name }}-linux-*
+          pattern: digests-linux-*
           merge-multiple: true
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -373,7 +414,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create and push the multi-arch :X.Y.Z
-        working-directory: ${{ runner.temp }}/digests
+        working-directory: ${{ runner.temp }}/digests/${{ matrix.name }}
         run: |
           set -euo pipefail
           n="$(find . -maxdepth 1 -type f | wc -l)"

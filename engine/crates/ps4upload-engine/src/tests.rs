@@ -608,10 +608,10 @@ async fn a_send_nothing_answers_says_loader_closed() {
 }
 
 /// A temporary folder for a test's files (removed when dropped).
-struct TempDir(std::path::PathBuf);
+pub(crate) struct TempDir(pub(crate) std::path::PathBuf);
 
 impl TempDir {
-    fn new(tag: &str) -> TempDir {
+    pub(crate) fn new(tag: &str) -> TempDir {
         let p = std::env::temp_dir().join(format!(
             "ps4upload-test-{tag}-{}-{:?}",
             std::process::id(),
@@ -1069,15 +1069,18 @@ async fn the_api_answers_under_its_prefix() {
     assert_eq!(probe("").await.unwrap(), 1);
 }
 
-/// The web UI build serves the app's page, told its prefix, at the root and below a prefix.
-#[cfg(feature = "webui")]
+/// With the app's build the engine serves its page, told its prefix, at the root and below one.
 #[tokio::test]
 async fn the_web_ui_page_knows_its_prefix() {
+    let dist = TempDir::new("webui");
+    std::fs::write(dist.0.join("index.html"), "<html><head></head></html>").unwrap();
+    let ui = Arc::new(webui::WebUi::load(&dist.0).unwrap());
     for base in ["", "/ps4"] {
         let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let a = l.local_addr().unwrap();
         let cfg = net::NetConfig {
             base: base.into(),
+            webui: Some(ui.clone()),
             ..Default::default()
         };
         tokio::spawn(serve_with(l, state(None), cfg));

@@ -26,6 +26,7 @@
 #include "install.h"
 #include "mesh.h"
 #include "plog.h"
+#include "rpc_fail_log.h"
 #include "proc_list.h"
 #include "reg_scan.h"
 #include "console_hw.h"
@@ -100,6 +101,18 @@ static void on_pair_request(const char *peer_name, uint32_t code) {
 }
 
 static void on_log(const char *msg) { PLOG(PLOG_INFO, PLOG_TRANSFER, "%s", msg); }
+
+/* A failed request, on its worker's thread: rpc_fail_log.h says which are worth a line. The words are the
+ * library's own (the app knows them: helper_send.rs). */
+static void on_rpc_fail(uint16_t method, int status, const char *cause) {
+    static rpc_fail_log_t seen = RPC_FAIL_LOG_INIT;
+    struct timespec now;
+    unsigned skipped;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) now.tv_sec = 0;
+    if (!rpc_fail_wants_line(&seen, method, status, cause, (int64_t)now.tv_sec, &skipped)) return;
+    if (skipped) fprintf(stderr, "[ava1] the last failure happened %u more times\n", skipped);
+    fprintf(stderr, "[ava1] rpc method %u -> status %d, %zu byte cause: %s\n", (unsigned)method, status, strlen(cause), cause);
+}
 
 static void on_end(const ava1_end_t *e) {
     char line[320];
@@ -576,6 +589,7 @@ int ava1_payload_start(const glue_cfg_t *gc) {
     cfg.admit_new = admit_new;
     cfg.refused = mesh_refused;
     cfg.rpc = rpc;
+    cfg.on_rpc_fail = on_rpc_fail;
     cfg.log = on_log;
     cfg.on_end = on_end;
     start_data_layer(&cfg);

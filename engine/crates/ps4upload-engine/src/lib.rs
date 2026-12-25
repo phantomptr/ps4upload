@@ -186,7 +186,6 @@ mod vpad;
 pub mod wake_login;
 pub mod wake_waiting;
 pub mod walk;
-#[cfg(feature = "webui")]
 pub mod webui;
 mod work_dir;
 
@@ -1566,8 +1565,8 @@ pub async fn stopping() {
     join_net::nat::release_all().await;
 }
 
-/// The whole service: the API ([`router`]), the app's own pages with the `webui` feature, both
-/// under the URL prefix, behind the guard (`net::guard`). Served with the peer's address
+/// The whole service: the API ([`router`]), the app's own pages when there is a build of it (webui.rs),
+/// both under the URL prefix, behind the guard (`net::guard`). Served with the peer's address
 /// (`into_make_service_with_connect_info`), which the guard reads.
 pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
     let minion = state.minion.clone();
@@ -1577,25 +1576,30 @@ pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
     // Minion's pages (the PS4's browser) call the API in-process and have their own gate, which
     // lets Minion's PS4 into them and nothing else: they are merged after the guard's layer.
     let pages = minion::pages(api.clone(), minion, cfg);
-    #[cfg(feature = "webui")]
-    let api = {
-        let base = cfg.base.clone();
-        api.fallback(move |req: axum::extract::Request| webui::spa_fallback(base.clone(), req))
+    let api = match cfg.webui.clone() {
+        None => api,
+        Some(ui) => {
+            let base = cfg.base.clone();
+            api.fallback(
+                move |req: axum::extract::Request| async move { ui.fallback(&base, req).await },
+            )
+        }
     };
     let app = if cfg.base.is_empty() {
         api
     } else {
         let routed = Router::new().nest(&cfg.base, api);
         // `<prefix>/` is not inside the nested router: answer it as the nested root.
-        #[cfg(feature = "webui")]
-        let routed = {
-            let base = cfg.base.clone();
-            routed.route(
-                &format!("{}/", cfg.base),
-                get(move || async move { webui::index_response(&base) }),
-            )
-        };
-        routed
+        match cfg.webui.clone() {
+            None => routed,
+            Some(ui) => {
+                let base = cfg.base.clone();
+                routed.route(
+                    &format!("{}/", cfg.base),
+                    get(move || async move { ui.index(&base).await }),
+                )
+            }
+        }
     };
     app.layer(axum::middleware::from_fn_with_state(
         cfg.clone(),
@@ -2287,6 +2291,7 @@ settings (environment):
   PS4UPLOAD_HELPER_COOLDOWN_S  seconds between two helper sends to one PS4 (120)
   PS4UPLOAD_HELPER_LOG_MIRROR  0: do not copy the helper's log into the engine's
   PS4UPLOAD_BASE_URL     a path to answer under (/ps4), behind a reverse proxy
+  PS4UPLOAD_WEBUI_DIR    a folder with the app's build (client/dist), to use it in a browser
   PS4UPLOAD_DATA_DIR     the data folder
   PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)
   PS4UPLOAD_MCP_READ_ONLY  1: AI assistants on /mcp may only look, whatever the app's switch";

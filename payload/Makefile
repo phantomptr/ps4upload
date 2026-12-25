@@ -194,6 +194,8 @@ host-test:
 	./$(B)/host/path_policy_test
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/plog_selftest tests/plog_selftest.c src/plog.c
 	./$(B)/host/plog_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/rpc_fail_log_selftest tests/rpc_fail_log_selftest.c -lpthread
+	./$(B)/host/rpc_fail_log_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/apps_selftest tests/apps_selftest.c src/apps_json.c
 	./$(B)/host/apps_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/pkg_header_selftest tests/pkg_header_selftest.c src/pkg_header.c

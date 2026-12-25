@@ -123,7 +123,8 @@ pub const CATALOG: &[CatalogEntry] = &[
         repo: "np-fake-signin",
         // Its releases carry np-fake-signin-ps4.elf and -ps5.elf: the hint picks the PS4 build.
         asset_hint: "np-fake-signin-ps4",
-        homepage: "https://git.etawen.dev/earthonion/np-fake-signin",
+        // The author's page for people; the app itself downloads from `host`.
+        homepage: "https://github.com/earthonion/np-fake-signin",
     },
 ];
 
@@ -134,7 +135,7 @@ pub async fn catalog() -> Response {
         .iter()
         .map(|c| {
             let mut v = serde_json::to_value(c).unwrap_or_default();
-            v["releases_url"] = json!(releases_page(c.host, c.owner, c.repo));
+            v["releases_url"] = json!(format!("{}/releases", c.homepage));
             v
         })
         .collect();

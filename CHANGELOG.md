@@ -6,6 +6,25 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Copying a folder from an FTP server:** when the server can't read one of the folders inside, the
+  copy now stops and names that folder. Some servers list such a folder as empty, so its files were
+  missing and the copy still said it was complete.
+- **FTP servers that allow only a few connections:** copying from them uses at most four at a time for
+  the files, and makes do with fewer when the server takes no more.
+- **np-fake-signin:** its links now go to the author's page on GitHub, for its latest release. What
+  the app downloads by itself is the same as before.
+- **Bug reports are easier to read:** the helper no longer fills its log with a line for every file
+  that isn't there. Needs the new helper; not tested on a PS4 yet.
+- **Copy for an AI app** no longer sticks out of the error message on a phone.
+- **Docker:** the image with the web page is about 17 MB smaller.
+- **Building the image yourself:** there is one `engine/Dockerfile` now, for both images
+  ([SELF_HOSTING.md](SELF_HOSTING.md) has the two commands).
+- **Newer parts inside:** the libraries the app is built with are up to date.
+
+---
+
+## 14.0.4
+
 **Fixed**
 
 - **A crash through Tailscale.** When a relay connection closed while data from it was being handled, the app,

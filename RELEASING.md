@@ -54,7 +54,8 @@ scripts/release/verify-release.sh v0.0.1 --promote
 
 `release-tag` also dispatches `docker-engine.yml` at the tag. It checks the tag against
 `VERSION`, builds the helper, builds `ghcr.io/phantomptr/ps4upload-engine` and
-`ghcr.io/phantomptr/ps4upload-engine-webui` on amd64 and arm64, runs each one
+`ghcr.io/phantomptr/ps4upload-engine-webui` on amd64 and arm64 (one job per architecture: the
+engine is the same program in both), runs each one
 (`scripts/docker-smoke.sh`) and pushes `:0.0.1`. Promoting the release moves `:latest` and `:0.0`
 to it (the workflow's `promote` job, on the `released` event); a release published as the latest
 at once moves them in the same run. A failed run re-runs its failed jobs by itself, up to twice

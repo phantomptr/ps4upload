@@ -110,9 +110,11 @@ Your settings and the engine's key stay in the `/data` volume.
 From the repository root:
 
 ```bash
-docker build -f engine/Dockerfile.webui -t ps4upload-engine-webui .
-docker build -f engine/Dockerfile -t ps4upload-engine .
+docker build -f engine/Dockerfile --target webui -t ps4upload-engine-webui .
+docker build -f engine/Dockerfile --target engine -t ps4upload-engine .
 ```
+
+If the build is killed for lack of memory, compile less at once: add `--build-arg CARGO_BUILD_JOBS=2`.
 
 The helper is built into the engine only when it is staged at
 `engine/crates/ps4upload-engine/payload/ps4upload.elf` before the build (`make payload` builds it,

@@ -163,7 +163,7 @@ export function NpSigninCard({
 const SHA_LABEL = "SHA-256";
 
 /** Where its file is, for a web browser when the site turns the app away. */
-const RELEASES_URL = "https://git.etawen.dev/earthonion/np-fake-signin/releases";
+const RELEASES_URL = "https://github.com/earthonion/np-fake-signin/releases";
 
 /** The sign-in file last picked on this device: used again while the site turns the app away. */
 const LAST_FILE_KEY = "ps4upload.np_signin_file.v1";
