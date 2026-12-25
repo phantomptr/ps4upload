@@ -1704,14 +1704,30 @@ mod tests {
         assert_eq!(s(Some(2.5)).cap_bps(), Some(5 << 19));
     }
 
+    /// AVA1's hook for what is sent is the whole process's: one test at a time has it.
+    static HOOK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    /// Waits for `f`. A slow disk under other tests may take its time (ci, 14.0.3); half a minute in
+    /// which nothing moved, or three in all, is a failure.
     async fn until(t: &Transfers, id: &str, f: impl Fn(&View) -> bool) -> View {
-        for _ in 0..600 {
-            if let Some(v) = t.get(id).filter(&f) {
+        let begun = Instant::now();
+        let (mut moved_at, mut last) = (begun, (0, 0));
+        loop {
+            let v = t.get(id);
+            if let Some(v) = v.clone().filter(&f) {
                 return v;
             }
+            let now = v.as_ref().map_or((0, 0), |v| (v.bytes_sent, v.bytes_done));
+            if now != last {
+                (moved_at, last) = (Instant::now(), now);
+            }
+            assert!(
+                moved_at.elapsed() < Duration::from_secs(30)
+                    && begun.elapsed() < Duration::from_secs(180),
+                "{id} never got there: {v:?}"
+            );
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        panic!("{id} never got there: {:?}", t.get(id));
     }
 
     /// A file something still writes to arrives as a mix. That is said, and it is not forgotten by
@@ -1720,17 +1736,37 @@ mod tests {
     async fn a_file_that_changes_while_it_is_sent_is_named() {
         use std::io::{Seek, SeekFrom, Write};
         let node = ps4upload_ava1::test_node::TestNode::start().await;
-        // More than the sender reads ahead (96 MiB): its end is still unread when it changes.
-        let src = node.local_file("big.bin", &vec![1u8; 160 << 20]);
+        // More than the sender reads ahead (96 MiB): its end is still unread at its first block.
+        // (A sparse file: next to nothing is written to the disk for it.)
+        let src = node.local_file("big.bin", b"HOLDHERE");
+        let big = std::fs::OpenOptions::new().write(true).open(&src).unwrap();
+        big.set_len(160 << 20).unwrap();
+        drop(big);
+        // The sender waits at that file's first block until the test has done its part, however
+        // slow the disk or the PS4's side is.
+        let _hook = HOOK.lock().await;
+        let gate = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
+        let (held, open) = (
+            || gate.0.load(Ordering::SeqCst),
+            || gate.1.store(true, Ordering::SeqCst),
+        );
+        let at_gate = gate.clone();
+        ava1::damage::test::set(Some(Box::new(move |_, off, data| {
+            if off == 0 && data.starts_with(b"HOLDHERE") {
+                at_gate.0.store(true, Ordering::SeqCst);
+                while !at_gate.1.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+        })));
         let calm = node.local_file("calm.bin", &vec![2u8; 2 << 20]);
         let kept = node.scratch().join("transfers.json");
         let engine = || {
-            let pace = Tuning {
-                bandwidth_cap: Some(64 << 20),
+            let quick = Tuning {
                 backoff: Some(Duration::from_millis(20)),
                 ..Tuning::default()
             };
-            Arc::new(Transfers::new(pace).with_kept_file(kept.clone(), &node.client))
+            Arc::new(Transfers::new(quick).with_kept_file(kept.clone(), &node.client))
         };
         let add = |t: &Arc<Transfers>, src: &PathBuf| {
             let (to, dest) = (node.console(), "/data".into());
@@ -1738,12 +1774,13 @@ mod tests {
         };
         let first = engine();
         let id = add(&first, &src);
-        until(&first, &id, |v| v.bytes_done >= 1 << 20).await;
+        until(&first, &id, |_| held()).await;
         // Same size, other content, while it is being read.
         let mut f = std::fs::OpenOptions::new().write(true).open(&src).unwrap();
         f.seek(SeekFrom::End(-4096)).unwrap();
         f.write_all(&[9u8; 4096]).unwrap();
         drop(f);
+        open();
         let v = until(&first, &id, |v| v.state.ended()).await;
         assert_eq!(v.state, State::Done, "{v:?}");
         assert_eq!(
@@ -1756,9 +1793,12 @@ mod tests {
         assert_eq!((v.state, v.changed_count), (State::Done, 0), "{v:?}");
 
         // Over a restart: it stays named with the unfinished transfer.
+        gate.0.store(false, Ordering::SeqCst);
+        gate.1.store(false, Ordering::SeqCst);
         let id = add(&first, &src);
-        until(&first, &id, |v| v.bytes_done >= 1 << 20).await;
+        until(&first, &id, |_| held()).await;
         assert_eq!(first.pause(&id), Change::Ok);
+        open();
         until(&first, &id, |v| v.state == State::Paused).await;
         for i in first.items().iter_mut().filter(|i| i.view.id == id) {
             i.set_changed(["big.bin".to_string()].into());
@@ -1774,6 +1814,7 @@ mod tests {
         assert_eq!(second.resume(&id), Change::Ok);
         let v = until(&second, &id, |v| v.state.ended()).await;
         assert_eq!((v.state, v.changed_count), (State::Done, 0), "{v:?}");
+        ava1::damage::test::set(None);
     }
 
     /// Data damaged on the way: the block goes again alone and the transfer says so; one that is
@@ -1788,6 +1829,7 @@ mod tests {
         let src = node.local_file("big.bin", &body);
         let left = Arc::new(std::sync::atomic::AtomicU32::new(2));
         let times = left.clone();
+        let _hook = HOOK.lock().await;
         ava1::damage::test::set(Some(Box::new(move |_, off, data| {
             let Some(at) = (BAD as u64).checked_sub(off).map(|n| n as usize) else {
                 return;
