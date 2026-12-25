@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **np-fake-signin:** its links now go to the author's page on GitHub, for its latest release. What
+  the app downloads by itself is the same as before.
+- **Docker:** the image with the web page is about 17 MB smaller.
+- **Building the image yourself:** there is one `engine/Dockerfile` now, for both images
+  ([SELF_HOSTING.md](SELF_HOSTING.md) has the two commands).
+- **Newer parts inside:** the libraries the app is built with are up to date.
+
+---
+
+## 14.0.4
+
 **Fixed**
 
 - **A crash through Tailscale.** When a relay connection closed while data from it was being handled, the app,
