@@ -135,7 +135,7 @@ pub async fn catalog() -> Response {
         .iter()
         .map(|c| {
             let mut v = serde_json::to_value(c).unwrap_or_default();
-            v["releases_url"] = json!(releases_page(c.host, c.owner, c.repo));
+            v["releases_url"] = json!(format!("{}/releases", c.homepage));
             v
         })
         .collect();

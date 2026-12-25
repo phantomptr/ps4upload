@@ -99,6 +99,12 @@
           "url": "https://github.com/drakmor/nanoDNS/*"
         },
         {
+          "url": "https://github.com/earthonion/np-fake-signin"
+        },
+        {
+          "url": "https://github.com/earthonion/np-fake-signin/*"
+        },
+        {
           "url": "https://git.etawen.dev/earthonion/np-fake-signin"
         },
         {
