@@ -13,12 +13,6 @@ path = "src/lib.rs"
 name = "ps4upload-engine"
 path = "src/main.rs"
 
-[features]
-## Serves the app itself (the built client, client/dist) from the engine, so a browser on the
-## network can use it: the Docker web UI image (engine/Dockerfile.webui). The build needs
-## `webui/` next to this file filled with the client build first (see src/webui.rs).
-webui = ["dep:rust-embed", "dep:mime_guess"]
-
 [dependencies]
 anyhow.workspace = true
 ava1.workspace = true
@@ -124,9 +118,8 @@ hyper = { version = "1", default-features = false }
 # The certificate's dates (https_serve.rs); already in the tree through rcgen.
 time = { version = "0.3", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["server", "server-auto", "tokio", "service", "http1"] }
-# The web UI (feature `webui`): the client's files baked into the binary, and their types.
-rust-embed = { version = "8", optional = true }
-mime_guess = { version = "2", optional = true }
+# The web UI's files (webui.rs): their types.
+mime_guess = "2"
 
 # The Collection's "Move to Trash" for extra copies: the system's trash on macOS, Windows and
 # Linux desktops (the same crate and version as ps5upload's engine).

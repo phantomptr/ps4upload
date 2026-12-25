@@ -185,17 +185,12 @@ mod tests {
                 || line.trim() == "/API.md"),
             "API.md must reach the Docker build"
         );
-        for dockerfile in [
-            include_str!("../../../../Dockerfile"),
-            include_str!("../../../../Dockerfile.webui"),
-        ] {
-            assert!(
-                dockerfile
-                    .lines()
-                    .any(|line| line.starts_with("COPY ") && line.contains("API.md")),
-                "API.md in a Dockerfile"
-            );
-        }
+        assert!(
+            include_str!("../../../../Dockerfile")
+                .lines()
+                .any(|line| line.starts_with("COPY ") && line.contains("API.md")),
+            "API.md in the Dockerfile"
+        );
     }
 
     /// API.md lists the tools a client should ask about first. A new one must be added there.

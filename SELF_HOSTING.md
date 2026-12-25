@@ -110,8 +110,8 @@ Your settings and the engine's key stay in the `/data` volume.
 From the repository root:
 
 ```bash
-docker build -f engine/Dockerfile.webui -t ps4upload-engine-webui .
-docker build -f engine/Dockerfile -t ps4upload-engine .
+docker build -f engine/Dockerfile --target webui -t ps4upload-engine-webui .
+docker build -f engine/Dockerfile --target engine -t ps4upload-engine .
 ```
 
 The helper is built into the engine only when it is staged at

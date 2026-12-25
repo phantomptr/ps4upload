@@ -5,7 +5,7 @@
 #   - engine/Cargo.toml                      (the Rust engine workspace)
 #   - client/package.json                    (the React front end)
 #   - .github/workflows/*                    (GitHub Actions)
-#   - engine/Dockerfile, Dockerfile.webui    (Docker base images)
+#   - engine/Dockerfile                      (Docker base images)
 #   - engine/crates/ps4upload-hub/Dockerfile (the same Rust base image, kept in step)
 #
 # Updates are grouped per ecosystem to keep the number of pull requests low; each one passes the

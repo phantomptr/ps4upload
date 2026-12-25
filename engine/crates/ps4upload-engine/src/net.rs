@@ -447,6 +447,8 @@ pub struct NetConfig {
     pub hosts: Arc<HostRules>,
     /// The reverse proxies whose `X-Forwarded-For` is believed (`PS4UPLOAD_TRUSTED_PROXY`).
     pub trusted: Arc<[AllowRule]>,
+    /// The app's build, served to browsers (`PS4UPLOAD_WEBUI_DIR`, read by main.rs).
+    pub webui: Option<Arc<crate::webui::WebUi>>,
 }
 
 impl NetConfig {
@@ -486,6 +488,7 @@ impl NetConfig {
                 base,
                 hosts: Arc::new(hosts),
                 trusted: parse_allow_ips(&trusted_raw).into(),
+                webui: None,
             },
             warnings,
         )

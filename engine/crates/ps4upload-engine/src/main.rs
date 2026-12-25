@@ -69,7 +69,11 @@ fn serve() -> i32 {
                 return 2;
             }
         };
-        let (cfg, warnings) = net::NetConfig::from_env();
+        let (mut cfg, mut warnings) = net::NetConfig::from_env();
+        match ps4upload_engine::webui::WebUi::from_env() {
+            Ok(ui) => cfg.webui = ui.map(std::sync::Arc::new),
+            Err(w) => warnings.push(w),
+        }
         for w in &warnings {
             eprintln!("[ps4upload-engine] WARNING: {w}");
         }
