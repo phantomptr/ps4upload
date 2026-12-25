@@ -50,6 +50,10 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
+    ignore:
+      # 3.6 adds aws-lc next to ring: a second TLS library, over a minute of C in every build.
+      - dependency-name: "ureq"
+        versions: [">=3.6.0"]
     groups:
       engine:
         patterns: ["*"]
