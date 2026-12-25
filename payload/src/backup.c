@@ -238,7 +238,10 @@ static int keep_tree(const char *snap, const char *dir, int depth, dev_t dev, co
     struct stat st;
     DIR *d;
     int rc = BACKUP_OK;
-    if (depth > BACKUP_MAX_DEPTH) return BACKUP_OK;
+    if (depth > BACKUP_MAX_DEPTH) { /* left out, so the snapshot is not a complete one */
+        r->failed++;
+        return BACKUP_OK;
+    }
     if (!(d = opendir(dir))) {
         r->failed++;
         return BACKUP_OK;
@@ -491,8 +494,9 @@ int backup_list(const char *tag_filter, char *buf, size_t cap) {
             if (!is_time_name(se->d_name)) continue;
             snprintf(snap, sizeof snap, "%s/%.18s", tagdir, se->d_name);
             measure(snap, &files, &bytes);
-            len = snprintf(ent, sizeof ent, "%s{\"tag\":\"%.32s\",\"timestamp\":%lld,\"files\":%d,\"bytes\":%llu}",
-                           first ? "" : ",", te->d_name, atoll(se->d_name), files, (unsigned long long)bytes);
+            len = snprintf(ent, sizeof ent, "%s{\"tag\":\"%.32s\",\"timestamp\":%lld,\"files\":%d,\"bytes\":%llu%s}",
+                           first ? "" : ",", te->d_name, atoll(se->d_name), files, (unsigned long long)bytes,
+                           is_partial(snap) ? ",\"partial\":true" : "");
             if (len < 0 || (size_t)len >= sizeof ent || n + (size_t)len + sizeof cut > cap) {
                 full = 1;
                 break;

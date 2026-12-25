@@ -4,20 +4,21 @@
  * saves go one after another through the engine. Nothing there is replaced. What can't be copied is
  * listed to install again, from the person's own copies where the Collection has the whole game.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { GitCompareArrows, Send } from "lucide-react";
 import { getCollection, type CollectionTitle } from "../api/collection";
-import { compareConsoles, copyMissingSave, type MatchGame, type MatchResult, type MatchSave } from "../api/consoleMatch";
-import { addToQueue, listTransfers, preflightInstall, type Transfer } from "../api/engine";
+import { compareConsoles, type MatchGame, type MatchResult, type MatchSave } from "../api/consoleMatch";
+import { addToQueue, preflightInstall } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { ownCopy, partLabel, roomFor, saveKey, savesOf, whyKey } from "../lib/consoleMatch";
-import { errorText, explainReason } from "../lib/errorText";
+import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
-import { errorWords, followTransfers, useActivity } from "../state/activity";
+import { useOnChange } from "../lib/useOnChange";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
+import { clearSaveCopy, copySaves, saveCopyKey, stopSaveCopy, useSaveCopyRuns, type SaveCopyRun } from "../state/saveCopyRun";
 import { Button } from "./Button";
 import { Callout } from "./Callout";
 import { Card } from "./Card";
@@ -41,12 +42,14 @@ export function ConsoleMatch({ ps4 }: { ps4: SavedConsole }) {
   const [result, setResult] = useState<{ to: SavedConsole; found: MatchResult; mine: CollectionTitle[] } | null>(null);
   // Another PS4 picked while two were read: that answer is dropped.
   const turn = useRef(0);
-  useEffect(() => {
+  useOnChange(other?.addr, () => {
     turn.current += 1;
     setResult(null);
     setError(null);
     setBusy(false);
-  }, [other?.addr]);
+  });
+
+  const copying = useSaveCopyRuns((s) => (other ? s.byPair[saveCopyKey(ps4.addr, other.addr)] : undefined));
 
   if (!other) {
     return (
@@ -72,7 +75,9 @@ export function ConsoleMatch({ ps4 }: { ps4: SavedConsole }) {
       // The Collection only adds where to install again from: without it the rest still helps.
       const again = found.games.some((g) => !g.copy);
       const own = again ? await getCollection(other.addr, { quiet: true }).catch(() => null) : null;
-      if (turn.current === mine) setResult({ to: other, found, mine: own?.titles ?? [] });
+      if (turn.current !== mine) return;
+      clearSaveCopy(ps4.addr, other.addr);
+      setResult({ to: other, found, mine: own?.titles ?? [] });
     } catch (e) {
       if (turn.current === mine) setError(e);
     } finally {
@@ -103,6 +108,14 @@ export function ConsoleMatch({ ps4 }: { ps4: SavedConsole }) {
         </div>
       </Card>
       {error !== null && <ErrorCard title={tr("match_failed")} error={error} onRetry={() => void compare()} />}
+      {/* Started here before, and this page was left since: it is still going, or done. */}
+      {!result && copying && (
+        <Card title={tr("match_saves")}>
+          <div className="flex flex-col gap-3 text-sm">
+            <CopyRun run={copying} name={nameOf(other)} onStop={() => stopSaveCopy(ps4.addr, other.addr)} />
+          </div>
+        </Card>
+      )}
       {result && (
         <>
           <Games from={ps4} to={result.to} found={result.found} mine={result.mine} />
@@ -292,45 +305,45 @@ function InstallAgain({ game, to, paths }: { game: MatchGame; to: SavedConsole; 
   );
 }
 
-interface CopyRun {
-  usb: boolean;
-  done: number;
-  total: number;
-  failed: { save: MatchSave; why: string }[];
-  over: boolean;
-}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Waits until these uploads ended; the first that did badly, or null. */
-async function ended(ids: string[]): Promise<Transfer | null> {
-  let misses = 0;
-  for (;;) {
-    try {
-      const mine = (await listTransfers({ quiet: true })).filter((t) => ids.includes(t.id));
-      misses = 0;
-      const bad = mine.find((t) => t.state === "failed" || t.state === "cancelled");
-      if (bad) return bad;
-      if (mine.every((t) => t.state === "done")) return null;
-    } catch (e) {
-      if (++misses > 30) throw e;
-    }
-    await sleep(1000);
-  }
+/** How copying the saves goes, and how it went. */
+function CopyRun({ run, name, onStop }: { run: SaveCopyRun; name: string; onStop: () => void }) {
+  const tr = useTr();
+  const saved = run.copied.length;
+  return (
+    <>
+      {!run.over && (
+        <div className="flex flex-col gap-2">
+          <ProgressBar value={run.total ? Math.round((100 * run.done) / run.total) : 0} label={tr("match_saves")} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span role="status">{tr("match_copying", { done: run.done, total: run.total })}</span>
+            <Button size="sm" disabled={run.stopping} onClick={onStop}>
+              {tr("match_stop")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {run.over && saved > 0 && (
+        <SuccessCard title={run.usb ? tr("match_usb_done", { n: saved, name }) : tr("match_saves_done", { n: saved, name })} />
+      )}
+      {run.failed.length > 0 && (
+        <ul role="alert" className="flex flex-col gap-1 text-xs text-[var(--color-bad)]">
+          {run.failed.map((f) => (
+            <li key={f.key}>
+              {f.name}: {f.why}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
 
 function Saves({ from, to, found }: { from: SavedConsole; to: SavedConsole; found: MatchResult }) {
   const tr = useTr();
-  const [copied, setCopied] = useState<ReadonlySet<string>>(new Set());
-  const [run, setRun] = useState<CopyRun | null>(null);
-  const stop = useRef(false);
-  // Left: the save under way is finished, no other one starts.
-  useEffect(
-    () => () => {
-      stop.current = true;
-    },
-    [],
-  );
+  const run = useSaveCopyRuns((s) => s.byPair[saveCopyKey(from.addr, to.addr)]);
+  /** What went across since the two were compared, by the runs before this one. */
+  const [before, setBefore] = useState<ReadonlySet<string>>(new Set());
+  const copied = useMemo(() => new Set([...before, ...(run?.copied ?? [])]), [before, run]);
   const name = nameOf(to);
   const games = useMemo(() => new Map(found.games.map((g) => [g.titleId, g.name])), [found]);
   const left = (l: MatchSave[]) => l.filter((s) => !copied.has(saveKey(s)));
@@ -340,32 +353,9 @@ function Saves({ from, to, found }: { from: SavedConsole; to: SavedConsole; foun
   const running = !!run && !run.over;
   const usb = found.usb[0];
 
-  const copyAll = async (todo: MatchSave[], drive?: string) => {
-    stop.current = false;
-    let now: CopyRun = { usb: !!drive, done: 0, total: todo.length, failed: [], over: false };
-    setRun(now);
-    for (const s of todo) {
-      if (stop.current) break;
-      const { start, finish } = useActivity.getState();
-      const act = start("save_restore", games.get(s.titleId) ?? s.titleId, { addr: to.addr, detail: from.addr });
-      let why: string | null = null;
-      try {
-        const ids = await copyMissingSave(from.addr, to.addr, s, drive, { quiet: true });
-        followTransfers(act, ids);
-        const bad = await ended(ids);
-        if (bad) {
-          const p = explainReason(bad.reason ?? bad.state, bad.error ?? "");
-          why = tr(p.key, p.params);
-        }
-      } catch (e) {
-        why = errorText(tr, e);
-        finish(act, "failed", { error: errorWords(e) });
-      }
-      if (why === null) setCopied((c) => new Set([...c, saveKey(s)]));
-      now = { ...now, done: now.done + 1, failed: why === null ? now.failed : [...now.failed, { save: s, why }] };
-      setRun(now);
-    }
-    setRun({ ...now, over: true });
+  const copyAll = (todo: MatchSave[], drive?: string) => {
+    setBefore(copied);
+    void copySaves(from.addr, to.addr, todo.map((save) => ({ save, name: games.get(save.titleId) ?? save.titleId })), drive);
   };
 
   const rows = (l: MatchSave[]) => (
@@ -382,7 +372,6 @@ function Saves({ from, to, found }: { from: SavedConsole; to: SavedConsole; foun
       ))}
     </ul>
   );
-  const saved = run ? run.done - run.failed.length : 0;
 
   return (
     <Card title={tr("match_saves")}>
@@ -398,35 +387,13 @@ function Saves({ from, to, found }: { from: SavedConsole; to: SavedConsole; foun
           <>
             {rows(ready)}
             <div>
-              <Button variant="primary" onClick={() => void copyAll(ready)}>
+              <Button variant="primary" onClick={() => copyAll(ready)}>
                 {tr("match_copy_saves", { n: ready.length })}
               </Button>
             </div>
           </>
         )}
-        {run && running && (
-          <div className="flex flex-col gap-2">
-            <ProgressBar value={run.total ? Math.round((100 * run.done) / run.total) : 0} label={tr("match_saves")} />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span role="status">{tr("match_copying", { done: run.done, total: run.total })}</span>
-              <Button size="sm" onClick={() => (stop.current = true)}>
-                {tr("match_stop")}
-              </Button>
-            </div>
-          </div>
-        )}
-        {run?.over && saved > 0 && (
-          <SuccessCard title={run.usb ? tr("match_usb_done", { n: saved, name }) : tr("match_saves_done", { n: saved, name })} />
-        )}
-        {!!run?.failed.length && (
-          <ul role="alert" className="flex flex-col gap-1 text-xs text-[var(--color-bad)]">
-            {run.failed.map((f) => (
-              <li key={saveKey(f.save)}>
-                {games.get(f.save.titleId) ?? f.save.titleId}: {f.why}
-              </li>
-            ))}
-          </ul>
-        )}
+        {run && <CopyRun run={run} name={name} onStop={() => stopSaveCopy(from.addr, to.addr)} />}
         {first.length > 0 && !running && (
           <section className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-3" data-testid="match-first-save">
             <h3 className="font-semibold">{tr("match_first_save", { n: first.length })}</h3>
@@ -434,7 +401,7 @@ function Saves({ from, to, found }: { from: SavedConsole; to: SavedConsole; foun
             <p className={muted}>{tr("match_first_save_note", { name, screen: tr("nav_saves") })}</p>
             {usb ? (
               <div>
-                <Button onClick={() => void copyAll(first, usb)}>{tr("match_to_usb", { n: first.length })}</Button>
+                <Button onClick={() => copyAll(first, usb)}>{tr("match_to_usb", { n: first.length })}</Button>
               </div>
             ) : (
               <p className={muted}>{tr("match_usb_plug", { name })}</p>

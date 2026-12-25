@@ -478,7 +478,7 @@ function PlaySetup({ ps4 }: { ps4: SavedConsole }) {
           <SetupBar done={done} total={total} color="var(--color-good)" />
         </div>
         {untestedForPlay(firmware) && (
-          <Callout tone="info" title={tr("play_setup_untested_fw_title")}>
+          <Callout tone="info" title={tr("play_setup_untested_fw_title", { firmware: firmware ?? "" })}>
             <p data-testid="play-setup-untested-firmware">{tr("play_setup_untested_fw_body", { firmware: firmware ?? "" })}</p>
           </Callout>
         )}

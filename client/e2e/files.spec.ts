@@ -388,7 +388,7 @@ test("a snapshot of a folder is made, put back after asking, and deleted after a
     if (path === "/api/ps4/backup/list") return { body: { snapshots: kept } };
     if (path === "/api/ps4/backup/snapshot") {
       sent.push({ path, body: bodyOf(req) });
-      kept = [{ tag: "pkg-keep", timestamp: 1765000000, files: 2, bytes: 12288 }];
+      kept = [{ tag: "pkg-keep", timestamp: 1765000000, files: 2, bytes: 12288, partial: true }];
       return { body: { ok: true, files: 2, bytes: 12288, skipped: 0, failed: 1 } };
     }
     if (path === "/api/ps4/backup/restore") {
@@ -414,6 +414,7 @@ test("a snapshot of a folder is made, put back after asking, and deleted after a
   await expect(page.getByText(/Copied 2 files into the snapshot .* 1 files could not be copied\./)).toBeVisible();
   const row = page.getByTestId("snapshot-row");
   await expect(row).toContainText("pkg-keep");
+  await expect(row.getByText("Incomplete")).toBeVisible();
   expect(sent).toEqual([
     { path: "/api/ps4/backup/snapshot", body: { addr: "192.0.2.10", tag: "pkg-keep", path: "/data/pkg" } },
   ]);

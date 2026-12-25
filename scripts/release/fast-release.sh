@@ -95,17 +95,19 @@ if [ -n "$LAST" ]; then
     echo "committed the catch-up"
   fi
 fi
-awk '/^## /{print; exit}' CHANGELOG.md | grep -q '^## Unreleased$' \
+grep -q '^## Unreleased$' <<<"$(awk '/^## /{print; exit}' CHANGELOG.md)" \
   || fail "CHANGELOG.md needs this release's notes under '## Unreleased' at the top"
 
 step "3. Bare checks"
 CHANGED="$(git diff --name-only origin/main...HEAD)"
-has() { printf '%s\n' "$CHANGED" | grep -qE "$1"; }
+has() { grep -qE "$1" <<<"$CHANGED"; }
 check version-sync node scripts/update-version.js --check
 check changelog node scripts/release/changelog-release.mjs "$V" --previous "$LAST" --check
 check i18n node scripts/i18n-coverage.mjs
 check tauri-versions node scripts/check-tauri-versions.mjs
 if has '^(scripts|\.github)/'; then
+  # (SC2337 is newer than ci's shellcheck.)
+  if command -v shellcheck >/dev/null; then check shellcheck shellcheck -e SC2337 scripts/release/*.sh; fi
   check scripts-tests bash -c 'node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs'
 fi
 if has '\.rs$'; then
@@ -130,6 +132,16 @@ if [ -z "$PR" ]; then
   rm -f "$BODY"
   PR="$(gh pr list -R "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number')"
 fi
+# GitHub can show the pull request at its old commit for a while after a push: the gate would then
+# be waited for on a commit that is no longer the one to merge.
+HEAD_SHA="$(git rev-parse HEAD)"
+PR_SHA=
+for _ in $(seq 1 30); do
+  PR_SHA="$(gh pr view "$PR" -R "$REPO" --json headRefOid --jq .headRefOid || true)"
+  [ "$PR_SHA" = "$HEAD_SHA" ] && break
+  sleep 5
+done
+[ "$PR_SHA" = "$HEAD_SHA" ] || fail "PR #$PR is still at ${PR_SHA:-an unknown commit}, not at $HEAD_SHA: nothing was merged"
 if [ "$GATE" = 1 ]; then
   # Its exit status is the verdict: no pipe here.
   scripts/release/merge-when-green.sh "$PR" || fail "PR #$PR was not merged: nothing was tagged"

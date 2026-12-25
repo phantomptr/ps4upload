@@ -6,7 +6,7 @@
  * And the "playlist on connect" itself, when a helper starts to answer.
  */
 import { create } from "zustand";
-import { discoverConsoles, getConsoleStatus, getEngineVersion, getRunningApp, sendHelper, sendPayloadFile } from "../api/engine";
+import { discoverConsoles, EngineError, getConsoleStatus, getEngineVersion, getRunningApp, sendHelper, sendPayloadFile } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { autoAction, FRESH, onLight, type Watch } from "../lib/bringUp";
 import { errorText, helperSendError } from "../lib/errorText";
@@ -175,8 +175,10 @@ async function updateNow(addr: string, version: string): Promise<void> {
     logAction(`helper updated by itself: ${version} -> ${ours}`);
     pushNotice("success", tr("helper_auto_updated", { version: ours }));
     recheckSoon(addr);
-  } catch {
-    // Once for each version: the Update button says what is wrong.
+  } catch (e) {
+    // Something was at work there after all: tried again later. Else once for each version: the
+    // Update button says what is wrong.
+    if (e instanceof EngineError && e.reason === "console_busy") updated.delete(addr);
   }
 }
 

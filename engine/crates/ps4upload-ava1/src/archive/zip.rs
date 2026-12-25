@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use ava1::manifest::{Entry, Manifest};
 use ava1::source::{ReadAt, Source, SourceMeta};
@@ -40,6 +41,24 @@ pub struct ZipSource {
     path: PathBuf,
     files: BTreeMap<String, (Located, SourceMeta)>,
     dirs: BTreeSet<String>,
+    /// Stored entries (by where their data starts) whose CRC-32 was checked over all of them. A
+    /// block that arrived damaged is read through a new reader once its file is finished: that
+    /// reader must not check a whole 200 GB entry again for 1 MiB of it.
+    checked: Checked,
+    /// See [`quick_to_reread`].
+    can_reread: bool,
+}
+
+type Checked = Arc<Mutex<BTreeSet<u64>>>;
+
+/// The largest compressed entry a damaged block of is read again on its own. Getting back to a
+/// block means inflating from the entry's start with nothing to send meanwhile, and the PS4 ends a
+/// job that sends nothing for 36 s: this much passes in time at 60 MB/s. With a larger entry in the
+/// archive a damaged file is sent again from its start instead, which sends all the while.
+const REREAD_COMPRESSED_MAX: u64 = 2 << 30;
+
+fn quick_to_reread(method: Method, size: u64) -> bool {
+    method == Method::Stored || size <= REREAD_COMPRESSED_MAX
 }
 
 /// An entry's name: its raw bytes when they are UTF-8 (most tools write UTF-8 without saying
@@ -171,12 +190,17 @@ impl ZipSource {
             .filter(|e| e.kind == gen::ENTRY_DIR)
             .map(|e| e.path.clone())
             .collect();
+        let can_reread = files
+            .values()
+            .all(|(at, m)| quick_to_reread(at.method, m.size));
         Ok((
             manifest,
             Self {
+                can_reread,
                 path: path.to_owned(),
                 files,
                 dirs,
+                checked: Arc::default(),
             },
             left_out,
         ))
@@ -199,35 +223,67 @@ impl ZipSource {
             size: meta.size,
             inflater: None,
             pos: 0,
+            again: None,
             backward: 0,
             crc: flate2::Crc::new(),
             tracking: true,
             verified: false,
+            checked: self.checked.clone(),
         })
     }
 }
 
-/// Backward reads one entry reader tolerates. The sender walks a file front to back, so a
-/// backward read means a resend; each one re-inflates from the entry's start.
-const MAX_BACKWARD_RESTARTS: u32 = 3;
+/// A part of the archive, read at its own place: a cloned file handle shares the original's
+/// position, and two inflaters read one entry at the same time.
+struct Placed {
+    file: std::fs::File,
+    at: u64,
+    left: u64,
+}
 
-/// One open entry. Reads are sequential in practice, so the inflater is kept between calls and
-/// only restarted when a read goes backwards.
+impl Read for Placed {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.left.min(buf.len() as u64) as usize;
+        if n == 0 {
+            return Ok(0);
+        }
+        #[cfg(unix)]
+        let got = std::os::unix::fs::FileExt::read_at(&self.file, &mut buf[..n], self.at)?;
+        #[cfg(windows)]
+        let got = std::os::windows::fs::FileExt::seek_read(&self.file, &mut buf[..n], self.at)?;
+        self.at += got as u64;
+        self.left -= got as u64;
+        Ok(got)
+    }
+}
+
+/// How often one entry reader starts over to read something a second time. The sender walks a
+/// file front to back and goes back only for a block that arrived damaged; each start inflates
+/// from the entry's beginning, so without a bound a large entry could take hours.
+const MAX_BACKWARD_RESTARTS: u32 = 256;
+
+/// One open entry. Reads are sequential in practice, so the inflater is kept between calls. A
+/// read behind it (a block that arrived damaged is sent again) goes through a second inflater:
+/// the first keeps its place and its running CRC.
 struct EntryReader {
-    /// The archive, opened once; each pass seeks it (a stored entry and an inflater never
-    /// share one reader).
+    /// The archive, opened once.
     file: std::fs::File,
     at: Located,
     size: u64,
     inflater: Option<Box<dyn Read + Send>>,
     /// Uncompressed offset the inflater (or a stored entry's front-to-back pass) is at.
     pos: u64,
+    /// The second inflater and the uncompressed offset it is at: for reads before `pos`.
+    again: Option<(Box<dyn Read + Send>, u64)>,
+    /// Starts of the second inflater.
     backward: u32,
     /// CRC-32 of the bytes from offset 0 up to `pos`; meaningful only while `tracking`.
     crc: flate2::Crc,
     tracking: bool,
     /// The entry's CRC-32 has been checked over all of it.
     verified: bool,
+    /// The source's list of checked entries.
+    checked: Checked,
 }
 
 /// A damaged deflate stream is a damaged archive; any other read failure is an ordinary I/O
@@ -245,19 +301,78 @@ fn short() -> io::Error {
 }
 
 impl EntryReader {
-    fn file_at(&self, off: u64) -> io::Result<BufReader<std::fs::File>> {
-        let mut f = BufReader::with_capacity(256 << 10, self.file.try_clone()?);
-        f.seek(SeekFrom::Start(off))?;
-        Ok(f)
+    /// The entry's bytes as they are in the archive.
+    fn raw(&self) -> io::Result<BufReader<Placed>> {
+        let part = Placed {
+            file: self.file.try_clone()?,
+            at: self.at.data_start,
+            left: self.at.compressed,
+        };
+        Ok(BufReader::with_capacity(256 << 10, part))
     }
 
-    fn start(&mut self) -> io::Result<()> {
-        let raw = self.file_at(self.at.data_start)?.take(self.at.compressed);
-        self.inflater = Some(if self.at.method == Method::Zstd {
+    /// A new inflater at the entry's start.
+    fn inflate(&self) -> io::Result<Box<dyn Read + Send>> {
+        let raw = self.raw()?;
+        Ok(if self.at.method == Method::Zstd {
             Box::new(super::zstd_cap::Worded(super::zstd_cap::decoder(raw)?))
         } else {
             Box::new(flate2::read::DeflateDecoder::new(raw))
-        });
+        })
+    }
+
+    /// Reads bytes the entry's pass is already past, leaving that pass where it is.
+    fn read_behind(&mut self, off: u64, buf: &mut [u8]) -> io::Result<usize> {
+        let (mut dec, mut at) = match self.again.take() {
+            Some((dec, at)) if at <= off => (dec, at),
+            _ => {
+                self.backward += 1;
+                if self.backward > MAX_BACKWARD_RESTARTS {
+                    return Err(io::Error::other(format!(
+                        "a zip entry was re-read too often ({} backward reads)",
+                        self.backward
+                    )));
+                }
+                (self.inflate()?, 0)
+            }
+        };
+        let mut scratch = [0u8; 16 << 10];
+        while at < off {
+            let n = (off - at).min(scratch.len() as u64) as usize;
+            let got = dec.read(&mut scratch[..n]).map_err(inflate_error)?;
+            if got == 0 {
+                return Err(short());
+            }
+            at += got as u64;
+        }
+        dec.read_exact(buf).map_err(|e| match e.kind() {
+            io::ErrorKind::UnexpectedEof => short(),
+            _ => inflate_error(e),
+        })?;
+        self.again = Some((dec, at + buf.len() as u64));
+        Ok(buf.len())
+    }
+
+    fn read_stored(&mut self, off: u64, buf: &mut [u8]) -> io::Result<usize> {
+        self.file.seek(SeekFrom::Start(self.at.data_start + off))?;
+        self.file.read_exact(buf).map_err(|e| match e.kind() {
+            io::ErrorKind::UnexpectedEof => short(),
+            _ => e,
+        })?;
+        Ok(buf.len())
+    }
+
+    /// Notes for the source's later readers that all of this stored entry was checked.
+    fn note_checked(&mut self) {
+        self.verified = true;
+        if self.at.method == Method::Stored {
+            let mut checked = self.checked.lock().unwrap_or_else(|e| e.into_inner());
+            checked.insert(self.at.data_start);
+        }
+    }
+
+    fn start(&mut self) -> io::Result<()> {
+        self.inflater = Some(self.inflate()?);
         self.pos = 0;
         self.crc = flate2::Crc::new();
         self.tracking = true;
@@ -270,18 +385,17 @@ impl EntryReader {
         }
         let want = (buf.len() as u64).min(self.size - off) as usize;
         if self.at.method == Method::Stored {
+            if !self.verified && self.tracking && off + want as u64 <= self.pos {
+                // Read before, and in the running CRC already: a block that arrived damaged is
+                // sent again, and the pass goes on where it was.
+                return self.read_stored(off, &mut buf[..want]);
+            }
             if !self.verified && !(self.tracking && off == self.pos) {
                 // Not the next piece of a front-to-back pass (a resume sends only what the
                 // PS4 lacks): check the whole entry once before any byte of it is sent.
                 self.verify_whole_stored()?;
             }
-            self.file.seek(SeekFrom::Start(self.at.data_start + off))?;
-            self.file
-                .read_exact(&mut buf[..want])
-                .map_err(|e| match e.kind() {
-                    io::ErrorKind::UnexpectedEof => short(),
-                    _ => e,
-                })?;
+            self.read_stored(off, &mut buf[..want])?;
             if !self.verified {
                 self.crc.update(&buf[..want]);
                 self.pos += want as u64;
@@ -290,15 +404,9 @@ impl EntryReader {
             return Ok(want);
         }
         if self.inflater.is_some() && off < self.pos {
-            self.backward += 1;
-            if self.backward > MAX_BACKWARD_RESTARTS {
-                return Err(io::Error::other(format!(
-                    "a zip entry was re-read too often ({} backward reads)",
-                    self.backward
-                )));
-            }
-            self.start()?;
-        } else if self.inflater.is_none() {
+            return self.read_behind(off, &mut buf[..want]);
+        }
+        if self.inflater.is_none() {
             self.start()?;
         }
         let dec = self.inflater.as_mut().expect("started above");
@@ -338,13 +446,21 @@ impl EntryReader {
                     got, self.at.crc
                 )));
             }
-            self.verified = true;
+            self.note_checked();
         }
         Ok(())
     }
 
     fn verify_whole_stored(&mut self) -> io::Result<()> {
-        let mut f = self.file_at(self.at.data_start)?.take(self.size);
+        let known = {
+            let checked = self.checked.lock().unwrap_or_else(|e| e.into_inner());
+            checked.contains(&self.at.data_start)
+        };
+        if known {
+            (self.verified, self.tracking) = (true, false);
+            return Ok(());
+        }
+        let mut f = self.raw()?;
         let mut crc = flate2::Crc::new();
         let mut chunk = vec![0u8; 256 << 10];
         let mut left = self.size;
@@ -363,7 +479,7 @@ impl EntryReader {
                 self.at.crc
             )));
         }
-        self.verified = true;
+        self.note_checked();
         self.tracking = false;
         Ok(())
     }
@@ -375,6 +491,7 @@ impl ReadAt for EntryReader {
         if r.is_err() {
             // A failed read leaves the decoder at an unknown spot: start over next time.
             self.inflater = None;
+            self.again = None;
             self.tracking = false;
         }
         r
@@ -382,6 +499,10 @@ impl ReadAt for EntryReader {
 }
 
 impl Source for ZipSource {
+    fn can_reread(&self) -> bool {
+        self.can_reread
+    }
+
     fn open(&self, rel: &str) -> io::Result<Box<dyn ReadAt>> {
         Ok(Box::new(self.open_entry(rel)?))
     }
@@ -475,6 +596,37 @@ mod tests {
             at += n;
         }
         Ok(out)
+    }
+
+    /// The first block again, while the pass is further on: the pass keeps its place.
+    #[test]
+    fn the_first_block_of_a_stored_entry_can_be_read_again_mid_pass() {
+        let s = Scratch::new("zip-again");
+        let p = s.0.join("g.zip");
+        let want = data(3000);
+        write_zip(&p, &[("a.bin", &want, false)]);
+        let (_, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
+        let mut r = src.open_entry("a.bin").unwrap();
+        let mut b = vec![0u8; 1000];
+        for off in [0u64, 1000, 0, 2000] {
+            assert_eq!(r.read_at(off, &mut b).unwrap(), 1000);
+            assert_eq!(b, want[off as usize..off as usize + 1000]);
+            assert_eq!(r.verified, off == 2000, "at {off}: the pass goes on");
+        }
+    }
+
+    #[test]
+    fn a_block_of_a_very_large_compressed_entry_is_not_read_again_on_its_own() {
+        for m in [Method::Deflate, Method::Zstd] {
+            assert!(quick_to_reread(m, 2 << 30));
+            assert!(!quick_to_reread(m, (2 << 30) + 1));
+        }
+        assert!(quick_to_reread(Method::Stored, 200 << 30));
+        let s = Scratch::new("zip-reread");
+        let p = s.0.join("g.zip");
+        write_zip(&p, &[("a.bin", b"a", true)]);
+        let (_, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
+        assert!(src.can_reread());
     }
 
     #[test]

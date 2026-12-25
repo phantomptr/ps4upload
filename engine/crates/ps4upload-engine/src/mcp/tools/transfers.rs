@@ -318,7 +318,7 @@ async fn wait(ctx: ToolCtx, args: Args) -> ToolResult {
 
 /// One line about a transfer.
 fn describe(id: &str, transfer: &Value) -> String {
-    match state_of(transfer) {
+    let mut line = match state_of(transfer) {
         "failed" => format!(
             "Transfer {id} failed: {}",
             transfer
@@ -326,7 +326,14 @@ fn describe(id: &str, transfer: &Value) -> String {
                 .and_then(Value::as_str)
                 .unwrap_or("no error given")
         ),
-        "done" => format!("Transfer {id} is done."),
+        "done" => match transfer.get("changed_count").and_then(Value::as_u64) {
+            Some(n @ 1..) => format!(
+                "Transfer {id} is done, but {n} of its files were written to while they were being \
+                 sent (`changed_files`): the PS4 may have a mix of old and new. Suggest sending \
+                 them again once nothing writes to them."
+            ),
+            _ => format!("Transfer {id} is done."),
+        },
         "cancelled" => format!("Transfer {id} was cancelled."),
         "paused" => format!("Transfer {id} is paused: transfers_resume goes on with it."),
         other => {
@@ -337,7 +344,17 @@ fn describe(id: &str, transfer: &Value) -> String {
                 None => format!("Transfer {id} is {other}."),
             }
         }
+    };
+    let count = |name: &str| transfer.get(name).and_then(Value::as_u64).unwrap_or(0);
+    let (blocks, files) = (count("damaged_blocks"), count("files_restarted"));
+    if blocks + files > 0 {
+        line.push_str(&format!(
+            " Damaged on the way and sent again: {blocks} MiB and {files} whole file(s). What the \
+             PS4 keeps is checked; if this keeps growing, the network or this computer's memory is \
+             at fault."
+        ));
     }
+    line
 }
 
 #[cfg(test)]
@@ -351,9 +368,13 @@ mod tests {
             "Transfer t failed: disk full"
         );
         assert_eq!(
-            describe("t", &json!({"state": "done"})),
+            describe("t", &json!({"state": "done", "changed_count": 0})),
             "Transfer t is done."
         );
+        let hurt = describe("t", &json!({"state": "done", "damaged_blocks": 3}));
+        assert!(hurt.contains("sent again: 3 MiB and 0 whole"), "{hurt}");
+        let mixed = describe("t", &json!({"state": "done", "changed_count": 2}));
+        assert!(mixed.contains("2 of its files were written to"), "{mixed}");
         assert_eq!(
             describe(
                 "t",

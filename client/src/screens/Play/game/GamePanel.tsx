@@ -5,6 +5,7 @@ import { backupSaves, gameIconUrl, listGames, type Game } from "../../../api/eng
 import { Spinner } from "../../../components";
 import { CheatSwitches } from "../../../components/CheatSwitches";
 import { errorText } from "../../../lib/errorText";
+import { useOnChange } from "../../../lib/useOnChange";
 import { useShowLaunch } from "../../../state/experimental";
 import { useTr } from "../../../state/lang";
 import { ConsoleTab } from "./ConsoleTab";
@@ -60,7 +61,7 @@ export function GamePanel({
   const running = useRunningGame(open ? host : null);
   // The game that was running, for "it closed".
   const [seen, setSeen] = useState<string | null>(null);
-  useEffect(() => setSeen(null), [host]);
+  useOnChange(host, () => setSeen(null));
   useEffect(() => {
     if (running) setSeen(running);
   }, [running]);
@@ -212,7 +213,7 @@ function SnapshotSave({ host, titleId }: { host: string; titleId: string }) {
   const tr = useTr();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => setResult(null), [titleId]);
+  useOnChange(titleId, () => setResult(null));
   const take = async () => {
     setBusy(true);
     setResult(null);

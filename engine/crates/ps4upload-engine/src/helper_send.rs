@@ -161,6 +161,18 @@ fn cut_off(busy: &Value) -> Vec<&'static str> {
         .collect()
 }
 
+/// Whether the helper copies, moves, deletes or restores files now: that ends with it, and its
+/// `busy` does not say so. (Uploads and downloads are jobs of other kinds.)
+async fn works_on_files(st: &AppState, addr: &str) -> bool {
+    const COPY: u8 = 3;
+    const OPERATION: u8 = 4;
+    let Some(c) = &st.client else { return false };
+    c.job_list(addr).await.is_ok_and(|jobs| {
+        jobs.iter()
+            .any(|j| j.state == 0 && matches!(j.kind, COPY | OPERATION))
+    })
+}
+
 /// What runs on `addr`, asked of its helper (bounded: a few seconds).
 pub(crate) async fn replaced(st: &AppState, addr: &str) -> Replaced {
     let status = match &st.client {
@@ -168,11 +180,18 @@ pub(crate) async fn replaced(st: &AppState, addr: &str) -> Replaced {
         None => None,
     };
     match status {
-        Some(s) => Replaced {
-            others: crate::mesh_api::others_busy(st, addr).await,
-            busy: crate::busy_of(&s).map(|b| cut_off(&b)).unwrap_or_default(),
-            version: Some(s.version),
-        },
+        Some(s) => {
+            let mut busy = crate::busy_of(&s).map(|b| cut_off(&b)).unwrap_or_default();
+            // An unpacking or a save is a job there too, and has its own name.
+            if busy.is_empty() && works_on_files(st, addr).await {
+                busy.push("files");
+            }
+            Replaced {
+                others: crate::mesh_api::others_busy(st, addr).await,
+                busy,
+                version: Some(s.version),
+            }
+        }
         // One that has not let this engine in still says its version.
         None => Replaced {
             version: crate::find_helper::version_line(

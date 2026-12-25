@@ -35,7 +35,7 @@ concurrency:
 jobs:
   rerun:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       actions: write
     steps:
@@ -92,13 +92,23 @@ jobs:
             exit 0
           fi
 
-          # GitHub can take a moment to let a just-finished run be re-run.
-          for try in 1 2 3; do
+          # GitHub can call a run completed and still refuse the re-run with "already running" for
+          # minutes (14.0.2's publish, 2026-12-24: longer than 90 s). Asked every 30 s for 15
+          # minutes; a newer attempt means that an ask was taken though its answer was an error.
+          # A green run (JOBS) may refuse "its failed jobs" for good: three asks, then by name below.
+          tries=30
+          if [ "$conclusion" = success ]; then tries=3; fi
+          for _ in $(seq 1 "$tries"); do
             if gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"; then
               echo "- re-ran the failed jobs of run $RUN_ID ($path) (attempt $attempt ended as $conclusion)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            sleep $((try * 15))
+            sleep 30
+            now="$(gh api "$run_api" --jq .run_attempt || true)"
+            if [ -n "$now" ] && [ "$now" != "$attempt" ]; then
+              echo "Attempt $now of run $RUN_ID has started."
+              exit 0
+            fi
           done
           # A green run may refuse "its failed jobs": then the first named job that did not
           # pass is run again by itself (the jobs that depend on it follow; the run asks again

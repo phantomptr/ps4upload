@@ -23,10 +23,11 @@ use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::UNIX_EPOCH;
 
 use ava1::manifest::{Entry, Manifest};
 use ava1::seq::{EntrySink, Keep, Restart, SeqSource};
-use ava1::source::{ReadAt, Source, SourceMeta};
+use ava1::source::{FileStamp, ReadAt, Source, SourceMeta};
 
 use super::{fault, fault_of, safe_path, OpenOptions, DAMAGED, UNSAFE, UNSUPPORTED};
 use crate::gen;
@@ -389,6 +390,19 @@ impl ReadAt for Range {
             })?;
         Ok(want)
     }
+
+    /// The whole archive's: a tar that is still being written gives a mix without any error. The
+    /// sender compares `mtime` with the entry's own time after a resume, and the archive's is
+    /// another: it goes into `size`, which is only compared with an earlier stamp's.
+    fn stamp(&mut self) -> Option<FileStamp> {
+        let m = self.file.metadata().ok()?;
+        let t = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+        Some(FileStamp {
+            size: m.len() ^ t.as_secs().rotate_left(40),
+            mtime: 0,
+            nanos: t.subsec_nanos(),
+        })
+    }
 }
 
 impl Source for TarSource {
@@ -598,6 +612,23 @@ mod tests {
 
     fn data(len: usize) -> Vec<u8> {
         (0..len).map(|i| (i * 17 % 251) as u8).collect()
+    }
+
+    #[test]
+    fn a_plain_tar_that_is_written_to_is_noticed() {
+        let s = Scratch::new("tar-stamp");
+        let p = s.0.join("a.tar");
+        write_tar(&p, &[("a.bin", b"hello")], Codec::None);
+        // Through the wrapper an upload reads it with.
+        let opened = super::super::open(&p, None, &OpenOptions::default()).unwrap();
+        let mut r = opened.source.open("a.bin").unwrap();
+        let was = r.stamp().expect("a plain tar can say");
+        assert_eq!(r.stamp(), Some(was));
+        assert_eq!(was.mtime, 0, "never taken for the entry's own time");
+        let f = File::options().append(true).open(&p).unwrap();
+        f.set_modified(UNIX_EPOCH + std::time::Duration::from_secs(5))
+            .unwrap();
+        assert_ne!(r.stamp(), Some(was));
     }
 
     #[test]

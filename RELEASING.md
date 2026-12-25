@@ -38,7 +38,9 @@ scripts/release/verify-release.sh v0.0.1 --promote
    (`gate-failures.mjs` says `infra`), it re-runs the failed jobs once and waits again.
 4. **Tag.** `gh workflow run release-tag.yml --ref main -f version=0.0.1`. It refuses a version
    that is not newer than the last one or already tagged, a CHANGELOG that is not ready, and a
-   main commit whose `ci` run did not pass. Then it writes the version into every file, renames
+   main commit whose `ci` run did not pass. (The merged
+   pull request's pass counts when main holds exactly the same files, so nothing is waited for twice:
+   `scripts/release/pr-checks-cover.sh`.) Then it writes the version into every file, renames
    `## Unreleased` to `## 0.0.1`, commits that on top of main, tags the commit, pushes only the
    tag and dispatches `publish.yml`. `-f prerelease=false` makes it the latest release at once.
    A `ci` run that failed gets 5 minutes before release-tag gives up, so an automatic re-run of a

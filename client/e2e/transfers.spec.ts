@@ -47,6 +47,68 @@ test("a finished and a failed upload: the failure in plain words, and Retry asks
   expect(errors).toEqual([]);
 });
 
+test("an upload whose files changed meanwhile says which, and sends it again", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: unknown }[] = [];
+  const over = { ...base, state: "done", bytes_done: 4096, bytes_total: 4096 };
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST" && path === "/api/transfers") {
+      posted.push({ path, body: req.postDataJSON() });
+      return { body: { id: "t9" } };
+    }
+    if (path === "/api/transfers")
+      return {
+        body: {
+          transfers: [
+            { ...over, id: "t1", src: "/pc/calm.pkg", changed_count: 0, changed_files: [] },
+            { ...over, id: "t2", src: "/pc/Game", changed_count: 5, changed_files: ["a.bin", "b.bin", "c.bin", "d.bin", "e.bin"] },
+            { ...over, id: "t3", src: "/pc/files.tar", archive: "tar", changed_count: 1, changed_files: ["x.bin"] },
+          ],
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/transfers", TITLE);
+  const notes = page.getByTestId("changed-files");
+  await expect(notes).toHaveCount(2);
+  // Newest first.
+  await expect(notes.last()).toContainText("(5): a.bin, b.bin, c.bin +2.");
+  // An archive says it, without the button.
+  await expect(page.getByRole("button", { name: "Send again" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Send again" }).click();
+  await expect.poll(() => posted.length).toBe(1);
+  expect(posted[0].body).toMatchObject({ src: "/pc/Game", dest: "/data/pkg" });
+  expect(errors).toEqual([]);
+});
+
+test("damaged data that was sent again is said, and why an upload gave up on it", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const bad = { ...base, bytes_done: 4096, bytes_total: 8192, damaged_blocks: 9 };
+  await mockEngine(page, (path) =>
+    path === "/api/transfers"
+      ? {
+          body: {
+            transfers: [
+              { ...base, id: "t1", src: "/pc/calm.pkg", state: "done", damaged_blocks: 0, files_restarted: 0 },
+              { ...base, id: "t2", src: "/pc/some.pkg", state: "done", damaged_blocks: 3, files_restarted: 0 },
+              { ...bad, id: "t3", src: "/pc/file.pkg", state: "running", files_restarted: 1 },
+              { ...bad, id: "t4", src: "/pc/bad.pkg", state: "failed", reason: "damaged", error: "bad.pkg was damaged" },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/transfers", TITLE);
+  const lines = page.getByTestId("damaged-line");
+  await expect(lines).toHaveCount(2);
+  await expect(lines.filter({ hasText: "sent again: 3.00 MiB" })).toHaveCount(1);
+  await expect(lines.filter({ hasText: "sent again from the start" })).toHaveCount(1);
+  await expect(page.getByText("damaged on the way between this computer and the PS4", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a running upload is counted and can be cancelled", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

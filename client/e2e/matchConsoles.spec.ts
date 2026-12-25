@@ -125,6 +125,27 @@ test("lists what the other PS4 lacks and copies only what is picked", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("copying saves goes on while another page is open", async ({ page }) => {
+  const sent = await open(page);
+  let done = false;
+  await page.route("**/api/transfers", (route) =>
+    route.fulfill({ json: { transfers: ["t1", "t2"].map((id) => ({ id, addr: OTHER.addr, src: "/x", dest: "/y", state: done ? "done" : "running" })) } }),
+  );
+  await page.getByRole("button", { name: "Compare" }).click();
+  const saves = page.getByTestId("match-saves");
+  await saves.getByRole("button", { name: "Copy saves (1)" }).click();
+  await expect(saves.getByText("Saves copied: 0 of 1")).toBeVisible();
+  await page.goto("/#/files");
+  await expect(saves).toBeHidden();
+  await page.goto("/#/console-backup?tab=match");
+  // What was compared is still there, and the copy is still going.
+  await expect(saves.getByText("Saves copied: 0 of 1")).toBeVisible();
+  await expect(saves.getByRole("button", { name: "Stop after this one" })).toBeEnabled();
+  done = true;
+  await expect(saves.getByText("Saves copied to Bedroom: 1")).toBeVisible({ timeout: 15_000 });
+  expect(sent.filter((s) => s.path === "/api/ps4/match/saves")).toHaveLength(1);
+});
+
 for (const width of [1280, 390]) {
   test(`the comparison fits ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1900 });

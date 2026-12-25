@@ -43,7 +43,7 @@ pub const MAX_BUSY: u32 = 8;
 /// Why an upload ended without finishing.
 #[derive(Debug, Clone)]
 pub struct UploadError {
-    /// A stable token: `cancelled`, `source`, `refused`, `no_room`, `busy`, or one of
+    /// A stable token: `cancelled`, `source`, `refused`, `no_room`, `busy`, `verify`, [`DAMAGED`], or one of
     /// [`crate::client`]'s (`helper_not_running`, `not_paired`, `unreachable`, ...).
     pub reason: &'static str,
     pub message: String,
@@ -190,6 +190,10 @@ fn looks_made_up(name: &str) -> bool {
         && ext.bytes().all(ok)
         && !(name.contains('.') && ext.is_empty())
 }
+
+/// The reason of an upload that ended because the same data kept arriving damaged: this computer's
+/// memory or the network, so trying again by itself changes nothing.
+pub const DAMAGED: &str = "damaged";
 
 /// What to say when some of `paths` (what `folder` holds) have names a network share made up;
 /// None when none has. A share mounted by this computer looks like its own disk, so every folder
@@ -613,10 +617,16 @@ pub(crate) async fn send(
 }
 
 fn refused(status: u16, message: String) -> UploadError {
+    // Said by whichever side gave up; it is not the PS4 that refuses here. A file that reads back
+    // wrong from the PS4's drive has the same status and other words.
+    if status == gen::ERR_VERIFY && message.contains("damaged on the way") {
+        return fail(DAMAGED, message);
+    }
     let reason = match status {
         gen::ERR_NO_SPACE => "no_room",
         gen::ERR_BUSY => "busy",
         gen::ERR_CANCELLED => "cancelled",
+        gen::ERR_VERIFY => "verify",
         _ => "refused",
     };
     let m = if message.is_empty() {

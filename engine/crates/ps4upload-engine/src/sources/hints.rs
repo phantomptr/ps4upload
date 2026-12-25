@@ -16,7 +16,7 @@ pub fn hint_for(error: &str) -> Option<&'static str> {
         "accessdenied",
     ]) {
         Some("Access denied. Check the share's permissions and the folder's security permissions for this user.")
-    } else if has(&["session reuse", "ssl_reuse", " 522"]) {
+    } else if has(&["session reuse", "ssl_reuse"]) || e.split(' ').any(|w| w == "522") {
         Some("The FTP server requires TLS session reuse and refused it. Set require_ssl_reuse=NO on the server, or use SFTP.")
     } else if has(&["signing"]) {
         Some("The server requires SMB signing, which a guest cannot use. Sign in with a user and password.")
@@ -79,6 +79,13 @@ mod tests {
                 .unwrap()
                 .contains("session reuse")
         );
+        // FTP's answer 522, not a port that begins with it.
+        assert!(hint_for("the server said 522 SSL connection failed")
+            .unwrap()
+            .contains("TLS session reuse"));
+        assert!(hint_for("port 52231: connection refused")
+            .unwrap()
+            .contains("same network"));
         assert_eq!(hint_for("something else"), None);
     }
 }
