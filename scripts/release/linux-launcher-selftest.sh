@@ -124,7 +124,7 @@ fi
 base="$(mktemp -d)"
 ( TMPDIR="$base" run_launcher >/dev/null )
 ( TMPDIR="$base" run_launcher >/dev/null )
-check "two finished starts leave one folder" "1" "$(ls -d "$base"/ps4upload-run.* | wc -l | tr -d ' ')"
+check "two finished starts leave one folder" "1" "$(find "$base" -maxdepth 1 -name 'ps4upload-run.*' | wc -l | tr -d ' ')"
 mkdir -p "$base/ps4upload-run.live" "$base/ps4upload-run.dead/app" "$base/ps4upload-run.new" "$base/keep"
 echo $$ > "$base/ps4upload-run.live/.pid"
 sh -c 'echo $$' > "$base/ps4upload-run.dead/.pid"

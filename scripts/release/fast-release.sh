@@ -95,17 +95,19 @@ if [ -n "$LAST" ]; then
     echo "committed the catch-up"
   fi
 fi
-awk '/^## /{print; exit}' CHANGELOG.md | grep -q '^## Unreleased$' \
+grep -q '^## Unreleased$' <<<"$(awk '/^## /{print; exit}' CHANGELOG.md)" \
   || fail "CHANGELOG.md needs this release's notes under '## Unreleased' at the top"
 
 step "3. Bare checks"
 CHANGED="$(git diff --name-only origin/main...HEAD)"
-has() { printf '%s\n' "$CHANGED" | grep -qE "$1"; }
+has() { grep -qE "$1" <<<"$CHANGED"; }
 check version-sync node scripts/update-version.js --check
 check changelog node scripts/release/changelog-release.mjs "$V" --previous "$LAST" --check
 check i18n node scripts/i18n-coverage.mjs
 check tauri-versions node scripts/check-tauri-versions.mjs
 if has '^(scripts|\.github)/'; then
+  # (SC2337 is newer than ci's shellcheck.)
+  if command -v shellcheck >/dev/null; then check shellcheck shellcheck -e SC2337 scripts/release/*.sh; fi
   check scripts-tests bash -c 'node --test scripts/*.test.mjs scripts/release/*.test.mjs .github/scripts/*.test.mjs'
 fi
 if has '\.rs$'; then

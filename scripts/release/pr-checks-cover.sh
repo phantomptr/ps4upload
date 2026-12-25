@@ -24,7 +24,7 @@ number="${pr%% *}"; head="${pr#* }"
 
 want="$(tree "$sha")" || no "GitHub did not answer"
 have="$(tree "$head")" || no "GitHub did not answer"
-[ -n "$want" ] && [ "$want" = "$have" ] || no "#$number's last commit holds other files"
+if [ -z "$want" ] || [ "$want" != "$have" ]; then no "#$number's last commit holds other files"; fi
 
 # The newest run counts: a pass followed by a failure on the same commit is no pass.
 last="$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&per_page=20" 2>/dev/null \
