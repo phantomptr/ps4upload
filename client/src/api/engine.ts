@@ -5410,6 +5410,8 @@ export interface Snapshot {
   timestamp: number;
   files: number;
   bytes: number;
+  /** Some of what it was made from could not be copied (a helper before 14.0.3 does not say). */
+  partial: boolean;
 }
 
 export interface SnapshotResult {
@@ -5434,7 +5436,7 @@ export async function listSnapshots(addr: string, opts?: RequestOptions): Promis
   return list
     .map((v) => {
       const o = obj(v);
-      return { tag: str(o, "tag") ?? "", timestamp: num(o.timestamp), files: num(o.files), bytes: num(o.bytes) };
+      return { tag: str(o, "tag") ?? "", timestamp: num(o.timestamp), files: num(o.files), bytes: num(o.bytes), partial: o.partial === true };
     })
     .filter((s) => s.tag !== "" && s.timestamp > 0)
     .sort((a, b) => b.timestamp - a.timestamp);

@@ -257,6 +257,7 @@ describe("a helper send that failed", () => {
     const said = (work: string) => interpolate(en.helper_replace_console_busy_body, { work });
     expect(helperSendError(tr, busy("saves"))).toBe(said(en.helper_work_saves));
     expect(helperSendError(tr, busy("upload", "queue", "extract", "scan"))).toBe(said(`${en.helper_work_transfer}, ${en.helper_work_extract}`));
+    expect(helperSendError(tr, busy("files"))).toBe(said(en.helper_work_files));
     // The general sentence covers these.
     expect(helperSendError(tr, busy("install", "scan"))).toBe(en.err_helper_busy);
   });

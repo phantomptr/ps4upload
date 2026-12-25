@@ -62,11 +62,10 @@ export function setupStates(i: SetupInput): Record<SetupKey, SetupState> {
   return { connect, user, account, signin, service, rest, pair, play };
 }
 
-/** A PS4 below firmware 8.00 speaks an older Remote Play, which was never tried on one. Not known:
- *  not said. */
+/** A PS4 below firmware 8.00 speaks an older Remote Play, tried on 5.05 only. Not known: not said. */
 export function untestedForPlay(firmware: string | null | undefined): boolean {
   const fw = firmwareNumber(firmware);
-  return fw !== null && fw < 800;
+  return fw !== null && fw < 800 && fw !== 505;
 }
 
 /** The step to open: the first one that is not done (a manual one counts as not done, an

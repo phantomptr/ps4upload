@@ -392,6 +392,9 @@ export function ConsoleSwitcher({ collapsed = false }: { collapsed?: boolean }) 
   // The click that ends a drag must not also switch console.
   const swallowClick = useRef(false);
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    // A press let go outside the list never ended here.
+    press.current = null;
+    setDrag(null);
     if (e.pointerType === "touch" || e.button !== 0 || consoles.length < 2 || collapsed) return;
     const target = e.target as HTMLElement;
     const row = target.closest<HTMLElement>("[data-console-tab]");

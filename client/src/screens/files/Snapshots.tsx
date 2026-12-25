@@ -8,7 +8,7 @@ import {
   type Snapshot,
   type SnapshotResult,
 } from "../../api/engine";
-import { Button, Callout, Card, EmptyState, ErrorCard, Input, Spinner, useConfirm } from "../../components";
+import { Badge, Button, Callout, Card, EmptyState, ErrorCard, Input, Spinner, useConfirm } from "../../components";
 import { formatBytes } from "../../lib/format";
 import { formatDate } from "../../lib/formatDate";
 import { normalize } from "../../lib/ps4Path";
@@ -317,6 +317,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
                       {s.tag}
                     </span>
                     <span className="text-xs text-[var(--color-muted)]">{when(s.timestamp)}</span>
+                    {s.partial && <Badge tone="warn">{tr("saves_incomplete")}</Badge>}
                   </div>
                   <div className="mt-1 flex items-center gap-3 text-xs text-[var(--color-muted)]">
                     <span className="flex items-center gap-1">

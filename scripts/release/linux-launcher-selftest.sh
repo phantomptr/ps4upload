@@ -120,6 +120,22 @@ fi
 # No check that it IS set: hosts without libwayland (macOS, small CI containers) correctly set
 # nothing. The promise is that whatever it sets is a real libwayland-client.
 
+# --- Folders of starts that are over go away, others stay -------------------
+base="$(mktemp -d)"
+( TMPDIR="$base" run_launcher >/dev/null )
+( TMPDIR="$base" run_launcher >/dev/null )
+check "two finished starts leave one folder" "1" "$(ls -d "$base"/ps4upload-run.* | wc -l | tr -d ' ')"
+mkdir -p "$base/ps4upload-run.live" "$base/ps4upload-run.dead/app" "$base/ps4upload-run.new" "$base/keep"
+echo $$ > "$base/ps4upload-run.live/.pid"
+sh -c 'echo $$' > "$base/ps4upload-run.dead/.pid"
+ln -s "$base/keep" "$base/ps4upload-run.link"
+( TMPDIR="$base" run_launcher >/dev/null )
+check "the folder of a running start stays" "yes" "$([ -d "$base/ps4upload-run.live" ] && echo yes)"
+check "one being made right now stays" "yes" "$([ -d "$base/ps4upload-run.new" ] && echo yes)"
+check "a killed start's folder is removed" "" "$([ -d "$base/ps4upload-run.dead" ] && echo yes)"
+check "a link is not followed" "yes" "$([ -d "$base/keep" ] && [ -L "$base/ps4upload-run.link" ] && echo yes)"
+rm -rf "$base"
+
 if [ "$failures" -ne 0 ]; then
     printf '%s check(s) failed\n' "$failures" >&2
     exit 1

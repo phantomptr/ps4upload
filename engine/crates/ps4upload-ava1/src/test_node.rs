@@ -1525,6 +1525,28 @@ impl TestNode {
     }
 
     /// What `node.status` says runs there, from now on.
+    /// A job that runs on it (a copy, a delete) until [`Self::end_job`].
+    pub fn start_job(&self) -> [u8; 16] {
+        let mut st = self.state.lock().unwrap();
+        let id = [0xA0 + st.jobs.len() as u8; 16];
+        st.jobs.push(FakeJob {
+            id,
+            state: 0,
+            files: 1,
+            cause: None,
+            result: None,
+        });
+        id
+    }
+
+    pub fn end_job(&self, id: [u8; 16]) {
+        for j in &mut self.state.lock().unwrap().jobs {
+            if j.id == id {
+                j.state = 1;
+            }
+        }
+    }
+
     pub fn set_busy(&self, busy: serde_json::Value) {
         self.state.lock().unwrap().busy = Some(busy);
     }

@@ -418,6 +418,7 @@ const CUT_OFF_KEYS: Readonly<Record<string, string>> = {
   install: "helper_work_install",
   extract: "helper_work_extract",
   saves: "helper_work_saves",
+  files: "helper_work_files",
 };
 
 /** A helper send that failed, in words. The engine's "not now" answers get their own sentence
@@ -425,7 +426,7 @@ const CUT_OFF_KEYS: Readonly<Record<string, string>> = {
 export function helperSendError(tr: Tr, err: unknown): string {
   if (err instanceof EngineError) {
     if (err.kind === "unreachable") return errorText(tr, err);
-    if (err.reason === "console_busy" && err.running?.some((r) => r === "extract" || r === "saves")) {
+    if (err.reason === "console_busy" && err.running?.some((r) => r === "extract" || r === "saves" || r === "files")) {
       const work = [...new Set(err.running.flatMap((r) => (CUT_OFF_KEYS[r] ? [tr(CUT_OFF_KEYS[r])] : [])))];
       return tr("helper_replace_console_busy_body", { work: work.join(", ") });
     }

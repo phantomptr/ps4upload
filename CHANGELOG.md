@@ -11,18 +11,32 @@ What's new in PS4Upload, written for humans.
 - **A large upload no longer starts over because of one damaged block.** When the network or the computer's
   memory damaged data on the way, the whole file was sent again from its start, without a word and sometimes
   again and again. Now only the damaged part is sent again, and Activity & Logs says how much and what to
-  check. If it keeps happening at the same place, the upload stops and tells you why. This needs the new
-  helper on the PS4 too. Not tested on a PS4 yet.
+  check. If it keeps happening at the same place, the upload stops and tells you why. In a .zip that holds a
+  compressed file over 2 GB, the damaged file is still sent again as a whole. This needs the new helper on
+  the PS4 too. Not tested on a PS4 yet.
 - **A warning when a file changes while it is being sent.** If a game or package was still downloading, or
   something else wrote to it during the upload, the PS4 could get a mix of old and new, and nothing said so.
   Activity & Logs now names those files and has a **Send again** button. It covers files and folders on this
   computer and plain .tar archives, not files on a network share, a link or another PS4. Not tested on a PS4
   yet.
+- **Remote Play works on firmware 5.05.** A user paired and played there with 14.0.2. The other versions below
+  8.00 have not been tested yet, and the app now says exactly that.
 
 **Fixed**
 
 - **The right hint when a network folder can't be reached.** With some port numbers (those that begin with
   522), PS4Upload showed a hint about FTP that had nothing to do with it.
+- **A helper update waits for work on files.** Sending a new helper, also by itself, could cut off a copy,
+  move, delete or snapshot that was running on the PS4. Now it waits, and an automatic update tries again
+  later.
+- **Copying saves to another PS4** (Backup & Restore › Match another PS4) goes on when you open another page.
+  It stopped after the save it was at, and the comparison was gone when you came back.
+- **Snapshots on the PS4** (Files › Snapshots): one that is missing files is now marked "Incomplete" in the
+  list. Folders too deep to be copied count as missing too. This needs the new helper.
+- **Home Assistant settings** no longer keep showing an old error after the connection is back.
+- **Your list of PS4s** no longer changes its order after a mouse press that slipped off the list.
+- **Linux (.zip):** each start left a folder in the temporary files, and a big one if the app was killed. Old
+  ones are now cleaned up at the next start.
 
 ## 14.0.2
 

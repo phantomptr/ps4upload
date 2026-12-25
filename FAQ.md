@@ -272,8 +272,8 @@ Sending your own payloads has not been tested on a PS4 yet.
 
 ## How do I set up Remote Play?
 
-A PS4 on firmware below **8.00** speaks an older Remote Play. PS4Upload can use that too, but it is not
-tested on a PS4 yet. Below 7.00 the PS4 also wants your online ID: if it does not say it by itself, the
+A PS4 on firmware below **8.00** speaks an older Remote Play. PS4Upload can use that too. It works
+on a PS4 with 5.05; the versions between have not been tested yet. Below 7.00 the PS4 also wants your online ID: if it does not say it by itself, the
 pairing form asks you for it.
 
 **Play › Set up** lists the steps and ticks each one it can read from the PS4. Home shows how far you are.

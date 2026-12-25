@@ -174,8 +174,24 @@ int main(void) {
         /* a delete takes the mark with it */
         put(at("src/bad\nname"), "x");
         CHECK(backup_snapshot("part", at("src"), NULL, &whole) == BACKUP_OK && count("part", &part) == 1 && part == 1);
+        /* the list says which ones are, and only of those */
+        CHECK(backup_list("part", list, sizeof list) > 0 && strstr(list, ",\"partial\":true}") != NULL);
+        CHECK(backup_list("keep", list, sizeof list) > 0 && strstr(list, "partial") == NULL);
         CHECK(backup_delete("part", whole.timestamp) == 0 && access(at("backups/part"), F_OK) != 0);
         unlink(at("src/bad\nname"));
+        /* folders deeper than a snapshot goes are left out: it is not a complete one */
+        {
+            char deep[256];
+            int k, n = snprintf(deep, sizeof deep, "%s", at("deep"));
+            mkdir(deep, 0777);
+            put(at("deep/f"), "1");
+            for (k = 0; k <= BACKUP_MAX_DEPTH; k++) {
+                n += snprintf(deep + n, sizeof deep - (size_t)n, "/d");
+                mkdir(deep, 0777);
+            }
+            CHECK(backup_snapshot("deep", at("deep"), NULL, &whole) == BACKUP_OK && whole.files == 1 && whole.failed == 1);
+            CHECK(count("deep", &part) == 1 && part == 1);
+        }
         /* a folder whose list breaks off is a failure, not its end */
         mkdir(at("two"), 0777);
         put(at("two/f"), "1");

@@ -74,14 +74,17 @@ export function HomeAssistantSettings() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Why the state could not be read; gone with the next read that works. */
+  const [unread, setUnread] = useState<string | null>(null);
 
   const read = useCallback(async () => {
     try {
       const v = await homeAssistant({ quiet: true });
       setView(v);
       setDraft((d) => d ?? draftOf(v));
+      setUnread(null);
     } catch (e) {
-      setError(haError(e, tr));
+      setUnread(haError(e, tr));
     }
   }, [tr]);
   useEffect(() => {
@@ -108,7 +111,8 @@ export function HomeAssistantSettings() {
     }
   };
 
-  if (!view || !draft) return error ? <p className="text-sm text-[var(--color-bad)]">{error}</p> : null;
+  const problem = error ?? unread;
+  if (!view || !draft) return problem ? <p className="text-sm text-[var(--color-bad)]">{problem}</p> : null;
   const edit = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
   const changed =
     draft.host.trim() !== view.host ||

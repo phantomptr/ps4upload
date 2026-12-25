@@ -86,8 +86,8 @@ describe("the steps of Play's setup", () => {
 
 describe("a PS4 too old for Play", () => {
   it("is told by its firmware, when that is known", () => {
-    for (const fw of ["5.05", "6.72", "7.55"]) expect(untestedForPlay(fw), fw).toBe(true);
-    for (const fw of ["8.00", "9.00", "13.52", undefined, ""]) expect(untestedForPlay(fw), String(fw)).toBe(false);
+    for (const fw of ["5.50", "6.72", "7.55"]) expect(untestedForPlay(fw), fw).toBe(true);
+    for (const fw of ["5.05", "8.00", "9.00", "13.52", undefined, ""]) expect(untestedForPlay(fw), String(fw)).toBe(false);
   });
 });
 

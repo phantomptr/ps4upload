@@ -150,6 +150,16 @@ async fn work_the_helper_says_it_does_stops_a_send() {
         running.contains(&json!("extract")) && running.contains(&json!("saves")),
         "{v}"
     );
+    // A copy, a delete or a restore is no part of `busy`: the job list says it.
+    node.set_busy(json!({"uploads": 0, "install": 0, "extract": 0, "saves": 0}));
+    let (_, v) = check().await;
+    assert_eq!(v["running"], json!([]), "{v}");
+    let id = node.start_job();
+    let (_, v) = check().await;
+    assert_eq!(v["running"], json!(["files"]), "{v}");
+    node.end_job(id);
+    let (_, v) = check().await;
+    assert_eq!(v["running"], json!([]), "{v}");
     let there = Replaced {
         busy: vec!["extract"],
         ..Default::default()

@@ -45,9 +45,21 @@ pub struct ZipSource {
     /// block that arrived damaged is read through a new reader once its file is finished: that
     /// reader must not check a whole 200 GB entry again for 1 MiB of it.
     checked: Checked,
+    /// See [`quick_to_reread`].
+    can_reread: bool,
 }
 
 type Checked = Arc<Mutex<BTreeSet<u64>>>;
+
+/// The largest compressed entry a damaged block of is read again on its own. Getting back to a
+/// block means inflating from the entry's start with nothing to send meanwhile, and the PS4 ends a
+/// job that sends nothing for 36 s: this much passes in time at 60 MB/s. With a larger entry in the
+/// archive a damaged file is sent again from its start instead, which sends all the while.
+const REREAD_COMPRESSED_MAX: u64 = 2 << 30;
+
+fn quick_to_reread(method: Method, size: u64) -> bool {
+    method == Method::Stored || size <= REREAD_COMPRESSED_MAX
+}
 
 /// An entry's name: its raw bytes when they are UTF-8 (most tools write UTF-8 without saying
 /// so), else the zip crate's reading of them (CP437).
@@ -178,9 +190,13 @@ impl ZipSource {
             .filter(|e| e.kind == gen::ENTRY_DIR)
             .map(|e| e.path.clone())
             .collect();
+        let can_reread = files
+            .values()
+            .all(|(at, m)| quick_to_reread(at.method, m.size));
         Ok((
             manifest,
             Self {
+                can_reread,
                 path: path.to_owned(),
                 files,
                 dirs,
@@ -483,6 +499,10 @@ impl ReadAt for EntryReader {
 }
 
 impl Source for ZipSource {
+    fn can_reread(&self) -> bool {
+        self.can_reread
+    }
+
     fn open(&self, rel: &str) -> io::Result<Box<dyn ReadAt>> {
         Ok(Box::new(self.open_entry(rel)?))
     }
@@ -576,6 +596,37 @@ mod tests {
             at += n;
         }
         Ok(out)
+    }
+
+    /// The first block again, while the pass is further on: the pass keeps its place.
+    #[test]
+    fn the_first_block_of_a_stored_entry_can_be_read_again_mid_pass() {
+        let s = Scratch::new("zip-again");
+        let p = s.0.join("g.zip");
+        let want = data(3000);
+        write_zip(&p, &[("a.bin", &want, false)]);
+        let (_, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
+        let mut r = src.open_entry("a.bin").unwrap();
+        let mut b = vec![0u8; 1000];
+        for off in [0u64, 1000, 0, 2000] {
+            assert_eq!(r.read_at(off, &mut b).unwrap(), 1000);
+            assert_eq!(b, want[off as usize..off as usize + 1000]);
+            assert_eq!(r.verified, off == 2000, "at {off}: the pass goes on");
+        }
+    }
+
+    #[test]
+    fn a_block_of_a_very_large_compressed_entry_is_not_read_again_on_its_own() {
+        for m in [Method::Deflate, Method::Zstd] {
+            assert!(quick_to_reread(m, 2 << 30));
+            assert!(!quick_to_reread(m, (2 << 30) + 1));
+        }
+        assert!(quick_to_reread(Method::Stored, 200 << 30));
+        let s = Scratch::new("zip-reread");
+        let p = s.0.join("g.zip");
+        write_zip(&p, &[("a.bin", b"a", true)]);
+        let (_, src, _) = ZipSource::open(&p, &OpenOptions::default()).unwrap();
+        assert!(src.can_reread());
     }
 
     #[test]
