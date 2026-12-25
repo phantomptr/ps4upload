@@ -31,6 +31,8 @@ What's new in PS4Upload, written for humans.
   later.
 - **Copying saves to another PS4** (Backup & Restore › Match another PS4) goes on when you open another page.
   It stopped after the save it was at, and the comparison was gone when you came back.
+- **Workshop keeps what you ticked** to leave out of a package when you open another page and come back. The
+  shared folders list and the game panel in Play no longer start empty again either.
 - **Snapshots on the PS4** (Files › Snapshots): one that is missing files is now marked "Incomplete" in the
   list. Folders too deep to be copied count as missing too. This needs the new helper.
 - **Home Assistant settings** no longer keep showing an old error after the connection is back.

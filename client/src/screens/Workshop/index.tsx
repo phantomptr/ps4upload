@@ -32,6 +32,7 @@ import { kindKey } from "../../lib/library";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "../../lib/safeStorage";
 import { SHARED_EVENT } from "../../lib/sharedPrefs";
 import { stageKey, wholeGameOffered, whyKey } from "../../lib/packageBuild";
+import { useOnChange } from "../../lib/useOnChange";
 import { useTr } from "../../state/lang";
 import { trackBuild, usePackageBuilds } from "../../state/packageBuilds";
 import { pushNotice } from "../../state/toasts";
@@ -215,9 +216,7 @@ function Maker() {
   }, [buildId, build]);
 
   // Another game: nothing stays ticked for the one before.
-  useEffect(() => {
-    setLeaveOut([]);
-  }, [source, update, wholeGame]);
+  useOnChange(`${source}\n${update}\n${wholeGame}`, () => setLeaveOut([]));
 
   // Check what would be made whenever the choices change (after a pause in typing).
   useEffect(() => {

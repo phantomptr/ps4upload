@@ -4,7 +4,7 @@
  * saves go one after another through the engine. Nothing there is replaced. What can't be copied is
  * listed to install again, from the person's own copies where the Collection has the whole game.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { GitCompareArrows, Send } from "lucide-react";
 import { getCollection, type CollectionTitle } from "../api/collection";
@@ -14,6 +14,7 @@ import { logAction } from "../lib/appLog";
 import { ownCopy, partLabel, roomFor, saveKey, savesOf, whyKey } from "../lib/consoleMatch";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { useOnChange } from "../lib/useOnChange";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
@@ -41,16 +42,12 @@ export function ConsoleMatch({ ps4 }: { ps4: SavedConsole }) {
   const [result, setResult] = useState<{ to: SavedConsole; found: MatchResult; mine: CollectionTitle[] } | null>(null);
   // Another PS4 picked while two were read: that answer is dropped.
   const turn = useRef(0);
-  // (Not when this page is opened again: what was read stays.)
-  const was = useRef(other?.addr);
-  useEffect(() => {
-    if (was.current === other?.addr) return;
-    was.current = other?.addr;
+  useOnChange(other?.addr, () => {
     turn.current += 1;
     setResult(null);
     setError(null);
     setBusy(false);
-  }, [other?.addr]);
+  });
 
   const copying = useSaveCopyRuns((s) => (other ? s.byPair[saveCopyKey(ps4.addr, other.addr)] : undefined));
 

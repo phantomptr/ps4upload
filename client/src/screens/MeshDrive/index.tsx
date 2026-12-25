@@ -40,6 +40,7 @@ import {
 } from "../../api/meshDrive";
 import { formatBytes } from "../../lib/format";
 import { canShowInFolder, showInFolder } from "../../lib/desktop";
+import { useOnChange } from "../../lib/useOnChange";
 import { useConsoleRuntime } from "../../state/consoleStatus";
 import { engineIsOnThisDevice } from "../../state/engine";
 import { deviceName, refreshMesh, useMesh } from "../../state/mesh";
@@ -650,7 +651,7 @@ export function MeshDriveSection() {
   }, [host, up, tr]);
 
   // Another console: nothing of the last one's stays on screen.
-  useEffect(() => {
+  useOnChange(host, () => {
     seq.current++;
     inFlight.current = false;
     setData(null);
@@ -660,7 +661,7 @@ export function MeshDriveSection() {
     setLockingId(null);
     setLinkingId(null);
     setConflictsId(null);
-  }, [host]);
+  });
 
   useEffect(() => {
     void load();
