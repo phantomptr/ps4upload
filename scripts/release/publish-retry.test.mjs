@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const yml = readFileSync(new URL("../../.github/workflows/publish.yml", import.meta.url), "utf8");
+const yml = readFileSync(new URL("../../.github/workflows/publish.yml", import.meta.url), "utf8")
+  // Git for Windows checks it out with CRLF.
+  .replace(/\r\n/g, "\n");
 
 /** The text of one job. */
 function job(name) {
