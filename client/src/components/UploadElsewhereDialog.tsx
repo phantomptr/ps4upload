@@ -38,7 +38,16 @@ export function useUploadElsewhere(): {
       }),
     [],
   );
-  useEffect(() => () => open.current?.done(null), []);
+  // Leaving the page closes the window and answers its question with nothing. Left open, it was there
+  // again on the way back, and a folder picked in it went nowhere.
+  useEffect(
+    () => () => {
+      open.current?.done(null);
+      open.current = null;
+      setAsk(null);
+    },
+    [],
+  );
   const end = (folder: string | null) => {
     open.current = null;
     ask?.done(folder);

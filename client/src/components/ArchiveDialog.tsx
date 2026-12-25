@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Loader2 } from "lucide-react";
 import { EngineError, checkArchive, createArchiveTransfer, type ArchiveCheck } from "../api/engine";
@@ -91,7 +91,11 @@ export function ArchiveDialog({
     [addr, ask.src, ask.dest, tr],
   );
 
+  const opened = useRef(false);
   useEffect(() => {
+    // Not on the way back to a page this was left open on: what was typed and read stays.
+    if (opened.current) return;
+    opened.current = true;
     void check("", parseExcludes(DEFAULT_EXCLUDES_TEXT));
     // Read once when the dialog opens; the password step and "Check again" ask again themselves.
     // eslint-disable-next-line react-hooks/exhaustive-deps

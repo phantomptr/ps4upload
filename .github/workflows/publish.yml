@@ -172,8 +172,9 @@ jobs:
   build-play:
     name: build-play
     # Read by retry-failed: continue-on-error makes a failed job look like a success in `needs`.
+    # Said at the end of a good build, so a job that never got a runner counts as not built too.
     outputs:
-      failed: ${{ steps.failed.outputs.failed }}
+      built: ${{ steps.built.outputs.built }}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     continue-on-error: true
@@ -229,12 +230,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Say that it is built
+        id: built
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
+
       # Last on purpose: `if: failure()` looks at the steps before it.
       - name: Warn if the PS4Upload Play build fails
-        id: failed
         if: failure()
         run: |
-          echo "failed=true" >> "$GITHUB_OUTPUT"
           echo "::warning::PS4Upload Play build failed: the release will ship without the PS4Upload Play and PS4Upload Minion packages it did not build. Check the build-play job's log."
           echo "- **build-play failed**: the release has no PS4Upload Play or PS4Upload Minion packages (.pkg) that this job did not build, until a later attempt builds them" >> "$GITHUB_STEP_SUMMARY"
 
@@ -304,8 +307,6 @@ jobs:
         with:
           node-version: 26
           check-latest: true
-          cache: npm
-          cache-dependency-path: client/package-lock.json
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -705,8 +706,9 @@ jobs:
   build-android:
     name: build-android
     # Read by retry-failed: continue-on-error makes a failed job look like a success in `needs`.
+    # Said at the end of a good build, so a job that never got a runner counts as not built too.
     outputs:
-      failed: ${{ steps.failed.outputs.failed }}
+      built: ${{ steps.built.outputs.built }}
     runs-on: ubuntu-24.04
     # Above the helper wait plus the timed steps below (5 + 45) and ~10 of setup, so neither a long
     # runner queue nor a hang cancels the job.
@@ -729,8 +731,6 @@ jobs:
         with:
           node-version: 26
           check-latest: true
-          cache: npm
-          cache-dependency-path: client/package-lock.json
 
       - name: Setup JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -874,12 +874,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Say that it is built
+        id: built
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
+
       # Last on purpose: `if: failure()` looks at the steps before it.
       - name: Warn if the Android build fails
-        id: failed
         if: failure()
         run: |
-          echo "failed=true" >> "$GITHUB_OUTPUT"
           echo "::warning::Android APK build failed: the release will ship without an Android app. Check the build-android job's log."
           echo "- **build-android failed**: the release has no Android app (.apk) until a later attempt builds it" >> "$GITHUB_STEP_SUMMARY"
 
@@ -889,8 +891,9 @@ jobs:
   build-ios:
     name: build-ios
     # Read by retry-failed: continue-on-error makes a failed job look like a success in `needs`.
+    # Said at the end of a good build, so a job that never got a runner counts as not built too.
     outputs:
-      failed: ${{ steps.failed.outputs.failed }}
+      built: ${{ steps.built.outputs.built }}
     # After the desktop builds: macOS runners are the scarce ones (the Mac legs of run 48145387868
     # started 12 and 27 minutes after they were queued, one at a time), and the two Mac desktop
     # builds are release gates while this is not, so they get the runners first. Runs whatever
@@ -915,8 +918,6 @@ jobs:
         with:
           node-version: 26
           check-latest: true
-          cache: npm
-          cache-dependency-path: client/package-lock.json
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -987,12 +988,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Say that it is built
+        id: built
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
+
       # Last on purpose: `if: failure()` looks at the steps before it.
       - name: Warn if the iOS build fails
-        id: failed
         if: failure()
         run: |
-          echo "failed=true" >> "$GITHUB_OUTPUT"
           echo "::warning::iOS IPA build failed: the release will ship without an iPhone app. Check the build-ios job's log."
           echo "- **build-ios failed**: the release has no iPhone app (.ipa) until a later attempt builds it" >> "$GITHUB_STEP_SUMMARY"
 
@@ -1512,6 +1515,9 @@ jobs:
   verify:
     name: verify
     needs: create-release
+    # Not the default success(): that is false when any build before create-release was cancelled,
+    # also one the release does not wait for (a phone build that never got a runner).
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -1538,6 +1544,9 @@ jobs:
   refresh-site:
     name: refresh-site
     needs: create-release
+    # Not the default success(): that is false when any build before create-release was cancelled,
+    # also one the release does not wait for (a phone build that never got a runner).
+    if: ${{ !cancelled() && needs.create-release.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1562,8 +1571,9 @@ jobs:
     name: retry-failed
     # Also when only a phone or PS4Upload Play build failed. Those jobs are continue-on-error, so
     # the run ends green and `needs.<job>.result` says success for them (run 48247016673 shipped
-    # without the iPhone app and nothing tried again): each says so itself in its `failed`
-    # output. The release is out by then; the next attempt builds the missing file and
+    # without the iPhone app and nothing tried again): each says itself in its `built` output that
+    # it is done. A job that GitHub never found a runner for says nothing (14.0.3's build-ios, run
+    # 51782407288), which counts as not built. The release is out by then; the next attempt builds the missing file and
     # create-release, which depends on that job, runs again and adds it. Only for a pre-release:
     # create-release refuses to publish over a release that is already the full one, so for
     # `prerelease=false` the missing file is a warning for a person. virus-scan is not retried
@@ -1572,9 +1582,9 @@ jobs:
     if: >-
       ${{ !cancelled() && !inputs.dry_run
           && (needs.create-release.result != 'success'
-              || needs.build-android.outputs.failed == 'true'
-              || needs.build-ios.outputs.failed == 'true'
-              || needs.build-play.outputs.failed == 'true'
+              || needs.build-android.outputs.built != 'true'
+              || needs.build-ios.outputs.built != 'true'
+              || needs.build-play.outputs.built != 'true'
               || needs.virus-scan.outputs.failed == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1585,9 +1595,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CREATE_RELEASE: ${{ needs.create-release.result }}
-          ANDROID_FAILED: ${{ needs.build-android.outputs.failed }}
-          IOS_FAILED: ${{ needs.build-ios.outputs.failed }}
-          PLAY_FAILED: ${{ needs.build-play.outputs.failed }}
+          ANDROID_BUILT: ${{ needs.build-android.outputs.built }}
+          IOS_BUILT: ${{ needs.build-ios.outputs.built }}
+          PLAY_BUILT: ${{ needs.build-play.outputs.built }}
           SCAN_FAILED: ${{ needs.virus-scan.outputs.failed }}
           FULL_RELEASE: ${{ github.event.inputs.prerelease == 'false' }}
         run: |
@@ -1595,9 +1605,9 @@ jobs:
           echo "create-release: $CREATE_RELEASE (attempt $GITHUB_RUN_ATTEMPT of 3)"
           jobs=""
           missing=""
-          if [ "$ANDROID_FAILED" = true ]; then jobs="$jobs build-android"; missing="$missing the Android app (.apk),"; fi
-          if [ "$IOS_FAILED" = true ]; then jobs="$jobs build-ios"; missing="$missing the iPhone app (.ipa),"; fi
-          if [ "$PLAY_FAILED" = true ]; then jobs="$jobs build-play"; missing="$missing the PS4Upload Play packages (.pkg),"; fi
+          if [ "$ANDROID_BUILT" != true ]; then jobs="$jobs build-android"; missing="$missing the Android app (.apk),"; fi
+          if [ "$IOS_BUILT" != true ]; then jobs="$jobs build-ios"; missing="$missing the iPhone app (.ipa),"; fi
+          if [ "$PLAY_BUILT" != true ]; then jobs="$jobs build-play"; missing="$missing the PS4Upload Play packages (.pkg),"; fi
           jobs="${jobs# }"
           missing="${missing# }"
           missing="${missing%,}"

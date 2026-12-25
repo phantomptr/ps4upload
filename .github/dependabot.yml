@@ -11,6 +11,10 @@
 # Updates are grouped per ecosystem to keep the number of pull requests low; each one passes the
 # same `PR gate` check and code-owner review as any other.
 #
+# They come once a week at night, and a merge to main does not rebuild every open one
+# (rebase-strategy): the projects share GitHub's machines. One that falls behind is brought up
+# to date with a comment, "@dependabot rebase".
+#
 # The Tauri npm packages and their Rust crates must stay on the same major.minor (`tauri build`
 # refuses a mismatch). They come in separate pull requests (client/src-tauri cargo, client npm),
 # so ci's scripts/check-tauri-versions.mjs fails the one that moves only one side: merge them
@@ -21,6 +25,10 @@ updates:
     directory: "/client/src-tauri"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "01:00"
+      timezone: "America/Los_Angeles"
+    rebase-strategy: "disabled"
     # A new release waits a few days before it is proposed: most hijacked packages are
     # pulled within hours of publication. Security updates are not delayed.
     cooldown:
@@ -35,6 +43,10 @@ updates:
     directory: "/engine"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "01:00"
+      timezone: "America/Los_Angeles"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
@@ -47,6 +59,10 @@ updates:
     directory: "/client"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "01:00"
+      timezone: "America/Los_Angeles"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
@@ -59,6 +75,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "01:00"
+      timezone: "America/Los_Angeles"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     groups:
@@ -71,6 +91,10 @@ updates:
     directories: ["/engine", "/engine/crates/ps4upload-hub"]
     schedule:
       interval: "weekly"
+      day: "monday"
+      time: "01:00"
+      timezone: "America/Los_Angeles"
+    rebase-strategy: "disabled"
     cooldown:
       default-days: 3
     groups:
