@@ -76,6 +76,8 @@ WORKDIR /build/engine
 # engine starts (UnRAR is never linked into the engine: LICENSES/UnRAR-exception.md). It goes
 # next to the engine below. The programs alone stay in the layer: the build's other
 # files are over a gigabyte, too much for a build cache.
+# How many crates are compiled at once: every processor unless set. Fewer need less memory.
+ARG CARGO_BUILD_JOBS
 # musl's own allocator is slow with the compiler's many threads: with mimalloc this took 11 minutes
 # instead of 24 (4 cores), and the programs are the same.
 RUN LD_PRELOAD=/usr/lib/libmimalloc.so.3 cargo build --locked --release --target-dir /tmp/target -p ps4upload-engine -p ps4upload-unrar \
