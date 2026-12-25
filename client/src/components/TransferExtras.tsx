@@ -203,6 +203,20 @@ export function TransferFileList({ t }: { t: Transfer }) {
   );
 }
 
+/** Data that was damaged between this computer and the PS4, and sent again: how much, and what to
+ *  check. Not once it failed: then the reason says it. */
+export function DamagedLine({ t }: { t: Transfer }) {
+  const tr = useTr();
+  if (t.state === "failed" || (!t.damagedBlocks && !t.filesRestarted)) return null;
+  return (
+    <p role="status" className="text-xs text-[var(--color-warn)]" data-testid="damaged-line">
+      {t.filesRestarted
+        ? tr("upload_damaged_file")
+        : tr("upload_damaged_blocks", { size: formatBytes((t.damagedBlocks ?? 0) * 1024 * 1024) })}
+    </p>
+  );
+}
+
 /** The same upload (from this computer, into the same folder) to every other saved PS4. Each is
  *  an upload of its own, followed in this list. */
 /** How many changed files are named; the rest are only counted. */

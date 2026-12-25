@@ -138,6 +138,10 @@ pub struct View {
     pub changed_count: u64,
     /// The first [`CHANGED_NAMES`] of them, by their path below `src` (a file's own name).
     pub changed_files: Vec<String>,
+    /// 1 MiB blocks that arrived damaged and were sent again, over all its runs.
+    pub damaged_blocks: u64,
+    /// Files that arrived other than they were read and were sent again from their start.
+    pub files_restarted: u64,
 }
 
 /// How many changed files a transfer names; all of them are counted.
@@ -222,6 +226,8 @@ impl Item {
                 from_addr: copy.as_ref().map(|c| c.addr.clone()),
                 changed_count: 0,
                 changed_files: Vec::new(),
+                damaged_blocks: 0,
+                files_restarted: 0,
             },
             client,
             job_id,
@@ -1355,6 +1361,11 @@ impl Transfers {
         // What an earlier run noticed: the sender drops the files this one reads again.
         if let Some(i) = self.items().iter().find(|i| i.view.id == id) {
             *progress.changed_files.lock().unwrap() = i.changed.clone();
+            let had = [
+                (&progress.damaged_blocks, i.view.damaged_blocks),
+                (&progress.files_restarted, i.view.files_restarted),
+            ];
+            had.iter().for_each(|(n, v)| n.store(*v, Ordering::Relaxed));
         }
         let mut tuning = self.tuning_now();
         if into_saves(dest) {
@@ -1541,6 +1552,19 @@ impl Transfers {
                 }
             }
         }
+        let (blocks, files) = (
+            progress.damaged_blocks.load(Ordering::Relaxed),
+            progress.files_restarted.load(Ordering::Relaxed),
+        );
+        if blocks + files > 0 {
+            ps4upload_core::clog!(
+                Warn,
+                "transfer",
+                "{id}: {blocks} block(s) of 1 MiB arrived damaged and were sent again, {files} \
+                 file(s) were sent again from their start: check the network and this computer's \
+                 memory"
+            );
+        }
         if result.is_ok() && !changed.is_empty() {
             let some: Vec<&str> = changed.iter().take(5).map(String::as_str).collect();
             ps4upload_core::clog!(
@@ -1614,6 +1638,8 @@ pub fn parse_job_id(text: &str) -> Option<[u8; 16]> {
 
 /// The counters a running upload reports: what the PS4 holds durably (never more than the job).
 fn fill(v: &mut View, p: &Progress) {
+    v.damaged_blocks = p.damaged_blocks.load(Ordering::Relaxed);
+    v.files_restarted = p.files_restarted.load(Ordering::Relaxed);
     let total = p.bytes_total.load(Ordering::Relaxed);
     if total > 0 || p.files_total.load(Ordering::Relaxed) > 0 {
         v.bytes_total = total;
@@ -1748,6 +1774,57 @@ mod tests {
         assert_eq!(second.resume(&id), Change::Ok);
         let v = until(&second, &id, |v| v.state.ended()).await;
         assert_eq!((v.state, v.changed_count), (State::Done, 0), "{v:?}");
+    }
+
+    /// Data damaged on the way: the block goes again alone and the transfer says so; one that is
+    /// damaged every time ends it with a reason of its own.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_damaged_block_is_sent_again_and_counted() {
+        const BAD: usize = (5 << 20) + 9;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let mut body = vec![3u8; 12 << 20];
+        // Only this test's file is touched (the fault is the whole process's).
+        body[BAD..BAD + 8].copy_from_slice(b"DAMAGEME");
+        let src = node.local_file("big.bin", &body);
+        let left = Arc::new(std::sync::atomic::AtomicU32::new(2));
+        let times = left.clone();
+        ava1::damage::test::set(Some(Box::new(move |_, off, data| {
+            let Some(at) = (BAD as u64).checked_sub(off).map(|n| n as usize) else {
+                return;
+            };
+            if data.get(at..at + 8) == Some(b"DAMAGEME") && times.load(Ordering::SeqCst) > 0 {
+                times.fetch_sub(1, Ordering::SeqCst);
+                data[at] ^= 0x10;
+            }
+        })));
+        let t = Arc::new(Transfers::new(Tuning::default()));
+        let add = || {
+            let (to, dest) = (node.console(), "/data".into());
+            t.add(node.client.clone(), to, src.clone(), dest).unwrap()
+        };
+        let id = add();
+        let v = until(&t, &id, |v| v.state.ended()).await;
+        let counts = (v.state, v.damaged_blocks, v.files_restarted);
+        assert_eq!(counts, (State::Done, 2, 0), "{v:?}");
+        assert!(node.file("/data/big.bin") == Some(body.clone()));
+
+        left.store(u32::MAX, Ordering::SeqCst);
+        let id = add();
+        let v = until(&t, &id, |v| v.state.ended()).await;
+        ava1::damage::test::set(None);
+        let why = (v.state, v.reason);
+        assert_eq!(why, (State::Failed, Some("damaged")), "{v:?}");
+        assert!(v.error.unwrap().contains("big.bin"));
+        // The person looked at the network: the same transfer goes on and ends well.
+        assert_eq!(t.retry(node.client.clone(), &id), Change::Ok);
+        let v = until(&t, &id, |v| v.state.ended()).await;
+        assert_eq!(v.state, State::Done, "{v:?}");
+        // The last one is counted by whichever side gives up.
+        assert!(
+            v.damaged_blocks >= 7,
+            "what was damaged before still counts"
+        );
+        assert!(node.file("/data/big.bin") == Some(body));
     }
 
     #[tokio::test(flavor = "multi_thread")]

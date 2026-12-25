@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { ChevronsUp, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import { startCopyTo, type Transfer } from "../api/engine";
 import { RemoteSends } from "../components/RemoteSends";
-import { BottleneckLine, ChangedFiles, EtaBreakdown, MirrorButton, SlowTransferHint, TransferFileList } from "../components/TransferExtras";
+import { BottleneckLine, ChangedFiles, DamagedLine, EtaBreakdown, MirrorButton, SlowTransferHint, TransferFileList } from "../components/TransferExtras";
 import { useUploadElsewhere } from "../components/UploadElsewhereDialog";
 import { useUploadSettings } from "../state/uploadSettings";
 import { DiscardUnfinished } from "../components/DiscardUnfinished";
@@ -343,6 +343,7 @@ function TransfersView({ only }: { only?: string }) {
                   </Button>
                 </div>
               )}
+              <DamagedLine t={t} />
               <ChangedFiles t={t} />
               {(t.state === "running" || t.state === "done") && <MirrorButton t={t} />}
               {t.fromAddr && <DiscardUnfinished transfer={t} />}

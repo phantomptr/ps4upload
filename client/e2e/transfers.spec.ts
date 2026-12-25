@@ -82,6 +82,33 @@ test("an upload whose files changed meanwhile says which, and sends it again", a
   expect(errors).toEqual([]);
 });
 
+test("damaged data that was sent again is said, and why an upload gave up on it", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const bad = { ...base, bytes_done: 4096, bytes_total: 8192, damaged_blocks: 9 };
+  await mockEngine(page, (path) =>
+    path === "/api/transfers"
+      ? {
+          body: {
+            transfers: [
+              { ...base, id: "t1", src: "/pc/calm.pkg", state: "done", damaged_blocks: 0, files_restarted: 0 },
+              { ...base, id: "t2", src: "/pc/some.pkg", state: "done", damaged_blocks: 3, files_restarted: 0 },
+              { ...bad, id: "t3", src: "/pc/file.pkg", state: "running", files_restarted: 1 },
+              { ...bad, id: "t4", src: "/pc/bad.pkg", state: "failed", reason: "damaged", error: "bad.pkg was damaged" },
+            ],
+          },
+        }
+      : undefined,
+  );
+  await openScreen(page, "/transfers", TITLE);
+  const lines = page.getByTestId("damaged-line");
+  await expect(lines).toHaveCount(2);
+  await expect(lines.filter({ hasText: "sent again: 3.00 MiB" })).toHaveCount(1);
+  await expect(lines.filter({ hasText: "sent again from the start" })).toHaveCount(1);
+  await expect(page.getByText("damaged on the way between this computer and the PS4", { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a running upload is counted and can be cancelled", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

@@ -46,6 +46,92 @@ async fn a_file_arrives_whole() {
     assert!(!std::path::Path::new(&format!("{dest}/game.pkg.ava-part")).exists());
 }
 
+/// The helper's own receiver asks for a damaged block alone, and the file ends whole.
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_damaged_block_is_sent_again() {
+    const BAD: usize = (9 << 20) + 5;
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let dest = h.dir("up-damaged");
+    let src = local_dir("damaged").join("game.pkg");
+    let mut body = data(24 << 20);
+    // Only this test's file is touched (the fault is the whole process's).
+    body[BAD..BAD + 8].copy_from_slice(b"DAMAGEME");
+    std::fs::write(&src, &body).unwrap();
+    let mut left = 3;
+    ava1::damage::test::set(Some(Box::new(move |_, off, d| {
+        let at = (BAD as u64).checked_sub(off).map(|n| n as usize);
+        let Some(at) = at.filter(|&n| left > 0 && d.get(n..n + 8) == Some(b"DAMAGEME")) else {
+            return;
+        };
+        left -= 1;
+        d[at] ^= 0x10;
+    })));
+    let progress = Arc::new(Progress::default());
+    let up = upload(
+        &c,
+        CONSOLE,
+        id(),
+        &src,
+        &dest,
+        progress.clone(),
+        Arc::default(),
+        &Tuning::default(),
+    )
+    .await;
+    ava1::damage::test::set(None);
+    let up = up.expect("upload");
+    assert!(std::fs::read(&up.dest).unwrap() == body);
+    assert_eq!(progress.damaged_blocks.load(Ordering::Relaxed), 3);
+    assert_eq!(progress.files_restarted.load(Ordering::Relaxed), 0);
+    assert!(up.sent < (24 << 20) + (8 << 20), "{} bytes sent", up.sent);
+}
+
+/// Six damaged blocks in one entry of a zip: each is unpacked and sent again, with no whole pass
+/// over. The reader used to refuse the fourth step back, which ended the upload.
+#[tokio::test(flavor = "multi_thread")]
+async fn damaged_blocks_of_a_zip_entry_are_sent_again() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let body = data((40 << 20) + 5);
+    for deflate in [true, false] {
+        let dest = h.dir(if deflate { "zip-dmg-d" } else { "zip-dmg-s" });
+        let zip = local_dir("zip-dmg").join("game.zip");
+        write_zip(&zip, &[("big.bin", &body, deflate)]);
+        let hit = Arc::new(std::sync::Mutex::new(std::collections::BTreeSet::new()));
+        let seen = hit.clone();
+        ava1::damage::test::set(Some(Box::new(move |_, off, d| {
+            for block in [2u64, 7, 12, 17, 22, 40] {
+                let at = (block << 20) + 3;
+                let here = (off..off + d.len() as u64).contains(&at);
+                if here && seen.lock().unwrap().insert(block) {
+                    d[(at - off) as usize] ^= 0x10;
+                }
+            }
+        })));
+        let progress = Arc::new(Progress::default());
+        let up = upload_archive(
+            &c,
+            CONSOLE,
+            id(),
+            &zip,
+            Default::default(),
+            &dest,
+            progress.clone(),
+            Arc::default(),
+            &Tuning::default(),
+        )
+        .await;
+        ava1::damage::test::set(None);
+        up.unwrap_or_else(|e| panic!("deflate {deflate}: {e}"));
+        assert!(std::fs::read(format!("{dest}/big.bin")).unwrap() == body);
+        let hit = hit.lock().unwrap().len() as u64;
+        assert!(hit >= 5, "{hit} blocks were damaged");
+        assert_eq!(progress.damaged_blocks.load(Ordering::Relaxed), hit);
+        assert_eq!(progress.files_restarted.load(Ordering::Relaxed), 0);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_arrives_with_its_tree() {
     let h = helper(Trust::Launcher);

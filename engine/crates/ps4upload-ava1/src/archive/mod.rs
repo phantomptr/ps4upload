@@ -348,6 +348,9 @@ impl Source for Noted {
     fn stat(&self, rel: &str) -> io::Result<ava1::source::SourceMeta> {
         self.inner.stat(rel)
     }
+    fn can_reread(&self) -> bool {
+        self.inner.can_reread()
+    }
     fn close(&self) {
         self.inner.close()
     }

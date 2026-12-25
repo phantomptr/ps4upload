@@ -8,6 +8,11 @@ What's new in PS4Upload, written for humans.
 
 **New**
 
+- **A large upload no longer starts over because of one damaged block.** When the network or the computer's
+  memory damaged data on the way, the whole file was sent again from its start, without a word and sometimes
+  again and again. Now only the damaged part is sent again, and Activity & Logs says how much and what to
+  check. If it keeps happening at the same place, the upload stops and tells you why. This needs the new
+  helper on the PS4 too. Not tested on a PS4 yet.
 - **A warning when a file changes while it is being sent.** If a game or package was still downloading, or
   something else wrote to it during the upload, the PS4 could get a mix of old and new, and nothing said so.
   Activity & Logs now names those files and has a **Send again** button. It covers files and folders on this

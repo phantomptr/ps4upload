@@ -32,6 +32,9 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   // A route for the engine's own computer (net.rs STRICT_LOCAL).
   local_only: "err_local_only",
   busy: "err_busy",
+  // The same data kept arriving damaged (engine ps4upload-ava1 upload.rs DAMAGED).
+  damaged: "err_damaged",
+  verify: "err_verify",
   job_unknown: "err_job_unknown",
   not_found: "err_not_found",
   // Copying from one PS4 to another: which of the two it was.

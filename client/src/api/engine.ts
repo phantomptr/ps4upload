@@ -1093,6 +1093,10 @@ export interface Transfer {
    *  and the first of their names. */
   changedCount?: number;
   changedFiles?: string[];
+  /** 1 MiB blocks that arrived damaged and were sent again, and files that arrived other than they
+   *  were read and were sent again from their start. */
+  damagedBlocks?: number;
+  filesRestarted?: number;
 }
 
 /** What holds an upload back: the network, reading the files on this computer, the PS4's drive,
@@ -1148,6 +1152,8 @@ export function parseTransfer(v: unknown): Transfer | null {
     bottleneck: typeof o.bottleneck === "string" && BOTTLENECKS.includes(o.bottleneck) ? (o.bottleneck as Bottleneck) : undefined,
     changedCount: num(o.changed_count),
     changedFiles: Array.isArray(o.changed_files) ? o.changed_files.filter((f): f is string => typeof f === "string") : [],
+    damagedBlocks: num(o.damaged_blocks),
+    filesRestarted: num(o.files_restarted),
   };
 }
 

@@ -138,6 +138,7 @@ describe("the helper's refusals (AVA1 codes and errno)", () => {
   it("else the AVA1 status", () => {
     expect(explainReason("refused", "refused (10): no room").key).toBe("err_no_space");
     expect(explainReason("refused", "refused (13): hash").key).toBe("err_verify");
+    expect(explainReason("damaged", "big.bin: the block at byte 0 was damaged on the way").key).toBe("err_damaged");
     expect(explainReason("refused", "refused (18): stalled").key).toBe("err_stalled");
     expect(explainReason("refused", "refused (7): oops").key).toBe("err_helper_internal");
     expect(explainReason("refused", "refused (19): code").key).toBe("err_pairing_code");

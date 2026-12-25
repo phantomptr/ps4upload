@@ -2441,6 +2441,8 @@ mod tests {
             from_addr: None,
             changed_count: 0,
             changed_files: Vec::new(),
+            damaged_blocks: 0,
+            files_restarted: 0,
         };
         let list = [
             view(
