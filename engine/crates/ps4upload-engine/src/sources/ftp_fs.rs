@@ -29,6 +29,9 @@ const READ_SESSIONS: usize = 4;
 /// Longest wait for any one server step (connect, sign-in, a listing, a read). A server that
 /// goes quiet must fail the job, not freeze it.
 const STEP: std::time::Duration = std::time::Duration::from_secs(30);
+/// A file read waits this long for one of the connection's sessions once the server has said that it
+/// takes no more.
+const SESSION_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 /// An unused control session is asked whether it is still there after this long.
 #[cfg(not(test))]
 const CONTROL_IDLE: std::time::Duration = std::time::Duration::from_secs(45);
@@ -572,6 +575,16 @@ fn passive_port(answer: &str) -> Option<u16> {
     (n.len() == 6).then(|| u16::from(n[4]) << 8 | u16::from(n[5]))
 }
 
+/// The server takes no more connections from here (Pure-FTPd ships with 8 per address, some routers
+/// take 2 or 3): 421 as its greeting, or a refused login that names a maximum.
+fn too_many(e: &RemoteError) -> bool {
+    let (RemoteError::Unreachable(m) | RemoteError::Io(m) | RemoteError::Auth(m)) = e else {
+        return false;
+    };
+    let m = m.to_ascii_lowercase();
+    m.contains("[421]") || m.contains("too many") || m.contains("maximum number of")
+}
+
 /// Whether a server's last words on a listing it calls done say that it could not read the folder:
 /// vsftpd answers `226 Transfer done (but failed to open directory).`
 fn says_unreadable(words: &str) -> bool {
@@ -683,6 +696,8 @@ pub struct FtpFs {
     no_abort: Arc<std::sync::atomic::AtomicBool>,
     /// The read sessions signed in now ([`Live`]).
     live: Arc<std::sync::atomic::AtomicUsize>,
+    /// How many of them this server takes ([`Turns`]).
+    turns: Arc<Turns>,
     /// The server lists with MLSD (from FEAT). Asked once: on FTPS a command the server rejects
     /// leaves the data connection's TLS handshake waiting forever, so trying MLSD and falling
     /// back is not an option there.
@@ -762,6 +777,7 @@ impl FtpFs {
             readers: Arc::new(Mutex::new(Vec::new())),
             no_abort: Arc::default(),
             live: Arc::default(),
+            turns: Arc::default(),
             mlsd,
             session: Mutex::new(session),
             used: std::sync::Mutex::new(std::time::Instant::now()),
@@ -801,8 +817,27 @@ impl FtpFs {
         if idle < CONTROL_IDLE || matches!(tokio::time::timeout(STEP, s.noop()).await, Ok(Ok(()))) {
             return Ok(());
         }
-        *s = sign_in(&self.target).await?;
+        *s = self.sign_in_again().await?;
         Ok(())
+    }
+
+    /// Signs in once more. When the server takes no more connections, one that only waits for the
+    /// next read is closed to make room.
+    async fn sign_in_again(&self) -> Result<SignedIn, RemoteError> {
+        loop {
+            self.counts
+                .0
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let refused = match sign_in(&self.target).await {
+                Err(e) if too_many(&e) => e,
+                other => return other,
+            };
+            let mut idle = self.readers.lock().await;
+            if idle.is_empty() {
+                return Err(refused);
+            }
+            drop(idle.remove(0));
+        }
     }
 
     /// SIZE, then MDTM, on one exact path.
@@ -865,13 +900,10 @@ impl FtpFs {
                 return Ok(idle.swap_remove(i));
             }
         }
-        self.counts
-            .0
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         // Counted before the sign-in: reads that start together see each other's.
         let live = Live::new(&self.live);
         Ok(Session {
-            ftp: sign_in(&self.target).await?,
+            ftp: self.sign_in_again().await?,
             open: None,
             _live: live,
         })
@@ -937,7 +969,7 @@ impl FtpFs {
                     }
                 }
                 // Out of step, perhaps: the next command gets a session that is not.
-                _ => *s = sign_in(&self.target).await?,
+                _ => *s = self.sign_in_again().await?,
             }
         }
         {
@@ -1073,6 +1105,26 @@ impl Drop for Live {
 /// The read sessions of one connection, shared by every file opened on it: a packed folder
 /// upload opens thousands of small files, and one sign-in each would be slow and trip a NAS's
 /// per-address connection limit.
+/// How many reads of one connection go on at once: [`READ_SESSIONS`], and fewer once the server has
+/// refused a session ([`too_many`]). Files read side by side each signed in when no session was
+/// idle, up to 18 at once.
+struct Turns {
+    reads: tokio::sync::Semaphore,
+    sessions: std::sync::atomic::AtomicUsize,
+}
+
+impl Default for Turns {
+    fn default() -> Self {
+        Self {
+            reads: tokio::sync::Semaphore::new(READ_SESSIONS),
+            sessions: READ_SESSIONS.into(),
+        }
+    }
+}
+
+/// The read sessions of one connection, shared by every file opened on it: a packed folder
+/// upload opens thousands of small files, and one sign-in each would be slow and trip a NAS's
+/// per-address connection limit.
 type Readers = Arc<Mutex<Vec<Session>>>;
 
 struct FtpFile {
@@ -1090,6 +1142,7 @@ struct FtpFile {
     no_abort: Arc<std::sync::atomic::AtomicBool>,
     /// The connection's read sessions signed in now.
     live: Arc<std::sync::atomic::AtomicUsize>,
+    turns: Arc<Turns>,
 }
 
 /// Ends the transfer `s` has parked and gives the session back ready for the next command, or
@@ -1112,7 +1165,7 @@ async fn take_back(mut s: Session) -> Option<Session> {
 impl FtpFile {
     /// A session to read at `offset`: one whose open transfer is exactly there (reading front
     /// to back keeps one transfer going), else an idle one, else a new sign-in while there are
-    /// fewer than [`READ_SESSIONS`] signed in. With that many signed in and none where this
+    /// fewer than [`Turns::sessions`] signed in. With that many signed in and none where this
     /// read starts (a streamed install reads its ranges out of order, several at once), the
     /// oldest idle one is taken back with `ABOR`
     /// ([`take_back`]) instead of being closed and signed in to again: that was a sign-in for
@@ -1134,7 +1187,11 @@ impl FtpFile {
             }
             // As many sessions as a file keeps are signed in (reading or idle): the oldest
             // idle one, parked elsewhere, is taken back rather than one more signed in to.
-            let full = self.live.load(std::sync::atomic::Ordering::SeqCst) >= READ_SESSIONS;
+            let full = self.live.load(std::sync::atomic::Ordering::SeqCst)
+                >= self
+                    .turns
+                    .sessions
+                    .load(std::sync::atomic::Ordering::SeqCst);
             (full && !idle.is_empty()).then(|| idle.remove(0))
         };
         if let Some(parked) = parked {
@@ -1164,6 +1221,35 @@ impl FtpFile {
             _live: live,
         })
     }
+
+    /// [`FtpFile::session_at`], for a server that takes fewer sessions than a file keeps: from the
+    /// first refusal on, the connection makes do with those it has, and this read waits for one.
+    async fn session(&self, offset: u64) -> Result<Session, RemoteError> {
+        use std::sync::atomic::Ordering::SeqCst;
+        let since = std::time::Instant::now();
+        loop {
+            let refused = match self.session_at(offset).await {
+                Err(e) if too_many(&e) => e,
+                other => return other,
+            };
+            let live = self.live.load(SeqCst);
+            let kept = self.turns.sessions.fetch_min(live.max(1), SeqCst);
+            if live.max(1) < kept {
+                ps4upload_core::clog!(
+                    Info,
+                    "sources",
+                    "remote ftp: {} takes no more connections; reading with {} at once",
+                    self.host,
+                    live.max(1)
+                );
+            }
+            // None of ours is there to wait for: the server is full of somebody else's.
+            if live == 0 || since.elapsed() >= SESSION_WAIT {
+                return Err(refused);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+    }
 }
 
 #[async_trait::async_trait]
@@ -1177,7 +1263,13 @@ impl RemoteFile for FtpFile {
             return Ok(Vec::new());
         }
         let len = len.min(self.size - offset);
-        let mut s = self.session_at(offset).await?;
+        let _turn = self
+            .turns
+            .reads
+            .acquire()
+            .await
+            .map_err(|_| RemoteError::Io(format!("{}: closed", self.host)))?;
+        let mut s = self.session(offset).await?;
         let mut stream = match s.open.take() {
             Some((stream, _, _)) => stream,
             None => {
@@ -1347,6 +1439,7 @@ impl RemoteFs for FtpFs {
             idle: Arc::clone(&self.readers),
             no_abort: Arc::clone(&self.no_abort),
             live: Arc::clone(&self.live),
+            turns: Arc::clone(&self.turns),
         }))
     }
 
@@ -2210,6 +2303,57 @@ mod tests {
     }
 
     #[test]
+    fn a_full_server_is_told_from_other_errors() {
+        for full in [
+            RemoteError::Unreachable("h:21: Invalid response: [421] Too many connections (8) from this IP".into()),
+            RemoteError::Auth("530 Sorry, the maximum number of connections (3) for your host are already connected.".into()),
+            RemoteError::Io("There are too many connected users, please try later.".into()),
+        ] {
+            assert!(too_many(&full), "{full}");
+        }
+        assert!(!too_many(&RemoteError::Auth("530 Login incorrect.".into())));
+        assert!(!too_many(&RemoteError::NotFound("too many".into())));
+    }
+
+    /// Ten files read side by side on a server that takes only a few connections: each signed in on
+    /// its own (up to 18 at once) and the upload failed with the server's 421.
+    #[tokio::test]
+    async fn files_read_side_by_side_stay_within_what_the_server_takes() {
+        for limit in [8, 3, 2] {
+            let (port, _, refused) = limited_server(false, limit).await;
+            let fs = ranged_fs(port).await;
+            let mut files = Vec::new();
+            for n in 0..10 {
+                files.push(fs.open(&format!("/{n}.bin")).await.unwrap());
+            }
+            let reads = files.iter().enumerate().map(|(n, file)| async move {
+                let at = n as u64 * (3 << 20);
+                for part in 0..3u64 {
+                    let at = at + part * (5 << 20);
+                    let got = file.read_at(at, 1 << 18).await.unwrap();
+                    assert!(got
+                        .iter()
+                        .enumerate()
+                        .all(|(i, &b)| b == ranged_byte(at + i as u64)));
+                }
+            });
+            futures_util::future::join_all(reads).await;
+            let refused = refused.load(std::sync::atomic::Ordering::SeqCst);
+            if limit > READ_SESSIONS {
+                assert_eq!(refused, 0, "with {limit}");
+            } else {
+                assert!(
+                    refused <= 40,
+                    "asked {refused} times too often with {limit}"
+                );
+            }
+            // The control session still works, and so does a second one next to the reads.
+            assert!(matches!(fs.probe("/0.bin").await, Probe::Present(Some(_))));
+            assert!(fs.side_session().await.is_ok(), "with {limit}");
+        }
+    }
+
+    #[test]
     fn the_port_of_a_passive_answer() {
         let at = |a| passive_port(a);
         assert_eq!(
@@ -2604,14 +2748,40 @@ mod tests {
     /// client that expects the usual pair out of step). Returns the port and the number of
     /// `ABOR`s it has seen.
     async fn ranged_server(odd_abort: bool) -> (u16, Arc<std::sync::atomic::AtomicUsize>) {
+        let (port, abors, _) = limited_server(odd_abort, usize::MAX).await;
+        (port, abors)
+    }
+
+    /// [`ranged_server`] that takes `limit` connections at once and answers one more with 421, as
+    /// Pure-FTPd does. The third number is how many it refused.
+    async fn limited_server(
+        odd_abort: bool,
+        limit: usize,
+    ) -> (
+        u16,
+        Arc<std::sync::atomic::AtomicUsize>,
+        Arc<std::sync::atomic::AtomicUsize>,
+    ) {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
         let ctl = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = ctl.local_addr().unwrap().port();
         let abors = Arc::new(AtomicUsize::new(0));
         let seen = Arc::clone(&abors);
+        let refused = Arc::new(AtomicUsize::new(0));
+        let turned_away = Arc::clone(&refused);
+        let here = Arc::new(AtomicUsize::new(0));
         tokio::spawn(async move {
-            while let Ok((sock, _)) = ctl.accept().await {
+            while let Ok((mut sock, _)) = ctl.accept().await {
+                if here.load(Ordering::SeqCst) >= limit {
+                    turned_away.fetch_add(1, Ordering::SeqCst);
+                    sock.write_all(b"421 Too many connections from this IP\r\n")
+                        .await
+                        .ok();
+                    continue;
+                }
+                here.fetch_add(1, Ordering::SeqCst);
+                let here = Arc::clone(&here);
                 let abors = Arc::clone(&seen);
                 tokio::spawn(async move {
                     let (rd, wr) = sock.into_split();
@@ -2716,10 +2886,11 @@ mod tests {
                     if let Some((task, _)) = sending {
                         task.abort();
                     }
+                    here.fetch_sub(1, Ordering::SeqCst);
                 });
             }
         });
-        (port, abors)
+        (port, abors, refused)
     }
 
     /// The ranges a streamed install asks for: `lanes` at a time, one after another through
