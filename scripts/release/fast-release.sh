@@ -113,6 +113,11 @@ fi
 if has '\.rs$'; then
   check engine-fmt bash -c "cd engine && cargo fmt --all --check"
 fi
+if has '^engine/(.*/)?Cargo\.(toml|lock)$'; then
+  # Two more lock files follow the engine's: the hub's (ci checks it) and the fuzz tests'.
+  check hub-lock bash -c "HUB_LOCK_ONLINE=1 sh engine/crates/ps4upload-hub/deploy/refresh-lock.sh && git diff --exit-code -- engine/crates/ps4upload-hub/deploy/Cargo.lock"
+  check fuzz-lock bash -c "cd engine/fuzz && cargo metadata --locked --format-version 1 >/dev/null"
+fi
 if has '^client/'; then
   check client-typecheck bash -c "cd client && npm run typecheck"
   check client-lint bash -c "cd client && npm run lint"
