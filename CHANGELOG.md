@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Copying a folder from an FTP server:** when the server can't read one of the folders inside, the
+  copy now stops and names that folder. Some servers list such a folder as empty, so its files were
+  missing and the copy still said it was complete.
 - **np-fake-signin:** its links now go to the author's page on GitHub, for its latest release. What
   the app downloads by itself is the same as before.
 - **Bug reports are easier to read:** the helper no longer fills its log with a line for every file
