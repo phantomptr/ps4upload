@@ -217,7 +217,8 @@ export const GameCard = memo(function GameCard({
             interactive
             overlay={
               <>
-                <div className="absolute start-2 top-2 flex items-center gap-1">
+                {/* One row that wraps: two marks on their own corners overlapped on a phone. */}
+                <div className="absolute inset-x-2 top-2 flex flex-wrap items-center gap-1">
                   {selecting && (
                     <span
                       aria-hidden
@@ -234,14 +235,14 @@ export const GameCard = memo(function GameCard({
                       {tr("collection.cheats_tag")}
                     </CoverTag>
                   )}
+                  {isDuplicate(game) && (
+                    <span className="ms-auto">
+                      <CoverTag tone="warn" icon={<CopyIcon size={11} aria-hidden />} title={tr("collection.duplicate_hint")}>
+                        {tr("collection.duplicate")}
+                      </CoverTag>
+                    </span>
+                  )}
                 </div>
-                {isDuplicate(game) && (
-                  <span className="absolute end-2 top-2">
-                    <CoverTag tone="warn" icon={<CopyIcon size={11} aria-hidden />} title={tr("collection.duplicate_hint")}>
-                      {tr("collection.duplicate")}
-                    </CoverTag>
-                  </span>
-                )}
                 {/* Room at the end for the Play control, which sits over this corner. */}
                 <div className={`absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-1 ${showPlay ? "pe-11 sm:pe-[6.75rem]" : ""}`}>
                   {running ? (

@@ -4,6 +4,28 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+**Fixed**
+
+- **A crash through Tailscale.** When a relay connection closed while data from it was being handled, the app,
+  the helper on the PS4 or PS4Upload Play could crash. This needs the new helper on the PS4 too. Not tested on
+  a PS4 yet.
+- **Big files to an FTP or SFTP server** no longer fail at the very end because the server had closed the
+  waiting connection meanwhile.
+- **Testing an NFS share without an export** now says when the server lets this computer into none of its
+  folders. It said "Connected" until now.
+- **Watching over the phone link:** the picture comes back by itself after the host stops Remote Play and starts
+  it again.
+- **Unpacking an archive:** if you look at another page while the window is open, it no longer asks for the
+  password again when you come back.
+- **Choosing a folder:** a folder window you left open by going to another page came back, but the folder you
+  picked there was ignored. It now closes when you leave the page.
+- **On phones, the "Duplicate" mark** no longer lies over the other marks on a game's picture.
+- **"PS4Upload cannot start in this web view"** no longer covers an app that works, and goes away by itself.
+
+---
+
 ## 14.0.3
 
 **New**

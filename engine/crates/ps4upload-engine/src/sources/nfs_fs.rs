@@ -1517,6 +1517,24 @@ impl RemoteFs for NfsFs {
         })
     }
 
+    /// Without an export of its own the connection lists the server's exports, which a server also
+    /// tells a computer it lets into none of them: Test said "Connected" and every folder was then
+    /// refused. One export that opens is enough; else the first refusal is the answer.
+    async fn check(&self, start: &str) -> Result<(), RemoteError> {
+        self.inner.entries(start).await?;
+        if self.inner.place(start).await?.is_some() {
+            return Ok(());
+        }
+        let mut refused = None;
+        for export in self.inner.exports().await? {
+            match self.inner.mount(&export).await {
+                Ok(_) => return Ok(()),
+                Err(e) => refused = refused.or(Some(e)),
+            }
+        }
+        refused.map_or(Ok(()), Err)
+    }
+
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError> {
         let parts = split(path);
         let name = parts.last().copied().unwrap_or("/").to_string();
@@ -1756,6 +1774,8 @@ mod tests {
         latin1: bool,
         /// The files directly in the export, by name; more than none makes it answer from them.
         files: Arc<std::sync::Mutex<Vec<FakeFile>>>,
+        /// Lists its export and lets nobody mount it (MNT3ERR_ACCES).
+        refuses: bool,
     }
 
     /// (name, handle, kind, size, what a link holds)
@@ -1781,6 +1801,7 @@ mod tests {
                         .map_or(0, |(_, p)| u32::from(*p));
                     (0, Xdr::default().u32(port).0)
                 }
+                MOUNT if self.refuses && proc == MNT => (0, Xdr::default().u32(13).0),
                 MOUNT if self.mount && proc == MNT => (
                     0,
                     Xdr::default().u32(0).opaque(b"root-handle").u32(1).u32(1).0,
@@ -1999,6 +2020,32 @@ mod tests {
         let listed = fs.list("/", None).await.unwrap();
         assert_eq!(listed.entries.len(), 1);
         assert_eq!(listed.entries[0].name, "game");
+    }
+
+    /// The server lists its exports and lets this computer into none of them.
+    #[tokio::test]
+    async fn a_test_without_an_export_says_when_every_one_is_refused() {
+        for refuses in [true, false] {
+            let both = Fake {
+                mount: true,
+                nfs: true,
+                refuses,
+                ..Fake::default()
+            }
+            .tcp()
+            .await;
+            let mut conn = nfs_conn(both);
+            conn.share = String::new();
+            let fs = NfsFs::connect_via(&conn, closed_port().await)
+                .await
+                .unwrap();
+            assert_eq!(fs.list("/", None).await.unwrap().entries.len(), 1);
+            match fs.check("/").await {
+                Ok(()) => assert!(!refuses),
+                Err(RemoteError::Auth(m)) => assert!(refuses && m.contains("/PS4 NFS"), "{m}"),
+                Err(e) => panic!("{e}"),
+            }
+        }
     }
 
     /// A file named in Latin-1 on an older NAS: its name was read as lossy UTF-8, so looking it

@@ -152,6 +152,10 @@ pub trait RemoteFs: Send + Sync {
         None
     }
     async fn list(&self, path: &str, cursor: Option<String>) -> Result<Page, RemoteError>;
+    /// Whether the connection can really be used from `start` (the Test button).
+    async fn check(&self, start: &str) -> Result<(), RemoteError> {
+        self.list(start, None).await.map(|_| ())
+    }
     /// The folder `path`, or with `below` also one under it, when its last listing had lines that
     /// could not be read: files may be missing from what was listed, so a copy is not whole.
     fn unread_in(&self, _path: &str, _below: bool) -> Option<String> {

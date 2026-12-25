@@ -346,3 +346,18 @@ test("with the PS4 off, Games shows what was on it the last time", async ({ page
   await expect(cards(page)).toHaveCount(3);
   await expect(page.getByTestId("games-grid")).toContainText("Game Two");
 });
+
+test("the marks on a game's picture never lie over each other on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await seedConsole(page);
+  await mockEngine(page, answers(true));
+  await openScreen(page, "/games", "Games");
+  const cover = card(page, "Game One");
+  // In the longest words they can hold.
+  await cover.getByText("Duplicate", { exact: true }).evaluate((el) => (el.textContent = "Doppelt vorhanden"));
+  const box = async (text: string) => (await cover.getByText(text, { exact: true }).boundingBox())!;
+  const [ps4, dup, picture] = [await box("PS4"), await box("Doppelt vorhanden"), (await cover.boundingBox())!];
+  const apart = ps4.x + ps4.width <= dup.x || ps4.y + ps4.height <= dup.y;
+  expect(apart, JSON.stringify({ ps4, dup })).toBe(true);
+  expect(dup.x + dup.width).toBeLessThanOrEqual(picture.x + picture.width);
+});
