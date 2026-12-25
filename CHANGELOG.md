@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.5
 
 - **Copying a folder from an FTP server:** when the server can't read one of the folders inside, the
   copy now stops and names that folder. Some servers list such a folder as empty, so its files were
