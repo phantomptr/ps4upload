@@ -1894,6 +1894,8 @@ const id: Translations = {
   transfer_send_now_hint: "Kirim yang ini berikutnya. Unggahan yang berjalan sekarang dijeda dan lanjut sendiri sesudahnya.",
   transfer_cancel_hint: "Hentikan unggahan ini. Coba lagi meneruskan dari yang sudah ada di PS4.",
   transfer_stalled: "Tidak ada kemajuan selama {time}. Mungkin PS4 dalam mode istirahat atau jaringan terputus. Ini terus mencoba; Anda bisa menjedanya.",
+  transfer_changed_files: "Berubah saat dikirim ({count}): {files}. Yang ada di PS4 mungkin campuran yang lama dan yang baru. Kirim lagi setelah tidak ada yang menulis ke sana.",
+  transfer_send_again: "Kirim lagi",
   transfer_paused_hint: "Dijeda. Lanjutkan meneruskan dari yang sudah ada di PS4.",
   transfer_paused_send_now: "Dijeda untuk unggahan yang dikirim sekarang. Lanjut sendiri sesudahnya.",
   transfer_send_now_next: "Berikutnya.",

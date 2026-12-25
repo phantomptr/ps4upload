@@ -1089,6 +1089,10 @@ export interface Transfer {
   writtenBps?: number;
   /** What holds a running upload back, as the transfer measures it. */
   bottleneck?: Bottleneck;
+  /** Files that were written to while they were being sent (the PS4 may have a mix of old and new),
+   *  and the first of their names. */
+  changedCount?: number;
+  changedFiles?: string[];
 }
 
 /** What holds an upload back: the network, reading the files on this computer, the PS4's drive,
@@ -1142,6 +1146,8 @@ export function parseTransfer(v: unknown): Transfer | null {
     bytesSent: typeof o.bytes_sent === "number" ? num(o.bytes_sent) : undefined,
     writtenBps: typeof o.written_bps === "number" ? num(o.written_bps) : undefined,
     bottleneck: typeof o.bottleneck === "string" && BOTTLENECKS.includes(o.bottleneck) ? (o.bottleneck as Bottleneck) : undefined,
+    changedCount: num(o.changed_count),
+    changedFiles: Array.isArray(o.changed_files) ? o.changed_files.filter((f): f is string => typeof f === "string") : [],
   };
 }
 

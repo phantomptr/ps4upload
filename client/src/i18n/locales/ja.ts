@@ -1894,6 +1894,8 @@ const ja: Translations = {
   transfer_send_now_hint: "これを次に送ります。今の送信は一時停止し、あとで自動的に続きます。",
   transfer_cancel_hint: "この送信をやめます。再試行すると PS4 にある分の続きから送ります。",
   transfer_stalled: "{time} のあいだ進んでいません。PS4 がレストモードか、ネットワークが切れたのかもしれません。試し続けます。一時停止もできます。",
+  transfer_changed_files: "送信中に変更されました（{count}）：{files}。PS4 にあるものは新旧が混ざっているかもしれません。書き込みが終わってから、もう一度送ってください。",
+  transfer_send_again: "もう一度送る",
   transfer_paused_hint: "一時停止中です。再開すると PS4 にある分の続きから送ります。",
   transfer_paused_send_now: "今すぐ送る送信のために一時停止中です。そのあと自動的に続きます。",
   transfer_send_now_next: "次に送ります。",

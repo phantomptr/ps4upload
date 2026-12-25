@@ -6,6 +6,14 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+**New**
+
+- **A warning when a file changes while it is being sent.** If a game or package was still downloading, or
+  something else wrote to it during the upload, the PS4 could get a mix of old and new, and nothing said so.
+  Activity & Logs now names those files and has a **Send again** button. It covers files and folders on this
+  computer and plain .tar archives, not files on a network share, a link or another PS4. Not tested on a PS4
+  yet.
+
 **Fixed**
 
 - **The right hint when a network folder can't be reached.** With some port numbers (those that begin with

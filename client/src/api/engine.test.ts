@@ -433,6 +433,8 @@ describe("v0.1 routes", () => {
       sendNow: false,
       stalled: false,
       stalledS: 0,
+      changedCount: 0,
+      changedFiles: [],
     });
     expect(list[1].state).toBe("queued");
     const x = answering(200, '{"ok":true}');

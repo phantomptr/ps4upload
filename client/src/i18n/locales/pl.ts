@@ -1894,6 +1894,8 @@ const pl: Translations = {
   transfer_send_now_hint: "Wyślij ten jako następny. Trwający przesył wstrzyma się i potem sam wznowi.",
   transfer_cancel_hint: "Zatrzymaj ten przesył. Ponów kontynuuje od tego, co już jest na PS4.",
   transfer_stalled: "Nic się nie rusza od {time}. PS4 może być w trybie spoczynku albo sieć się rozłączyła. Próbuje dalej; możesz go wstrzymać.",
+  transfer_changed_files: "Zmieniono podczas wysyłania ({count}): {files}. Na PS4 może być mieszanka starej i nowej zawartości. Wyślij ponownie, gdy nic już tego nie zapisuje.",
+  transfer_send_again: "Wyślij ponownie",
   transfer_paused_hint: "Wstrzymano. Wznów kontynuuje od tego, co już jest na PS4.",
   transfer_paused_send_now: "Wstrzymano dla przesyłu wysłanego teraz. Potem sam wznowi.",
   transfer_send_now_next: "Idzie następny.",

@@ -1894,6 +1894,8 @@ const ko: Translations = {
   transfer_send_now_hint: "이것을 다음에 보냅니다. 지금 진행 중인 업로드는 멈췄다가 나중에 저절로 이어집니다.",
   transfer_cancel_hint: "이 업로드를 멈춥니다. 다시 시도하면 PS4에 있는 부분부터 이어집니다.",
   transfer_stalled: "{time} 동안 진행이 없습니다. PS4가 휴식 모드이거나 네트워크가 끊겼을 수 있습니다. 계속 시도하며, 일시 중지할 수도 있습니다.",
+  transfer_changed_files: "보내는 동안 변경됨({count}): {files}. PS4에 있는 것은 이전 내용과 새 내용이 섞여 있을 수 있습니다. 더 이상 쓰는 프로그램이 없을 때 다시 보내세요.",
+  transfer_send_again: "다시 보내기",
   transfer_paused_hint: "일시 중지됨. 다시 시작하면 PS4에 있는 부분부터 이어집니다.",
   transfer_paused_send_now: "지금 보내는 업로드 때문에 일시 중지됨. 나중에 저절로 이어집니다.",
   transfer_send_now_next: "다음 차례입니다.",

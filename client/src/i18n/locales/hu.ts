@@ -1894,6 +1894,8 @@ const hu: Translations = {
   transfer_send_now_hint: "Ez menjen következőnek. A most futó feltöltés szünetel, utána magától folytatódik.",
   transfer_cancel_hint: "A feltöltés leállítása. Az Újra onnan folytatja, ami már a PS4-en van.",
   transfer_stalled: "{time} óta nem halad semmi. Lehet, hogy a PS4 pihenő módban van, vagy megszakadt a hálózat. Tovább próbálkozik; szüneteltetheted.",
+  transfer_changed_files: "Küldés közben megváltozott ({count}): {files}. A PS4-en lévő példányban keveredhet a régi és az új. Küldd el újra, ha már semmi sem ír bele.",
+  transfer_send_again: "Küldés újra",
   transfer_paused_hint: "Szünetel. A Folytatás onnan megy tovább, ami már a PS4-en van.",
   transfer_paused_send_now: "Szünetel egy most küldött feltöltés miatt. Utána magától folytatódik.",
   transfer_send_now_next: "Ez következik.",

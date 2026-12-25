@@ -1894,6 +1894,8 @@ const de: Translations = {
   transfer_send_now_hint: "Diesen als Nächstes senden. Der laufende Upload pausiert und macht danach von selbst weiter.",
   transfer_cancel_hint: "Diesen Upload beenden. Erneut versuchen macht mit dem weiter, was schon auf der PS4 ist.",
   transfer_stalled: "Seit {time} geht nichts voran. Die PS4 ist vielleicht im Ruhemodus oder das Netzwerk ist weg. Es versucht es weiter; du kannst es pausieren.",
+  transfer_changed_files: "Während des Sendens geändert ({count}): {files}. Auf der PS4 kann jetzt eine Mischung aus Alt und Neu liegen. Sende es noch einmal, sobald nichts mehr hineinschreibt.",
+  transfer_send_again: "Noch einmal senden",
   transfer_paused_hint: "Pausiert. Fortsetzen macht mit dem weiter, was schon auf der PS4 ist.",
   transfer_paused_send_now: "Pausiert für einen Upload, der jetzt gesendet wird. Danach macht er von selbst weiter.",
   transfer_send_now_next: "Kommt als Nächstes.",

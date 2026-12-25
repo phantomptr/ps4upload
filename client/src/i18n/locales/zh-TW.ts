@@ -1894,6 +1894,8 @@ const zhTW: Translations = {
   transfer_send_now_hint: "下一個就傳這個。正在進行的上傳會暫停，之後自動繼續。",
   transfer_cancel_hint: "停止這個上傳。重試會從 PS4 上已有的部分接著傳。",
   transfer_stalled: "已經 {time} 沒有進展。PS4 可能處於休息模式，或網路斷了。它會繼續嘗試；你可以暫停它。",
+  transfer_changed_files: "傳送過程中有變更（{count}）：{files}。PS4 上的內容可能新舊混雜。等沒有程式再寫入時，請重新傳送。",
+  transfer_send_again: "重新傳送",
   transfer_paused_hint: "已暫停。繼續時從 PS4 上已有的部分接著傳。",
   transfer_paused_send_now: "為立即傳送的上傳暫停。之後會自動繼續。",
   transfer_send_now_next: "下一個就是它。",

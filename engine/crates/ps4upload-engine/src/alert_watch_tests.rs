@@ -26,6 +26,8 @@ fn transfer(id: &str, state: State) -> View {
         job_id: String::new(),
         archive: None,
         from_addr: None,
+        changed_count: 0,
+        changed_files: Vec::new(),
     }
 }
 

@@ -1894,6 +1894,8 @@ const fr: Translations = {
   transfer_send_now_hint: "Envoyer celui-ci en premier. L'envoi en cours se met en pause et reprend tout seul ensuite.",
   transfer_cancel_hint: "Arrêter cet envoi. Réessayer continue à partir de ce qui est déjà sur la PS4.",
   transfer_stalled: "Rien n'avance depuis {time}. La PS4 est peut-être en mode repos ou le réseau a coupé. Il continue d'essayer ; vous pouvez le mettre en pause.",
+  transfer_changed_files: "Modifié pendant l'envoi ({count}) : {files}. Ce qui est sur la PS4 peut mélanger l'ancien et le nouveau. Renvoyez-le quand plus rien n'écrit dedans.",
+  transfer_send_again: "Renvoyer",
   transfer_paused_hint: "En pause. Reprendre continue à partir de ce qui est déjà sur la PS4.",
   transfer_paused_send_now: "En pause pour un envoi lancé maintenant. Il reprend tout seul ensuite.",
   transfer_send_now_next: "Passe en premier.",

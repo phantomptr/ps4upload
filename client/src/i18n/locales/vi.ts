@@ -1894,6 +1894,8 @@ const vi: Translations = {
   transfer_send_now_hint: "Gửi cái này kế tiếp. Lượt tải đang chạy sẽ tạm dừng và tự tiếp tục sau đó.",
   transfer_cancel_hint: "Dừng lượt tải này. Thử lại sẽ tiếp tục từ phần đã có trên PS4.",
   transfer_stalled: "Không có tiến triển trong {time}. Có thể PS4 đang ở chế độ nghỉ hoặc mạng bị rớt. Vẫn đang thử tiếp; bạn có thể tạm dừng.",
+  transfer_changed_files: "Đã thay đổi trong lúc gửi ({count}): {files}. Bản trên PS4 có thể lẫn cả cũ và mới. Hãy gửi lại khi không còn gì ghi vào đó.",
+  transfer_send_again: "Gửi lại",
   transfer_paused_hint: "Đã tạm dừng. Tiếp tục sẽ đi tiếp từ phần đã có trên PS4.",
   transfer_paused_send_now: "Tạm dừng để nhường lượt tải được gửi ngay. Sau đó tự tiếp tục.",
   transfer_send_now_next: "Kế tiếp là cái này.",

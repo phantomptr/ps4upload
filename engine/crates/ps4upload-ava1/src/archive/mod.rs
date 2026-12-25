@@ -329,6 +329,9 @@ impl ava1::source::ReadAt for NotedRead {
     fn read_at(&mut self, off: u64, buf: &mut [u8]) -> io::Result<usize> {
         self.faults.note(self.inner.read_at(off, buf))
     }
+    fn stamp(&mut self) -> Option<ava1::source::FileStamp> {
+        self.inner.stamp()
+    }
 }
 
 impl Source for Noted {

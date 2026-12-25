@@ -47,6 +47,41 @@ test("a finished and a failed upload: the failure in plain words, and Retry asks
   expect(errors).toEqual([]);
 });
 
+test("an upload whose files changed meanwhile says which, and sends it again", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const posted: { path: string; body: unknown }[] = [];
+  const over = { ...base, state: "done", bytes_done: 4096, bytes_total: 4096 };
+  await mockEngine(page, (path, req) => {
+    if (req.method() === "POST" && path === "/api/transfers") {
+      posted.push({ path, body: req.postDataJSON() });
+      return { body: { id: "t9" } };
+    }
+    if (path === "/api/transfers")
+      return {
+        body: {
+          transfers: [
+            { ...over, id: "t1", src: "/pc/calm.pkg", changed_count: 0, changed_files: [] },
+            { ...over, id: "t2", src: "/pc/Game", changed_count: 5, changed_files: ["a.bin", "b.bin", "c.bin", "d.bin", "e.bin"] },
+            { ...over, id: "t3", src: "/pc/files.tar", archive: "tar", changed_count: 1, changed_files: ["x.bin"] },
+          ],
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/transfers", TITLE);
+  const notes = page.getByTestId("changed-files");
+  await expect(notes).toHaveCount(2);
+  // Newest first.
+  await expect(notes.last()).toContainText("(5): a.bin, b.bin, c.bin +2.");
+  // An archive says it, without the button.
+  await expect(page.getByRole("button", { name: "Send again" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Send again" }).click();
+  await expect.poll(() => posted.length).toBe(1);
+  expect(posted[0].body).toMatchObject({ src: "/pc/Game", dest: "/data/pkg" });
+  expect(errors).toEqual([]);
+});
+
 test("a running upload is counted and can be cancelled", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

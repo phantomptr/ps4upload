@@ -31,7 +31,7 @@
 //! A copy (`add_copy`) reads its files from another PS4 instead of this computer
 //! (`console_copy` module); its console is the one copied to.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -133,7 +133,15 @@ pub struct View {
     pub archive: Option<&'static str>,
     /// For a copy from another PS4: that PS4's address (`src` is a path on it).
     pub from_addr: Option<String>,
+    /// How many of its files were written to while they were being sent: what the PS4 has of
+    /// them may mix old and new content. The transfer still ends as done.
+    pub changed_count: u64,
+    /// The first [`CHANGED_NAMES`] of them, by their path below `src` (a file's own name).
+    pub changed_files: Vec<String>,
 }
+
+/// How many changed files a transfer names; all of them are counted.
+const CHANGED_NAMES: usize = 20;
 
 struct Item {
     view: View,
@@ -167,6 +175,9 @@ struct Item {
     comes_back: bool,
     /// How often it went on by itself, and what the PS4 held the last time.
     came_back: (u8, u64),
+    /// Every file that changed while it was sent, over all its runs: the next run starts from it
+    /// and drops the ones it reads again.
+    changed: BTreeSet<String>,
 }
 
 impl Item {
@@ -209,6 +220,8 @@ impl Item {
                 job_id: ava1::hex::encode(&job_id),
                 archive: format.map(Format::as_str),
                 from_addr: copy.as_ref().map(|c| c.addr.clone()),
+                changed_count: 0,
+                changed_files: Vec::new(),
             },
             client,
             job_id,
@@ -225,7 +238,15 @@ impl Item {
             queued: false,
             comes_back: false,
             came_back: (0, 0),
+            changed: BTreeSet::new(),
         }
+    }
+
+    /// Keeps which files changed while they were sent, for the view and the next run.
+    fn set_changed(&mut self, files: BTreeSet<String>) {
+        self.view.changed_count = files.len() as u64;
+        self.view.changed_files = files.iter().take(CHANGED_NAMES).cloned().collect();
+        self.changed = files;
     }
 }
 
@@ -260,6 +281,9 @@ struct Kept {
     /// `[bytes done, bytes, files done, files]` when it was last written.
     #[serde(default)]
     figures: [u64; 4],
+    /// The files that changed while they were sent.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    changed: BTreeSet<String>,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -430,6 +454,7 @@ impl Transfers {
             let [bytes_done, bytes_total, files_done, files_total] = k.figures;
             (i.view.bytes_done, i.view.bytes_total) = (bytes_done, bytes_total);
             (i.view.files_done, i.view.files_total) = (files_done, files_total);
+            i.set_changed(k.changed);
             match k.failed {
                 Some(why) => {
                     i.view.state = State::Failed;
@@ -491,6 +516,7 @@ impl Transfers {
                     i.view.files_done,
                     i.view.files_total,
                 ],
+                changed: i.changed.clone(),
             })
             .collect();
         KeptFile {
@@ -1326,6 +1352,10 @@ impl Transfers {
             }
         );
         let progress = Arc::new(Progress::default());
+        // What an earlier run noticed: the sender drops the files this one reads again.
+        if let Some(i) = self.items().iter().find(|i| i.view.id == id) {
+            *progress.changed_files.lock().unwrap() = i.changed.clone();
+        }
         let mut tuning = self.tuning_now();
         if into_saves(dest) {
             tuning.away_limit = Some(SAVE_AWAY);
@@ -1443,12 +1473,16 @@ impl Transfers {
                 }
             }
         };
+        let changed = progress.changed_files.lock().unwrap().clone();
         let pausing = {
             let mut items = self.items();
             items
                 .iter_mut()
                 .find(|i| i.view.id == id && i.run == run)
-                .and_then(|i| i.pausing.take())
+                .and_then(|i| {
+                    i.set_changed(changed.clone());
+                    i.pausing.take()
+                })
         };
         self.update(id, run, |v| {
             fill(v, &progress);
@@ -1506,6 +1540,17 @@ impl Transfers {
                     i.send_now_at = None;
                 }
             }
+        }
+        if result.is_ok() && !changed.is_empty() {
+            let some: Vec<&str> = changed.iter().take(5).map(String::as_str).collect();
+            ps4upload_core::clog!(
+                Warn,
+                "transfer",
+                "{id}: {} file(s) were written to while they were being sent, so the PS4 may have \
+                 a mix of old and new: {}",
+                changed.len(),
+                some.join(", ")
+            );
         }
         match result {
             Ok(up) => ps4upload_core::clog!(
@@ -1641,6 +1686,68 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         panic!("{id} never got there: {:?}", t.get(id));
+    }
+
+    /// A file something still writes to arrives as a mix. That is said, and it is not forgotten by
+    /// a pause or a restart; one that is read again from its start is clean.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_that_changes_while_it_is_sent_is_named() {
+        use std::io::{Seek, SeekFrom, Write};
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        // More than the sender reads ahead (96 MiB): its end is still unread when it changes.
+        let src = node.local_file("big.bin", &vec![1u8; 160 << 20]);
+        let calm = node.local_file("calm.bin", &vec![2u8; 2 << 20]);
+        let kept = node.scratch().join("transfers.json");
+        let engine = || {
+            let pace = Tuning {
+                bandwidth_cap: Some(64 << 20),
+                backoff: Some(Duration::from_millis(20)),
+                ..Tuning::default()
+            };
+            Arc::new(Transfers::new(pace).with_kept_file(kept.clone(), &node.client))
+        };
+        let add = |t: &Arc<Transfers>, src: &PathBuf| {
+            let (to, dest) = (node.console(), "/data".into());
+            t.add(node.client.clone(), to, src.clone(), dest).unwrap()
+        };
+        let first = engine();
+        let id = add(&first, &src);
+        until(&first, &id, |v| v.bytes_done >= 1 << 20).await;
+        // Same size, other content, while it is being read.
+        let mut f = std::fs::OpenOptions::new().write(true).open(&src).unwrap();
+        f.seek(SeekFrom::End(-4096)).unwrap();
+        f.write_all(&[9u8; 4096]).unwrap();
+        drop(f);
+        let v = until(&first, &id, |v| v.state.ended()).await;
+        assert_eq!(v.state, State::Done, "{v:?}");
+        assert_eq!(
+            (v.changed_count, &v.changed_files[..]),
+            (1, &["big.bin".to_string()][..])
+        );
+
+        let id = add(&first, &calm);
+        let v = until(&first, &id, |v| v.state.ended()).await;
+        assert_eq!((v.state, v.changed_count), (State::Done, 0), "{v:?}");
+
+        // Over a restart: it stays named with the unfinished transfer.
+        let id = add(&first, &src);
+        until(&first, &id, |v| v.bytes_done >= 1 << 20).await;
+        assert_eq!(first.pause(&id), Change::Ok);
+        until(&first, &id, |v| v.state == State::Paused).await;
+        for i in first.items().iter_mut().filter(|i| i.view.id == id) {
+            i.set_changed(["big.bin".to_string()].into());
+        }
+        first.save_kept();
+        let second = engine();
+        let back = second.get(&id).unwrap();
+        assert_eq!(
+            (back.changed_count, back.changed_files),
+            (1, vec!["big.bin".to_string()])
+        );
+        // Not yet whole on the PS4 and unchanged since: the run that ends it finds it clean.
+        assert_eq!(second.resume(&id), Change::Ok);
+        let v = until(&second, &id, |v| v.state.ended()).await;
+        assert_eq!((v.state, v.changed_count), (State::Done, 0), "{v:?}");
     }
 
     #[tokio::test(flavor = "multi_thread")]

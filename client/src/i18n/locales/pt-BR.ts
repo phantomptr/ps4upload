@@ -1894,6 +1894,8 @@ const ptBR: Translations = {
   transfer_send_now_hint: "Enviar este em seguida. O envio em andamento pausa e continua sozinho depois.",
   transfer_cancel_hint: "Parar este envio. Tentar de novo continua do que já está no PS4.",
   transfer_stalled: "Nada avançou em {time}. O PS4 pode estar em modo de repouso ou a rede caiu. Ele continua tentando; você pode pausar.",
+  transfer_changed_files: "Mudou durante o envio ({count}): {files}. O que está no PS4 pode ser uma mistura do antigo com o novo. Envie de novo quando nada mais estiver gravando nele.",
+  transfer_send_again: "Enviar de novo",
   transfer_paused_hint: "Pausado. Retomar continua do que já está no PS4.",
   transfer_paused_send_now: "Pausado por um envio mandado agora. Continua sozinho depois.",
   transfer_send_now_next: "É o próximo.",

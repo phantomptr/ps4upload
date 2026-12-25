@@ -1829,6 +1829,8 @@ const en: Translations = {
   transfer_send_now_hint: "Send this one next. The upload running now pauses and goes on by itself afterwards.",
   transfer_cancel_hint: "Stop this upload. Retry goes on from what is already on the PS4.",
   transfer_stalled: "Nothing has moved for {time}. The PS4 may be in rest mode or the network may have dropped. It keeps trying; you can pause it.",
+  transfer_changed_files: "Changed while it was being sent ({count}): {files}. What is on the PS4 may be a mix of old and new. Send it again once nothing is writing to it.",
+  transfer_send_again: "Send again",
   transfer_paused_hint: "Paused. Resume goes on from what is already on the PS4.",
   transfer_paused_send_now: "Paused for an upload sent now. It goes on by itself afterwards.",
   transfer_send_now_next: "Goes next.",

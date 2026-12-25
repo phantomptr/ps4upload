@@ -1894,6 +1894,8 @@ const es: Translations = {
   transfer_send_now_hint: "Enviar esta la siguiente. La subida en curso se pausa y sigue sola después.",
   transfer_cancel_hint: "Detener esta subida. Reintentar sigue desde lo que ya está en la PS4.",
   transfer_stalled: "No avanza nada desde hace {time}. Puede que la PS4 esté en modo de reposo o que se haya caído la red. Sigue intentándolo; puedes pausarla.",
+  transfer_changed_files: "Cambió mientras se enviaba ({count}): {files}. Lo que hay en la PS4 puede ser una mezcla de lo antiguo y lo nuevo. Envíalo otra vez cuando nada esté escribiendo en ello.",
+  transfer_send_again: "Enviar otra vez",
   transfer_paused_hint: "En pausa. Reanudar sigue desde lo que ya está en la PS4.",
   transfer_paused_send_now: "En pausa por una subida enviada ahora. Sigue sola después.",
   transfer_send_now_next: "Va la siguiente.",

@@ -1894,6 +1894,8 @@ const tr: Translations = {
   transfer_send_now_hint: "Bunu sıradaki yapın. Şu anki yükleme duraklar ve sonra kendiliğinden devam eder.",
   transfer_cancel_hint: "Bu yüklemeyi durdurun. Yeniden dene PS4'te olandan devam eder.",
   transfer_stalled: "{time} süredir ilerleme yok. PS4 dinlenme modunda olabilir ya da ağ kopmuş olabilir. Denemeye devam ediyor; duraklatabilirsiniz.",
+  transfer_changed_files: "Gönderilirken değişti ({count}): {files}. PS4'teki kopya eski ile yeninin karışımı olabilir. Artık hiçbir şey ona yazmıyorken yeniden gönderin.",
+  transfer_send_again: "Yeniden gönder",
   transfer_paused_hint: "Duraklatıldı. Sürdür PS4'te olandan devam eder.",
   transfer_paused_send_now: "Şimdi gönderilen bir yükleme için duraklatıldı. Sonra kendiliğinden devam eder.",
   transfer_send_now_next: "Sıradaki bu.",

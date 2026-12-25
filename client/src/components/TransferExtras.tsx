@@ -24,6 +24,7 @@ import { errorWords, followTransfers, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
 import { useUploadSettings } from "../state/uploadSettings";
+import { Button } from "./Button";
 
 const CAUSE_KEY: Record<Bottleneck, string> = {
   network: "bottleneck_network",
@@ -204,6 +205,52 @@ export function TransferFileList({ t }: { t: Transfer }) {
 
 /** The same upload (from this computer, into the same folder) to every other saved PS4. Each is
  *  an upload of its own, followed in this list. */
+/** How many changed files are named; the rest are only counted. */
+const CHANGED_NAMES = 3;
+
+/** A finished upload some of whose files were written to while they were being sent: which, and
+ *  the way to send it again. Not for an archive (its password and what was left out are not known
+ *  here) nor for a save, which is only put back from Saves. */
+export function ChangedFiles({ t }: { t: Transfer }) {
+  const tr = useTr();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const count = t.changedCount ?? 0;
+  if (t.state !== "done" || count === 0) return null;
+  const names = (t.changedFiles ?? []).slice(0, CHANGED_NAMES);
+  const again = async () => {
+    setBusy(true);
+    setSaid(null);
+    logAction(`send ${t.id} again: ${count} file(s) changed while it was sent`);
+    try {
+      const id = await createTransfer(t.addr, t.src, t.dest);
+      const { start } = useActivity.getState();
+      followTransfers(start("upload", localBaseName(t.src), { addr: t.addr, detail: t.dest, transfers: [id] }), [id]);
+      setSaid({ tone: "good", text: tr("upload_added", { count: 1 }) });
+    } catch (e) {
+      setSaid({ tone: "bad", text: errorText(tr, e) });
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="flex flex-col items-start gap-2" data-testid="changed-files">
+      <p className="text-sm break-words text-[var(--color-warn)]">
+        {tr("transfer_changed_files", { count, files: names.join(", ") + (count > names.length ? ` +${count - names.length}` : "") })}
+      </p>
+      {!t.archive && !t.fromAddr && !t.dest.includes("/savedata") && (
+        <Button variant="ghost" size="sm" onClick={() => void again()} disabled={busy || said?.tone === "good"} data-testid="changed-files-again">
+          {tr("transfer_send_again")}
+        </Button>
+      )}
+      {said && (
+        <p role="status" className={said.tone === "bad" ? "text-xs text-[var(--color-bad)]" : "text-xs text-[var(--color-muted)]"}>
+          {said.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function MirrorButton({ t }: { t: Transfer }) {
   const tr = useTr();
   const consoles = useConsolesStore((s) => s.consoles);

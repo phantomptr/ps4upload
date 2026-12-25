@@ -1894,6 +1894,8 @@ const zhCN: Translations = {
   transfer_send_now_hint: "下一个就传这个。正在进行的上传会暂停，之后自动继续。",
   transfer_cancel_hint: "停止这个上传。重试会从 PS4 上已有的部分接着传。",
   transfer_stalled: "已经 {time} 没有进展。PS4 可能处于休息模式，或网络断了。它会继续尝试；你可以暂停它。",
+  transfer_changed_files: "发送过程中有改动（{count}）：{files}。PS4 上的内容可能新旧混杂。等没有程序再写入时，请重新发送。",
+  transfer_send_again: "重新发送",
   transfer_paused_hint: "已暂停。继续时从 PS4 上已有的部分接着传。",
   transfer_paused_send_now: "为立即发送的上传暂停。之后会自动继续。",
   transfer_send_now_next: "下一个就是它。",
