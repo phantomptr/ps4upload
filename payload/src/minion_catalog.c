@@ -211,7 +211,7 @@ const mpay_entry_t mpay_catalog[MPAY_CATALOG] = {
       "https://github.com/ps5-payload-dev/klogsrv" },
     { "nanodns", "nanoDNS", "github.com", "drakmor", "nanoDNS", "nanodns-ps4.elf", "https://github.com/drakmor/nanoDNS" },
     { "np-fake-signin", "np-fake-signin", "git.etawen.dev", "earthonion", "np-fake-signin", "np-fake-signin-ps4",
-      "https://git.etawen.dev/earthonion/np-fake-signin" },
+      "https://github.com/earthonion/np-fake-signin" },
 };
 
 const mpay_entry_t *mpay_find(const char *id) {
