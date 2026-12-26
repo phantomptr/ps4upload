@@ -844,6 +844,11 @@ const SEND_READ: u64 = 8 << 20;
 /// holds on a retry).
 const SEND_TRIES: u32 = 4;
 
+/// Once a link's server has sent nothing for this long, the upload is not sent again. The PS4 gives
+/// up after three minutes, and after fifteen when it holds a part already: with a server that stays
+/// silent it took 20 minutes in all.
+const SEND_QUIET: Duration = Duration::from_secs(12 * 60);
+
 /// The upload's reason when the link's server stopped answering.
 pub const LINK_SERVER: &str = "link_unreachable";
 
@@ -1015,6 +1020,10 @@ pub async fn send(
         fetch: Fetch::new(url, probe.size, Tune::from_env(), Some(cancel.clone())),
     });
     let source: Arc<dyn ava1::source::Source> = Arc::new(Shared(src.clone()));
+    let tuning = ps4upload_ava1::upload::Tuning {
+        quiet_limit: Some(SEND_QUIET),
+        ..tuning.clone()
+    };
     let r = ps4upload_ava1::upload::upload_from(
         client,
         console,
@@ -1024,7 +1033,7 @@ pub async fn send(
         dest_dir,
         progress,
         cancel.clone(),
-        tuning,
+        &tuning,
     )
     .await;
     // What is still being read ahead is not needed any more.
@@ -1036,6 +1045,12 @@ pub async fn send(
                 fail("cancelled", "cancelled".to_string())
             }
             Some(m) if e.reason == "source" => fail(LINK_SERVER, format!("reading the link: {m}")),
+            _ if e.reason == ps4upload_ava1::upload::QUIET => fail(
+                LINK_SERVER,
+                "the link's server sent nothing for a long time; retry to go on from where it \
+                 stopped"
+                    .to_string(),
+            ),
             _ => e,
         }
     })

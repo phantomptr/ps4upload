@@ -1,8 +1,12 @@
 /**
- * Settings and the list of saved PS4s, the same on every device that uses a PS4: the phone and the
- * computer each have their own engine, and meet at the PS4's helper.
+ * Settings and the list of saved PS4s, the same on a person's devices: the phone and the computer
+ * each have their own engine, and meet at the PS4's helper.
  *
- * Each PS4 keeps one document, "state": a last-writer-wins map stamped with hybrid logical clocks
+ * Only through a PS4 that is marked as used by nobody else (state/ownConsoles; off as the app
+ * comes): whoever uses a PS4 can read what is kept on it and change it. Any other PS4 is neither
+ * read nor written, and what this device put there before 14.0.8 is taken out once (takeBack).
+ *
+ * Each such PS4 keeps one document, "state": a last-writer-wins map stamped with hybrid logical clocks
  * (lib/meshCrdt.ts). Keys:
  *   p:<setting>           a shared setting's value (null: as the app comes);
  *   c:<address>           whether that PS4 is in the list (1, or null once removed);
@@ -21,9 +25,10 @@
 import { meshDocGet, meshDocPut } from "../api/mesh";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleStatusStore } from "../state/consoleStatus";
+import { isOwnConsole, useOwnConsoles } from "../state/ownConsoles";
 import { asMap, Clock, maxHlc, merge, pruneTombstones, sameMap, type LwwMap } from "./meshCrdt";
 import { onStorageWrite, safeGetItem, safeSetItem, storageClosed } from "./safeStorage";
-import { backupBeforeChange } from "./settingsBackup";
+import { backupBeforeChange, removeConsoleBackup } from "./settingsBackup";
 import { isSharedKey, MESH_SHARED, readShared, tellChanged, writeShared, type SharedSetting } from "./sharedPrefs";
 
 const STATE_KEY = "ps4upload.mesh_state.v1";
@@ -240,10 +245,58 @@ export async function syncWith(addr: string): Promise<void> {
   }
 }
 
+/** What is left of a PS4's map without what the device `me` put there: what it stamped, and the
+ *  PS4s of its list (`saved`, whichever of the person's devices named them), apart from the PS4
+ *  itself. The entries just go: a removal would take them off other devices' lists. */
+export function withoutMine(m: LwwMap, me: string, saved: readonly string[], addr: string): LwwMap {
+  const others = saved.filter((a) => a !== addr);
+  const mine = new Set(others.flatMap((a) => [consoleKey(a), nameKey(a)]));
+  // Each PS4's own settings are one value for all of them, by address.
+  const names = (r: LwwMap[string]) => typeof r.v === "string" && others.some((a) => (r.v as string).includes(JSON.stringify(a)));
+  return Object.fromEntries(Object.entries(m).filter(([k, r]) => r.h.d !== me && !mine.has(k) && !names(r)));
+}
+
+const TAKEN_KEY = "ps4upload.mesh_taken_back.v1";
+
+function takenBack(): Record<string, number> {
+  try {
+    const v: unknown = JSON.parse(safeGetItem(TAKEN_KEY) ?? "null");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Takes what this device kept on the PS4 at `addr` out again: once, and again after sharing
+ *  through it was on. An older helper keeps nothing. */
+export async function takeBack(addr: string): Promise<void> {
+  if (takenBack()[addr]) return;
+  const me = syncId();
+  for (let attempt = 0; ; attempt++) {
+    const got = await meshDocGet(addr, DOC, { quiet: true });
+    if (!got.supported) return;
+    const m = asMap(got.doc?.m);
+    const left = withoutMine(m, me, useConsolesStore.getState().consoles.map((c) => c.addr), addr);
+    if (sameMap(left, m)) break;
+    const put = await meshDocPut(addr, DOC, got.rev, { v: 2, m: left }, { quiet: true });
+    if (!put.supported) return;
+    if (put.saved) break;
+    if (attempt >= 3) return; // others keep writing: the next look tries again
+  }
+  if (await removeConsoleBackup(addr, me)) safeSetItem(TAKEN_KEY, JSON.stringify({ ...takenBack(), [addr]: Date.now() }));
+}
+
+function shareAgain(addr: string) {
+  const { [addr]: was, ...rest } = takenBack();
+  if (was) safeSetItem(TAKEN_KEY, JSON.stringify(rest));
+}
+
+const answers = (addr: string) => useConsoleStatusStore.getState().byAddr[addr]?.light === "up";
+
 /** The PS4 on show, when its helper answers. */
 function shownPs4(): string | null {
   const addr = useConsolesStore.getState().selected;
-  return addr && useConsoleStatusStore.getState().byAddr[addr]?.light === "up" ? addr : null;
+  return addr && answers(addr) ? addr : null;
 }
 
 const PULL_MS = 60_000;
@@ -260,8 +313,12 @@ export function startMeshShare(): () => void {
       .then(async () => {
         if (storageClosed()) return;
         const addr = shownPs4();
-        if (addr) await syncWith(addr);
-        else stampNow(); // keep the change's real time for when a PS4 is reachable
+        if (addr && isOwnConsole(addr)) {
+          shareAgain(addr);
+          await syncWith(addr);
+        } else stampNow(); // keep the change's real time for when a PS4 to share through is reachable
+        for (const c of useConsolesStore.getState().consoles)
+          if (!isOwnConsole(c.addr) && answers(c.addr)) await takeBack(c.addr);
       })
       .catch((e: unknown) => console.warn("[mesh-share]", e instanceof Error ? e.message : String(e)));
   };
@@ -286,6 +343,7 @@ export function startMeshShare(): () => void {
   };
   const stopSelected = useConsolesStore.subscribe(onShow);
   const stopStatus = useConsoleStatusStore.subscribe(onShow);
+  const stopOwn = useOwnConsoles.subscribe(run);
   onShow();
   const pull = () => {
     if (document.visibilityState === "visible") run();
@@ -297,6 +355,7 @@ export function startMeshShare(): () => void {
     stopConsoles();
     stopSelected();
     stopStatus();
+    stopOwn();
     clearTimeout(timer);
     clearInterval(every);
     window.removeEventListener("focus", pull);

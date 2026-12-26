@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Your devices no longer share settings and the console list through a PS4 by themselves.** Turn on
+  **Keep my set-up on this PS4** (**Settings › This PS4**) on each device, for a PS4 only you use. The
+  settings backups kept on a PS4 follow the same switch. For every other PS4, the app takes out what it
+  kept there before.
+- **Downloads from a link:** when the web server sent nothing for more than three minutes, the download
+  ended with "progress stalled". The app now keeps trying and goes on from where it stopped. It
+  gives up when nothing has come for a long time (about 20 minutes in our test). Not tested on a real
+  PS4.
+
+## 14.0.7
+
 - **FTP servers that allow only a few connections:** when a connection broke off during a copy, the app
   signed in again while its old connections were still open. The server then refused it with "Too many
   connections", and the copy failed. The app now closes the old ones first. Files that

@@ -36,7 +36,7 @@ import { useSelectedAddr } from "../../state/selectedConsole";
 import { trayPossible } from "../../state/tray";
 import { PlayAppInstall } from "../Play/PlayAppInstall";
 import { ConsoleSwitchSetting, LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
-import { Connecting, NoPs4, OnOtherScreens, Ps4Name, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
+import { Connecting, NoPs4, OnOtherScreens, OwnPs4, Ps4Name, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
 import { SecureConnection } from "./SecureConnection";
 import { ArtworkCache, FolderSizesSetting, SystemFiles, UploadBehavior } from "./UploadSections";
 import { GroupHeading, Section } from "./SettingsLayout";
@@ -440,6 +440,13 @@ function ps4Groups(ps4: SavedConsole): Group[] {
           words: ["fan", "temperature", "connection", "wake"],
           full: true,
           node: <OnOtherScreens addr={ps4.addr} />,
+        },
+        {
+          id: "own-ps4",
+          titleKey: "own_ps4_title",
+          words: ["sync", "share", "devices", "backup", "phone", "settings", "privacy"],
+          full: true,
+          node: <OwnPs4 addr={ps4.addr} />,
         },
         {
           id: "remove",

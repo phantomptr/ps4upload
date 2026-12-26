@@ -19,6 +19,7 @@ import {
   listConsoleBackups,
   pickSlot,
   readBackup,
+  removeConsoleBackup,
   RESTORED_KEY,
   saveConsoleBackup,
   trimBundle,
@@ -70,15 +71,38 @@ describe("the backups the app keeps", () => {
   });
 
   it("a PS4 keeps one copy of each app, cut to fit", async () => {
-    local().setItem("ps4upload.rooms.hidden", "x".repeat(100_000));
+    local().setItem("ps4upload.files.folders.v1", "x".repeat(100_000));
+    local().setItem("ps4upload.account_ids.v1", '{"192.0.2.1":{"1":{"id":"00ff","name":"Me"}}}');
+    local().setItem("ps4upload.rooms.hidden", "[]");
     await saveConsoleBackup("192.0.2.1", "a", "Mac", buildBundle());
     await saveConsoleBackup("192.0.2.1", "a", "Mac", buildBundle());
     await saveConsoleBackup("192.0.2.1", "b", "Phone", buildBundle());
     const list = await listConsoleBackups("192.0.2.1");
     expect(list.map((e) => e.app).sort()).toEqual(["a", "b"]);
-    expect(list[0].bundle.meta.dropped).toEqual(["ps4upload.rooms.hidden"]);
+    expect(list[0].bundle.meta.dropped).toEqual(["ps4upload.files.folders.v1"]);
+    // Whoever uses the PS4 can read it: only the settings a backup file carries.
+    expect(Object.keys(list[0].bundle.local_storage).sort()).toEqual(["ps4upload.lang", "ps4upload.rp_prefs.v1"]);
     expect(JSON.stringify(trimBundle(buildBundle())).length).toBeLessThan(CONSOLE_BUDGET);
     expect(pickSlot([], "a")).toBe(1);
+  });
+});
+
+describe("taking a copy off a PS4 again", () => {
+  it("clears this app's copy and its line in the index, and leaves the others", async () => {
+    await saveConsoleBackup("192.0.2.1", "a", "Mac", buildBundle());
+    await saveConsoleBackup("192.0.2.1", "b", "Phone", buildBundle());
+    expect(await removeConsoleBackup("192.0.2.1", "a")).toBe(true);
+    expect(docs.get("backup-01")?.doc).toEqual({});
+    expect((await listConsoleBackups("192.0.2.1")).map((e) => e.app)).toEqual(["b"]);
+    const before = JSON.stringify([...docs]);
+    expect(await removeConsoleBackup("192.0.2.1", "a")).toBe(true);
+    expect(JSON.stringify([...docs])).toBe(before);
+  });
+
+  it("what lets a remembered device in is in no backup", () => {
+    local().setItem("ps4upload.self.v1", "hush");
+    local().setItem("ps4upload.own_consoles.v1", '{"192.0.2.1":""}');
+    expect(Object.keys(buildBundle().local_storage)).toEqual(["ps4upload.lang", "ps4upload.rp_prefs.v1"]);
   });
 });
 

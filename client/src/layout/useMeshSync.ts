@@ -10,6 +10,7 @@ import { useConsoleRuntime } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import type { MeshActivityItem, MeshJoin } from "../api/mesh";
 import { deviceName, meshFor, onMeshEvent, pollMesh, presenceItems, publishPresence, RP_ACTIVITY } from "../state/mesh";
+import { isOwnConsole } from "../state/ownConsoles";
 import { useRemotePlayStore } from "../state/remotePlay";
 import { pushNotice } from "../state/toasts";
 
@@ -101,12 +102,12 @@ export function useMeshSync(): void {
     };
   }, [addr, up]);
 
-  // The daily settings backup: to the engine, and to the PS4 on show. The first look waits a
+  // The daily settings backup: to the engine, and to the PS4 on show when nobody else uses it. The first look waits a
   // minute, so a start is not slowed.
   useEffect(() => {
     const run = async () => {
       const shown = useConsolesStore.getState().selected;
-      const ok = !!shown && meshFor(shown).supported === true;
+      const ok = isOwnConsole(shown) && meshFor(shown as string).supported === true;
       await dailyBackup(ok ? shown : null, syncId(), await backupLabel());
     };
     const first = setTimeout(() => void run(), 60_000);

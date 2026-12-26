@@ -51,6 +51,8 @@ const SECRET_WORDS: &[&str] = &[
     "rpkey",
     "wake_",
     "pad.rt.",
+    // What lets a remembered device in to play as this person (client join/selfCode.ts).
+    "upload.self.",
 ];
 
 /// Whether a setting's name says it holds a secret.
@@ -293,6 +295,7 @@ mod tests {
             "ps4upload.rooms.passes",
             "ps4upload.join.token.abc",
             "ps4upload.pad.rt.room",
+            "ps4upload.self.v1",
             "wake_credential",
             "wake_regist_key",
             "rp.passcode",

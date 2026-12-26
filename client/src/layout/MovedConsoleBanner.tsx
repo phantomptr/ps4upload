@@ -10,6 +10,7 @@ import { findMovedConsole, hostIdOf, moveHostId, rememberHostIds, shouldLook } f
 import { usePayloadsStore } from "../lib/payloads";
 import { moveConsoleSettings, moveEngineStores } from "../state/consoleSettings";
 import { useConsolesStore } from "../state/consoles";
+import { useOwnConsoles } from "../state/ownConsoles";
 import { useConsoleStatusStore } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 
@@ -64,6 +65,7 @@ export async function switchTo(from: string, to: string): Promise<void> {
     return;
   }
   moveHostId(from, to);
+  useOwnConsoles.getState().move(from, to);
   // The loader ports saved for it go with it.
   usePayloadsStore.getState().movePorts(from, to);
   useConsolesStore.getState().readdress(from, to);

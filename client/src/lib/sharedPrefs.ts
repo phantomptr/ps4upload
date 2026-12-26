@@ -91,10 +91,11 @@ export function isSharedKey(key: string): boolean {
   return KEYS.has(key);
 }
 
-/** A key whose name says it holds a password, a token or what wakes a PS4: never shared, written
+/** A key whose name says it holds a password, a token, what wakes a PS4 or what lets a remembered
+ *  device in to play as this person (join/selfCode): never shared, written
  *  to the settings file or kept in a backup (the engine's shared_prefs.rs has the same words). */
 export function isSecretKey(key: string): boolean {
-  return /token|password|passcode|passes|secret|credential|regist|pairing|rp_?key(?!map)|wake_|pad\.rt\./i.test(key);
+  return /token|password|passcode|passes|secret|credential|regist|pairing|rp_?key(?!map)|wake_|pad\.rt\.|upload\.self\./i.test(key);
 }
 
 function storedObject(key: string): Record<string, unknown> {
