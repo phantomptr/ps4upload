@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 14.0.10
+
 - **Restoring from your computer finds the saves of a PS4 backup.** The restore now takes the folder
   that the backup's own instructions name. Before, it said there were no saves in it.
 - **"Uninstall it first" is no longer said when an earlier download is in the way.** With code
