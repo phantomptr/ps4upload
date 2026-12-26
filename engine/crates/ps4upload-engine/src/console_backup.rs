@@ -249,30 +249,18 @@ fn mkdirs(p: &Path) -> Result<(), String> {
     std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))
 }
 
-/// Copies one PS4 file into `to` (read only on the PS4).
+/// Copies one PS4 file into `to` (read only on the PS4), as it was at one moment.
 async fn copy(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64, String> {
     if let Some(d) = to.parent() {
         mkdirs(d)?;
     }
-    let mut out = Vec::new();
-    let mut off = 0u64;
-    loop {
-        let r = c
-            .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
-            .await
-            .map_err(|e| format!("{from}: {e}"))?;
-        off += r.data.len() as u64;
-        out.extend_from_slice(&r.data);
-        if r.eof != 0 || r.data.is_empty() {
-            break;
-        }
-    }
-    if let Err(e) = std::fs::write(to, &out) {
-        // A full disk, most often: half a file in the backup would look like the whole one.
+    let _ = std::fs::remove_file(to);
+    let copied = crate::saves::copy_file(c, addr, from, to, false, None).await;
+    if copied.is_err() {
+        // Half a file in the backup would look like the whole one.
         let _ = std::fs::remove_file(to);
-        return Err(format!("{}: {e}", to.display()));
     }
-    Ok(off)
+    Ok(copied?.unwrap_or(0))
 }
 
 /// Every file below `root` on the PS4 (no links followed), with sizes; None past `max` bytes.

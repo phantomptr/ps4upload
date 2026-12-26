@@ -34301,6 +34301,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"

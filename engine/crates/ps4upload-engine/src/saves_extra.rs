@@ -471,7 +471,7 @@ pub(crate) async fn zip_folder(
         .compression_method(zip::CompressionMethod::Deflated)
         .large_file(true);
     let made = async {
-        for (rel, size, _) in files {
+        for (rel, size, mtime) in files {
             let from = crate::walk::join(root, rel);
             z.start_file(rel.as_str(), opts)
                 .map_err(|e| format!("{rel}: {e}"))?;
@@ -486,7 +486,11 @@ pub(crate) async fn zip_folder(
                     break;
                 }
             }
-            if at < *size {
+            let now = c
+                .fs_stat(addr, &from)
+                .await
+                .map_err(|e| format!("{from}: {}", ps4upload_ava1::classify(&e).message))?;
+            if at != *size || (now.size, now.mtime) != (*size, *mtime) {
                 return Err(format!("{from} changed while it was copied"));
             }
         }
@@ -1232,6 +1236,13 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(folder_backups(zip.parent().unwrap()).len(), 1);
+        // A file that was written to since it was listed: no zip of a mix.
+        let mut older = files.clone();
+        older[0].2 -= 1;
+        let mixed = local.join("mixed.zip");
+        let e = zip_folder(&node.client, "127.0.0.1", "/data/emu/saves", &older, &mixed).await;
+        assert!(e.unwrap_err().contains("changed while it was copied"));
+        assert!(!mixed.exists());
         node.put("/data/emu/saves/a.srm", vec![2u8; 10]);
         // One the PS4 did not list, so it is in no copy: neither it nor any other is written over.
         let bytes = std::fs::read(&zip).unwrap();
