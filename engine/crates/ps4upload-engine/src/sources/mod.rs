@@ -142,6 +142,8 @@ pub enum RemoteError {
 pub trait RemoteFile: Send + Sync {
     fn size(&self) -> u64;
     async fn read_at(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError>;
+    /// The session the file was opened on broke: [`RemoteFs::let_go`] for it.
+    async fn let_go(&self) {}
 }
 
 #[allow(clippy::double_must_use)] // async_trait expands to a must_use future
@@ -166,6 +168,13 @@ pub trait RemoteFs: Send + Sync {
     fn forget_unread(&self, _path: &str) {}
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError>;
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError>;
+    /// Whether a file opened on this session is still open and has connections of it.
+    fn in_use(&self) -> bool {
+        false
+    }
+    /// This session broke and a new one takes its place: closes the connections it keeps, also
+    /// those of files still open on it, as soon as nothing goes over them.
+    async fn let_go(&self) {}
     /// Every regular file under `path`, as (path relative to `path`, entry), capped at `limit`.
     async fn walk(&self, path: &str, limit: usize) -> Result<Vec<(String, Entry)>, RemoteError> {
         let never = std::sync::atomic::AtomicBool::new(false);

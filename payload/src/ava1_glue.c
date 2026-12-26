@@ -530,6 +530,10 @@ static void start_data_layer(ava1_server_cfg_t *cfg) {
     ava1_data_cfg_t dc;
     int rc;
     memset(&dc, 0, sizeof dc);
+    /* The app sends a file's first 4 MiB in one piece, once it has all of it: from a file server
+     * with 0.1 MB/s that takes 40 s, and so does an app that signs in to a server again and again.
+     * AVA1's own 36 s ended such uploads. A connection that is gone is noticed in 12 s as before. */
+    dc.progress_ms = 180000;
     snprintf(dc.jobs_dir, sizeof dc.jobs_dir, "%s", PS4UPLOAD_JOBS_DIR);
     dc.may_write = may_write;
     dc.may_read = may_read;

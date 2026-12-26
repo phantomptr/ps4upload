@@ -5,6 +5,9 @@
 //
 //   git diff --name-only BASE HEAD | node .github/scripts/ci-changes.mjs
 //   node .github/scripts/ci-changes.mjs --all       every lane (push to main, a run by hand)
+//   git diff ... | node .github/scripts/ci-changes.mjs --tested
+//                                                   a push to main whose pull request passed `ci`
+//                                                   with exactly these files (pr-checks-cover.sh)
 //
 // The rule that keeps a skip honest: a path no rule below names runs EVERY lane, and so does an
 // empty or unreadable change list. A rule is only a promise that the path cannot affect the lanes
@@ -158,6 +161,20 @@ export function classify(files) {
   return { lanes, why, all: ALL.every((l) => lanes[l]) };
 }
 
+/** The one lane that leaves something behind on main: the Play app's toolchain, for later runs. */
+const KEEPS = "play";
+
+/**
+ * Lanes for a push to main whose pull request passed on the same files. When that run had every
+ * lane on, main's could only repeat it: just the lane that saves a cache runs. A pull request
+ * that left lanes out vouches for less, so main runs them all, as it does without a change list.
+ */
+export function classifyTested(files) {
+  if (!files.some((f) => f.trim()) || !classify(files).all) return classify([]);
+  const lanes = Object.fromEntries(ALL.map((l) => [l, l === KEEPS]));
+  return { lanes, why: { [KEEPS]: "(saves its cache on main)" }, all: false };
+}
+
 /** The `$GITHUB_OUTPUT` lines for a result. */
 export function outputLines({ lanes, all }) {
   const out = ALL.map((l) => `${l}=${lanes[l]}`);
@@ -174,7 +191,7 @@ async function main() {
     for await (const chunk of process.stdin) input += chunk;
     files = input.split("\n");
   }
-  const result = classify(files);
+  const result = process.argv.includes("--tested") ? classifyTested(files) : classify(files);
   for (const line of outputLines(result)) process.stdout.write(`${line}\n`);
   for (const l of ALL) {
     process.stderr.write(`${result.lanes[l] ? "run " : "skip"}  ${l.padEnd(8)} ${result.why[l] ?? ""}\n`);

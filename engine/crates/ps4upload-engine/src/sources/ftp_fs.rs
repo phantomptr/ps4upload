@@ -749,7 +749,16 @@ impl FtpFs {
             secret: secret.clone(),
             tls,
         };
-        let mut session = sign_in(&target).await?;
+        // A server that is full may only not have seen yet that our last connection is closed.
+        let since = std::time::Instant::now();
+        let mut session = loop {
+            match sign_in(&target).await {
+                Err(e) if too_many(&e) && since.elapsed() < ROOM_WAIT => {
+                    tokio::time::sleep(ROOM_ASK).await;
+                }
+                other => break other?,
+            }
+        };
         let host = addr_of(conn);
         // Both answers are waited for no longer than any other step: a server that takes the
         // sign-in and then says nothing held "Test connection" open for good.
@@ -779,7 +788,7 @@ impl FtpFs {
             host,
             home,
             login,
-            readers: Arc::new(Mutex::new(Vec::new())),
+            readers: Arc::default(),
             no_abort: Arc::default(),
             live: Arc::default(),
             turns: Arc::default(),
@@ -844,7 +853,7 @@ impl FtpFs {
             }
             // One at a time: the next only when closing the last one did not help within a second.
             if closed.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(1)) {
-                let mut idle = self.readers.lock().await;
+                let mut idle = self.readers.idle.lock().await;
                 if !idle.is_empty() {
                     drop(idle.remove(0));
                     closed = Some(std::time::Instant::now());
@@ -886,10 +895,7 @@ impl FtpFs {
             let mut side = self.side_session().await?;
             let listed = self.list_on(&mut side.ftp, dir).await;
             if listed.is_ok() {
-                let mut idle = self.readers.lock().await;
-                if idle.len() < READ_SESSIONS {
-                    idle.push(side);
-                }
+                self.readers.park(side).await;
             }
             return listed;
         };
@@ -909,7 +915,7 @@ impl FtpFs {
     /// A read session with no transfer open, or a new sign-in.
     async fn side_session(&self) -> Result<Session, RemoteError> {
         {
-            let mut idle = self.readers.lock().await;
+            let mut idle = self.readers.idle.lock().await;
             if let Some(i) = idle.iter().position(|s| s.open.is_none()) {
                 return Ok(idle.swap_remove(i));
             }
@@ -1125,6 +1131,8 @@ impl Drop for Live {
 struct Turns {
     reads: tokio::sync::Semaphore,
     sessions: std::sync::atomic::AtomicUsize,
+    /// Goes up with every piece that arrives, over any session.
+    arrived: std::sync::atomic::AtomicUsize,
 }
 
 impl Default for Turns {
@@ -1132,6 +1140,7 @@ impl Default for Turns {
         Self {
             reads: tokio::sync::Semaphore::new(READ_SESSIONS),
             sessions: READ_SESSIONS.into(),
+            arrived: 0.into(),
         }
     }
 }
@@ -1139,7 +1148,37 @@ impl Default for Turns {
 /// The read sessions of one connection, shared by every file opened on it: a packed folder
 /// upload opens thousands of small files, and one sign-in each would be slow and trip a NAS's
 /// per-address connection limit.
-type Readers = Arc<Mutex<Vec<Session>>>;
+#[derive(Default)]
+struct ReadSessions {
+    idle: Mutex<Vec<Session>>,
+    /// A new sign-in takes this connection's place ([`ReadSessions::let_go`]).
+    gone: std::sync::atomic::AtomicBool,
+}
+
+type Readers = Arc<ReadSessions>;
+
+impl ReadSessions {
+    /// Keeps `s` for the next read, or closes it when there are enough or none is wanted any more.
+    async fn park(&self, s: Session) {
+        let mut idle = self.idle.lock().await;
+        if idle.len() < READ_SESSIONS && !self.is_gone() {
+            idle.push(s);
+        }
+    }
+
+    fn is_gone(&self) -> bool {
+        self.gone.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Closes the idle sessions now and each other one as its read ends. A file still open keeps
+    /// them otherwise, and a server that takes few connections then refuses the new sign-in
+    /// because of the old ones.
+    async fn let_go(&self) {
+        // Before the lock: a read that ends meanwhile either sees this or is cleared here.
+        self.gone.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.idle.lock().await.clear();
+    }
+}
 
 struct FtpFile {
     counts: Arc<(
@@ -1150,7 +1189,7 @@ struct FtpFile {
     host: String,
     path: String,
     size: u64,
-    idle: Readers,
+    readers: Readers,
     /// Set once this server did not answer `ABOR` in a way that left the session usable: from
     /// then on a parked session is closed and signed in to again, without asking.
     no_abort: Arc<std::sync::atomic::AtomicBool>,
@@ -1188,7 +1227,7 @@ impl FtpFile {
     async fn session_at(&self, offset: u64) -> Result<Session, RemoteError> {
         use std::sync::atomic::Ordering::Relaxed;
         let parked = {
-            let mut idle = self.idle.lock().await;
+            let mut idle = self.readers.idle.lock().await;
             if let Some(i) = idle.iter().position(|s| {
                 s.open
                     .as_ref()
@@ -1240,11 +1279,28 @@ impl FtpFile {
     /// first refusal on, the connection makes do with those it has, and this read waits for one.
     async fn session(&self, offset: u64) -> Result<Session, RemoteError> {
         use std::sync::atomic::Ordering::SeqCst;
-        let since = std::time::Instant::now();
+        let mut since = std::time::Instant::now();
+        let mut arrived = self.turns.arrived.load(SeqCst);
+        let mut refusal: Option<RemoteError> = None;
         loop {
-            let refused = match self.session_at(offset).await {
-                Err(e) if too_many(&e) => e,
-                other => return other,
+            // Another read found the connection broken. This one goes on over the new one too
+            // (`pool::retrying`), instead of signing in next to it.
+            if self.readers.is_gone() {
+                return Err(RemoteError::Io(format!(
+                    "{}: the connection was lost",
+                    self.host
+                )));
+            }
+            // All that the server takes are ours and in use: it is not asked again and again (a big
+            // file takes minutes, and some servers shut out who asks too often).
+            let ours = self.live.load(SeqCst) >= self.turns.sessions.load(SeqCst)
+                && self.readers.idle.lock().await.is_empty();
+            let refused = match refusal.take() {
+                Some(e) if ours => e,
+                _ => match self.session_at(offset).await {
+                    Err(e) if too_many(&e) => e,
+                    other => return other,
+                },
             };
             let live = self.live.load(SeqCst);
             let kept = self.turns.sessions.fetch_min(live.max(1), SeqCst);
@@ -1257,12 +1313,20 @@ impl FtpFile {
                     live.max(1)
                 );
             }
+            // Behind a big file the turn comes when that one is through, however long it takes:
+            // only a time in which nothing arrives counts.
+            let now = self.turns.arrived.load(SeqCst);
+            if live > 0 && now != arrived {
+                arrived = now;
+                since = std::time::Instant::now();
+            }
             // None of ours is there to wait for: the server is full of somebody else's, or has not
             // seen yet that ours is closed.
             let wait = if live == 0 { ROOM_WAIT } else { SESSION_WAIT };
             if since.elapsed() >= wait {
                 return Err(refused);
             }
+            refusal = Some(refused);
             tokio::time::sleep(ROOM_ASK).await;
         }
     }
@@ -1272,6 +1336,10 @@ impl FtpFile {
 impl RemoteFile for FtpFile {
     fn size(&self) -> u64 {
         self.size
+    }
+
+    async fn let_go(&self) {
+        self.readers.let_go().await;
     }
 
     async fn read_at(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
@@ -1317,6 +1385,9 @@ impl RemoteFile for FtpFile {
                 break;
             }
             got += n;
+            self.turns
+                .arrived
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         }
         // Nothing at all, and not the end: the connection was lost (a transfer left open that the
         // server has closed since, or one it broke off at once). An error, so the read is tried
@@ -1344,16 +1415,23 @@ impl RemoteFile for FtpFile {
         } else {
             s.open = Some((stream, self.path.clone(), at));
         }
-        let mut idle = self.idle.lock().await;
-        if idle.len() < READ_SESSIONS {
-            idle.push(s);
-        }
+        self.readers.park(s).await;
         Ok(out)
     }
 }
 
 #[async_trait::async_trait]
 impl RemoteFs for FtpFs {
+    /// Forgotten while a file is read, it kept its connections next to those of the new session.
+    fn in_use(&self) -> bool {
+        // Each open file has a share in the read sessions.
+        Arc::strong_count(&self.readers) > 1
+    }
+
+    async fn let_go(&self) {
+        self.readers.let_go().await;
+    }
+
     fn login_dir(&self) -> Option<String> {
         Some(self.login.clone())
     }
@@ -1452,7 +1530,7 @@ impl RemoteFs for FtpFs {
             host: self.host.clone(),
             path: under(&self.home, path),
             size,
-            idle: Arc::clone(&self.readers),
+            readers: Arc::clone(&self.readers),
             no_abort: Arc::clone(&self.no_abort),
             live: Arc::clone(&self.live),
             turns: Arc::clone(&self.turns),
@@ -1561,10 +1639,7 @@ impl RemoteFs for FtpFs {
             .map_err(|_| RemoteError::Io(format!("{host}: writing {path} took too long")))?
             .map_err(|e| map_err(host, e))?;
         // Confirmed: the session is free again, and the next file reuses it.
-        let mut idle = self.readers.lock().await;
-        if idle.len() < READ_SESSIONS {
-            idle.push(session);
-        }
+        self.readers.park(session).await;
         Ok(())
     }
 
@@ -1594,10 +1669,7 @@ impl RemoteFs for FtpFs {
         .await
         .map_err(|_| RemoteError::Io(format!("{host}: writing {path} took too long")))?
         .map_err(|e| map_err(host, e))?;
-        let mut idle = self.readers.lock().await;
-        if idle.len() < READ_SESSIONS {
-            idle.push(session);
-        }
+        self.readers.park(session).await;
         Ok(sent)
     }
 
@@ -2994,5 +3066,65 @@ mod tests {
             "the server was asked to abort {} times",
             abors.load(std::sync::atomic::Ordering::SeqCst)
         );
+    }
+
+    /// A server that takes two connections, one to look and one to read, and a read that breaks: the
+    /// file still open on the old connection kept both of them, so signing in again was refused
+    /// until the copy failed.
+    #[tokio::test]
+    async fn a_new_sign_in_has_room_because_the_old_one_is_let_go() {
+        use crate::sources::pool::{retrying, Backoff, Pool, RealConnector};
+        let (port, _, _) = limited_server(false, 2).await;
+        let store =
+            crate::sources::store::Store::open(&crate::sources::test_dir("let-go")).unwrap();
+        let store = Arc::new(store);
+        let pool = Arc::new(Pool::new(Box::new(RealConnector)));
+        let mut conn = crate::sources::store::conn("t", crate::sources::store::Protocol::Ftp);
+        conn.host = "127.0.0.1".into();
+        conn.port = port;
+        let secret = Secret::Password {
+            password: "t".into(),
+        };
+        let id = store.add(conn, secret).unwrap().conn.id;
+        let open = |path: &'static str| {
+            let (pool, store, id) = (Arc::clone(&pool), Arc::clone(&store), id.clone());
+            async move {
+                let raw = pool.fs(&store, &id).await?.open(path).await?;
+                Ok::<_, RemoteError>(retrying(
+                    pool,
+                    store,
+                    id,
+                    path.into(),
+                    raw,
+                    Backoff::instant(),
+                ))
+            }
+        };
+        let right = |at: u64, got: &[u8]| {
+            !got.is_empty() && (at..).zip(got).all(|(at, b)| *b == ranged_byte(at))
+        };
+        let old = open("/old.bin").await.unwrap();
+        // Read in part: its connection is kept for the rest.
+        assert!(right(0, &old.read_at(0, 1 << 18).await.unwrap()));
+
+        pool.lost(&id).await;
+        let new = open("/new.bin").await.unwrap();
+        assert!(right(0, &new.read_at(0, 1 << 18).await.unwrap()));
+        assert_eq!(pool.connects(), 2);
+        // The old file goes on over the new connection.
+        let at = 1 << 18;
+        assert!(right(at, &old.read_at(at, 1 << 18).await.unwrap()));
+        assert_eq!(pool.connects(), 2, "it signed in once more for itself");
+
+        // One file is read for minutes, then the next one is opened: the same connection.
+        pool.let_idle(&id);
+        let next = open("/next.bin").await.unwrap();
+        assert!(right(0, &next.read_at(0, 1 << 18).await.unwrap()));
+        assert_eq!(pool.connects(), 2, "it signed in next to one in use");
+        // With no file open it is closed.
+        drop((old, new, next));
+        pool.let_idle(&id);
+        open("/last.bin").await.unwrap();
+        assert_eq!(pool.connects(), 3);
     }
 }
