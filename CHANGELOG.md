@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.7
 
 - **FTP servers that allow only a few connections:** when a connection broke off during a copy, the app
   signed in again while its old connections were still open. The server then refused it with "Too many
