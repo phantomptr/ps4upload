@@ -163,7 +163,8 @@ impl Pool {
     fn signed_in(&self, id: &str) -> Option<Arc<dyn RemoteFs>> {
         let mut entries = self.lock();
         let now = Instant::now();
-        entries.retain(|_, (_, used)| now.duration_since(*used) < IDLE);
+        // One big file is read for longer than that without anything asking here.
+        entries.retain(|_, (fs, used)| now.duration_since(*used) < IDLE || fs.in_use());
         let (fs, used) = entries.get_mut(id)?;
         *used = now;
         Some(Arc::clone(fs))
@@ -176,13 +177,43 @@ impl Pool {
 
     /// The session `which` of `id` broke: forgotten, unless a new one has taken its place already
     /// (another reader saw it break first).
-    fn broke(&self, id: &str, which: Option<&Weak<dyn RemoteFs>>) {
-        let newer = match (self.held(id), which) {
+    async fn broke(&self, id: &str, which: Option<&Weak<dyn RemoteFs>>) {
+        let broken = {
+            let mut entries = self.lock();
+            // Nothing kept: another reader was here first, and may be signing in right now.
+            let Some((now, _)) = entries.get(id) else {
+                return;
+            };
+            if which.is_some_and(|was| !Weak::ptr_eq(&Arc::downgrade(now), was)) {
+                return;
+            }
+            self.generation.fetch_add(1, Ordering::SeqCst);
+            entries.remove(id)
+        };
+        if let Some((fs, _)) = broken {
+            fs.let_go().await;
+        }
+    }
+
+    /// As if nothing had asked for the session of `id` for [`IDLE`].
+    #[cfg(test)]
+    pub fn let_idle(&self, id: &str) {
+        if let Some((_, used)) = self.lock().get_mut(id) {
+            *used = Instant::now().checked_sub(IDLE).unwrap();
+        }
+    }
+
+    /// What a read does that finds the connection broken.
+    #[cfg(test)]
+    pub async fn lost(&self, id: &str) {
+        self.broke(id, None).await;
+    }
+
+    /// Whether a newer session than `which` has taken its place.
+    fn replaced(&self, id: &str, which: Option<&Weak<dyn RemoteFs>>) -> bool {
+        match (self.held(id), which) {
             (Some(now), Some(was)) => !Weak::ptr_eq(&now, was),
             _ => false,
-        };
-        if !newer {
-            self.invalidate(id);
         }
     }
 
@@ -199,7 +230,7 @@ impl Pool {
         match f(fs).await {
             // A stop the user asked for reads like a lost connection; it is neither.
             Err(e) if is_transient(&e) && e.to_string() != "cancelled" => {
-                self.broke(id, Some(&which));
+                self.broke(id, Some(&which)).await;
                 let fs = self.fs(store, id).await?;
                 f(fs).await
             }
@@ -208,6 +239,7 @@ impl Pool {
     }
 
     /// Forget the session: the connection was edited or deleted, or the session broke.
+    /// What is still running on it goes on.
     pub fn invalidate(&self, id: &str) {
         let mut entries = self.lock();
         self.generation.fetch_add(1, Ordering::SeqCst);
@@ -286,17 +318,23 @@ impl RemoteFile for Retrying {
     }
 
     async fn read_at(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
-        let (file, mut which) = self.current();
+        let (mut file, mut which) = self.current();
         let mut last = match file.read_at(offset, len).await {
             Ok(b) => return Ok(b),
             Err(e) => e,
         };
-        for delay in &self.backoff.0 {
+        for (n, delay) in self.backoff.0.iter().enumerate() {
             if !is_transient(&last) {
                 return Err(last);
             }
-            tokio::time::sleep(*delay).await;
-            self.pool.broke(&self.id, which.as_ref());
+            // Closed before the new sign-in, not when the last file on them is: a server that
+            // takes few connections has no room for it until then.
+            file.let_go().await;
+            self.pool.broke(&self.id, which.as_ref()).await;
+            // Another file lost this session first and has a new one already: nothing to wait for.
+            if n > 0 || !self.pool.replaced(&self.id, which.as_ref()) {
+                tokio::time::sleep(*delay).await;
+            }
             let reopened = match self.pool.fs(&self.store, &self.id).await {
                 Ok(fs) => {
                     which = Some(Arc::downgrade(&fs));
@@ -318,7 +356,8 @@ impl RemoteFile for Retrying {
                 Ok(f) => {
                     *self.inner.lock().unwrap_or_else(|e| e.into_inner()) =
                         (Arc::clone(&f), which.clone());
-                    match f.read_at(offset, len).await {
+                    file = f;
+                    match file.read_at(offset, len).await {
                         Ok(b) => return Ok(b),
                         Err(e) => last = e,
                     }
