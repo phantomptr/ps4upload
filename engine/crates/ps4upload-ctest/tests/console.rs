@@ -559,6 +559,17 @@ async fn install_a_package_from_the_ps4s_drive() {
     let cid = "UP0001-CUSA00010_00-GAMEGAMEGAMEGAME";
     let pkg = format!("{d}/game.pkg");
     std::fs::write(&pkg, pkg_header(cid, 0x1A, 0, 5_000_000)).unwrap();
+    // Still being copied: refused, and nothing reaches the PS4's installer.
+    for op in ["check", "start"] {
+        let r = text(&c, gen::METHOD_PKG_INSTALL, json!({"op": op, "path": pkg}))
+            .await
+            .unwrap();
+        assert_eq!(r["err"], "not_a_package", "{r}");
+        assert_eq!(r["cut_short"], true, "{r}");
+    }
+    assert!(!bgft_tasks().iter().any(|t| t["url"] == pkg));
+    let f = std::fs::File::options().write(true).open(&pkg).unwrap();
+    f.set_len(5_000_000).unwrap();
     let r = text(&c, gen::METHOD_PKG_INSTALL, json!({"op":"probe"}))
         .await
         .unwrap();

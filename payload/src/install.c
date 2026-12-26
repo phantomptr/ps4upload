@@ -288,6 +288,13 @@ static int start_local(const char *body, size_t len, int check, uint8_t *out, si
     if (stat(path, &st) == 0 && ((uint64_t)st.st_size < info.size || pkg_parts_counted_first(path)) &&
         (rc = start_parts(path, body, len, check, out, cap, out_len)) != -2)
         return rc;
+    /* No parts, and it ends before its header says: a download that still runs, or a copy that broke
+     * off. The PS4's installer would take it, and fail at the end of the file. */
+    if (stat(path, &st) == 0 && (uint64_t)st.st_size < info.size) {
+        fprintf(stderr, "[install] cut short: %llu of %llu bytes\n", (unsigned long long)st.st_size,
+                (unsigned long long)info.size);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_a_package\",\"errno\":%d,\"cut_short\":true}", EIO);
+    }
     if (check) return reply(out, cap, out_len, "{\"ok\":true}");
     /* The installer reads /data under its real name. */
     if (strncmp(path, "/data/", 6) == 0) snprintf(url, sizeof url, "/user%s", path);

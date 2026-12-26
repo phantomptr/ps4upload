@@ -74,6 +74,12 @@ static void open_parts(msrc_t *s, const char *src) {
     s->size = pkg_parts_total(s->set);
 }
 
+/* What was read of the package `info` ends before its header says (a download that still runs, a copy
+ * that broke off), and no parts of it are there: said like a missing part, before anything starts. */
+void msrc_note_cut(msrc_t *s, const mpk_info_t *info) {
+    if (!s->part_err[0] && s->size && info->h.size > s->size) snprintf(s->part_err, sizeof s->part_err, "cut_short");
+}
+
 int msrc_open(msrc_t *s, const char *src, char *err, size_t ecap) {
     memset(s, 0, sizeof *s);
     s->fd = -1;
@@ -199,6 +205,7 @@ int msrc_info(const char *src, mpk_info_t *info, uint64_t *size, char *err, size
     if (msrc_open(&s, src, err, ecap) != 0) return -1;
     rc = mpk_read_info(msrc_read, &s, s.size, info, &why);
     if (size) *size = s.size ? s.size : info->h.size;
+    if (rc == 0) msrc_note_cut(&s, info);
     info->parts = s.parts;
     memcpy(info->part_err, s.part_err, sizeof info->part_err);
     msrc_close(&s);

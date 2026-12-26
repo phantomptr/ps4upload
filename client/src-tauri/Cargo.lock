@@ -1041,7 +1041,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -4159,7 +4159,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "ava1",
  "bzip2",
@@ -4178,7 +4178,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -4188,7 +4188,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-desktop"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -4224,7 +4224,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4289,7 +4289,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "aes",
  "flate2",
@@ -4304,7 +4304,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-hub"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -4318,7 +4318,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4337,7 +4337,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-tailnet"
-version = "14.0.4"
+version = "14.0.5"
 dependencies = [
  "cc",
 ]
@@ -7831,27 +7831,27 @@ dependencies = [
 
 [[package]]
 name = "zstd"
-version = "0.14.5"
+version = "0.14.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "465cb081cac3a28a84ef547702dba1fe0f4a9f22e4e57a0b675ceee028c2af80"
+checksum = "d25f36787002b70aac879a442581115c6e081666bcb8c3ed9e84ce39d7808e7f"
 dependencies = [
  "zstd-safe",
 ]
 
 [[package]]
 name = "zstd-safe"
-version = "8.4.0"
+version = "8.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b09bddd92c53b91833f4df03e0ea07e02d8367cfcd15a3b9acda94fc273f793"
+checksum = "0f95732a2aa71ff534f91aeeab9563307c63f6cf74e84c6dac899e6bcdec8fcc"
 dependencies = [
  "zstd-sys",
 ]
 
 [[package]]
 name = "zstd-sys"
-version = "2.2.0+zstd.1.6.0"
+version = "2.2.1+zstd.1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
+checksum = "f2942abde77c8e89708627091e1001f664c8f50e4979ca99d0d30a4ee5f40127"
 dependencies = [
  "cc",
  "pkg-config",

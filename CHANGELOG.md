@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Packages that aren't complete yet:** a package on the PS4 that is still downloading, or whose copy
+  broke off, is now refused before anything starts. Until now the install began and failed partway, and
+  with **Reinstall** the game was already removed by then. Needs the new helper. Not tested on a real
+  PS4.
+- **FTP servers that allow only a few connections:** the app now gives the server a moment to notice
+  that a connection was closed before it asks for a new one. Copying could still stop there with "Too
+  many connections".
+
+---
+
+## 14.0.5
+
 - **Copying a folder from an FTP server:** when the server can't read one of the folders inside, the
   copy now stops and names that folder. Some servers list such a folder as empty, so its files were
   missing and the copy still said it was complete.
