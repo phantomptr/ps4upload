@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.6
 
 - **Packages that aren't complete yet:** a package on the PS4 that is still downloading, or whose copy
   broke off, is now refused before anything starts. Until now the install began and failed partway, and
