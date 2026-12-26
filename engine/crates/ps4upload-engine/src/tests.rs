@@ -3041,6 +3041,18 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
                 )
                     .into_response();
             }
+            if src.ends_with("listed.pkg") {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(json!({
+                        "error": "the PS4 refused it (code 0x80990015)",
+                        "reason": "refused",
+                        "code": "0x80990015",
+                        "title_id": "CUSA00003",
+                    })),
+                )
+                    .into_response();
+            }
             Json(json!({
                 "ok": true, "task": "7", "content_id": "UP0000-CUSA00002_00-AAAAAAAAAAAAAAAA",
                 "title_id": "CUSA00002", "type": "PS4GD", "size": 100, "patch": false,
@@ -3115,6 +3127,13 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     assert_eq!(v["code"], "already_installed", "{v}");
     assert_eq!(v["ps4_code"], "0x80990088");
     assert_eq!(v["title_id"], "CUSA00001");
+    // A download of it on the PS4's list already is no installed game: nothing offers to
+    // uninstall one.
+    let (_, v) = req(a, "POST", "/api/queue", &add("/pc/listed.pkg")).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let v = queue_wait(a, &id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "refused", "{v}");
+    assert_eq!(v["ps4_code"], "0x80990015");
     // A running install cannot pause or be removed; a finished one can be removed.
     let (code, v) = req(
         a,

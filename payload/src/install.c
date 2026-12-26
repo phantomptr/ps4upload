@@ -235,8 +235,10 @@ static void drop_unstarted(int task, int rc) {
     start_tracef("SONY bgft unregister unstarted task %d end rc=0x%x", task, (unsigned)rc);
 }
 
+/* Not 0x80990015: that is a download of this package on the PS4's list already, whether the game
+ * is there or not. */
 static int already_installed(int rc) {
-    return (unsigned)rc == 0x80990088u || (unsigned)rc == 0x80990015u;
+    return (unsigned)rc == 0x80990088u;
 }
 
 static int wants_over(const char *body, size_t len) {

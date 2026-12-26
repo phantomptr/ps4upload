@@ -2879,6 +2879,13 @@ fn lock_taken() -> Said {
     )
 }
 
+/// How long to wait before asking for a taken drive lock again: one to three seconds, by chance.
+fn second_try_after() -> Duration {
+    let b: [u8; 2] = ava1::keys::random_bytes().unwrap_or_else(|_| (now_ms() as u16).to_le_bytes());
+    let ms = 1000 + u64::from(u16::from_le_bytes(b)) % 2001;
+    Duration::from_millis(if cfg!(test) { ms / 20 } else { ms })
+}
+
 /// Takes `drive:<id>` on `addr` for one pass. None (and a "waiting" status unless it was in sync)
 /// when another job of this engine has it, or another engine holds it.
 fn take_drive_lock(addr: &str, drive: &Drive, member_id: &str) -> Result<Option<DriveClaim>> {
@@ -2893,13 +2900,21 @@ fn take_drive_lock(addr: &str, drive: &Drive, member_id: &str) -> Result<Option<
     };
     let lock_name = format!("drive:{}", drive.id);
     let label = format!("Syncing Mesh Drive {}", drive.name);
-    let took = mesh::lock(addr, "take", &lock_name, LOCK_TTL_S, false, &label, "")?;
-    if took
-        .as_ref()
-        .and_then(|v| v.get("got"))
-        .and_then(Value::as_bool)
-        == Some(true)
-    {
+    let take = || mesh::lock(addr, "take", &lock_name, LOCK_TTL_S, false, &label, "");
+    let got = |v: &Option<Value>| {
+        v.as_ref()
+            .and_then(|v| v.get("got"))
+            .and_then(Value::as_bool)
+            == Some(true)
+    };
+    let mut took = take()?;
+    if !got(&took) {
+        // Two devices whose rounds begin together would meet here every round: once more, a
+        // moment later that is not the same on both.
+        std::thread::sleep(second_try_after());
+        took = take()?;
+    }
+    if got(&took) {
         return Ok(Some(claim));
     }
     set_status(member_id, |s| {
@@ -6393,6 +6408,40 @@ mod tests {
     }
 
     #[test]
+    fn a_taken_drive_lock_is_asked_for_once_more() {
+        let addr = "192.0.2.77";
+        let console = Arc::new(FakeConsole::default());
+        console.at(addr);
+        let drive = Drive {
+            id: new_id(),
+            name: "Saves".into(),
+            ..Default::default()
+        };
+        let member = new_id();
+        // Another device passed through: ours a moment later, in the same round.
+        console.lock_held.store(1, Ordering::SeqCst);
+        assert!(take_drive_lock(addr, &drive, &member).unwrap().is_some());
+        // Still there: the next round's, and it says who.
+        console.lock_held.store(2, Ordering::SeqCst);
+        assert!(take_drive_lock(addr, &drive, &member).unwrap().is_none());
+        assert_eq!(console.lock_held.load(Ordering::SeqCst), 0);
+        let st = statuses().lock().unwrap()[&member].clone();
+        assert_eq!(
+            (st.state.as_str(), st.detail_code.as_str()),
+            ("waiting", "other_syncing")
+        );
+    }
+
+    #[test]
+    fn the_second_try_is_one_to_three_seconds_later() {
+        let all: Vec<u128> = (0..200)
+            .map(|_| second_try_after().as_millis() * 20)
+            .collect();
+        assert!(all.iter().all(|ms| (980..=3000).contains(ms)), "{all:?}");
+        assert!(all.iter().min() != all.iter().max(), "by chance");
+    }
+
+    #[test]
     fn a_lost_lock_stops_the_pass_and_says_so() {
         let mut r = Rig::new();
         for n in ["a.txt", "b.txt", "c.txt"] {
@@ -7236,6 +7285,8 @@ mod tests {
     struct FakeConsole {
         doc: Mutex<(u64, Value)>,
         away: AtomicBool,
+        /// How many times still another device holds the drive's lock.
+        lock_held: std::sync::atomic::AtomicUsize,
     }
 
     impl FakeConsole {
@@ -7253,6 +7304,13 @@ mod tests {
                 }
                 gen::METHOD_MESH_DOC_PUT => {
                     json!({"ok": true, "saved": false, "rev": doc.0, "doc": doc.1})
+                }
+                gen::METHOD_MESH_LOCK if req["op"] == "take" => {
+                    let held = self
+                        .lock_held
+                        .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                        .is_ok();
+                    json!({"ok": true, "got": !held, "by_name": "Mac"})
                 }
                 gen::METHOD_MESH_LOCK => json!({"ok": true, "got": true}),
                 _ => json!({"ok": true}),

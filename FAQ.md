@@ -249,10 +249,10 @@ PS4 Pro with firmware 9.00.
 
 - `0x80990039`, `0x80a30002`, `0x80990085`: not enough free space on the PS4. Delete games or apps
   you don't need, or look at Clean Up and Files › What takes space?, then try again.
-- `0x80990088`, `0x80990015`: already installed. Uninstall it first to install it again.
+- `0x80990088`: already installed. Uninstall it first to install it again.
 - `0x80a30004`, `0x80a3000a`, `0x80020002`: the game this update or add-on belongs to isn't
   installed. Install the game first.
-- `0x80990086`: an earlier download of this is stuck in the PS4's notifications. Delete it under
+- `0x80990086`, `0x80990015`: an earlier download of this is stuck in the PS4's notifications. Delete it under
   Notifications > Downloads.
 - `0x80990036`, `0x80990038`: the package was made for another account or region.
 - `0x80a30008`, `0x80a30009`: the package is damaged or isn't a kind the PS4 takes. Copy it again.

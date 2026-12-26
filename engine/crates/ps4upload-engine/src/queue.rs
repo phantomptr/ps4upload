@@ -56,8 +56,11 @@ const MAX_REPLY_BYTES: usize = 4 * 1024 * 1024;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Install status calls that may fail in a row before the install counts as lost.
 const MAX_POLL_FAILURES: u32 = 15;
-/// The PS4's codes for "this package is already installed".
-pub(crate) const ALREADY_CODES: [&str; 2] = ["0x80990088", "0x80990015"];
+/// The PS4's code for "this package is already installed".
+pub(crate) const ALREADY_CODE: &str = "0x80990088";
+/// The PS4's code for "a download of this package is on my list already", whether the game is
+/// there or not: uninstalling the game would not help.
+pub(crate) const ON_THE_LIST_CODE: &str = "0x80990015";
 
 /// Why an update or add-on waits, paused: the game it is for did not install.
 pub(crate) const GAME_NOT_INSTALLED: &str = "game_not_installed";
@@ -1291,7 +1294,7 @@ impl Queue {
             let mut end = End::refused(status, &reply);
             end.title_id = title;
             end.ps4_code = ps4_code(&reply);
-            if ALREADY_CODES.contains(&normalize_code(code).as_str()) {
+            if normalize_code(code) == ALREADY_CODE {
                 end.code = Some("already_installed".into());
             }
             return end;

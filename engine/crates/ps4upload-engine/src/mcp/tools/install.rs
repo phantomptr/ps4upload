@@ -345,10 +345,14 @@ async fn wait(ctx: ToolCtx, args: Args) -> ToolResult {
 
 /// What an install error code is known to mean.
 fn code_meaning(code: &str) -> Option<&'static str> {
-    let code = crate::queue::normalize_code(code);
-    crate::queue::ALREADY_CODES
-        .contains(&code.as_str())
-        .then_some("The package is already installed on the PS4.")
+    match crate::queue::normalize_code(code).as_str() {
+        crate::queue::ALREADY_CODE => Some("The package is already installed on the PS4."),
+        crate::queue::ON_THE_LIST_CODE => Some(
+            "An earlier download of this package is still on the PS4's list. Delete it on the PS4 \
+             under Notifications > Downloads, then try again. Uninstalling the game does not help.",
+        ),
+        _ => None,
+    }
 }
 
 /// Each writable drive's free space against the package's size (0: not known yet).
@@ -479,7 +483,8 @@ mod tests {
     #[test]
     fn known_codes_have_their_meaning_and_others_none() {
         assert!(code_meaning("0x80990088").unwrap().contains("already"));
-        assert!(code_meaning("80990015").unwrap().contains("already"));
+        let listed = code_meaning("80990015").unwrap();
+        assert!(listed.contains("Downloads") && !listed.contains("installed"));
         assert_eq!(code_meaning("0x80010001"), None);
     }
 

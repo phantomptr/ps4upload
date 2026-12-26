@@ -605,6 +605,14 @@ static int g_ntasks;
 static char g_installed[16][40]; /* content ids (and title ids, for AppExists) */
 static int g_ninstalled;
 static int g_bgft_inits;
+static char g_listed[40]; /* a content id with a download on the PS4's list already */
+
+/* A download of this content id is on the PS4's list already ("": none). */
+void ctest_mark_listed(const char *id) {
+    LOCK();
+    snprintf(g_listed, sizeof g_listed, "%s", id);
+    UNLOCK();
+}
 
 static int installed(const char *id) {
     int i;
@@ -631,6 +639,10 @@ static int bgft_register(const bgft_param_t *p, int *task) {
     if (installed(p->id)) {
         UNLOCK();
         return (int)0x80990088u; /* already installed */
+    }
+    if (g_listed[0] && strcmp(g_listed, p->id) == 0) {
+        UNLOCK();
+        return (int)0x80990015u; /* a download of it is on the list already */
     }
     if (g_ntasks >= 32) {
         UNLOCK();

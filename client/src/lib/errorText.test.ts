@@ -165,7 +165,7 @@ describe("PS4 install codes", () => {
 
   it.each([
     ["0x80990088", "install_err_already"],
-    ["0x80990015", "install_err_already"],
+    ["0x80990015", "install_err_leftover_download"],
     ["0x80990039", "install_err_no_space"],
     ["0x80A30002", "install_err_no_space"],
     ["0x80990085", "install_err_space_in_one_piece"],
