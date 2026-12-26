@@ -1040,7 +1040,7 @@ mod tests {
             accounts_by_folder(&json!({ "users": users }))
         };
         let then = list(&[(0x1000_0000, "AB12"), (0x1000_0001, "0000"), (-2, "cd34")]);
-        assert_eq!(then.len(), 2, "no account ID is nobody's: {then:?}");
+        assert_eq!(then.len(), 2, "no account ID is nobody's");
         assert_eq!(then["fffffffe"], "cd34");
         let now = list(&[(0x1000_0005, "ab12"), (0x1000_0006, "cd34"), (7, "cd34")]);
         let find = |u: &str| same_account(u, &then, &now);
