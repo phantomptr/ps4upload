@@ -1797,7 +1797,7 @@ async fn invites_work_only_on_the_wifi_keeps_to_the_home_networks_link() {
 /// nothing in the file, and a missing, broken or out-of-range file gives the defaults.
 #[test]
 fn host_switches_survive_a_save_and_load() {
-    let dir = std::env::temp_dir().join(format!("ps4u-host-switches-{}", std::process::id()));
+    let dir = crate::test_tmp::temp_path(format!("ps4u-host-switches-{}", std::process::id()));
     let p = dir.join(INVITES_FILE);
     let d = crate::room_env::defaults();
     let load = |p: &std::path::Path| {

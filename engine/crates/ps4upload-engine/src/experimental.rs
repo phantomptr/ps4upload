@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn off_by_default_and_kept_in_its_file() {
         static SEQ_TEST: AtomicU64 = AtomicU64::new(0);
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_tmp::temp_path(format!(
             "ps4upload-experimental-{}-{}",
             std::process::id(),
             SEQ_TEST.fetch_add(1, Ordering::Relaxed)

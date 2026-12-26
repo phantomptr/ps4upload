@@ -998,7 +998,7 @@ mod tests {
 
     #[test]
     fn the_test_file_does_not_compress() {
-        let dir = std::env::temp_dir().join(format!("ps4u-st-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-st-{}", std::process::id()));
         let f = dir.join("x.bin");
         write_random_file(&f, 1).unwrap();
         let b = std::fs::read(&f).unwrap();

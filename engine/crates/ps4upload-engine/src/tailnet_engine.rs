@@ -1299,7 +1299,7 @@ mod tests {
     }
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("ps4u-tn-{tag}-{}", std::process::id()));
+        let d = crate::test_tmp::temp_path(format!("ps4u-tn-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let _ = std::fs::create_dir_all(&d);
         d

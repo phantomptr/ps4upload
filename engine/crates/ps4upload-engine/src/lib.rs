@@ -2296,5 +2296,9 @@ settings (environment):
   PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)
   PS4UPLOAD_MCP_READ_ONLY  1: AI assistants on /mcp may only look, whatever the app's switch";
 
+// Test scratch paths removed when the test process exits.
+#[cfg(test)]
+#[path = "../../../test-support/test_tmp.rs"]
+mod test_tmp;
 #[cfg(test)]
 mod tests;

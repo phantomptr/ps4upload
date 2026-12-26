@@ -358,7 +358,7 @@ fn a_closed_start_after_our_session_waits_it_out() {
 /// is "busy" with a growing wait, never "another device".
 #[test]
 fn the_last_session_survives_a_restart_on_disk() {
-    let dir = std::env::temp_dir().join(format!("ps4u-rp-slot-{}", std::process::id()));
+    let dir = crate::test_tmp::temp_path(format!("ps4u-rp-slot-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let host = "10.250.7.20";
     let ended = Ok(StreamReport {

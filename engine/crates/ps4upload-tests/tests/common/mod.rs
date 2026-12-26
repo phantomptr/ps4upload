@@ -22,6 +22,10 @@ use ps4upload_engine::AppState;
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+// Test scratch paths removed when the test process exits (engine/test-support/test_tmp.rs).
+#[path = "../../../../test-support/test_tmp.rs"]
+mod test_tmp;
+
 /// `PS4UPLOAD_DATA_DIR` is read by `AppState::from_env`: set and read under one lock.
 static ENV: Mutex<()> = Mutex::new(());
 
@@ -31,7 +35,7 @@ pub fn data_dir(name: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let d = std::env::temp_dir().join(format!(
+    let d = test_tmp::temp_path(format!(
         "ps4upload-tests-{}-{name}-{nanos}",
         std::process::id()
     ));

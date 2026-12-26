@@ -1670,7 +1670,7 @@ pub fn bottleneck_name(b: u8) -> Option<&'static str> {
 /// A view with nothing in it, for other modules' tests.
 #[cfg(test)]
 pub(crate) fn blank_view() -> View {
-    let client = Arc::new(Client::open(&std::env::temp_dir().join("ps4u-blank-view")).unwrap());
+    let client = Arc::new(Client::open(&crate::test_tmp::temp_path("ps4u-blank-view")).unwrap());
     Item::new(
         "t0".into(),
         client,
@@ -2029,7 +2029,7 @@ mod tests {
         assert!(!into_saves("/data/pkg"));
         assert!(!into_saves("/user/home/10000001/avatar"));
         let t = Transfers::default();
-        let dir = std::env::temp_dir().join(format!("ps4u-tsave-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-tsave-{}", std::process::id()));
         let client = Arc::new(Client::open(&dir).unwrap());
         for dest in [save, "/data/pkg"] {
             let mut i = Item::new(
@@ -2054,7 +2054,7 @@ mod tests {
     #[test]
     fn only_the_newest_ended_transfers_are_kept() {
         let t = Transfers::default();
-        let dir = std::env::temp_dir().join(format!("ps4u-tkeep-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-tkeep-{}", std::process::id()));
         let client = Arc::new(Client::open(&dir).unwrap());
         let item = |n: usize, state| {
             let mut i = Item::new(
@@ -2140,7 +2140,7 @@ mod tests {
 
     #[test]
     fn settings_are_kept_in_their_file() {
-        let dir = std::env::temp_dir().join(format!("ps4u-tset-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-tset-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let file = dir.join(SETTINGS_FILE);
         let t = Transfers::default().with_settings_file(file.clone());

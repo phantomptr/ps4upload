@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { checkLocale, isProse, parseLocale, placeholders, run, toMap } from "./i18n-coverage.mjs";
+import { testTmp } from "./test-tmp.mjs";
 
 const file = (body) => `import type { Translations } from "../types";\n\nconst x: Translations = {\n${body}\n};\n\nexport default x;\n`;
 const map = (body) => toMap(parseLocale(file(body)));
@@ -39,7 +39,7 @@ test("missing, empty, untranslated, placeholders, extra", () => {
 });
 
 test("run over a folder, with the allowlist", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-i18n-"));
+  const dir = testTmp("ps4upload-i18n-");
   fs.writeFileSync(path.join(dir, "en.ts"), file('  a: "Name (optional)",\n  b: "Upload"'));
   fs.writeFileSync(path.join(dir, "de.ts"), file('  a: "Name (optional)",\n  b: "Hochladen"'));
   const allow = path.join(dir, "allow.json");

@@ -673,7 +673,7 @@ async fn the_owner_flips_the_switch_and_the_list_follows() {
 #[tokio::test]
 async fn a_download_lands_as_a_new_file_and_never_replaces_one() {
     let s = server();
-    let dir = std::env::temp_dir().join(format!("ps4upload-mcp-dl-{}", std::process::id()));
+    let dir = crate::test_tmp::temp_path(format!("ps4upload-mcp-dl-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let dest = dir.join("save.bin");
     let _ = std::fs::remove_file(&dest);

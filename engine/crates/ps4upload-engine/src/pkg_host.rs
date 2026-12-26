@@ -1313,7 +1313,7 @@ mod tests {
     /// all its parts, and the whole is what is served.
     #[tokio::test]
     async fn a_split_package_is_served_whole() {
-        let d = std::env::temp_dir().join(format!("ps4upload-split-src-{}", std::process::id()));
+        let d = crate::test_tmp::temp_path(format!("ps4upload-split-src-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let total = HEADER_NEED as u64 + 3000;
@@ -1369,7 +1369,7 @@ mod tests {
 
     #[test]
     fn a_package_is_still_served_after_the_engine_starts_again() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-pkgkeep-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-pkgkeep-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (a, b) = (dir.join("a.pkg"), dir.join("b.pkg"));
         std::fs::write(&a, b"aaaa").unwrap();
@@ -1388,7 +1388,7 @@ mod tests {
     /// A split package's link works after a restart too, while all its parts are there.
     #[test]
     fn a_split_package_is_still_served_after_the_engine_starts_again() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-splitkeep-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-splitkeep-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let first = dir.join("Game_0.pkg");
         std::fs::write(&first, b"\x7fCNT").unwrap();
@@ -1407,7 +1407,7 @@ mod tests {
 
     #[tokio::test]
     async fn serves_only_registered_files_with_ranges() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-pkghost-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-pkghost-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("x.pkg");
         let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();

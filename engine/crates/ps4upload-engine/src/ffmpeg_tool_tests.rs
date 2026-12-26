@@ -4,7 +4,7 @@
 use super::*;
 
 fn tmp() -> PathBuf {
-    let d = std::env::temp_dir().join(format!(
+    let d = crate::test_tmp::temp_path(format!(
         "ps4upload-ffmpeg-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()

@@ -217,7 +217,7 @@ fn a_password_is_never_sent_to_another_broker() {
 
 #[test]
 fn a_known_ps4_and_the_settings_outlive_a_restart() {
-    let d = std::env::temp_dir().join(format!("ps4upload-ha-{}", std::process::id()));
+    let d = crate::test_tmp::temp_path(format!("ps4upload-ha-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     let ha = HomeAssistant::load(Some(&d));
     assert!(!d.exists(), "nothing is written before it is set up");

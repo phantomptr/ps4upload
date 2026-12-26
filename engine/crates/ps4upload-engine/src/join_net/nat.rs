@@ -1144,7 +1144,7 @@ pub(crate) mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_port_left_by_a_killed_engine_is_closed_at_the_next_start() {
         let _turn = crate::join_net::rtc::ROUTER_TURN.lock().await;
-        let dir = std::env::temp_dir().join(format!("ps4upload-nat-left-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-nat-left-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let note = dir.join(LEFT_FILE);

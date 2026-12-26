@@ -2388,7 +2388,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
+        let d = crate::test_tmp::temp_path(format!(
             "ps4upload-rp-{name}-{}-{:?}",
             std::process::id(),
             std::thread::current().id()

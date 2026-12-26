@@ -394,7 +394,7 @@ mod tests {
     use super::*;
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
+        let d = crate::test_tmp::temp_path(format!(
             "ps4u-journal-{tag}-{}-{}",
             std::process::id(),
             crate::logs::now_ms()

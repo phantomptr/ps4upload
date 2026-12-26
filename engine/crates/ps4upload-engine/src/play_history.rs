@@ -497,7 +497,7 @@ mod tests {
 
     #[test]
     fn it_survives_a_restart_and_the_time_between_is_not_counted() {
-        let dir = std::env::temp_dir().join(format!("ps4up-played-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4up-played-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         {
             let h = PlayHistory::from_data_dir(Some(&dir));

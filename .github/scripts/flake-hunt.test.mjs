@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { testTmp } from "../../scripts/test-tmp.mjs";
 
 const script = path.join(import.meta.dirname, "flake-hunt.sh");
 // GNU timeout: on the Linux runner the workflow uses; macOS has it only with coreutils.
@@ -37,7 +38,7 @@ test("every round fails: counted, with the output, and still exit 0", { skip: !u
 });
 
 test("a flaky command: only the failing rounds are reported", { skip: !usable }, () => {
-  const state = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "flaky-")), "n");
+  const state = path.join(testTmp("flaky-"), "n");
   // Fails on the 2nd round only.
   const cmd = `n=$(cat "${state}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "${state}"; [ $n -ne 2 ]`;
   const r = hunt(4, 60, "sh", "-c", cmd);

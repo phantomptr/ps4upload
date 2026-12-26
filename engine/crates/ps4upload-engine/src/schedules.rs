@@ -1265,7 +1265,7 @@ mod tests {
     /// Saves that overlap leave the newest list in the file, whichever ends last.
     #[test]
     fn overlapping_saves_never_bring_a_removed_task_back() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-schedrace-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-schedrace-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("schedules.json");
         let s = Schedules::build(Some(file.clone()), Duration::ZERO, Duration::ZERO);
@@ -1288,7 +1288,7 @@ mod tests {
     /// one that could not be read.
     #[test]
     fn a_list_that_cannot_be_read_is_kept_aside() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-schedbad-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-schedbad-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("schedules.json");
         std::fs::write(&file, b"{\"tasks\": [cut").unwrap();

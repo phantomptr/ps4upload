@@ -2650,7 +2650,8 @@ mod tests {
 
     #[test]
     fn a_taken_name_gets_a_number() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-fpkg-names-{}", std::process::id()));
+        let dir =
+            crate::test_tmp::temp_path(format!("ps4upload-fpkg-names-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(free_name(&[&dir], "g"), "g");
         std::fs::write(dir.join("g.pkg"), b"x").unwrap();
@@ -2695,7 +2696,7 @@ mod tests {
     fn a_game_folder_goes_to_a_server_with_what_it_starts_from_last() {
         use crate::sources::store::{conn, Protocol, Secret};
         let root =
-            std::env::temp_dir().join(format!("ps4upload-fpkg-server-{}", std::process::id()));
+            crate::test_tmp::temp_path(format!("ps4upload-fpkg-server-{}", std::process::id()));
         for (p, n) in [
             ("eboot.bin", 3000usize),
             ("sce_sys/param.sfo", 40),
@@ -2832,7 +2833,7 @@ mod tests {
         );
         // A file named like one but with nothing kept beside it is not offered.
         let dir =
-            std::env::temp_dir().join(format!("ps4upload-fpkg-unchecked-{}", std::process::id()));
+            crate::test_tmp::temp_path(format!("ps4upload-fpkg-unchecked-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("g.pkg.partial");
         std::fs::write(&p, b"x").unwrap();

@@ -265,7 +265,7 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
 /// A fresh path below the system's temporary folder (tests).
 #[cfg(test)]
 pub(crate) fn temp_path(name: impl AsRef<Path>) -> std::path::PathBuf {
-    std::env::temp_dir().join(name)
+    crate::test_tmp::temp_path(name)
 }
 
 /// A file error in plain words, with the path.

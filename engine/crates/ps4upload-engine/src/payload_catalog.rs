@@ -1184,7 +1184,7 @@ mod tests {
 
     #[test]
     fn eviction_removes_only_that_versions_own_folder() {
-        let root = std::env::temp_dir().join(format!("ps4u-evict-{}", std::process::id()));
+        let root = crate::test_tmp::temp_path(format!("ps4u-evict-{}", std::process::id()));
         let src = root.join("src1");
         let version = |tag: &str| {
             let dir = src.join(version_dir_name(tag));

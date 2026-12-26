@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn the_saved_settings_round_trip() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-fan-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-fan-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join(FILE);
         let mut all = BTreeMap::new();

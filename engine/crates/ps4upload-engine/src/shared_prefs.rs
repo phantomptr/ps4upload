@@ -313,7 +313,7 @@ mod tests {
         ] {
             assert!(!is_secret(fine), "{fine}");
         }
-        let dir = std::env::temp_dir().join(format!("ps4u-prefs-secret-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-prefs-secret-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let pref = || SharedPref {
             v: Some("x".into()),
@@ -331,7 +331,7 @@ mod tests {
 
     #[test]
     fn a_change_that_is_too_large_changes_nothing() {
-        let dir = std::env::temp_dir().join(format!("ps4u-prefs-large-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-prefs-large-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let set = |v: String| {
             update(&dir, |keys| {
@@ -353,7 +353,7 @@ mod tests {
 
     #[test]
     fn a_save_made_from_an_old_revision_is_refused() {
-        let dir = std::env::temp_dir().join(format!("ps4u-prefs-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-prefs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let one = |v: &str| {
             BTreeMap::from([(
