@@ -21,6 +21,8 @@ What's new in PS4Upload, written for humans.
   PS4 from the list. Before, what your other devices had put there could stay, and removing the PS4 left
   everything. If the PS4 doesn't answer at that moment, the app tells you. Giving a PS4 away? Remove it
   from the list while it is on.
+- **Remote Play with a PS4 added by a name instead of its address:** on some phone hotspots, the app chose
+  an address that can't work, and pairing and playing failed. It now takes the right one.
 - **A file server that stopped answering** no longer makes the files wait for each other's sign-in, and one
   that shut you out for wrong passwords isn't asked again and again.
 - **Can't find your PS4? Look for it names the reason** when it is on this device's side: a VPN in the

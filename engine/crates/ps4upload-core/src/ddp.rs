@@ -201,7 +201,8 @@ pub fn tcp_look_at(host: &str, helper: &[u16], remote_play: u16) -> TcpLook {
                     (bare.as_str(), port)
                         .to_socket_addrs()
                         .ok()
-                        .and_then(|mut a| a.next()),
+                        // An IPv4 one when there is any: where the PS4 is asked (probe).
+                        .and_then(|a| a.min_by_key(|a| !a.is_ipv4())),
                     LOOK_HOME,
                 ),
             };
