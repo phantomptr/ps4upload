@@ -32,6 +32,11 @@ const STEP: std::time::Duration = std::time::Duration::from_secs(30);
 /// A file read waits this long for one of the connection's sessions once the server has said that it
 /// takes no more.
 const SESSION_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+/// A server counts a connection for a moment after we have closed it: a refusal is asked about again
+/// for this long before it is believed.
+const ROOM_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+/// The pause between two of those questions.
+const ROOM_ASK: std::time::Duration = std::time::Duration::from_millis(200);
 /// An unused control session is asked whether it is still there after this long.
 #[cfg(not(test))]
 const CONTROL_IDLE: std::time::Duration = std::time::Duration::from_secs(45);
@@ -822,8 +827,10 @@ impl FtpFs {
     }
 
     /// Signs in once more. When the server takes no more connections, one that only waits for the
-    /// next read is closed to make room.
+    /// next read is closed to make room, and the server gets a moment to see that it is gone.
     async fn sign_in_again(&self) -> Result<SignedIn, RemoteError> {
+        let since = std::time::Instant::now();
+        let mut closed: Option<std::time::Instant> = None;
         loop {
             self.counts
                 .0
@@ -832,11 +839,18 @@ impl FtpFs {
                 Err(e) if too_many(&e) => e,
                 other => return other,
             };
-            let mut idle = self.readers.lock().await;
-            if idle.is_empty() {
+            if since.elapsed() >= ROOM_WAIT {
                 return Err(refused);
             }
-            drop(idle.remove(0));
+            // One at a time: the next only when closing the last one did not help within a second.
+            if closed.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(1)) {
+                let mut idle = self.readers.lock().await;
+                if !idle.is_empty() {
+                    drop(idle.remove(0));
+                    closed = Some(std::time::Instant::now());
+                }
+            }
+            tokio::time::sleep(ROOM_ASK).await;
         }
     }
 
@@ -1243,11 +1257,13 @@ impl FtpFile {
                     live.max(1)
                 );
             }
-            // None of ours is there to wait for: the server is full of somebody else's.
-            if live == 0 || since.elapsed() >= SESSION_WAIT {
+            // None of ours is there to wait for: the server is full of somebody else's, or has not
+            // seen yet that ours is closed.
+            let wait = if live == 0 { ROOM_WAIT } else { SESSION_WAIT };
+            if since.elapsed() >= wait {
                 return Err(refused);
             }
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            tokio::time::sleep(ROOM_ASK).await;
         }
     }
 }
@@ -2343,7 +2359,7 @@ mod tests {
                 assert_eq!(refused, 0, "with {limit}");
             } else {
                 assert!(
-                    refused <= 40,
+                    refused <= 60,
                     "asked {refused} times too often with {limit}"
                 );
             }
@@ -2885,6 +2901,10 @@ mod tests {
                     }
                     if let Some((task, _)) = sending {
                         task.abort();
+                    }
+                    // A busy server sees that late.
+                    if limit < usize::MAX {
+                        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
                     }
                     here.fetch_sub(1, Ordering::SeqCst);
                 });

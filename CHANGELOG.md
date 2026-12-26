@@ -6,6 +6,14 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **FTP servers that allow only a few connections:** the app now gives the server a moment to notice
+  that a connection was closed before it asks for a new one. Copying could still stop there with "Too
+  many connections".
+
+---
+
+## 14.0.5
+
 - **Copying a folder from an FTP server:** when the server can't read one of the folders inside, the
   copy now stops and names that folder. Some servers list such a folder as empty, so its files were
   missing and the copy still said it was complete.
