@@ -844,8 +844,9 @@ const SEND_READ: u64 = 8 << 20;
 /// holds on a retry).
 const SEND_TRIES: u32 = 4;
 
-/// How long a link's server may send nothing before the upload ends. The PS4 itself gives up
-/// after three minutes, and is then sent to again.
+/// Once a link's server has sent nothing for this long, the upload is not sent again. The PS4 gives
+/// up after three minutes, and after fifteen when it holds a part already: with a server that stays
+/// silent it took 20 minutes in all.
 const SEND_QUIET: Duration = Duration::from_secs(12 * 60);
 
 /// The upload's reason when the link's server stopped answering.

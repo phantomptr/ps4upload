@@ -7,8 +7,9 @@ What's new in PS4Upload, written for humans.
 ## Unreleased
 
 - **Downloads from a link:** when the web server sent nothing for more than three minutes, the download
-  ended with "progress stalled". The app now keeps trying and goes on from where it stopped, until
-  nothing has come for about 12 minutes. Not tested on a real PS4.
+  ended with "progress stalled". The app now keeps trying and goes on from where it stopped. It
+  gives up when nothing has come for a long time (about 20 minutes in our test). Not tested on a real
+  PS4.
 
 ## 14.0.7
 
