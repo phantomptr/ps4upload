@@ -8,6 +8,8 @@ What's new in PS4Upload, written for humans.
 
 - **The app and the website now name the firmwares users play on.** Users told us that PS4Upload also
   works on 5.05, 12.50, 13.52 and 14.02. The texts still said that nobody had tried newer firmware.
+- **Removing a PS4 from the list says what happens on the PS4.** Its games and saves stay, and settings
+  the app keeps on it are taken off. The question still said that nothing changes there.
 
 ## 14.0.10
 
