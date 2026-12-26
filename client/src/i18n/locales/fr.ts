@@ -6233,6 +6233,7 @@ const fr: Translations = {
   bottleneck_workers: "processus de la console",
   bottleneck_memory: "mémoire de la console",
   "netdoctor.hint.untested": "Cet envoi tourne à {speed}, et c'est le réseau qui le freine.",
+  "netdoctor.hint.hundred": "Cet envoi tourne à {speed} : c'est tout ce que permet une connexion de 100 Mbit. Le plus souvent, c'est le câble (prenez du Cat5e ou mieux) ou un ancien port du routeur. En Wi-Fi, cela peut simplement être le signal.",
   "netdoctor.hint.runs_at": "Cet envoi tourne à {speed}.",
   "netdoctor.hint.cause_source": "Ce qui le freine, c'est la lecture des fichiers sur cet ordinateur, pas le réseau : une clé ou un disque USB, un disque dur, un partage réseau (NAS) ou la décompression d'une archive est plus lent que la liaison. Copier d'abord le jeu sur un SSD interne, ou envoyer les fichiers d'une archive une fois décompressés, donne la pleine vitesse.",
   "netdoctor.hint.cause_cap_v2": "La limite de vitesse d'envoi (environ {cap} Mio/s, réglée dans Réglages › Envois › Vitesse) est ce qui le ralentit.",

@@ -6233,6 +6233,7 @@ const tr: Translations = {
   bottleneck_workers: "konsol işçileri",
   bottleneck_memory: "konsol belleği",
   "netdoctor.hint.untested": "Bu yükleme {speed} hızında ve onu yavaşlatan ağ.",
+  "netdoctor.hint.hundred": "Bu yükleme {speed} hızında: 100 Mbit bir bağlantı ancak bu kadarını taşır. Çoğunlukla sebep kablodur (Cat5e veya daha iyisini kullanın) ya da yönlendiricideki eski bir bağlantı noktasıdır. Wi-Fi'da ise yalnızca sinyal olabilir.",
   "netdoctor.hint.runs_at": "Bu yükleme {speed} hızında.",
   "netdoctor.hint.cause_source": "Onu yavaşlatan ağ değil, bu bilgisayardaki dosyaların okunması: bir USB sürücü ya da sabit disk, bir ağ paylaşımı (NAS) veya bir arşivin açılması bağlantıdan yavaştır. Oyunu önce dahili bir SSD'ye kopyalamak ya da arşivin dosyalarını açtıktan sonra yüklemek tam hız sağlar.",
   "netdoctor.hint.cause_cap_v2": "Onu yavaşlatan, yükleme hız sınırı (yaklaşık {cap} MiB/sn, Ayarlar › Yüklemeler › Hız'da ayarlı).",

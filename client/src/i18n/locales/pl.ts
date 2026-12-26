@@ -6233,6 +6233,7 @@ const pl: Translations = {
   bottleneck_workers: "wątki robocze konsoli",
   bottleneck_memory: "pamięć konsoli",
   "netdoctor.hint.untested": "To wysyłanie idzie z prędkością {speed}, a hamuje je sieć.",
+  "netdoctor.hint.hundred": "To wysyłanie działa z prędkością {speed}: więcej łącze 100 Mbit nie przeniesie. Najczęściej winny jest kabel (użyj Cat5e lub lepszego) albo stary port w routerze. Przy Wi-Fi może to być po prostu sygnał.",
   "netdoctor.hint.runs_at": "To przesyłanie działa z prędkością {speed}.",
   "netdoctor.hint.cause_source": "Hamuje je odczyt plików na tym komputerze, a nie sieć: dysk USB lub twardy, udział sieciowy (NAS) albo rozpakowywanie archiwum są wolniejsze niż łącze. Skopiowanie gry najpierw na wewnętrzny dysk SSD albo przesłanie plików archiwum po rozpakowaniu daje pełną prędkość.",
   "netdoctor.hint.cause_cap_v2": "Hamuje go limit prędkości wysyłania (około {cap} MiB/s, ustawiony w Ustawienia › Wysyłanie › Prędkość).",

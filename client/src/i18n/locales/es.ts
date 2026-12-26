@@ -6233,6 +6233,7 @@ const es: Translations = {
   bottleneck_workers: "procesos de la consola",
   bottleneck_memory: "memoria de la consola",
   "netdoctor.hint.untested": "Esta subida va a {speed}, y la red es lo que la frena.",
+  "netdoctor.hint.hundred": "Esta subida va a {speed}: es todo lo que da una conexión de 100 Mbit. Casi siempre es el cable (usa Cat5e o mejor) o un puerto antiguo del router. Con Wi-Fi puede ser simplemente la señal.",
   "netdoctor.hint.runs_at": "Esta subida va a {speed}.",
   "netdoctor.hint.cause_source": "Lo que la frena es leer los archivos en este equipo, no la red: una unidad USB o un disco duro, una carpeta de red (NAS) o descomprimir un archivo son más lentos que la conexión. Copiar antes el juego a un SSD interno, o subir los archivos de un comprimido ya descomprimidos, da la velocidad completa.",
   "netdoctor.hint.cause_cap_v2": "El límite de velocidad de subida (unos {cap} MiB/s, en Ajustes › Subidas › Velocidad) es lo que la frena.",

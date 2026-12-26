@@ -6233,6 +6233,7 @@ const vi: Translations = {
   bottleneck_workers: "luồng xử lý của máy",
   bottleneck_memory: "bộ nhớ của máy",
   "netdoctor.hint.untested": "Lần tải lên này chạy ở {speed}, và mạng là thứ kìm hãm nó.",
+  "netdoctor.hint.hundred": "Lần tải lên này chạy ở {speed}: kết nối 100 Mbit chỉ được đến thế. Thường là do cáp (hãy dùng Cat5e trở lên) hoặc cổng cũ trên bộ định tuyến. Với Wi-Fi thì có thể chỉ là do tín hiệu.",
   "netdoctor.hint.runs_at": "Lần tải lên này chạy ở {speed}.",
   "netdoctor.hint.cause_source": "Thứ kìm nó lại là việc đọc tệp trên máy tính này, không phải mạng: ổ USB hoặc ổ cứng, thư mục mạng (NAS) hay việc giải nén một tệp nén đều chậm hơn đường truyền. Sao chép trò chơi vào SSD trong máy trước, hoặc tải lên các tệp sau khi đã giải nén, sẽ cho tốc độ tối đa.",
   "netdoctor.hint.cause_cap_v2": "Giới hạn tốc độ tải lên (khoảng {cap} MiB/giây, đặt trong Cài đặt › Tải lên › Tốc độ) là thứ đang kìm nó lại.",

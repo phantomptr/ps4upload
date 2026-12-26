@@ -12,14 +12,20 @@ export const HINT_AFTER_MS = 30_000;
 /** What even a 100 Mb/s link carries, bytes/s. */
 export const LINK_100_BPS = (100 * 1000 * 1000) / 8;
 
-export type SlowCause = Exclude<Bottleneck, "memory"> | "cap";
+export type SlowCause = Exclude<Bottleneck, "memory"> | "cap" | "hundred";
+
+/** What a full 100 Mb/s link settles at, bytes/s: about 11 to 11.8 MB/s, a little less with small
+ *  files between. */
+const HUNDRED_MIN_BPS = 9_500_000;
+const HUNDRED_MAX_BPS = 12_200_000;
 
 /**
  * Why a running upload is slow, once it has been so for half a minute, or null. A speed limit
  * the person set is a cause of its own (running at it); otherwise the transfer must name what
  * holds it back (the network, the files on this computer, the PS4's drive or its file-creating
  * workers) and run below what a 100 Mb/s link carries. "memory" (the PS4's full receive window)
- * says too little on its own: a slow link fills it too.
+ * says too little on its own: a slow link fills it too. The network at just the speed of a full
+ * 100 Mb/s link is that: one bad wire in a cable is enough for it.
  */
 export function slowCause(input: {
   bytesPerSec: number;
@@ -33,6 +39,9 @@ export function slowCause(input: {
     return input.bytesPerSec >= cap * 0.7 && input.bytesPerSec <= cap * 1.3 ? "cap" : null;
   }
   if (!input.bottleneck || input.bottleneck === "memory") return null;
+  if (input.bottleneck === "network" && input.bytesPerSec >= HUNDRED_MIN_BPS && input.bytesPerSec <= HUNDRED_MAX_BPS) {
+    return "hundred";
+  }
   return input.bytesPerSec < LINK_100_BPS ? input.bottleneck : null;
 }
 

@@ -6233,6 +6233,7 @@ const ja: Translations = {
   bottleneck_workers: "本体のワーカー",
   bottleneck_memory: "本体のメモリ",
   "netdoctor.hint.untested": "このアップロードは {speed} で動いており、原因はネットワークです。",
+  "netdoctor.hint.hundred": "このアップロードの速度は{speed}です。これは100 Mbit接続の上限です。たいていはケーブル（Cat5e以上を使ってください）か、ルーターの古いポートが原因です。Wi-Fiの場合は、単に電波のせいかもしれません。",
   "netdoctor.hint.runs_at": "このアップロードは {speed} で動いています。",
   "netdoctor.hint.cause_source": "遅いのはネットワークではなく、このコンピューター上のファイルの読み取りです。USB ドライブやハードディスク、ネットワーク共有（NAS）、アーカイブの展開は回線より遅くなります。先にゲームを内蔵 SSD にコピーするか、アーカイブを展開してからそのファイルをアップロードすると全速が出ます。",
   "netdoctor.hint.cause_cap_v2": "アップロード速度の上限(約 {cap} MiB/s、設定 › アップロード › 速度 で設定)が速度を抑えています。",

@@ -6233,6 +6233,7 @@ const zhTW: Translations = {
   bottleneck_workers: "主機工作執行緒",
   bottleneck_memory: "主機記憶體",
   "netdoctor.hint.untested": "此次上傳速度為 {speed},拖慢它的是網路。",
+  "netdoctor.hint.hundred": "這次上傳速度為 {speed}：這已是 100 Mbit 連線的上限。最常見的原因是網路線（請使用 Cat5e 或更好的）或路由器上的舊連接埠。使用 Wi-Fi 時，也可能只是訊號問題。",
   "netdoctor.hint.runs_at": "此次上傳速度為 {speed}。",
   "netdoctor.hint.cause_source": "拖慢速度的是在這台電腦上讀取檔案，而不是網路：USB 隨身碟或硬碟、網路共用資料夾（NAS）或解壓縮壓縮檔都比網路連線慢。先把遊戲複製到內建 SSD，或解壓縮後再上傳壓縮檔裡的檔案，就能跑滿速度。",
   "netdoctor.hint.cause_cap_v2": "是上傳限速(約 {cap} MiB/s,在 設定 › 上傳 › 速度 中設定)拖慢了它。",

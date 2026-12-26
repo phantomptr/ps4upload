@@ -6233,6 +6233,7 @@ const de: Translations = {
   bottleneck_workers: "Konsolen-Worker",
   bottleneck_memory: "Konsolen-Speicher",
   "netdoctor.hint.untested": "Dieser Upload läuft mit {speed}, und das Netzwerk bremst ihn.",
+  "netdoctor.hint.hundred": "Dieser Upload läuft mit {speed}: Mehr schafft eine Verbindung mit 100 Mbit nicht. Meist liegt es am Kabel (nimm Cat5e oder besser) oder an einem alten Anschluss am Router. Im WLAN kann es einfach das Signal sein.",
   "netdoctor.hint.runs_at": "Dieser Upload läuft mit {speed}.",
   "netdoctor.hint.cause_source": "Ausgebremst wird er durch das Lesen der Dateien auf diesem Computer, nicht durch das Netzwerk: Ein USB-Laufwerk oder eine Festplatte, eine Netzwerkfreigabe (NAS) oder das Entpacken eines Archivs ist langsamer als die Verbindung. Wenn du das Spiel zuerst auf eine interne SSD kopierst oder die Dateien eines Archivs entpackt hochlädst, gibt es volle Geschwindigkeit.",
   "netdoctor.hint.cause_cap_v2": "Das Upload-Tempolimit (etwa {cap} MiB/s, eingestellt unter Einstellungen › Uploads › Geschwindigkeit) bremst den Upload.",

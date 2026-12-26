@@ -6240,6 +6240,7 @@ const en: Translations = {
   bottleneck_workers: "console workers",
   bottleneck_memory: "console memory",
   "netdoctor.hint.untested": "This upload runs at {speed}, and the network is what holds it back.",
+  "netdoctor.hint.hundred": "This upload runs at {speed}: that is all a 100 Mbit connection can carry. Most often it is the cable (use Cat5e or better) or an old port on the router. On Wi-Fi it can simply be the signal.",
   "netdoctor.hint.runs_at": "This upload runs at {speed}.",
   "netdoctor.hint.cause_source": "Reading the files on this computer is what holds it back, not the network: a USB or hard drive, a network share (NAS) or unpacking an archive is slower than the link. Copying the game to an internal SSD first, or uploading an archive's files once unpacked, gives full speed.",
   "netdoctor.hint.cause_cap_v2": "The upload speed limit (about {cap} MiB/s, set in Settings › Uploads › Speed) is what holds it back.",

@@ -6233,6 +6233,7 @@ const hu: Translations = {
   bottleneck_workers: "konzol munkaszálai",
   bottleneck_memory: "konzol memóriája",
   "netdoctor.hint.untested": "Ez a feltöltés {speed} sebességgel fut, és a hálózat fogja vissza.",
+  "netdoctor.hint.hundred": "Ez a feltöltés {speed} sebességgel megy: ennél többet egy 100 Mbites kapcsolat nem bír. Legtöbbször a kábel az oka (használj Cat5e-t vagy jobbat), vagy egy régi port a routeren. Wi-Fin lehet, hogy egyszerűen a jel gyenge.",
   "netdoctor.hint.runs_at": "Ez a feltöltés {speed} sebességgel fut.",
   "netdoctor.hint.cause_source": "Nem a hálózat fogja vissza, hanem a fájlok olvasása ezen a számítógépen: egy USB-meghajtó vagy merevlemez, egy hálózati megosztás (NAS) vagy egy archívum kibontása lassabb a kapcsolatnál. Ha a játékot előbb egy belső SSD-re másolod, vagy az archívum fájljait kibontva töltöd fel, teljes sebességet kapsz.",
   "netdoctor.hint.cause_cap_v2": "A feltöltési sebességkorlát (kb. {cap} MiB/s, a Beállítások › Feltöltések › Sebesség alatt) fogja vissza.",

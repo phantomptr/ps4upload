@@ -6233,6 +6233,7 @@ const ko: Translations = {
   bottleneck_workers: "본체 작업자",
   bottleneck_memory: "본체 메모리",
   "netdoctor.hint.untested": "이 업로드는 {speed}로 실행 중이며, 원인은 네트워크입니다.",
+  "netdoctor.hint.hundred": "이 업로드 속도는 {speed}입니다. 100Mbit 연결로는 이것이 최대입니다. 대부분 케이블(Cat5e 이상을 쓰세요)이나 공유기의 오래된 포트가 원인입니다. Wi-Fi라면 단순히 신호 때문일 수 있습니다.",
   "netdoctor.hint.runs_at": "이 업로드는 {speed}로 진행 중입니다.",
   "netdoctor.hint.cause_source": "네트워크가 아니라 이 컴퓨터에서 파일을 읽는 것이 속도를 붙잡고 있습니다. USB나 하드 드라이브, 네트워크 공유(NAS), 압축 해제는 연결보다 느립니다. 먼저 게임을 내장 SSD로 복사하거나, 압축을 푼 파일을 업로드하면 최고 속도가 납니다.",
   "netdoctor.hint.cause_cap_v2": "업로드 속도 제한(약 {cap} MiB/s, 설정 › 업로드 › 속도에서 설정)이 속도를 막고 있습니다.",

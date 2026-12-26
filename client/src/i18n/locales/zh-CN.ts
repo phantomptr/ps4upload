@@ -6233,6 +6233,7 @@ const zhCN: Translations = {
   bottleneck_workers: "主机工作线程",
   bottleneck_memory: "主机内存",
   "netdoctor.hint.untested": "此次上传速度为 {speed},拖慢它的是网络。",
+  "netdoctor.hint.hundred": "本次上传速度为 {speed}：这已是 100 Mbit 连接的上限。最常见的原因是网线（请使用 Cat5e 或更好的）或路由器上的旧端口。使用 Wi-Fi 时，也可能只是信号问题。",
   "netdoctor.hint.runs_at": "此次上传速度为 {speed}。",
   "netdoctor.hint.cause_source": "拖慢速度的是在这台电脑上读取文件，而不是网络：USB 盘或机械硬盘、网络共享（NAS）或解压压缩包都比网络链路慢。先把游戏复制到内置 SSD，或解压后再上传压缩包里的文件，就能跑满速度。",
   "netdoctor.hint.cause_cap_v2": "是上传限速(约 {cap} MiB/s,在 设置 › 上传 › 速度 中设置)拖慢了它。",
