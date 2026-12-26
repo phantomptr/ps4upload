@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, FileArchive, FolderOpen, ImagePlus, Loader2, MessageCircle, MessageSquare, Send, X } from "lucide-react";
-import { DISCORD_URL, GITHUB_URL } from "../lib/support";
+import { ExternalLink, FileArchive, FolderOpen, ImagePlus, Loader2, MessageCircle, MessageSquare, Send, ShieldAlert, X } from "lucide-react";
+import { DISCORD_URL, GITHUB_URL, SECURITY_REPORT_URL } from "../lib/support";
 
 /** A name, not words to translate. */
 const BUGS_CHANNEL = "Discord #ps4upload-bugs";
@@ -83,7 +83,10 @@ export default function BugReport() {
 
       <Card title={tr("bug_where_title")} icon={Send}>
         <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-1 text-sm text-[var(--color-muted)]">{tr("bug_where_body")}</p>
+          <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-sm text-[var(--color-muted)]">
+            <p>{tr("bug_where_body")}</p>
+            <p>{tr("br_where_security_hint")}</p>
+          </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openLink(`${GITHUB_URL}/issues`)}>
               <ExternalLink size={14} aria-hidden />
@@ -92,6 +95,10 @@ export default function BugReport() {
             <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openLink(DISCORD_URL)}>
               <MessageCircle size={14} aria-hidden />
               <span dir="ltr">{BUGS_CHANNEL}</span>
+            </button>
+            <button type="button" className="chip min-h-9 gap-2 px-4 text-sm" onClick={() => void openLink(SECURITY_REPORT_URL)} data-testid="bug-security">
+              <ShieldAlert size={14} aria-hidden />
+              {tr("br_where_security")}
             </button>
           </div>
         </div>

@@ -4605,6 +4605,25 @@ export async function getNetDoctor(addr: string, opts?: RequestOptions): Promise
   return parseNetDoctor(await request(`/api/net/doctor?addr=${q(addr)}`, { timeoutMs: 30000, ...opts }));
 }
 
+/** This computer's way to a PS4 that does not answer. Null: not known, so nothing is said of it. */
+export interface NetWay {
+  /** The VPN or tunnel the connection would go through. */
+  vpn: string | null;
+  /** Whether the address is on one of this computer's own networks. */
+  sameNetwork: boolean | null;
+  /** This computer's own address on the way there. */
+  own: string | null;
+}
+
+export async function getNetWay(addr: string, opts?: RequestOptions): Promise<NetWay> {
+  const o = obj(await request(`/api/net/way?addr=${q(addr)}`, { timeoutMs: 8000, ...opts }));
+  return {
+    vpn: str(o, "vpn") || null,
+    sameNetwork: typeof o.same_network === "boolean" ? o.same_network : null,
+    own: str(o, "own") || null,
+  };
+}
+
 export interface SpeedTest {
   id: string;
   state: "running" | "done" | "failed" | "cancelled";

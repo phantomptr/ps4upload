@@ -1097,6 +1097,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/saves/server/fetch", post(saves_server::fetch))
         // The network check and the speed test.
         .route("/api/net/doctor", get(net_doctor::doctor))
+        .route("/api/net/way", get(net_doctor::way))
         .route("/api/net/speed-test", post(net_doctor::speed_start))
         .route("/api/net/speed-test/{id}", get(net_doctor::speed_status))
         .route(

@@ -821,6 +821,12 @@ async fn a_console_backup_copies_saves_users_and_writes_a_checklist() {
         "/user/home/10000001/savedata/CUSA00001/SAVE0.bin",
         b"key".to_vec(),
     );
+    let second = "/user/home/10000002/savedata/CUSA00001/sdimg_SAVE0";
+    node.put(second, b"img of the second".to_vec());
+    node.put(
+        "/user/home/10000002/savedata/CUSA00001/SAVE0.bin",
+        b"key of the second".to_vec(),
+    );
     node.put(
         "/system_data/priv/home/10000001/config.dat",
         b"cfg".to_vec(),
@@ -873,6 +879,42 @@ async fn a_console_backup_copies_saves_users_and_writes_a_checklist() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert_eq!(back, b"img", "{}", String::from_utf8_lossy(&back));
+
+    for _ in 0..500 {
+        let (_, v) = req(a, "GET", "/api/transfers", b"").await;
+        let all = v["transfers"].as_array().unwrap();
+        if !all.is_empty() && all.iter().all(|t| t["state"] == "done") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    // Before a reset the second user had another folder: found again by the account ID. The first
+    // one, whose folder is another too, had no account ID and is left out.
+    let users = folder.join("users.json");
+    let mut list: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&users).unwrap()).unwrap();
+    for (i, id) in [(0, 0x1000_0008_u32), (1, 0x1000_0009)] {
+        list["users"][i]["user_id"] = json!(id);
+    }
+    std::fs::write(&users, list.to_string()).unwrap();
+    let game = saves[0].as_ref().unwrap().path();
+    std::fs::rename(game.join("10000001"), game.join("10000008")).unwrap();
+    std::fs::rename(game.join("10000002"), game.join("10000009")).unwrap();
+    node.put(second, b"played on".to_vec());
+    // Its safety backup is named by the second.
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let (code, v) = req(a, "POST", "/api/ps4/saves/restore", body.as_bytes()).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["users"], json!(["10000002"]), "{v}");
+    assert_eq!(v["skipped"][0]["user"], "10000008", "{v}");
+    for _ in 0..500 {
+        back = std::fs::read(node.local_path(second)).unwrap_or_default();
+        if back == b"img of the second" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(back, b"img of the second");
 
     let (code, _) = req(a, "GET", "/api/ps4/backup/nope", b"").await;
     assert_eq!(code, 404);

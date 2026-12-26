@@ -140,6 +140,74 @@ pub fn gather(addr: &str) -> serde_json::Value {
     })
 }
 
+/// This computer's way to an address that does not answer: what the app says instead of "check
+/// your network". What could not be read is null, never a guess.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WayFacts {
+    /// The VPN or tunnel the connection would go through.
+    pub vpn: Option<String>,
+    /// Whether the address is on one of this computer's own networks. Null when that says nothing:
+    /// a Tailscale or internet address, or an engine in a container (it sees only the container's).
+    pub same_network: Option<bool>,
+    /// This computer's own address on the way there.
+    pub own: Option<String>,
+}
+
+fn way_to(addr: &str) -> WayFacts {
+    let host = ps4upload_ava1::client::host_of(addr);
+    let Some(std::net::IpAddr::V4(ip)) = resolve(&host, 1).map(|a| a.ip()) else {
+        return WayFacts {
+            vpn: None,
+            same_network: None,
+            own: None,
+        };
+    };
+    let container = in_container();
+    // Asks the system which address it would send from; nothing is sent.
+    let own = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+        .and_then(|s| s.connect((ip, 9)).and_then(|()| s.local_addr()))
+        .ok()
+        .map(|a| a.ip().to_string())
+        .filter(|_| !container);
+    let nets: Vec<(Ipv4Addr, u8)> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(a) => Some((a.ip, a.prefixlen)),
+            if_addrs::IfAddr::V6(_) => None,
+        })
+        .collect();
+    WayFacts {
+        vpn: vpn_in_the_way(&host_link_toward(ip), ip),
+        same_network: (!container).then(|| on_own_network(ip, &nets)).flatten(),
+        own,
+    }
+}
+
+/// A tunnel on the way to a home address. On the way to a Tailscale address it is the way.
+fn vpn_in_the_way(link: &Link, ip: Ipv4Addr) -> Option<String> {
+    (link.kind == LinkKind::Vpn && ip.is_private())
+        .then(|| link.iface.clone())
+        .flatten()
+}
+
+fn on_own_network(ip: Ipv4Addr, own: &[(Ipv4Addr, u8)]) -> Option<bool> {
+    if !ip.is_private() {
+        return None;
+    }
+    // A /32 is a tunnel's end, not a network.
+    let mut nets = own
+        .iter()
+        .filter(|(a, prefix)| !a.is_loopback() && !a.is_link_local() && (1..32).contains(prefix))
+        .peekable();
+    // No address at all (the list could not be read, or no network): nothing to compare with.
+    nets.peek()?;
+    Some(nets.any(|(a, prefix)| {
+        let mask = u32::MAX << (32 - u32::from(*prefix));
+        u32::from(*a) & mask == u32::from(ip) & mask
+    }))
+}
+
 #[cfg(any(target_os = "android", target_os = "ios"))]
 fn host_link_toward(_ip: Ipv4Addr) -> Link {
     Link::skipped("mobile", "")
@@ -533,6 +601,19 @@ pub async fn doctor(Query(q): Query<DoctorQuery>) -> Response {
         return crate::missing_addr();
     };
     match tokio::task::spawn_blocking(move || gather(&addr)).await {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
+    }
+}
+
+/// `GET /api/net/way?addr=` → `{vpn, same_network, own}`: this computer's way to a PS4 that does not
+/// answer: a VPN the connection would go through, whether the address is on one of this computer's
+/// networks, and this computer's own address there. Null: not known. Nothing is sent to the PS4.
+pub async fn way(Query(q): Query<DoctorQuery>) -> Response {
+    let Some(addr) = crate::need_addr(q.addr) else {
+        return crate::missing_addr();
+    };
+    match tokio::task::spawn_blocking(move || way_to(&addr)).await {
         Ok(v) => Json(v).into_response(),
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
     }
@@ -988,6 +1069,41 @@ mod tests {
         assert_eq!(windows_classify(vpn).kind, LinkKind::Vpn);
         assert_eq!(windows_classify("not json").skip, Some("unreadable"));
         assert!(windows_script(Ipv4Addr::new(192, 168, 1, 50)).contains("'192.168.1.50'"));
+    }
+
+    #[test]
+    fn a_tunnel_is_in_the_way_of_a_home_address_only() {
+        let l = Link {
+            iface: Some("wg0".into()),
+            kind: LinkKind::Vpn,
+            link_mbps: None,
+            mtu: None,
+            skip: None,
+            detail: None,
+        };
+        let home = Ipv4Addr::new(192, 168, 1, 50);
+        assert_eq!(vpn_in_the_way(&l, home).as_deref(), Some("wg0"));
+        assert_eq!(vpn_in_the_way(&l, Ipv4Addr::new(100, 101, 1, 2)), None);
+        let cable = Link {
+            kind: LinkKind::Wired,
+            ..l
+        };
+        assert_eq!(vpn_in_the_way(&cable, home), None);
+    }
+
+    #[test]
+    fn another_network_is_said_only_when_it_is_known() {
+        let ip = Ipv4Addr::new;
+        let mine = [(ip(127, 0, 0, 1), 8), (ip(192, 168, 1, 7), 24)];
+        assert_eq!(on_own_network(ip(192, 168, 1, 50), &mine), Some(true));
+        assert_eq!(on_own_network(ip(192, 168, 0, 50), &mine), Some(false));
+        // Not a home address, or no network of our own to compare with.
+        assert_eq!(on_own_network(ip(100, 101, 1, 2), &mine), None);
+        assert_eq!(on_own_network(ip(192, 168, 1, 50), &mine[..1]), None);
+        assert_eq!(
+            on_own_network(ip(10, 0, 0, 2), &[(ip(10, 0, 0, 1), 32)]),
+            None
+        );
     }
 
     #[test]

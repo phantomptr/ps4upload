@@ -28,21 +28,62 @@ export function pctOf(e: Pick<ActivityEntry, "bytes" | "totalBytes">): number | 
 
 /**
  * What runs right now, first on Home while something does: the job in front with its game's picture,
- * how far it is in one large number, and the rest as one line. Nothing at all when nothing runs.
+ * how far it is in one large number, and the others one line each, whichever PS4 they are on.
+ * Nothing at all when nothing runs.
  */
 export function NowCard() {
   const running = useRunning();
   const waiting = useInstallQueue(useShallow((s) => s.items.filter((i) => i.state === "waiting").length));
   const first = firstOf(running);
   if (!first) return null;
-  return <Now key={first.id} first={first} more={running.length - 1} waiting={waiting} />;
+  return <Now key={first.id} first={first} others={running.filter((e) => e.id !== first.id)} waiting={waiting} />;
 }
 
-function Now({ first, more, waiting }: { first: ActivityEntry; more: number; waiting: number }) {
-  const tr = useTr();
-  const canStop = useActivity((s) => !!s.stoppable[first.id]);
+/** So many other jobs get a line of their own; Tasks has the rest. */
+const LINES = 4;
+
+/** The PS4 a job is on, by name; "" while only one is saved. */
+function usePs4Of(e: ActivityEntry): string {
   const consoles = useConsolesStore((s) => s.consoles);
-  const ps4 = first.addr && consoles.length > 1 ? consoles.find((c) => c.addr === first.addr)?.name || first.addr : "";
+  return e.addr && consoles.length > 1 ? consoles.find((c) => c.addr === e.addr)?.name || e.addr : "";
+}
+
+function NowLine({ job }: { job: ActivityEntry }) {
+  const tr = useTr();
+  const ps4 = usePs4Of(job);
+  const game = useWorkGame(job);
+  const pct = pctOf(job);
+  const what = tr(`activity_kind_${job.kind}`);
+  return (
+    <li className="rounded-xl bg-[var(--color-surface-3)] px-3 py-2 text-sm" data-testid="home-now-line">
+      <div className="flex items-baseline gap-2">
+        <span className="min-w-0 flex-1 truncate font-medium" dir="auto" title={job.label}>
+          {game?.name || job.label || what}
+        </span>
+        <span className="max-w-[45%] shrink-0 truncate text-xs text-[var(--color-muted)]">
+          {what}
+          {ps4 && <span dir="auto"> · {ps4}</span>}
+        </span>
+        {pct !== null && (
+          <span className="shrink-0 tabular-nums text-[var(--color-muted)]" dir="ltr">
+            {pct}%
+          </span>
+        )}
+      </div>
+      {pct !== null && (
+        <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-[var(--color-border)]" aria-hidden>
+          <span className="block h-full rounded-full bg-[var(--color-accent)]" style={{ width: `${Math.max(1, pct)}%` }} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+function Now({ first, others, waiting }: { first: ActivityEntry; others: readonly ActivityEntry[]; waiting: number }) {
+  const tr = useTr();
+  const more = Math.max(0, others.length - LINES);
+  const canStop = useActivity((s) => !!s.stoppable[first.id]);
+  const ps4 = usePs4Of(first);
   const game = useWorkGame(first);
   const [noArt, setNoArt] = useState<string | null>(null);
   const art = game && noArt !== game.titleId ? collectionCoverUrl(game.titleId, first.addr) : null;
@@ -91,6 +132,13 @@ function Now({ first, more, waiting }: { first: ActivityEntry; more: number; wai
             </span>
           )}
         </div>
+        {others.length > 0 && (
+          <ul className="mt-3 flex flex-col gap-1.5">
+            {others.slice(0, LINES).map((e) => (
+              <NowLine key={e.id} job={e} />
+            ))}
+          </ul>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
           {canStop && (
             <Button size="sm" variant="secondary" leftIcon={<Square size={13} aria-hidden />} onClick={() => stopActivity(first.id)} aria-label={tr("activity_stop_name", { name })}>

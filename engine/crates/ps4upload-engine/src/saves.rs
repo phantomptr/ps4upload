@@ -609,6 +609,47 @@ fn backup_in(folder: PathBuf) -> PathBuf {
     newest.unwrap_or(folder)
 }
 
+/// The account ID of each user of a PS4 backup (`users.json` beside its `saves/`), by the name of
+/// their folder. `folder` is the backup of one game in it (`saves/<title>/<date-time>/`).
+fn backup_accounts(folder: &Path) -> HashMap<String, String> {
+    folder
+        .ancestors()
+        .nth(3)
+        .and_then(|root| std::fs::read(root.join("users.json")).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .map(|v| accounts_by_folder(&v))
+        .unwrap_or_default()
+}
+
+/// The users a PS4 names (`user.list`) that have an account ID, by the name of their folder.
+fn accounts_by_folder(list: &serde_json::Value) -> HashMap<String, String> {
+    let users = list["users"].as_array().into_iter().flatten();
+    users
+        .filter_map(|u| {
+            // The helper prints the number signed.
+            let id = u["user_id"].as_i64()? as u32;
+            let account = u["state"]["account_id"].as_str()?.to_ascii_lowercase();
+            let known = account.bytes().any(|b| b != b'0');
+            known.then(|| (format!("{id:08x}"), account))
+        })
+        .collect()
+}
+
+/// The folder on the PS4 that belongs to `user` of the backup now: the one user there with the same
+/// account ID. After a reset the PS4 may number its users anew. None: nobody, or not only one.
+fn same_account(
+    user: &str,
+    then: &HashMap<String, String>,
+    now: &HashMap<String, String>,
+) -> Option<String> {
+    let account = then.get(user)?;
+    let mut same = now.iter().filter(|(_, a)| *a == account);
+    match (same.next(), same.next()) {
+        (Some((folder, _)), None) => Some(folder.clone()),
+        _ => None,
+    }
+}
+
 /// The save files of one user folder in a backup: `sdimg_<name>` and `<name>.bin`, nothing else.
 pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -629,7 +670,8 @@ pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
 
 /// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,
 /// transfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the
-/// PS4's own saves of that title (each user folder that already has saves for it). First a
+/// PS4's own saves of that title (each user folder that already has saves for it; a user of a PS4
+/// backup who has another folder since a reset is found by the account ID). First a
 /// safety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while
 /// uploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in
 /// `/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed
@@ -713,6 +755,21 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     let mut users = Vec::new();
     let mut skipped = Vec::new();
     let mut plan: Vec<(String, Vec<PathBuf>)> = Vec::new();
+    let then = backup_accounts(&folder);
+    let accounts = if then.is_empty() {
+        HashMap::new()
+    } else {
+        crate::api::text_call_value(
+            &st,
+            Some(addr.clone()),
+            gen::METHOD_USER_LIST,
+            serde_json::json!({}),
+        )
+        .await
+        .map(|v| accounts_by_folder(&v))
+        .unwrap_or_default()
+    };
+    let has_saves = |user: &str| now.iter().any(|t| t.user == user);
     for e in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
         let user = e.file_name().to_string_lossy().to_string();
         if !e.file_type().is_ok_and(|kind| kind.is_dir()) || !is_user_dir(&user) {
@@ -722,11 +779,17 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         if files.is_empty() {
             continue;
         }
-        if !now.iter().any(|t| t.user == user) {
+        // Where they are now. A folder that is there keeps its own user's saves only.
+        let to = if has_saves(&user) {
+            Some(user.clone())
+        } else {
+            same_account(&user, &then, &accounts).filter(|to| has_saves(to))
+        };
+        let Some(to) = to.filter(|to| !plan.iter().any(|(u, _)| u == to)) else {
             skipped.push(json!({ "user": user, "why": "this user has no saves for the game on the PS4 yet: play it and save once first" }));
             continue;
-        }
-        plan.push((user, files));
+        };
+        plan.push((to, files));
     }
     if plan.is_empty() {
         return api_err(
@@ -935,6 +998,25 @@ mod tests {
         assert!(is_user_dir("10c8cf6e"));
         assert!(!is_user_dir("linux.img"));
         assert!(!is_user_dir("10c8cf6"));
+    }
+
+    #[test]
+    fn a_user_with_another_folder_is_found_by_the_account_id() {
+        let list = |users: &[(i64, &str)]| {
+            let users: Vec<_> = users
+                .iter()
+                .map(|(id, a)| json!({ "user_id": id, "state": { "account_id": a } }))
+                .collect();
+            accounts_by_folder(&json!({ "users": users }))
+        };
+        let then = list(&[(0x1000_0000, "AB12"), (0x1000_0001, "0000"), (-2, "cd34")]);
+        assert_eq!(then.len(), 2, "no account ID is nobody's: {then:?}");
+        assert_eq!(then["fffffffe"], "cd34");
+        let now = list(&[(0x1000_0005, "ab12"), (0x1000_0006, "cd34"), (7, "cd34")]);
+        let find = |u: &str| same_account(u, &then, &now);
+        assert_eq!(find("10000000").as_deref(), Some("10000005"));
+        assert_eq!(find("10000001"), None, "had none");
+        assert_eq!(find("fffffffe"), None, "two of them: nobody guesses");
     }
 
     #[test]

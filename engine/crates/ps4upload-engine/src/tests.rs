@@ -4596,6 +4596,13 @@ async fn the_network_check_reads_this_computers_link_and_the_reply_time() {
     assert!(v["reply_samples"].is_number());
     let (code, _) = req(a, "GET", "/api/net/doctor", b"").await;
     assert_eq!(code, 400);
+    // The way there: this computer itself is no home address, so nothing is claimed.
+    let (code, v) = req(a, "GET", "/api/net/way?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (&v["vpn"], &v["same_network"]),
+        (&json!(null), &json!(null))
+    );
 }
 
 mod console_tools;

@@ -7639,6 +7639,38 @@
         },
         "type": "object"
       },
+      "WayFacts": {
+        "description": "This computer's way to an address that does not answer: what the app says instead of \"check\nyour network\". What could not be read is null, never a guess.",
+        "properties": {
+          "own": {
+            "description": "This computer's own address on the way there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "same_network": {
+            "description": "Whether the address is on one of this computer's own networks. Null when that says nothing:\na Tailscale or internet address, or an engine in a container (it sees only the container's).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "vpn": {
+            "description": "The VPN or tunnel the connection would go through.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vpn",
+          "same_network",
+          "own"
+        ],
+        "type": "object"
+      },
       "What": {
         "description": "What a target can be told. The order is the one the settings show.",
         "enum": [
@@ -19201,6 +19233,69 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/net/way": {
+      "get": {
+        "description": "`GET /api/net/way?addr=` → `{vpn, same_network, own}`: this computer's way to a PS4 that does not\nanswer: a VPN the connection would go through, whether the address is on one of this computer's\nnetworks, and this computer's own address there. Null: not known. Nothing is sent to the PS4.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WayFacts"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "This computer's way to a PS4 that doesn't answer: a VPN, another network",
+        "tags": [
+          "network"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "struct"
         }
       }
     },
@@ -34569,19 +34664,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
+                  "anyOf": [
+                    {
+                      "properties": {},
+                      "type": "object"
                     },
-                    "safety_backup": {
-                      "type": "string"
-                    },
-                    "skipped": {},
-                    "title_id": {},
-                    "transfers": {},
-                    "users": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "safety_backup": {
+                          "type": "string"
+                        },
+                        "skipped": {},
+                        "title_id": {},
+                        "transfers": {},
+                        "users": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -34649,19 +34752,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
+                  "anyOf": [
+                    {
+                      "properties": {},
+                      "type": "object"
                     },
-                    "safety_backup": {
-                      "type": "string"
-                    },
-                    "skipped": {},
-                    "title_id": {},
-                    "transfers": {},
-                    "users": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "safety_backup": {
+                          "type": "string"
+                        },
+                        "skipped": {},
+                        "title_id": {},
+                        "transfers": {},
+                        "users": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -34915,7 +35026,7 @@
     },
     "/api/ps4/saves/restore": {
       "post": {
-        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,\ntransfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
+        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,\ntransfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it; a user of a PS4\nbackup who has another folder since a reset is found by the account ID). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -34931,19 +35042,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
+                  "anyOf": [
+                    {
+                      "properties": {},
+                      "type": "object"
                     },
-                    "safety_backup": {
-                      "type": "string"
-                    },
-                    "skipped": {},
-                    "title_id": {},
-                    "transfers": {},
-                    "users": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "safety_backup": {
+                          "type": "string"
+                        },
+                        "skipped": {},
+                        "title_id": {},
+                        "transfers": {},
+                        "users": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -34955,15 +35074,45 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
           },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -35312,19 +35461,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
+                  "anyOf": [
+                    {
+                      "properties": {},
+                      "type": "object"
                     },
-                    "safety_backup": {
-                      "type": "string"
-                    },
-                    "skipped": {},
-                    "title_id": {},
-                    "transfers": {},
-                    "users": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "safety_backup": {
+                          "type": "string"
+                        },
+                        "skipped": {},
+                        "title_id": {},
+                        "transfers": {},
+                        "users": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -39263,19 +39420,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
+                  "anyOf": [
+                    {
+                      "properties": {},
+                      "type": "object"
                     },
-                    "safety_backup": {
-                      "type": "string"
-                    },
-                    "skipped": {},
-                    "title_id": {},
-                    "transfers": {},
-                    "users": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "safety_backup": {
+                          "type": "string"
+                        },
+                        "skipped": {},
+                        "title_id": {},
+                        "transfers": {},
+                        "users": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },
@@ -39287,19 +39452,49 @@
           },
           "403": {
             "$ref": "#/components/responses/Error",
-            "description": "Refused by the engine's address, Origin or Host guards."
+            "description": "Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
           "409": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "code": {},
+                        "error": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Conflict"
           },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not implemented"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error",
+            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
