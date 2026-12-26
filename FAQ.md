@@ -12,8 +12,8 @@ PS4Upload is free and open source (GPLv3).
 
 ## What do I need on the PS4?
 
-- A **jailbroken PS4** with **GoldHEN** or **nexHEN**. PS4Upload is tested on firmware 9.00. The
-  helper starts on the firmwares its toolkit knows, up to 14.04, but it has not been tried on those
+- A **jailbroken PS4** with **GoldHEN** or **nexHEN**. PS4Upload is tested on firmware 9.00, and
+  a user plays on 5.05. The helper starts on the firmwares its toolkit knows, up to 14.04, but it has not been tried on those
   yet.
 - The **ELF loader** (`elfldr`) running on the PS4, on **port 9021**. The helper is sent to it.
   nexHEN starts it by itself; with GoldHEN you start it once, then it can start by itself too.
@@ -207,6 +207,15 @@ The app's own files and logs are in:
 On the PS4, the helper keeps its files in `/data/ps4upload` (`startup.log`, `stderr.log`,
 `ava1_events.log`).
 
+## I found a security problem. Where do I report it?
+
+Please don't write details in public: no issue, no Discord message. Report it privately on GitHub with
+[Report a vulnerability](https://github.com/phantomptr/ps4upload/security/advisories/new). Only you and the
+maintainer can see it.
+
+No GitHub account? Write in **#ps4upload-bugs** on the [UndefinedLab Discord](https://discord.gg/fzK3xddtrM)
+only that you have a security problem to report, without any details.
+
 ## Can PS4Upload run next to PS5Upload?
 
 Yes. They use different ports, so both apps can be open at the same time:
@@ -219,7 +228,7 @@ Yes. They use different ports, so both apps can be open at the same time:
 
 ## How do I install a game, an update or an add-on?
 
-Open **Upload & Install** and drop the `.pkg` files in (or pick them). **Stream & install** sends nothing
+To install a `.pkg`, open **Upload & Install** and drop the file in (or pick it). **Stream & install** sends nothing
 ahead: the PS4 downloads the package straight from your computer and installs it, so there is no
 copy to clean up afterwards. Keep the app open until the install finishes. A 5 GB game took about
 a minute and a half on a wired PS4 Pro.
@@ -249,10 +258,56 @@ PS4 Pro with firmware 9.00.
 - `0x80a30008`, `0x80a30009`: the package is damaged or isn't a kind the PS4 takes. Copy it again.
 - `0x80a3000d`: the package needs newer PS4 system software.
 - `0x80a3000c`: a game is running. Close it, then try again.
+- `0x80F00100` in a store on the PS4, after a download of only a few bytes: the page you opened is for the
+  PS5. On a PS4, install **PS4Upload Play PS4**.
 
 If the install stays at 0% or the PS4 stops answering, the PS4 may not reach this computer: allow
 PS4Upload through your firewall (port 19311) and check that both are on the same network.
 If the install still fails, use Bug Report to save the logs for your report.
+
+## Uploads are slow. What can I do?
+
+First see what your speed means. The app counts in MB/s: a gigabit network gives up to about 110 MB/s,
+and Wi-Fi about 30 MB/s at best. About 11 MB/s means a 100 Mbit port or cable somewhere in between.
+
+1. **Use a network cable for the PS4**, and for the computer if you can. This helps most.
+2. Open **Connection › Health Check**. It measures the real speed both ways and says what holds it back.
+3. Look at the drive. A USB drive, a nearly full drive or thousands of small files are slower than one
+   big file on the PS4's own drive.
+4. Is a speed limit set, or is another upload or download running?
+
+If an upload stops with "progress stalled", update the app to 14.0.8 or newer and send the helper again.
+It waits longer for slow servers and links now.
+
+## Remote Play shows a black picture
+
+Try these in order:
+
+1. **Look at the TV.** The PS4 blocks its picture in some apps and scenes, such as video apps. Open a game
+   and look again.
+2. **End the stream and press Start again.** Close Remote Play on any other device first: a PS4 streams
+   to one at a time.
+3. **Lower the picture** to 720p in Play's settings.
+4. **On a computer,** turn **Settings › Window › Graphics › Hardware video decoding** off, if it is there,
+   and restart the app. On Linux a video driver may be missing: see
+   [Play decodes the picture without the graphics card](#linux-play-decodes-the-picture-without-the-graphics-card).
+5. **In a browser,** use a current Chrome, Edge, Firefox or Safari.
+
+Still black? Open **Bug Report** right after it happened and send us the report.
+
+## The app doesn't find my PS4
+
+- Are the PS4 and this device on the **same network**? A guest Wi-Fi and some VPNs keep them apart.
+- Is the PS4 on, not in rest mode?
+- Type its address yourself: on the PS4, Settings > Network > View Connection Status shows it.
+- The app finds the PS4 but the helper doesn't answer? Press **Send helper** once, after the jailbreak. The
+  helper runs until the PS4 restarts.
+
+## My devices no longer have the same settings
+
+Since 14.0.8 your devices share settings and the console list only if you turn that on. On each device,
+open **Settings › This PS4** and turn on **Keep my set-up on this PS4**. Do it only for a PS4 that
+nobody else uses: anyone who can connect to that PS4 can read what is kept there.
 
 ## Can I send other payloads to the PS4?
 
@@ -285,7 +340,7 @@ pairing form asks you for it.
 - Remote Play is on: on the PS4, Settings › Remote Play Connection Settings › Enable Remote Play. The app cannot read this one, so tick it yourself.
 - This app is paired: press **Pair**, and the PS4 makes the number by itself. If that doesn't work: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Play screen.
 
-Not tested on a PS4 yet.
+Pairing with one press is tested on a PS4 Pro with firmware 9.00.
 
 ## Can I use my PS4 away from home?
 

@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Security problem (private)
+    url: https://github.com/phantomptr/ps4upload/security/advisories/new
+    about: Keys, private data or access ending up with the wrong person? Report it here, not in a public issue. Only the maintainer can see it.
+  - name: Help page
+    url: https://ps4upload.phantomptr.com/faq/
+    about: Common questions with a search, also in the app under Help.
   - name: Questions and help (Discord, #ps4upload-chat)
     url: https://discord.com/channels/1464735724434624524/1579734397119238214
     about: Ask in #ps4upload-chat on the UndefinedLab Discord (join first with https://discord.gg/fzK3xddtrM).

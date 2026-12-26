@@ -5,6 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        🔒 **A security problem?** Please don't post it here, issues are public. [Report it privately](https://github.com/phantomptr/ps4upload/security/advisories/new) instead.
+
         Please add **the bug report zip** (best), or **a screenshot or log lines**, and your **PS4Upload version**, so we can look into it. A report without these is **closed automatically** with a note on what to add, and **reopens by itself** once you add them in a comment. Make the zip right after it failed. Please don't attach game files or links to them.
 
         **How to get the bug report zip** (it has the app's and the PS4's logs, with IP addresses and user names hidden):

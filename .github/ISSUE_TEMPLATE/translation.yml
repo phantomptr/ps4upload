@@ -2,6 +2,10 @@ name: Translation fix
 description: A word or sentence in your language is wrong, awkward or still in English
 labels: ["translation"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        🔒 **A security problem?** Please don't post it here, issues are public. [Report it privately](https://github.com/phantomptr/ps4upload/security/advisories/new) instead.
   - type: dropdown
     id: language
     attributes:
