@@ -69,6 +69,17 @@ async fn start(st: AppState) -> SocketAddr {
 /// One HTTP/1.1 request: the status, the headers (lower-cased) and the raw body. A body that
 /// starts with `{` is sent as JSON.
 async fn raw(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, String, Vec<u8>) {
+    raw_with(addr, method, path, "", body).await
+}
+
+/// [`raw`] with more headers, each ending in `\r\n`.
+async fn raw_with(
+    addr: SocketAddr,
+    method: &str,
+    path: &str,
+    more: &str,
+    body: &[u8],
+) -> (u16, String, Vec<u8>) {
     let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
     let ctype = if body.first() == Some(&b'{') {
         "Content-Type: application/json\r\n"
@@ -76,7 +87,7 @@ async fn raw(addr: SocketAddr, method: &str, path: &str, body: &[u8]) -> (u16, S
         ""
     };
     let head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n{ctype}Content-Length: {}\r\n\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n{more}{ctype}Content-Length: {}\r\n\r\n",
         body.len()
     );
     s.write_all(head.as_bytes()).await.unwrap();
@@ -2605,6 +2616,7 @@ mod console_copy;
 mod console_match;
 mod console_move;
 mod devices;
+mod download_rest;
 mod events;
 mod health;
 mod helper_send;

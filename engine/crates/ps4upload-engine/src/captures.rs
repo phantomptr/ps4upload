@@ -352,7 +352,11 @@ fn content_type(name: &str) -> &'static str {
 }
 
 /// `GET /api/ps4/captures/file?addr=&path=[&download=1]`: one capture's bytes, streamed.
-pub async fn file(State(st): State<AppState>, Query(q): Query<FileQuery>) -> Response {
+pub async fn file(
+    State(st): State<AppState>,
+    Query(q): Query<FileQuery>,
+    headers: axum::http::HeaderMap,
+) -> Response {
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
     };
@@ -372,7 +376,7 @@ pub async fn file(State(st): State<AppState>, Query(q): Query<FileQuery>) -> Res
         &path,
     );
     let ctype = content_type(&path);
-    crate::api::stream_file(c, addr, path, gen::FSR_UNSAFE, ctype, disp).await
+    crate::api::stream_file(c, addr, path, gen::FSR_UNSAFE, ctype, disp, &headers).await
 }
 
 /// The thumbnail cache's file name for one picture as it is now: a hash of where it is and its

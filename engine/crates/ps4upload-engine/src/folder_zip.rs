@@ -36,20 +36,57 @@ pub async fn read_patiently(
     offset: u64,
     flags: u32,
 ) -> Result<gen::FsReadResult, ava1::Ava1Error> {
+    let (read, _) = read_waiting(c, addr, path, offset, flags).await?;
+    Ok(read)
+}
+
+/// [`read_patiently`] in the middle of a file that was `(size, mtime)` when its read began: after
+/// a wait the file is looked at again, so the old beginning never gets the end of a new file.
+pub async fn read_on(
+    c: &Client,
+    addr: &str,
+    path: &str,
+    offset: u64,
+    flags: u32,
+    was: (u64, u64),
+) -> Result<gen::FsReadResult, String> {
+    let words = |e: &ava1::Ava1Error| classify(e).message;
+    let (read, waited) = read_waiting(c, addr, path, offset, flags)
+        .await
+        .map_err(|e| words(&e))?;
+    if waited {
+        let now = c.fs_stat(addr, path).await.map_err(|e| words(&e))?;
+        if (now.size, now.mtime) != was {
+            return Err(format!("{path} changed while it was read"));
+        }
+    }
+    Ok(read)
+}
+
+/// What was read, and whether the PS4 kept it waiting.
+async fn read_waiting(
+    c: &Client,
+    addr: &str,
+    path: &str,
+    offset: u64,
+    flags: u32,
+) -> Result<(gen::FsReadResult, bool), ava1::Ava1Error> {
     let since = Instant::now();
     let mut wait = Duration::from_millis(250);
+    let mut waited = false;
     loop {
         let e = match c
             .fs_read_flags(addr, path, offset, gen::FS_READ_MAX, flags)
             .await
         {
-            Ok(r) => return Ok(r),
+            Ok(r) => return Ok((r, waited)),
             Err(e) => e,
         };
         let busy = matches!(&e, ava1::Ava1Error::Refused { code, .. } if *code == gen::ERR_BUSY);
         if !(busy || is_away(&e)) || since.elapsed() >= WAIT_FOR {
             return Err(e);
         }
+        waited = true;
         tokio::time::sleep(wait).await;
         wait = (wait * 2).min(Duration::from_secs(4));
     }
@@ -216,9 +253,9 @@ impl Zip {
             if listed.size >= size {
                 break;
             }
-            piece = read_patiently(c, addr, path, listed.size, self.flags)
+            piece = read_on(c, addr, path, listed.size, self.flags, (size, mtime))
                 .await
-                .map_err(|e| Stop::Broken(classify(&e).message))?;
+                .map_err(Stop::Broken)?;
         }
         listed.crc = crc.finalize();
         self.end(listed, size >= BIG).await
@@ -378,6 +415,21 @@ mod tests {
         assert_eq!((d >> 9, d >> 5 & 15, d & 31), (2024 - 1980, 2, 29));
         assert_eq!((t >> 11, t >> 5 & 63, t & 31), (13, 45, 29));
         assert_eq!(dos_time(0), (33, 0));
+    }
+
+    /// A read in the middle of a file that had to wait for the PS4 looks whether the file is still
+    /// the one its read began with.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn after_a_wait_only_the_same_file_goes_on() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.put("/data/a.bin", vec![1; 1000]);
+        let (c, addr) = (node.client.clone(), node.console());
+        let s = c.fs_stat(&addr, "/data/a.bin").await.unwrap();
+        for (was, goes_on) in [((s.size, s.mtime), true), ((s.size, s.mtime + 1), false)] {
+            node.refuse(gen::METHOD_FS_READ, 1, gen::ERR_BUSY);
+            let r = read_on(&c, &addr, "/data/a.bin", 500, 0, was).await;
+            assert_eq!(r.is_ok(), goes_on, "{:?}", r.map(|r| r.data.len()));
+        }
     }
 
     /// A download that stopped keeps nothing for the next one: a file deleted on the PS4 since is

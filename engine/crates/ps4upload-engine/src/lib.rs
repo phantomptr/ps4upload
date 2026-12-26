@@ -1448,9 +1448,14 @@ fn cors() -> tower_http::cors::CorsLayer {
             Method::PATCH,
             Method::DELETE,
         ])
-        .allow_headers([header::CONTENT_TYPE])
-        // The app reads the PS4's refusal code from it (also in the JSON body).
-        .expose_headers([header::HeaderName::from_static("x-ps4-code")])
+        // Range and If-Range: a download that broke off goes on where it stopped.
+        .allow_headers([header::CONTENT_TYPE, header::RANGE, header::IF_RANGE])
+        // The app reads the PS4's refusal code from the first (also in the JSON body).
+        .expose_headers([
+            header::HeaderName::from_static("x-ps4-code"),
+            header::ETAG,
+            header::CONTENT_RANGE,
+        ])
 }
 
 /// Serves the API on `listener` until the task is dropped: loopback callers only, at the root.

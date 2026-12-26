@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const disk = vi.hoisted(() => ({ files: {} as Record<string, number[]>, room: Infinity, perWrite: Infinity }));
 vi.mock("@tauri-apps/plugin-fs", () => ({
@@ -92,5 +92,88 @@ describe("a download to a file", () => {
     answer([1, 2, 3], 5);
     await expect(get()).rejects.toMatchObject({ reason: "download_short" });
     expect(disk.files).toEqual({});
+  });
+
+  describe("that breaks off on the way", () => {
+    type Asked = { range: string | null; ifRange: string | null };
+    /** Answers in turn: a function makes one, an Error is a request nobody answered. */
+    const answers = (...list: (Error | (() => Response))[]) => {
+      const asked: Asked[] = [];
+      vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
+        const h = new Headers(init?.headers);
+        asked.push({ range: h.get("Range"), ifRange: h.get("If-Range") });
+        const next = list.length > 1 ? list.shift()! : list[0];
+        if (next instanceof Error) throw next;
+        return next();
+      });
+      return asked;
+    };
+    /** Sends `bytes`, then breaks off unless it is whole. */
+    const sends = (bytes: number[], headers: Record<string, string>, status = 200, whole = false) => () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new Uint8Array(bytes));
+          if (whole) c.close();
+        },
+        pull(c) {
+          c.error(new TypeError("network error"));
+        },
+      });
+      return new Response(body, { status, headers });
+    };
+    const away = () => new Response(JSON.stringify({ error: "away", reason: "unreachable" }), { status: 502 });
+    const rest = (bytes: number[], from: number, size: number) =>
+      sends(bytes, { ETag: '"a"', "Content-Length": String(bytes.length), "Content-Range": `bytes ${from}-${size - 1}/${size}` }, 206, true);
+    const start = sends([1, 2], { ETag: '"a"', "Content-Length": "5" });
+
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const soon = async <T,>(p: Promise<T>, ms = 60_000) => {
+      const settled = p.then((v) => ({ v }), (e: unknown) => ({ e }));
+      await vi.advanceTimersByTimeAsync(ms);
+      return settled;
+    };
+
+    it("keeps its part and goes on when the PS4 answers again", async () => {
+      const asked = answers(start, new TypeError("Failed to fetch"), away, rest([3, 4, 5], 2, 5));
+      const waits: boolean[] = [];
+      const seen: number[] = [];
+      const got = downloadToPath("http://engine/file", "/out/a.bin", (n) => seen.push(n), undefined, (w) => waits.push(w));
+      expect(await soon(got)).toEqual({ v: 5 });
+      expect(disk.files["/out/a.bin"]).toEqual([1, 2, 3, 4, 5]);
+      expect(asked.slice(1)).toEqual(Array(3).fill({ range: "bytes=2-", ifRange: '"a"' }));
+      expect(waits).toEqual([true, false]);
+      expect(seen).toEqual([2, 5]);
+    });
+
+    it("starts over when the PS4 has another file there now", async () => {
+      answers(start, sends([9, 8, 7, 6, 5], { ETag: '"b"', "Content-Length": "5" }, 200, true));
+      expect(await soon(get())).toEqual({ v: 5 });
+      expect(disk.files["/out/a.bin"]).toEqual([9, 8, 7, 6, 5]);
+    });
+
+    it("ends when the file is gone, when it is stopped, and after half an hour of silence", async () => {
+      answers(start, () => new Response(JSON.stringify({ error: "gone", reason: "not_found" }), { status: 404 }));
+      expect(await soon(get())).toMatchObject({ e: { reason: "not_found" } });
+      expect(disk.files).toEqual({});
+
+      answers(start, away);
+      const stop = new AbortController();
+      const got = downloadToPath("http://engine/file", "/out/a.bin", () => undefined, stop.signal);
+      setTimeout(() => stop.abort(), 12_000);
+      expect(await soon(got)).toMatchObject({ e: { name: "AbortError" } });
+      expect(disk.files).toEqual({});
+
+      answers(start, away);
+      expect(await soon(get(), 31 * 60_000)).toMatchObject({ e: { reason: "unreachable" } });
+      expect(disk.files).toEqual({});
+    });
+
+    it("does not go on in what the engine did not mark, as a folder's zip", async () => {
+      const asked = answers(sends([1, 2], {}));
+      expect(await soon(get())).toMatchObject({ e: { message: "network error" } });
+      expect(asked).toHaveLength(1);
+      expect(disk.files).toEqual({});
+    });
   });
 });

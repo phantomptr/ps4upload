@@ -22326,6 +22326,9 @@
             },
             "description": "The picture (image/jpeg, image/png) or clip (video/mp4)."
           },
+          "206": {
+            "description": "Success."
+          },
           "400": {
             "$ref": "#/components/responses/Error",
             "description": "Bad request"
@@ -22333,6 +22336,14 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "416": {
+            "$ref": "#/components/responses/Error",
+            "description": "Range not satisfiable"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -24610,7 +24621,7 @@
     },
     "/api/ps4/fs/download": {
       "get": {
-        "description": "`GET /api/ps4/fs/download?addr=&path=&unsafe_read=`: the file's bytes, read from the PS4 with\n`fs.read` as the response streams (a folder: a zip of it). `unsafe_read=1` also reads system\nfiles outside the folders the helper writes to (`FSR_UNSAFE`); reading only, never a change.",
+        "description": "A folder comes as a zip. A file also answers `Range` with 206 and that part; with `If-Range` and the `ETag` of an earlier answer only while it is still the same file, otherwise with 200 and all of it.",
         "parameters": [
           {
             "in": "query",
@@ -24663,6 +24674,17 @@
             },
             "description": "The file's bytes."
           },
+          "206": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The part of the file that `Range` asked for."
+          },
           "400": {
             "$ref": "#/components/responses/Error",
             "description": "Bad request"
@@ -24670,6 +24692,14 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "416": {
+            "$ref": "#/components/responses/Error",
+            "description": "The file has no such part."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "default": {
             "$ref": "#/components/responses/Error",

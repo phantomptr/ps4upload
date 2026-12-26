@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{Path as UrlPath, Query, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use ps4upload_ava1::{gen, Client};
@@ -305,7 +305,12 @@ pub(crate) fn disposition_as(kind: &str, path: &str) -> String {
 /// `GET /api/ps4/fs/download?addr=&path=&unsafe_read=`: the file's bytes, read from the PS4 with
 /// `fs.read` as the response streams (a folder: a zip of it). `unsafe_read=1` also reads system
 /// files outside the folders the helper writes to (`FSR_UNSAFE`); reading only, never a change.
-pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>) -> Response {
+/// A file also answers `Range` (206), with `If-Range` for the file as it was (`ETag`).
+pub async fn fs_download(
+    State(st): State<AppState>,
+    Query(q): Query<PathQuery>,
+    headers: HeaderMap,
+) -> Response {
     let flags = if matches!(q.unsafe_read.as_deref(), Some("1" | "true")) {
         gen::FSR_UNSAFE
     } else {
@@ -324,7 +329,16 @@ pub async fn fs_download(State(st): State<AppState>, Query(q): Query<PathQuery>)
         Err(e) => return ava1_err(&e),
     }
     let disp = disposition_as("attachment", &path);
-    stream_file(c, addr, path, flags, "application/octet-stream", disp).await
+    stream_file(
+        c,
+        addr,
+        path,
+        flags,
+        "application/octet-stream",
+        disp,
+        &headers,
+    )
+    .await
 }
 
 /// A PS4 folder as a zip (folder_zip.rs).
@@ -346,8 +360,30 @@ fn folder_download(c: std::sync::Arc<Client>, addr: String, path: String, flags:
         .into_response()
 }
 
+/// What marks a file as it is now: an answer that broke off goes on only in the same file. None when
+/// the PS4 gives no time for it.
+fn file_mark(size: u64, mtime: u64) -> Option<String> {
+    (mtime != 0).then(|| format!("\"{size:x}-{mtime:x}\""))
+}
+
+/// The part of a file a request asks for (`Range`), as the first byte and the one after the last;
+/// None is all of it, also when `If-Range` names the file as it was before. Err: no such part.
+fn part_asked(
+    headers: &HeaderMap,
+    size: u64,
+    mark: Option<&str>,
+) -> Result<Option<(u64, u64)>, ()> {
+    let text = |h: header::HeaderName| headers.get(h).and_then(|v| v.to_str().ok());
+    if size == 0 || (headers.contains_key(header::IF_RANGE) && text(header::IF_RANGE) != mark) {
+        return Ok(None);
+    }
+    let part = crate::pkg_host::parse_range(text(header::RANGE), size)?;
+    Ok(part.map(|(start, last)| (start, last + 1)))
+}
+
 /// A PS4 file as the answer's body, read with `fs.read` (`flags`: `FSR_UNSAFE` to read outside
-/// the folders the helper writes to) as the response streams. A refusal before the first byte is
+/// the folders the helper writes to) as the response streams: all of it, or the part `asked` for,
+/// so that a download that broke off goes on where it stopped. A refusal before the first byte is
 /// still a JSON error.
 pub(crate) async fn stream_file(
     c: std::sync::Arc<Client>,
@@ -356,9 +392,10 @@ pub(crate) async fn stream_file(
     flags: u32,
     content_type: &str,
     disp: String,
+    asked: &HeaderMap,
 ) -> Response {
-    let size = match c.fs_stat(&addr, &path).await {
-        Ok(s) if s.kind == gen::ENTRY_FILE => s.size,
+    let (size, mtime) = match c.fs_stat(&addr, &path).await {
+        Ok(s) if s.kind == gen::ENTRY_FILE => (s.size, s.mtime),
         Ok(_) => {
             return api_err(
                 StatusCode::BAD_REQUEST,
@@ -368,50 +405,71 @@ pub(crate) async fn stream_file(
         }
         Err(e) => return ava1_err(&e),
     };
+    let mark = file_mark(size, mtime);
+    let Ok(part) = part_asked(asked, size, mark.as_deref()) else {
+        return (
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            [(header::CONTENT_RANGE, format!("bytes */{size}"))],
+        )
+            .into_response();
+    };
+    let (from, to) = part.unwrap_or((0, size));
     let first = match c
-        .fs_read_flags(&addr, &path, 0, gen::FS_READ_MAX, flags)
+        .fs_read_flags(&addr, &path, from, gen::FS_READ_MAX, flags)
         .await
     {
         Ok(r) => r,
         Err(e) => return ava1_err(&e),
     };
-    let start = (Some(first), 0u64);
+    let start = (Some(first), from);
     let stream = futures_util::stream::unfold(start, move |(pending, offset)| {
         let (c, addr, path) = (c.clone(), addr.clone(), path.clone());
         async move {
-            let r = match pending {
-                Some(r) => r,
-                None if offset >= size => return None,
-                None => match crate::folder_zip::read_patiently(&c, &addr, &path, offset, flags)
-                    .await
-                {
-                    Ok(r) => r,
-                    Err(e) => {
-                        ps4upload_core::clog!(Warn, "files", "download {path} stopped: {e}");
-                        return Some((Err(std::io::Error::other(e.to_string())), (None, u64::MAX)));
-                    }
-                },
-            };
-            if r.data.is_empty() {
+            if offset >= to {
                 return None;
             }
-            let next = offset + r.data.len() as u64;
-            let next = if r.eof != 0 { u64::MAX } else { next };
-            Some((
-                Ok::<Bytes, std::io::Error>(Bytes::from(r.data)),
-                (None, next),
-            ))
+            let was = (size, mtime);
+            let read = match pending {
+                Some(r) => Ok(r),
+                None => crate::folder_zip::read_on(&c, &addr, &path, offset, flags, was).await,
+            };
+            let mut data = match read {
+                Ok(r) if r.data.is_empty() => Err(format!("{path} ended early")),
+                Ok(r) => Ok(r.data),
+                Err(e) => Err(e),
+            };
+            if let Ok(d) = &mut data {
+                d.truncate(usize::try_from(to - offset).unwrap_or(usize::MAX));
+            }
+            match data {
+                Ok(d) => {
+                    let next = offset + d.len() as u64;
+                    Some((Ok::<Bytes, std::io::Error>(Bytes::from(d)), (None, next)))
+                }
+                Err(e) => {
+                    ps4upload_core::clog!(Warn, "files", "download {path} stopped: {e}");
+                    Some((Err(std::io::Error::other(e)), (None, u64::MAX)))
+                }
+            }
         }
     });
-    (
-        [
-            (header::CONTENT_TYPE, content_type.to_string()),
-            (header::CONTENT_DISPOSITION, disp),
-            (header::CONTENT_LENGTH, size.to_string()),
-        ],
-        Body::from_stream(stream),
-    )
-        .into_response()
+    let mut answer = Response::builder()
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CONTENT_DISPOSITION, disp)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, to - from);
+    if let Some(mark) = mark {
+        answer = answer.header(header::ETAG, mark);
+    }
+    if part.is_some() {
+        answer = answer.status(StatusCode::PARTIAL_CONTENT).header(
+            header::CONTENT_RANGE,
+            format!("bytes {from}-{}/{size}", to - 1),
+        );
+    }
+    answer
+        .body(Body::from_stream(stream))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 #[derive(Deserialize)]

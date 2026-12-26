@@ -179,9 +179,16 @@ async function writeNew<T>(path: string, write: (file: FileHandle) => Promise<T>
   }
 }
 
+/** How long a download waits for a PS4 that went silent, counted from the last byte that came, and
+ *  how often it asks. (The engine has waited two minutes by itself before.) */
+const WAIT_FOR_PS4_MS = 30 * 60_000;
+const ASK_EVERY_MS = 5_000;
+
 /**
  * Fetch `url` and write it to `path` piece by piece (a big file never sits in memory whole).
- * `onProgress(done, total)` follows it; total is 0 when the engine didn't say. One that fails, is
+ * `onProgress(done, total)` follows it; total is 0 when the engine didn't say. When the PS4 goes
+ * silent on the way, the part stays and the rest is asked for until it answers again
+ * (`onWaiting` says so); a file that was replaced meanwhile starts over. One that fails, is
  * stopped or ends short leaves no file.
  */
 export async function downloadToPath(
@@ -189,48 +196,142 @@ export async function downloadToPath(
   path: string,
   onProgress: (done: number, total: number) => void,
   signal?: AbortSignal,
+  onWaiting: (waiting: boolean) => void = () => undefined,
 ): Promise<number> {
-  const { res, total } = await startDownload(url, signal);
-  return writeNew(path, async (file) => {
-    let done = 0;
-    if (!res.body) {
-      const buf = new Uint8Array(await res.arrayBuffer());
-      await writeAll(file, buf);
-      done = buf.length;
+  let answer = await startDownload(url, signal);
+  for (;;) {
+    const from = answer;
+    const got = await writeNew(path, (file) => fill(file, url, from, onProgress, onWaiting, signal));
+    if (typeof got === "number") return got;
+    answer = got;
+  }
+}
+
+/** Writes the file `first` begins, however often its answer breaks off: its size, or the answer
+ *  with the new file when the PS4 has another one there now. */
+async function fill(
+  file: FileHandle,
+  url: string,
+  first: Answer,
+  onProgress: (done: number, total: number) => void,
+  onWaiting: (waiting: boolean) => void,
+  signal?: AbortSignal,
+): Promise<number | Answer> {
+  const { total, mark } = first;
+  let done = 0;
+  let heard = Date.now();
+  let res = first.res;
+  for (;;) {
+    const broke = await pour(res, file, (bytes) => {
+      done += bytes;
+      heard = Date.now();
       onProgress(done, total);
+    });
+    if (signal?.aborted) throw broke ?? signal.reason;
+    if (!broke && (!total || done === total)) return done;
+    if (!mark || !total || done > total) {
+      if (broke) throw broke;
       wholeOrThrow(done, total);
-      return done;
     }
-    // Network pieces are small; gather them into WRITE_CHUNK before each write (fewer IPC calls).
-    const reader = res.body.getReader();
-    let pending: Uint8Array[] = [];
-    let pendingBytes = 0;
-    const flush = async () => {
-      if (!pendingBytes) return;
-      const buf = new Uint8Array(pendingBytes);
-      let at = 0;
-      for (const p of pending) {
-        buf.set(p, at);
-        at += p.length;
+    onWaiting(true);
+    let next: Answer;
+    try {
+      next = await askForRest(url, done, mark, heard, broke, signal);
+    } finally {
+      onWaiting(false);
+    }
+    if (next.res.status !== 206) return next;
+    res = next.res;
+  }
+}
+
+/** Writes an answer's bytes: null at its end, or what broke it off (what the disk says is thrown). */
+async function pour(res: Response, file: FileHandle, wrote: (bytes: number) => void): Promise<Error | null> {
+  const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
+  if (!res.body) {
+    const buf = await res.arrayBuffer().then((b) => new Uint8Array(b), asError);
+    if (buf instanceof Error) return buf;
+    await writeAll(file, buf);
+    wrote(buf.length);
+    return null;
+  }
+  // Network pieces are small; gather them into WRITE_CHUNK before each write (fewer IPC calls).
+  const reader = res.body.getReader();
+  let pending: Uint8Array[] = [];
+  let pendingBytes = 0;
+  const flush = async () => {
+    if (!pendingBytes) return;
+    const buf = new Uint8Array(pendingBytes);
+    let at = 0;
+    for (const p of pending) {
+      buf.set(p, at);
+      at += p.length;
+    }
+    pending = [];
+    pendingBytes = 0;
+    await writeAll(file, buf);
+    wrote(buf.length);
+  };
+  for (;;) {
+    const piece = await reader.read().catch(asError);
+    if (piece instanceof Error || piece.done) {
+      await flush();
+      return piece instanceof Error ? piece : null;
+    }
+    if (piece.value.length) {
+      pending.push(piece.value);
+      pendingBytes += piece.value.length;
+      if (pendingBytes >= WRITE_CHUNK) await flush();
+    }
+  }
+}
+
+/** Asks for what comes after `done` bytes until the PS4 answers, or has been silent too long. */
+async function askForRest(
+  url: string,
+  done: number,
+  mark: string,
+  heard: number,
+  broke: Error | null,
+  signal?: AbortSignal,
+): Promise<Answer> {
+  let last: unknown = broke ?? new EngineError("http", `it stopped after ${done} bytes`, undefined, "download_short");
+  while (Date.now() - heard < WAIT_FOR_PS4_MS) {
+    await pause(ASK_EVERY_MS, signal);
+    try {
+      const next = await startDownload(url, signal, { Range: `bytes=${done}-`, "If-Range": mark });
+      const at = /^bytes (\d+)-/.exec(next.res.headers.get("Content-Range") ?? "")?.[1];
+      if (next.res.status === 206 && Number(at ?? NaN) !== done) {
+        throw new EngineError("bad_response", `asked for the rest from ${done}, got ${at ?? "?"}`);
       }
-      pending = [];
-      pendingBytes = 0;
-      await writeAll(file, buf);
-      done += buf.length;
-      onProgress(done, total);
+      return next;
+    } catch (e) {
+      if (signal?.aborted || !mayAnswerLater(e)) throw e;
+      last = e;
+    }
+  }
+  throw last;
+}
+
+/** Whether a request failed because the PS4 or the engine is away or busy, not because of the file. */
+function mayAnswerLater(e: unknown): boolean {
+  if (!(e instanceof EngineError)) return true; // fetch itself: the engine did not answer
+  return e.reason === "busy" || e.reason === "falling_asleep" || [502, 503, 504].includes(e.status ?? 0);
+}
+
+/** Waits `ms`; a stop ends it at once. */
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
     };
-    for (;;) {
-      const { done: end, value } = await reader.read();
-      if (end) break;
-      if (value && value.length) {
-        pending.push(value);
-        pendingBytes += value.length;
-        if (pendingBytes >= WRITE_CHUNK) await flush();
-      }
-    }
-    await flush();
-    wholeOrThrow(done, total);
-    return done;
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
@@ -249,9 +350,17 @@ function wholeOrThrow(done: number, total: number): void {
   }
 }
 
-/** Asks for `url`: the answer and its size (0 when the engine didn't say), or why there is none. */
-async function startDownload(url: string, signal?: AbortSignal): Promise<{ res: Response; total: number }> {
-  const res = await fetch(url, { signal });
+/** A download's answer: its size (0 when the engine didn't say) and what marks the file as it is
+ *  now ("" when it can't go on after a break, as a folder's zip). */
+interface Answer {
+  res: Response;
+  total: number;
+  mark: string;
+}
+
+/** Asks for `url`: the answer, or why there is none. */
+async function startDownload(url: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<Answer> {
+  const res = await fetch(url, { signal, headers });
   if (!res.ok) {
     let text = "";
     let reason: string | undefined;
@@ -268,7 +377,7 @@ async function startDownload(url: string, signal?: AbortSignal): Promise<{ res: 
   }
   // (Of a packed answer it is the packed size, which says nothing here.)
   const total = res.headers.get("Content-Encoding") ? 0 : Number(res.headers.get("Content-Length")) || 0;
-  return { res, total };
+  return { res, total, mark: res.headers.get("ETag") ?? "" };
 }
 
 /** Save a small text file (a settings backup): the save dialog in the desktop app, a browser

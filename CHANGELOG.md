@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A download from the PS4 goes on after the PS4 went silent.** The app keeps the part it has, waits
+  up to half an hour for the PS4 to answer again, and then gets only the rest. Before, it gave up
+  after two minutes and threw the part away. A folder, which comes as a zip, still starts over.
+- **A download never mixes two files.** If a file is replaced on the PS4 while the app waits, the new
+  file is downloaded from its beginning.
 - **The app and the website now name the firmwares users play on.** Users told us that PS4Upload also
   works on 5.05, 12.50, 13.52 and 14.02. The texts still said that nobody had tried newer firmware.
 - **Removing a PS4 from the list says what happens on the PS4.** Its games and saves stay, and settings
