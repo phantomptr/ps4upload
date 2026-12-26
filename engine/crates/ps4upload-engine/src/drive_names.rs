@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn names_are_kept() {
-        let dir = std::env::temp_dir().join(format!("ps4u-drive-names-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-drive-names-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(load(Some(&dir)).is_empty());
         let n = Names::from([("ufs-1-2".to_string(), "Extern".to_string())]);

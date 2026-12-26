@@ -157,6 +157,7 @@
   "POST /api/minion/app/remove": { "summary": "Remove PS4Upload Minion from a PS4" },
   "POST /api/minion/app/open": { "summary": "Start PS4Upload Minion on a PS4: it shows Minion in a window of its own" },
   "GET /api/net/doctor": { "summary": "This computer's link toward the PS4, and how fast the PS4 answers" },
+  "GET /api/net/way": { "summary": "This computer's way to a PS4 that doesn't answer: a VPN, another network" },
   "GET /api/net/speed-test/{id}": { "summary": "How a speed test stands" },
   "GET /api/openapi.json": {
    "summary": "This API, described in OpenAPI 3.1",

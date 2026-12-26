@@ -2249,7 +2249,7 @@ mod tests {
 
     #[test]
     fn another_ps4_that_had_the_address_keeps_its_backups() {
-        let dir = std::env::temp_dir().join(format!("ps4u-sv3-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-sv3-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let tdir = dir.join("CUSA00001");
         // The PS4 that was at this address, then the one that is there now; one from an older
@@ -2286,7 +2286,7 @@ mod tests {
     /// was set right: the one just made stays all the same.
     #[test]
     fn the_backup_just_made_is_never_pruned() {
-        let dir = std::env::temp_dir().join(format!("ps4u-svclock-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-svclock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let tdir = dir.join("CUSA00001");
         for d in ["20271201", "20271202", "20261221"] {
@@ -2394,7 +2394,7 @@ mod tests {
 
     #[test]
     fn a_damaged_settings_file_is_kept_aside() {
-        let dir = std::env::temp_dir().join(format!("ps4u-svbad-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-svbad-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join(FILE);
         for bad in ["{cut", r#"{"settings": 7}"#] {
@@ -2468,7 +2468,7 @@ mod tests {
 
     #[test]
     fn the_copy_made_before_a_restore_is_listed_with_another_folder_chosen() {
-        let base = std::env::temp_dir().join(format!("ps4u-sv2-{}", std::process::id()));
+        let base = crate::test_tmp::temp_path(format!("ps4u-sv2-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (chosen, own) = (base.join("chosen"), base.join("data/save-backups"));
         write_backup(
@@ -2493,7 +2493,7 @@ mod tests {
 
     #[test]
     fn versions_are_listed_newest_first_and_only_automatic_ones_are_pruned() {
-        let dir = std::env::temp_dir().join(format!("ps4u-sv-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-sv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         write_backup(
             &dir,
@@ -2575,7 +2575,7 @@ mod tests {
 
     #[test]
     fn a_backup_with_a_name_is_not_pruned() {
-        let dir = std::env::temp_dir().join(format!("ps4u-named-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-named-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for d in ["20261201", "20261202", "20261203"] {
             let stamp = format!("{d}-000000");

@@ -17,7 +17,9 @@ async fn a_cheat_is_switched_only_in_its_own_game_and_version() {
     node.put(crate::games::ADDCONT_DB, std::fs::read(ac).unwrap());
     node.put(FILE, CHEATS.to_vec());
     node.put(OLD, CHEATS.to_vec());
-    let a = start(state(Some(node.client.clone()))).await;
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
     let get = || {
         req(
             a,

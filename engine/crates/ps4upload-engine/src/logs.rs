@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn a_log_started_over_still_tells_what_came_before() {
-        let dir = std::env::temp_dir().join(format!("ps4u-logtail-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-logtail-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(FILE_NAME);
         std::fs::write(path.with_extension("log.old"), "1 a\n2 b\n").unwrap();
@@ -320,7 +320,7 @@ mod tests {
 
     #[tokio::test]
     async fn detailed_logs_outlast_a_restart_and_end_by_themselves() {
-        let dir = std::env::temp_dir().join(format!("ps4u-logdetail-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-logdetail-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut st = crate::tests::state(None);
         st.data_dir = Some(dir.clone());

@@ -20,7 +20,7 @@ fn ffmpeg() -> FfmpegCmd {
 }
 
 pub(crate) fn tmp_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!(
+    let d = crate::test_tmp::temp_path(format!(
         "ps4upload-{name}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()

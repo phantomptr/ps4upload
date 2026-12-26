@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 fn temp_dir(tag: &str) -> PathBuf {
     let mut b = [0u8; 6];
     getrandom::fill(&mut b).unwrap();
-    let d = std::env::temp_dir().join(format!(
+    let d = crate::test_tmp::temp_path(format!(
         "ps5u-friends-{tag}-{}",
         b.iter().map(|x| format!("{x:02x}")).collect::<String>()
     ));

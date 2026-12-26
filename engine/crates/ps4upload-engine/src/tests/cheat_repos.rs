@@ -57,7 +57,9 @@ async fn cheat_files_are_found_for_the_installed_games_and_added() {
     let (app_db, ac) = crate::games::tests::fixture(&dir.0);
     node.put(crate::games::APP_DB, std::fs::read(app_db).unwrap());
     node.put(crate::games::ADDCONT_DB, std::fs::read(ac).unwrap());
-    let a = start(state(Some(node.client.clone()))).await;
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
 
     // A search: PS4 files only, a name listed twice counted once.
     let (code, v) = req(a, "GET", "/api/cheats/repos/search?q=cusa07211", b"").await;

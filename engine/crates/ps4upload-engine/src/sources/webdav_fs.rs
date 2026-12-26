@@ -1431,7 +1431,7 @@ mod tests {
         let walked = fs.walk("/d", 10).await.unwrap();
         assert!(walked.iter().any(|(p, _)| p == "a b.bin"));
         // A file goes up from the disk, a piece at a time, with its length said first.
-        let local = std::env::temp_dir().join(format!("ps4u-dav-put-{}", std::process::id()));
+        let local = crate::test_tmp::temp_path(format!("ps4u-dav-put-{}", std::process::id()));
         let up: Vec<u8> = data.iter().cycle().take(3000).copied().collect();
         std::fs::write(&local, &up).unwrap();
         assert_eq!(fs.put_file("/d/up.bin", &local).await.unwrap(), 3000);

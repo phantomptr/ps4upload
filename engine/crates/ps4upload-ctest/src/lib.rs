@@ -54,6 +54,7 @@ pub mod ffi {
         pub fn ctest_reg_get_int(key: u32, v: *mut i32) -> c_int;
         pub fn ctest_reg_get_str(key: u32, buf: *mut c_char, size: u32) -> c_int;
         pub fn ctest_mark_installed(id: *const c_char);
+        pub fn ctest_mark_listed(id: *const c_char);
         pub fn ctest_bgft_tasks(out: *mut c_char, cap: usize) -> usize;
         pub fn ctest_bgft_inits() -> c_int;
         pub fn ctest_uninstalls(patches: c_int) -> c_int;

@@ -866,7 +866,7 @@ mod tests {
     /// later, it goes to the PS4 whose users it names.
     #[test]
     fn a_copy_for_another_ps4_names_that_ps4() {
-        let dir = std::env::temp_dir().join(format!("ps4u-copied-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-copied-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // What the backup of the first PS4 wrote.
         std::fs::write(

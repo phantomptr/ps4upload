@@ -17,7 +17,7 @@ name: publish
 # once the desktop builds are done (macOS runners are scarce; the Mac desktop builds are gates).
 # They link the engine into the app and are not release gates: a failed or cancelled phone build
 # warns and the release ships without it (expected-assets.sh --optional). build-play (PS4Upload
-# Play, the console app: PS4Upload-Play-<v>-ps4.pkg and -ps5.pkg, scripts/play-app-ci.sh) starts
+# Play, the console app: PS4Upload-Play-<v>-ps4.pkg and Play-for-PS5-FAKE99265-<v>.pkg, scripts/play-app-ci.sh) starts
 # with them and is not a gate either. virus-scan scans each build's files with ClamAV as they are uploaded. create-release (names,
 # SHA256SUMS, a scan of anything virus-scan missed, notes from CHANGELOG.md, a signed build
 # provenance record per file) -> verify (every expected file is on the release, SHA256SUMS and the
@@ -211,7 +211,7 @@ jobs:
         run: scripts/play-app-ci.sh ps4 payload/play
 
       # PS4Upload Minion, the small PS4 app that opens Minion in the Internet Browser: the same
-      # image, toolchain and package writer (PS4Upload-Minion-<v>-ps4.pkg).
+      # image, toolchain and package writer (Minion-FAKE99266-<v>.pkg).
       - name: PS4Upload Minion for the PS4
         timeout-minutes: 15
         run: scripts/play-app-ci.sh minion payload/play
@@ -1185,11 +1185,11 @@ jobs:
             fi
             printf '%s, and %s: see the [FAQ](https://github.com/phantomptr/ps4upload/blob/main/FAQ.md) for the first start on a Mac or on Windows (on a Mac, "Apple could not verify" the .dmg: System Settings > Privacy & Security > Open Anyway). %s\n\n' \
               "$mac" "$win" "\`SHA256SUMS\` lists every file's checksum."
-            if compgen -G "artifacts/ps4upload-play/PS4Upload-Play-*.pkg" >/dev/null; then
-              printf '%s\n\n' "PS4Upload Play, the console app (needs a PS4Upload with Play Together; on a PS4 it installs and opens, joining a room is not tested yet): \`PS4Upload-Play-$V-ps4.pkg\` for a PS4, \`PS4Upload-Play-$V-ps5.pkg\` for a PS5. Never install the PS4 package on a PS5."
+            if compgen -G "artifacts/ps4upload-play/*Play-*.pkg" >/dev/null; then
+              printf '%s\n\n' "PS4Upload Play, the console app (needs a PS4Upload with Play Together; on a PS4 it installs and opens, joining a room is not tested yet): \`PS4Upload-Play-$V-ps4.pkg\` for a PS4, \`Play-for-PS5-FAKE99265-$V.pkg\` for a PS5. Never install the PS4 package on a PS5."
             fi
-            if [ -f "artifacts/ps4upload-play/PS4Upload-Minion-$V-ps4.pkg" ]; then
-              printf '%s\n\n' "PS4Upload Minion, a small PS4 app that opens Minion in the PS4's Internet Browser (install it from Settings › This PS4 › Minion; not tested on a PS4 yet): \`PS4Upload-Minion-$V-ps4.pkg\`. Never install it on a PS5."
+            if [ -f "artifacts/ps4upload-play/Minion-FAKE99266-$V.pkg" ]; then
+              printf '%s\n\n' "PS4Upload Minion, a small PS4 app that opens Minion in the PS4's Internet Browser (install it from Settings › This PS4 › Minion; not tested on a PS4 yet): \`Minion-FAKE99266-$V.pkg\`. Never install it on a PS5."
             fi
             cat "$RUNNER_TEMP/changes.md"
           } > "$notes"
@@ -1240,14 +1240,16 @@ jobs:
             cp -v "$a/ps4upload-android/PS4Upload-android-armv7.apk" "release/PS4Upload-$V-android-armv7.apk"
           fi
           # PS4Upload Play, when its build succeeded (not a gate).
-          for console in ps4 ps5; do
-            if [ -f "$a/ps4upload-play/PS4Upload-Play-$V-$console.pkg" ]; then
-              cp -v "$a/ps4upload-play/PS4Upload-Play-$V-$console.pkg" "release/"
+          # Only the PS4 one may have "PS4" in its name, and only the PS5 one "PS5": a store that
+          # looks for a console's package by that word takes none when several have it.
+          for pkg in "PS4Upload-Play-$V-ps4.pkg" "Play-for-PS5-FAKE99265-$V.pkg"; do
+            if [ -f "$a/ps4upload-play/$pkg" ]; then
+              cp -v "$a/ps4upload-play/$pkg" "release/"
             fi
           done
           # PS4Upload Minion, the PS4 app that opens Minion, from the same job (not a gate).
-          if [ -f "$a/ps4upload-play/PS4Upload-Minion-$V-ps4.pkg" ]; then
-            cp -v "$a/ps4upload-play/PS4Upload-Minion-$V-ps4.pkg" "release/"
+          if [ -f "$a/ps4upload-play/Minion-FAKE99266-$V.pkg" ]; then
+            cp -v "$a/ps4upload-play/Minion-FAKE99266-$V.pkg" "release/"
           fi
           if [ -f "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" ]; then
             cp -v "$a/ps4upload-ios/PS4Upload-ios-unsigned.ipa" "release/PS4Upload-$V-ios-unsigned.ipa"

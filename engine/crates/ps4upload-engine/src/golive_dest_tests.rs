@@ -14,7 +14,7 @@ fn session(codec: &'static str, height: u32, fps: u32, kbps: u32) -> SessionInfo
 }
 
 fn tmp() -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!(
+    let d = crate::test_tmp::temp_path(format!(
         "ps4upload-golive-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()

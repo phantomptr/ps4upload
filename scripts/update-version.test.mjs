@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { testTmp } from "./test-tmp.mjs";
 
 const require = createRequire(import.meta.url);
 const { main, patchers, tomlSectionVersion, lockLocalCrates } = require("./update-version.js");
@@ -24,7 +24,7 @@ dependencies = [
 `;
 
 function tree(v, { changelog = "# Changelog\n\n## Unreleased\n\n- Something.\n" } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-version-"));
+  const root = testTmp("ps4upload-version-");
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), text);

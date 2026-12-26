@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { testTmp } from "../test-tmp.mjs";
 
 const script = fileURLToPath(new URL("./last-release.sh", import.meta.url));
 
 /** Runs it with a made-up gh that prints these tag names (what the --jq leaves). */
 function last(tags, code = 0) {
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-last-"));
+  const bin = testTmp("ps4upload-last-");
   fs.writeFileSync(path.join(bin, "gh"), `#!/bin/sh\nprintf '%s' '${tags.map((t) => `${t}\n`).join("")}'\nexit ${code}\n`, { mode: 0o755 });
   return spawnSync("bash", [script], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
 }

@@ -64,6 +64,8 @@ export async function switchTo(from: string, to: string): Promise<void> {
     useMovedStore.setState({ moving: false, error });
     return;
   }
+  // Before the ID moves: a mark without one takes it along when it is known by now.
+  useOwnConsoles.getState().learnIds();
   moveHostId(from, to);
   useOwnConsoles.getState().move(from, to);
   // The loader ports saved for it go with it.

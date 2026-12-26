@@ -11,7 +11,9 @@
 //!
 //! `PS4UPLOAD_KEEP_TEST_TMP=1` keeps everything and prints what was kept, to inspect a failed run.
 //!
-//! Taken from PS5Upload's engine (`engine/test-support/test_tmp.rs`), for this crate's tests only.
+//! One source file for every crate (the same as PS5Upload's): each includes it with
+//! `#[path = ".../engine/test-support/test_tmp.rs"] mod test_tmp;` in test code only, so no crate
+//! gains a dependency. `scripts/check-test-tmp-leaks.sh` (and CI) fail when a run leaves anything.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};

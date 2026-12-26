@@ -28,8 +28,11 @@ function load(): Own {
 interface State {
   own: Own;
   set: (addr: string, on: boolean) => void;
-  /** The same PS4 answers at a new address. */
+  /** The same PS4 answers at a new address. One whose ID was never known may be another: it is
+   *  turned on again by the person. */
   move: (from: string, to: string) => void;
+  /** Notes the ID of each PS4 that was turned on before its ID was known. */
+  learnIds: () => void;
 }
 
 export const useOwnConsoles = create<State>((set, get) => {
@@ -45,7 +48,12 @@ export const useOwnConsoles = create<State>((set, get) => {
     },
     move: (from, to) => {
       const { [from]: was, ...rest } = get().own;
-      if (was !== undefined && from !== to) keep({ ...rest, [to]: was });
+      if (was !== undefined && from !== to) keep(was ? { ...rest, [to]: was } : rest);
+    },
+    learnIds: () => {
+      const { own } = get();
+      const known = Object.entries(own).flatMap(([addr, id]) => (id ? [] : [[addr, hostIdOf(addr) ?? ""] as const])).filter(([, id]) => id);
+      if (known.length) keep({ ...own, ...Object.fromEntries(known) });
     },
   };
 });

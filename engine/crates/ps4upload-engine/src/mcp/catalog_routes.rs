@@ -335,6 +335,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/net/speed-test"),
     ("GET", "/api/net/speed-test/{id}"),
     ("POST", "/api/net/speed-test/{id}/cancel"),
+    ("GET", "/api/net/way"),
     ("GET", "/api/openapi.json"),
     ("GET", "/api/ops"),
     ("GET", "/api/ops/{id}"),

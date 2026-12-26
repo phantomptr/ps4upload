@@ -6,6 +6,36 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Restoring from your computer finds the saves of a PS4 backup.** The restore now takes the folder
+  that the backup's own instructions name. Before, it said there were no saves in it.
+- **"Uninstall it first" is no longer said when an earlier download is in the way.** With code
+  0x80990015 the PS4 still has a download of that package on its list. The app now says to delete it
+  under **Notifications › Downloads**. Not seen on a real PS4 yet.
+- **A slow upload names a 100 Mbit cable or port** when the speed is just what such a link can do.
+- **Mesh Drive: two devices that sync at the same moment** no longer wait a whole round for each other.
+- **Saves come back after a PS4 reset, too.** After a reset, the PS4 may give its users other numbers. The
+  restore from a PS4 backup now finds each user by the account ID, and never puts saves into the folder
+  of another account. Activate the user with the same ID first, then start the game once and save. Not
+  tested on a real PS4 yet.
+- **Your settings leave a PS4 completely** when you turn off **Keep my set-up on this PS4** or remove the
+  PS4 from the list. Before, what your other devices had put there could stay, and removing the PS4 left
+  everything. If the PS4 doesn't answer at that moment, the app tells you. Giving a PS4 away? Remove it
+  from the list while it is on.
+- **Remote Play with a PS4 added by a name instead of its address:** on some phone hotspots, the app chose
+  an address that can't work, and pairing and playing failed. It now takes the right one.
+- **A file server that stopped answering** no longer makes the files wait for each other's sign-in, and one
+  that shut you out for wrong passwords isn't asked again and again.
+- **Can't find your PS4? Look for it names the reason** when it is on this device's side: a VPN in the
+  way, or an address on another network than yours.
+- **Home shows every running job** on its own line, with its PS4 and how far it is, instead of only "2 more".
+- **Two packages have new names among the downloads:** PS4Upload Play for the PS5 is
+  `Play-for-PS5-FAKE99265-….pkg`, and Minion for the PS4 is `Minion-FAKE99266-….pkg`. The apps in them
+  are the same.
+- **Security problems have their own private way:** **Bug Report › Security problem** opens a page on
+  GitHub that only the maintainers can read.
+
+## 14.0.8
+
 - **Your devices no longer share settings and the console list through a PS4 by themselves.** Turn on
   **Keep my set-up on this PS4** (**Settings › This PS4**) on each device, for a PS4 only you use. The
   settings backups kept on a PS4 follow the same switch. For every other PS4, the app takes out what it

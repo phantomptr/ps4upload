@@ -16,6 +16,15 @@ describe("slowCause", () => {
     expect(slowCause({ bytesPerSec: LINK_100_BPS * 2, bottleneck: "network", sustainedMs: HINT_AFTER_MS, capMbps: null })).toBeNull();
   });
 
+  it("knows the speed of a full 100 Mbit link", () => {
+    const at = { bottleneck: "network" as const, sustainedMs: HINT_AFTER_MS, capMbps: null };
+    for (const mb of [9.6, 11, 11.8]) expect(slowCause({ ...at, bytesPerSec: mb * 1e6 })).toBe("hundred");
+    expect(slowCause({ ...at, bytesPerSec: 6e6 })).toBe("network");
+    expect(slowCause({ ...at, bytesPerSec: 30e6 })).toBeNull();
+    // A slow drive can run at that speed too, and says so itself.
+    expect(slowCause({ ...at, bottleneck: "disk", bytesPerSec: 11e6 })).toBe("disk");
+  });
+
   it("says a speed limit holds it back when it runs at the limit", () => {
     expect(slowCause({ bytesPerSec: 4 * MIB, bottleneck: "network", sustainedMs: HINT_AFTER_MS, capMbps: 4 })).toBe("cap");
     expect(slowCause({ bytesPerSec: MIB, bottleneck: "network", sustainedMs: HINT_AFTER_MS, capMbps: 4 })).toBeNull();

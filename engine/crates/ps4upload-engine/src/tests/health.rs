@@ -15,7 +15,9 @@ async fn health_finds_what_is_broken_and_fixes_what_it_can() {
     node.put("/user/patch/CUSA09999/patch.bin", b"x".to_vec());
     node.put("/user/addcont/CUSA08888/DLC/a.bin", b"x".to_vec());
     node.put("/data/pkg/a.pkg.ava-part", data(100));
-    let a = start(state(Some(node.client.clone()))).await;
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
 
     let (code, v) = req(a, "GET", "/api/ps4/health/scan?addr=127.0.0.1", b"").await;
     assert_eq!(code, 200, "{v}");
@@ -125,6 +127,7 @@ async fn health_never_offers_to_remove_what_it_could_not_see_or_is_in_use() {
     node.put("/user/app", b"x".to_vec());
     node.put("/data/mine.bin.ava-part", data(100));
     let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
     st.transfers = Arc::new(transfers::Transfers::new(ps4upload_ava1::Tuning {
         bandwidth_cap: Some(1 << 20),
         ..Default::default()

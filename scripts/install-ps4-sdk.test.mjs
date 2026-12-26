@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { testTmp } from "./test-tmp.mjs";
 
 const script = fileURLToPath(new URL("./install-ps4-sdk.sh", import.meta.url));
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -15,7 +16,7 @@ const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
  * (codeload) is the file `srcTar` (or `body` when there is none). Every address asked is noted.
  */
 function run(env = {}, body = "not the SDK", srcTar = "") {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-sdk-"));
+  const root = testTmp("ps4upload-sdk-");
   const bin = path.join(root, "bin");
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(root, "body"), body);
@@ -43,7 +44,7 @@ test("a download that is not the pinned SDK is refused", () => {
 });
 
 test("a folder that holds something else is never replaced", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-sdk-mine-"));
+  const dir = testTmp("ps4upload-sdk-mine-");
   fs.writeFileSync(path.join(dir, "mine.txt"), "mine");
   const r = run({ PS4_SDK_DIR: dir });
   assert.equal(r.status, 1);
@@ -51,7 +52,7 @@ test("a folder that holds something else is never replaced", () => {
   assert.equal(r.asked, "");
   assert.equal(fs.readFileSync(path.join(dir, "mine.txt"), "utf8"), "mine");
   // An empty one, or an SDK installed before, goes on to the download.
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-sdk-empty-"));
+  const empty = testTmp("ps4upload-sdk-empty-");
   assert.match(run({ PS4_SDK_DIR: empty }).asked, /ps4-payload-sdk\.zip/);
   fs.mkdirSync(path.join(empty, "target", "lib"), { recursive: true });
   fs.writeFileSync(path.join(empty, "target", "lib", "crt1.o"), "");
@@ -76,7 +77,7 @@ test("the crt source is fetched at the pinned commit and must be an archive", ()
 
 test("crt source that is not the pinned one is refused", () => {
   const body = "a zip that passes its checksum";
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ps4upload-sdk-src-"));
+  const tmp = testTmp("ps4upload-sdk-src-");
   fs.mkdirSync(path.join(tmp, "sdk-x", "crt"), { recursive: true });
   fs.writeFileSync(path.join(tmp, "sdk-x", "crt", "kernel.c"), "int other_offsets;\n");
   const tar = path.join(tmp, "src.tar.gz");

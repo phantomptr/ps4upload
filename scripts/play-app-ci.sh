@@ -12,10 +12,11 @@
 #   scripts/play-app-ci.sh minion <out-dir>     make -C apps/minion ps4 (PS4Upload Minion, the
 #                                               PS4 app that opens Minion; Play's image and
 #                                               toolchain), read the package back, copy it to
-#                                               <out-dir> as PS4Upload-Minion-<VERSION>-ps4.pkg
+#                                               <out-dir> as Minion-FAKE99266-<VERSION>.pkg
 #   scripts/play-app-ci.sh ps5 <out-dir>        make -C apps/play release and pkg, check the zip and
 #                                               the package against VERSION, copy both to <out-dir>
-#                                               as PS4Upload-Play-<VERSION>-ps5.zip / -ps5.pkg
+#                                               as PS4Upload-Play-<VERSION>-ps5.zip and
+#                                               Play-for-PS5-FAKE99265-<VERSION>.pkg
 #
 # The app's Makefile builds in Docker and owns its image name; this script only notices which
 # images appeared, so the cache needs no list that could drift from the app's build.
@@ -56,7 +57,7 @@ case "${1:-}" in
     [ -n "${2:-}" ] || { echo "usage: $0 minion <out-dir>" >&2; exit 2; }
     out="$(mkdir -p "$2" && cd "$2" && pwd)"
     make -C apps/minion ps4
-    pkg="apps/minion/dist/PS4Upload-Minion-${version}-ps4.pkg"
+    pkg="apps/minion/dist/Minion-FAKE99266-${version}.pkg"
     (cd engine && cargo run -q --locked -p ps4upload-fpkg --bin ps4-app-pkg -- \
       check "../$pkg" --content-id UP9000-FAKE99266_00-PS4UPLOADMINION0)
     cp -v "$pkg" "$out/"
@@ -66,7 +67,7 @@ case "${1:-}" in
     out="$(mkdir -p "$2" && cd "$2" && pwd)"
     make -C apps/play release
     make -C apps/play pkg
-    pkg="apps/play/dist/PS4Upload-Play-${version}-ps5.pkg"
+    pkg="apps/play/dist/Play-for-PS5-FAKE99265-${version}.pkg"
     node scripts/check-play-version.mjs --dist --pkg "$pkg"
     bash apps/play/tools/ps5-pkg.sh check "$version" "$pkg"
     cp -v "apps/play/dist/PS4Upload-Play-${version}-ps5.zip" "$pkg" "$out/"

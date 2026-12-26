@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn the_newest_reports_are_kept_and_given() {
-        let tmp = std::env::temp_dir().join(format!("ps4u-crash-reports-{}", std::process::id()));
+        let tmp = crate::test_tmp::temp_path(format!("ps4u-crash-reports-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let dir = tmp.join(DIR);
         std::fs::create_dir_all(&dir).unwrap();

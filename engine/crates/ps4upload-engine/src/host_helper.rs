@@ -145,7 +145,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_helper_is_sent_once_and_waited_for() {
-        let dir = std::env::temp_dir().join(format!("ps4up-host-helper-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4up-host-helper-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let elf = dir.join("ps4upload.elf");
         let image = b"\x7FELF..PS4UPLOAD_HELPER_VERSION=0.1.0;".to_vec();

@@ -609,6 +609,22 @@ async fn install_a_package_from_the_ps4s_drive() {
     assert_eq!(st["ok"], true, "{st}");
     assert_eq!(st["transferred"], 5_000_000);
     assert_eq!(st["length"], 5_000_000);
+    // A download of it is on the PS4's list already: refused, but that is no installed game, and
+    // "install over it" asks for nothing more.
+    unsafe { ffi::ctest_mark_listed(CString::new(cid).unwrap().as_ptr()) };
+    for over in ["0", "1"] {
+        let r = text(
+            &c,
+            gen::METHOD_PKG_INSTALL,
+            json!({"op":"start","path": pkg, "over": over}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(r["err"], "refused", "{r}");
+        assert_eq!(r["code"], "0x80990015");
+        assert_eq!(r["already_installed"], false);
+    }
+    unsafe { ffi::ctest_mark_listed(c"".as_ptr()) };
     // Already installed: the installer's own code, called out.
     unsafe { ffi::ctest_mark_installed(CString::new(cid).unwrap().as_ptr()) };
     let r = text(

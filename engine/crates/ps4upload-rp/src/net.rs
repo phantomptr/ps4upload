@@ -39,6 +39,15 @@ pub fn read_to_end_capped_into<R: io::Read>(r: R, cap: u64, out: &mut Vec<u8>) -
     Ok(())
 }
 
+/// The address to use of those a name has: an IPv4 one when there is any. Some networks (a phone's
+/// hotspot) put a made-up IPv6 one first, and what is sent from an IPv4 socket never gets there.
+pub(crate) fn ipv4_first(
+    addrs: impl Iterator<Item = std::net::SocketAddr>,
+) -> Option<std::net::SocketAddr> {
+    let all: Vec<_> = addrs.collect();
+    all.iter().find(|a| a.is_ipv4()).or(all.first()).copied()
+}
+
 /// The console's address alone: a `:port` suffix and IPv6 brackets taken off.
 pub fn console_host(host: &str) -> String {
     let h = host.trim();
@@ -54,6 +63,15 @@ pub fn console_host(host: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_with_both_kinds_of_address_is_reached_by_ipv4() {
+        let six: std::net::SocketAddr = "[64:ff9b::cb00:7105]:9295".parse().unwrap();
+        let four: std::net::SocketAddr = "203.0.113.5:9295".parse().unwrap();
+        assert_eq!(ipv4_first([six, four].into_iter()), Some(four));
+        assert_eq!(ipv4_first([six].into_iter()), Some(six));
+        assert_eq!(ipv4_first([].into_iter()), None);
+    }
     use std::time::Duration;
 
     #[test]

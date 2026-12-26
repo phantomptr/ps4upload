@@ -363,7 +363,7 @@ mod tests {
     /// extract writes because the PS4 could not be asked.
     #[tokio::test]
     async fn an_extract_counts_as_running_while_the_ps4_cannot_say() {
-        let dir = std::env::temp_dir().join(format!("ps4u-extracts-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-extracts-{}", std::process::id()));
         let c = ps4upload_ava1::Client::open(&dir).unwrap();
         // A port nothing listens on.
         let port = {

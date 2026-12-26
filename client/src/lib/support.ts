@@ -8,6 +8,8 @@ export const X_URL = "https://x.com/phantomptr";
 /** The author on X, the same in every language. */
 export const X_HANDLE = "@phantomptr";
 export const GITHUB_URL = "https://github.com/phantomptr/ps4upload";
+/** A security problem: a private report that only the maintainers can read. */
+export const SECURITY_REPORT_URL = `${GITHUB_URL}/security/advisories/new`;
 /** The website (GitHub Pages, site/). */
 export const SITE_URL = "https://ps4upload.phantomptr.com";
 

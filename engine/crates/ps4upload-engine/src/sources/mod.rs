@@ -112,7 +112,7 @@ pub struct Page {
     pub next_cursor: Option<String>,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum RemoteError {
     #[error("{0}")]
     BadPath(String),
@@ -319,7 +319,7 @@ pub(crate) fn now_ms() -> u128 {
 #[cfg(test)]
 pub(crate) fn test_dir(tag: &str) -> std::path::PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
-    let d = std::env::temp_dir().join(format!(
+    let d = crate::test_tmp::temp_path(format!(
         "ps4upload-sources-{tag}-{}-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::SeqCst),

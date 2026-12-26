@@ -587,6 +587,19 @@ fn too_many(e: &RemoteError) -> bool {
         return false;
     };
     let m = m.to_ascii_lowercase();
+    // Shut out for wrong passwords: asking again only makes that longer.
+    let shut_out = [
+        "login fail",
+        "failed login",
+        "login attempt",
+        "password",
+        "authentication",
+        "banned",
+        "blocked",
+    ];
+    if shut_out.iter().any(|w| m.contains(w)) && !m.contains("connect") {
+        return false;
+    }
     m.contains("[421]") || m.contains("too many") || m.contains("maximum number of")
 }
 
@@ -2396,8 +2409,16 @@ mod tests {
             RemoteError::Unreachable("h:21: Invalid response: [421] Too many connections (8) from this IP".into()),
             RemoteError::Auth("530 Sorry, the maximum number of connections (3) for your host are already connected.".into()),
             RemoteError::Io("There are too many connected users, please try later.".into()),
+            RemoteError::Auth("530 Login failed: too many connections".into()),
         ] {
             assert!(too_many(&full), "{full}");
+        }
+        for shut_out in [
+            "h:21: Invalid response: [421] Temporarily banned for too many failed login attempts",
+            "530 Too many login failures",
+            "[421] Too many authentication failures, blocked for 10 minutes",
+        ] {
+            assert!(!too_many(&RemoteError::Auth(shut_out.into())), "{shut_out}");
         }
         assert!(!too_many(&RemoteError::Auth("530 Login incorrect.".into())));
         assert!(!too_many(&RemoteError::NotFound("too many".into())));

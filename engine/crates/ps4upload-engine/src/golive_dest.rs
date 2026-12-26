@@ -684,12 +684,14 @@ static STORE_ERROR: Mutex<Option<String>> = Mutex::new(None);
 
 /// The folder they live in. Tests keep to one of their own.
 fn store_dir() -> Option<PathBuf> {
-    if cfg!(test) {
-        return Some(
-            std::env::temp_dir().join(format!("ps4upload-golive-store-{}", std::process::id())),
-        );
-    }
-    ps4upload_core::state_dir::state_dir()
+    #[cfg(test)]
+    let dir = Some(crate::test_tmp::temp_path(format!(
+        "ps4upload-golive-store-{}",
+        std::process::id()
+    )));
+    #[cfg(not(test))]
+    let dir = ps4upload_core::state_dir::state_dir();
+    dir
 }
 
 /// The saved destinations (in the engine's data folder).

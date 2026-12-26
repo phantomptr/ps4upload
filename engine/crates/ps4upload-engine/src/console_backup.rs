@@ -516,10 +516,11 @@ pub fn checklist(manifest: &Value) -> String {
          1. Set up the PS4 again and create the same local users, in the same order:\n{users}\n\
          2. Run the jailbreak and GoldHEN again, then send the helper from the app (Home).\n\
          3. If a user was activated offline before, open Users in the app and activate it again\n   \
-            with the same account ID (listed above), so its saves and Remote Play keep working.\n\
+            with the same account ID (listed above), so its saves and Remote Play keep working.\n   \
+            The restore finds the user by it.\n\
          4. Install your games again (Install, or Library).\n\
          5. For each game, start it once so the user has a save folder, close it, then use Saves ›\n   \
-            Restore with the backup under `saves/<title>/`. Saves only go back to the same PS4.\n\
+            Restore with the folder `saves/<title>` of this backup. Saves only go back to the same PS4.\n\
          6. `system/` holds the home screen's databases, the users' system folders and settings as\n   \
             they were: they are for reference and for a bug report. Do not copy them back onto the\n   \
             PS4 by hand.\n\n\

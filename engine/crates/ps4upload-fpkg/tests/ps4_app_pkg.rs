@@ -110,6 +110,6 @@ fn plain_elf_eboot_is_refused() {
     assert!(!out.exists());
 }
 
-// Test scratch paths removed when the test process exits (src/test_tmp.rs).
-#[path = "../src/test_tmp.rs"]
+// Test scratch paths removed when the test process exits (engine/test-support/test_tmp.rs).
+#[path = "../../../test-support/test_tmp.rs"]
 mod test_tmp;

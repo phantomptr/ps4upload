@@ -68,7 +68,7 @@ async fn next_event(sub: &mut tokio::sync::broadcast::Receiver<Value>, key: &str
 }
 
 fn temp_dir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!(
+    let d = crate::test_tmp::temp_path(format!(
         "ps4upload-play-app-{tag}-{}-{}",
         std::process::id(),
         random_hex(4).unwrap()

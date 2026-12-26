@@ -997,7 +997,7 @@ async fn games_cheats_payloads_and_saves() {
     let r = post(&t, "/minion/payloads/send", "id=nope&path=%2Fbin%2Fsh").await;
     assert!(r.text.contains("no such payload"));
 
-    let dir = std::env::temp_dir().join(format!("ps4upload-minion-saves-{}", std::process::id()));
+    let dir = crate::test_tmp::temp_path(format!("ps4upload-minion-saves-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("CUSA00001/20261208-140359/1")).unwrap();
     let mut m = minion_on(PS4);
     m.backups = dir.clone();
@@ -1245,7 +1245,7 @@ async fn put(m: &Arc<Minion>, body: Value) -> (StatusCode, Value) {
 
 #[tokio::test]
 async fn the_switch_needs_a_ps4_and_keeps_what_it_is_given() {
-    let dir = std::env::temp_dir().join(format!("ps4upload-minion-set-{}", std::process::id()));
+    let dir = crate::test_tmp::temp_path(format!("ps4upload-minion-set-{}", std::process::id()));
     let m = Arc::new(Minion::load(Some(&dir)));
     let (s, v) = put(&m, json!({ "enabled": true })).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
@@ -1315,7 +1315,8 @@ async fn minion_preview() {
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(19190);
-    let dir = std::env::temp_dir().join(format!("ps4upload-minion-preview-{}", std::process::id()));
+    let dir =
+        crate::test_tmp::temp_path(format!("ps4upload-minion-preview-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("CUSA00001/20261208-140359/1")).unwrap();
     let mut m = minion_on(PS4);
     m.backups = dir;

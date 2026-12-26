@@ -91,12 +91,16 @@ impl Connector for RealConnector {
 /// Connection id → (its session, when it was last used).
 type Sessions = HashMap<String, (Arc<dyn RemoteFs>, Instant)>;
 
+/// Held while signing in: when the last sign-in failed, and why.
+type Turn = Arc<tokio::sync::Mutex<Option<(Instant, RemoteError)>>>;
+
 pub struct Pool {
     connector: Box<dyn Connector>,
     entries: Mutex<Sessions>,
     connects: AtomicUsize,
-    /// One sign-in at a time per connection: readers that lost it together share the new one.
-    signing_in: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// One sign-in at a time per connection: readers that lost it together share the new one, and
+    /// what went wrong when there is none.
+    signing_in: Mutex<HashMap<String, Turn>>,
     /// Bumped by every `invalidate`: a sign-in that started before an edit or delete must not
     /// keep its session (made with the old settings) after it.
     generation: AtomicU64,
@@ -136,20 +140,32 @@ impl Pool {
             let mut all = self.signing_in.lock().unwrap_or_else(|e| e.into_inner());
             Arc::clone(all.entry(id.to_string()).or_default())
         };
-        let _turn = turn.lock().await;
+        let asked = Instant::now();
+        let mut failed = turn.lock().await;
         if let Some(fs) = self.signed_in(id) {
             return Ok(fs);
+        }
+        // Tried and failed while this one waited: that is its answer too. A server that says nothing
+        // takes half a minute each time, and they would wait for each other.
+        if let Some((_, e)) = failed.as_ref().filter(|(at, _)| *at >= asked) {
+            return Err(e.clone());
         }
         // Read after the wait: the connection may have been edited or deleted meanwhile.
         let started = self.generation.load(Ordering::SeqCst);
         let Some((conn, secret)) = store.get(id) else {
             return Err(RemoteError::UnknownConnection(id.to_string()));
         };
-        let fs = self
-            .connector
-            .connect(&conn, &secret)
-            .await
-            .map_err(|e| scrub(e, &secret))?;
+        let fs = match self.connector.connect(&conn, &secret).await {
+            Ok(fs) => fs,
+            Err(e) => {
+                let e = scrub(e, &secret);
+                // Not for a connection that was edited meanwhile: the next one tries the new one.
+                *failed = (self.generation.load(Ordering::SeqCst) == started)
+                    .then(|| (Instant::now(), e.clone()));
+                return Err(e);
+            }
+        };
+        *failed = None;
         self.connects.fetch_add(1, Ordering::SeqCst);
         let mut entries = self.lock();
         // Checked under the lock `invalidate` takes, so an edit can't slip in between.
@@ -676,6 +692,44 @@ mod tests {
         // With nothing in between, the new session is kept as before.
         pool.fs(&store, &id).await.unwrap();
         assert_eq!(pool.connects(), 2);
+    }
+
+    /// Fails every sign-in, slowly.
+    struct DeadConnector(Arc<AtomicUsize>);
+
+    #[async_trait::async_trait]
+    impl Connector for DeadConnector {
+        async fn connect(
+            &self,
+            _conn: &Connection,
+            _secret: &Secret,
+        ) -> Result<Arc<dyn RemoteFs>, RemoteError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            Err(RemoteError::Unreachable("nas:21".into()))
+        }
+    }
+
+    /// Readers that wait for a sign-in that fails get its answer: each trying for itself would
+    /// take a dead server's half minute as many times as there are readers.
+    #[tokio::test]
+    async fn a_failed_sign_in_is_the_answer_of_all_who_waited_for_it() {
+        let tries = Arc::new(AtomicUsize::new(0));
+        let store = Store::open(&crate::sources::store::test_dir()).unwrap();
+        let pool = Pool::new(Box::new(DeadConnector(Arc::clone(&tries))));
+        let id = store
+            .add(conn("NAS", Protocol::Ftp), Secret::None)
+            .unwrap()
+            .conn
+            .id;
+        let all = futures_util::future::join_all((0..8).map(|_| pool.fs(&store, &id))).await;
+        assert!(all
+            .iter()
+            .all(|r| matches!(r, Err(RemoteError::Unreachable(_)))));
+        assert_eq!(tries.load(Ordering::SeqCst), 1);
+        // Asked anew, it is tried anew.
+        assert!(pool.fs(&store, &id).await.is_err());
+        assert_eq!(tries.load(Ordering::SeqCst), 2);
     }
 
     /// A walk the user stopped is not a dropped connection: the session stays, and the server

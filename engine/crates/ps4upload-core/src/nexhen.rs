@@ -238,7 +238,7 @@ fn http(
     let target = addr
         .to_socket_addrs()
         .map_err(err)?
-        .next()
+        .min_by_key(|a| !a.is_ipv4())
         .ok_or_else(|| format!("{addr}: no address"))?;
     let mut s = std::net::TcpStream::connect_timeout(&target, PROBE_CONNECT).map_err(err)?;
     s.set_write_timeout(Some(io)).map_err(err)?;

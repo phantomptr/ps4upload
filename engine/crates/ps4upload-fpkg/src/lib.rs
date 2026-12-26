@@ -132,4 +132,5 @@ mod prealloc_tests {
 
 // Test scratch paths removed when the test process exits.
 #[cfg(test)]
+#[path = "../../../test-support/test_tmp.rs"]
 mod test_tmp;

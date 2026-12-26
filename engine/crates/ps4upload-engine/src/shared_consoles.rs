@@ -221,7 +221,7 @@ mod tests {
     /// A damaged list is not an empty one: it is kept before the next save.
     #[test]
     fn a_damaged_list_is_kept_aside() {
-        let dir = std::env::temp_dir().join(format!("ps4u-consbad-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-consbad-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(FILE), b"{\"consoles\": [cut").unwrap();
         assert_eq!(read(&dir).unwrap(), Doc::default());
@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn a_save_made_from_an_old_list_is_refused() {
-        let dir = std::env::temp_dir().join(format!("ps4u-shared-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-shared-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let one = vec![SavedConsole {
             addr: "192.168.1.5".into(),

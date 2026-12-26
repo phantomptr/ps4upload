@@ -127,7 +127,9 @@ test("a PS4 that doesn't answer: Home says so, and Look for it finds it at its n
   allow(/status of 502/);
   const at = "192.0.2.77";
   let on = false;
+  let vpn: string | null = null;
   const asked = await mockEngine(page, (path, req) => {
+    if (path === "/api/net/way") return { body: { vpn, same_network: true, own: "192.0.2.9" } };
     if (path === "/api/ps4/status" && !req.url().includes(at)) return { status: 502, body: { error: "no answer", reason: "unreachable" } };
     if (path === "/api/consoles/discover") return { body: { consoles: on ? [{ addr: at, name: "PS4-123", helper_running: true }] : [] } };
     return undefined;
@@ -137,6 +139,9 @@ test("a PS4 that doesn't answer: Home says so, and Look for it finds it at its n
   const panel = page.getByTestId("home-console");
   await panel.getByRole("button", { name: "Look for it" }).click();
   await expect(panel.getByTestId("console-look-result")).toContainText("It wasn't found.");
+  vpn = "wg0";
+  await panel.getByRole("button", { name: "Look for it" }).click();
+  await expect(panel.getByTestId("console-look-result")).toContainText("A VPN is in the way (wg0)");
   on = true;
   await panel.getByRole("button", { name: "Look for it" }).click();
   await expect(panel.getByTestId("console-look-result")).toContainText(`answers at ${at}`);

@@ -997,7 +997,7 @@ mod tests {
 
     #[test]
     fn history_files_are_per_console_and_trimmed() {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_tmp::temp_path(format!(
             "ps4u-install-history-{}-{}",
             std::process::id(),
             now()

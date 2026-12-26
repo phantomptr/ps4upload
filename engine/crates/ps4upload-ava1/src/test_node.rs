@@ -24,6 +24,9 @@ use ava1::wire::{FrameMessage, Message};
 use crate::client::Client;
 use crate::gen;
 
+#[path = "../../../test-support/test_tmp.rs"]
+mod test_tmp;
+
 /// The node's name and the version its `node.status` reports.
 pub const NODE_NAME: &str = "test-ps4";
 pub const NODE_VERSION: &str = "0.1.0-test";
@@ -1018,10 +1021,11 @@ fn err(code: u16, text: &str) -> RpcReply {
     }
 }
 
-/// A fresh scratch folder under the system temp folder, removed when the node is dropped.
+/// A fresh scratch folder under the system temp folder, removed when the node is dropped, and again
+/// when the test process ends: an engine still writing its data folder in it can make it anew.
 fn scratch() -> PathBuf {
     static N: AtomicU64 = AtomicU64::new(0);
-    let p = std::env::temp_dir().join(format!(
+    let p = test_tmp::temp_path(format!(
         "ps4upload-test-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)

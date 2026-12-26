@@ -56,7 +56,7 @@ describe("package kind in words", () => {
 describe("codes", () => {
   it("already installed codes", () => {
     expect(isAlreadyInstalledCode("0x80990088")).toBe(true);
-    expect(isAlreadyInstalledCode("0x80990015")).toBe(true);
+    expect(isAlreadyInstalledCode("0x80990015")).toBe(false);
     expect(isAlreadyInstalledCode("80990088")).toBe(true);
     expect(isAlreadyInstalledCode("0X80990088")).toBe(true);
     expect(isAlreadyInstalledCode("0x80990001")).toBe(false);

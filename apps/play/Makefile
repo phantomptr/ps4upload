@@ -6,7 +6,7 @@
 #   make -C apps/play ps4-pkg   only the PS4 package, from an already compiled play.elf
 #   make -C apps/play           the PS5 build: dist/FAKE99265/ (Docker on macOS or Linux)
 #   make -C apps/play release   also dist/PS4Upload-Play-<version>-ps5.zip
-#   make -C apps/play pkg       dist/PS4Upload-Play-<version>-ps5.pkg from dist/FAKE99265/ (after a
+#   make -C apps/play pkg       dist/Play-for-PS5-FAKE99265-<version>.pkg from dist/FAKE99265/ (after a
 #                               build): a PS5 package for PS5s that install fake packages; needs
 #                               cargo and git (tools/ps5-pkg.sh)
 #   make -C apps/play test      host unit tests + the app's network code against a stand-in
@@ -72,7 +72,7 @@ release:
 # folder's own content id and title id, and its param.json must say VERSION. Read back and
 # checked before it is kept.
 PLAY_VERSION = $(shell tr -d '[:space:]' < ../../VERSION)
-PLAY_PKG = dist/PS4Upload-Play-$(PLAY_VERSION)-ps5.pkg
+PLAY_PKG = dist/Play-for-PS5-FAKE99265-$(PLAY_VERSION).pkg
 pkg:
 	bash tools/ps5-pkg.sh build $(PLAY_VERSION) $(PLAY_PKG)
 

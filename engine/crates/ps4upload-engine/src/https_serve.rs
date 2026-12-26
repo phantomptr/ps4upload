@@ -415,7 +415,7 @@ mod tests {
     #[test]
     fn the_private_key_is_private_from_the_start() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_tmp::temp_path(format!(
             "ps4u-https-key-{}-{}",
             std::process::id(),
             crate::logs::now_ms()
@@ -440,7 +440,7 @@ mod tests {
 
     #[test]
     fn a_certificate_is_kept_until_it_misses_a_name() {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = crate::test_tmp::temp_path(format!(
             "ps4u-https-{}-{}",
             std::process::id(),
             crate::logs::now_ms()

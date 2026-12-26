@@ -607,7 +607,7 @@ pub(crate) mod test {
     /// A file that broke off goes on with its job, once, and a file changed since does not.
     #[test]
     fn a_broken_off_upload_goes_on_with_its_job() {
-        let dir = std::env::temp_dir().join(format!("ps4u-unfinished-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-unfinished-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("big.bin");
         std::fs::write(&f, b"0123456789").unwrap();

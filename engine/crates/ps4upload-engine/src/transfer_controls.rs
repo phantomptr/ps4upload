@@ -239,7 +239,7 @@ mod files_tests {
 
     #[test]
     fn a_folders_files_are_listed_by_their_path_in_it() {
-        let d = std::env::temp_dir().join(format!("ps4u-files-{}", std::process::id()));
+        let d = crate::test_tmp::temp_path(format!("ps4u-files-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("Game/sce_sys")).unwrap();
         std::fs::write(d.join("Game/eboot.bin"), b"12345").unwrap();

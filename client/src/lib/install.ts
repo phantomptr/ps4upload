@@ -70,16 +70,14 @@ export interface InstallItem {
   problem?: InstallProblem;
 }
 
-/** The PS4's codes for "this is already installed". */
-const ALREADY_CODES: ReadonlySet<string> = new Set([
-  "0x80990088",
-  "0x80990015",
-]);
+/** The PS4's code for "this is already installed". Not 0x80990015: that is an earlier download of
+ *  the package on the PS4's list, and uninstalling the game does not help then. */
+const ALREADY_CODE = "0x80990088";
 
 export function isAlreadyInstalledCode(code: string | undefined): boolean {
   if (!code) return false;
   const c = code.trim().toLowerCase();
-  return ALREADY_CODES.has(c.startsWith("0x") ? c : `0x${c}`);
+  return (c.startsWith("0x") ? c : `0x${c}`) === ALREADY_CODE;
 }
 
 /** A status error code that means nothing went wrong. */

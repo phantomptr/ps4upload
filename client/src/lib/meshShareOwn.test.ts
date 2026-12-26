@@ -2,15 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installWindowStub } from "../test-utils/storage";
 
 const docs = vi.hoisted(() => new Map<string, { rev: number; doc: Record<string, unknown> }>());
+const off = vi.hoisted(() => new Set<string>());
+/** Called before a document is written. */
+const onPut = vi.hoisted(() => ({ run: null as null | ((name: string) => void) }));
 const calls = vi.hoisted(() => [] as string[]);
 vi.mock("../api/mesh", () => ({
   meshDocGet: async (a: string, name: string) => {
     calls.push(`get ${a} ${name}`);
+    if (off.has(a)) throw new Error("no answer");
     const d = docs.get(`${a} ${name}`);
     return { supported: true, rev: d?.rev ?? 0, doc: d?.doc ?? null };
   },
   meshDocPut: async (a: string, name: string, base: number, doc: Record<string, unknown>) => {
     calls.push(`put ${a} ${name}`);
+    onPut.run?.(name);
     docs.set(`${a} ${name}`, { rev: base + 1, doc });
     return { supported: true, saved: true, rev: base + 1 };
   },
@@ -39,6 +44,8 @@ async function app(own: Record<string, string>, selected: string) {
 let stop: (() => void) | undefined;
 beforeEach(() => {
   docs.clear();
+  off.clear();
+  onPut.run = null;
   calls.length = 0;
 });
 afterEach(() => stop?.());
@@ -89,6 +96,90 @@ describe("what goes onto a PS4", () => {
     own.getState().set(HOME, false);
     await settle();
     expect(docs.get(`${HOME} state`)?.doc.m).toEqual({});
+  });
+
+  it("what the person's other devices put there goes too when the switch goes off", async () => {
+    const { share, own } = await app({ [HOME]: "" }, HOME);
+    docs.set(`${HOME} state`, { rev: 3, doc: { v: 2, m: { "p:nav.pinned": { v: "[]", h: by("phone") }, "c:192.0.2.99": { v: null, h: by("phone") } } } });
+    stop = share.startMeshShare();
+    await settle();
+    expect(Object.keys(docs.get(`${HOME} state`)?.doc.m as object)).toContain("p:nav.pinned");
+    own.getState().set(HOME, false);
+    await settle();
+    expect(docs.get(`${HOME} state`)?.doc.m).toEqual({});
+  });
+
+  it("what an older app put back is taken out again a day later", async () => {
+    const mine = { rev: 3, doc: { v: 2, m: { "p:nav.pinned": { v: "[]", h: by("me") } } } };
+    docs.set(`${FRIEND} state`, mine);
+    const { share } = await app({}, HOME);
+    await share.takeBack(FRIEND);
+    expect(docs.get(`${FRIEND} state`)?.doc.m).toEqual({});
+    docs.set(`${FRIEND} state`, mine);
+    await share.takeBack(FRIEND);
+    expect(docs.get(`${FRIEND} state`)?.doc.m).toEqual(mine.doc.m);
+    const day = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 25 * 3600_000);
+    await share.takeBack(FRIEND);
+    day.mockRestore();
+    expect(docs.get(`${FRIEND} state`)?.doc.m).toEqual({});
+  });
+
+  it("a PS4 that is removed from the list keeps nothing", async () => {
+    const { share } = await app({ [HOME]: "" }, HOME);
+    docs.set(`${HOME} backups`, { rev: 1, doc: { v: 1, list: [{ slot: 1, app: "me", name: "Mac", at: 1, keys: 1 }] } });
+    docs.set(`${HOME} backup-01`, { rev: 1, doc: { app: "me", meta: {}, local_storage: { a: "b" } } });
+    stop = share.startMeshShare();
+    await settle();
+    (await import("../state/forgetConsole")).forgetConsole(HOME);
+    await settle();
+    expect(docs.get(`${HOME} state`)?.doc.m).toEqual({});
+    expect(docs.get(`${HOME} backup-01`)?.doc).toEqual({});
+    // Once: a PS4 that is off the list is left alone.
+    const looks = calls.length;
+    window.dispatchEvent?.(new Event("focus"));
+    await share.takeBack(FRIEND);
+    await settle();
+    expect(calls.slice(looks).filter((c) => c.includes(HOME))).toEqual([]);
+  });
+
+  it("one that doesn't answer when it is removed is told about, and cleared when it is back on the list", async () => {
+    const { share, consoles } = await app({ [HOME]: "" }, HOME);
+    stop = share.startMeshShare();
+    await settle();
+    off.add(HOME);
+    (await import("../state/forgetConsole")).forgetConsole(HOME);
+    await settle();
+    const { useToasts } = await import("../state/toasts");
+    expect(useToasts.getState().toasts.map((t) => t.text).join()).toContain(HOME);
+    off.clear();
+    consoles.getState().add(HOME);
+    await share.takeBack(HOME);
+    expect(docs.get(`${HOME} state`)?.doc.m).toEqual({});
+  });
+
+  it("a backup that is being written when the switch goes off does not stay", async () => {
+    const { own } = await app({ [HOME]: "" }, HOME);
+    const { saveConsoleBackup } = await import("./settingsBackup");
+    const { isOwnConsole } = await import("../state/ownConsoles");
+    onPut.run = (name) => {
+      if (name !== "backup-01") return;
+      onPut.run = null;
+      own.getState().set(HOME, false);
+      docs.set(`${HOME} backups`, { rev: 9, doc: { v: 1, list: [] } });
+    };
+    const bundle = { meta: { generated_at_ms: 5 }, local_storage: { a: "b" } } as never;
+    expect(await saveConsoleBackup(HOME, "me", "Mac", bundle, () => isOwnConsole(HOME))).toBe(false);
+    expect(docs.get(`${HOME} backup-01`)?.doc).toEqual({});
+  });
+
+  it("a mark made before the PS4's ID was known is not taken to another address", async () => {
+    const { own } = await app({ [HOME]: "", [FRIEND]: "" }, HOME);
+    window.localStorage.setItem("ps4upload.console_ids.v1", JSON.stringify({ [FRIEND]: "bb" }));
+    own.getState().learnIds();
+    expect(own.getState().own).toEqual({ [HOME]: "", [FRIEND]: "bb" });
+    own.getState().move(HOME, "192.0.2.30");
+    own.getState().move(FRIEND, "192.0.2.31");
+    expect(own.getState().own).toEqual({ "192.0.2.31": "bb" });
   });
 
   it("another PS4 at the same address is not the one that was marked", async () => {

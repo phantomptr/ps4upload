@@ -531,7 +531,7 @@ mod tests {
 
     #[test]
     fn the_engines_own_settings_folder_is_left_out_and_nothing_else() {
-        let base = std::env::temp_dir().join(format!("ps4u-own-{}", std::process::id()));
+        let base = crate::test_tmp::temp_path(format!("ps4u-own-{}", std::process::id()));
         let root = base.join("root");
         for d in [
             "root/.ps4upload",
@@ -608,7 +608,7 @@ mod tests {
 
     #[test]
     fn a_folder_lists_folders_first_and_hides_dot_names() {
-        let dir = std::env::temp_dir().join(format!("ps4u-localfs-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-localfs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Zeta")).unwrap();
         std::fs::write(dir.join("alpha.pkg"), b"12345").unwrap();

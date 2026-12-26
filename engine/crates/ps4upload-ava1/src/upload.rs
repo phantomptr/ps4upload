@@ -636,6 +636,10 @@ pub(crate) async fn send(
             {
                 let durable = progress.bytes_durable.load(Ordering::Relaxed);
                 quiet = quiet_for(quiet, tried.elapsed(), durable > durable_seen);
+                if durable > durable_seen {
+                    // Data came: "busy" answers are counted from here again.
+                    (busy, wait) = (0, first_wait);
+                }
                 durable_seen = durable_seen.max(durable);
                 if tuning.quiet_limit.is_some_and(|limit| quiet >= limit) {
                     return Err(fail(QUIET, message));

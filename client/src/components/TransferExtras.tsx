@@ -56,6 +56,7 @@ function dismissedNow(): boolean {
 
 const HINT_KEY: Record<SlowCause, string> = {
   network: "netdoctor.hint.untested",
+  hundred: "netdoctor.hint.hundred",
   source: "netdoctor.hint.cause_source",
   disk: "transfer_slow_cause_disk",
   workers: "transfer_slow_cause_workers",
@@ -92,7 +93,7 @@ export function SlowTransferHint({ t }: { t: Transfer }) {
   const speed = formatSpeed(t.speedBps);
   const cap = capMbps ? (Number.isInteger(capMbps) ? String(capMbps) : capMbps.toFixed(1)) : "";
   const because = tr(HINT_KEY[cause], { speed, cap });
-  const lead = cause === "network" ? null : tr("netdoctor.hint.runs_at", { speed });
+  const lead = cause === "network" || cause === "hundred" ? null : tr("netdoctor.hint.runs_at", { speed });
   return (
     <div
       className="flex flex-wrap items-center gap-2 rounded-[var(--radius-field)] border border-[var(--color-border)] px-3 py-2 text-xs"

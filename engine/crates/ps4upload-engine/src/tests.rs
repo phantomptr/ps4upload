@@ -612,7 +612,7 @@ pub(crate) struct TempDir(pub(crate) std::path::PathBuf);
 
 impl TempDir {
     pub(crate) fn new(tag: &str) -> TempDir {
-        let p = std::env::temp_dir().join(format!(
+        let p = crate::test_tmp::temp_path(format!(
             "ps4upload-test-{tag}-{}-{:?}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -3041,6 +3041,18 @@ fn fake_install_api(uninstalls: Arc<std::sync::atomic::AtomicUsize>) -> Router {
                 )
                     .into_response();
             }
+            if src.ends_with("listed.pkg") {
+                return (
+                    StatusCode::CONFLICT,
+                    Json(json!({
+                        "error": "the PS4 refused it (code 0x80990015)",
+                        "reason": "refused",
+                        "code": "0x80990015",
+                        "title_id": "CUSA00003",
+                    })),
+                )
+                    .into_response();
+            }
             Json(json!({
                 "ok": true, "task": "7", "content_id": "UP0000-CUSA00002_00-AAAAAAAAAAAAAAAA",
                 "title_id": "CUSA00002", "type": "PS4GD", "size": 100, "patch": false,
@@ -3115,6 +3127,13 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     assert_eq!(v["code"], "already_installed", "{v}");
     assert_eq!(v["ps4_code"], "0x80990088");
     assert_eq!(v["title_id"], "CUSA00001");
+    // A download of it on the PS4's list already is no installed game: nothing offers to
+    // uninstall one.
+    let (_, v) = req(a, "POST", "/api/queue", &add("/pc/listed.pkg")).await;
+    let id = v["id"].as_str().unwrap().to_string();
+    let v = queue_wait(a, &id, |v| v["status"] == "failed").await;
+    assert_eq!(v["code"], "refused", "{v}");
+    assert_eq!(v["ps4_code"], "0x80990015");
     // A running install cannot pause or be removed; a finished one can be removed.
     let (code, v) = req(
         a,
@@ -3398,7 +3417,7 @@ fn only_the_ps4s_own_code_is_called_that() {
 
 #[test]
 fn the_queue_comes_back_after_a_restart() {
-    let dir = std::env::temp_dir().join(format!("ps4u-queue-{}", std::process::id()));
+    let dir = crate::test_tmp::temp_path(format!("ps4u-queue-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join(queue::FILE);
@@ -3660,7 +3679,9 @@ async fn a_save_backup_keeps_only_what_it_read_and_restores_only_its_own_game() 
     let node = TestNode::start().await;
     let save = "/user/home/10c8cf6e/savedata/CUSA00001";
     node.put(&format!("{save}/sdimg_SAVE0"), data(3000));
-    let a = start(state(Some(node.client.clone()))).await;
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
     let dest = node.scratch().join("backups");
     let (code, v) = req(
         a,
@@ -4575,6 +4596,13 @@ async fn the_network_check_reads_this_computers_link_and_the_reply_time() {
     assert!(v["reply_samples"].is_number());
     let (code, _) = req(a, "GET", "/api/net/doctor", b"").await;
     assert_eq!(code, 400);
+    // The way there: this computer itself is no home address, so nothing is claimed.
+    let (code, v) = req(a, "GET", "/api/net/way?addr=127.0.0.1", b"").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        (&v["vpn"], &v["same_network"]),
+        (&json!(null), &json!(null))
+    );
 }
 
 mod console_tools;
@@ -4583,7 +4611,7 @@ mod console_tools;
 /// file by file; a path that climbs out and a made-up id are refused; DELETE removes it.
 #[tokio::test]
 async fn a_browser_upload_is_staged_for_the_engine() {
-    let data = std::env::temp_dir().join(format!("ps4u-stage-{}", std::process::id()));
+    let data = crate::test_tmp::temp_path(format!("ps4u-stage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&data);
     std::fs::create_dir_all(&data).unwrap();
     let mut st = state(None);

@@ -599,7 +599,8 @@ pub(crate) mod tests {
 
     #[test]
     fn parses_the_home_screen() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-games-test-{}", std::process::id()));
+        let dir =
+            crate::test_tmp::temp_path(format!("ps4upload-games-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (app, ac) = fixture(&dir);
         let g = parse(&app, Some(&ac)).unwrap();

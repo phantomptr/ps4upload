@@ -145,8 +145,9 @@ jobs:
       # Each test in a process of its own: the engine keeps its rooms, settings and router port once
       # per process, so in one process a test met rooms and phones that others had open.
       # The Play Together hub has its own job (below), which runs whenever its lane is on.
+      # Also fails when a test leaves something in the temp folder.
       - name: tests
-        run: cd engine && cargo nextest run --workspace --exclude ps4upload-hub --locked && cargo test --doc --workspace --exclude ps4upload-hub --locked
+        run: scripts/check-test-tmp-leaks.sh bash -c 'cd engine && cargo nextest run --workspace --exclude ps4upload-hub --locked && cargo test --doc --workspace --exclude ps4upload-hub --locked'
       # UnRAR's licence is GPL-incompatible, so only the separate ps4upload-unrar program may link
       # it (LICENSES/UnRAR-exception.md), and that program holds only our own code and UnRAR.
       - name: UnRAR stays out of the engine
@@ -499,7 +500,7 @@ jobs:
       - name: Every version file matches VERSION
         run: node scripts/update-version.js --check
       - name: Scripts' tests (release, CI, issue triage)
-        run: node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
+        run: scripts/check-test-tmp-leaks.sh node --test scripts/*.test.mjs scripts/release/*.test.mjs scripts/stats/*.test.mjs .github/scripts/*.test.mjs
       - name: shellcheck
         run: |
           shellcheck scripts/release/*.sh

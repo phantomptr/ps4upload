@@ -431,7 +431,7 @@ mod tests {
     use super::*;
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
+        let d = crate::test_tmp::temp_path(format!(
             "ps4u-settings-{tag}-{}-{}",
             std::process::id(),
             crate::logs::now_ms()
@@ -539,7 +539,7 @@ mod tests {
 
     #[test]
     fn a_file_that_cannot_be_read_is_never_written_over() {
-        let dir = std::env::temp_dir().join(format!("ps4u-kept-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4u-kept-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("x.json");
         assert_eq!(read_kept::<Value>(&f).unwrap(), None);

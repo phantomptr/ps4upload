@@ -1010,7 +1010,7 @@ mod tests {
 
     #[test]
     fn what_is_on_is_kept() {
-        let dir = std::env::temp_dir().join(format!("ps4upload-cheats-{}", std::process::id()));
+        let dir = crate::test_tmp::temp_path(format!("ps4upload-cheats-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let live = Live::from_data_dir(Some(&dir));
         let o = |i| On {

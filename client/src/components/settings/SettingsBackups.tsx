@@ -28,7 +28,7 @@ import { backupLabel } from "../../layout/useMeshSync";
 import { useConsolesStore } from "../../state/consoles";
 import { useTr, type Translator } from "../../state/lang";
 import { useMesh } from "../../state/mesh";
-import { ownIn, useOwnConsoles } from "../../state/ownConsoles";
+import { isOwnConsole, ownIn, useOwnConsoles } from "../../state/ownConsoles";
 import { pushNotice } from "../../state/toasts";
 import { useWorkRunning } from "../../state/workRunning";
 import { Button } from "../Button";
@@ -90,7 +90,7 @@ export function SettingsBackups() {
       const label = await backupLabel();
       const b = buildBundle("manual", label);
       await saveEngineBackup(b);
-      if (consoleOk && addr) await saveConsoleBackup(addr, me, label, b);
+      if (consoleOk && addr) await saveConsoleBackup(addr, me, label, b, () => isOwnConsole(addr));
       logAction("settings backed up");
       pushNotice("success", tr("backup_kept"));
     } catch (e) {

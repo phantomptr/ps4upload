@@ -40,7 +40,7 @@ How rooms, routes and easy join work: [docs/ROOMS.md](docs/ROOMS.md),
 make -C apps/play ps4        # dist/PS4Upload-Play-<VERSION>-ps4.pkg (the PS4 app)
 make -C apps/play            # the PS5 build: dist/FAKE99265/
 make -C apps/play release    # also dist/PS4Upload-Play-<VERSION>-ps5.zip (+ .sha256)
-make -C apps/play pkg        # dist/PS4Upload-Play-<VERSION>-ps5.pkg from dist/FAKE99265/
+make -C apps/play pkg        # dist/Play-for-PS5-FAKE99265-<VERSION>.pkg from dist/FAKE99265/
 make -C apps/play test       # host unit tests and the network code against a stand-in engine
 make -C apps/play shots      # every screen as a .bmp in build/host-tests/shots (after a build)
 ```
@@ -76,7 +76,7 @@ package powers the console off.
 - PS4: install `PS4Upload-Play-<VERSION>-ps4.pkg` with your package installer, then open
   PS4Upload Play from the home screen.
 - PS5: copy `dist/FAKE99265/` to `/data/homebrew/FAKE99265` and register it, or install
-  `PS4Upload-Play-<VERSION>-ps5.pkg`.
+  `Play-for-PS5-FAKE99265-<VERSION>.pkg`.
 
 With a file `/data/ps4upload-play/dev` present, the app also reads one command at a time from
 `/data/ps4upload-play/cmd`: `join ADDR PORT CODE`, `nearby ADDR PORT`, `host ADDR PORT`, `pick`,

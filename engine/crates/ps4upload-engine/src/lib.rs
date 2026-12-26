@@ -1097,6 +1097,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/saves/server/fetch", post(saves_server::fetch))
         // The network check and the speed test.
         .route("/api/net/doctor", get(net_doctor::doctor))
+        .route("/api/net/way", get(net_doctor::way))
         .route("/api/net/speed-test", post(net_doctor::speed_start))
         .route("/api/net/speed-test/{id}", get(net_doctor::speed_status))
         .route(
@@ -2296,5 +2297,9 @@ settings (environment):
   PS4UPLOAD_HELPER_ELF   the helper to send (ps4upload.elf)
   PS4UPLOAD_MCP_READ_ONLY  1: AI assistants on /mcp may only look, whatever the app's switch";
 
+// Test scratch paths removed when the test process exits.
+#[cfg(test)]
+#[path = "../../../test-support/test_tmp.rs"]
+mod test_tmp;
 #[cfg(test)]
 mod tests;

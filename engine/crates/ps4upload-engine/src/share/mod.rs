@@ -318,10 +318,14 @@ pub(crate) fn sweep_left_shares() {
 }
 
 fn shares_dir() -> Option<PathBuf> {
-    if cfg!(test) {
-        return Some(std::env::temp_dir().join(format!("ps4u-shares-{}", std::process::id())));
-    }
-    ps4upload_core::state_dir::state_dir().map(|d| d.join("shares"))
+    #[cfg(test)]
+    let dir = Some(crate::test_tmp::temp_path(format!(
+        "ps4u-shares-{}",
+        std::process::id()
+    )));
+    #[cfg(not(test))]
+    let dir = ps4upload_core::state_dir::state_dir().map(|d| d.join("shares"));
+    dir
 }
 
 /// Internet invites were turned off ("Invites work: Only on my Wi-Fi"): the links made before

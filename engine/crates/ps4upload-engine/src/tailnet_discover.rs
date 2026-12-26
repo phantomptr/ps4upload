@@ -487,7 +487,7 @@ mod tests {
     use super::*;
 
     fn client(tag: &str) -> Client {
-        let d = std::env::temp_dir().join(format!("ps4u-tnd-{tag}-{}", std::process::id()));
+        let d = crate::test_tmp::temp_path(format!("ps4u-tnd-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         Client::open(&d).unwrap()
     }

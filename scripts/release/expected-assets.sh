@@ -28,14 +28,20 @@ if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "$#" -ne 1 ]; then
 fi
 
 if (( optional )); then
+  # Up to 14.0.8 all three packages had "PS4" in their names.
+  if [ "$(printf '%s\n' "$v" 14.0.8 | sort -V | tail -1)" = 14.0.8 ]; then
+    play_ps5="PS4Upload-Play-$v-ps5.pkg" minion="PS4Upload-Minion-$v-ps4.pkg"
+  else
+    play_ps5="Play-for-PS5-FAKE99265-$v.pkg" minion="Minion-FAKE99266-$v.pkg"
+  fi
   cat <<EOF
 PS4Upload-$v-android.apk
 PS4Upload-$v-android-armv7.apk
 PS4Upload-$v-ios-unsigned.ipa
 altstore.json
 PS4Upload-Play-$v-ps4.pkg
-PS4Upload-Play-$v-ps5.pkg
-PS4Upload-Minion-$v-ps4.pkg
+$play_ps5
+$minion
 EOF
   exit 0
 fi

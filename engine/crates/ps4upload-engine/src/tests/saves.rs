@@ -494,9 +494,17 @@ async fn moments_change_nothing_about_putting_back_copying_and_removing() {
     let safe = with_moment(a, &safety).await;
     assert_eq!(safe["moment"]["words"], "Chapter 2");
     // What the PS4 has beside the save still says Chapter 2; the save is Chapter 1's.
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    let last = auto_pass(a).await;
-    let third = last["backed_up"][0]["folder"].as_str().unwrap().to_string();
+    // A pass while the restore still writes the key leaves the game to the next one.
+    let mut passes = Vec::new();
+    let third = loop {
+        let last = auto_pass(a).await;
+        if let Some(folder) = last["backed_up"][0]["folder"].as_str() {
+            break folder.to_string();
+        }
+        passes.push(last);
+        assert!(passes.len() < 40, "never backed up: {passes:?}");
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    };
     let three = with_moment(a, &third).await;
     assert_eq!(three["moment"], one["moment"]);
 
