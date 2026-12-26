@@ -199,7 +199,7 @@ for (const where of ["the update banner", "Connection"] as const) {
     await seedConsole(page);
     const seen = await closedPs4(page, { status: { ok: true, version: "0.0.33", paired: true, firmware: "14.00" }, kept: "v0.7" });
     await sendFrom(page);
-    await expect(card(page)).toContainText("It has not been tried on this firmware yet");
+    await expect(card(page)).toContainText("Users report that it works on 13.52 and 14.02");
     await start(page).click();
     await expect(page.getByText("Helper sent", { exact: false }).first()).toBeVisible({ timeout: 15000 });
     await expect(card(page)).toHaveCount(0);
