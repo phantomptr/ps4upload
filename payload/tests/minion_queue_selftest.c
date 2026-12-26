@@ -385,7 +385,7 @@ static void test_runs(void) {
     id = mq_add("smb://" SHARE "/games/missing.pkg", "", 0, err, sizeof err);
     CHECK(id && wait_state(id, MQ_FAILED));
 
-    /* On the PS4: a later part sent alone, and a set without its next part. Asked for as "uninstall and
+    /* On the PS4: a later part sent alone, a set without its next part, and a copy that is cut short. Asked for as "uninstall and
      * install again", nothing is uninstalled for either. */
     {
         static const struct {
@@ -395,6 +395,7 @@ static void test_runs(void) {
             { "Later_2.pkg", "later_part", 50000, 40000 },
             { "Later.pkg.002", "later_part", 50000, 40000 },
             { "Set.pkg.001", "part_missing: Set.pkg.002", 0, 50000 },
+            { "Cut.pkg", "cut_short", 0, FAKE_SIZE - 1000 },
         };
         char dir[PATH_MAX], path[PATH_MAX + 32];
         size_t i;

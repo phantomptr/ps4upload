@@ -549,6 +549,7 @@ static void run(const mq_item_t *it) {
     s.cancelled = quit_cb;
     i = mpk_read_info(msrc_read, &s, s.size, &info, &why);
     size = s.size ? s.size : info.h.size;
+    if (i == 0) msrc_note_cut(&s, &info);
     msrc_close(&s);
     if (i != 0) {
         failf(it->id, "%s", mpk_src_kind(it->src) == MPK_SRC_LOCAL && pkg_parts_bare_later(it->src) ? "later_part" : why);
@@ -804,6 +805,7 @@ int mq_part_text(const mpg_t *pg, const char *err, char *out, size_t cap) {
         { "part_size: ", "pkg_part_size", "This part doesn't have the size it should: {file}. Copy it again, then try again." },
         { "part_foreign: ", "pkg_part_foreign",
           "{file} is a package of its own, not a part of this one. The part that belongs there is missing." },
+        { "cut_short", "install_err_not_a_package", "This isn't a PS4 package, or the copy isn't complete." },
         { "later_part", "pkg_later_part_alone",
           "This file is a later part of a package and can't be installed on its own. Put all the parts in one folder and "
           "install the first one." },

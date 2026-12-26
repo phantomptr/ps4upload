@@ -147,6 +147,8 @@ typedef struct {
 /* Opens a package's source (checked: mpk_src_kind, a saved share, a regular file): 0, or -1 with
  * err a short token ("bad_source", "unknown_share", "not_found", a share's or a download's token). */
 int msrc_open(msrc_t *s, const char *src, char *err, size_t ecap);
+/* After mpk_read_info on it: part_err becomes "cut_short" when the file ends before its header says. */
+void msrc_note_cut(msrc_t *s, const mpk_info_t *info);
 /* mpk_read_fn over an open source (arg: the msrc_t). */
 int msrc_read(void *arg, uint64_t off, void *buf, size_t len);
 void msrc_close(msrc_t *s);

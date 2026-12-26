@@ -879,7 +879,7 @@ pub(crate) async fn text_call_value(
         "not_a_package" => api_err(
             StatusCode::BAD_REQUEST,
             "not_a_package",
-            "this is not a PS4 package",
+            "this is not a PS4 package, or the copy is not complete",
         ),
         "unsupported_type" => api_err(
             StatusCode::BAD_REQUEST,

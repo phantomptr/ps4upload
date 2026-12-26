@@ -45,6 +45,7 @@ export const REUSED = [
   "pkg_later_part_alone",
   "pkg_part_missing",
   "pkg_part_size",
+  "install_err_not_a_package",
   "pkg_part_foreign",
   // Stop install, the fan and USB eject: the same words and warnings as the app's.
   "fan_apply",
