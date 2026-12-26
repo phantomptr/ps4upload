@@ -1,25 +1,96 @@
-<p align="center"><img src="logo.png" width="160" alt="PS4Upload"></p>
-
 # PS4Upload
 
-Fast, resumable uploads and package installs for a jailbroken PS4, from a computer or a phone.
-[![UndefinedLab on Discord](https://img.shields.io/badge/discord-UndefinedLab-5865F2?logo=discord&logoColor=white)](https://discord.gg/fzK3xddtrM)
+<p align="center">
+  <a href="https://ps4upload.phantomptr.com/"><img src="site/assets/og.jpg" alt="PS4Upload: everything for your PS4, in one app." width="100%" /></a>
+</p>
 
-The PS4 sibling of [PS5Upload](https://github.com/phantomptr/ps5upload), built the same way:
+<h3 align="center">Send games to your PS4, manage everything on it, and play it from any screen.</h3>
 
-- **payload/**: the PS4Upload helper, a payload that runs on the PS4 and serves the
-  [AVA1](https://github.com/phantomptr/ava1) protocol on port 9130.
-- **engine/**: the Rust engine that talks to the helper and serves the app's HTTP API
-  (port 19310, so it can run next to PS5Upload's engine on the same computer).
-- **client/**: the desktop and phone app (Tauri 2, React, Vite).
+<p align="center">
+  Free and open source, for a jailbroken PS4. On Windows, macOS, Linux, Android, iPhone or in any browser. In 21 languages.
+</p>
 
-**Archives, unpacked on the way.** Upload a `.zip`, `.7z`, `.rar` or tar (`.tar`, `.tar.gz`, `.tar.xz`,
-`.tar.zst`, `.tar.bz2`) and PS4Upload unpacks it as it sends: the PS4 gets the files, not the
-archive, minus any you choose to leave out. `.rar` works in the desktop app and the Docker
-images, not on a phone.
+<p align="center">
+  <a href="https://github.com/phantomptr/ps4upload/releases/latest"><img alt="Download" height="36" src="https://img.shields.io/badge/⬇_Download-0b72ec?style=for-the-badge&logo=github&logoColor=white" /></a>
+  <a href="https://ps4upload.phantomptr.com/"><img alt="Website" height="36" src="https://img.shields.io/badge/Website-ff5c7a?style=for-the-badge&logo=safari&logoColor=white" /></a>
+  <a href="https://discord.gg/fzK3xddtrM"><img alt="Discord" height="36" src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" /></a>
+  <a href="https://ps4upload.phantomptr.com/faq/"><img alt="Help" height="36" src="https://img.shields.io/badge/Help-8a7dff?style=for-the-badge&logo=readthedocs&logoColor=white" /></a>
+  <a href="https://ps4upload.phantomptr.com/rooms/"><img alt="Play Rooms" height="36" src="https://img.shields.io/badge/Play_Rooms-f59e0b?style=for-the-badge&logo=gamejolt&logoColor=white" /></a>
+</p>
 
-> Early development: every release so far is an early version, and much of it has not been tried
-> on a PS4 yet. The engine's API is described in [API.md](API.md).
+<p align="center">
+  <a href="https://github.com/phantomptr/ps4upload/releases"><img alt="release" src="https://img.shields.io/github/v/release/phantomptr/ps4upload?display_name=tag&sort=semver&color=blue" /></a>
+  <a href="https://github.com/phantomptr/ps4upload/releases"><img alt="downloads" src="https://img.shields.io/github/downloads/phantomptr/ps4upload/total?color=blue" /></a>
+  <a href="https://github.com/phantomptr/ps4upload/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/phantomptr/ps4upload?color=f5b301" /></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3-green" /></a>
+</p>
+
+## What it does
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/transfers-light.webp" />
+        <img src="site/assets/shots/transfers-dark.webp" alt="Uploads: one on its way with its speed and time left, and two waiting." width="100%" />
+      </picture>
+      <h4>📤 Uploads that don't start over</h4>
+      Games, folders and archives. If the connection drops, it goes on where it stopped. If data gets damaged on the way, only that part is sent again.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/games-light.webp" />
+        <img src="site/assets/shots/games-dark.webp" alt="Games: the covers of the games installed on the PS4." width="100%" />
+      </picture>
+      <h4>📚 Your games in one place</h4>
+      Install packages from this computer, a NAS or a link. See versions and sizes, and which updates and add-ons are missing.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/room-light.webp" />
+        <img src="site/assets/shots/room-dark.webp" alt="Your room: a QR code, a link and a friend asking to play." width="100%" />
+      </picture>
+      <h4>👥 Friends join from a link</h4>
+      Share your screen, or let friends play along on your PS4. They only need a browser.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/ask-light.webp" />
+        <img src="site/assets/shots/ask-dark.webp" alt="The Ask bar with a sentence typed in, and a card with one button." width="100%" />
+      </picture>
+      <h4>💬 Say what you want</h4>
+      Press Ctrl+K and type "wake the living room". A card says what will happen, with one button to do it. No AI needed, in 21 languages.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/home-now-light.webp" />
+        <img src="site/assets/shots/home-now-dark.webp" alt="Home while a game uploads: its cover, the speed and the time left." width="100%" />
+      </picture>
+      <h4>🩺 Your PS4 at a glance</h4>
+      What is running, temperatures and free space, for every PS4 you have.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/setup-light.webp" />
+        <img src="site/assets/shots/setup-dark.webp" alt="Play, Set up: a checklist with the done steps ticked." width="100%" />
+      </picture>
+      <h4>🎮 Play from any screen</h4>
+      Remote Play to a computer, phone or browser, with a checklist that takes you there step by step.
+    </td>
+  </tr>
+</table>
+
+**New in 14:** one design shared with [PS5Upload](https://github.com/phantomptr/ps5upload), the bar that does what
+you write, sharing your screen with a friend, automations, alerts on your phone, save backups that show
+their moment, Home Assistant, and Remote Play below firmware 8.00. Every version is in the
+[changelog](CHANGELOG.md).
+
+> **What is tested:** a PS4 Pro with firmware 9.00, and a user plays on 5.05. Many newer parts have been
+> tried only on a pretend PS4 so far. The changelog says so for each of them.
 
 ## What you need on the PS4
 
@@ -93,6 +164,14 @@ turn it on.
 wakes your PS4 at home, starts Play and ends it when you leave. Not tested on a PS4 or in a car yet.
 
 ## Building
+
+PS4Upload has three parts:
+
+- **payload/**: the PS4Upload helper, a payload that runs on the PS4 and serves the
+  [AVA1](https://github.com/phantomptr/ava1) protocol on port 9130.
+- **engine/**: the Rust engine that talks to the helper and serves the app's HTTP API
+  (port 19310, so it can run next to PS5Upload's engine on the same computer), described in [API.md](API.md).
+- **client/**: the desktop and phone app (Tauri 2, React, Vite).
 
 ```bash
 scripts/install-ps4-sdk.sh        # PS4 Payload SDK (and, on macOS, an LLVM folder with ld.lld)
@@ -247,6 +326,9 @@ PS4Upload has its own channels on the [UndefinedLab Discord](https://discord.gg/
 
 - [#ps4upload-chat](https://discord.com/channels/1464735724434624524/1579734397119238214): questions, help and news.
 - [#ps4upload-bugs](https://discord.com/channels/1464735724434624524/1579734427922075748): bug reports (a screenshot or log lines, and your PS4Upload version).
+
+**A security problem?** Please don't post details in public:
+[report it privately](https://github.com/phantomptr/ps4upload/security/advisories/new).
 
 Join the server first with [this invite](https://discord.gg/fzK3xddtrM); the channel links open once you're in.
 

@@ -5,6 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        🔒 **A security problem?** Please don't post it here, issues are public. [Report it privately](https://github.com/phantomptr/ps4upload/security/advisories/new) instead.
+
         Please add **the bug report zip** (best: open **Bug Report** in the app and press **Create report**), or **a screenshot or log lines**, and your **PS4Upload version**, so we can look into it.
         If the problem is on the PS4's own screen, a phone photo of the error works too.
         A report without these is closed automatically, and reopens by itself when you add them.

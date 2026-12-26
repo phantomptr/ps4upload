@@ -11,7 +11,8 @@ gh api -X PATCH "repos/$R" \
   -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
   -F delete_branch_on_merge=true -F allow_auto_merge=false \
   -f squash_merge_commit_title=COMMIT_OR_PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES >/dev/null
-gh api -X PUT "repos/$R/topics" -f 'names[]=homebrew' -f 'names[]=ps4' -f 'names[]=ps4upload' >/dev/null
+topics=(ps4 ps4upload homebrew playstation4 ps4-homebrew ps4-jailbreak goldhen remote-play file-transfer pkg-installer save-manager self-hosted docker mcp rust tauri android ios)
+gh api -X PUT "repos/$R/topics" "${topics[@]/#/-fnames[]=}" >/dev/null
 echo '{"security_and_analysis":{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"}}}' |
   gh api -X PATCH "repos/$R" --input - >/dev/null
 gh api -X PUT "repos/$R/vulnerability-alerts"
