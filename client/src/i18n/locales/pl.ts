@@ -417,6 +417,7 @@ const pl: Translations = {
   err_no_space: "Na PS4 skończyło się wolne miejsce. Zwolnij trochę i spróbuj ponownie.",
   err_no_space_here: "Na tym komputerze brakuje wolnego miejsca na kopię. Zwolnij trochę i spróbuj ponownie.",
   err_download_short: "Pobieranie skończyło się, zanim zapisano cały plik, więc niczego nie zachowano. Sprawdź wolne miejsce na tym urządzeniu i spróbuj ponownie.",
+  err_file_keeps_changing: "Ten plik ciągle zmienia się na PS4, więc nie udało się zrobić pełnej kopii. Zamknij to, co w nim zapisuje, i spróbuj ponownie.",
   err_source: "Nie udało się odczytać pliku na tym komputerze. Sprawdź, czy nadal tam jest, i spróbuj ponownie.",
   err_source_server: "Nie udało się odczytać pliku z serwera. Sprawdź, czy serwer działa i czy plik nadal tam jest, a potem spróbuj ponownie: wysyłanie ruszy od miejsca, w którym stanęło.",
   err_source_names_made_up: "Niektóre nazwy plików wymyślił udział sieciowy, bo prawdziwe zawierają znaki, których udostępnianie Windows nie pokaże. Gra wysłana w ten sposób się nie uruchomi. Dodaj serwer przez SFTP lub FTP albo najpierw skopiuj grę na ten komputer inaczej.",

@@ -417,6 +417,7 @@ const de: Translations = {
   err_no_space: "Auf der PS4 ist kein freier Speicher mehr. Gib etwas frei und versuche es dann erneut.",
   err_no_space_here: "Auf diesem Computer ist nicht genug Speicher für die Kopie frei. Gib etwas frei und versuche es dann erneut.",
   err_download_short: "Der Download endete, bevor die ganze Datei gespeichert war, deshalb wurde nichts behalten. Prüfe den freien Speicher auf diesem Gerät und versuche es dann erneut.",
+  err_file_keeps_changing: "Diese Datei ändert sich auf der PS4 ständig, deshalb gelang keine vollständige Kopie. Schließe, was in sie schreibt, und versuche es erneut.",
   err_source: "Die Datei auf diesem Computer konnte nicht gelesen werden. Prüfe, ob sie noch da ist, und versuche es dann erneut.",
   err_source_server: "Die Datei konnte nicht vom Server gelesen werden. Prüfe, ob der Server läuft und die Datei noch da ist, und versuche es dann erneut: Es geht dort weiter, wo es aufgehört hat.",
   err_source_names_made_up: "Einige Dateinamen hier hat die Netzwerkfreigabe erfunden, weil die echten Zeichen enthalten, die Windows-Freigaben nicht zeigen können. Ein so gesendetes Spiel startet nicht. Füge den Server per SFTP oder FTP hinzu oder kopiere das Spiel zuerst auf anderem Weg auf diesen Computer.",

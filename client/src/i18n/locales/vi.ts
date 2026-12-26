@@ -417,6 +417,7 @@ const vi: Translations = {
   err_no_space: "PS4 đã hết dung lượng trống. Hãy giải phóng bớt rồi thử lại.",
   err_no_space_here: "Máy tính này không đủ dung lượng trống để sao chép. Hãy giải phóng bớt rồi thử lại.",
   err_download_short: "Quá trình tải xuống kết thúc trước khi lưu xong toàn bộ tệp, nên không giữ lại gì. Hãy kiểm tra dung lượng trống trên thiết bị này rồi thử lại.",
+  err_file_keeps_changing: "Tệp này liên tục thay đổi trên PS4 nên không thể tạo bản sao đầy đủ. Hãy đóng thứ đang ghi vào tệp rồi thử lại.",
   err_source: "Không đọc được tệp trên máy tính này. Hãy kiểm tra tệp vẫn còn đó rồi thử lại.",
   err_source_server: "Không đọc được tệp từ máy chủ. Hãy kiểm tra máy chủ đang bật và tệp vẫn còn, rồi thử lại: việc gửi sẽ tiếp tục từ chỗ đã dừng.",
   err_source_names_made_up: "Một số tên tệp ở đây do thư mục chia sẻ mạng tự đặt, vì tên thật có ký tự mà chia sẻ tệp Windows không hiển thị được. Trò chơi gửi như vậy sẽ không chạy. Hãy thêm máy chủ qua SFTP hoặc FTP, hoặc chép trò chơi về máy tính này bằng cách khác trước.",

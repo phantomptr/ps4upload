@@ -417,6 +417,7 @@ const hu: Translations = {
   err_no_space: "Elfogyott a szabad hely a PS4-en. Szabadíts fel valamennyit, aztán próbáld újra.",
   err_no_space_here: "Ezen a számítógépen nincs elég szabad hely a másoláshoz. Szabadíts fel valamennyit, aztán próbáld újra.",
   err_download_short: "A letöltés véget ért, mielőtt a teljes fájl mentése megtörtént volna, ezért semmi sem maradt meg. Nézd meg a szabad helyet ezen az eszközön, aztán próbáld újra.",
+  err_file_keeps_changing: "Ez a fájl folyamatosan változik a PS4-en, ezért nem sikerült teljes másolatot készíteni róla. Zárd be, ami írja, majd próbáld újra.",
   err_source: "Nem sikerült olvasni a fájlt ezen a számítógépen. Ellenőrizd, hogy még megvan-e, aztán próbáld újra.",
   err_source_server: "A fájlt nem sikerült beolvasni a kiszolgálóról. Nézd meg, hogy a kiszolgáló be van-e kapcsolva, és megvan-e még a fájl, majd próbáld újra: onnan folytatódik, ahol megállt.",
   err_source_names_made_up: "Néhány fájlnevet a hálózati megosztás talált ki, mert az igaziakban olyan karakterek vannak, amelyeket a Windows-megosztás nem tud megjeleníteni. Az így elküldött játék nem indul el. Add hozzá a kiszolgálót SFTP-vel vagy FTP-vel, vagy előbb másold a játékot más módon erre a számítógépre.",

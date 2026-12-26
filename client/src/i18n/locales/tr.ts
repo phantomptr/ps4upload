@@ -417,6 +417,7 @@ const tr: Translations = {
   err_no_space: "PS4'te boş alan kalmadı. Biraz yer açın, sonra yeniden deneyin.",
   err_no_space_here: "Bu bilgisayarda kopya için yeterli boş alan yok. Biraz yer açın, sonra yeniden deneyin.",
   err_download_short: "İndirme, dosyanın tamamı kaydedilmeden bitti; bu yüzden hiçbir şey saklanmadı. Bu cihazdaki boş alanı kontrol edin, sonra yeniden deneyin.",
+  err_file_keeps_changing: "Bu dosya PS4'te sürekli değişiyor, bu yüzden tam bir kopyası alınamadı. Dosyaya yazan şeyi kapatıp yeniden deneyin.",
   err_source: "Bu bilgisayardaki dosya okunamadı. Hâlâ orada olduğunu kontrol edin, sonra yeniden deneyin.",
   err_source_server: "Dosya sunucudan okunamadı. Sunucunun açık ve dosyanın hâlâ orada olduğunu denetleyip yeniden deneyin: kaldığı yerden sürer.",
   err_source_names_made_up: "Buradaki bazı dosya adlarını ağ paylaşımı uydurdu, çünkü gerçek adlarda Windows dosya paylaşımının gösteremediği karakterler var. Böyle gönderilen oyun açılmaz. Sunucuyu SFTP veya FTP ile ekleyin ya da önce oyunu bu bilgisayara başka bir yolla kopyalayın.",

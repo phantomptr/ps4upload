@@ -183,6 +183,8 @@ async function writeNew<T>(path: string, write: (file: FileHandle) => Promise<T>
  *  how often it asks. (The engine has waited two minutes by itself before.) */
 const WAIT_FOR_PS4_MS = 30 * 60_000;
 const ASK_EVERY_MS = 5_000;
+/** How often a download begins with yet another file that replaced the one before on the PS4. */
+const MAX_FILES = 4;
 
 /**
  * Fetch `url` and write it to `path` piece by piece (a big file never sits in memory whole).
@@ -199,9 +201,9 @@ export async function downloadToPath(
   onWaiting: (waiting: boolean) => void = () => undefined,
 ): Promise<number> {
   let answer = await startDownload(url, signal);
-  for (;;) {
+  for (let files = 1; ; files++) {
     const from = answer;
-    const got = await writeNew(path, (file) => fill(file, url, from, onProgress, onWaiting, signal));
+    const got = await writeNew(path, (file) => fill(file, url, from, files === MAX_FILES, onProgress, onWaiting, signal));
     if (typeof got === "number") return got;
     answer = got;
   }
@@ -213,6 +215,7 @@ async function fill(
   file: FileHandle,
   url: string,
   first: Answer,
+  lastFile: boolean,
   onProgress: (done: number, total: number) => void,
   onWaiting: (waiting: boolean) => void,
   signal?: AbortSignal,
@@ -240,7 +243,10 @@ async function fill(
     } finally {
       onWaiting(false);
     }
-    if (next.res.status !== 206) return next;
+    if (next.res.status !== 206) {
+      if (!lastFile) return next;
+      throw new EngineError("http", "the file keeps changing", undefined, "file_keeps_changing");
+    }
     res = next.res;
   }
 }

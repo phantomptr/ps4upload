@@ -417,6 +417,7 @@ const id: Translations = {
   err_no_space: "Ruang kosong di PS4 sudah habis. Kosongkan sebagian, lalu coba lagi.",
   err_no_space_here: "Ruang kosong di komputer ini tidak cukup untuk salinan. Kosongkan sebagian, lalu coba lagi.",
   err_download_short: "Unduhan berakhir sebelum seluruh file tersimpan, jadi tidak ada yang disimpan. Periksa ruang kosong di perangkat ini, lalu coba lagi.",
+  err_file_keeps_changing: "File ini terus berubah di PS4, jadi salinan utuhnya tidak bisa dibuat. Tutup yang menulis ke file itu, lalu coba lagi.",
   err_source: "Tidak bisa membaca file di komputer ini. Pastikan file masih ada, lalu coba lagi.",
   err_source_server: "File tidak dapat dibaca dari server. Pastikan server menyala dan file masih ada, lalu coba lagi: pengiriman dilanjutkan dari titik berhentinya.",
   err_source_names_made_up: "Beberapa nama file di sini dibuat sendiri oleh folder jaringan karena nama aslinya berisi karakter yang tidak bisa ditampilkan berbagi file Windows. Game yang dikirim seperti ini tidak bisa dijalankan. Tambahkan server lewat SFTP atau FTP, atau salin dulu game ke komputer ini dengan cara lain.",

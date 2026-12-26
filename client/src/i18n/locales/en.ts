@@ -419,6 +419,7 @@ const en: Translations = {
   err_no_space: "The PS4 is out of free space. Free some up, then try again.",
   err_no_space_here: "This computer doesn't have enough free space for the copy. Free some up, then try again.",
   err_download_short: "The download ended before the whole file was saved, so nothing was kept. Check the free space on this device, then try again.",
+  err_file_keeps_changing: "This file keeps changing on the PS4, so no whole copy of it could be made. Close what writes to it, then try again.",
   err_source: "Couldn't read the file on this computer. Check that it is still there, then try again.",
   err_source_server: "The file couldn't be read from the server. Check that the server is on and the file is still there, then try again: it goes on from where it stopped.",
   err_source_names_made_up: "Some file names here were made up by the network share, because the real ones hold characters Windows file sharing cannot show. A game sent like this does not start. Add the server as SFTP or FTP, or copy the game to this computer another way first.",

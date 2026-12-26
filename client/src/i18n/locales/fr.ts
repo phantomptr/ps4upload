@@ -417,6 +417,7 @@ const fr: Translations = {
   err_no_space: "La PS4 n'a plus d'espace libre. Libérez-en un peu, puis réessayez.",
   err_no_space_here: "Cet ordinateur n'a pas assez d'espace libre pour la copie. Libérez-en un peu, puis réessayez.",
   err_download_short: "Le téléchargement s'est arrêté avant que le fichier entier soit enregistré, donc rien n'a été gardé. Vérifiez l'espace libre sur cet appareil, puis réessayez.",
+  err_file_keeps_changing: "Ce fichier change sans cesse sur la PS4 : impossible d'en faire une copie complète. Fermez ce qui y écrit, puis réessayez.",
   err_source: "Impossible de lire le fichier sur cet ordinateur. Vérifiez qu'il est toujours là, puis réessayez.",
   err_source_server: "Impossible de lire le fichier sur le serveur. Vérifiez que le serveur est allumé et que le fichier y est toujours, puis réessayez : l'envoi reprend là où il s'est arrêté.",
   err_source_names_made_up: "Certains noms de fichiers ont été inventés par le partage réseau, car les vrais contiennent des caractères que le partage Windows ne peut pas afficher. Un jeu envoyé ainsi ne démarre pas. Ajoutez le serveur en SFTP ou FTP, ou copiez d'abord le jeu sur cet ordinateur d'une autre façon.",

@@ -2,7 +2,7 @@
 //!
 //! The files go in as they are (a game's do not get smaller), in the order the folder is read.
 //! Links are left out. What the PS4 does not let the helper read is left out too and named in
-//! [`LEFT_OUT`], the zip's last file. A network hiccup is waited out
+//! [`LEFT_OUT`], the zip's last file, as is a file that changed while it was read. A network hiccup is waited out
 //! ([`read_patiently`]); a PS4 that stays away breaks the download off, so that a zip that
 //! arrived is whole.
 
@@ -17,6 +17,9 @@ use crate::walk::{join, list_all};
 
 /// The file that names what was left out.
 pub const LEFT_OUT: &str = "NOT DOWNLOADED.txt";
+/// What it says behind a file that is in the zip, but was written to while it was read.
+const CHANGED: &str =
+    " (it is here, but it changed while it was read: it may be a mix of the old and the new file)";
 /// How long a read waits for a PS4 that stopped answering.
 const WAIT_FOR: Duration = Duration::from_secs(120);
 /// Files and folders in one zip.
@@ -40,25 +43,75 @@ pub async fn read_patiently(
     Ok(read)
 }
 
-/// [`read_patiently`] in the middle of a file that was `(size, mtime)` when its read began: after
-/// a wait the file is looked at again, so the old beginning never gets the end of a new file.
+/// A file as it was when its read began: what tells, at the end, whether all that was read came
+/// from that one file.
+#[derive(Clone, Copy)]
+pub struct Began {
+    pub size: u64,
+    pub mtime: u64,
+    /// Where the first piece was read, its length and its checksum.
+    at: u64,
+    len: usize,
+    crc: u32,
+}
+
+impl Began {
+    pub fn new((size, mtime): (u64, u64), at: u64, first: &[u8]) -> Self {
+        Self {
+            size,
+            mtime,
+            at,
+            len: first.len(),
+            crc: crc32fast::hash(first),
+        }
+    }
+
+    /// Whether the PS4 still has that file. One that only grew (a log) is the same file: its
+    /// beginning is what it was.
+    pub async fn still_there(
+        &self,
+        c: &Client,
+        addr: &str,
+        path: &str,
+        flags: u32,
+    ) -> Result<bool, ava1::Ava1Error> {
+        let now = c.fs_stat(addr, path).await?;
+        if (now.size, now.mtime) == (self.size, self.mtime) {
+            return Ok(true);
+        }
+        if now.size <= self.size {
+            return Ok(false);
+        }
+        let mut again = read_patiently(c, addr, path, self.at, flags).await?.data;
+        again.truncate(self.len);
+        Ok(again.len() == self.len && crc32fast::hash(&again) == self.crc)
+    }
+}
+
+/// [`read_patiently`] in the middle of a file whose read `began` so; `end`: where the read is to
+/// end. After a wait, and with the last piece, the PS4 is asked whether it is still that file, so
+/// that the old beginning never gets the end of a new one.
 pub async fn read_on(
     c: &Client,
     addr: &str,
     path: &str,
     offset: u64,
+    end: u64,
     flags: u32,
-    was: (u64, u64),
+    began: &Began,
 ) -> Result<gen::FsReadResult, String> {
-    let words = |e: &ava1::Ava1Error| classify(e).message;
+    let words = |e: ava1::Ava1Error| classify(&e).message;
     let (read, waited) = read_waiting(c, addr, path, offset, flags)
         .await
-        .map_err(|e| words(&e))?;
-    if waited {
-        let now = c.fs_stat(addr, path).await.map_err(|e| words(&e))?;
-        if (now.size, now.mtime) != was {
-            return Err(format!("{path} changed while it was read"));
-        }
+        .map_err(words)?;
+    let last = offset + read.data.len() as u64 >= end;
+    if (waited || last)
+        && !began
+            .still_there(c, addr, path, flags)
+            .await
+            .map_err(words)?
+    {
+        return Err(format!("{path} changed while it was read"));
     }
     Ok(read)
 }
@@ -238,6 +291,8 @@ impl Zip {
                 return Ok(());
             }
         };
+        let began = Began::new((size, mtime), 0, &piece.data);
+        let mut more = false;
         let mut listed = self.begin(name, size, mtime).await?;
         let mut crc = crc32fast::Hasher::new();
         while listed.size < size {
@@ -253,9 +308,19 @@ impl Zip {
             if listed.size >= size {
                 break;
             }
-            piece = read_on(c, addr, path, listed.size, self.flags, (size, mtime))
+            piece = read_patiently(c, addr, path, listed.size, self.flags)
                 .await
-                .map_err(Stop::Broken)?;
+                .map_err(|e| Stop::Broken(classify(&e).message))?;
+            more = true;
+        }
+        // One file that changed is no reason to throw a large folder away: the list names it. (One
+        // that cannot be looked at any more did change.)
+        if more {
+            match began.still_there(c, addr, path, self.flags).await {
+                Ok(true) => {}
+                Err(e) if is_away(&e) => return Err(Stop::Broken(classify(&e).message)),
+                Ok(false) | Err(_) => self.left_out.push(format!("{name}{CHANGED}")),
+            }
         }
         listed.crc = crc.finalize();
         self.end(listed, size >= BIG).await
@@ -417,18 +482,71 @@ mod tests {
         assert_eq!(dos_time(0), (33, 0));
     }
 
-    /// A read in the middle of a file that had to wait for the PS4 looks whether the file is still
-    /// the one its read began with.
+    /// After a wait, and with the last piece, only the file its read began with goes on: another
+    /// one does not, one that grew does.
     #[tokio::test(flavor = "multi_thread")]
-    async fn after_a_wait_only_the_same_file_goes_on() {
+    async fn a_read_ends_in_the_file_it_began_in() {
         let node = ps4upload_ava1::test_node::TestNode::start().await;
-        node.put("/data/a.bin", vec![1; 1000]);
-        let (c, addr) = (node.client.clone(), node.console());
-        let s = c.fs_stat(&addr, "/data/a.bin").await.unwrap();
-        for (was, goes_on) in [((s.size, s.mtime), true), ((s.size, s.mtime + 1), false)] {
-            node.refuse(gen::METHOD_FS_READ, 1, gen::ERR_BUSY);
-            let r = read_on(&c, &addr, "/data/a.bin", 500, 0, was).await;
-            assert_eq!(r.is_ok(), goes_on, "{:?}", r.map(|r| r.data.len()));
+        let (c, addr, path) = (node.client.clone(), node.console(), "/data/a.bin");
+        let old = vec![1u8; 1000];
+        let grown = [old.clone(), vec![2; 500]].concat();
+        for (now, waits, end, goes_on) in [
+            (old.clone(), true, 9999, true),
+            (vec![3; 1000], true, 9999, false),
+            (vec![3; 1000], false, 1000, false),
+            (vec![3; 1500], false, 1000, false),
+            (vec![1; 900], false, 900, false),
+            (grown, false, 1000, true),
+            // In the middle nobody asks.
+            (vec![3; 1000], false, 9999, true),
+        ] {
+            node.put(path, now.clone());
+            // (Its time is one that no file written now has.)
+            let time = if now == old {
+                c.fs_stat(&addr, path).await.unwrap().mtime
+            } else {
+                5
+            };
+            let began = Began::new((1000, time), 0, &old);
+            if waits {
+                node.refuse(gen::METHOD_FS_READ, 1, gen::ERR_BUSY);
+            }
+            let r = read_on(&c, &addr, path, 500, end, 0, &began).await;
+            assert_eq!(r.is_ok(), goes_on, "{} {waits} {end}", now.len());
+        }
+    }
+
+    /// A file that is replaced while a folder is read is named in the zip.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_that_changed_is_named_in_the_zip() {
+        use futures_util::StreamExt;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let size = 40 * gen::FS_READ_MAX as usize;
+        for replaced in [false, true] {
+            node.put("/data/Game/a.bin", vec![1; size]);
+            let mut zip = Box::pin(stream(
+                node.client.clone(),
+                node.console(),
+                "/data/Game".into(),
+                "Game".into(),
+                0,
+            ));
+            let mut got = Vec::new();
+            while got.len() < gen::FS_READ_MAX as usize {
+                got.extend_from_slice(&zip.next().await.unwrap().unwrap());
+            }
+            if replaced {
+                // (In one step: a file being written anew is empty for a moment.)
+                node.put("/data/new.bin", vec![2; size + 1]);
+                let new = node.local_path("/data/new.bin");
+                std::fs::rename(new, node.local_path("/data/Game/a.bin")).unwrap();
+            }
+            while let Some(piece) = zip.next().await {
+                got.extend_from_slice(&piece.unwrap());
+            }
+            let said = format!("Game/a.bin{CHANGED}");
+            let named = got.windows(said.len()).any(|w| w == said.as_bytes());
+            assert_eq!(named, replaced);
         }
     }
 

@@ -417,6 +417,7 @@ const ptBR: Translations = {
   err_no_space: "O PS4 está sem espaço livre. Libere um pouco e tente de novo.",
   err_no_space_here: "Este computador não tem espaço livre suficiente para a cópia. Libere um pouco e tente de novo.",
   err_download_short: "O download terminou antes de o arquivo inteiro ser salvo, então nada foi mantido. Confira o espaço livre neste dispositivo e tente de novo.",
+  err_file_keeps_changing: "Este arquivo muda o tempo todo no PS4, então não foi possível fazer uma cópia completa. Feche o que grava nele e tente de novo.",
   err_source: "Não foi possível ler o arquivo neste computador. Confira se ele ainda está lá e tente de novo.",
   err_source_server: "Não foi possível ler o arquivo do servidor. Confira se o servidor está ligado e se o arquivo ainda está lá e tente de novo: continua de onde parou.",
   err_source_names_made_up: "Alguns nomes de arquivo foram inventados pelo compartilhamento de rede, porque os reais têm caracteres que o compartilhamento do Windows não mostra. Um jogo enviado assim não abre. Adicione o servidor por SFTP ou FTP, ou copie antes o jogo para este computador de outro jeito.",

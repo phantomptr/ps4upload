@@ -421,6 +421,7 @@ pub(crate) async fn stream_file(
         Ok(r) => r,
         Err(e) => return ava1_err(&e),
     };
+    let began = crate::folder_zip::Began::new((size, mtime), from, &first.data);
     let start = (Some(first), from);
     let stream = futures_util::stream::unfold(start, move |(pending, offset)| {
         let (c, addr, path) = (c.clone(), addr.clone(), path.clone());
@@ -428,10 +429,11 @@ pub(crate) async fn stream_file(
             if offset >= to {
                 return None;
             }
-            let was = (size, mtime);
             let read = match pending {
                 Some(r) => Ok(r),
-                None => crate::folder_zip::read_on(&c, &addr, &path, offset, flags, was).await,
+                None => {
+                    crate::folder_zip::read_on(&c, &addr, &path, offset, to, flags, &began).await
+                }
             };
             let mut data = match read {
                 Ok(r) if r.data.is_empty() => Err(format!("{path} ended early")),

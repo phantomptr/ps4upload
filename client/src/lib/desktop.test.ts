@@ -152,6 +152,13 @@ describe("a download to a file", () => {
       expect(disk.files["/out/a.bin"]).toEqual([9, 8, 7, 6, 5]);
     });
 
+    it("gives up on a file that is never the same twice", async () => {
+      const asked = answers(start);
+      expect(await soon(get())).toMatchObject({ e: { reason: "file_keeps_changing" } });
+      expect(asked).toHaveLength(5);
+      expect(disk.files).toEqual({});
+    });
+
     it("ends when the file is gone, when it is stopped, and after half an hour of silence", async () => {
       answers(start, () => new Response(JSON.stringify({ error: "gone", reason: "not_found" }), { status: 404 }));
       expect(await soon(get())).toMatchObject({ e: { reason: "not_found" } });
