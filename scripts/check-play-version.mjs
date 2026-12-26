@@ -12,7 +12,7 @@
 // The source check passes with a note while the app is not in the tree (no apps/play/). A zip
 // must hold one top folder, FAKE99265/, with eboot.bin and sce_sys/param.json, and that param.json
 // must say this title id and this version. A package must be a PS5 package (its magic) under the
-// content id the app's param.json names and be named ...-<VERSION>-ps5.pkg; the title id, version
+// content id the app's param.json names and be named ...-<VERSION>.pkg; the title id, version
 // and files inside it are read back by the package builder (`app-pkg check`, which needs cargo).
 
 import fs from "node:fs";
@@ -139,7 +139,7 @@ export function pkgProblems(readAt, size, contentId, version, where) {
   if (cnt.length < 0x64 || cnt.readUInt32BE(0) !== 0x7f434e54) return [`${where}: not a PS5 package (no CNT at ${cntAt})`];
   const id = cnt.toString("latin1", 0x40, 0x64).replace(/\0+$/, "");
   if (id !== contentId) out.push(`${where}: content id is ${JSON.stringify(id)}, not ${contentId}`);
-  if (!where.endsWith(`-${version}-ps5.pkg`)) out.push(`${where}: the name must end in -${version}-ps5.pkg`);
+  if (!where.endsWith(`-${version}.pkg`)) out.push(`${where}: the name must end in -${version}.pkg`);
   return out;
 }
 

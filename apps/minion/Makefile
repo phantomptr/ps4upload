@@ -1,5 +1,5 @@
 # PS4Upload Minion - the PS4 app that opens Minion in the PS4's Internet Browser.
-#   make -C apps/minion ps4       dist/PS4Upload-Minion-<version>-ps4.pkg (FAKE99266): compiled in
+#   make -C apps/minion ps4       dist/Minion-FAKE99266-<version>.pkg (FAKE99266): compiled in
 #                                 PS4Upload Play's build image (Docker), packed on this computer
 #                                 with the OpenOrbis toolchain's create-fself and cargo
 #                                 [MINION_OUT=build/ps4]
@@ -14,7 +14,7 @@ SAN ?= -fsanitize=address,undefined
 T := build/host-tests
 VERSION_TEXT = $(shell tr -d '[:space:]' < ../../VERSION)
 MINION_OUT ?= build/ps4
-MINION_PKG = dist/PS4Upload-Minion-$(VERSION_TEXT)-ps4.pkg
+MINION_PKG = dist/Minion-FAKE99266-$(VERSION_TEXT).pkg
 CONTENT_ID := UP9000-FAKE99266_00-PS4UPLOADMINION0
 # PS4Upload Play's build image and pinned toolchain (one copy for both apps).
 PLAY_IMAGE := ps4upload-play-build:3

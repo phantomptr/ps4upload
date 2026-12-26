@@ -106,7 +106,7 @@ test("a built package: FIH header, container content id and versioned name", asy
     return b;
   };
   const reader = (b) => (offset, len) => b.subarray(offset, offset + len);
-  const name = "PS4Upload-Play-13.0.17-ps5.pkg";
+  const name = "Play-for-PS5-FAKE99265-13.0.17.pkg";
   const good = make(cid);
   assert.deepEqual(pkgProblems(reader(good), good.length, cid, "13.0.17", name), []);
   assert.match(pkgProblems(reader(good), 0, cid, "13.0.17", name)[0], /empty/);
@@ -115,5 +115,5 @@ test("a built package: FIH header, container content id and versioned name", asy
   assert.match(pkgProblems(reader(good), 0x1000, cid, "13.0.17", name)[0], /no CNT/);
   const other = make("UP9000-FAKE99260_00-PS4UPLOADPLAYPS5");
   assert.match(pkgProblems(reader(other), other.length, cid, "13.0.17", name)[0], /content id/);
-  assert.match(pkgProblems(reader(good), good.length, cid, "13.0.18", name)[0], /-13\.0\.18-ps5\.pkg/);
+  assert.match(pkgProblems(reader(good), good.length, cid, "13.0.18", name)[0], /-13\.0\.18\.pkg/);
 });

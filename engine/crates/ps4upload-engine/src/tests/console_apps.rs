@@ -39,7 +39,7 @@ async fn minion_is_installed_like_play_under_its_own_title() {
         assert_eq!(
             m["bundled"]["src"],
             format!(
-                "https://github.com/phantomptr/ps4upload/releases/download/v{v}/PS4Upload-Minion-{v}-ps4.pkg"
+                "https://github.com/phantomptr/ps4upload/releases/download/v{v}/Minion-FAKE99266-{v}.pkg"
             )
         );
     }

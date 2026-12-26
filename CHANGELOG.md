@@ -19,6 +19,9 @@ What's new in PS4Upload, written for humans.
 - **Can't find your PS4? Look for it names the reason** when it is on this device's side: a VPN in the
   way, or an address on another network than yours.
 - **Home shows every running job** on its own line, with its PS4 and how far it is, instead of only "2 more".
+- **Two packages have new names among the downloads:** PS4Upload Play for the PS5 is
+  `Play-for-PS5-FAKE99265-….pkg`, and Minion for the PS4 is `Minion-FAKE99266-….pkg`. The apps in them
+  are the same.
 - **Security problems have their own private way:** **Bug Report › Security problem** opens a page on
   GitHub that only the maintainers can read.
 

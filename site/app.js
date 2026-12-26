@@ -193,10 +193,11 @@ const KINDS = [
   { re: /-ios-unsigned\.ipa$/, os: "ios", label: () => t("dl.ios", "iPhone, sideload"), note: ".ipa" },
   // For the PS4 itself: the helper (the app sends it for you; this is for sending it by hand).
   { re: /^ps4upload-[\d.]+\.elf$/, os: "ps4", label: () => t("dl.payload_ps4", "PS4 helper (payload)"), note: ".elf" },
-  // PS4Upload Play, the console app (publish.yml: PS4Upload-Play-<version>-ps4.pkg and -ps5.pkg).
+  // PS4Upload Play, the console app (publish.yml: PS4Upload-Play-<version>-ps4.pkg and
+  // Play-for-PS5-FAKE99265-<version>.pkg, which was PS4Upload-Play-<version>-ps5.pkg up to 14.0.8).
   // The PS5 one has its own card: a PS4 package must never be installed on a PS5.
   { re: /^PS4Upload-Play-[\d.]+-ps4\.pkg$/, os: "ps4", label: () => t("dl.play_ps4_pkg", "PS4Upload Play PS4, package"), note: ".pkg" },
-  { re: /^PS4Upload-Play-[\d.]+-ps5\.pkg$/, os: "ps5", label: () => t("dl.play_pkg", "PS4Upload Play PS5, package"), note: ".pkg" },
+  { re: /^(Play-for-PS5-FAKE99265-[\d.]+|PS4Upload-Play-[\d.]+-ps5)\.pkg$/, os: "ps5", label: () => t("dl.play_pkg", "PS4Upload Play PS5, package"), note: ".pkg" },
   { re: /^ps4upload-engine-/, os: "extra", label: null, note: "" },
 ];
 const OS = {

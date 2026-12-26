@@ -6,7 +6,7 @@
 //!   computer's (apps/minion, minion/app_file.rs).
 //!
 //! Each ships as a PS4 package with each release (`PS4Upload-Play-<version>-ps4.pkg`,
-//! `PS4Upload-Minion-<version>-ps4.pkg`, the same version as this engine). Installing it is a
+//! `Minion-FAKE99266-<version>.pkg`, the same version as this engine). Installing it is a
 //! Stream & install of that package (`POST /api/ps4/install/stream`, pkg_host.rs): from the
 //! release's link, which the PS4 downloads itself, or from a local package when the app's variable
 //! names one (`PS4UPLOAD_PLAY_PKG`, `PS4UPLOAD_MINION_PKG`: a local build, `make -C apps/play ps4`
@@ -55,7 +55,7 @@ pub(crate) struct ConsoleApp {
     pub pkg_env: &'static str,
     /// Where the app keeps its files on the PS4.
     pub data_dir: &'static str,
-    /// The release file's middle part: `PS4Upload-<asset>-<version>-ps4.pkg`.
+    /// The release file's name, `{v}` for the version. Only Play's says "PS4" (publish.yml).
     pub asset: &'static str,
     /// Its `installed` route, which the install queue asks before an update.
     pub installed_route: &'static str,
@@ -67,7 +67,7 @@ pub(crate) const PLAY: ConsoleApp = ConsoleApp {
     title_id: "FAKE99264",
     pkg_env: "PS4UPLOAD_PLAY_PKG",
     data_dir: "/data/ps4upload-play",
-    asset: "Play",
+    asset: "PS4Upload-Play-{v}-ps4.pkg",
     installed_route: "/api/play/app/installed",
 };
 
@@ -77,7 +77,7 @@ pub(crate) const MINION: ConsoleApp = ConsoleApp {
     title_id: "FAKE99266",
     pkg_env: "PS4UPLOAD_MINION_PKG",
     data_dir: crate::minion::app_file::DIR,
-    asset: "Minion",
+    asset: "Minion-FAKE99266-{v}.pkg",
     installed_route: "/api/minion/app/installed",
 };
 
@@ -117,8 +117,8 @@ pub(crate) fn app_ver(version: &str) -> Option<String> {
 /// The release's package of `app` in `version`.
 pub(crate) fn release_url(app: &ConsoleApp, version: &str) -> String {
     format!(
-        "https://github.com/phantomptr/ps4upload/releases/download/v{version}/PS4Upload-{}-{version}-ps4.pkg",
-        app.asset
+        "https://github.com/phantomptr/ps4upload/releases/download/v{version}/{}",
+        app.asset.replace("{v}", version)
     )
 }
 
@@ -472,15 +472,15 @@ mod tests {
         assert_eq!(
             src,
             format!(
-                "https://github.com/phantomptr/ps4upload/releases/download/v{v}/PS4Upload-Minion-{v}-ps4.pkg"
+                "https://github.com/phantomptr/ps4upload/releases/download/v{v}/Minion-FAKE99266-{v}.pkg"
             )
         );
         // The release workflow's file names, and the release's list of files.
         let publish = include_str!("../../../../.github/workflows/publish.yml");
-        assert!(publish.contains("PS4Upload-Play-$V-$console.pkg"));
-        assert!(publish.contains("PS4Upload-Minion-$V-ps4.pkg"));
+        assert!(publish.contains("PS4Upload-Play-$V-ps4.pkg"));
+        assert!(publish.contains("Minion-FAKE99266-$V.pkg"));
         let assets = include_str!("../../../../scripts/release/expected-assets.sh");
-        assert!(assets.contains("PS4Upload-Minion-$v-ps4.pkg"));
+        assert!(assets.contains("Minion-FAKE99266-$v.pkg") && assets.contains("Play-for-PS5-FAKE99265-$v.pkg"));
         let (_, _, src, local) = bundled(&PLAY, Some(" /tmp/play.pkg ".into())).unwrap();
         assert_eq!((src.as_str(), local), ("/tmp/play.pkg", true));
         assert!(!bundled(&PLAY, Some("  ".into())).unwrap().3);

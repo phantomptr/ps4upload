@@ -79,6 +79,18 @@ function NowLine({ job }: { job: ActivityEntry }) {
   );
 }
 
+/** The jobs beside the one in front, a line each. */
+export function OtherJobs({ jobs }: { jobs: readonly ActivityEntry[] }) {
+  if (jobs.length === 0) return null;
+  return (
+    <ul className="mt-3 flex flex-col gap-1.5">
+      {jobs.slice(0, LINES).map((e) => (
+        <NowLine key={e.id} job={e} />
+      ))}
+    </ul>
+  );
+}
+
 function Now({ first, others, waiting }: { first: ActivityEntry; others: readonly ActivityEntry[]; waiting: number }) {
   const tr = useTr();
   const more = Math.max(0, others.length - LINES);
@@ -132,13 +144,7 @@ function Now({ first, others, waiting }: { first: ActivityEntry; others: readonl
             </span>
           )}
         </div>
-        {others.length > 0 && (
-          <ul className="mt-3 flex flex-col gap-1.5">
-            {others.slice(0, LINES).map((e) => (
-              <NowLine key={e.id} job={e} />
-            ))}
-          </ul>
-        )}
+        <OtherJobs jobs={others} />
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
           {canStop && (
             <Button size="sm" variant="secondary" leftIcon={<Square size={13} aria-hidden />} onClick={() => stopActivity(first.id)} aria-label={tr("activity_stop_name", { name })}>

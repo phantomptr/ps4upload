@@ -212,7 +212,7 @@ helper serves it on the PS4 itself: no computer needs to be on.
 move the pointer onto the address bar at the top with the left stick and press **✕**, type
 `http://127.0.0.1:9133/` and press **R2** (the keyboard's Go key), then add a bookmark
 (**OPTIONS › Add Bookmark**) so next time it is one press. Or install the small **PS4Upload
-Minion** app from **Settings › This PS4 › Minion** (`PS4Upload-Minion-<version>-ps4.pkg` on each
+Minion** app from **Settings › This PS4 › Minion** (`Minion-FAKE99266-<version>.pkg` on each
 release): it opens Minion from the PS4's home screen, and says so when the helper isn't running.
 Never install it on a PS5.
 
