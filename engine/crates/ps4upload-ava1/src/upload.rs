@@ -151,6 +151,10 @@ pub struct Tuning {
     pub backoff: Option<Duration>,
     /// How long a PS4 that stopped answering is waited for; default [`AWAY_LIMIT`].
     pub away_limit: Option<Duration>,
+    /// The PS4 ends an upload that brings it no data for some minutes. With a limit here it is sent
+    /// again, from where it stopped, until nothing has landed for that long: for a source that may
+    /// be silent for a while. Without one (the default) the upload ends there.
+    pub quiet_limit: Option<Duration>,
     /// Ask the PS4 to read large files back before they count as written, when its helper can
     /// (`CAP_READBACK`). On unless turned off.
     pub readback: bool,
@@ -162,8 +166,22 @@ impl Default for Tuning {
             bandwidth_cap: None,
             backoff: None,
             away_limit: None,
+            quiet_limit: None,
             readback: true,
         }
+    }
+}
+
+/// The reason of an upload whose source said nothing for [`Tuning::quiet_limit`].
+pub const QUIET: &str = "source_quiet";
+
+/// How long nothing has landed, after a try of `tried` that the PS4 ended for want of data. One in
+/// which something did land starts the count again.
+fn quiet_for(quiet: Duration, tried: Duration, landed: bool) -> Duration {
+    if landed {
+        Duration::ZERO
+    } else {
+        quiet + tried
     }
 }
 
@@ -491,6 +509,7 @@ pub(crate) async fn send(
     // A session was open once: from then on a PS4 that does not answer is waited for.
     let mut connected = false;
     let mut away = Duration::ZERO;
+    let mut quiet = Duration::ZERO;
     let mut durable_seen = progress.bytes_durable.load(Ordering::Relaxed);
     loop {
         if cancel.load(Ordering::Relaxed) {
@@ -545,7 +564,15 @@ pub(crate) async fn send(
         opts.seq = seq.clone();
         let sent_before = progress.bytes_sent.load(Ordering::Relaxed);
         let mut link = session.job(job_id);
-        match send_job(&mut link, manifest.clone(), source.clone(), opts).await {
+        let ended = match send_job(&mut link, manifest.clone(), source.clone(), opts).await {
+            // The PS4 says this as the job's result or as a refusal, whichever it gets to send.
+            Ok(r) if r.status == gen::ERR_STALLED => Err(SendError::Refused {
+                status: r.status,
+                message: r.message.unwrap_or_default(),
+            }),
+            other => other,
+        };
+        match ended {
             Ok(r) if r.status == gen::STATUS_OK => {
                 let _ = std::fs::remove_dir_all(&persist);
                 return Ok(Uploaded {
@@ -603,6 +630,23 @@ pub(crate) async fn send(
                     ));
                 }
                 tokio::time::sleep(wait).await;
+            }
+            Err(SendError::Refused { status, message })
+                if status == gen::ERR_STALLED && tuning.quiet_limit.is_some() =>
+            {
+                let durable = progress.bytes_durable.load(Ordering::Relaxed);
+                quiet = quiet_for(quiet, tried.elapsed(), durable > durable_seen);
+                durable_seen = durable_seen.max(durable);
+                if tuning.quiet_limit.is_some_and(|limit| quiet >= limit) {
+                    return Err(fail(QUIET, message));
+                }
+                ps4upload_core::clog!(
+                    Info,
+                    "transfer",
+                    "upload {} to {console}: no data for a while; trying again",
+                    hex(&job_id)
+                );
+                tokio::time::sleep(first_wait).await;
             }
             Err(SendError::Refused { status, message }) => return Err(refused(status, message)),
             Err(SendError::NoRoom(d)) => return Err(fail("no_room", d)),
@@ -691,6 +735,17 @@ mod tests {
             said.contains("save/a.txt") && said.contains("save/A.TXT"),
             "{said}"
         );
+    }
+
+    #[test]
+    fn a_silent_source_is_counted_only_while_nothing_lands() {
+        let min = |n: u64| Duration::from_secs(60 * n);
+        // An hour of work, then the first silence.
+        let q = quiet_for(Duration::ZERO, min(60), true);
+        assert_eq!(q, Duration::ZERO);
+        let q = quiet_for(quiet_for(q, min(3), false), min(3), false);
+        assert_eq!(q, min(6));
+        assert_eq!(quiet_for(q, min(3), true), Duration::ZERO);
     }
 
     fn data(len: usize) -> Vec<u8> {
