@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.8
 
 - **Your devices no longer share settings and the console list through a PS4 by themselves.** Turn on
   **Keep my set-up on this PS4** (**Settings › This PS4**) on each device, for a PS4 only you use. The
