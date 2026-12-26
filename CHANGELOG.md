@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **The app and the website now name the firmwares users play on.** Users told us that PS4Upload also
+  works on 5.05, 12.50, 13.52 and 14.02. The texts still said that nobody had tried newer firmware.
+
 ## 14.0.10
 
 - **Restoring from your computer finds the saves of a PS4 backup.** The restore now takes the folder
