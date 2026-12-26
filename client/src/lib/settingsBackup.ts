@@ -4,9 +4,9 @@
  *
  * And the backups the app keeps by itself (below): a copy of every setting each day and before a
  * sync or a restore, in two places so either can bring a device back. The engine keeps the newest
- * 14 (`/api/settings-backup`, in its data folder: a server's volume for the web page). Each PS4
- * keeps every app's latest, trimmed to fit: an index document ("backups") hands out a fixed set
- * of slots, keyed by each app's own sync id.
+ * 14 (`/api/settings-backup`, in its data folder: a server's volume for the web page). A PS4
+ * nobody else uses (state/ownConsoles) keeps every app's latest, trimmed to fit: an index document
+ * ("backups") hands out a fixed set of slots, keyed by each app's own sync id.
  */
 
 import { meshDocGet, meshDocPut } from "../api/mesh";
@@ -198,6 +198,9 @@ const OWN_KEYS = new Set([
   LAST_CONSOLE_KEY,
   RESTORED_KEY,
   "ps4upload.mesh_state.v1",
+  "ps4upload.mesh_taken_back.v1",
+  // Only a press on this device says that nobody else uses a PS4.
+  "ps4upload.own_consoles.v1",
   "ps4upload.shared_prefs.v1",
   "ps4upload.consoles.shared.v1",
   "ps4upload.console_ids.v1",
@@ -217,6 +220,9 @@ const OWN_KEYS = new Set([
   "ps4upload.chunk-reload-at",
   "ps4upload.update-check",
 ]);
+/** What a PS4 keeps: only the settings a backup file carries. Everything else (account IDs with
+ *  their users' names, where each screen was left) stays in the engine's copies. */
+const ON_A_PS4: ReadonlySet<string> = new Set(BACKUP_KEYS);
 const isOwnKey = (k: string) => !k.startsWith(NS_PREFIX) || OWN_KEYS.has(k) || isSecretKey(k);
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Before-sync backups at most this often (a busy sync must not rotate the daily ones out). */
@@ -274,7 +280,9 @@ export function applyBundle(parsed: unknown): void {
 export function trimBundle(b: Bundle, budget = CONSOLE_BUDGET): Bundle {
   // Sizes as written: a stored value is JSON text, and every quote in it is escaped again.
   const cost = (k: string, v: string) => JSON.stringify(k).length + JSON.stringify(v).length + 2;
-  const entries = Object.entries(b.local_storage).sort((x, y) => cost(x[0], x[1]) - cost(y[0], y[1]));
+  const entries = Object.entries(b.local_storage)
+    .filter(([k]) => ON_A_PS4.has(k))
+    .sort((x, y) => cost(x[0], x[1]) - cost(y[0], y[1]));
   const kept: Record<string, string> = {};
   const dropped: string[] = [];
   let size = 512;
@@ -389,6 +397,29 @@ export async function saveConsoleBackup(addr: string, app: string, name: string,
     const cur = await meshDocGet(addr, slotDoc(slot));
     if (!cur.supported) return false;
     const put = await meshDocPut(addr, slotDoc(slot), cur.rev, { app, ...doc } as unknown as Record<string, unknown>);
+    if (!put.supported) return false;
+    if (put.saved) return true;
+  }
+  return false;
+}
+
+/** Takes `app`'s copy off the PS4. True once none is there. */
+export async function removeConsoleBackup(addr: string, app: string): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    const cur = await meshDocGet(addr, INDEX_DOC, { quiet: true });
+    if (!cur.supported) return false;
+    const list = readIndex(cur.doc);
+    const mine = list.find((e) => e.app === app);
+    if (!mine) return true;
+    // The copy first: an index that no longer names it would leave it there for good.
+    const at = await meshDocGet(addr, slotDoc(mine.slot), { quiet: true });
+    if (!at.supported) return false;
+    if (at.doc?.app === app) {
+      const cleared = await meshDocPut(addr, slotDoc(mine.slot), at.rev, {}, { quiet: true });
+      if (!cleared.supported) return false;
+      if (!cleared.saved) continue;
+    }
+    const put = await meshDocPut(addr, INDEX_DOC, cur.rev, { v: 1, list: list.filter((e) => e.app !== app) }, { quiet: true });
     if (!put.supported) return false;
     if (put.saved) return true;
   }

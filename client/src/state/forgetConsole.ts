@@ -10,11 +10,13 @@ import { rememberHostIds } from "../lib/movedConsole";
 import { usePayloadsStore } from "../lib/payloads";
 import { useConsoleSettingsStore } from "./consoleSettings";
 import { useConsolesStore } from "./consoles";
+import { useOwnConsoles } from "./ownConsoles";
 
 export function forgetConsole(addr: string): void {
   useConsolesStore.getState().remove(addr);
   usePayloadsStore.getState().forgetPorts(addr);
   useConsoleSettingsStore.getState().forget(addr);
+  useOwnConsoles.getState().set(addr, false);
   forgetRoute(addr);
   rememberHostIds([], useConsolesStore.getState().consoles.map((c) => c.addr));
 }

@@ -15,6 +15,7 @@ import { helperStoppedByHand } from "../../state/bringUp";
 import { useConsoleSettings, useConsoleSettingsStore } from "../../state/consoleSettings";
 import { recheckSoon, useConsoleRuntime } from "../../state/consoleStatus";
 import { useTr } from "../../state/lang";
+import { ownIn, useOwnConsoles } from "../../state/ownConsoles";
 import { AutoBringUpToggle, BringUpPlaylistSelect } from "./ConsoleBringUp";
 import { Section } from "./SettingsLayout";
 
@@ -43,7 +44,7 @@ export function Ps4Name({ console: c }: { console: SavedConsole }) {
       <h2 className="break-words text-base font-semibold" data-testid="settings-ps4-name">
         {label(c)}
       </h2>
-      <p className="text-sm text-[var(--color-muted)]">{tr("settings_ps4_picker_hint")}</p>
+      <p className="text-sm text-[var(--color-muted)]">{tr("settings_ps4_picker_hint_v2")}</p>
     </>
   );
 }
@@ -98,6 +99,22 @@ export function RestMode({ addr }: { addr: string }) {
         testId="rest-after-jobs"
       />
     </div>
+  );
+}
+
+/** Whether the person's set-up goes onto this PS4 for their other devices (state/ownConsoles). */
+export function OwnPs4({ addr }: { addr: string }) {
+  const tr = useTr();
+  const own = useOwnConsoles((s) => ownIn(s.own, addr));
+  const set = useOwnConsoles((s) => s.set);
+  return (
+    <Toggle
+      checked={own}
+      onChange={(on) => set(addr, on)}
+      label={tr("own_ps4_label")}
+      hint={tr("own_ps4_hint")}
+      testId="own-ps4"
+    />
   );
 }
 

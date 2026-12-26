@@ -28,6 +28,7 @@ import { backupLabel } from "../../layout/useMeshSync";
 import { useConsolesStore } from "../../state/consoles";
 import { useTr, type Translator } from "../../state/lang";
 import { useMesh } from "../../state/mesh";
+import { ownIn, useOwnConsoles } from "../../state/ownConsoles";
 import { pushNotice } from "../../state/toasts";
 import { useWorkRunning } from "../../state/workRunning";
 import { Button } from "../Button";
@@ -51,7 +52,9 @@ export function SettingsBackups() {
   const tr = useTr();
   const { confirm, dialog } = useConfirm();
   const addr = useConsolesStore((s) => s.selected);
-  const consoleOk = useMesh(addr).supported === true;
+  // Only on a PS4 nobody else uses: whoever uses it could read them.
+  const own = useOwnConsoles((s) => ownIn(s.own, addr));
+  const consoleOk = useMesh(addr).supported === true && own;
   const working = useWorkRunning();
   const when = useFormatDate();
   const [local, setLocal] = useState<BackupEntry[] | null>(null);
@@ -162,7 +165,7 @@ export function SettingsBackups() {
     <div className="space-y-3 text-sm">
       {dialog}
       <p className="text-xs text-[var(--color-muted)]">
-        {tr("backup_auto_hint_v2")}
+        {tr("backup_auto_hint_v3")}
       </p>
       <Button size="sm" variant="secondary" loading={busy} leftIcon={<Save size={12} />} onClick={() => void backUpNow()}>
         {tr("backup_now")}
