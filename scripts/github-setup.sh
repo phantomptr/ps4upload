@@ -3,11 +3,11 @@
 # Safe to run again: every step sets a value, labels use --force, rulesets are replaced by name.
 set -euo pipefail
 R=${REPO:-phantomptr/ps4upload}
-INVITE=https://discord.gg/fzK3xddtrM
+SITE=https://ps4upload.phantomptr.com
 
 gh api -X PATCH "repos/$R" \
   -f description="Send games, apps and homebrew to a jailbroken PS4 from your computer or phone." \
-  -f homepage="$INVITE" -F has_wiki=false -F has_projects=false -F has_discussions=false -F has_issues=true \
+  -f homepage="$SITE" -F has_wiki=false -F has_projects=false -F has_discussions=false -F has_issues=true \
   -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
   -F delete_branch_on_merge=true -F allow_auto_merge=false \
   -f squash_merge_commit_title=COMMIT_OR_PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES >/dev/null
