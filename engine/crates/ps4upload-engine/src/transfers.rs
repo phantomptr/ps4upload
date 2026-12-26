@@ -1670,7 +1670,13 @@ pub fn bottleneck_name(b: u8) -> Option<&'static str> {
 /// A view with nothing in it, for other modules' tests.
 #[cfg(test)]
 pub(crate) fn blank_view() -> View {
-    let client = Arc::new(Client::open(&crate::test_tmp::temp_path("ps4u-blank-view")).unwrap());
+    let client = Arc::new(
+        Client::open(&crate::test_tmp::temp_path(format!(
+            "ps4u-blank-view-{}",
+            std::process::id()
+        )))
+        .unwrap(),
+    );
     Item::new(
         "t0".into(),
         client,
