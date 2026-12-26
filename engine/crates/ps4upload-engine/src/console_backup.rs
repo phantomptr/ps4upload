@@ -519,7 +519,7 @@ pub fn checklist(manifest: &Value) -> String {
             with the same account ID (listed above), so its saves and Remote Play keep working.\n\
          4. Install your games again (Install, or Library).\n\
          5. For each game, start it once so the user has a save folder, close it, then use Saves ›\n   \
-            Restore with the backup under `saves/<title>/`. Saves only go back to the same PS4.\n\
+            Restore with the folder `saves/<title>` of this backup. Saves only go back to the same PS4.\n\
          6. `system/` holds the home screen's databases, the users' system folders and settings as\n   \
             they were: they are for reference and for a bug report. Do not copy them back onto the\n   \
             PS4 by hand.\n\n\

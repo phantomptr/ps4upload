@@ -583,6 +583,32 @@ pub fn backup_title(folder: &Path) -> Option<String> {
     })
 }
 
+/// The backup in the folder that was picked: itself, or the newest one in it when it is a game's
+/// folder of a PS4 backup (`saves/<title>/`, with a folder for each date).
+fn backup_in(folder: PathBuf) -> PathBuf {
+    let folders = |dir: &Path| -> Vec<PathBuf> {
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|e| e.path())
+            .collect()
+    };
+    let has_users = |dir: &Path| {
+        folders(dir).iter().any(|p| {
+            p.file_name()
+                .is_some_and(|n| is_user_dir(&n.to_string_lossy()))
+        })
+    };
+    if has_users(&folder) {
+        return folder;
+    }
+    // Named by their date and time: the last name is the newest.
+    let newest = folders(&folder).into_iter().filter(|p| has_users(p)).max();
+    newest.unwrap_or(folder)
+}
+
 /// The save files of one user folder in a backup: `sdimg_<name>` and `<name>.bin`, nothing else.
 pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -627,6 +653,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             "folder is a backup folder on this computer",
         );
     };
+    let folder = backup_in(folder);
     // Another game's saves would go into this game's save folder.
     match backup_title(&folder) {
         Some(t) if t.eq_ignore_ascii_case(&tid) => {}

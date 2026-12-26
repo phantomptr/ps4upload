@@ -855,6 +855,25 @@ async fn a_console_backup_copies_saves_users_and_writes_a_checklist() {
         .unwrap()
         .collect();
     assert_eq!(saves.len(), 1);
+
+    // And back, from the folder its RESTORE.md names.
+    assert!(restore.contains("`saves/<title>`"), "{restore}");
+    let image = "/user/home/10000001/savedata/CUSA00001/sdimg_SAVE0";
+    node.put(image, b"played on".to_vec());
+    let from = folder.join("saves/CUSA00001");
+    let body = json!({"addr":"127.0.0.1","title_id":"CUSA00001","folder":from}).to_string();
+    let (code, v) = req(a, "POST", "/api/ps4/saves/restore", body.as_bytes()).await;
+    assert_eq!(code, 200, "{v}");
+    let mut back = Vec::new();
+    for _ in 0..500 {
+        back = std::fs::read(node.local_path(image)).unwrap_or_default();
+        if back == b"img" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(back, b"img", "{}", String::from_utf8_lossy(&back));
+
     let (code, _) = req(a, "GET", "/api/ps4/backup/nope", b"").await;
     assert_eq!(code, 404);
     #[cfg(unix)]
