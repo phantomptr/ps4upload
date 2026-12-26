@@ -1131,6 +1131,8 @@ impl Drop for Live {
 struct Turns {
     reads: tokio::sync::Semaphore,
     sessions: std::sync::atomic::AtomicUsize,
+    /// Goes up with every piece that arrives, over any session.
+    arrived: std::sync::atomic::AtomicUsize,
 }
 
 impl Default for Turns {
@@ -1138,6 +1140,7 @@ impl Default for Turns {
         Self {
             reads: tokio::sync::Semaphore::new(READ_SESSIONS),
             sessions: READ_SESSIONS.into(),
+            arrived: 0.into(),
         }
     }
 }
@@ -1276,7 +1279,9 @@ impl FtpFile {
     /// first refusal on, the connection makes do with those it has, and this read waits for one.
     async fn session(&self, offset: u64) -> Result<Session, RemoteError> {
         use std::sync::atomic::Ordering::SeqCst;
-        let since = std::time::Instant::now();
+        let mut since = std::time::Instant::now();
+        let mut arrived = self.turns.arrived.load(SeqCst);
+        let mut refusal: Option<RemoteError> = None;
         loop {
             // Another read found the connection broken. This one goes on over the new one too
             // (`pool::retrying`), instead of signing in next to it.
@@ -1286,9 +1291,16 @@ impl FtpFile {
                     self.host
                 )));
             }
-            let refused = match self.session_at(offset).await {
-                Err(e) if too_many(&e) => e,
-                other => return other,
+            // All that the server takes are ours and in use: it is not asked again and again (a big
+            // file takes minutes, and some servers shut out who asks too often).
+            let ours = self.live.load(SeqCst) >= self.turns.sessions.load(SeqCst)
+                && self.readers.idle.lock().await.is_empty();
+            let refused = match refusal.take() {
+                Some(e) if ours => e,
+                _ => match self.session_at(offset).await {
+                    Err(e) if too_many(&e) => e,
+                    other => return other,
+                },
             };
             let live = self.live.load(SeqCst);
             let kept = self.turns.sessions.fetch_min(live.max(1), SeqCst);
@@ -1301,12 +1313,20 @@ impl FtpFile {
                     live.max(1)
                 );
             }
+            // Behind a big file the turn comes when that one is through, however long it takes:
+            // only a time in which nothing arrives counts.
+            let now = self.turns.arrived.load(SeqCst);
+            if live > 0 && now != arrived {
+                arrived = now;
+                since = std::time::Instant::now();
+            }
             // None of ours is there to wait for: the server is full of somebody else's, or has not
             // seen yet that ours is closed.
             let wait = if live == 0 { ROOM_WAIT } else { SESSION_WAIT };
             if since.elapsed() >= wait {
                 return Err(refused);
             }
+            refusal = Some(refused);
             tokio::time::sleep(ROOM_ASK).await;
         }
     }
@@ -1365,6 +1385,9 @@ impl RemoteFile for FtpFile {
                 break;
             }
             got += n;
+            self.turns
+                .arrived
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         }
         // Nothing at all, and not the end: the connection was lost (a transfer left open that the
         // server has closed since, or one it broke off at once). An error, so the read is tried

@@ -2335,7 +2335,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-apidoc"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2345,7 +2345,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "ava1",
  "bzip2",
@@ -2364,7 +2364,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -2374,7 +2374,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ctest"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "ava1",
  "blake3",
@@ -2387,7 +2387,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2454,7 +2454,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "aes",
  "flate2",
@@ -2469,7 +2469,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-hub"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2484,7 +2484,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2504,14 +2504,14 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-tailnet"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "ps4upload-tests"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "ava1",
  "ps4upload-ava1",
@@ -2523,7 +2523,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-unrar"
-version = "14.0.5"
+version = "14.0.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -2734,9 +2734,9 @@ dependencies = [
 
 [[package]]
 name = "russh"
-version = "0.66.2"
+version = "0.67.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25af06e8bdcf60aef54e1aae1f26aa586eabdd7692c5167e15f7d5906c9963ec"
+checksum = "40833aaf5f9a97e05238fc541e7439389c61588b5b9249bc74bf93e13821b50f"
 dependencies = [
  "bitflags",
  "byteorder",
@@ -2753,6 +2753,7 @@ dependencies = [
  "futures",
  "getrandom 0.4.4",
  "hex-literal",
+ "libc",
  "log",
  "pageant",
  "pkcs1",
@@ -3134,13 +3135,14 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "smb2"
-version = "0.44.0"
+version = "0.45.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9cacd8c9ac6d0cbf088d607160ffca72733f11c158579f13a5075dad3e1d3fe0"
+checksum = "ac4440f9a4a59a8a8690b6b68d243bbf1a99808533e63408ba94327f3fbf6a72"
 dependencies = [
  "aes",
  "aes-gcm",
  "async-trait",
+ "bytes",
  "ccm",
  "cmac",
  "ctutils",

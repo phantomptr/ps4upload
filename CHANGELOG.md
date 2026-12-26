@@ -6,6 +6,16 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **FTP servers that allow only a few connections:** when a connection broke off during a copy, the app
+  signed in again while its old connections were still open. The server then refused it with "Too many
+  connections", and the copy failed. The app now closes the old ones first. Files that
+  wait behind a big one are no longer given up after a minute, and the app no longer opens extra
+  connections after a file that takes longer than two minutes.
+- **SFTP servers:** the app now also checks the server's key when a long connection renews its
+  encryption, and stops if the key has changed.
+
+## 14.0.6
+
 - **Packages that aren't complete yet:** a package on the PS4 that is still downloading, or whose copy
   broke off, is now refused before anything starts. Until now the install began and failed partway, and
   with **Reinstall** the game was already removed by then. Needs the new helper. Not tested on a real
