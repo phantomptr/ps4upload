@@ -6,7 +6,9 @@ name: ci
 # Lanes: a pull request runs only the jobs its change can affect. The `changes` job lists the
 # changed paths and .github/scripts/ci-changes.mjs maps them to lanes (a path it has no rule for
 # runs everything, and so does any change to a workflow, a lockfile, VERSION, a script or the
-# submodule). Pushes to main and runs by hand always run every lane. `PR gate` stays the one check
+# submodule). Runs by hand always run every lane, and so do pushes to main, unless they could only
+# repeat what the pull request has just passed: the same files, with every lane on
+# (scripts/release/pr-checks-cover.sh, ci-changes.mjs --tested). `PR gate` stays the one check
 # to require: .github/scripts/pr-gate.mjs passes a skipped job only when its lane was off.
 #
 # apt goes through scripts/ci-apt.sh: each download try is on a clock and moves to another
@@ -36,6 +38,10 @@ jobs:
     name: changes (which jobs this change needs)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # pr-checks-cover.sh
+      pull-requests: read # pr-checks-cover.sh
     outputs:
       payload: ${{ steps.lanes.outputs.payload }}
       engine: ${{ steps.lanes.outputs.engine }}
@@ -53,15 +59,23 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            scripts/release
 
       - name: List the changed paths and pick the lanes
         id: lanes
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           classify() { node .github/scripts/ci-changes.mjs "$@" >> "$GITHUB_OUTPUT"; }
+          if [ "$EVENT" = push ] && bash scripts/release/pr-checks-cover.sh "$GITHUB_SHA"; then
+            files="$(git diff --no-renames --name-only HEAD^1 HEAD)" || files=""
+            printf '%s\n' "$files" | classify --tested
+            exit 0
+          fi
           if [ "$EVENT" != pull_request ]; then
             echo "$EVENT: every lane"
             classify --all

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { classify, outputLines, LANES } from "./ci-changes.mjs";
+import { classify, classifyTested, outputLines, LANES } from "./ci-changes.mjs";
 import { JOB_LANES } from "./pr-gate.mjs";
 
 const on = (files) =>
@@ -174,4 +174,17 @@ test("a file outside engine/ that the engine's sources read runs the engine's la
   for (const [name, by] of read) {
     assert.ok(classify([name]).lanes.engine, `${name} (read by engine/crates/${by}) does not run the engine lane`);
   }
+});
+
+test("main leaves out only what its pull request ran in full", () => {
+  const on = (files) => Object.entries(classifyTested(files).lanes).filter(([, v]) => v).map(([k]) => k);
+  const every = Object.keys(LANES);
+  // A release: the lock files turn every lane on in the pull request.
+  assert.deepEqual(on(["VERSION", "CHANGELOG.md"]), ["play"]);
+  assert.ok(outputLines(classifyTested(["VERSION"])).includes("engine=false"));
+  // The pull request ran the client's lane only: main is where a rule that is too narrow shows.
+  assert.deepEqual(on(["client/src/main.tsx"]), every);
+  // No change list is no proof.
+  assert.deepEqual(on([]), every);
+  assert.deepEqual(on([""]), every);
 });
