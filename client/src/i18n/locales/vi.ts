@@ -979,6 +979,7 @@ const vi: Translations = {
   own_ps4_title: "Các thiết bị khác của bạn",
   own_ps4_label: "Lưu thiết lập của tôi trên PS4 này",
   own_ps4_hint: "Dành cho PS4 chỉ mình bạn dùng, nếu bạn có PS4Upload trên nhiều thiết bị. Mọi thiết bị mà bạn bật tùy chọn này sẽ có cùng cài đặt và cùng danh sách máy. Khi đó PS4 này lưu cài đặt của bạn cùng tên và địa chỉ các PS4 khác của bạn. Bất kỳ ai kết nối được với máy đều đọc được, vì vậy hãy để tắt với PS4 của bạn bè và máy dùng chung. Mặc định là tắt.",
+  own_ps4_still_there: "Cài đặt của bạn vẫn còn trên PS4 có địa chỉ {addr}: máy không trả lời. Hãy thêm lại khi máy đang bật, ứng dụng sẽ gỡ chúng.",
   settings_group_general: "Chung",
   settings_group_network: "Phòng chơi và Tailscale",
   settings_group_uploads: "Tải lên",

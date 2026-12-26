@@ -13,9 +13,16 @@ What's new in PS4Upload, written for humans.
   under **Notifications › Downloads**. Not seen on a real PS4 yet.
 - **A slow upload names a 100 Mbit cable or port** when the speed is just what such a link can do.
 - **Mesh Drive: two devices that sync at the same moment** no longer wait a whole round for each other.
-- **Saves come back after a PS4 reset, too.** A restored PS4 may give its users new numbers. The restore
-  from a PS4 backup now finds each user by the account ID. Activate the user with the same ID first,
-  then start the game once and save. Not tested on a real PS4 yet.
+- **Saves come back after a PS4 reset, too.** After a reset, the PS4 may give its users other numbers. The
+  restore from a PS4 backup now finds each user by the account ID, and never puts saves into the folder
+  of another account. Activate the user with the same ID first, then start the game once and save. Not
+  tested on a real PS4 yet.
+- **Your settings leave a PS4 completely** when you turn off **Keep my set-up on this PS4** or remove the
+  PS4 from the list. Before, what your other devices had put there could stay, and removing the PS4 left
+  everything. If the PS4 doesn't answer at that moment, the app tells you. Giving a PS4 away? Remove it
+  from the list while it is on.
+- **A file server that stopped answering** no longer makes the files wait for each other's sign-in, and one
+  that shut you out for wrong passwords isn't asked again and again.
 - **Can't find your PS4? Look for it names the reason** when it is on this device's side: a VPN in the
   way, or an address on another network than yours.
 - **Home shows every running job** on its own line, with its PS4 and how far it is, instead of only "2 more".

@@ -4,7 +4,8 @@
  *
  * Only through a PS4 that is marked as used by nobody else (state/ownConsoles; off as the app
  * comes): whoever uses a PS4 can read what is kept on it and change it. Any other PS4 is neither
- * read nor written, and what this device put there before 14.0.8 is taken out once (takeBack).
+ * read nor written, and what this device put there before is taken out (takeBack): all of it where
+ * sharing was on, also when the PS4 leaves the list.
  *
  * Each such PS4 keeps one document, "state": a last-writer-wins map stamped with hybrid logical clocks
  * (lib/meshCrdt.ts). Keys:
@@ -29,6 +30,8 @@ import { isOwnConsole, useOwnConsoles } from "../state/ownConsoles";
 import { asMap, Clock, maxHlc, merge, pruneTombstones, sameMap, type LwwMap } from "./meshCrdt";
 import { onStorageWrite, safeGetItem, safeSetItem, storageClosed } from "./safeStorage";
 import { backupBeforeChange, removeConsoleBackup } from "./settingsBackup";
+import { pushNotice } from "../state/toasts";
+import { trStatic } from "./trStatic";
 import { isSharedKey, MESH_SHARED, readShared, tellChanged, writeShared, type SharedSetting } from "./sharedPrefs";
 
 const STATE_KEY = "ps4upload.mesh_state.v1";
@@ -256,7 +259,15 @@ export function withoutMine(m: LwwMap, me: string, saved: readonly string[], add
   return Object.fromEntries(Object.entries(m).filter(([k, r]) => r.h.d !== me && !mine.has(k) && !names(r)));
 }
 
+/** Address → when this device's things were last taken off the PS4 there, or one of the two below. */
 const TAKEN_KEY = "ps4upload.mesh_taken_back.v1";
+/** It is shared through: all that is there is this person's, and goes when that ends. */
+const SHARED = 0;
+/** It left the list without answering: all goes once it is on the list again. */
+const LEFT = -1;
+/** Another device of this person may have put back what this one took (an app from before 14.0.8,
+ *  or one that still shares through it): looked at again after this long. */
+const LOOK_AGAIN_MS = 24 * 60 * 60 * 1000;
 
 function takenBack(): Record<string, number> {
   try {
@@ -267,28 +278,50 @@ function takenBack(): Record<string, number> {
   }
 }
 
-/** Takes what this device kept on the PS4 at `addr` out again: once, and again after sharing
- *  through it was on. An older helper keeps nothing. */
-export async function takeBack(addr: string): Promise<void> {
-  if (takenBack()[addr]) return;
+function setTaken(addr: string, at: number | null) {
+  const { [addr]: was, ...rest } = takenBack();
+  if ((was ?? null) !== at) safeSetItem(TAKEN_KEY, JSON.stringify(at === null ? rest : { ...rest, [addr]: at }));
+}
+
+/** Takes what this device kept on the PS4 at `addr` out again, at most once a day; everything
+ *  there when it was shared through. An older helper keeps nothing. False when others kept
+ *  writing: the next look tries again. */
+export async function takeBack(addr: string): Promise<boolean> {
+  const was = takenBack()[addr];
+  const now = Date.now();
+  if (was > 0 && was <= now && now - was < LOOK_AGAIN_MS) return true;
+  // Not when the switch is on for another PS4 that had this address: this one was not shared through.
+  const all = (was === SHARED || was === LEFT) && useOwnConsoles.getState().own[addr] === undefined;
   const me = syncId();
   for (let attempt = 0; ; attempt++) {
     const got = await meshDocGet(addr, DOC, { quiet: true });
-    if (!got.supported) return;
+    if (!got.supported) return true;
     const m = asMap(got.doc?.m);
-    const left = withoutMine(m, me, useConsolesStore.getState().consoles.map((c) => c.addr), addr);
+    const left = all ? {} : withoutMine(m, me, useConsolesStore.getState().consoles.map((c) => c.addr), addr);
     if (sameMap(left, m)) break;
     const put = await meshDocPut(addr, DOC, got.rev, { v: 2, m: left }, { quiet: true });
-    if (!put.supported) return;
+    if (!put.supported) return true;
     if (put.saved) break;
-    if (attempt >= 3) return; // others keep writing: the next look tries again
+    if (attempt >= 3) return false;
   }
-  if (await removeConsoleBackup(addr, me)) safeSetItem(TAKEN_KEY, JSON.stringify({ ...takenBack(), [addr]: Date.now() }));
+  const gone = await removeConsoleBackup(addr, me);
+  if (gone) setTaken(addr, now);
+  return gone;
 }
 
-function shareAgain(addr: string) {
-  const { [addr]: was, ...rest } = takenBack();
-  if (was) safeSetItem(TAKEN_KEY, JSON.stringify(rest));
+/** PS4s that were shared through and are no longer on the list, removed here or on another device:
+ *  what is there goes now, or the person is told that it is still there. */
+async function leaveRemoved(): Promise<void> {
+  const listed = (addr: string) => useConsolesStore.getState().consoles.some((c) => c.addr === addr);
+  for (const addr of Object.keys(useOwnConsoles.getState().own)) if (!listed(addr)) useOwnConsoles.getState().set(addr, false);
+  for (const [addr, at] of Object.entries(takenBack())) {
+    if (at !== SHARED || listed(addr)) continue;
+    if (await takeBack(addr).catch(() => false)) setTaken(addr, null);
+    else {
+      setTaken(addr, LEFT);
+      pushNotice("warn", trStatic("own_ps4_still_there", "Your settings are still on the PS4 at {addr}: it didn't answer. Add it again when it is on, and the app takes them off.", { addr }));
+    }
+  }
 }
 
 const answers = (addr: string) => useConsoleStatusStore.getState().byAddr[addr]?.light === "up";
@@ -307,18 +340,22 @@ export function startMeshShare(): () => void {
   // The baseline: what this device has now is "from before" (lowest stamp, the first time a key
   // is seen), so a change made from here on is stamped as a change.
   stampNow(true);
+  // Shared through before this version noted it.
+  for (const c of useConsolesStore.getState().consoles) if (isOwnConsole(c.addr)) setTaken(c.addr, SHARED);
   let running: Promise<void> = Promise.resolve();
   const run = () => {
     running = running
       .then(async () => {
         if (storageClosed()) return;
         const addr = shownPs4();
+        useOwnConsoles.getState().learnIds();
         if (addr && isOwnConsole(addr)) {
-          shareAgain(addr);
+          setTaken(addr, SHARED);
           await syncWith(addr);
         } else stampNow(); // keep the change's real time for when a PS4 to share through is reachable
         for (const c of useConsolesStore.getState().consoles)
           if (!isOwnConsole(c.addr) && answers(c.addr)) await takeBack(c.addr);
+        await leaveRemoved();
       })
       .catch((e: unknown) => console.warn("[mesh-share]", e instanceof Error ? e.message : String(e)));
   };

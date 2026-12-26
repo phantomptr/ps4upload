@@ -480,7 +480,10 @@ mod tests {
         assert!(publish.contains("PS4Upload-Play-$V-ps4.pkg"));
         assert!(publish.contains("Minion-FAKE99266-$V.pkg"));
         let assets = include_str!("../../../../scripts/release/expected-assets.sh");
-        assert!(assets.contains("Minion-FAKE99266-$v.pkg") && assets.contains("Play-for-PS5-FAKE99265-$v.pkg"));
+        assert!(
+            assets.contains("Minion-FAKE99266-$v.pkg")
+                && assets.contains("Play-for-PS5-FAKE99265-$v.pkg")
+        );
         let (_, _, src, local) = bundled(&PLAY, Some(" /tmp/play.pkg ".into())).unwrap();
         assert_eq!((src.as_str(), local), ("/tmp/play.pkg", true));
         assert!(!bundled(&PLAY, Some("  ".into())).unwrap().3);

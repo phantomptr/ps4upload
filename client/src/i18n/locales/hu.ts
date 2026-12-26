@@ -979,6 +979,7 @@ const hu: Translations = {
   own_ps4_title: "A többi eszközöd",
   own_ps4_label: "A beállításaim tárolása ezen a PS4-en",
   own_ps4_hint: "Olyan PS4-hez, amelyet csak te használsz, ha a PS4Upload több eszközödön is megvan. Minden eszköz, amelyen ezt bekapcsolod, ugyanazokat a beállításokat és ugyanazt a konzollistát kapja. Ez a PS4 ekkor tárolja a beállításaidat, valamint a többi PS4 nevét és címét. Bárki elolvashatja őket, aki csatlakozni tud hozzá, ezért egy barátod PS4-én és a közösen használt PS4-en hagyd kikapcsolva. Alapértelmezés szerint ki van kapcsolva.",
+  own_ps4_still_there: "A beállításaid még a(z) {addr} című PS4-en vannak, mert nem válaszolt. Add hozzá újra, amikor be van kapcsolva, és az alkalmazás leveszi őket.",
   settings_group_general: "Általános",
   settings_group_network: "Játékszoba és Tailscale",
   settings_group_uploads: "Feltöltések",

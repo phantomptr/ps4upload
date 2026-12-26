@@ -979,6 +979,7 @@ const fr: Translations = {
   own_ps4_title: "Vos autres appareils",
   own_ps4_label: "Garder ma configuration sur cette PS4",
   own_ps4_hint: "Pour une PS4 que vous êtes seul à utiliser, si vous avez PS4Upload sur plusieurs appareils. Chaque appareil où vous activez cette option reçoit les mêmes réglages et la même liste de consoles. Cette PS4 garde alors vos réglages, ainsi que les noms et adresses de vos autres PS4. Toute personne qui peut s'y connecter peut les lire : laissez donc cette option désactivée pour la PS4 d'un ami ou une PS4 partagée. Désactivé par défaut.",
+  own_ps4_still_there: "Vos réglages sont encore sur la PS4 à l'adresse {addr} : elle n'a pas répondu. Ajoutez-la à nouveau quand elle est allumée, et l'application les retirera.",
   settings_group_general: "Général",
   settings_group_network: "Salle de jeu et Tailscale",
   settings_group_uploads: "Envois",

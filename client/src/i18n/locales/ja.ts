@@ -979,6 +979,7 @@ const ja: Translations = {
   own_ps4_title: "ほかのデバイス",
   own_ps4_label: "自分の設定をこの PS4 に保存する",
   own_ps4_hint: "自分だけが使う PS4 向けです。PS4Upload を複数のデバイスで使っている場合に、これをオンにしたすべてのデバイスで設定と本体の一覧が同じになります。この PS4 には、あなたの設定と、ほかの PS4 の名前とアドレスが保存されます。この PS4 に接続できる人は誰でもそれを読めるため、友だちの PS4 や共用の PS4 ではオフのままにしてください。初期設定はオフです。",
+  own_ps4_still_there: "アドレス {addr} の PS4 が応答しなかったため、設定がまだ残っています。電源が入っているときにもう一度追加すると、アプリが取り除きます。",
   settings_group_general: "一般",
   settings_group_network: "プレイルームと Tailscale",
   settings_group_uploads: "アップロード",

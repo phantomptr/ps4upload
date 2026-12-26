@@ -979,6 +979,7 @@ const zhCN: Translations = {
   own_ps4_title: "你的其他设备",
   own_ps4_label: "把我的设置保存在这台 PS4 上",
   own_ps4_hint: "适合只有你自己使用的 PS4，并且你在多台设备上使用 PS4Upload。每台开启此选项的设备都会使用相同的设置和主机列表。这台 PS4 会保存你的设置，以及你其他 PS4 的名称和地址。能连接到它的人都可以读取这些内容，所以朋友的 PS4 或共用的 PS4 请保持关闭。默认关闭。",
+  own_ps4_still_there: "你的设置仍留在地址为 {addr} 的 PS4 上：它没有响应。请在它开机时重新添加，应用会把设置移除。",
   settings_group_general: "常规",
   settings_group_network: "畅玩房间和 Tailscale",
   settings_group_uploads: "上传",

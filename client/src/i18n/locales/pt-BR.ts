@@ -979,6 +979,7 @@ const ptBR: Translations = {
   own_ps4_title: "Seus outros dispositivos",
   own_ps4_label: "Guardar minha configuração neste PS4",
   own_ps4_hint: "Para um PS4 que só você usa, se você tem o PS4Upload em mais de um dispositivo. Todo dispositivo em que você ativar isto recebe as mesmas configurações e a mesma lista de consoles. Este PS4 passa a guardar suas configurações e os nomes e endereços dos seus outros PS4. Qualquer pessoa que consiga se conectar a ele pode ler esses dados, então deixe desativado no PS4 de um amigo e em um que você compartilha. Desativado por padrão.",
+  own_ps4_still_there: "Suas configurações ainda estão no PS4 com o endereço {addr}: ele não respondeu. Adicione-o de novo quando estiver ligado, e o app as remove.",
   settings_group_general: "Geral",
   settings_group_network: "Sala de jogo e Tailscale",
   settings_group_uploads: "Envios",

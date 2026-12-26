@@ -979,6 +979,7 @@ const id: Translations = {
   own_ps4_title: "Perangkat Anda yang lain",
   own_ps4_label: "Simpan pengaturan saya di PS4 ini",
   own_ps4_hint: "Untuk PS4 yang hanya Anda pakai, jika Anda punya PS4Upload di lebih dari satu perangkat. Setiap perangkat tempat Anda menyalakan ini mendapat pengaturan dan daftar konsol yang sama. PS4 ini lalu menyimpan pengaturan Anda serta nama dan alamat PS4 Anda yang lain. Siapa pun yang bisa terhubung ke PS4 ini bisa membacanya, jadi biarkan mati untuk PS4 teman dan PS4 yang dipakai bersama. Mati secara default.",
+  own_ps4_still_there: "Setelan Anda masih ada di PS4 dengan alamat {addr} karena tidak menjawab. Tambahkan lagi saat menyala, dan aplikasi akan menghapusnya dari sana.",
   settings_group_general: "Umum",
   settings_group_network: "Ruang Main dan Tailscale",
   settings_group_uploads: "Unggahan",

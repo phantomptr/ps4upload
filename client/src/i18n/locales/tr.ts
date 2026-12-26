@@ -979,6 +979,7 @@ const tr: Translations = {
   own_ps4_title: "Diğer cihazlarınız",
   own_ps4_label: "Ayarlarımı bu PS4'te sakla",
   own_ps4_hint: "PS4Upload birden fazla cihazınızda varsa, yalnızca sizin kullandığınız bir PS4 için. Bunu açtığınız her cihaz aynı ayarları ve aynı konsol listesini alır. Bu PS4 o zaman ayarlarınızı ve diğer PS4 konsollarınızın adlarını ve adreslerini saklar. Ona bağlanabilen herkes bunları okuyabilir; bu yüzden bir arkadaşınızın PS4 konsolunda ve ortak kullandığınız bir konsolda kapalı bırakın. Varsayılan olarak kapalıdır.",
+  own_ps4_still_there: "Ayarlarınız hâlâ {addr} adresindeki PS4'te: yanıt vermedi. Açıkken yeniden ekleyin, uygulama onları kaldırır.",
   settings_group_general: "Genel",
   settings_group_network: "Oyun Odası ve Tailscale",
   settings_group_uploads: "Yüklemeler",

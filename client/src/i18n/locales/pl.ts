@@ -979,6 +979,7 @@ const pl: Translations = {
   own_ps4_title: "Twoje inne urządzenia",
   own_ps4_label: "Przechowuj moje ustawienia na tej PS4",
   own_ps4_hint: "Dla PS4, której używasz tylko ty, jeśli masz PS4Upload na więcej niż jednym urządzeniu. Każde urządzenie, na którym to włączysz, dostanie te same ustawienia i tę samą listę konsol. Ta PS4 przechowuje wtedy twoje ustawienia oraz nazwy i adresy twoich innych PS4. Każdy, kto może się z nią połączyć, może je odczytać, więc zostaw to wyłączone dla PS4 znajomego i dla wspólnej PS4. Domyślnie wyłączone.",
+  own_ps4_still_there: "Twoje ustawienia są nadal na PS4 pod adresem {addr}: nie odpowiedziała. Dodaj ją ponownie, gdy będzie włączona, a aplikacja je usunie.",
   settings_group_general: "Ogólne",
   settings_group_network: "Pokój gry i Tailscale",
   settings_group_uploads: "Przesyłanie",

@@ -369,8 +369,15 @@ export function pickSlot(list: readonly IndexEntry[], app: string): number {
   return [...list].sort((a, b) => a.at - b.at)[0].slot;
 }
 
-/** Writes this app's copy to the PS4. False when it keeps no documents. */
-export async function saveConsoleBackup(addr: string, app: string, name: string, bundle: Bundle): Promise<boolean> {
+/** Writes this app's copy to the PS4. False when it keeps no documents, or when it is no longer
+ *  `wanted` there (the switch went off meanwhile): then nothing of it stays. */
+export async function saveConsoleBackup(
+  addr: string,
+  app: string,
+  name: string,
+  bundle: Bundle,
+  wanted: () => boolean = () => true,
+): Promise<boolean> {
   const doc = trimBundle(bundle);
   // Claim the slot first (the index's revision makes two apps' claims one after the other), then
   // fill it.
@@ -393,18 +400,52 @@ export async function saveConsoleBackup(addr: string, app: string, name: string,
     if (put.saved) slot = s;
   }
   if (!slot) return false;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 3 && wanted(); i++) {
     const cur = await meshDocGet(addr, slotDoc(slot));
     if (!cur.supported) return false;
     const put = await meshDocPut(addr, slotDoc(slot), cur.rev, { app, ...doc } as unknown as Record<string, unknown>);
+    if (!put.supported) return false;
+    if (put.saved && wanted()) return true;
+    if (put.saved) break;
+  }
+  if (!wanted()) {
+    // The index may no longer name it: the copy itself first.
+    await clearSlot(addr, slot, app);
+    await removeConsoleBackup(addr, app);
+  }
+  return false;
+}
+
+/** Empties `slot` when `app`'s copy is in it. False when that did not go through. */
+async function clearSlot(addr: string, slot: number, app: string): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    const at = await meshDocGet(addr, slotDoc(slot), { quiet: true });
+    if (!at.supported) return false;
+    if (at.doc?.app !== app) return true;
+    const put = await meshDocPut(addr, slotDoc(slot), at.rev, {}, { quiet: true });
     if (!put.supported) return false;
     if (put.saved) return true;
   }
   return false;
 }
 
+/** Forgets when the copy on this PS4 was written: with sharing on again the next one is due. */
+function forgetConsoleTime(addr: string) {
+  const { [addr]: was, ...rest } = consoleTimes();
+  if (was !== undefined) safeSetItem(LAST_CONSOLE_KEY, JSON.stringify(rest));
+}
+
+function consoleTimes(): Record<string, number> {
+  try {
+    return (JSON.parse(safeGetItem(LAST_CONSOLE_KEY) ?? "{}") as Record<string, number> | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /** Takes `app`'s copy off the PS4. True once none is there. */
 export async function removeConsoleBackup(addr: string, app: string): Promise<boolean> {
+  forgetConsoleTime(addr);
   for (let i = 0; i < 4; i++) {
     const cur = await meshDocGet(addr, INDEX_DOC, { quiet: true });
     if (!cur.supported) return false;
@@ -412,13 +453,7 @@ export async function removeConsoleBackup(addr: string, app: string): Promise<bo
     const mine = list.find((e) => e.app === app);
     if (!mine) return true;
     // The copy first: an index that no longer names it would leave it there for good.
-    const at = await meshDocGet(addr, slotDoc(mine.slot), { quiet: true });
-    if (!at.supported) return false;
-    if (at.doc?.app === app) {
-      const cleared = await meshDocPut(addr, slotDoc(mine.slot), at.rev, {}, { quiet: true });
-      if (!cleared.supported) return false;
-      if (!cleared.saved) continue;
-    }
+    if (!(await clearSlot(addr, mine.slot, app))) return false;
     const put = await meshDocPut(addr, INDEX_DOC, cur.rev, { v: 1, list: list.filter((e) => e.app !== app) }, { quiet: true });
     if (!put.supported) return false;
     if (put.saved) return true;
@@ -463,15 +498,10 @@ export function backupBeforeChange(reason: "before-sync" | "before-restore", dev
 
 /** The daily copy: to the engine, and to the PS4 on show (`addr`, with this app's sync id) when
  *  it keeps documents. Never throws. */
-export async function dailyBackup(addr: string | null, app: string, device = ""): Promise<void> {
+export async function dailyBackup(addr: string | null, app: string, device = "", wanted: () => boolean = () => true): Promise<void> {
   const now = Date.now();
   const due = (at: unknown) => !(typeof at === "number" && now - at < DAY_MS && at <= now);
-  let consoles: Record<string, number>;
-  try {
-    consoles = (JSON.parse(safeGetItem(LAST_CONSOLE_KEY) ?? "{}") as Record<string, number> | null) ?? {};
-  } catch {
-    consoles = {};
-  }
+  const consoles = consoleTimes();
   const engineDue = due(Number(safeGetItem(LAST_AUTO_KEY) ?? 0));
   const consoleDue = !!addr && due(consoles[addr]);
   if (!engineDue && !consoleDue) return;
@@ -485,7 +515,7 @@ export async function dailyBackup(addr: string | null, app: string, device = "")
       console.warn("[settings-backup]", e instanceof Error ? e.message : e);
     }
   }
-  if (consoleDue && addr && (await saveConsoleBackup(addr, app, device, b).catch(() => false))) {
-    safeSetItem(LAST_CONSOLE_KEY, JSON.stringify({ ...consoles, [addr]: now }));
+  if (consoleDue && addr && (await saveConsoleBackup(addr, app, device, b, wanted).catch(() => false))) {
+    safeSetItem(LAST_CONSOLE_KEY, JSON.stringify({ ...consoleTimes(), [addr]: now }));
   }
 }

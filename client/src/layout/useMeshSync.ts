@@ -108,7 +108,7 @@ export function useMeshSync(): void {
     const run = async () => {
       const shown = useConsolesStore.getState().selected;
       const ok = isOwnConsole(shown) && meshFor(shown as string).supported === true;
-      await dailyBackup(ok ? shown : null, syncId(), await backupLabel());
+      await dailyBackup(ok ? shown : null, syncId(), await backupLabel(), () => isOwnConsole(shown));
     };
     const first = setTimeout(() => void run(), 60_000);
     const every = setInterval(() => void run(), BACKUP_CHECK_MS);

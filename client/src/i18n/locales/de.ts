@@ -979,6 +979,7 @@ const de: Translations = {
   own_ps4_title: "Deine anderen Geräte",
   own_ps4_label: "Meine Einrichtung auf dieser PS4 aufbewahren",
   own_ps4_hint: "Für eine PS4, die nur du benutzt, wenn du PS4Upload auf mehreren Geräten hast. Jedes Gerät, auf dem du das einschaltest, bekommt dieselben Einstellungen und dieselbe Konsolenliste. Diese PS4 speichert dann deine Einstellungen sowie die Namen und Adressen deiner anderen PS4. Wer sich mit ihr verbinden kann, kann das lesen. Lass es also bei der PS4 eines Freundes und bei einer gemeinsam genutzten aus. Standardmäßig aus.",
+  own_ps4_still_there: "Deine Einstellungen sind noch auf der PS4 mit der Adresse {addr}: Sie hat nicht geantwortet. Füge sie wieder hinzu, wenn sie an ist, dann nimmt die App sie herunter.",
   settings_group_general: "Allgemein",
   settings_group_network: "Spieleraum und Tailscale",
   settings_group_uploads: "Uploads",

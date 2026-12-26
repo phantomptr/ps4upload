@@ -914,6 +914,7 @@ const en: Translations = {
   own_ps4_title: "Your other devices",
   own_ps4_label: "Keep my set-up on this PS4",
   own_ps4_hint: "For a PS4 only you use, if you have PS4Upload on more than one device. Every device where you turn this on gets the same settings and console list. This PS4 then keeps your settings and the names and addresses of your other PS4s. Anyone who can connect to it can read them, so leave this off for a friend's PS4 and for one you share. Off by default.",
+  own_ps4_still_there: "Your settings are still on the PS4 at {addr}: it didn't answer. Add it again when it is on, and the app takes them off.",
   settings_group_general: "General",
   settings_group_network: "Play Room and Tailscale",
   settings_group_uploads: "Uploads",

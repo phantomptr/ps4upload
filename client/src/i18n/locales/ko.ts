@@ -979,6 +979,7 @@ const ko: Translations = {
   own_ps4_title: "내 다른 기기",
   own_ps4_label: "내 설정을 이 PS4에 보관",
   own_ps4_hint: "나만 쓰는 PS4용이며, 여러 기기에서 PS4Upload를 쓸 때 유용합니다. 이 옵션을 켠 모든 기기가 같은 설정과 같은 콘솔 목록을 갖게 됩니다. 그러면 이 PS4에 내 설정과 다른 PS4의 이름 및 주소가 보관됩니다. 이 PS4에 연결할 수 있는 사람은 누구나 읽을 수 있으므로, 친구의 PS4나 함께 쓰는 PS4에서는 꺼 두세요. 기본값은 꺼짐입니다.",
+  own_ps4_still_there: "주소가 {addr}인 PS4가 응답하지 않아 설정이 아직 남아 있습니다. 켜져 있을 때 다시 추가하면 앱이 지웁니다.",
   settings_group_general: "일반",
   settings_group_network: "플레이 룸과 Tailscale",
   settings_group_uploads: "업로드",

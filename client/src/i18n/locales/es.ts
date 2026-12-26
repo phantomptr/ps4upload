@@ -979,6 +979,7 @@ const es: Translations = {
   own_ps4_title: "Tus otros dispositivos",
   own_ps4_label: "Guardar mi configuración en esta PS4",
   own_ps4_hint: "Para una PS4 que solo usas tú, si tienes PS4Upload en más de un dispositivo. Todos los dispositivos en los que lo actives tendrán los mismos ajustes y la misma lista de consolas. Esta PS4 guarda entonces tus ajustes y los nombres y direcciones de tus otras PS4. Cualquiera que pueda conectarse a ella puede leerlos, así que déjalo desactivado en la PS4 de un amigo y en una que compartas. Desactivado de forma predeterminada.",
+  own_ps4_still_there: "Tus ajustes siguen en la PS4 con la dirección {addr}: no respondió. Vuelve a añadirla cuando esté encendida y la app los quitará.",
   settings_group_general: "General",
   settings_group_network: "Sala de juego y Tailscale",
   settings_group_uploads: "Subidas",
