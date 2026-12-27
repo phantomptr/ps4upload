@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -16,7 +17,13 @@
 /* Used while /data/ps4upload cannot be created (the first lines of a broken start). */
 #define START_TRACE_FALLBACK "/data/ps4upload_startup.log"
 
-static int open_append(const char *path) { return open(path, O_WRONLY | O_CREAT | O_APPEND, 0644); }
+static atomic_int g_stopping;
+
+void start_trace_stopping(void) { atomic_store(&g_stopping, 1); }
+
+static int open_append(const char *path) {
+    return open(path, O_WRONLY | O_APPEND | (atomic_load(&g_stopping) ? 0 : O_CREAT), 0644);
+}
 
 static void write_line(const char *line, size_t len) {
     int fd = open_append(PS4UPLOAD_STARTUP_LOG);
@@ -26,7 +33,7 @@ static void write_line(const char *line, size_t len) {
         if (fd < 0) return;
     } else {
         struct stat st;
-        if (fstat(fd, &st) == 0 && st.st_size > (off_t)START_TRACE_MAX) {
+        if (!atomic_load(&g_stopping) && fstat(fd, &st) == 0 && st.st_size > (off_t)START_TRACE_MAX) {
             close(fd);
             (void)rename(PS4UPLOAD_STARTUP_LOG, START_TRACE_OLD); /* same folder: never across a mount */
             fd = open_append(PS4UPLOAD_STARTUP_LOG);

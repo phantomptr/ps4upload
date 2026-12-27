@@ -482,8 +482,18 @@ pub fn wakeup_packet(credential: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// Wakes a PS4 in rest mode: one WAKEUP to UDP 987. Fire and forget (a console never
-/// acknowledges): success means the datagram left this computer. The credential is never logged.
+/// How often a WAKEUP is sent, and how far apart.
+pub const WAKE_SENDS: u32 = 4;
+const WAKE_GAP: Duration = Duration::from_millis(600);
+
+/// Wakes a PS4 in rest mode: a WAKEUP to UDP 987, never broadcast (the credential stays off the
+/// rest of the network). A console never acknowledges it: success means that the system took the
+/// datagram, and whether the PS4 woke shows in its next status (200 instead of 620).
+///
+/// It is sent [`WAKE_SENDS`] times, the first before this returns and the others from a thread of
+/// their own: one datagram can get lost, on Wi-Fi above all, and nobody would notice. A PS4 that
+/// is awake ignores the repeats. A computer with several networks sends it from its usual one and
+/// from each other one the PS4 is in ([`other_ways`]). The credential is never logged.
 pub fn wake(host: &str, credential: &str) -> Result<()> {
     if credential.trim().is_empty() {
         return Err(anyhow!(
@@ -496,9 +506,78 @@ pub fn wake(host: &str, credential: &str) -> Result<()> {
         .map_err(|e| anyhow!("resolving {bare}: {e}"))?
         .find(SocketAddr::is_ipv4)
         .ok_or_else(|| anyhow!("{bare} has no IPv4 address"))?;
-    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| anyhow!("bind: {e}"))?;
-    sock.send_to(&wakeup_packet(credential), addr)
-        .map_err(|e| anyhow!("could not send WAKEUP to {addr}: {e}"))?;
+    send_wake(wakeup_packet(credential), addr, WAKE_GAP)
+}
+
+/// This computer's addresses in the network `to` is in, without the one the system sends from by
+/// itself: with a cable, Wi-Fi and virtual adapters its choice can be one that doesn't reach it.
+fn other_ways(to: SocketAddr) -> Vec<Ipv4Addr> {
+    let SocketAddr::V4(dst) = to else {
+        return Vec::new();
+    };
+    let usual = UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect(to).and_then(|()| s.local_addr()))
+        .map(|a| a.ip())
+        .ok();
+    let mut out: Vec<Ipv4Addr> = Vec::new();
+    for i in if_addrs::get_if_addrs().unwrap_or_default() {
+        if let if_addrs::IfAddr::V4(v4) = &i.addr {
+            if !i.is_loopback()
+                && Some(std::net::IpAddr::V4(v4.ip)) != usual
+                && !out.contains(&v4.ip)
+                && same_lan(v4.ip, v4.netmask, *dst.ip())
+            {
+                out.push(v4.ip);
+            }
+        }
+    }
+    out
+}
+
+/// `dst` is another device in the network of `ip`/`mask`.
+fn same_lan(ip: Ipv4Addr, mask: Ipv4Addr, dst: Ipv4Addr) -> bool {
+    ip != dst && broadcast_of(ip, mask).is_some_and(|b| broadcast_of(dst, mask) == Some(b))
+}
+
+fn send_wake(packet: Vec<u8>, addr: SocketAddr, gap: Duration) -> Result<()> {
+    let mut ways = vec![UdpSocket::bind("0.0.0.0:0").map_err(|e| anyhow!("bind: {e}"))?];
+    // An adapter that is down is listed too on Windows: binding to its address fails.
+    ways.extend(
+        other_ways(addr)
+            .into_iter()
+            .filter_map(|ip| UdpSocket::bind((ip, 0)).ok()),
+    );
+    let round = move |ways: &[UdpSocket], n: u32| {
+        let mut sent = Err(anyhow!("no way"));
+        for s in ways {
+            match s.send_to(&packet, addr) {
+                Ok(_) => sent = Ok(()),
+                Err(e) => {
+                    let from = s.local_addr().map(|a| a.to_string()).unwrap_or_default();
+                    crate::clog!(Debug, "wake", "ddp: {addr}: WAKEUP {n} from {from}: {e}");
+                    if sent.is_err() {
+                        sent = Err(anyhow!("could not send WAKEUP to {addr}: {e}"));
+                    }
+                }
+            }
+        }
+        sent
+    };
+    round(&ways, 1)?;
+    let again = move || {
+        for n in 2..=WAKE_SENDS {
+            std::thread::sleep(gap);
+            let _ = round(&ways, n);
+        }
+        // Open a little longer: closing the socket can drop what it still has to send.
+        std::thread::sleep(gap);
+    };
+    if let Err(e) = std::thread::Builder::new()
+        .name("ddp-wake".into())
+        .spawn(again)
+    {
+        crate::clog!(Warn, "wake", "ddp: {addr}: WAKEUP sent once only: {e}");
+    }
     Ok(())
 }
 
@@ -707,6 +786,19 @@ mod tests {
     }
 
     #[test]
+    fn a_wake_also_leaves_from_the_network_the_ps4_is_in() {
+        let ip = |s: &str| s.parse::<Ipv4Addr>().unwrap();
+        let (ps4, home) = (ip("192.168.1.50"), ip("255.255.255.0"));
+        assert!(same_lan(ip("192.168.1.9"), home, ps4));
+        assert!(!same_lan(ip("192.168.2.9"), home, ps4));
+        assert!(same_lan(ip("192.168.2.9"), ip("255.255.0.0"), ps4));
+        assert!(!same_lan(ps4, home, ps4), "the PS4 itself");
+        assert!(!same_lan(ip("10.0.0.2"), ip("0.0.0.0"), ps4), "a tunnel");
+        assert!(!same_lan(ip("192.168.1.49"), ip("255.255.255.255"), ps4));
+        assert!(other_ways("127.0.0.1:987".parse().unwrap()).is_empty());
+    }
+
+    #[test]
     fn wakeup_is_the_verified_datagram() {
         let p = super::wakeup_packet(" 1234abcd ");
         let t = String::from_utf8(p.clone()).unwrap();
@@ -717,6 +809,27 @@ mod tests {
         assert!(t.contains("device-discovery-protocol-version:00020020\n"));
         assert_eq!(*p.last().unwrap(), 0u8);
         assert!(super::wake("127.0.0.1", "  ").is_err());
+    }
+
+    /// One lost datagram does not leave the PS4 asleep: the same one comes again, a few times.
+    #[test]
+    fn a_wakeup_is_sent_several_times() {
+        let console = UdpSocket::bind("127.0.0.1:0").unwrap();
+        console
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .unwrap();
+        let packet = super::wakeup_packet("1234abcd");
+        let to = console.local_addr().unwrap();
+        super::send_wake(packet.clone(), to, Duration::from_millis(20)).unwrap();
+        let mut b = [0u8; 512];
+        for _ in 0..super::WAKE_SENDS {
+            let n = console.recv(&mut b).unwrap();
+            assert_eq!(b[..n], packet[..]);
+        }
+        console
+            .set_read_timeout(Some(Duration::from_millis(300)))
+            .unwrap();
+        assert!(console.recv(&mut b).is_err(), "and no more than that");
     }
 
     /// A console that does not answer at home is asked where the router then sends it.

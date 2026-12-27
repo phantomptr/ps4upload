@@ -6,6 +6,64 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A download from the PS4 goes on after the PS4 went silent.** The app keeps the part it has, waits
+  up to half an hour for the PS4 to answer again, and then gets only the rest. Before, it gave up
+  after two minutes and threw the part away. A folder, which comes as a zip, still starts over.
+- **A download no longer mixes an old and a new file.** If a file is replaced on the PS4 while it is
+  downloaded, the app starts again with the new one. In a folder's zip, such a file is named in
+  "NOT DOWNLOADED.txt". A file replaced within the same second by one of the same size is not noticed.
+- **A backup never holds half of an old save and half of a new one.** If a game saves while its save is
+  copied, the app copies it again. If it keeps changing, the backup says so instead of keeping a
+  mix. This goes for save backups and for the backup of the whole PS4.
+- **"Back up before a reset" names the games whose saves it could not copy.** It only gave a number, and
+  the names were in a file of the backup. The restore checklist names them too.
+- **"Keep my set-up on this PS4" never touches somebody else's PS4.** If you switched it off while your
+  PS4 was off, and another person's PS4 then got its address, the app could delete what that person
+  kept there. It now takes off only what is yours.
+- **Removing PS4Upload from a PS4 leaves no log behind.** The helper wrote a small new one as it stopped.
+- **A cancelled copy on the PS4 leaves nothing behind.** If you copied a folder and cancelled, or the
+  drive filled up, the part that was already copied stayed there, often gigabytes, and the same copy
+  was then refused. Both the folder you copy from and files that were there before stay as they are.
+- **Old, half-finished files no longer get into a new upload to the same place.** That could happen when
+  an unfinished upload's empty folder was deleted on the PS4, and the new one was called done. If the old
+  upload can still go on, the app says so and tells you how to continue or delete it.
+- **Waking the PS4 works more often on a weak network.** The call to wake up went out only once. If it
+  got lost, on Wi-Fi for example, the PS4 stayed in rest mode although the app had sent it. It now goes
+  out four times within two seconds, and on a computer with several network adapters also through the
+  one that is in the PS4's network. Not tested on a real PS4 yet.
+- **Minion on the PS4 installs all add-ons of a game.** **Install next** took the game and the first few,
+  and never offered the rest once the game was there. It now adds every one the PS4 doesn't have yet,
+  also when each is in a folder of its own, and the queue holds 512 packages instead of 64. Not tested
+  on a real PS4 yet.
+- **An upload no longer stands still for good after a bad connection.** If parts of the connection broke,
+  for example on weak Wi-Fi, an upload could stay at "running" without ever going on. It now pauses for
+  about 20 seconds and continues.
+- **An upload no longer says "done" when one of its files was deleted on the PS4 meanwhile.** It ends
+  with an error, and trying again sends what is missing.
+- **Updating a payload keeps the build you picked.** Some projects publish several files, one for each
+  range of firmwares. **Update** took the first one, even if you had chosen another. The list of
+  versions now also says which of the files is on this computer.
+- **A cheat that no longer fits your game can be switched off.** With another build of the game, or
+  after a cheat file was updated, the app could refuse both on and off, and tried the cheat again at
+  every start of the game. Not tested on a real PS4 yet.
+- **A PS4 package made with PS4Upload no longer carries damaged add-on IDs of the game.** Some games
+  have them. A PS4 doesn't mind, but users report that a PS5 with such a package installed freezes a
+  few minutes after every start. This goes for packages you build from now on.
+- **Games no longer vanish from the library without a word when a folder can't be read.** If a network
+  drive went away during the scan, or a folder may not be opened, its games were just missing. The
+  list under your games now names the folder and why.
+- **Linux: a security fix in a library we use.** Another program on the same computer could cut the app
+  off from the desktop's notifications (RUSTSEC-2026-0724). Your files and accounts were not affected.
+- **PlayStation Portal: lists such as Picture and Frame rate no longer close the Android app,** and the
+  app no longer shrinks into a small window when you leave it, because the Portal never came back from
+  that. Not tried on a real Portal yet.
+- **The app and the website now name the firmwares users play on.** Users told us that PS4Upload also
+  works on 5.05, 12.50, 13.52 and 14.02. The texts still said that nobody had tried newer firmware.
+- **Removing a PS4 from the list says what happens on the PS4.** Its games and saves stay, and settings
+  the app keeps on it are taken off. The question still said that nothing changes there.
+
+## 14.0.10
+
 - **Restoring from your computer finds the saves of a PS4 backup.** The restore now takes the folder
   that the backup's own instructions name. Before, it said there were no saves in it.
 - **"Uninstall it first" is no longer said when an earlier download is in the way.** With code

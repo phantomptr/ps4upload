@@ -198,6 +198,7 @@ static int node_shutdown(uint8_t *out, size_t cap, size_t *out_len) {
         return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "no thread for the shutdown");
     }
     pthread_attr_destroy(&a);
+    start_trace_stopping();
     start_trace("SHUTDOWN requested over AVA1");
     return AVA1_STATUS_OK;
 }

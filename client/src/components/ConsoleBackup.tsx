@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DatabaseBackup, FolderOpen } from "lucide-react";
 import { BrowseEngine } from "./BrowseEngine";
-import { cancelConsoleBackup, consoleBackupStatus, startConsoleBackup, EngineError, type ConsoleBackupStatus } from "../api/engine";
+import { cancelConsoleBackup, consoleBackupStatus, listGames, startConsoleBackup, EngineError, type ConsoleBackupStatus } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { ProgressBar } from "./ProgressBar";
@@ -32,6 +32,36 @@ export function backupPercent(s: Pick<ConsoleBackupStatus, "step" | "gamesDone" 
     default:
       return 100;
   }
+}
+
+/** The games whose saves are not in the backup, by name (and ID: two editions can share a name). */
+function SavesMissing({ addr, ids }: { addr: string; ids: string[] }) {
+  const tr = useTr();
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    listGames(addr, false, { quiet: true })
+      .then((l) => {
+        if (live) setNames(Object.fromEntries(l.map((g) => [g.titleId, g.name])));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [addr]);
+  return (
+    <div role="alert" className="text-[var(--color-bad)]" data-testid="cbackup-saves-missing">
+      <p className="font-medium">{tr("cbackup_saves_missing")}</p>
+      <ul className="list-disc ps-5">
+        {ids.map((id) => (
+          <li key={id} className="break-words">
+            {names[id] && names[id] !== id ? `${names[id]} (${id})` : id}
+          </li>
+        ))}
+      </ul>
+      <p>{tr("cbackup_saves_missing_hint")}</p>
+    </div>
+  );
 }
 
 /** A copy of the PS4 on this computer before a reset, and the steps to put it back by hand. */
@@ -111,6 +141,8 @@ export function ConsoleBackup({ addr }: { addr: string }) {
   };
 
   const running = job?.state === "running";
+  /** Left out besides the games' saves, which are named. */
+  const others = job ? job.skipped.length - job.savesMissing.length : 0;
   return (
     <Card
       title={tr("cbackup_title")}
@@ -177,7 +209,8 @@ export function ConsoleBackup({ addr }: { addr: string }) {
                 )}
               </p>
             )}
-            {job.skipped.length > 0 && <p className="text-xs text-[var(--color-warn)]">{tr("cbackup_skipped", { n: job.skipped.length })}</p>}
+            {!running && job.savesMissing.length > 0 && <SavesMissing addr={addr} ids={job.savesMissing} />}
+            {others > 0 && <p className="text-xs text-[var(--color-warn)]">{tr("cbackup_skipped", { n: others })}</p>}
           </div>
         )}
         <div>

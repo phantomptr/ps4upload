@@ -95,7 +95,8 @@ their moment, Home Assistant, and Remote Play below firmware 8.00. Every version
 ## What you need on the PS4
 
 - A jailbroken PS4 with GoldHEN or nexHEN (tested on FW 9.00). The helper starts on the firmwares
-  its toolkit knows, up to 14.04, but it has not been tried on those yet.
+  its toolkit knows, up to 14.04, and users report that it works on 5.05, 12.50, 13.52
+  and 14.02.
 - The ELF loader (`elfldr`) running on **port 9021**. nexHEN starts it by itself; with GoldHEN the
   app can start it for you. [The FAQ](FAQ.md#how-do-i-get-it-working-with-goldhen-or-nexhen) has every
   step, and says which version your firmware needs.
@@ -407,6 +408,8 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   [flate2](https://crates.io/crates/flate2), [lzma-rust2](https://crates.io/crates/lzma-rust2) and
   [bzip2](https://crates.io/crates/bzip2) (libbz2-rs-sys) — reading tar archives and zstd-packed
   `.zip` entries
+* [zbus](https://github.com/z-galaxy/zbus) — the Linux app's link to the desktop, in
+  [`third_party/zbus`](third_party/zbus) with a security fix for the version the app's parts use
 * [unrar](https://crates.io/crates/unrar) — the Rust wrapper for `.rar` extraction, in
   [`third_party/unrar`](third_party/unrar) with a fix for an out-of-bounds read on multi-volume
   archives

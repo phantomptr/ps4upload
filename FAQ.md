@@ -12,9 +12,9 @@ PS4Upload is free and open source (GPLv3).
 
 ## What do I need on the PS4?
 
-- A **jailbroken PS4** with **GoldHEN** or **nexHEN**. PS4Upload is tested on firmware 9.00, and
-  a user plays on 5.05. The helper starts on the firmwares its toolkit knows, up to 14.04, but it has not been tried on those
-  yet.
+- A **jailbroken PS4** with **GoldHEN** or **nexHEN**. PS4Upload is tested on firmware 9.00.
+  The helper starts on the firmwares its toolkit knows, up to 14.04. Users report that it also works on
+  5.05, 12.50, 13.52 and 14.02.
 - The **ELF loader** (`elfldr`) running on the PS4, on **port 9021**. The helper is sent to it.
   nexHEN starts it by itself; with GoldHEN you start it once, then it can start by itself too.
 - The PS4 and the computer or phone on the **same network**.
@@ -62,10 +62,10 @@ the PS4 first. Use GoldHEN or nexHEN, not both at once.
 | 6.50 to 13.50 | The ELF loader's newest release (**v0.7**) | Works by itself |
 | 5.05, 5.50, 5.55, 5.56, 6.00, 6.20 | The ELF loader **v0.4**: newer ones are reported not to start there | Works by itself |
 | 4.00 to 5.03, 5.07, 5.53, 6.02 | The ELF loader that comes with PS4Upload; the app sends it for you. Not tried on these yet | From 4.74: works by itself |
-| 13.52, 14.00, 14.02, 14.04 | The ELF loader that comes with PS4Upload; the app sends it for you. Not tried on these yet | Works by itself |
+| 13.52, 14.00, 14.02, 14.04 | The ELF loader that comes with PS4Upload; the app sends it for you. Users report that it works on 13.52 and 14.02 | Works by itself |
 
 nexHEN's page lists firmware 4.74 to 14.04. This table is made from the projects' own pages and
-source code; PS4Upload itself is only tested on 9.00.
+source code; we test PS4Upload itself on 9.00.
 
 ### With nexHEN
 

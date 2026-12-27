@@ -639,7 +639,7 @@ static void home(mpg_t *pg) {
     mp_t(&b, pg, "minion_home_jobs", "Running now");
     mb_put(&b, "</h2>");
     shown = 0;
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < n && shown < 20; i++) {
         if (q[i].state == MQ_WAITING || q[i].state == MQ_STARTING || q[i].state == MQ_INSTALLING) {
             mq_row_html(&b, pg, &q[i], 0);
             shown++;

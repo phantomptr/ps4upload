@@ -241,7 +241,21 @@ pub struct BackupBody {
     dest: Option<String>,
 }
 
-/// Copies one console file to `to`. A half missing from the PS4 leaves no empty file.
+/// How [`copy_file`] says that a file never stood still.
+const KEEPS_CHANGING: &str = "keeps changing while it is copied";
+
+/// Whether [`copy_file`] failed because something writes to the file, not for want of the PS4.
+pub(crate) fn keeps_changing(error: &str) -> bool {
+    error.contains(KEEPS_CHANGING)
+}
+
+/// How often a file that is written to while it is copied is copied again.
+const COPY_TRIES: u32 = 3;
+
+/// Copies one console file to `to`, a new file here. A half missing from the PS4 leaves no empty
+/// file. The copy is of one moment: a file that was written to meanwhile (the game saved) is copied
+/// again, and one that keeps changing is an error, never a mix of two versions. An error may leave
+/// a part of it behind.
 pub(crate) async fn copy_file(
     c: &Client,
     addr: &str,
@@ -250,40 +264,57 @@ pub(crate) async fn copy_file(
     incomplete: bool,
     progress: Option<&Progress>,
 ) -> Result<Option<u64>, String> {
-    let mut f: Option<tokio::fs::File> = None;
-    let mut off = 0u64;
-    loop {
-        let r = match c
-            .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
-            .await
-        {
-            Ok(r) => r,
-            Err(e) if incomplete && f.is_none() && crate::is_missing(&e) => return Ok(None),
+    let here = |e: std::io::Error| format!("{}: {e}", to.display());
+    for again in 1..=COPY_TRIES {
+        let (size, mtime) = match c.fs_stat(addr, from).await {
+            Ok(s) => (s.size, s.mtime),
+            Err(e) if incomplete && crate::is_missing(&e) => return Ok(None),
             Err(e) => return Err(format!("{from}: {e}")),
         };
-        let file = match &mut f {
-            Some(file) => file,
-            None => f.insert(
-                tokio::fs::File::create_new(to)
-                    .await
-                    .map_err(|e| format!("{}: {e}", to.display()))?,
-            ),
-        };
-        file.write_all(&r.data).await.map_err(|e| e.to_string())?;
-        off += r.data.len() as u64;
-        if let Some(p) = progress {
-            p.bytes_done
-                .fetch_add(r.data.len() as u64, Ordering::Relaxed);
+        let mut file = tokio::fs::File::create_new(to).await.map_err(here)?;
+        let mut off = 0u64;
+        loop {
+            let r = c
+                .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
+                .await
+                .map_err(|e| format!("{from}: {e}"))?;
+            file.write_all(&r.data).await.map_err(here)?;
+            off += r.data.len() as u64;
+            if let Some(p) = progress {
+                p.bytes_done
+                    .fetch_add(r.data.len() as u64, Ordering::Relaxed);
+            }
+            if r.eof != 0 || r.data.is_empty() {
+                break;
+            }
         }
-        if r.eof != 0 || r.data.is_empty() {
+        let now = c
+            .fs_stat(addr, from)
+            .await
+            .map_err(|e| format!("{from}: {e}"))?;
+        if off == size && (now.size, now.mtime) == (size, mtime) {
             // On the disk, not only handed to the system: a power cut must not leave a backup
             // that looks whole.
-            file.sync_all()
-                .await
-                .map_err(|e| format!("{}: {e}", to.display()))?;
+            file.sync_all().await.map_err(here)?;
             return Ok(Some(off));
         }
+        drop(file);
+        tokio::fs::remove_file(to).await.map_err(here)?;
+        if let Some(p) = progress {
+            p.bytes_done.fetch_sub(off, Ordering::Relaxed);
+        }
+        ps4upload_core::clog!(
+            Info,
+            "saves",
+            "{from} changed while it was copied ({again})"
+        );
+        if again < COPY_TRIES {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
     }
+    Err(format!(
+        "{from} {KEEPS_CHANGING}; close the game and try again"
+    ))
 }
 
 /// `POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:
@@ -528,6 +559,9 @@ async fn write_backup(
                         }
                     }
                     Ok(None) => {}
+                    Err(e) if keeps_changing(&e) => {
+                        return Err((StatusCode::CONFLICT, "file_keeps_changing", e))
+                    }
                     Err(e) => return Err((StatusCode::BAD_GATEWAY, "unreachable", e)),
                 }
             }
@@ -1047,6 +1081,57 @@ mod tests {
         assert_eq!(find("10000000").as_deref(), Some("10000005"));
         assert_eq!(find("10000001"), None, "had none");
         assert_eq!(find("fffffffe"), None, "two of them: nobody guesses");
+    }
+
+    /// The game saves while its save is copied: the copy is one of the two saves, whole.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_save_written_to_while_it_is_copied_is_never_a_mix() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let size = 40 * gen::FS_READ_MAX as usize;
+        let save = "/user/home/10000001/savedata/CUSA00001/sdimg_A";
+        let (c, addr) = (node.client.clone(), node.console());
+        let to = node.scratch().join("copy");
+        // Another save of the same size and its own time, in one step.
+        let saves_again = |n: u8| {
+            node.put("/data/new", vec![n; size]);
+            let new = node.local_path("/data/new");
+            let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1000 + u64::from(n));
+            let f = std::fs::File::options().write(true).open(&new).unwrap();
+            f.set_modified(time).unwrap();
+            std::fs::rename(new, node.local_path(save)).unwrap();
+        };
+        node.put(save, Vec::new());
+
+        // Once: copied again. For ever: refused, and nothing called a copy.
+        for (times, whole) in [(1, true), (u8::MAX, false)] {
+            saves_again(1);
+            let _ = std::fs::remove_file(&to);
+            let p = Progress::default();
+            let copy = copy_file(&c, &addr, save, &to, false, Some(&p));
+            tokio::pin!(copy);
+            let mut n = 1;
+            let copied = loop {
+                tokio::select! {
+                    done = &mut copy => break done,
+                    () = tokio::time::sleep(std::time::Duration::from_millis(1)) => {
+                        // (In the middle of a copy, each time.)
+                        if n <= times && p.bytes_done.load(Ordering::Relaxed) > 0 {
+                            n = n.checked_add(1).unwrap_or(1);
+                            saves_again(n);
+                        }
+                    }
+                }
+            };
+            assert_eq!(copied.is_ok(), whole, "{copied:?}");
+            if whole {
+                assert_eq!(copied, Ok(Some(size as u64)));
+                assert_eq!(p.bytes_done.load(Ordering::Relaxed), size as u64);
+                assert!(std::fs::read(&to).unwrap() == vec![2; size]);
+            } else {
+                assert!(keeps_changing(&copied.unwrap_err()));
+                assert!(!to.exists());
+            }
+        }
     }
 
     #[test]

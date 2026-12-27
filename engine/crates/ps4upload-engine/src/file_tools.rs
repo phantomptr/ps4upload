@@ -56,6 +56,35 @@ fn overlap(a: &str, b: &str) -> bool {
     path_policy::under(a, b, false) || path_policy::under(b, a, false)
 }
 
+/// How long a copy waits for its destination to be free.
+const CLEARED_WITHIN: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Starts the copy. Right after one to the same place was stopped, the PS4 is still taking away
+/// what that one left ("busy"): it is asked again for a while.
+async fn start_copy(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+    from: &str,
+    to: &str,
+    mv: bool,
+    overwrite: bool,
+) -> Result<[u8; 16], ava1::Ava1Error> {
+    let until = std::time::Instant::now() + CLEARED_WITHIN;
+    loop {
+        match c.job_copy(addr, from, to, mv, overwrite).await {
+            Err(ava1::Ava1Error::Refused { code, message })
+                if code == gen::ERR_BUSY
+                    && message != "falling_asleep"
+                    && !ps4upload_ava1::upload::is_unfinished_there(code, &message)
+                    && std::time::Instant::now() < until =>
+            {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            }
+            r => return r,
+        }
+    }
+}
+
 async fn copy_job(st: AppState, b: CopyBody, mv: bool) -> Response {
     let (c, addr) = match client_and_addr_pub(&st, b.addr) {
         Ok(v) => v,
@@ -94,7 +123,7 @@ async fn copy_job(st: AppState, b: CopyBody, mv: bool) -> Response {
             Err(e) => return ava1_err(&e),
         }
     }
-    match c.job_copy(&addr, &from, &to, mv, b.overwrite).await {
+    match start_copy(&c, &addr, &from, &to, mv, b.overwrite).await {
         Ok(id) => {
             let id = ava1::hex::encode(&id);
             started_jobs()
@@ -358,6 +387,24 @@ pub async fn extract(State(st): State<AppState>, Json(b): Json<ExtractBody>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Right after a stopped copy the PS4 still clears its place: the next copy there waits for it
+    /// instead of failing. Any other refusal is said at once.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_copy_waits_while_its_place_is_being_cleared() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.put("/data/a.bin", vec![1, 2, 3]);
+        let addr = node.console();
+        let copy =
+            |to: &'static str| start_copy(&node.client, &addr, "/data/a.bin", to, false, false);
+        node.refuse(gen::METHOD_JOB_COPY, 2, gen::ERR_BUSY);
+        copy("/data/b.bin").await.unwrap();
+        assert_eq!(node.file("/data/b.bin"), Some(vec![1, 2, 3]));
+        node.refuse(gen::METHOD_JOB_COPY, 1, gen::ERR_PATH);
+        let e = copy("/data/c.bin").await.unwrap_err();
+        assert!(matches!(e, ava1::Ava1Error::Refused { code, .. } if code == gen::ERR_PATH));
+        assert_eq!(node.file("/data/c.bin"), None);
+    }
 
     /// A PS4 that does not answer still counts as unpacking: Cleanup must not take the files an
     /// extract writes because the PS4 could not be asked.

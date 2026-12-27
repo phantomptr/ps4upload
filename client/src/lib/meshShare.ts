@@ -27,6 +27,7 @@ import { meshDocGet, meshDocPut } from "../api/mesh";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useConsoleStatusStore } from "../state/consoleStatus";
 import { isOwnConsole, useOwnConsoles } from "../state/ownConsoles";
+import { hostIdOf } from "./movedConsole";
 import { asMap, Clock, maxHlc, merge, pruneTombstones, sameMap, type LwwMap } from "./meshCrdt";
 import { onStorageWrite, safeGetItem, safeSetItem, storageClosed } from "./safeStorage";
 import { backupBeforeChange, removeConsoleBackup } from "./settingsBackup";
@@ -283,6 +284,39 @@ function setTaken(addr: string, at: number | null) {
   if ((was ?? null) !== at) safeSetItem(TAKEN_KEY, JSON.stringify(at === null ? rest : { ...rest, [addr]: at }));
 }
 
+/** Address → the ID of the PS4 that was shared through there, until its things are off it. */
+const SHARED_IDS_KEY = "ps4upload.mesh_shared_ids.v1";
+
+function sharedIds(): Record<string, string> {
+  try {
+    const v: unknown = JSON.parse(safeGetItem(SHARED_IDS_KEY) ?? "null");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function setSharedId(addr: string, id: string | undefined) {
+  const { [addr]: was, ...rest } = sharedIds();
+  if (was !== id) safeSetItem(SHARED_IDS_KEY, JSON.stringify(id ? { ...rest, [addr]: id } : rest));
+}
+
+/** `addr` is shared through now. */
+function setShared(addr: string) {
+  setTaken(addr, SHARED);
+  const id = hostIdOf(addr);
+  if (id) setSharedId(addr, id);
+}
+
+/** Whether another PS4 than the one shared through may be at `addr` now: the router gave the
+ *  address away, or it was put on the list again. What is kept there can be somebody else's. */
+function maybeAnother(addr: string, was: number | undefined): boolean {
+  const id = sharedIds()[addr];
+  if (!id) return false;
+  const now = hostIdOf(addr);
+  return now ? now !== id : was === LEFT;
+}
+
 /** Takes what this device kept on the PS4 at `addr` out again, at most once a day; everything
  *  there when it was shared through. An older helper keeps nothing. False when others kept
  *  writing: the next look tries again. */
@@ -291,7 +325,7 @@ export async function takeBack(addr: string): Promise<boolean> {
   const now = Date.now();
   if (was > 0 && was <= now && now - was < LOOK_AGAIN_MS) return true;
   // Not when the switch is on for another PS4 that had this address: this one was not shared through.
-  const all = (was === SHARED || was === LEFT) && useOwnConsoles.getState().own[addr] === undefined;
+  const all = (was === SHARED || was === LEFT) && useOwnConsoles.getState().own[addr] === undefined && !maybeAnother(addr, was);
   const me = syncId();
   for (let attempt = 0; ; attempt++) {
     const got = await meshDocGet(addr, DOC, { quiet: true });
@@ -305,7 +339,10 @@ export async function takeBack(addr: string): Promise<boolean> {
     if (attempt >= 3) return false;
   }
   const gone = await removeConsoleBackup(addr, me);
-  if (gone) setTaken(addr, now);
+  if (gone) {
+    setTaken(addr, now);
+    setSharedId(addr, undefined);
+  }
   return gone;
 }
 
@@ -341,7 +378,7 @@ export function startMeshShare(): () => void {
   // is seen), so a change made from here on is stamped as a change.
   stampNow(true);
   // Shared through before this version noted it.
-  for (const c of useConsolesStore.getState().consoles) if (isOwnConsole(c.addr)) setTaken(c.addr, SHARED);
+  for (const c of useConsolesStore.getState().consoles) if (isOwnConsole(c.addr)) setShared(c.addr);
   let running: Promise<void> = Promise.resolve();
   const run = () => {
     running = running
@@ -350,7 +387,7 @@ export function startMeshShare(): () => void {
         const addr = shownPs4();
         useOwnConsoles.getState().learnIds();
         if (addr && isOwnConsole(addr)) {
-          setTaken(addr, SHARED);
+          setShared(addr);
           await syncWith(addr);
         } else stampNow(); // keep the change's real time for when a PS4 to share through is reachable
         for (const c of useConsolesStore.getState().consoles)

@@ -8,7 +8,8 @@
  *       loc: a:<hex address>:<on hex>:<off hex>        an address in the game
  *            <n>:<hex offset>:<on hex>:<off hex>       from where module n is loaded (0: the game's
  *                                                      own program, eboot.bin)
- *     -> {"ok":true,"changed":n}                       (n 0: it was that way already)
+ *     -> {"ok":true,"changed":n}                       (n 0: it was that way already; off: or
+ *                                                       nothing of the cheat is in the game)
  *      | {"ok":false,"err":e,"at":i}                   nothing is left changed, but for write_lost:
  *          bad_request    not a request this takes (at: the location, from 1)
  *          not_supported  this PS4's kernel calls are not there

@@ -199,6 +199,7 @@ const OWN_KEYS = new Set([
   RESTORED_KEY,
   "ps4upload.mesh_state.v1",
   "ps4upload.mesh_taken_back.v1",
+  "ps4upload.mesh_shared_ids.v1",
   // Only a press on this device says that nobody else uses a PS4.
   "ps4upload.own_consoles.v1",
   "ps4upload.shared_prefs.v1",

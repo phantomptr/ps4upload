@@ -5586,7 +5586,10 @@ export interface ConsoleBackupStatus {
   games: number;
   folder: string;
   error?: string;
+  /** What was left out, in the engine's words; the games of savesMissing are in it too. */
   skipped: string[];
+  /** Games whose saves are not in the backup, by title ID. */
+  savesMissing: string[];
 }
 
 function parseConsoleBackup(v: unknown): ConsoleBackupStatus {
@@ -5603,6 +5606,7 @@ function parseConsoleBackup(v: unknown): ConsoleBackupStatus {
     folder: str(o, "folder") ?? "",
     error: str(o, "error"),
     skipped: Array.isArray(o.skipped) ? o.skipped.filter((x): x is string => typeof x === "string") : [],
+    savesMissing: Array.isArray(o.saves_missing) ? o.saves_missing.filter((x): x is string => typeof x === "string") : [],
   };
 }
 

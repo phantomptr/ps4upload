@@ -14,7 +14,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MQ_MAX 64
+/* Enough for a game with a few hundred add-ons, each a package of its own. */
+#define MQ_MAX 512
 
 enum {
     MQ_WAITING = 0,
@@ -42,6 +43,11 @@ typedef struct {
 
 /* Adds a package: its id (>0), or 0 with err set (a source Minion does not take, a full queue). */
 uint32_t mq_add(const char *src, const char *label, int replace, char *err, size_t ecap);
+/* 1 while a package with this source waits or installs. */
+int mq_has_open(const char *src);
+/* Many at once: between mq_hold(1) and mq_hold(0) the queue is not written to its file, which the
+ * second call does. */
+void mq_hold(int on);
 /* A copy of the queue, oldest first: how many (at most max). *paused set when not NULL. */
 int mq_snapshot(mq_item_t *out, int max, int *paused);
 /* One item by id: 1 found. */

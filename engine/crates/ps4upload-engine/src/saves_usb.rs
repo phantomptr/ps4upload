@@ -394,6 +394,9 @@ pub async fn import(State(st): State<AppState>, Json(b): Json<ImportBody>) -> Re
             let from = format!("{usb}/{USB_SAVES}/{account}/{folder_name}/{from_name}");
             if let Err(e) = copy_file(&c, &addr, &from, &dir.join(&to_name), false, None).await {
                 let _ = std::fs::remove_dir_all(&folder);
+                if crate::saves::keeps_changing(&e) {
+                    return api_err(StatusCode::CONFLICT, "file_keeps_changing", e);
+                }
                 return api_err(StatusCode::BAD_GATEWAY, "unreachable", e);
             }
         }

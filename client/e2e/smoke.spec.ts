@@ -244,7 +244,7 @@ test("Connection renames a saved PS4, stops its helper after asking, and forgets
 
   await menu("Bedroom", "Forget");
   const forget = page.getByRole("alertdialog", { name: "Forget Bedroom?" });
-  await expect(forget.getByText("Nothing changes on the PS4", { exact: false })).toBeVisible();
+  await expect(forget.getByText("Games and saves on the PS4 stay", { exact: false })).toBeVisible();
   await forget.getByRole("button", { name: "Cancel" }).click();
   await expect(card.getByRole("heading", { name: "Bedroom" })).toBeVisible();
   await menu("Bedroom", "Forget");

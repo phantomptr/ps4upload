@@ -47,8 +47,11 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   // Reached through Tailscale now, which does not carry this.
   tailnet_home_only: "tn_home_only",
   exists: "err_exists",
+  // An unfinished upload holds the place (engine ps4upload-ava1 upload.rs UNFINISHED_THERE).
+  unfinished_there: "err_unfinished_there",
   // A download to this device that ended before the whole file was written (lib/desktop.ts).
   download_short: "err_download_short",
+  file_keeps_changing: "err_file_keeps_changing",
   // A copy between PS4s another device took over (engine remote_sends.rs).
   taken_over: "err_taken_over",
   // Two names that are one file where capitals do not count (a USB drive, most Mac and Windows disks).

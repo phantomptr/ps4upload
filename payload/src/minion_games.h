@@ -22,6 +22,9 @@ typedef struct {
 int mg_list(mg_game_t *out, int max);
 /* One game by title id: 1 found, else 0. */
 int mg_find(const char *title_id, mg_game_t *out);
+/* 1 when the add-on with this content id is installed for the title, on the internal drive or an
+ * extended one. Its package has to be there: a folder without it is an install that never ended. */
+int mg_addon_installed(const char *title_id, const char *content_id);
 /* The game's icon file (/user/appmeta/<tid>/icon0.png) into out: 1 when it exists. */
 int mg_icon_path(const char *title_id, char *out, size_t cap);
 

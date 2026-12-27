@@ -20,6 +20,9 @@ typedef struct {
 
 enum { LOC_OTHER = -1, LOC_OFF = 0, LOC_ON = 1 };
 
+/* The address of a location (of length 0) whose module is not in the game. */
+#define NO_MODULE UINT64_MAX
+
 static int refuse(char *out, size_t cap, size_t *out_len, const char *err, int at) {
     int n = at > 0 ? snprintf(out, cap, "{\"ok\":false,\"err\":\"%s\",\"at\":%d}", err, at)
                    : snprintf(out, cap, "{\"ok\":false,\"err\":\"%s\"}", err);
@@ -177,7 +180,7 @@ int cheats_mem_toggle(const cm_ops_t *ops, const char *body, size_t len, char *o
     const char *why = "", *err = NULL, *p, *end;
     char *w = NULL;
     loc_t *l = NULL;
-    int *order = NULL, n = 0, i, rc, at = 0, changed = 0;
+    int *order = NULL, n = 0, i, rc, at = 0, changed = 0, any_on = 0;
     memset(&want, 0, sizeof want);
     memset(&now, 0, sizeof now);
     if (apps_json_str(body, len, "title_id", want.title, sizeof want.title) != 0 || !apps_title_id_ok(want.title) ||
@@ -208,30 +211,53 @@ int cheats_mem_toggle(const cm_ops_t *ops, const char *body, size_t len, char *o
         }
         rc = parse_loc(ops, want.pid, &p, end, &l[n]);
         n++;
+        if (rc == -2 && !on) { /* off: nothing of it can be in a module that is not there */
+            l[n - 1].addr = NO_MODULE;
+            l[n - 1].len = 0;
+            continue;
+        }
         if (rc != 0) {
             err = rc == -2 ? "not_ready" : "bad_request";
             at = n;
             goto done;
         }
     }
-    if (n == 0 || (at = overlap(l, n)) != 0) {
+    if (n == 0 || (i = overlap(l, n)) != 0) {
+        at = n == 0 ? 0 : i;
         err = "bad_request";
         goto done;
     }
 
-    /* All of them are read before anything is written. */
+    /* All of them are read before anything is written. Turning off looks at every one, also after
+     * one that does not fit. */
     for (i = 0; i < n; i++) {
-        if (ops->read(want.pid, l[i].addr, l[i].cur, (size_t)l[i].len) != 0) {
-            err = same_game(ops, &want) ? "unreadable" : "no_game";
-            at = i + 1;
-            goto done;
-        }
-        if (state_of(&l[i]) == LOC_OTHER) {
+        const char *why_not = NULL;
+        if (l[i].addr == NO_MODULE) {
+            why_not = "not_ready";
+        } else if (ops->read(want.pid, l[i].addr, l[i].cur, (size_t)l[i].len) != 0) {
+            if (!same_game(ops, &want)) {
+                err = "no_game";
+                at = i + 1;
+                goto done;
+            }
+            why_not = "unreadable";
+        } else {
+            int st = state_of(&l[i]);
+            if (st == LOC_ON) any_on = 1;
             /* All zero where the game has code: the page is not loaded yet. */
-            err = all_is(l[i].cur, l[i].len, 0) ? "not_ready" : "mismatch";
-            at = i + 1;
-            goto done;
+            if (st == LOC_OTHER) why_not = all_is(l[i].cur, l[i].len, 0) ? "not_ready" : "mismatch";
         }
+        if (why_not && !err) {
+            err = why_not;
+            at = i + 1;
+        }
+        if (err && on) goto done;
+    }
+    if (err) {
+        /* Off, and nothing of the cheat is in the game (it is for another build of it, say): there
+         * is nothing to put back. Refused, its switch could never be turned off. */
+        if (!any_on) err = NULL;
+        goto done;
     }
     write_order(l, n, (int)on, order);
     for (i = 0; i < n; i++) {

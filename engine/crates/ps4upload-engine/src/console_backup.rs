@@ -45,6 +45,8 @@ struct Job {
     folder: String,
     error: Option<String>,
     skipped: Vec<String>,
+    /// Games whose saves are not in it, by title ID (in `skipped` too).
+    saves_missing: Vec<String>,
     /// When it ended: kept [`KEEP_FINISHED`] after that.
     ended: Option<std::time::Instant>,
 }
@@ -99,6 +101,7 @@ fn view(id: &str, j: &Job) -> Value {
         "folder": j.folder,
         "error": j.error,
         "skipped": j.skipped,
+        "saves_missing": j.saves_missing,
     })
 }
 
@@ -224,7 +227,8 @@ async fn cancelled(flag: &AtomicBool) {
 }
 
 /// `GET /api/ps4/backup/{id}` → `{id, addr, state: "running"|"done"|"failed"|"cancelled", step,
-/// files, bytes, games_done, games, folder, error, skipped}`.
+/// files, bytes, games_done, games, folder, error, skipped, saves_missing}`;
+/// `saves_missing`: the title IDs of the games whose saves are not in the backup.
 pub async fn status(UrlPath(id): UrlPath<String>) -> Response {
     let m = jobs().lock().unwrap_or_else(|e| e.into_inner());
     match m.get(&id) {
@@ -249,30 +253,18 @@ fn mkdirs(p: &Path) -> Result<(), String> {
     std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))
 }
 
-/// Copies one PS4 file into `to` (read only on the PS4).
+/// Copies one PS4 file into `to` (read only on the PS4), as it was at one moment.
 async fn copy(c: &Client, addr: &str, from: &str, to: &Path) -> Result<u64, String> {
     if let Some(d) = to.parent() {
         mkdirs(d)?;
     }
-    let mut out = Vec::new();
-    let mut off = 0u64;
-    loop {
-        let r = c
-            .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
-            .await
-            .map_err(|e| format!("{from}: {e}"))?;
-        off += r.data.len() as u64;
-        out.extend_from_slice(&r.data);
-        if r.eof != 0 || r.data.is_empty() {
-            break;
-        }
-    }
-    if let Err(e) = std::fs::write(to, &out) {
-        // A full disk, most often: half a file in the backup would look like the whole one.
+    let _ = std::fs::remove_file(to);
+    let copied = crate::saves::copy_file(c, addr, from, to, false, None).await;
+    if copied.is_err() {
+        // Half a file in the backup would look like the whole one.
         let _ = std::fs::remove_file(to);
-        return Err(format!("{}: {e}", to.display()));
     }
-    Ok(off)
+    Ok(copied?.unwrap_or(0))
 }
 
 /// Every file below `root` on the PS4 (no links followed), with sizes; None past `max` bytes.
@@ -440,7 +432,10 @@ async fn run(
                     return Err(m);
                 }
                 ps4upload_core::clog!(Warn, "backup", "saves of {tid} on {addr}: {m}");
-                update(id, |j| j.skipped.push(format!("saves of {tid}")));
+                update(id, |j| {
+                    j.skipped.push(format!("saves of {tid}"));
+                    j.saves_missing.push(tid.clone());
+                });
             }
         }
     }
@@ -477,13 +472,14 @@ async fn run(
     }
 
     // 5. What it holds, and the restore checklist.
-    let skipped = jobs()
+    let (skipped, saves_missing) = jobs()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(id)
-        .map(|(j, _)| j.skipped.clone())
+        .map(|(j, _)| (j.skipped.clone(), j.saves_missing.clone()))
         .unwrap_or_default();
     manifest["skipped"] = json!(skipped);
+    manifest["saves_missing"] = json!(saves_missing);
     manifest["saves_titles"] = json!(held);
     std::fs::write(
         folder.join("backup.json"),
@@ -509,8 +505,24 @@ pub fn checklist(manifest: &Value) -> String {
     if users.is_empty() {
         users.push_str("   - (the users could not be read)\n");
     }
+    let missing: Vec<&str> = manifest["saves_missing"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let missing = if missing.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "**Not in this backup: the saves of {}.** Before you reset the PS4, close all games on it\n\
+             and make the backup again.\n\n",
+            missing.join(", ")
+        )
+    };
     format!(
         "# Restoring this PS4 after a reset\n\n\
+         {missing}\
          This backup only holds copies. Nothing is written back to the PS4 by itself: follow these\n\
          steps by hand, in order.\n\n\
          1. Set up the PS4 again and create the same local users, in the same order:\n{users}\n\
@@ -620,5 +632,13 @@ mod tests {
             "{t}"
         );
         assert!(t.contains("Nothing is written back to the PS4 by itself"));
+        assert!(!t.contains("Not in this backup"), "{t}");
+        let mut m = m;
+        m["saves_missing"] = serde_json::json!(["CUSA00001", "CUSA00002"]);
+        let t = super::checklist(&m);
+        assert!(
+            t.contains("**Not in this backup: the saves of CUSA00001, CUSA00002.**"),
+            "{t}"
+        );
     }
 }

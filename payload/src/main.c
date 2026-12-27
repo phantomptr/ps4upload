@@ -257,6 +257,7 @@ int main(void) {
     while (!g_stop) pthread_cond_wait(&g_cv, &g_mu);
     pthread_mutex_unlock(&g_mu);
 
+    start_trace_stopping();
     start_tracef("STOP_BEGIN (%s)", g_stop_why);
     takeover_watch_stop();
     app_api_stop();

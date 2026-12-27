@@ -193,7 +193,12 @@
   "GET /api/ps4/hw/info": { "summary": "The PS4's processor, cores, memory, system software and time since it started (helper sysctls)" },
   "GET /api/ps4/fs/download": {
    "summary": "Download a file from the PS4",
-   "responses": { "200": { "description": "The file's bytes.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } } }
+   "description": "A folder comes as a zip. A file also answers `Range` with 206 and that part; with `If-Range` and the `ETag` of an earlier answer only while it is still the same file, otherwise with 200 and all of it.",
+   "responses": {
+    "200": { "description": "The file's bytes.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } },
+    "206": { "description": "The part of the file that `Range` asked for.", "content": { "application/octet-stream": { "schema": { "type": "string", "contentEncoding": "binary" } } } },
+    "416": { "description": "The file has no such part." }
+   }
   },
   "GET /api/ps4/fs/freespace": { "summary": "Free and total space of the drive a PS4 path is on" },
   "GET /api/ps4/fs/list": { "summary": "List a folder on the PS4, one page at a time" },

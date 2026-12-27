@@ -1882,15 +1882,16 @@ mod tests {
         let big = node.local_file("big.bin", &body);
         let small = node.local_file("small.bin", b"small");
         let file = node.scratch().join("transfers.json");
-        let engine = || {
+        // The first one sends slowly: it has to be stopped before it is through, on a busy computer too.
+        let engine = |cap: u64| {
             let pace = Tuning {
-                bandwidth_cap: Some(4 << 20),
+                bandwidth_cap: Some(cap),
                 backoff: Some(Duration::from_millis(20)),
                 ..Tuning::default()
             };
             Arc::new(Transfers::new(pace).with_kept_file(file.clone(), &node.client))
         };
-        let first = engine();
+        let first = engine(1 << 20);
         let add = |t: &Arc<Transfers>, src: &PathBuf| {
             t.add(
                 node.client.clone(),
@@ -1911,7 +1912,7 @@ mod tests {
         first.cancel(&id);
         until(&first, &id, |v| v.state == State::Cancelled).await;
 
-        let second = engine();
+        let second = engine(64 << 20);
         let ids: Vec<String> = second.list().into_iter().map(|v| v.id).collect();
         assert_eq!(ids, [id.clone(), waits.clone()], "what ended stays away");
         let back = second.get(&id).unwrap();

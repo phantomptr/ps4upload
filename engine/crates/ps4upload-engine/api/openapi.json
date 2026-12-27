@@ -8825,7 +8825,7 @@
       "engine.payload_catalog.DownloadBody": {
         "properties": {
           "file": {
-            "description": "One of the release's `files`; left out, the usual one.",
+            "description": "One of the release's `files`; left out, the build of the copy in use, or else the usual one.",
             "type": [
               "string",
               "null"
@@ -17551,7 +17551,10 @@
                       "type": "boolean"
                     },
                     "truncated": {},
-                    "unreadable": {}
+                    "unreadable": {
+                      "items": {},
+                      "type": "array"
+                    }
                   },
                   "type": "object"
                 }
@@ -22052,7 +22055,7 @@
     },
     "/api/ps4/backup/{id}": {
       "get": {
-        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, games_done, games, folder, error, skipped}`.",
+        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, games_done, games, folder, error, skipped, saves_missing}`;\n`saves_missing`: the title IDs of the games whose saves are not in the backup.",
         "parameters": [
           {
             "in": "path",
@@ -22326,6 +22329,9 @@
             },
             "description": "The picture (image/jpeg, image/png) or clip (video/mp4)."
           },
+          "206": {
+            "description": "Success."
+          },
           "400": {
             "$ref": "#/components/responses/Error",
             "description": "Bad request"
@@ -22333,6 +22339,14 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "416": {
+            "$ref": "#/components/responses/Error",
+            "description": "Range not satisfiable"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -23118,7 +23132,7 @@
     },
     "/api/ps4/cheats/toggle": {
       "post": {
-        "description": "`POST /api/ps4/cheats/toggle {addr, title_id, id, on}` → `{ok:true, changed}`: switches a\ncheat on or off in the running game. It must be the game in front on the PS4 (409 `no_game` or\n`other_game`), in the version the cheat is for (409 `other_version`), holding the bytes the\ncheat expects (409 `mismatch`); then all of it is applied, or nothing is.",
+        "description": "`POST /api/ps4/cheats/toggle {addr, title_id, id, on}` → `{ok:true, changed}`: switches a\ncheat on or off in the running game. It must be the game in front on the PS4 (409 `no_game` or\n`other_game`), in the version the cheat is for (409 `other_version`), holding the bytes the\ncheat expects (409 `mismatch`); then all of it is applied, or nothing is. Off also works for one\nthat has nothing in the game (`changed` 0).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -24610,7 +24624,7 @@
     },
     "/api/ps4/fs/download": {
       "get": {
-        "description": "`GET /api/ps4/fs/download?addr=&path=&unsafe_read=`: the file's bytes, read from the PS4 with\n`fs.read` as the response streams (a folder: a zip of it). `unsafe_read=1` also reads system\nfiles outside the folders the helper writes to (`FSR_UNSAFE`); reading only, never a change.",
+        "description": "A folder comes as a zip. A file also answers `Range` with 206 and that part; with `If-Range` and the `ETag` of an earlier answer only while it is still the same file, otherwise with 200 and all of it.",
         "parameters": [
           {
             "in": "query",
@@ -24663,6 +24677,17 @@
             },
             "description": "The file's bytes."
           },
+          "206": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The part of the file that `Range` asked for."
+          },
           "400": {
             "$ref": "#/components/responses/Error",
             "description": "Bad request"
@@ -24670,6 +24695,14 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "416": {
+            "$ref": "#/components/responses/Error",
+            "description": "The file has no such part."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -34270,6 +34303,10 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "500": {
             "$ref": "#/components/responses/Error",

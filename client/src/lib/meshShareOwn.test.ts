@@ -109,6 +109,25 @@ describe("what goes onto a PS4", () => {
     expect(docs.get(`${HOME} state`)?.doc.m).toEqual({});
   });
 
+  it("another person's PS4 that got the address keeps what is theirs", async () => {
+    // Shared through while my PS4 was there; the switch went off while it didn't answer.
+    const { share, own } = await app({}, HOME);
+    window.localStorage.setItem("ps4upload.console_ids.v1", JSON.stringify({ [HOME]: "MINE" }));
+    own.getState().set(HOME, true);
+    stop = share.startMeshShare();
+    await settle();
+    off.add(HOME);
+    own.getState().set(HOME, false);
+    await settle();
+    // Theirs answers at that address now, with things of their own and one of mine.
+    window.localStorage.setItem("ps4upload.console_ids.v1", JSON.stringify({ [HOME]: "THEIRS" }));
+    const theirs = { "p:nav.pinned": { v: "[1]", h: by("their-phone") }, "c:192.0.2.99": { v: 1, h: by("their-phone") } };
+    docs.set(`${HOME} state`, { rev: 9, doc: { v: 2, m: { ...theirs, "p:lang": { v: "de", h: by("me") } } } });
+    off.delete(HOME);
+    await share.takeBack(HOME);
+    expect(docs.get(`${HOME} state`)?.doc.m).toEqual(theirs);
+  });
+
   it("what an older app put back is taken out again a day later", async () => {
     const mine = { rev: 3, doc: { v: 2, m: { "p:nav.pinned": { v: "[]", h: by("me") } } } };
     docs.set(`${FRIEND} state`, mine);

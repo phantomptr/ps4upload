@@ -32,6 +32,25 @@ async fn gitea(newer: Arc<AtomicBool>) -> SocketAddr {
                     .collect();
                 return Json(json!(list)).into_response();
             }
+            // A release with a build for each range of firmwares, like some projects have.
+            if path == "/api/v1/repos/me/builds/releases" {
+                let tags = if newer.load(Ordering::SeqCst) {
+                    vec!["v3", "v2"]
+                } else {
+                    vec!["v2"]
+                };
+                let list: Vec<_> = tags
+                    .iter()
+                    .map(|t| {
+                        let file = |n: &str| json!({"name": n, "size": 0, "browser_download_url": format!("http://{a}/dl/{t}/{n}")});
+                        json!({
+                            "tag_name": t, "name": t, "prerelease": false, "draft": false,
+                            "assets": [file("builds-ps4.elf"), file("builds-ps4-12xx.elf")]
+                        })
+                    })
+                    .collect();
+                return Json(json!(list)).into_response();
+            }
             if let Some(rest) = path.strip_prefix("/dl/") {
                 return format!("\x7fELF{rest}").into_response();
             }
@@ -237,4 +256,46 @@ async fn a_file_its_site_gives_only_to_a_browser_is_said_so() {
     let (_, v) = req(a, "GET", "/api/payloads/sources", b"").await;
     assert!(v["sources"][0]["current"].is_null(), "{v}");
     assert_eq!(v["sources"][0]["versions"], json!([]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_takes_the_build_that_was_picked_before() {
+    let newer = Arc::new(AtomicBool::new(false));
+    let g = gitea(Arc::clone(&newer)).await;
+    let dir = TempDir::new("payload-builds");
+    let mut st = state(None);
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/payloads/sources",
+        &body(json!({ "url": format!("http://{g}/me/builds"), "asset_hint": "ps4" })),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let download = format!(
+        "/api/payloads/sources/{}/download",
+        v["id"].as_str().unwrap()
+    );
+    // Nothing named and nothing here: the usual one.
+    let (code, v) = req(a, "POST", &download, b"{}").await;
+    assert_eq!(
+        (code, v["current"]["file"].as_str()),
+        (200, Some("builds-ps4.elf")),
+        "{v}"
+    );
+    let pick = body(json!({ "tag": "v2", "file": "builds-ps4-12xx.elf" }));
+    let (code, v) = req(a, "POST", &download, &pick).await;
+    assert_eq!(
+        (code, v["current"]["file"].as_str()),
+        (200, Some("builds-ps4-12xx.elf")),
+        "{v}"
+    );
+
+    newer.store(true, Ordering::SeqCst);
+    let (code, v) = req(a, "POST", &download, b"{}").await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["current"]["tag"], "v3");
+    assert_eq!(v["current"]["file"], "builds-ps4-12xx.elf");
 }

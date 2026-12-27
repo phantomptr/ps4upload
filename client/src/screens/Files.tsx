@@ -184,6 +184,8 @@ interface DownloadState {
   done: number;
   total: number;
   finished: boolean;
+  /** The PS4 went silent: it goes on when that answers again. */
+  waiting?: boolean;
   error?: string;
 }
 
@@ -757,6 +759,7 @@ function Browser({
           }
         },
         abort.signal,
+        (waiting) => setDownload((d) => (d ? { ...d, waiting } : d)),
       );
       finish(act, "done", { bytes, totalBytes: bytes });
       setDownload((d) => (d ? { ...d, finished: true } : d));
@@ -1508,6 +1511,11 @@ function Browser({
                 value={download.finished ? 100 : download.total > 0 ? percent(download.done, download.total) : null}
                 tone={download.finished ? "good" : "accent"}
               />
+            )}
+            {download.waiting && !download.finished && (
+              <p role="status" className="text-[var(--color-muted)]">
+                {tr("queue_waiting_console")}
+              </p>
             )}
           </div>
         </Card>

@@ -188,6 +188,14 @@ static mpk_copy_t cp(const char *src, const char *tid, const char *cid, int kind
     return c;
 }
 
+static int has_none(const char *title_id, const char *content_id) {
+    (void)title_id, (void)content_id;
+    return 0;
+}
+static int has_dlc1(const char *title_id, const char *content_id) {
+    return !strcmp(title_id, "CUSA33878") && !strcmp(content_id, "UP-DLC1");
+}
+
 static void test_collection(void) {
     mpk_copy_t c[8];
     mpk_title_t t[8];
@@ -210,21 +218,28 @@ static void test_collection(void) {
     CHECK(!strcmp(t[re2].newest, "01.09") && t[re2].n_copies == 5);
 
     /* Not installed: the game, then the newest update, then each add-on once (its newest). */
-    st = mpk_next(c, n, &t[re2], 0, "", mpk_ver_cmp, next, 8, &nn);
+    st = mpk_next(c, n, &t[re2], 0, "", mpk_ver_cmp, NULL, next, 8, &nn);
     CHECK(st == MPK_ST_NOT_INSTALLED && nn == 3 && next[0] == 1 && next[1] == 2 && next[2] == 4);
     /* Installed at 01.05: the newer update only. */
-    st = mpk_next(c, n, &t[re2], 1, "01.05", mpk_ver_cmp, next, 8, &nn);
+    st = mpk_next(c, n, &t[re2], 1, "01.05", mpk_ver_cmp, NULL, next, 8, &nn);
     CHECK(st == MPK_ST_UPDATE && nn == 1 && next[0] == 2);
     /* Installed at 01.09 (or newer): up to date. */
-    st = mpk_next(c, n, &t[re2], 1, "1.9", mpk_ver_cmp, next, 8, &nn);
+    st = mpk_next(c, n, &t[re2], 1, "1.9", mpk_ver_cmp, NULL, next, 8, &nn);
     CHECK(st == MPK_ST_UP_TO_DATE && nn == 0);
-    st = mpk_next(c, n, &t[re2], 1, "01.10", mpk_ver_cmp, next, 8, &nn);
+    st = mpk_next(c, n, &t[re2], 1, "01.10", mpk_ver_cmp, NULL, next, 8, &nn);
+    CHECK(st == MPK_ST_UP_TO_DATE && nn == 0);
+    /* Installed, and the PS4's add-ons are known: only the ones it lacks, after the update. */
+    st = mpk_next(c, n, &t[re2], 1, "01.05", mpk_ver_cmp, has_none, next, 8, &nn);
+    CHECK(st == MPK_ST_UPDATE && nn == 2 && next[0] == 2 && next[1] == 4);
+    st = mpk_next(c, n, &t[re2], 1, "01.09", mpk_ver_cmp, has_none, next, 8, &nn);
+    CHECK(st == MPK_ST_UP_TO_DATE && nn == 1 && next[0] == 4);
+    st = mpk_next(c, n, &t[re2], 1, "01.09", mpk_ver_cmp, has_dlc1, next, 8, &nn);
     CHECK(st == MPK_ST_UP_TO_DATE && nn == 0);
     /* An update without its game. */
-    st = mpk_next(c, n, &t[oth], 0, "", mpk_ver_cmp, next, 8, &nn);
+    st = mpk_next(c, n, &t[oth], 0, "", mpk_ver_cmp, NULL, next, 8, &nn);
     CHECK(st == MPK_ST_NEEDS_GAME && nn == 0);
     /* At most max_next. */
-    st = mpk_next(c, n, &t[re2], 0, "", mpk_ver_cmp, next, 1, &nn);
+    st = mpk_next(c, n, &t[re2], 0, "", mpk_ver_cmp, NULL, next, 1, &nn);
     CHECK(nn == 1 && next[0] == 1);
     /* An update not newer than the game is not offered with it. */
     c[2] = cp("/data/re2-u0.pkg", "CUSA33878", "UP-RE2", MPK_UPDATE, "01.00", "RE2", 7);
@@ -232,10 +247,10 @@ static void test_collection(void) {
     nt = mpk_group(c, n, t, 8);
     for (i = 0; i < nt; i++)
         if (!strcmp(t[i].title_id, "CUSA33878")) re2 = i;
-    st = mpk_next(c, n, &t[re2], 0, "", mpk_ver_cmp, next, 8, &nn);
+    st = mpk_next(c, n, &t[re2], 0, "", mpk_ver_cmp, NULL, next, 8, &nn);
     CHECK(st == MPK_ST_NOT_INSTALLED && nn == 2 && next[0] == 1 && next[1] == 4);
     /* Unknown versions never count as newer. */
-    st = mpk_next(c, n, &t[re2], 1, "", mpk_ver_cmp, next, 8, &nn);
+    st = mpk_next(c, n, &t[re2], 1, "", mpk_ver_cmp, NULL, next, 8, &nn);
     CHECK(st == MPK_ST_UP_TO_DATE && nn == 0);
 
     CHECK(mpk_ver_cmp("01.05", "1.5") == 0);

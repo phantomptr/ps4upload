@@ -272,6 +272,22 @@ int mg_find(const char *title_id, mg_game_t *out) {
     return 1;
 }
 
+int mg_addon_installed(const char *title_id, const char *content_id) {
+    static const char *const ROOTS[] = { "/user/addcont", "/mnt/ext0/user/addcont", "/mnt/ext1/user/addcont" };
+    const char *label = content_id ? strrchr(content_id, '-') : NULL;
+    char p[256];
+    struct stat st;
+    size_t i;
+    if (!label || !mg_title_id_ok(title_id)) return 0;
+    label++;
+    if (strlen(label) != 16 || strspn(label, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != 16) return 0;
+    for (i = 0; i < sizeof ROOTS / sizeof *ROOTS; i++) {
+        snprintf(p, sizeof p, MG_ROOT "%s/%s/%s/ac.pkg", ROOTS[i], title_id, label);
+        if (stat(p, &st) == 0 && S_ISREG(st.st_mode)) return 1;
+    }
+    return 0;
+}
+
 int mg_icon_path(const char *title_id, char *out, size_t cap) {
     struct stat st;
     if (!out || !cap) return 0;

@@ -90,7 +90,7 @@ function tomlSectionVersion(raw, section, desired) {
 // have no `source =` line in a lockfile (a local path), which would make them look like our own
 // crates and "sync" them to our version (unrar 0.5.8 -> 0.0.2), which Cargo then undoes. They keep
 // their own version (their vendored Cargo.toml). The same list as ps5upload's update-version.js.
-const VENDORED_THIRD_PARTY = new Set(["unrar", "sevenz-rust2"]);
+const VENDORED_THIRD_PARTY = new Set(["unrar", "sevenz-rust2", "zbus"]);
 
 /**
  * A version in the console's `contentVersion` form, NN.NNN.NNN (0.0.3 is "00.000.003"); a

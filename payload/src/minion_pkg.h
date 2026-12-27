@@ -119,10 +119,13 @@ enum { MPK_ST_UP_TO_DATE = 0, MPK_ST_UPDATE, MPK_ST_NOT_INSTALLED, MPK_ST_NEEDS_
 /* Version compare: <0, 0, >0, or MPK_VER_UNKNOWN when either is not a version. */
 #define MPK_VER_UNKNOWN (-1000)
 typedef int (*mpk_cmp_fn)(const char *a, const char *b);
+/* 1 when the PS4 has this add-on (minion_games.h mg_addon_installed). */
+typedef int (*mpk_have_fn)(const char *title_id, const char *content_id);
 /* The title's state on the PS4 and what to install next (copy indexes, in order: the game, the
- * newest update newer than it, then add-ons when the game is not there), at most max_next. */
+ * newest update newer than it, then each add-on the PS4 lacks, its newest copy), at most max_next.
+ * `have` is asked only when the game is installed; NULL: no add-on is offered then. */
 int mpk_next(const mpk_copy_t *c, int n, const mpk_title_t *t, int installed, const char *inst_ver, mpk_cmp_fn cmp,
-             int *next, int max_next, int *n_next);
+             mpk_have_fn have, int *next, int max_next, int *n_next);
 /* "01.05" vs "1.5": part by part as numbers; MPK_VER_UNKNOWN when either has no digits. */
 int mpk_ver_cmp(const char *a, const char *b);
 
