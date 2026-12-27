@@ -20,6 +20,9 @@ What's new in PS4Upload, written for humans.
 - **Updating a payload keeps the build you picked.** Some projects publish several files, one for each
   range of firmwares. **Update** took the first one, even if you had chosen another. The list of
   versions now also says which of the files is on this computer.
+- **PlayStation Portal: lists such as Picture and Frame rate no longer close the Android app,** and the
+  app no longer shrinks into a small window when you leave it, because the Portal never came back from
+  that. Not tried on a real Portal yet.
 - **The app and the website now name the firmwares users play on.** Users told us that PS4Upload also
   works on 5.05, 12.50, 13.52 and 14.02. The texts still said that nobody had tried newer firmware.
 - **Removing a PS4 from the list says what happens on the PS4.** Its games and saves stay, and settings

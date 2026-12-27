@@ -2,6 +2,7 @@ import { Activity, useEffect, useMemo, useState } from "react";
 import { Navigate, Route, Routes, parsePath, useLocation, useNavigate, useParams, type Location } from "react-router";
 import { RootErrorBoundary } from "./components/ErrorBoundary";
 import AppShell from "./layout/AppShell";
+import { SelectSheet } from "./components/SelectSheet";
 import { ROOMS_ROUTE } from "./layout/navItems";
 import { KeptScreens, keepRecent } from "./layout/KeptScreens";
 import { lazyWithReload } from "./lib/lazyWithReload";
@@ -130,6 +131,7 @@ export default function App() {
       <AppShell>
         <ConsoleTrees />
       </AppShell>
+      <SelectSheet />
     </RootErrorBoundary>
   );
 }
