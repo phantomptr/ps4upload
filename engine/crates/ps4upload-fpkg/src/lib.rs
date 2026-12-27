@@ -13,6 +13,7 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+pub mod addon_ids;
 pub mod cnt;
 pub mod crypto;
 pub mod keys;

@@ -23,6 +23,9 @@ What's new in PS4Upload, written for humans.
 - **A cheat that no longer fits your game can be switched off.** With another build of the game, or
   after a cheat file was updated, the app could refuse both on and off, and tried the cheat again at
   every start of the game. Not tested on a real PS4 yet.
+- **A PS4 package made with PS4Upload no longer carries damaged add-on IDs of the game.** Some games
+  have them. A PS4 doesn't mind, but users report that a PS5 with such a package installed freezes a
+  few minutes after every start. This goes for packages you build from now on.
 - **PlayStation Portal: lists such as Picture and Frame rate no longer close the Android app,** and the
   app no longer shrinks into a small window when you leave it, because the Portal never came back from
   that. Not tried on a real Portal yet.

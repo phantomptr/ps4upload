@@ -1680,7 +1680,8 @@ fn game_sfo(tree: &mut dyn SourceTree) -> Result<(String, Sfo)> {
         );
     };
     let bytes = crate::source::read_small(tree, &path, crate::source::MAX_PARAM_BYTES)?;
-    let sfo = Sfo::read(&bytes)?;
+    // Add-on IDs that would crash a PS5 it is installed on don't go into the package.
+    let sfo = Sfo::read(&crate::addon_ids::without_short_ones(bytes))?;
     let category = sfo.display("CATEGORY");
     match category.as_str() {
         "gd" => {}
@@ -3117,6 +3118,37 @@ mod tests {
             .to_string();
         assert!(e.contains("plain ASCII") && e.contains("data/caf"), "{e}");
         assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A game's broken add-on IDs, which crash a PS5 the package is installed on, don't go into
+    /// it; the sound ones do.
+    #[test]
+    fn broken_add_on_ids_stay_out_of_the_package() {
+        let dir = scratch("addon-ids");
+        let game = dir.join("game");
+        game_folder(&game);
+        let path = game.join("sce_sys/param.sfo");
+        let id = "EP0002-CUSA14876_00";
+        let sfo = with_value(
+            &std::fs::read(&path).unwrap(),
+            "SERVICE_ID_ADDCONT_ADD_1",
+            id,
+        );
+        let sfo = with_value(&sfo, "SERVICE_ID_ADDCONT_ADD_2", "\r\n  ");
+        std::fs::write(&path, &sfo).unwrap();
+        let mut tree = crate::source::FolderSource::open(&game).unwrap();
+        let out = dir.join("a.pkg");
+        build(&mut tree, Some(1_600_000_000), &out).unwrap();
+        let mut p = open(std::fs::read(&out).unwrap());
+        let built = Sfo::read(&p.read("sce_sys/param.sfo").unwrap()).unwrap();
+        assert_eq!(built.display("SERVICE_ID_ADDCONT_ADD_1"), id);
+        assert_eq!(built.display("SERVICE_ID_ADDCONT_ADD_2"), "");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            sfo,
+            "the game itself is not changed"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
