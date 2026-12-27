@@ -17,8 +17,18 @@ What's new in PS4Upload, written for humans.
   mix. This goes for save backups and for the backup of the whole PS4.
 - **"Back up before a reset" names the games whose saves it could not copy.** It only gave a number, and
   the names were in a file of the backup. The restore checklist names them too.
-- **An upload no longer says "done" when one of its large files was deleted on the PS4 meanwhile.** It
-  ends with an error, and trying again sends that file again.
+- **"Keep my set-up on this PS4" never touches somebody else's PS4.** If you switched it off while your
+  PS4 was off, and another person's PS4 then got its address, the app could delete what that person
+  kept there. It now takes off only what is yours.
+- **Removing PS4Upload from a PS4 leaves no log behind.** The helper wrote a small new one as it stopped.
+- **Waking the PS4 works more often on a weak network.** The call to wake up went out only once. If it
+  got lost, on Wi-Fi for example, the PS4 stayed in rest mode although the app had sent it. It now goes
+  out four times within two seconds. Not tested on a real PS4 yet.
+- **An upload no longer stands still for good after a bad connection.** If parts of the connection broke,
+  for example on weak Wi-Fi, an upload could stay at "running" without ever going on. It now pauses for
+  about 20 seconds and continues.
+- **An upload no longer says "done" when one of its files was deleted on the PS4 meanwhile.** It ends
+  with an error, and trying again sends what is missing.
 - **Updating a payload keeps the build you picked.** Some projects publish several files, one for each
   range of firmwares. **Update** took the first one, even if you had chosen another. The list of
   versions now also says which of the files is on this computer.
@@ -31,6 +41,8 @@ What's new in PS4Upload, written for humans.
 - **Games no longer vanish from the library without a word when a folder can't be read.** If a network
   drive went away during the scan, or a folder may not be opened, its games were just missing. The
   list under your games now names the folder and why.
+- **Linux: a security fix in a library we use.** Another program on the same computer could cut the app
+  off from the desktop's notifications (RUSTSEC-2026-0724). Your files and accounts were not affected.
 - **PlayStation Portal: lists such as Picture and Frame rate no longer close the Android app,** and the
   app no longer shrinks into a small window when you leave it, because the Portal never came back from
   that. Not tried on a real Portal yet.
