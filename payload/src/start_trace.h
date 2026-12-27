@@ -6,6 +6,9 @@
 #define START_TRACE_MAX (256 * 1024)
 
 void start_trace(const char *stage);
+/* The helper stops: from here on lines go into the log that is there, and no new one is made. The
+ * app deletes it right before it stops a helper it takes off the PS4 (remove_helper.rs). */
+void start_trace_stopping(void);
 void start_tracef(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #endif

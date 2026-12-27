@@ -28,6 +28,8 @@ use serde_json::json;
 use crate::{ava1_err, missing_addr, need_addr, no_client, AppState};
 
 pub const ROOT: &str = "/data/ps4upload";
+/// The helper's start and stop log.
+const START_LOG: &str = "/data/ps4upload/startup.log";
 /// The start log the helper writes beside its folder when it cannot make it.
 pub const FALLBACK_LOG: &str = "/data/ps4upload_startup.log";
 /// The trust store: never deleted (the helper refuses it).
@@ -147,7 +149,9 @@ pub async fn remove(State(st): State<AppState>, Json(b): Json<Body>) -> Response
     }
     // The PS4 leaves the owner's Tailscale and forgets its keys there (they are in `ava`).
     crate::tailnet_api::sign_out(&c, &addr).await;
-    // Last: the helper stops (its own logs went above, so it leaves nothing new).
+    // Last: the helper stops. What was done above may have been noted in a new start log: that goes
+    // too, and a helper that stops makes no other (start_trace.h).
+    let _ = delete(&c, &addr, START_LOG).await;
     let stopped = c.node_shutdown(&addr).await.is_ok();
     ps4upload_core::clog!(
         Info,
