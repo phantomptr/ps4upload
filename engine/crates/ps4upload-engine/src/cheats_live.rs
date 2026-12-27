@@ -766,7 +766,8 @@ fn yes() -> bool {
 /// `POST /api/ps4/cheats/toggle {addr, title_id, id, on}` → `{ok:true, changed}`: switches a
 /// cheat on or off in the running game. It must be the game in front on the PS4 (409 `no_game` or
 /// `other_game`), in the version the cheat is for (409 `other_version`), holding the bytes the
-/// cheat expects (409 `mismatch`); then all of it is applied, or nothing is.
+/// cheat expects (409 `mismatch`); then all of it is applied, or nothing is. Off also works for one
+/// that has nothing in the game (`changed` 0).
 pub async fn toggle(State(st): State<AppState>, Json(b): Json<ToggleBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -843,7 +844,11 @@ pub async fn toggle(State(st): State<AppState>, Json(b): Json<ToggleBody>) -> Re
             // All of it is shared with one that stays on, or it cannot be read: not in the game.
             Err(_) => Ok(0),
             Ok(l) if l.is_empty() => Ok(0),
-            Ok(l) => send(&c, &addr, &title, pid, &Ok(l), false).await,
+            // One the PS4 can't take can't have gone in either: only its switch goes off.
+            Ok(l) => match send(&c, &addr, &title, pid, &Ok(l), false).await {
+                Err(No::Said(r)) if r == "bad_cheat" || r == "too_big" => Ok(0),
+                r => r,
+            },
         }
     };
     let changed = match sent {

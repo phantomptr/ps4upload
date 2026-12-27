@@ -101,6 +101,22 @@ async fn a_cheat_is_switched_only_in_its_own_game_and_version() {
     let (_, v) = get().await;
     assert_eq!(m(&v, "CUSA07211_01.03.json#1")["on"], false);
 
+    // Off when a part of it can't be taken out: refused, and it stays on. When the PS4 can't take
+    // the cheat at all, nothing of it can be in the game: only the switch goes off.
+    node.refuse_cheats(Some("mismatch"));
+    assert_eq!(
+        toggle("CUSA07211_01.03.json#0", false).await,
+        no("mismatch")
+    );
+    let (_, v) = get().await;
+    assert_eq!(m(&v, "CUSA07211_01.03.json#0")["on"], true);
+    node.refuse_cheats(Some("bad_request"));
+    assert_eq!(toggle("CUSA07211_01.03.json#0", false).await, ok);
+    let (_, v) = get().await;
+    assert_eq!(m(&v, "CUSA07211_01.03.json#0")["on"], false);
+    node.refuse_cheats(None);
+    assert_eq!(toggle("CUSA07211_01.03.json#0", true).await, ok);
+
     // Again, off, and the switch for all.
     let n = node.cheat_calls().len();
     let (code, v) = req(

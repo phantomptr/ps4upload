@@ -20,6 +20,9 @@ What's new in PS4Upload, written for humans.
 - **Updating a payload keeps the build you picked.** Some projects publish several files, one for each
   range of firmwares. **Update** took the first one, even if you had chosen another. The list of
   versions now also says which of the files is on this computer.
+- **A cheat that no longer fits your game can be switched off.** With another build of the game, or
+  after a cheat file was updated, the app could refuse both on and off, and tried the cheat again at
+  every start of the game. Not tested on a real PS4 yet.
 - **PlayStation Portal: lists such as Picture and Frame rate no longer close the Android app,** and the
   app no longer shrinks into a small window when you leave it, because the Portal never came back from
   that. Not tried on a real Portal yet.

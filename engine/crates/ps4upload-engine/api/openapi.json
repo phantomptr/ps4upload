@@ -23129,7 +23129,7 @@
     },
     "/api/ps4/cheats/toggle": {
       "post": {
-        "description": "`POST /api/ps4/cheats/toggle {addr, title_id, id, on}` → `{ok:true, changed}`: switches a\ncheat on or off in the running game. It must be the game in front on the PS4 (409 `no_game` or\n`other_game`), in the version the cheat is for (409 `other_version`), holding the bytes the\ncheat expects (409 `mismatch`); then all of it is applied, or nothing is.",
+        "description": "`POST /api/ps4/cheats/toggle {addr, title_id, id, on}` → `{ok:true, changed}`: switches a\ncheat on or off in the running game. It must be the game in front on the PS4 (409 `no_game` or\n`other_game`), in the version the cheat is for (409 `other_version`), holding the bytes the\ncheat expects (409 `mismatch`); then all of it is applied, or nothing is. Off also works for one\nthat has nothing in the game (`changed` 0).",
         "requestBody": {
           "content": {
             "application/json": {

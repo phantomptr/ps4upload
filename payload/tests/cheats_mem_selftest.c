@@ -144,6 +144,24 @@ int main(void) {
     CHECK(ERR(tog(1, "0:100:AABB:CCCC;0:101:AABB:CCCC"), "bad_request")); /* over each other */
     CHECK(writes == 0);
 
+    /* Off when nothing of it is in the game: other bytes, zeros, not readable, no such module,
+     * beside a location that holds the original. Nothing is written. */
+    {
+        static const char *gone[] = { "0:10:9090:7406", "0:800:9090:7405", "0:ffff:9090:7405", "3:10:9090:7405",
+                                      "0:100:AABB:CCCC;0:10:9090:7406", "3:10:9090:7405;3:20:9090:7405;0:100:AABB:CCCC" };
+        size_t i;
+        for (i = 0; i < sizeof gone / sizeof gone[0]; i++) CHECK(strstr(tog(0, gone[i]), "\"ok\":true,\"changed\":0"));
+        CHECK(writes == 0);
+    }
+    /* Off when a part of it is in and another part does not fit: refused, the first one named. */
+    mem[0x10] = mem[0x11] = 0x90;
+    r = tog(0, "0:100:AABB:CDCC;0:10:9090:7405");
+    CHECK(ERR(r, "mismatch") && strstr(r, "\"at\":1"));
+    CHECK(ERR(tog(0, "0:10:9090:7405;3:10:9090:7405"), "not_ready"));
+    CHECK(ERR(tog(0, "0:10:9090:7405;0:ffff:9090:7405"), "unreadable"));
+    CHECK(ERR(tog(0, "0:10:9090"), "bad_request"));
+    CHECK(writes == 0);
+
     /* A write that fails: everything as it was, the half-written one too. */
     for (fail_half = 0; fail_half < 2; fail_half++) {
         int half = fail_half;
