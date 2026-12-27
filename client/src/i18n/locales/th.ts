@@ -607,7 +607,7 @@ const th: Translations = {
   library_scanning: "กำลังค้นหาแพ็กเกจ…",
   library_empty: "ไม่พบไฟล์ .pkg ในโฟลเดอร์เหล่านี้",
   library_truncated: "{folder} มีแพ็กเกจมากกว่าที่แสดงได้: อ่านเฉพาะ 5000 รายการแรก",
-  library_unreadable: "ไฟล์ที่อ่านไม่ได้: {count}",
+  library_unreadable: "ไฟล์หรือโฟลเดอร์ที่อ่านไม่ได้: {count}",
   library_kind_other: "อื่น ๆ",
   library_version: "เวอร์ชัน {version}",
   library_badge_not_on_ps4: "ไม่มีใน PS4",

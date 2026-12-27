@@ -607,7 +607,7 @@ const fa: Translations = {
   library_scanning: "در حال یافتن بسته‌ها…",
   library_empty: "در این پوشه‌ها فایل ‎.pkg پیدا نشد.",
   library_truncated: "در {folder} بیش از آنچه نمایش‌دادنی است بسته هست: فقط ۵۰۰۰ تای اول خوانده شد.",
-  library_unreadable: "فایل‌هایی که خوانده نشدند: {count}",
+  library_unreadable: "فایل‌ها یا پوشه‌هایی که خوانده نشدند: {count}",
   library_kind_other: "سایر",
   library_version: "نسخهٔ {version}",
   library_badge_not_on_ps4: "روی PS4 نیست",

@@ -607,7 +607,7 @@ const fr: Translations = {
   library_scanning: "Recherche des paquets…",
   library_empty: "Aucun fichier .pkg trouvé dans ces dossiers.",
   library_truncated: "{folder} contient plus de paquets que ce qui peut être affiché : seuls les 5000 premiers ont été lus.",
-  library_unreadable: "Fichiers illisibles : {count}",
+  library_unreadable: "Fichiers ou dossiers illisibles : {count}",
   library_kind_other: "Autre",
   library_version: "Version {version}",
   library_badge_not_on_ps4: "Pas sur la PS4",

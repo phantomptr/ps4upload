@@ -607,7 +607,7 @@ const vi: Translations = {
   library_scanning: "Đang tìm các gói…",
   library_empty: "Không tìm thấy tệp .pkg nào trong các thư mục này.",
   library_truncated: "{folder} có nhiều gói hơn mức có thể hiển thị: chỉ 5000 gói đầu tiên được đọc.",
-  library_unreadable: "Tệp không đọc được: {count}",
+  library_unreadable: "Tệp hoặc thư mục không đọc được: {count}",
   library_kind_other: "Khác",
   library_version: "Phiên bản {version}",
   library_badge_not_on_ps4: "Chưa có trên PS4",

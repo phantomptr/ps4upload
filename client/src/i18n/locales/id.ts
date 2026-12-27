@@ -607,7 +607,7 @@ const id: Translations = {
   library_scanning: "Mencari paket…",
   library_empty: "Tidak ada file .pkg di folder ini.",
   library_truncated: "{folder} berisi lebih banyak paket daripada yang bisa ditampilkan: hanya 5000 pertama yang dibaca.",
-  library_unreadable: "File yang tidak bisa dibaca: {count}",
+  library_unreadable: "File atau folder yang tidak bisa dibaca: {count}",
   library_kind_other: "Lainnya",
   library_version: "Versi {version}",
   library_badge_not_on_ps4: "Tidak ada di PS4",

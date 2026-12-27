@@ -607,7 +607,7 @@ const hi: Translations = {
   library_scanning: "पैकेज खोजे जा रहे हैं…",
   library_empty: "इन फ़ोल्डरों में कोई .pkg फ़ाइल नहीं मिली।",
   library_truncated: "{folder} में दिखाए जा सकने से ज़्यादा पैकेज हैं: सिर्फ़ पहले 5000 पढ़े गए।",
-  library_unreadable: "जो फ़ाइलें पढ़ी नहीं जा सकीं: {count}",
+  library_unreadable: "जो फ़ाइलें या फ़ोल्डर पढ़े नहीं जा सके: {count}",
   library_kind_other: "अन्य",
   library_version: "वर्शन {version}",
   library_badge_not_on_ps4: "PS4 पर नहीं",

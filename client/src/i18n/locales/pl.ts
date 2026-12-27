@@ -607,7 +607,7 @@ const pl: Translations = {
   library_scanning: "Szukanie pakietów…",
   library_empty: "W tych folderach nie znaleziono plików .pkg.",
   library_truncated: "{folder} ma więcej pakietów, niż można pokazać: odczytano tylko pierwsze 5000.",
-  library_unreadable: "Pliki, których nie udało się odczytać: {count}",
+  library_unreadable: "Pliki lub foldery, których nie udało się odczytać: {count}",
   library_kind_other: "Inne",
   library_version: "Wersja {version}",
   library_badge_not_on_ps4: "Nie ma na PS4",

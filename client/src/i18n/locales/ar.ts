@@ -607,7 +607,7 @@ const ar: Translations = {
   library_scanning: "جارٍ البحث عن الحزم…",
   library_empty: "لم يُعثر على ملفات ‎.pkg في هذه المجلدات.",
   library_truncated: "في {folder} حزم أكثر مما يمكن عرضه: قُرئت أول 5000 فقط.",
-  library_unreadable: "ملفات تعذّرت قراءتها: {count}",
+  library_unreadable: "ملفات أو مجلدات تعذّرت قراءتها: {count}",
   library_kind_other: "أخرى",
   library_version: "الإصدار {version}",
   library_badge_not_on_ps4: "ليست على PS4",

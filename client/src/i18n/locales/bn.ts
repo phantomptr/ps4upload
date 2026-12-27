@@ -607,7 +607,7 @@ const bn: Translations = {
   library_scanning: "প্যাকেজ খোঁজা হচ্ছে…",
   library_empty: "এই ফোল্ডারগুলোতে কোনো .pkg ফাইল পাওয়া যায়নি।",
   library_truncated: "{folder}-এ দেখানোর চেয়ে বেশি প্যাকেজ আছে: শুধু প্রথম 5000টি পড়া হয়েছে।",
-  library_unreadable: "যে ফাইলগুলো পড়া যায়নি: {count}",
+  library_unreadable: "যে ফাইল বা ফোল্ডারগুলো পড়া যায়নি: {count}",
   library_kind_other: "অন্যান্য",
   library_version: "সংস্করণ {version}",
   library_badge_not_on_ps4: "PS4-এ নেই",

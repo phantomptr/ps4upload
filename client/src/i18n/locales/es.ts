@@ -607,7 +607,7 @@ const es: Translations = {
   library_scanning: "Buscando paquetes…",
   library_empty: "No se encontraron archivos .pkg en estas carpetas.",
   library_truncated: "{folder} tiene más paquetes de los que se pueden mostrar: solo se leyeron los primeros 5000.",
-  library_unreadable: "Archivos que no se pudieron leer: {count}",
+  library_unreadable: "Archivos o carpetas que no se pudieron leer: {count}",
   library_kind_other: "Otro",
   library_version: "Versión {version}",
   library_badge_not_on_ps4: "No está en la PS4",

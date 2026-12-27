@@ -159,7 +159,7 @@ const FOLDER_DEPTH: usize = 6;
 
 /// The game folders under `dir` (an `sce_sys/param.sfo` in each), hidden names skipped. A game
 /// folder is not looked into.
-fn find_game_folders(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+fn find_game_folders(dir: &Path, depth: usize, out: &mut Vec<PathBuf>, bad: &mut library::BadDirs) {
     if depth > FOLDER_DEPTH || out.len() >= MAX_GAME_FOLDERS {
         return;
     }
@@ -167,18 +167,12 @@ fn find_game_folders(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         out.push(dir.to_path_buf());
         return;
     }
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut dirs: Vec<PathBuf> = rd
-        .flatten()
+    let dirs = library::list_dir(dir, bad)
+        .into_iter()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        .map(|e| e.path())
-        .collect();
-    dirs.sort();
+        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'));
     for d in dirs {
-        find_game_folders(&d, depth + 1, out);
+        find_game_folders(&d.path(), depth + 1, out, bad);
     }
 }
 
@@ -259,7 +253,8 @@ pub fn gather(folders: &[String], cache: &LibraryCache) -> Gathered {
             continue;
         }
         let mut paths = Vec::new();
-        library::find_pkgs(&dir, 0, &mut paths);
+        let mut bad = library::BadDirs::default();
+        library::find_pkgs(&dir, 0, &mut paths, &mut bad);
         if paths.len() >= library::MAX_FILES {
             g.truncated.push(folder.clone());
         }
@@ -281,7 +276,13 @@ pub fn gather(folders: &[String], cache: &LibraryCache) -> Gathered {
             }
         }
         let mut games = Vec::new();
-        find_game_folders(&dir, 0, &mut games);
+        find_game_folders(&dir, 0, &mut games, &mut bad);
+        for row in bad.rows() {
+            // Once, when a folder inside another watched one is watched too.
+            if !g.unreadable.contains(&row) {
+                g.unreadable.push(row);
+            }
+        }
         for p in games {
             if !seen.insert(p.clone()) {
                 continue;
@@ -1278,6 +1279,32 @@ mod tests {
         assert_eq!(g.unreadable.len(), 1);
         assert_eq!(g.missing, [dir.join("gone").display().to_string()]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder that can't be read (a network drive that went away, no permission) is named: its
+    /// games would just be missing from the list otherwise.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cannot_be_read_is_named() {
+        use library::fixture;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = fixture::temp_dir("collection-locked");
+        fixture::write(&dir, "re2.pkg", &fixture::Pkg::default());
+        let (locked, system) = (dir.join("locked"), dir.join("lost+found"));
+        for d in [&locked, &system] {
+            fixture::write(d, "game.pkg", &fixture::Pkg::default());
+            std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o000)).unwrap();
+        }
+        let folders = vec![dir.display().to_string(), locked.display().to_string()];
+        let g = gather(&folders, &LibraryCache::default());
+        for d in [&locked, &system] {
+            std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(g.found.len(), 1);
+        assert_eq!(g.unreadable.len(), 1, "{:?}", g.unreadable);
+        assert_eq!(g.unreadable[0]["path"], locked.display().to_string());
+        assert_ne!(g.unreadable[0]["why"], "");
     }
 
     #[test]

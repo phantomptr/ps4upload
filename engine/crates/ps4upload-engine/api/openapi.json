@@ -17537,23 +17537,51 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "dir": {
-                      "type": "string"
-                    },
-                    "packages": {
-                      "items": {
-                        "x-rust-type": "_"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "dir": {
+                          "type": "string"
+                        },
+                        "packages": {
+                          "items": {
+                            "x-rust-type": "_"
+                          },
+                          "type": "array"
+                        },
+                        "ps4": {
+                          "type": "boolean"
+                        },
+                        "truncated": {},
+                        "unreadable": {
+                          "items": {
+                            "x-rust-type": "_"
+                          },
+                          "type": "array"
+                        }
                       },
-                      "type": "array"
+                      "type": "object"
                     },
-                    "ps4": {
-                      "type": "boolean"
-                    },
-                    "truncated": {},
-                    "unreadable": {}
-                  },
-                  "type": "object"
+                    {
+                      "properties": {
+                        "dir": {
+                          "type": "string"
+                        },
+                        "packages": {
+                          "items": {
+                            "x-rust-type": "_"
+                          },
+                          "type": "array"
+                        },
+                        "ps4": {
+                          "type": "boolean"
+                        },
+                        "truncated": {},
+                        "unreadable": {}
+                      },
+                      "type": "object"
+                    }
+                  ]
                 }
               }
             },

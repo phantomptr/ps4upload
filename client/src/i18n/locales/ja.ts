@@ -607,7 +607,7 @@ const ja: Translations = {
   library_scanning: "パッケージを探しています…",
   library_empty: "これらのフォルダーに .pkg ファイルは見つかりませんでした。",
   library_truncated: "{folder} には表示できる数より多くのパッケージがあります。最初の 5000 個だけを読みました。",
-  library_unreadable: "読めなかったファイル: {count}",
+  library_unreadable: "読めなかったファイルまたはフォルダー: {count}",
   library_kind_other: "その他",
   library_version: "バージョン {version}",
   library_badge_not_on_ps4: "PS4 にない",

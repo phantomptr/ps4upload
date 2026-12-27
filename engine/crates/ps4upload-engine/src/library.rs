@@ -480,16 +480,61 @@ pub fn cached_package(cache: &LibraryCache, p: &Path) -> Result<Package, String>
     })
 }
 
+/// Folders a scan could not read, with the system's words. Without them a network drive that goes
+/// away in the middle would look like a library with fewer games.
+#[derive(Default)]
+pub(crate) struct BadDirs(Vec<(PathBuf, String)>);
+
+impl BadDirs {
+    /// More are not named: after a drive is gone, every folder on it fails.
+    const MAX: usize = 100;
+
+    fn note(&mut self, dir: &Path, e: &std::io::Error) {
+        // Nobody can read these, and no game is in them.
+        const SYSTEM: [&str; 3] = ["$RECYCLE.BIN", "System Volume Information", "lost+found"];
+        let name = dir.file_name().unwrap_or_default().to_string_lossy();
+        if self.0.len() < Self::MAX
+            && !SYSTEM.iter().any(|s| name.eq_ignore_ascii_case(s))
+            && !self.0.iter().any(|(d, _)| d == dir)
+        {
+            self.0.push((dir.to_path_buf(), e.to_string()));
+        }
+    }
+
+    /// As `unreadable` lists files: `{path, why}`.
+    pub(crate) fn rows(self) -> impl Iterator<Item = serde_json::Value> {
+        self.0
+            .into_iter()
+            .map(|(d, why)| json!({ "path": d.display().to_string(), "why": why }))
+    }
+}
+
+/// What is in `dir`, by name. What cannot be read of it is noted in `bad`.
+pub(crate) fn list_dir(dir: &Path, bad: &mut BadDirs) -> Vec<std::fs::DirEntry> {
+    let rd = match std::fs::read_dir(dir) {
+        Ok(rd) => rd,
+        Err(e) => {
+            bad.note(dir, &e);
+            return Vec::new();
+        }
+    };
+    let mut entries = Vec::new();
+    for e in rd {
+        match e {
+            Ok(e) => entries.push(e),
+            Err(e) => bad.note(dir, &e),
+        }
+    }
+    entries.sort_by_key(|e| e.file_name());
+    entries
+}
+
 /// The .pkg files under `dir` (hidden names skipped), up to [`MAX_FILES`] in all.
-pub(crate) fn find_pkgs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+pub(crate) fn find_pkgs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>, bad: &mut BadDirs) {
     if depth > MAX_DEPTH || out.len() >= MAX_FILES {
         return;
     }
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let mut entries: Vec<_> = rd.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
+    let entries = list_dir(dir, bad);
     for e in entries {
         let p = e.path();
         let name = e.file_name().to_string_lossy().to_string();
@@ -498,7 +543,7 @@ pub(crate) fn find_pkgs(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         }
         let Ok(ft) = e.file_type() else { continue };
         if ft.is_dir() {
-            find_pkgs(&p, depth + 1, out);
+            find_pkgs(&p, depth + 1, out, bad);
         } else if ft.is_file() && crate::split_pkg::is_package_name(&name) {
             out.push(p);
             if out.len() >= MAX_FILES {
@@ -645,10 +690,11 @@ pub async fn scan(
     let dir2 = dir.clone();
     let scanned = tokio::task::spawn_blocking(move || {
         let mut paths = Vec::new();
-        find_pkgs(&dir2, 0, &mut paths);
+        let mut dirs = BadDirs::default();
+        find_pkgs(&dir2, 0, &mut paths, &mut dirs);
         let truncated = paths.len() >= MAX_FILES;
         let mut ok = Vec::new();
-        let mut bad = Vec::new();
+        let mut bad: Vec<_> = dirs.rows().collect();
         for p in paths {
             match cached_package(&cache, &p) {
                 Ok(pkg) => ok.push(pkg),

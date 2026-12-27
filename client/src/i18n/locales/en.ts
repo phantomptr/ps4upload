@@ -609,7 +609,7 @@ const en: Translations = {
   library_scanning: "Looking for packages…",
   library_empty: "No .pkg files were found in these folders.",
   library_truncated: "{folder} has more packages than can be shown: only the first 5000 were read.",
-  library_unreadable: "Files that couldn't be read: {count}",
+  library_unreadable: "Files or folders that couldn't be read: {count}",
   library_kind_other: "Other",
   library_version: "Version {version}",
   library_badge_not_on_ps4: "Not on the PS4",

@@ -607,7 +607,7 @@ const zhTW: Translations = {
   library_scanning: "正在尋找套件…",
   library_empty: "這些資料夾中沒有找到 .pkg 檔案。",
   library_truncated: "{folder} 中的套件超出可顯示的數量：只讀取了前 5000 個。",
-  library_unreadable: "無法讀取的檔案：{count}",
+  library_unreadable: "無法讀取的檔案或資料夾：{count}",
   library_kind_other: "其他",
   library_version: "版本 {version}",
   library_badge_not_on_ps4: "PS4 上沒有",

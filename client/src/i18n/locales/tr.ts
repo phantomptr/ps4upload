@@ -607,7 +607,7 @@ const tr: Translations = {
   library_scanning: "Paketler aranıyor…",
   library_empty: "Bu klasörlerde .pkg dosyası bulunamadı.",
   library_truncated: "{folder} gösterilebilenden fazla paket içeriyor: yalnızca ilk 5000 okundu.",
-  library_unreadable: "Okunamayan dosyalar: {count}",
+  library_unreadable: "Okunamayan dosyalar veya klasörler: {count}",
   library_kind_other: "Diğer",
   library_version: "Sürüm {version}",
   library_badge_not_on_ps4: "PS4'te yok",

@@ -607,7 +607,7 @@ const hu: Translations = {
   library_scanning: "Csomagok keresése…",
   library_empty: "Ezekben a mappákban nincs .pkg fájl.",
   library_truncated: "A(z) {folder} mappában több csomag van, mint amennyi megjeleníthető: csak az első 5000-et olvastuk be.",
-  library_unreadable: "Nem olvasható fájlok: {count}",
+  library_unreadable: "Nem olvasható fájlok vagy mappák: {count}",
   library_kind_other: "Egyéb",
   library_version: "Verzió: {version}",
   library_badge_not_on_ps4: "Nincs a PS4-en",

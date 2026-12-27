@@ -607,7 +607,7 @@ const ptBR: Translations = {
   library_scanning: "Procurando pacotes…",
   library_empty: "Nenhum arquivo .pkg foi encontrado nestas pastas.",
   library_truncated: "{folder} tem mais pacotes do que é possível mostrar: só os primeiros 5000 foram lidos.",
-  library_unreadable: "Arquivos que não puderam ser lidos: {count}",
+  library_unreadable: "Arquivos ou pastas que não puderam ser lidos: {count}",
   library_kind_other: "Outro",
   library_version: "Versão {version}",
   library_badge_not_on_ps4: "Não está no PS4",

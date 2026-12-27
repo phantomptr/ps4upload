@@ -607,7 +607,7 @@ const zhCN: Translations = {
   library_scanning: "正在查找包…",
   library_empty: "这些文件夹中没有找到 .pkg 文件。",
   library_truncated: "{folder} 中的包超出可显示的数量：只读取了前 5000 个。",
-  library_unreadable: "无法读取的文件：{count}",
+  library_unreadable: "无法读取的文件或文件夹：{count}",
   library_kind_other: "其他",
   library_version: "版本 {version}",
   library_badge_not_on_ps4: "PS4 上没有",

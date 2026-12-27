@@ -607,7 +607,7 @@ const ko: Translations = {
   library_scanning: "패키지를 찾는 중…",
   library_empty: "이 폴더들에서 .pkg 파일을 찾지 못했습니다.",
   library_truncated: "{folder}에는 표시할 수 있는 것보다 많은 패키지가 있습니다. 처음 5000개만 읽었습니다.",
-  library_unreadable: "읽지 못한 파일: {count}",
+  library_unreadable: "읽지 못한 파일 또는 폴더: {count}",
   library_kind_other: "기타",
   library_version: "버전 {version}",
   library_badge_not_on_ps4: "PS4에 없음",

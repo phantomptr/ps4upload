@@ -607,7 +607,7 @@ const ru: Translations = {
   library_scanning: "Поиск пакетов…",
   library_empty: "В этих папках не найдено файлов .pkg.",
   library_truncated: "В {folder} больше пакетов, чем можно показать: прочитаны только первые 5000.",
-  library_unreadable: "Файлы, которые не удалось прочитать: {count}",
+  library_unreadable: "Файлы или папки, которые не удалось прочитать: {count}",
   library_kind_other: "Другое",
   library_version: "Версия {version}",
   library_badge_not_on_ps4: "Нет на PS4",
