@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.12
 
 - **A download from the PS4 goes on after the PS4 went silent.** The app keeps the part it has, waits
   up to half an hour for the PS4 to answer again, and then gets only the rest. Before, it gave up
