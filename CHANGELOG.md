@@ -17,6 +17,9 @@ What's new in PS4Upload, written for humans.
   mix. This goes for save backups and for the backup of the whole PS4.
 - **An upload no longer says "done" when one of its large files was deleted on the PS4 meanwhile.** It
   ends with an error, and trying again sends that file again.
+- **Updating a payload keeps the build you picked.** Some projects publish several files, one for each
+  range of firmwares. **Update** took the first one, even if you had chosen another. The list of
+  versions now also says which of the files is on this computer.
 - **The app and the website now name the firmwares users play on.** Users told us that PS4Upload also
   works on 5.05, 12.50, 13.52 and 14.02. The texts still said that nobody had tried newer firmware.
 - **Removing a PS4 from the list says what happens on the PS4.** Its games and saves stay, and settings

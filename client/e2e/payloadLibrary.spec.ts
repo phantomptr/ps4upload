@@ -61,11 +61,15 @@ async function open(page: Page) {
       if (what === "releases")
         return {
           body: {
-            releases: ["v0.5-test1", "v0.4", "v0.3", "v0.2", "v0.1", "v0.0.9"].map((tag, i) => ({
+            releases: (id === "me-tool" ? ["v1"] : ["v0.5-test1", "v0.4", "v0.3", "v0.2", "v0.1", "v0.0.9"]).map((tag, i) => ({
               tag,
               prerelease: i === 0,
               published_at: `2026-0${8 - i}-04T00:00:00Z`,
-              files: [{ name: `${id}-ps4.elf`, size: 129_000 }],
+              files: [
+                { name: `${id}-ps4.elf`, size: 129_000 },
+                // One project has a second build, for other firmwares.
+                ...(id === "me-tool" ? [{ name: `${id}-ps4-12xx.elf`, size: 129_000 }] : []),
+              ],
             })),
           },
         };
@@ -189,5 +193,16 @@ test("GoldHEN is a page only, the sign-in goes by way of Users, and nothing is s
   await row(page, "np-fake-signin").getByRole("button", { name: "Download np-fake-signin" }).click();
   await row(page, "np-fake-signin").getByRole("button", { name: "Accounts", exact: true }).click();
   await expect(page).toHaveURL(/\/accounts/);
+  expect(errors).toEqual([]);
+});
+
+test("a release with several builds says which one is on this computer", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await open(page);
+  await row(page, "me-tool").getByRole("button", { name: /me-tool/ }).first().click();
+  const versions = page.getByTestId("payload-versions-me-tool");
+  await expect(versions.getByText("On this computer")).toContainText("me-tool-ps4.elf");
+  await expect(versions.getByRole("button", { name: "me-tool-ps4-12xx.elf" })).toBeVisible();
+  await expect(versions.getByRole("button", { name: "me-tool-ps4.elf", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

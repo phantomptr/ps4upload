@@ -8825,7 +8825,7 @@
       "engine.payload_catalog.DownloadBody": {
         "properties": {
           "file": {
-            "description": "One of the release's `files`; left out, the usual one.",
+            "description": "One of the release's `files`; left out, the build of the copy in use, or else the usual one.",
             "type": [
               "string",
               "null"

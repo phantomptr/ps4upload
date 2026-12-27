@@ -708,9 +708,37 @@ pub struct DownloadBody {
     /// when the source has nothing else).
     #[serde(default)]
     tag: Option<String>,
-    /// One of the release's `files`; left out, the usual one.
+    /// One of the release's `files`; left out, the build of the copy in use, or else the usual one.
     #[serde(default)]
     file: Option<String>,
+}
+
+/// The file of `r` to take when none was named: the build of the copy in use (`kept`), so an update
+/// never swaps a build picked for one firmware for another. Its name is the same, or the same but
+/// for the version in it. Without such a file, the usual one.
+fn usual_file<'a>(r: &'a Release, kept: Option<&Version>) -> Option<&'a ReleaseFile> {
+    let same_build = |v: &Version| {
+        if let Some(f) = r.files.iter().find(|f| safe_name(&f.name) == v.file) {
+            return Some(f);
+        }
+        let old = without_version(&v.file, &v.tag);
+        let mut like = r
+            .files
+            .iter()
+            .filter(|f| without_version(&safe_name(&f.name), &r.tag) == old);
+        like.next().filter(|_| like.next().is_none())
+    };
+    kept.and_then(same_build).or_else(|| r.files.first())
+}
+
+/// `tool-1.05-14xx.elf` of release `v1.05` → `tool--14xx.elf`.
+fn without_version(file: &str, tag: &str) -> String {
+    let (file, tag) = (file.to_ascii_lowercase(), tag.to_ascii_lowercase());
+    let number = tag.trim_start_matches('v');
+    if number.is_empty() {
+        return file;
+    }
+    file.replace(&format!("v{number}"), "").replace(number, "")
 }
 
 /// The newest release with a file, preferring full releases.
@@ -835,7 +863,10 @@ fn download_inner(
     };
     let wanted = match &file {
         Some(n) => r.files.iter().find(|f| &f.name == n),
-        None => r.files.first(),
+        None => {
+            let k = kept_of(root, &s.id);
+            usual_file(r, k.versions.iter().find(|v| v.tag == k.current))
+        }
     };
     let Some(f) = wanted.filter(|f| !f.url.is_empty()) else {
         return Err(api_err(
@@ -1241,6 +1272,63 @@ mod tests {
                 c.id
             );
         }
+    }
+
+    #[test]
+    fn an_update_keeps_the_build_that_was_picked() {
+        let release = |tag: &str, names: &[&str]| Release {
+            tag: tag.into(),
+            name: tag.into(),
+            prerelease: false,
+            published_at: String::new(),
+            asset: String::new(),
+            asset_url: String::new(),
+            size: 0,
+            files: names
+                .iter()
+                .map(|n| ReleaseFile {
+                    name: n.to_string(),
+                    size: 1,
+                    url: "http://x".into(),
+                    sha256: String::new(),
+                })
+                .collect(),
+        };
+        let kept = |tag: &str, file: &str| Version {
+            tag: tag.into(),
+            file: file.into(),
+            path: String::new(),
+            size: 1,
+            downloaded_at: 0,
+            sha256: String::new(),
+        };
+        let pick = |r: &Release, k: Option<&Version>| usual_file(r, k).map(|f| f.name.clone());
+        let r = release("v1.06", &["tool.elf", "tool-14xx.elf"]);
+        // Nothing here yet: the usual one.
+        assert_eq!(pick(&r, None).as_deref(), Some("tool.elf"));
+        assert_eq!(
+            pick(&r, Some(&kept("v1.05", "tool-14xx.elf"))).as_deref(),
+            Some("tool-14xx.elf")
+        );
+        assert_eq!(
+            pick(&r, Some(&kept("v1.05", "tool.elf"))).as_deref(),
+            Some("tool.elf")
+        );
+        // The version is part of the name.
+        let r = release("v1.06", &["tool-1.06.elf", "tool-1.06-14xx.elf"]);
+        assert_eq!(
+            pick(&r, Some(&kept("v1.05", "tool-1.05-14xx.elf"))).as_deref(),
+            Some("tool-1.06-14xx.elf")
+        );
+        // That build is gone: the usual one.
+        assert_eq!(
+            pick(&r, Some(&kept("v1.05", "other.elf"))).as_deref(),
+            Some("tool-1.06.elf")
+        );
+        assert_eq!(
+            pick(&release("v2", &[]), Some(&kept("v1", "tool.elf"))),
+            None
+        );
     }
 
     #[test]

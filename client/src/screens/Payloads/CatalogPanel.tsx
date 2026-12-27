@@ -564,6 +564,12 @@ function PayloadVersions({
                   <span className="inline-flex items-center gap-1 text-[var(--color-good)]">
                     <CheckCircle2 size={11} aria-hidden />
                     {tr("payloads_on_this_computer")}
+                    {/* A release with several builds: say which one is here. */}
+                    {v.files.length > 1 && (
+                      <span className="break-all font-mono" dir="ltr">
+                        {current.file}
+                      </span>
+                    )}
                   </span>
                 )}
                 {v.files
