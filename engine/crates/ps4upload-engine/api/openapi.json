@@ -17537,51 +17537,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "properties": {
-                        "dir": {
-                          "type": "string"
-                        },
-                        "packages": {
-                          "items": {
-                            "x-rust-type": "_"
-                          },
-                          "type": "array"
-                        },
-                        "ps4": {
-                          "type": "boolean"
-                        },
-                        "truncated": {},
-                        "unreadable": {
-                          "items": {
-                            "x-rust-type": "_"
-                          },
-                          "type": "array"
-                        }
-                      },
-                      "type": "object"
+                  "properties": {
+                    "dir": {
+                      "type": "string"
                     },
-                    {
-                      "properties": {
-                        "dir": {
-                          "type": "string"
-                        },
-                        "packages": {
-                          "items": {
-                            "x-rust-type": "_"
-                          },
-                          "type": "array"
-                        },
-                        "ps4": {
-                          "type": "boolean"
-                        },
-                        "truncated": {},
-                        "unreadable": {}
+                    "packages": {
+                      "items": {
+                        "x-rust-type": "_"
                       },
-                      "type": "object"
+                      "type": "array"
+                    },
+                    "ps4": {
+                      "type": "boolean"
+                    },
+                    "truncated": {},
+                    "unreadable": {
+                      "items": {},
+                      "type": "array"
                     }
-                  ]
+                  },
+                  "type": "object"
                 }
               }
             },

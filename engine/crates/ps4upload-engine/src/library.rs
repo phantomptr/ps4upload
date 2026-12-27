@@ -694,7 +694,7 @@ pub async fn scan(
         find_pkgs(&dir2, 0, &mut paths, &mut dirs);
         let truncated = paths.len() >= MAX_FILES;
         let mut ok = Vec::new();
-        let mut bad: Vec<_> = dirs.rows().collect();
+        let mut bad: Vec<serde_json::Value> = dirs.rows().collect();
         for p in paths {
             match cached_package(&cache, &p) {
                 Ok(pkg) => ok.push(pkg),
@@ -743,7 +743,7 @@ async fn scan_remote(st: &AppState, dir: &str, addr: Option<String>) -> Response
         Err(e) => return crate::sources::api::remote_err(&e),
     };
     let mut pkgs = Vec::new();
-    let mut bad = Vec::new();
+    let mut bad: Vec<serde_json::Value> = Vec::new();
     let mut seen = 0;
     for (path, e) in &found {
         if !e.name.to_ascii_lowercase().ends_with(".pkg") || e.name.starts_with('.') {
