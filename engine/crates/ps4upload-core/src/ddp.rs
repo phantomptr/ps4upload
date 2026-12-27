@@ -482,8 +482,17 @@ pub fn wakeup_packet(credential: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// Wakes a PS4 in rest mode: one WAKEUP to UDP 987. Fire and forget (a console never
-/// acknowledges): success means the datagram left this computer. The credential is never logged.
+/// How often a WAKEUP is sent, and how far apart.
+pub const WAKE_SENDS: u32 = 4;
+const WAKE_GAP: Duration = Duration::from_millis(600);
+
+/// Wakes a PS4 in rest mode: a WAKEUP to UDP 987, never broadcast (the credential stays off the
+/// rest of the network). A console never acknowledges it: success means that the system took the
+/// datagram, and whether the PS4 woke shows in its next status (200 instead of 620).
+///
+/// It is sent [`WAKE_SENDS`] times, the first before this returns and the others from a thread of
+/// their own: one datagram can get lost, on Wi-Fi above all, and nobody would notice. A PS4 that
+/// is awake ignores the repeats. The credential is never logged.
 pub fn wake(host: &str, credential: &str) -> Result<()> {
     if credential.trim().is_empty() {
         return Err(anyhow!(
@@ -496,9 +505,29 @@ pub fn wake(host: &str, credential: &str) -> Result<()> {
         .map_err(|e| anyhow!("resolving {bare}: {e}"))?
         .find(SocketAddr::is_ipv4)
         .ok_or_else(|| anyhow!("{bare} has no IPv4 address"))?;
+    send_wake(wakeup_packet(credential), addr, WAKE_GAP)
+}
+
+fn send_wake(packet: Vec<u8>, addr: SocketAddr, gap: Duration) -> Result<()> {
     let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| anyhow!("bind: {e}"))?;
-    sock.send_to(&wakeup_packet(credential), addr)
+    sock.send_to(&packet, addr)
         .map_err(|e| anyhow!("could not send WAKEUP to {addr}: {e}"))?;
+    let again = move || {
+        for n in 2..=WAKE_SENDS {
+            std::thread::sleep(gap);
+            if let Err(e) = sock.send_to(&packet, addr) {
+                crate::clog!(Debug, "wake", "ddp: {addr}: WAKEUP {n}: {e}");
+            }
+        }
+        // Open a little longer: closing the socket can drop what it still has to send.
+        std::thread::sleep(gap);
+    };
+    if let Err(e) = std::thread::Builder::new()
+        .name("ddp-wake".into())
+        .spawn(again)
+    {
+        crate::clog!(Warn, "wake", "ddp: {addr}: WAKEUP sent once only: {e}");
+    }
     Ok(())
 }
 
@@ -717,6 +746,27 @@ mod tests {
         assert!(t.contains("device-discovery-protocol-version:00020020\n"));
         assert_eq!(*p.last().unwrap(), 0u8);
         assert!(super::wake("127.0.0.1", "  ").is_err());
+    }
+
+    /// One lost datagram does not leave the PS4 asleep: the same one comes again, a few times.
+    #[test]
+    fn a_wakeup_is_sent_several_times() {
+        let console = UdpSocket::bind("127.0.0.1:0").unwrap();
+        console
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .unwrap();
+        let packet = super::wakeup_packet("1234abcd");
+        let to = console.local_addr().unwrap();
+        super::send_wake(packet.clone(), to, Duration::from_millis(20)).unwrap();
+        let mut b = [0u8; 512];
+        for _ in 0..super::WAKE_SENDS {
+            let n = console.recv(&mut b).unwrap();
+            assert_eq!(b[..n], packet[..]);
+        }
+        console
+            .set_read_timeout(Some(Duration::from_millis(300)))
+            .unwrap();
+        assert!(console.recv(&mut b).is_err(), "and no more than that");
     }
 
     /// A console that does not answer at home is asked where the router then sends it.
