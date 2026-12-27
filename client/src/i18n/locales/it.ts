@@ -397,6 +397,7 @@ const it: Translations = {
   err_helper_internal: "L'assistente sulla PS4 ha avuto un problema. Riprova. Se continua a succedere, invia di nuovo l'assistente dalla schermata Connessione.",
   err_pairing_code: "Non è il codice mostrato sulla TV. Digita il nuovo codice che la PS4 mostra ora.",
   err_exists: "C'è già qualcosa con quel nome. Scegli un altro nome o rimuovi prima quello vecchio.",
+  err_unfinished_there: "In questa posizione sulla PS4 ci sono ancora i file di un caricamento non finito. Continualo nella pagina Trasferimenti o elimina i suoi file nella pagina Pulizia, poi riprova.",
   err_name_clash: "Due nomi differiscono solo per le maiuscole e la destinazione ne conserva uno solo. Non è stato copiato nulla. Rinominane uno e riprova.",
   err_restore_undone: "Il secondo file del salvataggio non è arrivato, quindi alla PS4 viene restituito il salvataggio che aveva. Quando quel caricamento è finito, ripristina di nuovo il backup.",
   err_restore_other_half: "Non inviato: l'altro file del salvataggio non è arrivato. Riprova quello e questo lo seguirà da solo.",

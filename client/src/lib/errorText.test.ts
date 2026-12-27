@@ -47,6 +47,7 @@ describe("engine reasons", () => {
     ["other_half", "err_restore_other_half"],
     ["cross_device", "err_cross_device"],
     ["falling_asleep", "err_falling_asleep"],
+    ["unfinished_there", "err_unfinished_there"],
     ["not_allowed", "err_not_allowed"],
     ["not_a_package", "install_err_not_a_package"],
     ["bad_name", "err_bad_name"],

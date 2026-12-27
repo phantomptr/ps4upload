@@ -399,6 +399,7 @@ const en: Translations = {
   err_helper_internal: "The helper on the PS4 ran into a problem. Try again. If it keeps happening, send the helper again from the Connection screen.",
   err_pairing_code: "That isn't the code on the TV. Type the new code the PS4 shows now.",
   err_exists: "Something with that name is already there. Pick another name, or remove the old one first.",
+  err_unfinished_there: "An unfinished upload still has files at this place on the PS4. Continue it on the Transfers page, or delete its files on the Clean Up page, then try again.",
   err_name_clash: "Two names differ only in capital letters, and the place they go to keeps just one of them. Nothing was copied. Rename one and try again.",
   err_restore_undone: "The save's second file didn't arrive, so the PS4 is getting back the save it had. When that upload is done, restore the backup again.",
   err_restore_other_half: "Not sent: the save's other file didn't arrive. Retry that one and this one follows by itself.",

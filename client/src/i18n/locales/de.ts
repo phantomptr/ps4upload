@@ -397,6 +397,7 @@ const de: Translations = {
   err_helper_internal: "Der Helfer auf der PS4 hatte ein Problem. Versuche es erneut. Wenn es wieder passiert, sende den Helfer im Bildschirm Verbindung erneut.",
   err_pairing_code: "Das ist nicht der Code auf dem Fernseher. Gib den neuen Code ein, den die PS4 jetzt zeigt.",
   err_exists: "Etwas mit diesem Namen gibt es dort schon. Wähle einen anderen Namen oder entferne zuerst das Alte.",
+  err_unfinished_there: "An dieser Stelle auf der PS4 liegen noch Dateien eines unfertigen Uploads. Setze ihn auf der Seite „Übertragungen“ fort oder lösche seine Dateien auf der Seite „Aufräumen“, und versuche es dann noch einmal.",
   err_name_clash: "Zwei Namen unterscheiden sich nur in der Groß- und Kleinschreibung, und am Zielort bleibt nur einer davon erhalten. Es wurde nichts kopiert. Benenne einen um und versuche es erneut.",
   err_restore_undone: "Die zweite Datei des Spielstands ist nicht angekommen, deshalb bekommt die PS4 den Spielstand zurück, den sie vorher hatte. Wenn dieser Upload fertig ist, stelle die Sicherung erneut wieder her.",
   err_restore_other_half: "Nicht gesendet: Die andere Datei des Spielstands ist nicht angekommen. Wiederhole diese, dann folgt diese hier von selbst.",

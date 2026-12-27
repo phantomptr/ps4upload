@@ -397,6 +397,7 @@ const fr: Translations = {
   err_helper_internal: "L'assistant de la PS4 a rencontré un problème. Réessayez. Si ça continue, renvoyez l'assistant depuis l'écran Connexion.",
   err_pairing_code: "Ce n'est pas le code affiché sur la télé. Tapez le nouveau code que la PS4 affiche maintenant.",
   err_exists: "Il y a déjà quelque chose avec ce nom. Choisissez un autre nom ou supprimez d'abord l'ancien.",
+  err_unfinished_there: "Des fichiers d'un envoi inachevé se trouvent encore à cet endroit sur la PS4. Reprenez-le sur la page Transferts ou supprimez ses fichiers sur la page Nettoyer, puis réessayez.",
   err_name_clash: "Deux noms ne diffèrent que par les majuscules, et la destination n'en garde qu'un. Rien n'a été copié. Renommez-en un et réessayez.",
   err_restore_undone: "Le deuxième fichier de la sauvegarde n'est pas arrivé, la PS4 récupère donc la sauvegarde qu'elle avait. Quand cet envoi sera terminé, restaurez de nouveau la copie.",
   err_restore_other_half: "Non envoyé : l'autre fichier de la sauvegarde n'est pas arrivé. Réessayez celui-là et celui-ci suivra tout seul.",

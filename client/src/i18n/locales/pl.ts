@@ -397,6 +397,7 @@ const pl: Translations = {
   err_helper_internal: "Pomocnik na PS4 napotkał problem. Spróbuj ponownie. Jeśli to się powtarza, wyślij pomocnika jeszcze raz z ekranu Połączenie.",
   err_pairing_code: "To nie jest kod z telewizora. Wpisz nowy kod, który teraz pokazuje PS4.",
   err_exists: "Coś o tej nazwie już tam jest. Wybierz inną nazwę albo najpierw usuń stare.",
+  err_unfinished_there: "W tym miejscu na PS4 są jeszcze pliki niedokończonego wysyłania. Wznów je na stronie Transfery albo usuń jego pliki na stronie Czyszczenie, a potem spróbuj ponownie.",
   err_name_clash: "Dwie nazwy różnią się tylko wielkością liter, a w miejscu docelowym zostaje tylko jedna z nich. Nic nie zostało skopiowane. Zmień jedną nazwę i spróbuj ponownie.",
   err_restore_undone: "Drugi plik zapisu nie dotarł, więc PS4 dostaje z powrotem zapis, który miało wcześniej. Gdy to wysyłanie się skończy, przywróć kopię zapasową jeszcze raz.",
   err_restore_other_half: "Nie wysłano: drugi plik tego zapisu nie dotarł. Ponów tamten, a ten pójdzie za nim sam.",

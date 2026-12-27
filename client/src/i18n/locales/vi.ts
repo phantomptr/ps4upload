@@ -397,6 +397,7 @@ const vi: Translations = {
   err_helper_internal: "Trình hỗ trợ trên PS4 gặp sự cố. Hãy thử lại. Nếu vẫn bị, hãy gửi lại trình hỗ trợ từ màn hình Kết nối.",
   err_pairing_code: "Đó không phải mã trên TV. Hãy nhập mã mới mà PS4 đang hiện.",
   err_exists: "Đã có thứ khác mang tên này. Hãy chọn tên khác, hoặc xóa cái cũ trước.",
+  err_unfinished_there: "Tại vị trí này trên PS4 vẫn còn tệp của một lần tải lên chưa xong. Hãy tiếp tục ở trang Truyền tải, hoặc xóa các tệp đó ở trang Dọn dẹp, rồi thử lại.",
   err_name_clash: "Hai tên chỉ khác nhau ở chữ hoa và chữ thường, và nơi nhận chỉ giữ lại một trong hai. Chưa có gì được sao chép. Hãy đổi tên một mục rồi thử lại.",
   err_restore_undone: "Tệp thứ hai của bản lưu không đến nơi, nên PS4 đang được trả lại bản lưu trước đó. Khi lượt tải lên đó xong, hãy khôi phục bản sao lưu lần nữa.",
   err_restore_other_half: "Chưa gửi: tệp còn lại của bản lưu không đến nơi. Hãy thử lại tệp đó, tệp này sẽ tự gửi theo.",

@@ -397,6 +397,7 @@ const es: Translations = {
   err_helper_internal: "El asistente de la PS4 tuvo un problema. Inténtalo de nuevo. Si sigue pasando, vuelve a enviar el asistente desde la pantalla Conexión.",
   err_pairing_code: "Ese no es el código de la TV. Escribe el código nuevo que muestra ahora la PS4.",
   err_exists: "Ya hay algo con ese nombre. Elige otro nombre o quita primero lo anterior.",
+  err_unfinished_there: "En este lugar de la PS4 aún hay archivos de una subida sin terminar. Continúala en la página Transferencias o elimina sus archivos en la página Limpiar, y vuelve a intentarlo.",
   err_name_clash: "Dos nombres solo se diferencian en las mayúsculas, y el destino conserva solo uno de ellos. No se copió nada. Cambia el nombre de uno y vuelve a intentarlo.",
   err_restore_undone: "El segundo archivo de la partida guardada no llegó, así que la PS4 recupera la partida que tenía. Cuando termine esa subida, restaura la copia de seguridad otra vez.",
   err_restore_other_half: "No enviado: el otro archivo de la partida guardada no llegó. Reintenta ese y este irá detrás automáticamente.",

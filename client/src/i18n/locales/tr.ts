@@ -397,6 +397,7 @@ const tr: Translations = {
   err_helper_internal: "PS4'teki yardımcı bir sorunla karşılaştı. Yeniden deneyin. Tekrar olursa yardımcıyı Bağlantı ekranından yeniden gönderin.",
   err_pairing_code: "Bu, TV'deki kod değil. PS4'ün şimdi gösterdiği yeni kodu yazın.",
   err_exists: "Orada bu adda bir şey zaten var. Başka bir ad seçin ya da önce eskisini kaldırın.",
+  err_unfinished_there: "PS4'te bu konumda yarım kalmış bir yüklemenin dosyaları hâlâ duruyor. Aktarımlar sayfasında devam ettirin ya da dosyalarını Temizlik sayfasında silin, sonra yeniden deneyin.",
   err_name_clash: "İki ad yalnızca büyük/küçük harf bakımından farklı ve hedef bunlardan yalnızca birini tutar. Hiçbir şey kopyalanmadı. Birinin adını değiştirip yeniden deneyin.",
   err_restore_undone: "Kaydın ikinci dosyası ulaşmadı, bu yüzden PS4'e önceki kaydı geri gönderiliyor. O yükleme bitince yedeği yeniden geri yükleyin.",
   err_restore_other_half: "Gönderilmedi: kaydın diğer dosyası ulaşmadı. Onu yeniden deneyin, bu da kendiliğinden ardından gider.",

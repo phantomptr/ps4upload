@@ -75,6 +75,7 @@ async fn start_copy(
             Err(ava1::Ava1Error::Refused { code, message })
                 if code == gen::ERR_BUSY
                     && message != "falling_asleep"
+                    && !ps4upload_ava1::upload::is_unfinished_there(code, &message)
                     && std::time::Instant::now() < until =>
             {
                 tokio::time::sleep(std::time::Duration::from_millis(300)).await;

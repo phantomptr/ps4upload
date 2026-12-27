@@ -397,6 +397,7 @@ const ptBR: Translations = {
   err_helper_internal: "O assistente do PS4 teve um problema. Tente de novo. Se continuar acontecendo, envie o assistente de novo pela tela Conexão.",
   err_pairing_code: "Esse não é o código da TV. Digite o novo código que o PS4 mostra agora.",
   err_exists: "Já existe algo com esse nome. Escolha outro nome ou remova o antigo primeiro.",
+  err_unfinished_there: "Neste local do PS4 ainda há arquivos de um envio não concluído. Continue-o na página Transferências ou exclua os arquivos dele na página Limpeza e tente de novo.",
   err_name_clash: "Dois nomes diferem apenas nas letras maiúsculas, e o destino mantém só um deles. Nada foi copiado. Renomeie um e tente de novo.",
   err_restore_undone: "O segundo arquivo do save não chegou, então o PS4 está recebendo de volta o save que tinha. Quando esse envio terminar, restaure o backup de novo.",
   err_restore_other_half: "Não enviado: o outro arquivo do save não chegou. Tente aquele de novo e este vai em seguida sozinho.",

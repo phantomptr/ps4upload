@@ -470,6 +470,10 @@ pub(crate) fn ava1_err(e: &ava1::Ava1Error) -> Response {
             gen::ERR_BUSY if message == "falling_asleep" => {
                 (StatusCode::CONFLICT, "falling_asleep")
             }
+            code if ps4upload_ava1::upload::is_unfinished_there(code, message) => (
+                StatusCode::CONFLICT,
+                ps4upload_ava1::upload::UNFINISHED_THERE,
+            ),
             gen::ERR_BUSY => (StatusCode::CONFLICT, "busy"),
             gen::ERR_PATH => (StatusCode::FORBIDDEN, "not_allowed"),
             gen::ERR_UNKNOWN_JOB => (StatusCode::NOT_FOUND, "not_found"),

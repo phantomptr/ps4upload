@@ -397,6 +397,7 @@ const id: Translations = {
   err_helper_internal: "Helper di PS4 mengalami masalah. Coba lagi. Kalau terus terjadi, kirim helper lagi dari layar Koneksi.",
   err_pairing_code: "Itu bukan kode yang ada di TV. Ketik kode baru yang sekarang ditampilkan PS4.",
   err_exists: "Sudah ada sesuatu dengan nama itu. Pilih nama lain, atau hapus yang lama dulu.",
+  err_unfinished_there: "Di tempat ini di PS4 masih ada file dari unggahan yang belum selesai. Lanjutkan di halaman Transfer, atau hapus filenya di halaman Bersihkan, lalu coba lagi.",
   err_name_clash: "Dua nama hanya berbeda pada huruf besar dan kecil, dan tempat tujuan hanya menyimpan salah satunya. Tidak ada yang disalin. Ganti nama salah satunya lalu coba lagi.",
   err_restore_undone: "File kedua simpanan tidak sampai, jadi PS4 mendapatkan kembali simpanan yang dimilikinya sebelumnya. Setelah unggahan itu selesai, pulihkan cadangan sekali lagi.",
   err_restore_other_half: "Tidak dikirim: file lain dari simpanan ini tidak sampai. Coba lagi file itu, lalu file ini menyusul sendiri.",

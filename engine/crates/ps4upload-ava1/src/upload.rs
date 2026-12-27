@@ -43,7 +43,7 @@ pub const MAX_BUSY: u32 = 8;
 /// Why an upload ended without finishing.
 #[derive(Debug, Clone)]
 pub struct UploadError {
-    /// A stable token: `cancelled`, `source`, `refused`, `no_room`, `busy`, `verify`, [`DAMAGED`], or one of
+    /// A stable token: `cancelled`, `source`, `refused`, `no_room`, `busy`, `verify`, [`DAMAGED`], [`UNFINISHED_THERE`], or one of
     /// [`crate::client`]'s (`helper_not_running`, `not_paired`, `unreachable`, ...).
     pub reason: &'static str,
     pub message: String,
@@ -212,6 +212,14 @@ fn looks_made_up(name: &str) -> bool {
 /// The reason of an upload that ended because the same data kept arriving damaged: this computer's
 /// memory or the network, so trying again by itself changes nothing.
 pub const DAMAGED: &str = "damaged";
+/// The reason of an upload or a copy to a place where an unfinished upload still has its files:
+/// asking again does not help, that one has to go on or be deleted first.
+pub const UNFINISHED_THERE: &str = "unfinished_there";
+
+/// Whether the PS4's "busy" says that (AVA1's first words for it, since 1.0.31).
+pub fn is_unfinished_there(status: u16, message: &str) -> bool {
+    status == gen::ERR_BUSY && message.contains("an unfinished upload still has files there")
+}
 
 /// What to say when some of `paths` (what `folder` holds) have names a network share made up;
 /// None when none has. A share mounted by this computer looks like its own disk, so every folder
@@ -613,6 +621,11 @@ pub(crate) async fn send(
                 wait = (wait * 2).min(Duration::from_secs(4));
                 away += tried.elapsed().min(TRY_COUNTS);
             }
+            Err(SendError::Refused { status, message })
+                if is_unfinished_there(status, &message) =>
+            {
+                return Err(fail(UNFINISHED_THERE, message));
+            }
             Err(SendError::Refused { status, message }) if status == gen::ERR_BUSY => {
                 busy += 1;
                 if busy > MAX_BUSY {
@@ -689,6 +702,18 @@ fn refused(status: u16, message: String) -> UploadError {
 mod tests {
     use super::*;
     use crate::test_node::TestNode;
+
+    /// AVA1's words (c/ava1_recv.c): another "busy" is worth asking again, this one is not.
+    #[test]
+    fn an_unfinished_upload_at_the_place_is_not_just_busy() {
+        let words = "an unfinished upload still has files there: go on with it, or discard it";
+        assert!(is_unfinished_there(gen::ERR_BUSY, words));
+        assert!(!is_unfinished_there(
+            gen::ERR_BUSY,
+            "another job writes there"
+        ));
+        assert!(!is_unfinished_there(gen::ERR_EXISTS, words));
+    }
 
     #[test]
     fn names_that_are_one_on_a_usb_drive_are_found_before_anything_is_sent() {
