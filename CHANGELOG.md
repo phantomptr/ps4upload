@@ -21,6 +21,9 @@ What's new in PS4Upload, written for humans.
   PS4 was off, and another person's PS4 then got its address, the app could delete what that person
   kept there. It now takes off only what is yours.
 - **Removing PS4Upload from a PS4 leaves no log behind.** The helper wrote a small new one as it stopped.
+- **A cancelled copy on the PS4 leaves nothing behind.** If you copied a folder and cancelled, or the
+  drive filled up, the part that was already copied stayed there, often gigabytes, and the same copy
+  was then refused. Both the folder you copy from and files that were there before stay as they are.
 - **Waking the PS4 works more often on a weak network.** The call to wake up went out only once. If it
   got lost, on Wi-Fi for example, the PS4 stayed in rest mode although the app had sent it. It now goes
   out four times within two seconds. Not tested on a real PS4 yet.
