@@ -24,6 +24,9 @@ What's new in PS4Upload, written for humans.
 - **A cancelled copy on the PS4 leaves nothing behind.** If you copied a folder and cancelled, or the
   drive filled up, the part that was already copied stayed there, often gigabytes, and the same copy
   was then refused. Both the folder you copy from and files that were there before stay as they are.
+- **Old, half-finished files no longer get into a new upload to the same place.** That could happen when
+  an unfinished upload's empty folder was deleted on the PS4, and the new one was called done. If the old
+  upload can still go on, the app says so and tells you how to continue or delete it.
 - **Waking the PS4 works more often on a weak network.** The call to wake up went out only once. If it
   got lost, on Wi-Fi for example, the PS4 stayed in rest mode although the app had sent it. It now goes
   out four times within two seconds. Not tested on a real PS4 yet.
