@@ -2531,6 +2531,7 @@ const ptBR: Translations = {
   minion_power_off_confirm: "Desligar o PS4? Esta página para de responder. Ligue o PS4 pelo botão de energia, depois rode o jailbreak e inicie o assistente outra vez.",
   minion_power_off_untested: "Desligar por aqui ainda não foi testado em um PS4.",
   minion_queue_full: "A fila está cheia. Limpe os itens concluídos primeiro.",
+  minion_queue_total: "{count} pacotes no total.",
   minion_queue_helper: "O assistente neste PS4 instala: não precisa de computador.",
   minion_queue_paused_note: "A fila está pausada: nada novo começa até você iniciá-la de novo.",
   minion_queue_stopped: "Parado",

@@ -492,7 +492,8 @@ const WAKE_GAP: Duration = Duration::from_millis(600);
 ///
 /// It is sent [`WAKE_SENDS`] times, the first before this returns and the others from a thread of
 /// their own: one datagram can get lost, on Wi-Fi above all, and nobody would notice. A PS4 that
-/// is awake ignores the repeats. The credential is never logged.
+/// is awake ignores the repeats. A computer with several networks sends it from its usual one and
+/// from each other one the PS4 is in ([`other_ways`]). The credential is never logged.
 pub fn wake(host: &str, credential: &str) -> Result<()> {
     if credential.trim().is_empty() {
         return Err(anyhow!(
@@ -508,16 +509,65 @@ pub fn wake(host: &str, credential: &str) -> Result<()> {
     send_wake(wakeup_packet(credential), addr, WAKE_GAP)
 }
 
+/// This computer's addresses in the network `to` is in, without the one the system sends from by
+/// itself: with a cable, Wi-Fi and virtual adapters its choice can be one that doesn't reach it.
+fn other_ways(to: SocketAddr) -> Vec<Ipv4Addr> {
+    let SocketAddr::V4(dst) = to else {
+        return Vec::new();
+    };
+    let usual = UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect(to).and_then(|()| s.local_addr()))
+        .map(|a| a.ip())
+        .ok();
+    let mut out: Vec<Ipv4Addr> = Vec::new();
+    for i in if_addrs::get_if_addrs().unwrap_or_default() {
+        if let if_addrs::IfAddr::V4(v4) = &i.addr {
+            if !i.is_loopback()
+                && Some(std::net::IpAddr::V4(v4.ip)) != usual
+                && !out.contains(&v4.ip)
+                && same_lan(v4.ip, v4.netmask, *dst.ip())
+            {
+                out.push(v4.ip);
+            }
+        }
+    }
+    out
+}
+
+/// `dst` is another device in the network of `ip`/`mask`.
+fn same_lan(ip: Ipv4Addr, mask: Ipv4Addr, dst: Ipv4Addr) -> bool {
+    ip != dst && broadcast_of(ip, mask).is_some_and(|b| broadcast_of(dst, mask) == Some(b))
+}
+
 fn send_wake(packet: Vec<u8>, addr: SocketAddr, gap: Duration) -> Result<()> {
-    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| anyhow!("bind: {e}"))?;
-    sock.send_to(&packet, addr)
-        .map_err(|e| anyhow!("could not send WAKEUP to {addr}: {e}"))?;
+    let mut ways = vec![UdpSocket::bind("0.0.0.0:0").map_err(|e| anyhow!("bind: {e}"))?];
+    // An adapter that is down is listed too on Windows: binding to its address fails.
+    ways.extend(
+        other_ways(addr)
+            .into_iter()
+            .filter_map(|ip| UdpSocket::bind((ip, 0)).ok()),
+    );
+    let round = move |ways: &[UdpSocket], n: u32| {
+        let mut sent = Err(anyhow!("no way"));
+        for s in ways {
+            match s.send_to(&packet, addr) {
+                Ok(_) => sent = Ok(()),
+                Err(e) => {
+                    let from = s.local_addr().map(|a| a.to_string()).unwrap_or_default();
+                    crate::clog!(Debug, "wake", "ddp: {addr}: WAKEUP {n} from {from}: {e}");
+                    if sent.is_err() {
+                        sent = Err(anyhow!("could not send WAKEUP to {addr}: {e}"));
+                    }
+                }
+            }
+        }
+        sent
+    };
+    round(&ways, 1)?;
     let again = move || {
         for n in 2..=WAKE_SENDS {
             std::thread::sleep(gap);
-            if let Err(e) = sock.send_to(&packet, addr) {
-                crate::clog!(Debug, "wake", "ddp: {addr}: WAKEUP {n}: {e}");
-            }
+            let _ = round(&ways, n);
         }
         // Open a little longer: closing the socket can drop what it still has to send.
         std::thread::sleep(gap);
@@ -733,6 +783,19 @@ mod tests {
         let found = discover_at(&[], &sweep, "127.0.0.1:0", Duration::from_millis(1200)).unwrap();
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].status.host_name, "PS4-Pro");
+    }
+
+    #[test]
+    fn a_wake_also_leaves_from_the_network_the_ps4_is_in() {
+        let ip = |s: &str| s.parse::<Ipv4Addr>().unwrap();
+        let (ps4, home) = (ip("192.168.1.50"), ip("255.255.255.0"));
+        assert!(same_lan(ip("192.168.1.9"), home, ps4));
+        assert!(!same_lan(ip("192.168.2.9"), home, ps4));
+        assert!(same_lan(ip("192.168.2.9"), ip("255.255.0.0"), ps4));
+        assert!(!same_lan(ps4, home, ps4), "the PS4 itself");
+        assert!(!same_lan(ip("10.0.0.2"), ip("0.0.0.0"), ps4), "a tunnel");
+        assert!(!same_lan(ip("192.168.1.49"), ip("255.255.255.255"), ps4));
+        assert!(other_ways("127.0.0.1:987".parse().unwrap()).is_empty());
     }
 
     #[test]

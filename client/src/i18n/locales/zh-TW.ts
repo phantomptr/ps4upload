@@ -2531,6 +2531,7 @@ const zhTW: Translations = {
   minion_power_off_confirm: "要關閉 PS4 嗎？此頁面將不再回應。用電源按鈕開啟 PS4 後，重新越獄並再次啟動小幫手。",
   minion_power_off_untested: "從這裡關機尚未在 PS4 上試過。",
   minion_queue_full: "佇列已滿。請先清除已完成的項目。",
+  minion_queue_total: "共 {count} 個安裝檔。",
   minion_queue_helper: "由這台 PS4 上的小幫手安裝：不需要電腦。",
   minion_queue_paused_note: "佇列已暫停：在你重新開始之前，不會開始新的項目。",
   minion_queue_stopped: "已停止",

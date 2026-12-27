@@ -2531,6 +2531,7 @@ const de: Translations = {
   minion_power_off_confirm: "Die PS4 ausschalten? Diese Seite antwortet dann nicht mehr. Schalte die PS4 mit ihrer Ein-Taste ein, führe dann den Jailbreak aus und starte den Helfer erneut.",
   minion_power_off_untested: "Ausschalten von hier wurde noch nicht auf einer PS4 ausprobiert.",
   minion_queue_full: "Die Warteschlange ist voll. Entferne zuerst fertige Einträge.",
+  minion_queue_total: "Insgesamt {count} Pakete.",
   minion_queue_helper: "Der Helfer auf dieser PS4 installiert sie: Ein Computer ist nicht nötig.",
   minion_queue_paused_note: "Die Warteschlange ist pausiert: Nichts Neues startet, bis du sie wieder startest.",
   minion_queue_stopped: "Angehalten",

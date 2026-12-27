@@ -2531,6 +2531,7 @@ const pl: Translations = {
   minion_power_off_confirm: "Wyłączyć PS4? Ta strona przestanie odpowiadać. Włącz PS4 przyciskiem zasilania, a potem uruchom jailbreak i znów uruchom pomocnika.",
   minion_power_off_untested: "Wyłączania stąd nie testowano jeszcze na PS4.",
   minion_queue_full: "Kolejka jest pełna. Najpierw wyczyść zakończone.",
+  minion_queue_total: "Pakiety łącznie: {count}.",
   minion_queue_helper: "Instaluje je pomocnik na tej PS4: komputer nie jest potrzebny.",
   minion_queue_paused_note: "Kolejka jest wstrzymana: nic nowego się nie zacznie, dopóki jej znów nie uruchomisz.",
   minion_queue_stopped: "Zatrzymano",

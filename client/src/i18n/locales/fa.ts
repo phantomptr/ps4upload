@@ -2531,6 +2531,7 @@ const fa: Translations = {
   minion_power_off_confirm: "PS4 خاموش شود؟ این صفحه دیگر پاسخ نمی‌دهد. PS4 را با دکمهٔ روشن/خاموش روشن کنید، سپس جیلبریک را اجرا کنید و دستیار را دوباره راه بیندازید.",
   minion_power_off_untested: "خاموش کردن از اینجا هنوز روی PS4 امتحان نشده است.",
   minion_queue_full: "صف پر است. اول موارد تمام‌شده را پاک کنید.",
+  minion_queue_total: "در مجموع {count} بسته.",
   minion_queue_helper: "دستیار روی این PS4 آن‌ها را نصب می‌کند: به رایانه نیازی نیست.",
   minion_queue_paused_note: "صف متوقف است: تا وقتی دوباره آن را شروع نکنید، چیز تازه‌ای شروع نمی‌شود.",
   minion_queue_stopped: "متوقف شد",

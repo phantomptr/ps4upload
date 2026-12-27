@@ -149,9 +149,11 @@ fn start(trust: Trust, pairing_window: i32) -> Helper {
     std::fs::create_dir_all(&data).unwrap();
     // main.c makes the helper's folder before the AVA1 start.
     std::fs::create_dir_all(base.join("ps4upload-root")).unwrap();
-    let root = CString::new(data.to_str().unwrap()).unwrap();
-    // The C keeps the pointer: the string lives as long as the process.
-    unsafe { ffi::path_policy_test_root(Box::leak(root.into_boxed_c_str()).as_ptr()) };
+    // The C keeps the pointer: the string lives as long as the process. A static holds it, so that
+    // the leak check of the weekly soak doesn't count it.
+    static ROOT: std::sync::OnceLock<CString> = std::sync::OnceLock::new();
+    let root = ROOT.get_or_init(|| CString::new(data.to_str().unwrap()).unwrap());
+    unsafe { ffi::path_policy_test_root(root.as_ptr()) };
     let engine_dir = base.join("engine");
     if trust == Trust::Launcher {
         let client = Client::open(&engine_dir).expect("engine identity");
@@ -161,8 +163,7 @@ fn start(trust: Trust, pairing_window: i32) -> Helper {
     }
     unsafe {
         ffi::ctest_set_pairing_window(pairing_window);
-        let fw = CString::new("9.00").unwrap();
-        let rc = ffi::ctest_helper_start(fw.as_ptr(), 1);
+        let rc = ffi::ctest_helper_start(c"9.00".as_ptr(), 1);
         assert_eq!(rc, 0, "the helper did not start");
     }
     let port = unsafe { ffi::ctest_port() };

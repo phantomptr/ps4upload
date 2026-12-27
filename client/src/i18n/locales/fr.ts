@@ -2531,6 +2531,7 @@ const fr: Translations = {
   minion_power_off_confirm: "Éteindre la PS4 ? Cette page ne répondra plus. Rallumez la PS4 avec son bouton d'alimentation, puis relancez le jailbreak et l'assistant.",
   minion_power_off_untested: "L'extinction depuis ici n'a pas encore été testée sur une PS4.",
   minion_queue_full: "La file est pleine. Retirez d'abord les éléments terminés.",
+  minion_queue_total: "{count} paquets au total.",
   minion_queue_helper: "L'assistant de cette PS4 les installe : aucun ordinateur n'est nécessaire.",
   minion_queue_paused_note: "La file est en pause : rien de nouveau ne démarre tant que vous ne la relancez pas.",
   minion_queue_stopped: "Arrêté",

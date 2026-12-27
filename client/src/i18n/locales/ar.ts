@@ -2531,6 +2531,7 @@ const ar: Translations = {
   minion_power_off_confirm: "هل تريد إطفاء PS4؟ ستتوقف هذه الصفحة عن الاستجابة. شغّل PS4 بزر الطاقة، ثم شغّل كسر الحماية وابدأ المساعد مرة أخرى.",
   minion_power_off_untested: "لم تتم تجربة الإطفاء من هنا على PS4 بعد.",
   minion_queue_full: "قائمة الانتظار ممتلئة. امسح العناصر المنتهية أولًا.",
+  minion_queue_total: "إجمالي الحزم: {count}.",
   minion_queue_helper: "المساعد على جهاز PS4 هذا يثبّتها: لا حاجة إلى حاسوب.",
   minion_queue_paused_note: "قائمة الانتظار متوقفة مؤقتًا: لن يبدأ شيء جديد حتى تشغّلها مرة أخرى.",
   minion_queue_stopped: "متوقف",

@@ -2531,6 +2531,7 @@ const id: Translations = {
   minion_power_off_confirm: "Matikan PS4? Halaman ini berhenti menjawab. Nyalakan PS4 dengan tombol daya, lalu jalankan jailbreak dan mulai helper lagi.",
   minion_power_off_untested: "Mematikan dari sini belum dicoba di PS4.",
   minion_queue_full: "Antrean penuh. Hapus dulu yang sudah selesai.",
+  minion_queue_total: "Total {count} paket.",
   minion_queue_helper: "Helper di PS4 ini yang menginstalnya: tidak perlu komputer.",
   minion_queue_paused_note: "Antrean dijeda: tidak ada yang baru dimulai sampai Anda memulainya lagi.",
   minion_queue_stopped: "Berhenti",

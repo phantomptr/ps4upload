@@ -2531,6 +2531,7 @@ const es: Translations = {
   minion_power_off_confirm: "¿Apagar la PS4? Esta página deja de responder. Enciende la PS4 con su botón de encendido, luego ejecuta el jailbreak y vuelve a iniciar el asistente.",
   minion_power_off_untested: "Apagar desde aquí aún no se ha probado en una PS4.",
   minion_queue_full: "La cola está llena. Quita primero lo que ya terminó.",
+  minion_queue_total: "{count} paquetes en total.",
   minion_queue_helper: "El asistente de esta PS4 los instala: no hace falta ningún ordenador.",
   minion_queue_paused_note: "La cola está en pausa: no empieza nada nuevo hasta que la reanudes.",
   minion_queue_stopped: "Detenido",

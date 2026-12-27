@@ -2531,6 +2531,7 @@ const hi: Translations = {
   minion_power_off_confirm: "PS4 बंद करें? यह पेज जवाब देना बंद कर देगा। PS4 को उसके पावर बटन से चालू करें, फिर जेलब्रेक चलाएँ और हेल्पर फिर से शुरू करें।",
   minion_power_off_untested: "यहाँ से बंद करना अभी PS4 पर आज़माया नहीं गया है।",
   minion_queue_full: "कतार भरी हुई है। पहले पूरे हो चुके आइटम हटाएँ।",
+  minion_queue_total: "कुल {count} पैकेज।",
   minion_queue_helper: "इस PS4 का हेल्पर इन्हें इंस्टॉल करता है: कंप्यूटर की ज़रूरत नहीं।",
   minion_queue_paused_note: "कतार रुकी हुई है: जब तक आप उसे फिर से शुरू नहीं करते, कुछ नया शुरू नहीं होगा।",
   minion_queue_stopped: "रुका हुआ",

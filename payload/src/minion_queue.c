@@ -35,13 +35,16 @@
 #include "minion_smb.h"
 #include "pkg_parts.h"
 
-#define QUEUE_FILE_MAX (512u << 10)
+#define QUEUE_FILE_MAX (2u << 20) /* MQ_MAX items with the longest names fit */
+/* Rows the Queue page shows: from a few before the one that installs. */
+#define SHOWN_MAX 100
+#define SHOWN_BEFORE 10
 /* Status answers that may fail in a row before the install counts as lost (about 30 s). */
 #define LOST_AFTER 30
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static mq_item_t g_q[MQ_MAX];
-static int g_n, g_paused, g_loaded;
+static int g_n, g_paused, g_loaded, g_hold;
 static uint32_t g_next = 1;
 static uint32_t g_uninstalling; /* the item whose old copy is being removed now */
 static int g_needs_helper;      /* __atomic: see mq_needs_helper */
@@ -157,6 +160,7 @@ static void save_locked(void) {
     mb_t b;
     char tmp[540];
     int fd, ok;
+    if (g_hold) return; /* mq_hold(0) writes it */
 #ifndef MINION_QUEUE_HOST_TEST
     (void)mkdir("/data/ps4upload", 0777);
     (void)mkdir(MINION_DATA_DIR, 0777);
@@ -277,6 +281,23 @@ uint32_t mq_add(const char *src, const char *label, int replace, char *err, size
     save_locked();
     pthread_mutex_unlock(&g_mu);
     return id;
+}
+
+int mq_has_open(const char *src) {
+    int i, hit = 0;
+    pthread_mutex_lock(&g_mu);
+    load_locked();
+    for (i = 0; i < g_n && !hit; i++) hit = !finished(g_q[i].state) && !strcmp(g_q[i].src, src);
+    pthread_mutex_unlock(&g_mu);
+    return hit;
+}
+
+void mq_hold(int on) {
+    pthread_mutex_lock(&g_mu);
+    load_locked();
+    g_hold = on ? 1 : 0;
+    if (!on) save_locked();
+    pthread_mutex_unlock(&g_mu);
 }
 
 int mq_snapshot(mq_item_t *out, int max, int *paused) {
@@ -926,7 +947,7 @@ static uint32_t field_id(mpg_t *pg, int form) {
 static void queue_page(mpg_t *pg) {
     mb_t b;
     char sig[24];
-    int n, i, paused = 0, ended = 0;
+    int n, i, paused = 0, ended = 0, from;
     mq_item_t *q = calloc(MQ_MAX, sizeof *q);
     mb_init(&b);
     n = q ? mq_snapshot(q, MQ_MAX, &paused) : 0;
@@ -950,9 +971,24 @@ static void queue_page(mpg_t *pg) {
         mp_t(&b, pg, "minion_queue_empty", "Nothing in the queue.");
         mb_put(&b, "</p>");
     }
-    for (i = 0; i < n; i++) {
-        mq_row_html(&b, pg, &q[i], 1);
+    for (i = 0; i < n; i++)
         if (finished(q[i].state)) ended++;
+    for (from = 0; from < n && finished(q[from].state); from++) {
+    }
+    from = from > SHOWN_BEFORE ? from - SHOWN_BEFORE : 0;
+    if (from > n - SHOWN_MAX) from = n > SHOWN_MAX ? n - SHOWN_MAX : 0;
+    for (i = from; i < n && i < from + SHOWN_MAX; i++) mq_row_html(&b, pg, &q[i], 1);
+    if (n > SHOWN_MAX) {
+        char cnt[40];
+        const char *vars[] = { "count", cnt, NULL };
+        mb_t t;
+        snprintf(cnt, sizeof cnt, "%d", n);
+        mb_init(&t);
+        mp_tf(&t, pg, "minion_queue_total", "{count} packages in all.", vars);
+        mb_put(&b, "<p class=\"muted\">");
+        mb_put(&b, mb_str(&t));
+        mb_put(&b, "</p>");
+        mb_free(&t);
     }
     if (n > ended && !paused) {
         const char *f[] = { "on", "1", NULL };

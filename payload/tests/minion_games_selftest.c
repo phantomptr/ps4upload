@@ -236,6 +236,22 @@ static void test_list(void) {
         CHECK(mg_find("CUSA00003", &one) == 1 && one.extended && !strcmp(one.name, "Mango"));
         CHECK(mg_find("CUSA00004", &one) == 0);
         CHECK(mg_find("../user", &one) == 0);
+        /* An add-on is installed when its package is there, on any drive; an empty folder is not. */
+        snprintf(p, sizeof p, "%s/user/addcont/CUSA00001/DLC0000000000001", root);
+        mkdirs(p);
+        CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-DLC0000000000001") == 0);
+        snprintf(p, sizeof p, "%s/user/addcont/CUSA00001/DLC0000000000001/ac.pkg", root);
+        write_file(p, "pkg", 3);
+        CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-DLC0000000000001") == 1);
+        CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-DLC0000000000002") == 0);
+        CHECK(mg_addon_installed("CUSA00002", "EP0001-CUSA00001_00-DLC0000000000001") == 0);
+        snprintf(p, sizeof p, "%s/mnt/ext1/user/addcont/CUSA00001/DLC0000000000002", root);
+        mkdirs(p);
+        snprintf(p, sizeof p, "%s/mnt/ext1/user/addcont/CUSA00001/DLC0000000000002/ac.pkg", root);
+        write_file(p, "pkg", 3);
+        CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-DLC0000000000002") == 1);
+        CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-../../../etc/xxx") == 0);
+        CHECK(mg_addon_installed("CUSA00001", "short") == 0 && mg_addon_installed("../user", "") == 0);
         CHECK(mg_icon_path("CUSA00001", icon, sizeof icon) == 1 && strstr(icon, "/user/appmeta/CUSA00001/icon0.png"));
         CHECK(mg_icon_path("CUSA00003", icon, sizeof icon) == 1 && strstr(icon, "/appmeta/external/CUSA00003/"));
         CHECK(mg_icon_path("CUSA00009", icon, sizeof icon) == 0 && icon[0] == 0);

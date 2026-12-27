@@ -386,20 +386,21 @@ int mpk_group(const mpk_copy_t *c, int n, mpk_title_t *out, int max) {
 }
 
 int mpk_next(const mpk_copy_t *c, int n, const mpk_title_t *t, int installed, const char *inst_ver, mpk_cmp_fn cmp,
-             int *next, int max_next, int *n_next) {
+             mpk_have_fn have, int *next, int max_next, int *n_next) {
     int k = 0, i, j, state;
     *n_next = 0;
     if (installed) {
         int upd = t->update >= 0 && newer(cmp, c[t->update].version, inst_ver ? inst_ver : "");
         if (upd && k < max_next) next[k++] = t->update;
         state = upd ? MPK_ST_UPDATE : MPK_ST_UP_TO_DATE;
-        /* Its add-ons: this PS4's list of them is not read here, so none is offered. */
     } else if (t->game < 0) {
         state = MPK_ST_NEEDS_GAME;
     } else {
         state = MPK_ST_NOT_INSTALLED;
         if (k < max_next) next[k++] = t->game;
         if (t->update >= 0 && newer(cmp, c[t->update].version, c[t->game].version) && k < max_next) next[k++] = t->update;
+    }
+    if (installed ? have != NULL : t->game >= 0) {
         /* Each add-on once (its newest copy), after the game. */
         for (i = 0; i < n && k < max_next; i++) {
             int best = i, seen = 0;
@@ -409,7 +410,7 @@ int mpk_next(const mpk_copy_t *c, int n, const mpk_title_t *t, int installed, co
                 if (j < i) seen = 1;
                 if (newer(mpk_ver_cmp, c[j].version, c[best].version)) best = j;
             }
-            if (!seen) next[k++] = best;
+            if (!seen && !(installed && have(c[i].title_id, c[i].content_id))) next[k++] = best;
         }
     }
     *n_next = k;

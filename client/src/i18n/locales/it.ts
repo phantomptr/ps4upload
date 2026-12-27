@@ -2531,6 +2531,7 @@ const it: Translations = {
   minion_power_off_confirm: "Spegnere la PS4? Questa pagina smette di rispondere. Accendi la PS4 con il suo tasto di accensione, poi esegui il jailbreak e avvia di nuovo l'assistente.",
   minion_power_off_untested: "Spegnere da qui non è ancora stato provato su una PS4.",
   minion_queue_full: "La coda è piena. Prima togli gli elementi finiti.",
+  minion_queue_total: "{count} pacchetti in totale.",
   minion_queue_helper: "Li installa l'assistente su questa PS4: non serve nessun computer.",
   minion_queue_paused_note: "La coda è in pausa: non parte niente di nuovo finché non la riavvii.",
   minion_queue_stopped: "Fermato",

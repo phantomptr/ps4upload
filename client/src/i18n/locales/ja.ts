@@ -2531,6 +2531,7 @@ const ja: Translations = {
   minion_power_off_confirm: "PS4 の電源を切りますか？このページは応答しなくなります。電源ボタンで PS4 をつけたら、脱獄を実行してヘルパーをもう一度起動してください。",
   minion_power_off_untested: "ここからの電源オフは、まだ PS4 で試していません。",
   minion_queue_full: "キューがいっぱいです。先に完了したものを消してください。",
+  minion_queue_total: "全部で {count} 個のパッケージ。",
   minion_queue_helper: "この PS4 のヘルパーがインストールします。パソコンは不要です。",
   minion_queue_paused_note: "キューは一時停止中です。もう一度開始するまで、新しいものは始まりません。",
   minion_queue_stopped: "停止",

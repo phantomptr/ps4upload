@@ -4,10 +4,11 @@
  * ("smb://<id>/<path>"). They are kept in MINION_DATA_DIR/folders.json.
  *
  * A scan reads every .pkg in those folders (the folder, its folders and theirs: two levels down; at
- * most SCAN_MAX packages) on a thread of its own, groups them by title id (minion_pkg.h mpk_group),
- * and keeps the result for CACHE_MS so the page is fast; "Look again" scans again. Each title shows
+ * most SCAN_MAX packages, and the page says so when there are more) on a thread of its own, groups
+ * them by title id (minion_pkg.h mpk_group), and keeps the result for CACHE_MS so the page is fast; "Look again" scans again. Each title shows
  * its state next to what this PS4 has (minion_games.h), and "Install next" puts what is missing in
- * the queue: the game first, then the newest update (mpk_next). Only the scan's own list is used for
+ * the queue: the game first, then the newest update, then the add-ons it lacks (mpk_next), leaving out
+ * what already waits there. Only the scan's own list is used for
  * that, never a path from the form. */
 #include "minion_page.h"
 
@@ -29,8 +30,9 @@
 
 #define FOLDERS_FILE MINION_DATA_DIR "/folders.json"
 #define FOLDERS_MAX 16
-#define SCAN_MAX 300
-#define DIRS_MAX 200
+/* A game can have hundreds of add-ons, each in a folder of its own. */
+#define SCAN_MAX 1000
+#define DIRS_MAX 1500
 #define DIR_LIST 500
 #define CACHE_MS (5 * 60 * 1000)
 #define LIST_MAX 300
@@ -47,6 +49,7 @@ static struct {
     int running;
     int found;     /* while it runs */
     int unread;    /* packages or folders that could not be read */
+    int more;      /* there are more than a scan takes */
     int generation; /* a change of folders makes a running scan's result stale */
 } g_scan;
 
@@ -135,7 +138,7 @@ static int folder_ok(const char *f) {
 /* ---- the scan ---- */
 
 typedef struct {
-    int n, dirs, unread;
+    int n, dirs, unread, more;
     mpk_copy_t *c;
 } scan_t;
 
@@ -144,7 +147,10 @@ static void add_pkg(scan_t *s, const char *src) {
     uint64_t size = 0;
     char err[96];
     mpk_copy_t *c;
-    if (s->n >= SCAN_MAX) return;
+    if (s->n >= SCAN_MAX) {
+        s->more = 1;
+        return;
+    }
     if (msrc_info(src, &info, &size, err, sizeof err) != 0) {
         s->unread++;
         return;
@@ -173,6 +179,7 @@ static void scan_dir(scan_t *s, const char *dir, int depth) {
     int smb = dir[0] != '/';
     if (!e) return;
     if (++s->dirs > DIRS_MAX || minion_server_stopping()) {
+        s->more = 1;
         free(e);
         return;
     }
@@ -195,6 +202,7 @@ static void scan_dir(scan_t *s, const char *dir, int depth) {
         n = -1;
     }
     if (n < 0) s->unread++;
+    if (more) s->more = 1;
     for (i = 0; i < n && !minion_server_stopping(); i++) {
         char child[MPK_SRC_CAP + 260];
         if (e[i].is_dir) continue;
@@ -225,11 +233,13 @@ static void *scan_thread(void *arg) {
     for (i = 0; f && s.c && i < nf && !minion_server_stopping(); i++) scan_dir(&s, f[i], 0);
     pthread_mutex_lock(&g_mu);
     if (s.c && gen == g_scan.generation && !minion_server_stopping()) {
+        mpk_copy_t *fit = realloc(s.c, (size_t)(s.n ? s.n : 1) * sizeof *s.c);
         free(g_scan.c);
-        g_scan.c = s.c;
+        g_scan.c = fit ? fit : s.c;
         s.c = NULL;
         g_scan.n = s.n;
         g_scan.unread = s.unread;
+        g_scan.more = s.more;
         g_scan.valid = 1;
         g_scan.at = mono_ms();
     }
@@ -316,8 +326,8 @@ static void href1(mb_t *h, const char *path, const char *k, const char *v) {
 typedef struct {
     int t;    /* index in titles */
     int st;
-    int next[8];
     int n_next;
+    uint64_t next_size;
     int installed;
     char inst_ver[12];
 } row_t;
@@ -328,9 +338,20 @@ static int rows_cmp(const void *x, const void *y) {
     return a->t - b->t;
 }
 
+/* What "Install next" adds for a title: what the PS4 lacks and the queue doesn't have yet, into
+ * `next` (room for n). Returns its state. */
+static int title_next(const mpk_copy_t *c, int n, const mpk_title_t *t, int installed, const char *inst_ver, int *next,
+                      int *n_next) {
+    int i, k = 0, st = mpk_next(c, n, t, installed, inst_ver, ver_cmp, mg_addon_installed, next, n, n_next);
+    for (i = 0; i < *n_next; i++)
+        if (!mq_has_open(c[next[i]].src)) next[k++] = next[i];
+    *n_next = k;
+    return st;
+}
+
 static void collection(mpg_t *pg) {
     mb_t b, t;
-    int i, nf, running, valid, found, n = 0, unread, nt = 0;
+    int i, nf, running, valid, found, n = 0, unread, more, nt = 0, *next = NULL;
     int64_t at;
     mpk_copy_t *c = NULL;
     mpk_title_t *titles = NULL;
@@ -353,6 +374,7 @@ static void collection(mpg_t *pg) {
     found = g_scan.found;
     at = g_scan.at;
     unread = g_scan.unread;
+    more = g_scan.more;
     if (valid && g_scan.n > 0 && (c = malloc((size_t)g_scan.n * sizeof *c)) != NULL) {
         memcpy(c, g_scan.c, (size_t)g_scan.n * sizeof *c);
         n = g_scan.n;
@@ -402,20 +424,32 @@ static void collection(mpg_t *pg) {
         mp_tf(&t, pg, "minion_coll_unread", "{count} packages or folders could not be read.", vars);
         mp_note(&b, "warn", mb_str(&t));
     }
+    if (valid && more && n > 0) {
+        char cnt[16];
+        const char *vars[] = { "count", cnt, NULL };
+        t.len = 0;
+        if (t.p) t.p[0] = 0;
+        snprintf(cnt, sizeof cnt, "%d", n);
+        mp_tf(&t, pg, "minion_install_truncated", "Only the first {count} are shown.", vars);
+        mp_note(&b, "warn", mb_str(&t));
+    }
     (void)at;
 
     if (valid) {
         titles = n ? malloc((size_t)n * sizeof *titles) : NULL;
         rows = n ? malloc((size_t)n * sizeof *rows) : NULL;
-        nt = titles && rows ? mpk_group(c, n, titles, n) : 0;
+        next = n ? malloc((size_t)n * sizeof *next) : NULL;
+        nt = titles && rows && next ? mpk_group(c, n, titles, n) : 0;
         for (i = 0; i < nt; i++) {
             mg_game_t g;
+            int k;
             row_t *r = &rows[i];
             memset(r, 0, sizeof *r);
             r->t = i;
             r->installed = mg_find(titles[i].title_id, &g) == 1;
             if (r->installed) snprintf(r->inst_ver, sizeof r->inst_ver, "%s", g.version);
-            r->st = mpk_next(c, n, &titles[i], r->installed, r->inst_ver, ver_cmp, r->next, 8, &r->n_next);
+            r->st = title_next(c, n, &titles[i], r->installed, r->inst_ver, next, &r->n_next);
+            for (k = 0; k < r->n_next; k++) r->next_size += c[next[k]].size;
         }
         if (nt) qsort(rows, (size_t)nt, sizeof *rows, rows_cmp);
         if (!nt && !running) {
@@ -471,12 +505,10 @@ static void collection(mpg_t *pg) {
             mb_put(&b, mb_str(&facts));
             mb_put(&b, "</div></div>");
             if (r->n_next > 0) {
-                uint64_t sum = 0;
                 char cnt[8], sz[32];
                 const char *f[] = { "title_id", ti->title_id, NULL };
-                for (k = 0; k < r->n_next; k++) sum += c[r->next[k]].size;
                 snprintf(cnt, sizeof cnt, "%d", r->n_next);
-                mh_size_text(sum, sz);
+                mh_size_text(r->next_size, sz);
                 /* mp_post_button escapes the label itself: it gets the raw words. */
                 {
                     char raw[200];
@@ -503,6 +535,7 @@ static void collection(mpg_t *pg) {
             mp_note(&b, "warn", mb_str(&t));
         }
     }
+    free(next);
     free(rows);
     free(titles);
     free(c);
@@ -527,7 +560,7 @@ static void coll_install(mpg_t *pg) {
     char tid[16], label[256];
     mpk_copy_t *c = NULL;
     mpk_title_t *titles = NULL;
-    int n = 0, nt, i, k, next[8], n_next = 0, added = 0;
+    int n = 0, nt, i, k, *next = NULL, n_next = 0, added = 0;
     mg_game_t g;
     if (!mp_check(pg)) return;
     if (mp_form(pg, "title_id", tid, sizeof tid) != 1 || !mg_title_id_ok(tid)) {
@@ -541,10 +574,12 @@ static void coll_install(mpg_t *pg) {
     }
     pthread_mutex_unlock(&g_mu);
     titles = n ? malloc((size_t)n * sizeof *titles) : NULL;
-    nt = titles ? mpk_group(c, n, titles, n) : 0;
+    next = n ? malloc((size_t)n * sizeof *next) : NULL;
+    nt = titles && next ? mpk_group(c, n, titles, n) : 0;
     for (i = 0; i < nt && strcmp(titles[i].title_id, tid); i++) {
     }
     if (i >= nt) {
+        free(next);
         free(titles);
         free(c);
         mp_redirect(pg, "/collection");
@@ -552,8 +587,9 @@ static void coll_install(mpg_t *pg) {
     }
     {
         int installed = mg_find(tid, &g) == 1;
-        (void)mpk_next(c, n, &titles[i], installed, installed ? g.version : "", ver_cmp, next, 8, &n_next);
+        (void)title_next(c, n, &titles[i], installed, installed ? g.version : "", next, &n_next);
     }
+    mq_hold(1);
     for (k = 0; k < n_next; k++) {
         const mpk_copy_t *p = &c[next[k]];
         char err[64];
@@ -563,6 +599,9 @@ static void coll_install(mpg_t *pg) {
                                                  : mp_tr(pg, "minion_pkg_kind_other", "Other");
         snprintf(label, sizeof label, "%s \xc2\xb7 %s%s%s", titles[i].name, kw, p->version[0] ? " " : "", p->version);
         if (!mq_add(p->src, label, 0, err, sizeof err)) {
+            if (added) break; /* a full queue: what did not fit is offered again */
+            mq_hold(0);
+            free(next);
             free(titles);
             free(c);
             mp_fail(pg, NAV_COLLECTION, mi_err(pg, err), "/collection");
@@ -570,6 +609,7 @@ static void coll_install(mpg_t *pg) {
         }
         added++;
     }
+    mq_hold(0);
     {
         mb_t t;
         char cnt[8];
@@ -580,6 +620,7 @@ static void coll_install(mpg_t *pg) {
         mp_result(pg, NAV_COLLECTION, "ok", mb_str(&t), "/queue");
         mb_free(&t);
     }
+    free(next);
     free(titles);
     free(c);
 }

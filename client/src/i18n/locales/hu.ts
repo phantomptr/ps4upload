@@ -2531,6 +2531,7 @@ const hu: Translations = {
   minion_power_off_confirm: "Kikapcsolod a PS4-et? Ez az oldal nem válaszol tovább. Kapcsold be a PS4-et a bekapcsológombjával, majd futtasd a jailbreaket, és indítsd újra a segédet.",
   minion_power_off_untested: "Az innen indított kikapcsolást még nem próbáltuk ki PS4-en.",
   minion_queue_full: "A sor megtelt. Előbb töröld a befejezett elemeket.",
+  minion_queue_total: "Összesen {count} csomag.",
   minion_queue_helper: "Ezeket a PS4-en futó segéd telepíti: nem kell hozzá számítógép.",
   minion_queue_paused_note: "A sor szünetel: semmi új nem indul, amíg újra el nem indítod.",
   minion_queue_stopped: "Leállt",

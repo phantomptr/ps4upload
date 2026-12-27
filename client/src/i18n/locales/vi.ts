@@ -2531,6 +2531,7 @@ const vi: Translations = {
   minion_power_off_confirm: "Tắt PS4? Trang này sẽ ngừng phản hồi. Bật PS4 bằng nút nguồn, rồi chạy jailbreak và khởi động lại trình hỗ trợ.",
   minion_power_off_untested: "Chưa thử tắt máy từ đây trên PS4.",
   minion_queue_full: "Hàng đợi đã đầy. Hãy xóa các mục đã xong trước.",
+  minion_queue_total: "Tổng cộng {count} gói.",
   minion_queue_helper: "Trình hỗ trợ trên PS4 này sẽ cài chúng: không cần máy tính.",
   minion_queue_paused_note: "Hàng đợi đang tạm dừng: không có gì mới bắt đầu cho đến khi bạn chạy lại.",
   minion_queue_stopped: "Đã dừng",

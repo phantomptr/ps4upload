@@ -2467,6 +2467,7 @@ const en: Translations = {
   minion_power_off_confirm: "Turn the PS4 off? This page stops answering. Turn the PS4 on with its power button, then run the jailbreak and start the helper again.",
   minion_power_off_untested: "Turning off from here has not been tried on a PS4 yet.",
   minion_queue_full: "The queue is full. Clear finished items first.",
+  minion_queue_total: "{count} packages in all.",
   minion_queue_helper: "The helper on this PS4 installs them: no computer is needed.",
   minion_queue_paused_note: "The queue is paused: nothing new starts until you start it again.",
   minion_queue_stopped: "Stopped",

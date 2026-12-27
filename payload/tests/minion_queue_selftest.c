@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "apps.h"
@@ -289,6 +290,32 @@ static void test_add_and_order(void) {
     CHECK(mq_act(c, "remove") == 0);
     CHECK(mq_act(b, "remove") == 0);
     CHECK(mq_act(12345, "remove") == -1);
+    /* A game with 300 add-ons: all fit, are kept in the file in one go, and come back from it. */
+    {
+        static mq_item_t q[MQ_MAX];
+        char src[64];
+        struct stat st;
+        int i, n;
+        unlink(g_file);
+        mq_hold(1);
+        for (i = 0; i < 300; i++) {
+            snprintf(src, sizeof src, "/data/pkg/dlc%03d/a.pkg", i);
+            CHECK(!mq_has_open(src) && mq_add(src, "", 0, err, sizeof err) && mq_has_open(src));
+        }
+        CHECK(stat(g_file, &st) != 0);
+        mq_hold(0);
+        CHECK(stat(g_file, &st) == 0);
+        mq_test_reset();
+        n = mq_snapshot(q, MQ_MAX, &paused);
+        CHECK(n == 300 && paused == 1 && !strcmp(q[299].src, "/data/pkg/dlc299/a.pkg"));
+        for (; i < MQ_MAX; i++) {
+            snprintf(src, sizeof src, "/data/pkg/dlc%03d/a.pkg", i);
+            CHECK(mq_add(src, "", 0, err, sizeof err));
+        }
+        CHECK(!mq_add("/data/pkg/one-more.pkg", "", 0, err, sizeof err) && !strcmp(err, "full"));
+        n = mq_snapshot(q, MQ_MAX, NULL);
+        for (i = 0; i < n; i++) CHECK(mq_act(q[i].id, "remove") == 0);
+    }
     mq_sig(s1);
     mq_pause(0);
     mq_sig(s2);

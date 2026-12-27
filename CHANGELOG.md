@@ -29,7 +29,12 @@ What's new in PS4Upload, written for humans.
   upload can still go on, the app says so and tells you how to continue or delete it.
 - **Waking the PS4 works more often on a weak network.** The call to wake up went out only once. If it
   got lost, on Wi-Fi for example, the PS4 stayed in rest mode although the app had sent it. It now goes
-  out four times within two seconds. Not tested on a real PS4 yet.
+  out four times within two seconds, and on a computer with several network adapters also through the
+  one that is in the PS4's network. Not tested on a real PS4 yet.
+- **Minion on the PS4 installs all add-ons of a game.** **Install next** took the game and the first few,
+  and never offered the rest once the game was there. It now adds every one the PS4 doesn't have yet,
+  also when each is in a folder of its own, and the queue holds 512 packages instead of 64. Not tested
+  on a real PS4 yet.
 - **An upload no longer stands still for good after a bad connection.** If parts of the connection broke,
   for example on weak Wi-Fi, an upload could stay at "running" without ever going on. It now pauses for
   about 20 seconds and continues.

@@ -2531,6 +2531,7 @@ const ko: Translations = {
   minion_power_off_confirm: "PS4를 끌까요? 이 페이지는 응답하지 않게 됩니다. 전원 버튼으로 PS4를 켠 뒤 탈옥을 실행하고 헬퍼를 다시 시작하세요.",
   minion_power_off_untested: "여기서 끄는 기능은 아직 PS4에서 시험해 보지 않았습니다.",
   minion_queue_full: "대기열이 가득 찼습니다. 먼저 끝난 항목을 지우세요.",
+  minion_queue_total: "패키지 총 {count}개.",
   minion_queue_helper: "이 PS4의 헬퍼가 설치합니다. 컴퓨터가 필요 없습니다.",
   minion_queue_paused_note: "대기열이 일시 정지되었습니다. 다시 시작할 때까지 새 항목은 시작되지 않습니다.",
   minion_queue_stopped: "중지됨",

@@ -2531,6 +2531,7 @@ const bn: Translations = {
   minion_power_off_confirm: "PS4 বন্ধ করবেন? এই পেজ আর সাড়া দেবে না। পাওয়ার বোতাম দিয়ে PS4 চালু করুন, তারপর জেলব্রেক চালান ও আবার হেল্পার চালু করুন।",
   minion_power_off_untested: "এখান থেকে বন্ধ করা এখনও PS4-এ চালিয়ে দেখা হয়নি।",
   minion_queue_full: "সারি ভরে গেছে। আগে শেষ হওয়া আইটেমগুলো সরান।",
+  minion_queue_total: "মোট {count}টি প্যাকেজ।",
   minion_queue_helper: "এই PS4-এর হেল্পার এগুলো ইনস্টল করে: কোনো কম্পিউটার লাগে না।",
   minion_queue_paused_note: "সারি থামানো আছে: আপনি আবার চালু না করা পর্যন্ত নতুন কিছু শুরু হবে না।",
   minion_queue_stopped: "থেমেছে",

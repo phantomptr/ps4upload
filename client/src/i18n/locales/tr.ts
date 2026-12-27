@@ -2531,6 +2531,7 @@ const tr: Translations = {
   minion_power_off_confirm: "PS4 kapatılsın mı? Bu sayfa yanıt vermez olur. PS4'ü güç düğmesiyle açın, sonra jailbreak'i çalıştırın ve yardımcıyı yeniden başlatın.",
   minion_power_off_untested: "Buradan kapatmak henüz bir PS4'te denenmedi.",
   minion_queue_full: "Kuyruk dolu. Önce bitenleri temizleyin.",
+  minion_queue_total: "Toplam {count} paket.",
   minion_queue_helper: "Onları bu PS4'teki yardımcı yükler: bilgisayar gerekmez.",
   minion_queue_paused_note: "Kuyruk duraklatıldı: siz yeniden başlatana kadar yeni bir şey başlamaz.",
   minion_queue_stopped: "Durduruldu",

@@ -2531,6 +2531,7 @@ const zhCN: Translations = {
   minion_power_off_confirm: "要关闭 PS4 吗？此页面将不再响应。用电源按钮打开 PS4 后，重新越狱并再次启动助手。",
   minion_power_off_untested: "从这里关机尚未在 PS4 上试过。",
   minion_queue_full: "队列已满。请先清除已完成的项目。",
+  minion_queue_total: "共 {count} 个安装包。",
   minion_queue_helper: "由这台 PS4 上的助手安装：不需要电脑。",
   minion_queue_paused_note: "队列已暂停：在你重新开始之前，不会开始新的项目。",
   minion_queue_stopped: "已停止",
