@@ -2697,6 +2697,8 @@ const fa: Translations = {
   cbackup_stopped: "متوقف شد: پشتیبان کامل نیست.",
   cbackup_failed: "پشتیبان‌گیری تمام نشد.",
   cbackup_skipped: "{n} مورد خوانده نشد و کنار گذاشته شد (فهرستش در backup.json است).",
+  cbackup_saves_missing: "ذخیره‌های این بازی‌ها در این پشتیبان نیست:",
+  cbackup_saves_missing_hint: "پیش از بازنشانی PS4، همهٔ بازی‌ها را روی آن ببندید و دوباره پشتیبان بگیرید.",
   restore_steps_title: "بعد از بازنشانی، به‌صورت دستی",
   restore_step_1: "PS4 را راه‌اندازی کنید و همان کاربران را به همان ترتیب بسازید.",
   restore_step_2: "جیلبریک و GoldHEN را اجرا کنید، سپس دستیار را از خانه ارسال کنید.",

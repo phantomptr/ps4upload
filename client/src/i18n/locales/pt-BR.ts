@@ -2697,6 +2697,8 @@ const ptBR: Translations = {
   cbackup_stopped: "Parado: o backup não está completo.",
   cbackup_failed: "O backup não terminou.",
   cbackup_skipped: "{n} itens não puderam ser lidos e ficaram de fora (listados em backup.json).",
+  cbackup_saves_missing: "Os saves destes jogos não estão neste backup:",
+  cbackup_saves_missing_hint: "Feche todos os jogos no PS4 e faça o backup de novo antes de restaurar o padrão dele.",
   restore_steps_title: "Depois de restaurar o padrão, à mão",
   restore_step_1: "Configure o PS4 e crie os mesmos usuários na mesma ordem.",
   restore_step_2: "Rode o jailbreak e o GoldHEN, depois envie o assistente pelo Início.",

@@ -15,6 +15,8 @@ What's new in PS4Upload, written for humans.
 - **A backup never holds half of an old save and half of a new one.** If a game saves while its save is
   copied, the app copies it again. If it keeps changing, the backup says so instead of keeping a
   mix. This goes for save backups and for the backup of the whole PS4.
+- **"Back up before a reset" names the games whose saves it could not copy.** It only gave a number, and
+  the names were in a file of the backup. The restore checklist names them too.
 - **An upload no longer says "done" when one of its large files was deleted on the PS4 meanwhile.** It
   ends with an error, and trying again sends that file again.
 - **Updating a payload keeps the build you picked.** Some projects publish several files, one for each

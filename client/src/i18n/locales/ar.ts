@@ -2697,6 +2697,8 @@ const ar: Translations = {
   cbackup_stopped: "أُوقف: النسخة الاحتياطية غير مكتملة.",
   cbackup_failed: "لم يكتمل النسخ الاحتياطي.",
   cbackup_skipped: "تعذّرت قراءة {n} عنصرًا فتُركت (مذكورة في backup.json).",
+  cbackup_saves_missing: "ملفات الحفظ لهذه الألعاب ليست في هذه النسخة الاحتياطية:",
+  cbackup_saves_missing_hint: "أغلق جميع الألعاب على PS4 وأنشئ النسخة الاحتياطية مرة أخرى قبل إعادة ضبطه.",
   restore_steps_title: "بعد إعادة الضبط، يدويًا",
   restore_step_1: "جهّز PS4 وأنشئ المستخدمين أنفسهم بالترتيب نفسه.",
   restore_step_2: "شغّل كسر الحماية وGoldHEN، ثم أرسل المساعد من الرئيسية.",

@@ -2697,6 +2697,8 @@ const ja: Translations = {
   cbackup_stopped: "停止済み: バックアップは完了していません。",
   cbackup_failed: "バックアップは完了しませんでした。",
   cbackup_skipped: "{n} 件を読み取れなかったため除外しました (backup.json に一覧があります)。",
+  cbackup_saves_missing: "次のゲームのセーブデータは、このバックアップに入っていません:",
+  cbackup_saves_missing_hint: "PS4 を初期化する前に、PS4 のゲームをすべて終了して、もう一度バックアップしてください。",
   restore_steps_title: "初期化のあとに手作業で",
   restore_step_1: "PS4 をセットアップし、同じユーザーを同じ順番で作成します。",
   restore_step_2: "脱獄と GoldHEN を実行し、ホームからヘルパーを送信します。",

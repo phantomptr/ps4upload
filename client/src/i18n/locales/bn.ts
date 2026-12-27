@@ -2697,6 +2697,8 @@ const bn: Translations = {
   cbackup_stopped: "থামানো হয়েছে: ব্যাকআপ সম্পূর্ণ নয়।",
   cbackup_failed: "ব্যাকআপ শেষ হয়নি।",
   cbackup_skipped: "{n}টি আইটেম পড়া যায়নি, তাই বাদ দেওয়া হয়েছে (backup.json-এ তালিকা আছে)।",
+  cbackup_saves_missing: "এই গেমগুলোর সেভ এই ব্যাকআপে নেই:",
+  cbackup_saves_missing_hint: "PS4 রিসেট করার আগে সেটিতে সব গেম বন্ধ করে আবার ব্যাকআপ নিন।",
   restore_steps_title: "রিসেটের পরে, নিজে করুন",
   restore_step_1: "PS4 সেট আপ করুন এবং একই ইউজারদের একই ক্রমে তৈরি করুন।",
   restore_step_2: "জেলব্রেক ও GoldHEN চালান, তারপর হোম থেকে হেল্পার পাঠান।",

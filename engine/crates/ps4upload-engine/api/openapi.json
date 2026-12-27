@@ -22052,7 +22052,7 @@
     },
     "/api/ps4/backup/{id}": {
       "get": {
-        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, games_done, games, folder, error, skipped}`.",
+        "description": "`GET /api/ps4/backup/{id}` → `{id, addr, state: \"running\"|\"done\"|\"failed\"|\"cancelled\", step,\nfiles, bytes, games_done, games, folder, error, skipped, saves_missing}`;\n`saves_missing`: the title IDs of the games whose saves are not in the backup.",
         "parameters": [
           {
             "in": "path",

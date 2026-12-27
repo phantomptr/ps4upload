@@ -196,6 +196,14 @@ pub(super) async fn a_console_backup_goes_on_past_saves_it_cannot_read() {
         serde_json::from_slice(&std::fs::read(folder.join("backup.json")).unwrap()).unwrap();
     assert_eq!(kept["saves_titles"], json!(["CUSA00001"]));
     assert!(folder.join("saves/CUSA00001").is_dir());
+    // Named for the app, and in the checklist somebody reads before a reset.
+    assert_eq!(last["saves_missing"], json!(["CUSA00002"]), "{last}");
+    assert_eq!(kept["saves_missing"], json!(["CUSA00002"]));
+    let restore = std::fs::read_to_string(folder.join("RESTORE.md")).unwrap();
+    assert!(
+        restore.contains("Not in this backup: the saves of CUSA00002."),
+        "{restore}"
+    );
 }
 
 /// A save put into the same user's save of another version: the save there is kept first, only

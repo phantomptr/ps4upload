@@ -2697,6 +2697,8 @@ const id: Translations = {
   cbackup_stopped: "Dihentikan: cadangan belum lengkap.",
   cbackup_failed: "Pencadangan tidak selesai.",
   cbackup_skipped: "{n} item tidak bisa dibaca dan dilewati (tercantum di backup.json).",
+  cbackup_saves_missing: "Simpanan game berikut tidak ada di cadangan ini:",
+  cbackup_saves_missing_hint: "Tutup semua game di PS4 dan buat cadangannya lagi sebelum meresetnya.",
   restore_steps_title: "Setelah reset, secara manual",
   restore_step_1: "Siapkan PS4 dan buat pengguna yang sama dengan urutan yang sama.",
   restore_step_2: "Jalankan jailbreak dan GoldHEN, lalu kirim helper dari Beranda.",

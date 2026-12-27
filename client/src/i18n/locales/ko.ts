@@ -2697,6 +2697,8 @@ const ko: Translations = {
   cbackup_stopped: "중지됨: 백업이 완료되지 않았습니다.",
   cbackup_failed: "백업이 완료되지 않았습니다.",
   cbackup_skipped: "항목 {n}개를 읽지 못해 제외했습니다 (backup.json에 목록이 있습니다).",
+  cbackup_saves_missing: "다음 게임의 세이브는 이 백업에 없습니다:",
+  cbackup_saves_missing_hint: "PS4를 초기화하기 전에 PS4의 게임을 모두 종료하고 다시 백업하세요.",
   restore_steps_title: "초기화 후 직접 할 일",
   restore_step_1: "PS4를 설정하고 같은 사용자를 같은 순서로 만드세요.",
   restore_step_2: "탈옥과 GoldHEN을 실행한 뒤 홈에서 헬퍼를 보내세요.",

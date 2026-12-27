@@ -2697,6 +2697,8 @@ const zhCN: Translations = {
   cbackup_stopped: "已停止：备份不完整。",
   cbackup_failed: "备份没有完成。",
   cbackup_skipped: "有 {n} 项无法读取，已跳过（列在 backup.json 中）。",
+  cbackup_saves_missing: "此备份中没有以下游戏的存档：",
+  cbackup_saves_missing_hint: "重置 PS4 之前，请先关闭 PS4 上的所有游戏，然后重新备份。",
   restore_steps_title: "重置后，手动操作",
   restore_step_1: "设置好 PS4，按相同顺序创建相同的用户。",
   restore_step_2: "运行越狱和 GoldHEN，然后在“主页”发送助手。",

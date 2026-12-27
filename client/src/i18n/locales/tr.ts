@@ -2697,6 +2697,8 @@ const tr: Translations = {
   cbackup_stopped: "Durduruldu: yedek tamamlanmadı.",
   cbackup_failed: "Yedekleme tamamlanmadı.",
   cbackup_skipped: "{n} öğe okunamadı ve dışarıda bırakıldı (backup.json'da listeleniyor).",
+  cbackup_saves_missing: "Bu oyunların kayıtları bu yedekte yok:",
+  cbackup_saves_missing_hint: "PS4'ü sıfırlamadan önce üzerindeki tüm oyunları kapatıp yedeği yeniden alın.",
   restore_steps_title: "Sıfırlamadan sonra, elle",
   restore_step_1: "PS4'ü kurun ve aynı kullanıcıları aynı sırayla oluşturun.",
   restore_step_2: "Jailbreak'i ve GoldHEN'i çalıştırın, sonra yardımcıyı Ana sayfa'dan gönderin.",

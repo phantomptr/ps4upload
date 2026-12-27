@@ -2697,6 +2697,8 @@ const vi: Translations = {
   cbackup_stopped: "Đã dừng: bản sao lưu chưa đầy đủ.",
   cbackup_failed: "Việc sao lưu chưa xong.",
   cbackup_skipped: "{n} mục không đọc được và đã bị bỏ qua (có danh sách trong backup.json).",
+  cbackup_saves_missing: "Dữ liệu lưu của các trò chơi này không có trong bản sao lưu này:",
+  cbackup_saves_missing_hint: "Hãy đóng mọi trò chơi trên PS4 và sao lưu lại trước khi khôi phục cài đặt gốc.",
   restore_steps_title: "Sau khi khôi phục cài đặt gốc, làm thủ công",
   restore_step_1: "Thiết lập PS4 và tạo lại đúng các người dùng theo cùng thứ tự.",
   restore_step_2: "Chạy jailbreak và GoldHEN, rồi gửi trình hỗ trợ từ Trang chủ.",

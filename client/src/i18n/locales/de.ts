@@ -2697,6 +2697,8 @@ const de: Translations = {
   cbackup_stopped: "Gestoppt: Die Sicherung ist nicht vollständig.",
   cbackup_failed: "Die Sicherung wurde nicht fertig.",
   cbackup_skipped: "{n} Einträge konnten nicht gelesen werden und fehlen (aufgelistet in backup.json).",
+  cbackup_saves_missing: "Die Spielstände dieser Spiele fehlen in diesem Backup:",
+  cbackup_saves_missing_hint: "Schließe alle Spiele auf der PS4 und erstelle das Backup noch einmal, bevor du sie zurücksetzt.",
   restore_steps_title: "Nach einem Zurücksetzen, von Hand",
   restore_step_1: "Richte die PS4 ein und lege dieselben Benutzer in derselben Reihenfolge an.",
   restore_step_2: "Starte den Jailbreak und GoldHEN und sende dann den Helfer unter Start.",

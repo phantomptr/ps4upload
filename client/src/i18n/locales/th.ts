@@ -2697,6 +2697,8 @@ const th: Translations = {
   cbackup_stopped: "หยุดแล้ว: การสำรองยังไม่ครบ",
   cbackup_failed: "การสำรองไม่เสร็จ",
   cbackup_skipped: "อ่าน {n} รายการไม่ได้ จึงข้ามไป (มีรายชื่ออยู่ใน backup.json)",
+  cbackup_saves_missing: "เซฟของเกมเหล่านี้ไม่ได้อยู่ในข้อมูลสำรองนี้:",
+  cbackup_saves_missing_hint: "ปิดเกมทั้งหมดบน PS4 แล้วสำรองข้อมูลอีกครั้งก่อนรีเซ็ตเครื่อง",
   restore_steps_title: "หลังรีเซ็ต ทำด้วยตัวเอง",
   restore_step_1: "ตั้งค่า PS4 และสร้างผู้ใช้ชุดเดิมตามลำดับเดิม",
   restore_step_2: "รันเจลเบรกและ GoldHEN แล้วส่งตัวช่วยจากหน้าแรก",

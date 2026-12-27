@@ -2697,6 +2697,8 @@ const hu: Translations = {
   cbackup_stopped: "Leállítva: a mentés nem teljes.",
   cbackup_failed: "A mentés nem fejeződött be.",
   cbackup_skipped: "{n} elemet nem sikerült beolvasni, ezek kimaradtak (a backup.json felsorolja őket).",
+  cbackup_saves_missing: "Ezeknek a játékoknak a mentései nincsenek benne ebben a biztonsági mentésben:",
+  cbackup_saves_missing_hint: "Zárj be minden játékot a PS4-en, és készítsd el újra a biztonsági mentést, mielőtt visszaállítod a gépet.",
   restore_steps_title: "Visszaállítás után, kézzel",
   restore_step_1: "Állítsd be a PS4-et, és hozd létre ugyanazokat a felhasználókat ugyanabban a sorrendben.",
   restore_step_2: "Futtasd a jailbreaket és a GoldHEN-t, majd küldd el a segédet a Kezdőlapról.",

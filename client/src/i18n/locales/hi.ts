@@ -2697,6 +2697,8 @@ const hi: Translations = {
   cbackup_stopped: "रोका गया: बैकअप पूरा नहीं है।",
   cbackup_failed: "बैकअप पूरा नहीं हुआ।",
   cbackup_skipped: "{n} आइटम पढ़े नहीं जा सके और छोड़ दिए गए (backup.json में लिस्ट हैं)।",
+  cbackup_saves_missing: "इन गेम के सेव इस बैकअप में नहीं हैं:",
+  cbackup_saves_missing_hint: "PS4 को रीसेट करने से पहले उस पर सभी गेम बंद करें और बैकअप फिर से लें।",
   restore_steps_title: "रीसेट के बाद, खुद करें",
   restore_step_1: "PS4 सेट अप करें और वही यूज़र उसी क्रम में बनाएँ।",
   restore_step_2: "जेलब्रेक और GoldHEN चलाएँ, फिर होम से हेल्पर भेजें।",
