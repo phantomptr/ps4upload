@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Folders with many small files copy faster from a server to the PS4.** In our tests with a slow network, a
+  Windows share (SMB) gave about 4 times as many files a second, NFS 5 times, SFTP twice and WebDAV 1.5
+  times. Some FTP servers answer sooner too. Not tested on a real PS4 yet.
+- **WebDAV servers on the standard ports 80 and 443 work again in folders.** Some, such as Apache on a NAS,
+  answered with their own address in another form, and PS4Upload took it for another server.
 - **Share a screenshot or clip straight from the Android app.** Open it in **Screenshots & Clips** and press
   **Share** to send it to another app on your phone. Not tried on a phone or with a real PS4 yet.
 - **A clip that can't be played now says so.** You see a message that tells you to download it, instead of a
