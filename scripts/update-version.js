@@ -15,7 +15,7 @@
  *   - client/src-tauri/Cargo.toml         [package] version
  *   - engine/Cargo.toml                   [workspace.package] version (every engine crate
  *                                         inherits it: `version.workspace = true`)
- *   - engine/Cargo.lock,
+ *   - engine/Cargo.lock, engine/fuzz/Cargo.lock,
  *     client/src-tauri/Cargo.lock         the version of each local crate (a [[package]] with no
  *                                         `source =` line); registry crates are never touched
  *   - apps/play/sce_sys/param.json       "contentVersion" in the console's NN.NNN.NNN form (0.0.3 is
@@ -45,6 +45,7 @@ function patchers(version) {
     { kind: "toml", path: "client/src-tauri/Cargo.toml", section: "package" },
     { kind: "toml", path: "engine/Cargo.toml", section: "workspace.package" },
     { kind: "lock", path: "engine/Cargo.lock" },
+    { kind: "lock", path: "engine/fuzz/Cargo.lock" },
     { kind: "lock", path: "client/src-tauri/Cargo.lock" },
     { kind: "play", path: "apps/play/sce_sys/param.json" },
   ].map((p) => ({ ...p, desired: version }));
@@ -90,7 +91,8 @@ function tomlSectionVersion(raw, section, desired) {
 // have no `source =` line in a lockfile (a local path), which would make them look like our own
 // crates and "sync" them to our version (unrar 0.5.8 -> 0.0.2), which Cargo then undoes. They keep
 // their own version (their vendored Cargo.toml). The same list as ps5upload's update-version.js.
-const VENDORED_THIRD_PARTY = new Set(["unrar", "sevenz-rust2", "zbus"]);
+// The fuzz targets' crate (engine/fuzz) keeps its 0.0.0 too: it is never released.
+const OWN_VERSION = new Set(["unrar", "sevenz-rust2", "zbus", "ps4upload-fuzz"]);
 
 /**
  * A version in the console's `contentVersion` form, NN.NNN.NNN (0.0.3 is "00.000.003"); a
@@ -112,7 +114,7 @@ function lockLocalCrates(raw, desired) {
     if (!block.startsWith("[[package]]")) return block;
     if (/^source = /m.test(block)) return block;
     const name = block.match(/^name = "([^"]+)"/m);
-    if (name && VENDORED_THIRD_PARTY.has(name[1])) return block;
+    if (name && OWN_VERSION.has(name[1])) return block;
     locals++;
     const m = block.match(/^version = "([^"]+)"/m);
     if (!m || m[1] === desired) return block;
