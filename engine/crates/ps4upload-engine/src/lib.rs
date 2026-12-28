@@ -30,9 +30,6 @@ macro_rules! log_warn {
     ($($arg:tt)*) => { $crate::log_at!(Warn, "general", $($arg)*) };
 }
 
-/// A written file flushed to the disk, also in a folder on a network share.
-pub use ps4upload_fpkg::durable::sync_all as sync_file;
-
 pub mod accounts;
 mod ai_help;
 mod alert_watch;
