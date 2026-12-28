@@ -461,6 +461,27 @@ fn redirect_target(base: &str, to: &str) -> Option<String> {
         .then(|| to.to_string())
 }
 
+/// A redirect to `to` as an address on the server at `base`, when it stays there. A server leaves
+/// its scheme's own port out of the addresses it writes (`http://nas/x` for `http://nas:80`).
+fn on_same_server(base: &str, to: &str) -> Option<String> {
+    if to.starts_with('/') && !to.starts_with("//") {
+        return Some(format!("{base}{to}"));
+    }
+    let origin = |url: &str| {
+        let (scheme, rest) = url.split_once("://")?;
+        let end = rest.find('/').unwrap_or(rest.len());
+        let (scheme, host) = (
+            scheme.to_ascii_lowercase(),
+            rest[..end].to_ascii_lowercase(),
+        );
+        let own_port = if scheme == "https" { ":443" } else { ":80" };
+        let host = host.strip_suffix(own_port).unwrap_or(&host).to_string();
+        Some(((scheme, host), rest[end..].to_string()))
+    };
+    let ((ours, _), (theirs, path)) = (origin(base)?, origin(to)?);
+    (ours == theirs && path.starts_with('/')).then(|| format!("{base}{path}"))
+}
+
 /// Sends `make(url)`, and once more to where a redirect points when that is on the same
 /// server. ureq's own redirects drop the Authorization header, and Apache (behind many NAS
 /// WebDAV shares) redirects a folder's URL without its trailing slash to the one with it.
@@ -484,11 +505,7 @@ fn run_dav<B: ureq::AsSendBody>(
         .get("Location")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    let next = if to.starts_with('/') {
-        format!("{base}{to}")
-    } else if to.starts_with(&format!("{base}/")) {
-        to.to_string()
-    } else {
+    let Some(next) = on_same_server(base, to) else {
         return Err(RemoteError::Io(format!(
             "{host} redirected to another server ({to})"
         )));
@@ -1202,6 +1219,34 @@ mod tests {
     use super::*;
 
     /// A 206 for another range than the one asked is refused, not copied as if it were it.
+    /// Apache on port 80 sends a folder without its last slash to itself, without the port: taken for
+    /// another server.
+    #[test]
+    fn a_redirect_that_only_leaves_the_port_out_stays_here() {
+        let at = |base, to| on_same_server(base, to);
+        let ok = Some("http://nas:80/a/".to_string());
+        assert_eq!(at("http://nas:80", "http://nas/a/"), ok);
+        assert_eq!(at("http://nas:80", "http://NAS:80/a/"), ok);
+        assert_eq!(at("http://nas:80", "/a/"), ok);
+        assert_eq!(
+            at("https://nas:443", "https://nas/a/?b=1").as_deref(),
+            Some("https://nas:443/a/?b=1")
+        );
+        for (base, to) in [
+            ("http://nas:8080", "http://nas/a/"),
+            ("http://nas:80", "http://nas:8080/a/"),
+            ("https://nas:443", "http://nas/a/"),
+            ("http://nas:80", "https://nas/a/"),
+            ("http://nas:80", "http://nas.example/a/"),
+            ("http://nas:80", "http://nas@evil.example/a/"),
+            ("http://nas:80", "//evil.example/a/"),
+            ("http://nas:80", "http://nas"),
+            ("http://nas:80", ""),
+        ] {
+            assert_eq!(at(base, to), None, "{base} {to}");
+        }
+    }
+
     #[test]
     fn a_partial_answer_from_another_offset_is_refused() {
         assert!(partial_answers(Some("bytes 100-199/1000"), 100, "nas").is_ok());
