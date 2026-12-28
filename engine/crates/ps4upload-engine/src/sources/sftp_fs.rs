@@ -4,6 +4,7 @@
 //! fingerprint for the user to accept, and a different key later is refused as changed.
 //! Paths are under the login folder, as with FTP.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
@@ -112,6 +113,9 @@ impl SftpFs {
         // A session waits while a big file comes off the console: without these it ended after
         // the five minutes above, and the file was then written to nothing.
         config.keepalive_interval = Some(Duration::from_secs(60));
+        // Requests are small and files are read side by side over the one connection: without this
+        // each waited until the server had acknowledged the one before.
+        config.nodelay = true;
         let config = Arc::new(config);
         let connected = tokio::time::timeout(STEP, client::connect(config, addr.as_str(), handler))
             .await
@@ -264,10 +268,33 @@ struct SftpFile {
     host: String,
     path: String,
     size: u64,
+    /// `size` is the folder listing's, and no read has asked the server about it yet.
+    listed: AtomicBool,
     /// The file as the last read left it, and where that was. A read that goes on from there keeps
     /// it: the library asks for the bytes ahead of a reader, and closing the file after every
     /// read threw nearly as many away as it brought.
     open: StdMutex<Option<(russh_sftp::client::fs::File, u64)>>,
+}
+
+impl SftpFile {
+    /// Whether the file is what its folder listed.
+    async fn as_listed(&self) -> Result<(), RemoteError> {
+        let host = self.host.as_str();
+        let m = timed(host, "a file lookup", async {
+            self.sftp
+                .metadata(self.path.clone())
+                .await
+                .map_err(|e| sftp_err(host, e))
+        })
+        .await?;
+        if m.is_dir() {
+            return Err(RemoteError::NotFound(format!("{} is a folder", self.path)));
+        }
+        match m.size.unwrap_or(0) {
+            n if n == self.size => Ok(()),
+            n => Err(super::not_as_listed(&self.path, n, self.size)),
+        }
+    }
 }
 
 #[async_trait::async_trait]
@@ -280,6 +307,19 @@ impl RemoteFile for SftpFile {
         if offset >= self.size || len == 0 {
             return Ok(Vec::new());
         }
+        if self.listed.load(Ordering::SeqCst) {
+            // Asked at the same time as the read, not before it.
+            let (same, read) = tokio::join!(self.as_listed(), self.read(offset, len));
+            same?;
+            self.listed.store(false, Ordering::SeqCst);
+            return read;
+        }
+        self.read(offset, len).await
+    }
+}
+
+impl SftpFile {
+    async fn read(&self, offset: u64, len: u64) -> Result<Vec<u8>, RemoteError> {
         let len = len.min(self.size - offset) as usize;
         let host = self.host.as_str();
         let kept = {
@@ -373,6 +413,18 @@ impl RemoteFs for SftpFs {
             host: self.host.clone(),
             path: under(&self.home, path),
             size: e.size,
+            listed: AtomicBool::new(false),
+            open: StdMutex::new(None),
+        }))
+    }
+
+    async fn open_listed(&self, path: &str, size: u64) -> Result<Arc<dyn RemoteFile>, RemoteError> {
+        Ok(Arc::new(SftpFile {
+            sftp: Arc::clone(&self.sftp),
+            host: self.host.clone(),
+            path: under(&self.home, path),
+            size,
+            listed: AtomicBool::new(true),
             open: StdMutex::new(None),
         }))
     }
