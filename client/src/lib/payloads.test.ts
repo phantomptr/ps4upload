@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { droppedPayload, fileName, MAX_RECENT, parseStored, portChoice, usePayloadsStore, validPort, withRecent } from "./payloads";
+import { droppedPayload, fileName, MAX_RECENT, parseStored, portChoice, usePayloadsStore, validHelperPort, validLoaderPort, validPort, withRecent } from "./payloads";
 
 describe("payloads memory", () => {
   it("reads what it stored and drops what it can't read", () => {
@@ -40,6 +40,11 @@ describe("payloads memory", () => {
 
   it("checks ports and names the choices", () => {
     expect(validPort(1) && validPort(65535) && validPort(9021)).toBe(true);
+    // The PS4's file server is a port, but none to send to: one saved before goes back to 9021.
+    expect(validLoaderPort(2121) || validLoaderPort(21) || validHelperPort(2121)).toBe(false);
+    expect(validLoaderPort(9090) && validLoaderPort(9021)).toBe(true);
+    const old = parseStored(JSON.stringify({ ports: { a: 2121, b: 9100 }, helperPorts: { a: 2121, b: 9100 } }));
+    expect([old.ports, old.helperPorts]).toEqual([{ b: 9100 }, { b: 9100 }]);
     expect(validPort(0) || validPort(65536) || validPort(1.5) || validPort("9021")).toBe(false);
     expect(portChoice(9021)).toBe("9021");
     expect(portChoice(9090)).toBe("9090");

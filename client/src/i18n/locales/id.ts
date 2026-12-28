@@ -886,6 +886,7 @@ const id: Translations = {
   payloads_port_number: "Nomor port",
   payloads_port_invalid: "Masukkan port dari 1 sampai 65535.",
   helper_port_9090: "Jangan kirim helper ke port 9090: semua payload di sana berbagi satu proses, jadi satu yang macet ikut menjatuhkan yang lain. Pakai port 9021.",
+  loader_port_ftp: "Port {port} adalah server file (FTP) PS4, yang tidak bisa menjalankan payload. Pakai port 9021.",
   payloads_port_saved: "Port disimpan untuk PS4 ini.",
   payloads_choose: "Pilih payload lalu kirim",
   payloads_pick_title: "Pilih payload untuk dikirim",

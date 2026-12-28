@@ -886,6 +886,7 @@ const ptBR: Translations = {
   payloads_port_number: "Número da porta",
   payloads_port_invalid: "Digite uma porta de 1 a 65535.",
   helper_port_9090: "Não envie o assistente para a porta 9090: lá todos os payloads dividem um processo, e um que trava derruba os outros. Use a porta 9021.",
+  loader_port_ftp: "A porta {port} é o servidor de arquivos (FTP) do PS4, que não consegue iniciar um payload. Use a porta 9021.",
   payloads_port_saved: "A porta ficou salva para este PS4.",
   payloads_choose: "Escolha um payload e envie",
   payloads_pick_title: "Escolha um payload para enviar",

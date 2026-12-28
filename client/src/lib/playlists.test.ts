@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docFromOld, exportText, freeName, importText, mayAutoSend, moved, parseDoc, sleepMsFrom, type Playlist } from "./playlists";
+import { docFromOld, exportText, freeName, importText, mayAutoSend, moved, parseDoc, sleepMsFrom, stepPort, type Playlist } from "./playlists";
 
 const list = (over: Partial<Playlist> = {}): Playlist => ({
   id: "a",
@@ -15,11 +15,16 @@ describe("payload playlists", () => {
     expect(parseDoc(JSON.stringify(doc))).toEqual(doc);
     expect(parseDoc(null)).toBeNull();
     expect(parseDoc("{")).toBeNull();
-    const odd = { playlists: [{ id: 1 }, { ...list(), steps: [{ path: "" }, { path: "/a.elf", sleepMs: -4, port: 99999 }] }], autoLoader: { enabled: true, playlistId: "gone" } };
+    const odd = { playlists: [{ id: 1 }, { ...list(), steps: [{ path: "" }, { path: "/a.elf", sleepMs: -4, port: 99999 }, { path: "/a.elf", sleepMs: -4, port: 2121 }] }], autoLoader: { enabled: true, playlistId: "gone" } };
     expect(parseDoc(JSON.stringify(odd))).toEqual({
-      playlists: [list({ steps: [{ path: "/a.elf", sleepMs: 0 }] })],
+      playlists: [list({ steps: [{ path: "/a.elf", sleepMs: 0 }, { path: "/a.elf", sleepMs: 0 }] })],
       autoLoader: { enabled: true, playlistId: null },
     });
+  });
+
+  it("send a step to its own port, but never to the PS4's file server", () => {
+    const at = (port?: number) => stepPort({ path: "/a.elf", sleepMs: 0, port }, 9021);
+    expect([at(), at(9090), at(2121)]).toEqual([9021, 9090, 9021]);
   });
 
   it("take over the one list of before, with its wait after each", () => {

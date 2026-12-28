@@ -886,6 +886,7 @@ const ja: Translations = {
   payloads_port_number: "ポート番号",
   payloads_port_invalid: "1 から 65535 までのポートを入力してください。",
   helper_port_9090: "ヘルパー自体はポート 9090 に送らないでください。そこではすべてのペイロードが 1 つのプロセスを共有するため、1 つが落ちるとほかも巻き込まれます。ポート 9021 を使ってください。",
+  loader_port_ftp: "ポート {port} は PS4 のファイルサーバー（FTP）で、ペイロードを起動できません。ポート 9021 を使ってください。",
   payloads_port_saved: "このポートはこの PS4 用に保存されました。",
   payloads_choose: "ペイロードを選んで送る",
   payloads_pick_title: "送るペイロードを選択",

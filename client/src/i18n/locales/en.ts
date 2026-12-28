@@ -819,6 +819,7 @@ const en: Translations = {
   payloads_port_number: "Port number",
   payloads_port_invalid: "Enter a port from 1 to 65535.",
   helper_port_9090: "Don't send the helper itself to port 9090: every payload there shares one process, so one that crashes takes the others with it. Use port 9021.",
+  loader_port_ftp: "Port {port} is the PS4's file server (FTP), which can't start a payload. Use port 9021.",
   payloads_port_saved: "The port is saved for this PS4.",
   payloads_choose: "Choose a payload and send it",
   payloads_pick_title: "Choose a payload to send",

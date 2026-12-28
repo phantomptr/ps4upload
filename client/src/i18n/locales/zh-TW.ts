@@ -886,6 +886,7 @@ const zhTW: Translations = {
   payloads_port_number: "連接埠號碼",
   payloads_port_invalid: "請輸入 1 到 65535 之間的連接埠。",
   helper_port_9090: "不要把小幫手本身傳送到連接埠 9090：那裡的所有 Payload 共用一個程序，一個當掉會連累其他的。請使用連接埠 9021。",
+  loader_port_ftp: "連接埠 {port} 是 PS4 的檔案伺服器（FTP），無法啟動 Payload。請使用連接埠 9021。",
   payloads_port_saved: "已為這台 PS4 儲存連接埠。",
   payloads_choose: "選擇一個 payload 並傳送",
   payloads_pick_title: "選擇要傳送的 payload",

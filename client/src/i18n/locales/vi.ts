@@ -886,6 +886,7 @@ const vi: Translations = {
   payloads_port_number: "Số cổng",
   payloads_port_invalid: "Nhập cổng từ 1 đến 65535.",
   helper_port_9090: "Đừng gửi trình hỗ trợ đến cổng 9090: ở đó mọi payload dùng chung một tiến trình, nên một cái hỏng sẽ kéo theo các cái khác. Hãy dùng cổng 9021.",
+  loader_port_ftp: "Cổng {port} là máy chủ tệp (FTP) của PS4, không thể khởi chạy payload. Hãy dùng cổng 9021.",
   payloads_port_saved: "Đã lưu cổng cho PS4 này.",
   payloads_choose: "Chọn một payload và gửi",
   payloads_pick_title: "Chọn payload để gửi",

@@ -886,6 +886,7 @@ const hu: Translations = {
   payloads_port_number: "Portszám",
   payloads_port_invalid: "Adj meg egy portot 1 és 65535 között.",
   helper_port_9090: "Magát a segédet ne küldd a 9090-es portra: ott minden payload egy folyamaton osztozik, így amelyik összeomlik, a többit is magával rántja. Használd a 9021-es portot.",
+  loader_port_ftp: "A {port}-es port a PS4 fájlszervere (FTP), amely nem tud payloadot indítani. Használd a 9021-es portot.",
   payloads_port_saved: "A port el van mentve ehhez a PS4-hez.",
   payloads_choose: "Válassz egy payloadot, és küldd el",
   payloads_pick_title: "Válaszd ki a küldendő payloadot",

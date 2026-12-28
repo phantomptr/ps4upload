@@ -886,6 +886,7 @@ const zhCN: Translations = {
   payloads_port_number: "端口号",
   payloads_port_invalid: "请输入 1 到 65535 之间的端口。",
   helper_port_9090: "不要把助手本身发送到端口 9090：那里的所有 Payload 共用一个进程，一个崩溃会连累其他的。请使用端口 9021。",
+  loader_port_ftp: "端口 {port} 是 PS4 的文件服务器（FTP），无法启动 Payload。请使用端口 9021。",
   payloads_port_saved: "已为这台 PS4 保存端口。",
   payloads_choose: "选择一个 payload 并发送",
   payloads_pick_title: "选择要发送的 payload",

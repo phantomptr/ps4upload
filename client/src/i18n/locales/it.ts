@@ -886,6 +886,7 @@ const it: Translations = {
   payloads_port_number: "Numero di porta",
   payloads_port_invalid: "Inserisci una porta da 1 a 65535.",
   helper_port_9090: "Non inviare l'assistente alla porta 9090: lì tutti i payload condividono un solo processo, e uno che si blocca trascina con sé gli altri. Usa la porta 9021.",
+  loader_port_ftp: "La porta {port} è il server di file (FTP) della PS4, che non può avviare un payload. Usa la porta 9021.",
   payloads_port_saved: "La porta è salvata per questa PS4.",
   payloads_choose: "Scegli un payload e invialo",
   payloads_pick_title: "Scegli un payload da inviare",

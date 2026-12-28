@@ -6,9 +6,9 @@
 //!
 //! - after a send that reached the PS4 ([`after_send`]), it watches the status checks the engine
 //!   already runs (`GET /api/ps4/status`: nothing new is sent to the PS4 and the loader is never
-//!   asked). When, within [`WATCH`] of the send and before the new helper answered, a check finds
-//!   the PS4 not answering at all (the network discovery and the helper's port both silent, which
-//!   also means the loader is gone), it records the silence in the engine log, with the helper
+//!   asked). When, within [`WATCH`] of the send and before the new helper answered, the checks begin
+//!   to find the PS4 not answering at all (the network discovery and the helper's port both silent,
+//!   which also means the loader is gone) and go on so for [`CONFIRM`], it records the silence in the engine log, with the helper
 //!   versions, the PS4's firmware and model, the bytes sent and the seconds from the send to the
 //!   silence. Never an address.
 //! - for [`HOLD`] after such a silence, or until a person's send went through, no unattended send
@@ -28,6 +28,9 @@ use serde_json::{json, Value};
 
 /// How long after a send a PS4 that stops answering counts as gone silent by it.
 pub(crate) const WATCH: Duration = Duration::from_secs(90);
+/// How long nothing at all must answer before that counts: a PS4 that hangs never answers again, and
+/// one missed answer while a helper is replaced means nothing.
+pub(crate) const CONFIRM: Duration = Duration::from_secs(20);
 /// How long unattended sends stay off for a PS4 that went silent after one (a person's
 /// successful send ends it sooner).
 pub(crate) const HOLD: Duration = Duration::from_secs(30 * 60);
@@ -71,6 +74,8 @@ struct Watch {
     facts: SendFacts,
     old_version: Option<String>,
     old_instance: Option<u64>,
+    /// Since when no check found anything answering.
+    silent_since: Option<Instant>,
 }
 
 #[derive(Debug, Default)]
@@ -175,6 +180,7 @@ pub(crate) fn after_send(console: &str, facts: SendFacts) {
         ended: Instant::now(),
         old_version: c.known.version.clone(),
         old_instance: c.known.instance,
+        silent_since: None,
         facts,
     });
 }
@@ -200,7 +206,8 @@ pub(crate) fn after_status_ok(console: &str, status: &Value) {
             .filter(|s| !s.is_empty())
             .map(str::to_string)
     };
-    if let Some(w) = &c.watch {
+    if let Some(w) = &mut c.watch {
+        w.silent_since = None;
         if w.old_instance.is_none() || instance != w.old_instance {
             c.watch = None;
         }
@@ -228,12 +235,19 @@ pub(crate) fn after_status_failed(console: &str, silent: bool) -> Option<Silence
         let mut b = book();
         // Only a PS4 a send was watched for: a failed check of any other address adds nothing.
         let c = b.get_mut(&key(console))?;
-        let after = c.watch.as_ref()?.ended.elapsed();
+        let w = c.watch.as_mut()?;
+        if !silent {
+            w.silent_since = None;
+        }
+        let after = w
+            .silent_since
+            .unwrap_or_else(Instant::now)
+            .duration_since(w.ended);
         if after > WATCH {
             c.watch = None;
             return None;
         }
-        if !silent {
+        if !silent || w.silent_since.get_or_insert_with(Instant::now).elapsed() < CONFIRM {
             return None;
         }
         let w = c.watch.take()?;
@@ -329,12 +343,53 @@ pub(crate) fn tests_age_send(host: &str, by: Duration) {
     }
 }
 
+/// Test seam: as if nothing had answered from `host` for `by` longer than it has.
+#[cfg(test)]
+pub(crate) fn tests_age_silence(host: &str, by: Duration) {
+    if let Some(at) = book()
+        .get_mut(&key(host))
+        .and_then(|c| c.watch.as_mut())
+        .and_then(|w| w.silent_since.as_mut())
+    {
+        *at = at.checked_sub(by).unwrap_or(*at);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn helper(instance: u64, version: &str) -> Value {
         json!({ "instance_id": instance, "version": version, "firmware": "9.00", "model": "CUH-7216B" })
+    }
+
+    /// Nothing answers from `host`, and goes on so for [`CONFIRM`].
+    fn stays_silent(host: &str) -> Option<Silence> {
+        assert!(
+            after_status_failed(host, true).is_none(),
+            "one check that nothing answered says nothing yet"
+        );
+        tests_age_silence(host, CONFIRM);
+        after_status_failed(host, true)
+    }
+
+    #[test]
+    fn a_ps4_that_answers_again_did_not_go_silent() {
+        let host = "silence-moment.invalid";
+        after_status_ok(host, &helper(1, "14.0.14"));
+        after_send(host, SendFacts::default());
+        assert!(after_status_failed(host, true).is_none());
+        // The new helper was only starting.
+        after_status_ok(host, &helper(2, "14.0.14"));
+        assert!(after_status_failed(host, true).is_none());
+        assert!(current(host).is_null());
+        assert!(auto_send_refusal(host).is_none());
+        // Something else on it answers in between: counted from the start again.
+        after_send(host, SendFacts::default());
+        assert!(after_status_failed(host, true).is_none());
+        tests_age_silence(host, CONFIRM);
+        assert!(after_status_failed(host, false).is_none());
+        assert!(stays_silent(host).is_some());
     }
 
     #[test]
@@ -365,7 +420,7 @@ mod tests {
         );
         // The old helper (same instance) answering is not the new one starting.
         after_status_ok(host, &helper(2, "0.0.17"));
-        let s = after_status_failed(&format!("{host}:9130"), true).expect("the record");
+        let s = stays_silent(&format!("{host}:9130")).expect("the record");
         assert_eq!(s.helper_from.as_deref(), Some("0.0.17"));
         assert_eq!(s.firmware.as_deref(), Some("9.00"));
         assert_eq!(s.model.as_deref(), Some("CUH-7216B"));
@@ -415,7 +470,7 @@ mod tests {
                 auto: true,
             },
         );
-        let s = after_status_failed(host, true).unwrap();
+        let s = stays_silent(host).unwrap();
         assert_eq!(s.sent_by, "automatic");
         assert!(describe(&s).contains("automatically"));
         // Another automatic send does not lift it.

@@ -886,6 +886,7 @@ const tr: Translations = {
   payloads_port_number: "Bağlantı noktası numarası",
   payloads_port_invalid: "1 ile 65535 arasında bir bağlantı noktası girin.",
   helper_port_9090: "Yardımcının kendisini 9090'a göndermeyin: orada tüm payload'lar tek bir süreci paylaşır, çöken biri diğerlerini de götürür. 9021'i kullanın.",
+  loader_port_ftp: "{port} portu PS4'ün dosya sunucusudur (FTP) ve payload başlatamaz. 9021'i kullanın.",
   payloads_port_saved: "Bağlantı noktası bu PS4 için kaydedildi.",
   payloads_choose: "Bir payload seç ve gönder",
   payloads_pick_title: "Gönderilecek payload'ı seçin",

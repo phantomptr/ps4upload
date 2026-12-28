@@ -886,6 +886,7 @@ const ko: Translations = {
   payloads_port_number: "포트 번호",
   payloads_port_invalid: "1에서 65535 사이의 포트를 입력하세요.",
   helper_port_9090: "헬퍼 자체를 포트 9090으로 보내지 마세요. 그곳에서는 모든 페이로드가 프로세스 하나를 함께 써서, 하나가 죽으면 나머지도 함께 멈춥니다. 포트 9021을 사용하세요.",
+  loader_port_ftp: "포트 {port}은(는) PS4의 파일 서버(FTP)라서 페이로드를 시작할 수 없습니다. 포트 9021을 사용하세요.",
   payloads_port_saved: "이 PS4용으로 포트를 저장했습니다.",
   payloads_choose: "페이로드를 골라 보내기",
   payloads_pick_title: "보낼 페이로드 선택",

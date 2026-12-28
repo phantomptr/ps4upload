@@ -7,7 +7,7 @@ import { listProcesses } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { registerSettingReload } from "../lib/liveSettings";
 import { ELF_LOADER_PORT, usePayloadsStore } from "../lib/payloads";
-import { docFromOld, EMPTY_DOC, mayAutoSend, parseDoc, type AutoLoader, type Playlist, type PlaylistDoc } from "../lib/playlists";
+import { docFromOld, EMPTY_DOC, mayAutoSend, parseDoc, type AutoLoader, type Playlist, type PlaylistDoc, stepPort } from "../lib/playlists";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { sendPayload } from "../screens/Payloads/usePayloadSend";
 import { tr } from "./lang";
@@ -91,7 +91,7 @@ export async function startPlaylist(addr: string, id: string, opts: { auto?: boo
     continueOnFailure: p.continueOnFailure,
     label: p.name,
     send: async (s) => {
-      const r = await sendPayload(tr, addr, s.port ?? port, s.path);
+      const r = await sendPayload(tr, addr, stepPort(s, port), s.path);
       return r === null ? tr("err_busy") : r.ok ? null : r.text;
     },
   });

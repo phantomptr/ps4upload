@@ -3,6 +3,8 @@
  * (Payloads › Send payload). The pure part; state/payloadPlaylists.ts keeps and runs them.
  */
 
+import { validLoaderPort } from "./payloads";
+
 export interface PlaylistStep {
   /** A .elf or .bin on the computer the engine runs on. */
   path: string;
@@ -44,17 +46,21 @@ export function sleepMsFrom(seconds: string | number): number {
   return Number.isFinite(n) ? Math.round(Math.min(MAX_SLEEP_S, Math.max(0, n)) * 1000) : 0;
 }
 
+/** Where a step goes: its own port, when it has one a payload may go to, else the PS4's. */
+export function stepPort(step: PlaylistStep, saved: number): number {
+  return validLoaderPort(step.port) ? step.port : saved;
+}
+
 export function isPayloadPath(path: string): boolean {
   return /\.(elf|bin)$/i.test(path);
 }
 
-const validPort = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n < 65536;
 
 function step(v: unknown): PlaylistStep | null {
   const o = (v ?? {}) as Record<string, unknown>;
   if (typeof o.path !== "string" || !o.path) return null;
   const ms = typeof o.sleepMs === "number" ? o.sleepMs : 0;
-  return { path: o.path, sleepMs: sleepMsFrom(ms / 1000), ...(validPort(o.port) ? { port: o.port } : {}) };
+  return { path: o.path, sleepMs: sleepMsFrom(ms / 1000), ...(validLoaderPort(o.port) ? { port: o.port } : {}) };
 }
 
 function playlist(v: unknown): Playlist | null {
