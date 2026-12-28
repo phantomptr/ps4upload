@@ -204,6 +204,12 @@ test("saves go to another PS4 only after asking, with both named", async ({ page
   const copied: Record<string, unknown>[] = [];
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/users") {
+      // The same two accounts on both; Ann's saves go over, and on the other PS4 neither is activated.
+      const there = new URL(req.url()).searchParams.get("addr") === "192.0.2.11";
+      const user = (slot: number, user_id: number, name: string) => ({ slot, user_id, name, state: { account_id: `00000000000000a${slot}` }, activated: !there });
+      return { body: { users: [user(1, there ? 0x10000009 : 0x10c8cf6e, "Ann"), user(2, 0x10000002, "Ben")] } };
+    }
     if (path === "/api/ps4/saves/copy-to") {
       copied.push(bodyOf(req));
       return { body: { title_id: "CUSA00002", safety_backup: "/x", transfers: [], users: [], skipped: [] } };
@@ -212,6 +218,7 @@ test("saves go to another PS4 only after asking, with both named", async ({ page
   });
   await openScreen(page, "/saves", "Save Data");
   const card = page.getByTestId("saves-copy");
+  await expect(card.getByTestId("save-not-activated")).toHaveText(/^Ann · This user isn't activated/);
   await card.getByRole("button", { name: "Copy saves" }).click();
   const ask = page.getByRole("alertdialog", { name: "Copy CUSA00002's saves to Bedroom?" });
   await expect(ask).toContainText("The saves CUSA00002 has on Bedroom now are replaced.");
@@ -500,6 +507,8 @@ test("each backup says which PS4 made it, and another one's is asked about", asy
         },
       };
     }
+    // The user those saves go to was never activated.
+    if (path === "/api/ps4/users") return { body: { users: [{ slot: 1, user_id: 0x10c8cf6e, name: "Ann", state: { account_id: null }, activated: false }] } };
     return undefined;
   });
   await openScreen(page, "/saves", "Save Data");
@@ -512,11 +521,14 @@ test("each backup says which PS4 made it, and another one's is asked about", asy
   };
   const other = await ask(1);
   await expect(other.getByRole("alert")).toContainText("This backup was made on another PS4: Bedroom (192.0.2.11)");
+  await expect(other.getByTestId("save-not-activated")).toHaveText(/^Ann · This user isn't activated: the save may show as damaged on the PS4/);
   await other.getByRole("button", { name: "Cancel" }).click();
   for (const n of [0, 2]) {
     const own = await ask(n);
     await expect(own).toContainText("Backup:");
     await expect(own.getByRole("alert")).toHaveCount(0);
+    // Their own save, back where it was.
+    await expect(own.getByTestId("save-not-activated")).toHaveCount(0);
     await own.getByRole("button", { name: "Cancel" }).click();
   }
   expect(errors).toEqual([]);

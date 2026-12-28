@@ -3159,6 +3159,7 @@ const id: Translations = {
   saves_usb_skipped: "Pengguna tanpa ID akun dilewati: {count}.",
   saves_pick_game: "Game",
   saves_account_note: "Simpanan milik satu akun: dimuat untuk akun yang sama.",
+  saves_target_not_activated: "Pengguna ini belum diaktifkan: simpanan mungkin tampil rusak di PS4 sampai Anda mengaktifkan pengguna ini di Akun.",
   saves_copy_title: "PS4 lain",
   saves_copy_intro: "Salin simpanan game ke PS4 tersimpan lain. Simpanan tiap pengguna masuk ke pengguna di sana dengan akun yang sama; pengguna itu harus sudah punya simpanan game tersebut. Belum dicoba di PS4.",
   saves_copy_to: "Ke",

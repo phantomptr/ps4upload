@@ -3159,6 +3159,7 @@ const hu: Translations = {
   saves_usb_skipped: "Fiókazonosító nélküli felhasználók kihagyva: {count}.",
   saves_pick_game: "Játék",
   saves_account_note: "A mentések egy fiókhoz tartoznak: ugyanazzal a fiókkal töltődnek be.",
+  saves_target_not_activated: "Ez a felhasználó nincs aktiválva: a mentés sérültnek látszhat a PS4-en, amíg nem aktiválod a felhasználót a Fiókoknál.",
   saves_copy_title: "Egy másik PS4",
   saves_copy_intro: "Egy játék mentéseinek másolása egy másik mentett PS4-re. Minden felhasználó mentései az ottani, azonos fiókú felhasználóhoz kerülnek; neki már kell legyen mentése a játékból. PS4-en még nincs kipróbálva.",
   saves_copy_to: "Ide",

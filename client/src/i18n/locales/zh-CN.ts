@@ -3159,6 +3159,7 @@ const zhCN: Translations = {
   saves_usb_skipped: "已跳过没有账号 ID 的用户：{count}。",
   saves_pick_game: "游戏",
   saves_account_note: "存档属于某个账号：同一账号才能读取。",
+  saves_target_not_activated: "此用户尚未激活：在“账号”中激活此用户之前，存档在 PS4 上可能显示为已损坏。",
   saves_copy_title: "另一台 PS4",
   saves_copy_intro: "把某游戏的存档复制到另一台已保存的 PS4。每个用户的存档会到那边同一账号的用户；该用户需已有这个游戏的存档。尚未在 PS4 上测试。",
   saves_copy_to: "目标",

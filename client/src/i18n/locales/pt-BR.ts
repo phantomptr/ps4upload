@@ -3159,6 +3159,7 @@ const ptBR: Translations = {
   saves_usb_skipped: "Usuários sem ID de conta ficaram de fora: {count}.",
   saves_pick_game: "Jogo",
   saves_account_note: "Os saves pertencem a uma conta: carregam para a mesma conta.",
+  saves_target_not_activated: "Este usuário não está ativado: o save pode aparecer como corrompido no PS4 até você ativar este usuário em Contas.",
   saves_copy_title: "Outro PS4",
   saves_copy_intro: "Copie os saves de um jogo para outro PS4 salvo. Os de cada usuário vão para o usuário de lá com a mesma conta; esse usuário já precisa ter um save do jogo. Ainda não testado em um PS4.",
   saves_copy_to: "Para",

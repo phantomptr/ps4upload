@@ -3159,6 +3159,7 @@ const zhTW: Translations = {
   saves_usb_skipped: "已略過沒有帳號 ID 的使用者：{count}。",
   saves_pick_game: "遊戲",
   saves_account_note: "存檔屬於某個帳號：同一帳號才能讀取。",
+  saves_target_not_activated: "此使用者尚未啟用：在「帳號」中啟用此使用者之前，存檔在 PS4 上可能顯示為已損毀。",
   saves_copy_title: "另一台 PS4",
   saves_copy_intro: "把某遊戲的存檔複製到另一台已儲存的 PS4。每個使用者的存檔會到那邊同一帳號的使用者；該使用者需已有這個遊戲的存檔。尚未在 PS4 上測試。",
   saves_copy_to: "目標",

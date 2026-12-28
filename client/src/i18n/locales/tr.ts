@@ -3159,6 +3159,7 @@ const tr: Translations = {
   saves_usb_skipped: "Hesap kimliği olmayan kullanıcılar atlandı: {count}.",
   saves_pick_game: "Oyun",
   saves_account_note: "Kayıtlar bir hesaba aittir: aynı hesapta yüklenir.",
+  saves_target_not_activated: "Bu kullanıcı etkinleştirilmemiş: siz onu Hesaplar'da etkinleştirene kadar kayıt PS4'te bozuk görünebilir.",
   saves_copy_title: "Başka bir PS4",
   saves_copy_intro: "Bir oyunun kayıtlarını kayıtlı başka bir PS4'e kopyalayın. Her kullanıcının kayıtları oradaki aynı hesaplı kullanıcıya gider; onun zaten oyunun bir kaydı olmalı. Henüz bir PS4'te denenmedi.",
   saves_copy_to: "Nereye",

@@ -5,7 +5,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, FolderOpen, Inbox, X } from "lucide-react";
 
-import { EngineError, listSaves, listUsers, type SaveTitle } from "../../api/engine";
+import { EngineError, listSaves, listUsers, type Ps4User, type SaveTitle } from "../../api/engine";
 import {
   receiveAccept,
   receiveCancel,
@@ -19,10 +19,12 @@ import {
   type ReceiveView,
 } from "../../api/share";
 import { Button, Callout, Spinner, useConfirm } from "../../components";
+import { NotActivatedNote } from "../../components/NotActivatedNote";
 import { ProgressBar } from "../../components/ProgressBar";
 import { canShowInFolder, showInFolder } from "../../lib/desktop";
 import { errorText } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
+import { notActivatedIn } from "../../lib/saveActivation";
 import { errorWords, followTransfers, useActivity } from "../../state/activity";
 import { useSelectedConsole } from "../../state/selectedConsole";
 import { useTr } from "../../state/lang";
@@ -473,7 +475,7 @@ function ReceivedSave({ rx, item, addr }: { rx: ReceiveView; item: OfferedItem; 
   const tr = useTr();
   const { confirm, dialog } = useConfirm();
   const [targets, setTargets] = useState<SaveTitle[] | null>(null);
-  const [names, setNames] = useState<Record<string, string>>({});
+  const [users, setUsers] = useState<Ps4User[]>([]);
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -492,7 +494,7 @@ function ReceivedSave({ rx, item, addr }: { rx: ReceiveView; item: OfferedItem; 
       })
       .catch((e: unknown) => live && setNote({ ok: false, text: errorText(tr, e) }));
     listUsers(addr, { quiet: true })
-      .then((u) => live && setNames(Object.fromEntries(u.map((x) => [userFolder(x.userId), x.name]))))
+      .then((u) => live && setUsers(u))
       .catch(() => {});
     return () => {
       live = false;
@@ -512,7 +514,7 @@ function ReceivedSave({ rx, item, addr }: { rx: ReceiveView; item: OfferedItem; 
       </p>
     );
   }
-  const userName = (u: string) => names[u] || u;
+  const userName = (u: string) => users.find((x) => userFolder(x.userId) === u)?.name || u;
   const use = async () => {
     const ok = await confirm({
       // The friend chose the name; the game it goes into is the one with this ID.
@@ -563,6 +565,7 @@ function ReceivedSave({ rx, item, addr }: { rx: ReceiveView; item: OfferedItem; 
           </select>
         </label>
       )}
+      <NotActivatedNote users={notActivatedIn(users, [target])} />
       <NoteLine note={note} />
       <Button size="sm" variant="primary" disabled={busy} loading={busy} onClick={() => void use()} data-testid="receive-use-save">
         {tr("receive_use_save", undefined, "Use this save")}

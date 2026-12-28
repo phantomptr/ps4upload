@@ -3159,6 +3159,7 @@ const pl: Translations = {
   saves_usb_skipped: "Pominięto użytkowników bez ID konta: {count}.",
   saves_pick_game: "Gra",
   saves_account_note: "Zapisy należą do konta: wczytują się dla tego samego konta.",
+  saves_target_not_activated: "Ten użytkownik nie jest aktywowany: zapis może być pokazywany na PS4 jako uszkodzony, dopóki nie aktywujesz tego użytkownika w Kontach.",
   saves_copy_title: "Inna PS4",
   saves_copy_intro: "Skopiuj zapisy gry na inną zapisaną PS4. Zapisy każdego użytkownika trafiają do użytkownika z tym samym kontem; musi on mieć już zapis tej gry. Jeszcze nie testowane na PS4.",
   saves_copy_to: "Do",

@@ -3159,6 +3159,7 @@ const ko: Translations = {
   saves_usb_skipped: "계정 ID 없는 사용자 제외: {count}",
   saves_pick_game: "게임",
   saves_account_note: "세이브는 계정에 속합니다: 같은 계정에서 불러옵니다.",
+  saves_target_not_activated: "이 사용자는 활성화되지 않았습니다. '계정'에서 활성화할 때까지 PS4에 세이브가 손상된 것으로 표시될 수 있습니다.",
   saves_copy_title: "다른 PS4",
   saves_copy_intro: "게임의 세이브를 저장된 다른 PS4로 복사합니다. 각 사용자의 세이브는 그쪽의 같은 계정 사용자에게 가며, 그 사용자에게 이미 게임 세이브가 있어야 합니다. 아직 PS4에서 시험하지 않았습니다.",
   saves_copy_to: "대상",

@@ -35,6 +35,7 @@ import { Callout, EmptyState, ErrorCard, RateFigures } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { CutOffNotice } from "../components/CutOffNotice";
 import { Dialog } from "../components/Dialog";
+import { NotActivatedNote } from "../components/NotActivatedNote";
 import { ProgressBar } from "../components/ProgressBar";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { AutoBackupCard } from "../components/AutoBackupCard";
@@ -45,6 +46,7 @@ import { canPickFolder, isDesktopApp, pickSaveFolder, canShowInFolder, showInFol
 import { errorText, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
+import { notActivatedIn } from "../lib/saveActivation";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import {
   filterSaves,
@@ -659,6 +661,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
             const from = ask.from ?? backups.find((b) => b.folder === folder);
             return from && madeElsewhere(from, addr, ps4IdAt(backups, addr)) ? madeOnLabel(from, consoles) : null;
           }}
+          notActivated={notActivatedIn(users, ask.users)}
           userName={userName}
           onCancel={() => setAsk(null)}
           onConfirm={(folder) => void restore(ask.titleId, folder)}
@@ -907,6 +910,7 @@ function RestoreDialog({
   ask,
   ps4,
   otherPs4,
+  notActivated,
   userName,
   onCancel,
   onConfirm,
@@ -916,6 +920,8 @@ function RestoreDialog({
   ps4: string;
   /** The PS4 the backup in this folder was made on, when it is not that one; else null. */
   otherPs4: (folder: string) => string | null;
+  /** Those of `ask.users` who are not activated. */
+  notActivated: Ps4User[];
   /** A user folder as the person knows it. */
   userName: (folder: string) => string;
   onCancel: () => void;
@@ -949,6 +955,8 @@ function RestoreDialog({
             {tr("saves_restore_other_body", { other, ps4 })}
           </Callout>
         )}
+        {/* A user's own backup goes back as it was: said only of saves made elsewhere. */}
+        {other && <NotActivatedNote users={notActivated} />}
         <Callout tone="warn" title={tr("saves_restore_replaced")}>
           {tr("saves_restore_close_game")}
         </Callout>

@@ -47,6 +47,10 @@ async function setup(page: Page) {
     if (req.method() === "POST" && path.startsWith("/api/share")) posts.push([path, bodyOf(req)]);
     const save = (user: string) => ({ user, title_id: ID, size: 3_145_824, saves: [{ name: "SAVE0", size: 3_145_824, complete: true }] });
     if (path === "/api/ps4/saves") return { body: { titles: [save("10000001"), save("10000002")] } };
+    if (path === "/api/ps4/users") {
+      const user = (slot: number, name: string) => ({ slot, user_id: 0x10000000 + slot, name, state: { account_id: slot === 1 ? "00000000000000aa" : null }, activated: slot === 1 });
+      return { body: { users: [user(1, "Ann"), user(2, "Ben")] } };
+    }
     if (path === "/api/ps4/games") return { body: { games: [{ title_id: ID, name: "Game One", version: "01.00" }] } };
     if (path === "/api/ps4/captures") {
       const c = (n: number) => ({ path: `/user/av_contents/photo/Game One/${n}.jpg`, name: `${n}.jpg`, kind: "photo", game: "Game One", size: 2048, mtime: n, location: "internal", deletable: true });
@@ -154,7 +158,11 @@ test("a friend's link: nothing arrives before Accept, nothing reaches the PS4 be
   state.rx = rx("done", { accepted: ["i1"], dest: "/tmp/in", received: [{ item: "i1", path: "/tmp/in/Game One save" }] });
   await expect(page.getByTestId("receive-done")).toBeVisible({ timeout: 10_000 });
   // The save: for the user picked, and only after the question.
+  await expect(page.getByTestId("receive-save-user")).toHaveValue("10000001");
+  await expect(page.getByTestId("save-not-activated")).toHaveCount(0);
   await page.getByTestId("receive-save-user").selectOption("10000002");
+  // Ben was never activated: said before anything is sent.
+  await expect(page.getByTestId("save-not-activated")).toContainText("Ben · This user isn't activated");
   await page.getByTestId("receive-use-save").click();
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("backed up on this computer first");

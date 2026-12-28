@@ -3159,6 +3159,7 @@ const vi: Translations = {
   saves_usb_skipped: "Đã bỏ qua người dùng không có ID tài khoản: {count}.",
   saves_pick_game: "Trò chơi",
   saves_account_note: "Dữ liệu lưu thuộc về một tài khoản: tải được với cùng tài khoản.",
+  saves_target_not_activated: "Người dùng này chưa được kích hoạt: dữ liệu lưu có thể hiện là bị hỏng trên PS4 cho đến khi bạn kích hoạt người dùng này trong Tài khoản.",
   saves_copy_title: "PS4 khác",
   saves_copy_intro: "Chép dữ liệu lưu của trò chơi sang PS4 đã lưu khác. Dữ liệu lưu của mỗi người dùng đến người dùng bên kia có cùng tài khoản; người đó phải có sẵn dữ liệu lưu của trò chơi. Chưa thử trên PS4.",
   saves_copy_to: "Đến",

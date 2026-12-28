@@ -3159,6 +3159,7 @@ const ja: Translations = {
   saves_usb_skipped: "アカウント ID のないユーザーは除外: {count}",
   saves_pick_game: "ゲーム",
   saves_account_note: "セーブはアカウントに紐づきます。同じアカウントで読み込めます。",
+  saves_target_not_activated: "このユーザーは有効化されていません。「アカウント」で有効化するまで、PS4 でセーブが破損と表示されることがあります。",
   saves_copy_title: "別の PS4",
   saves_copy_intro: "ゲームのセーブを保存済みの別の PS4 にコピーします。各ユーザーのセーブは向こうの同じアカウントのユーザーへ。そのユーザーにはゲームのセーブが既に必要です。PS4 ではまだ試していません。",
   saves_copy_to: "コピー先",

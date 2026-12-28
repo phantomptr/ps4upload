@@ -3159,6 +3159,7 @@ const fr: Translations = {
   saves_usb_skipped: "Utilisateurs sans ID de compte laissés de côté : {count}.",
   saves_pick_game: "Jeu",
   saves_account_note: "Les sauvegardes appartiennent à un compte : elles se chargent pour le même compte.",
+  saves_target_not_activated: "Cet utilisateur n'est pas activé : la sauvegarde peut s'afficher comme endommagée sur la PS4 tant que vous ne l'avez pas activé dans Comptes.",
   saves_copy_title: "Une autre PS4",
   saves_copy_intro: "Copiez les sauvegardes d'un jeu vers une autre PS4 enregistrée. Celles de chaque utilisateur vont à l'utilisateur de là-bas ayant le même compte ; il doit déjà avoir une sauvegarde du jeu. Pas encore essayé sur une PS4.",
   saves_copy_to: "Vers",

@@ -3166,6 +3166,7 @@ const en: Translations = {
   saves_usb_skipped: "Users without an account ID were left out: {count}.",
   saves_pick_game: "Game",
   saves_account_note: "Saves belong to an account: they load for the same account.",
+  saves_target_not_activated: "This user isn't activated: the save may show as damaged on the PS4 until you activate this user in Accounts.",
   saves_copy_title: "Another PS4",
   saves_copy_intro: "Copy a game's saves to another saved PS4. Each user's saves go to the user there with the same account; that user needs a save of the game already. Not tried on a PS4 yet.",
   saves_copy_to: "To",

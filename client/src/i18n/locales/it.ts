@@ -3159,6 +3159,7 @@ const it: Translations = {
   saves_usb_skipped: "Utenti senza ID account esclusi: {count}.",
   saves_pick_game: "Gioco",
   saves_account_note: "I salvataggi appartengono a un account: si caricano per lo stesso account.",
+  saves_target_not_activated: "Questo utente non è attivato: il salvataggio può risultare danneggiato sulla PS4 finché non attivi l'utente in Account.",
   saves_copy_title: "Un'altra PS4",
   saves_copy_intro: "Copia i salvataggi di un gioco su un'altra PS4 salvata. Quelli di ogni utente vanno all'utente con lo stesso account; quell'utente deve avere già un salvataggio del gioco. Non ancora provato su una PS4.",
   saves_copy_to: "A",

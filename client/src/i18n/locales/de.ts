@@ -3159,6 +3159,7 @@ const de: Translations = {
   saves_usb_skipped: "Benutzer ohne Konto-ID ausgelassen: {count}.",
   saves_pick_game: "Spiel",
   saves_account_note: "Spielstände gehören zu einem Konto: Sie laden für dasselbe Konto.",
+  saves_target_not_activated: "Dieser Benutzer ist nicht aktiviert: Der Spielstand kann auf der PS4 als beschädigt erscheinen, bis du ihn unter „Konten“ aktivierst.",
   saves_copy_title: "Eine andere PS4",
   saves_copy_intro: "Spielstände eines Spiels auf eine andere gespeicherte PS4 kopieren. Die Spielstände jedes Benutzers gehen an den Benutzer dort mit demselben Konto; dieser braucht schon einen Spielstand des Spiels. Noch nicht auf einer PS4 getestet.",
   saves_copy_to: "Nach",
