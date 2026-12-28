@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Clock } from "lucide-react";
 import { formatDate } from "../../lib/formatDate";
 import { playedFor } from "../../lib/playedFor";
@@ -38,9 +39,12 @@ export function PlayedLine({ addr, titleId }: { addr: string; titleId: string })
           </button>
         )}
       </p>
-      {editing && (
-        <PlayTimeEdit addr={addr} titleId={titleId} shown={seconds} counted={title?.chosen ? title.secs : null} onClose={() => setEditing(false)} />
-      )}
+      {/* Outside the game's header, which would cut it off. */}
+      {editing &&
+        createPortal(
+          <PlayTimeEdit addr={addr} titleId={titleId} shown={seconds} counted={title?.chosen ? title.secs : null} onClose={() => setEditing(false)} />,
+          document.body,
+        )}
     </>
   );
 }

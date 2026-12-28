@@ -111,6 +111,9 @@ test("a game's play time can be set by hand, and put back to what was counted", 
   await expect(edit.getByRole("button", { name: "Save" })).toBeDisabled();
   await edit.getByLabel("Hours").fill("250");
   await edit.getByLabel("Minutes").fill("30");
+  // Over the whole page, not inside the game's header, which cut it off.
+  const box = await page.getByRole("dialog").locator("xpath=ancestor-or-self::*[contains(@class,'fixed')][1]").boundingBox();
+  expect(box).toMatchObject({ x: 0, y: 0, ...page.viewportSize() });
   await page.screenshot({ path: "../output/playwright/play-time-edit.png" });
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
