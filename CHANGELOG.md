@@ -6,6 +6,13 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Minion on the PS4: Saves shows all backups of a game.** Only the newest 8 were listed, and older ones
+  could not be put back or deleted there. Each game now has its own page with every backup and the drive it
+  is on, and it fits a phone screen. Naming a backup is on that page too. Needs the new helper. Not tested on
+  a real PS4 yet.
+- **Minion on the PS4: the game you backed up last comes first in Saves, and you can pin games to the top.**
+  You can still sort by name, title ID or size. Your browser remembers the order and up to 20 pinned games.
+  Needs the new helper. Not tested on a real PS4 yet.
 - **The app no longer sends anything to the PS4's file server by mistake.** Somebody had set the loader
   port to 2121, which is FTP, and the helper send ended with "Broken pipe". The app now says why that port
   can't work, and a PS4 saved with it goes back to port 9021.
