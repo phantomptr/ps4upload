@@ -6302,6 +6302,8 @@ const fa: Translations = {
   health_junk_total: "فایل‌ها: {count} · {size}",
   health_junk_delete: "حذف آن‌ها",
   health_junk_none: "چیزی برای پاک‌سازی نیست.",
+  health_last_check: "آخرین بررسی: {when}",
+  health_all_good: "همه چیز درست به نظر می‌رسد",
   health_junk_deleted: "حذف شد: {count}.",
   health_junk_some_failed: "حذف شد: {done}. حذف نشد: {failed}.",
   // Clean up: space no file uses

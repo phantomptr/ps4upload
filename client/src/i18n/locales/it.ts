@@ -6302,6 +6302,8 @@ const it: Translations = {
   health_junk_total: "File: {count} · {size}",
   health_junk_delete: "Eliminali",
   health_junk_none: "Niente da pulire.",
+  health_last_check: "Ultimo controllo: {when}",
+  health_all_good: "Sembra tutto a posto",
   health_junk_deleted: "Eliminati: {count}.",
   health_junk_some_failed: "Eliminati: {done}. Non eliminabili: {failed}.",
   // Clean up: space no file uses

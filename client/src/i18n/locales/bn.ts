@@ -6302,6 +6302,8 @@ const bn: Translations = {
   health_junk_total: "ফাইল: {count} · {size}",
   health_junk_delete: "সেগুলি মুছুন",
   health_junk_none: "পরিষ্কার করার কিছু নেই।",
+  health_last_check: "শেষ পরীক্ষা: {when}",
+  health_all_good: "সবকিছু ঠিক আছে বলে মনে হচ্ছে",
   health_junk_deleted: "মোছা হয়েছে: {count}।",
   health_junk_some_failed: "মোছা হয়েছে: {done}। মোছা যায়নি: {failed}।",
   // Clean up: space no file uses

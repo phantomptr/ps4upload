@@ -1,3 +1,4 @@
+import { AppLogo } from "../components/AppLogo";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { AtSign, ExternalLink, GitBranch, Globe, Heart, MessageCircle, Sparkles } from "lucide-react";
@@ -62,7 +63,7 @@ export default function About() {
       <PageHeader title={tr("about")} description={tr("about_intro")} />
 
       <section className="flex flex-col items-center gap-3 py-6 text-center" data-testid="about-hero">
-        <img src="./logo-square.png" alt="" className="h-24 w-24 rounded-[22%] shadow-[var(--shadow-logo)]" />
+        <AppLogo className="h-24 w-24 rounded-[22%] shadow-[var(--shadow-logo)]" />
         <h2 className="text-[2rem] leading-tight font-bold tracking-[-0.03em]">PS4Upload</h2>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <span dir="ltr" className="rounded-full border border-[var(--color-border-strong)] px-2.5 py-0.5 font-mono text-xs">

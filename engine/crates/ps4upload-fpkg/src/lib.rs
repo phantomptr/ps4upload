@@ -16,6 +16,7 @@ use std::path::Path;
 pub mod addon_ids;
 pub mod cnt;
 pub mod crypto;
+pub mod durable;
 pub mod keys;
 pub mod kind;
 pub mod languages;

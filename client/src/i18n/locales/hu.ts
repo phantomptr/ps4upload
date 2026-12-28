@@ -6302,6 +6302,8 @@ const hu: Translations = {
   health_junk_total: "Fájlok: {count} · {size}",
   health_junk_delete: "Törlés",
   health_junk_none: "Nincs mit takarítani.",
+  health_last_check: "Utolsó ellenőrzés: {when}",
+  health_all_good: "Minden rendben",
   health_junk_deleted: "Törölve: {count}.",
   health_junk_some_failed: "Törölve: {done}. Nem sikerült törölni: {failed}.",
   // Clean up: space no file uses

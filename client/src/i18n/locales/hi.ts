@@ -6302,6 +6302,8 @@ const hi: Translations = {
   health_junk_total: "फ़ाइलें: {count} · {size}",
   health_junk_delete: "इन्हें हटाएँ",
   health_junk_none: "साफ़ करने के लिए कुछ नहीं है।",
+  health_last_check: "पिछली जाँच: {when}",
+  health_all_good: "सब कुछ ठीक लग रहा है",
   health_junk_deleted: "हटाए गए: {count}।",
   health_junk_some_failed: "हटाए गए: {done}। नहीं हटाए जा सके: {failed}।",
   // Clean up: space no file uses

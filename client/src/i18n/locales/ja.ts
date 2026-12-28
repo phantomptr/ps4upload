@@ -6302,6 +6302,8 @@ const ja: Translations = {
   health_junk_total: "ファイル数: {count} · {size}",
   health_junk_delete: "削除する",
   health_junk_none: "削除するものはありません。",
+  health_last_check: "前回のチェック: {when}",
+  health_all_good: "すべて問題ありません",
   health_junk_deleted: "削除: {count} 件。",
   health_junk_some_failed: "削除: {done} 件。削除できなかったもの: {failed} 件。",
   // Clean up: space no file uses

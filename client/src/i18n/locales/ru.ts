@@ -6302,6 +6302,8 @@ const ru: Translations = {
   health_junk_total: "Файлов: {count} · {size}",
   health_junk_delete: "Удалить их",
   health_junk_none: "Очищать нечего.",
+  health_last_check: "Последняя проверка: {when}",
+  health_all_good: "Всё в порядке",
   health_junk_deleted: "Удалено: {count}.",
   health_junk_some_failed: "Удалено: {done}. Не удалось удалить: {failed}.",
   // Clean up: space no file uses

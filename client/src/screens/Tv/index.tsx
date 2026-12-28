@@ -1,3 +1,4 @@
+import { AppLogo } from "../../components/AppLogo";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useShallow } from "zustand/react/shallow";
@@ -268,7 +269,7 @@ export default function TvHome() {
       data-testid="tv-home"
     >
       <header className="flex flex-wrap items-center gap-3">
-        <img src="./logo-square.png" alt="" className="h-10 w-10 rounded-xl" />
+        <AppLogo className="h-10 w-10 rounded-xl" />
         <span className="text-2xl font-semibold tracking-[-0.02em]">PS4Upload</span>
         <div className="ms-auto">
           <TvButton icon={<LayoutGrid size={22} />} onClick={fullApp} testId="tv-full-app">

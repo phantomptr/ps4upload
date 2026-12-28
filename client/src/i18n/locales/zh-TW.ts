@@ -6302,6 +6302,8 @@ const zhTW: Translations = {
   health_junk_total: "檔案：{count} · {size}",
   health_junk_delete: "刪除它們",
   health_junk_none: "沒有需要清理的內容。",
+  health_last_check: "上次檢查：{when}",
+  health_all_good: "一切正常",
   health_junk_deleted: "已刪除：{count} 個。",
   health_junk_some_failed: "已刪除：{done} 個。無法刪除：{failed} 個。",
   // Clean up: space no file uses

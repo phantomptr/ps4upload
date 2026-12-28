@@ -6302,6 +6302,8 @@ const id: Translations = {
   health_junk_total: "File: {count} · {size}",
   health_junk_delete: "Hapus semuanya",
   health_junk_none: "Tidak ada yang perlu dibersihkan.",
+  health_last_check: "Pemeriksaan terakhir: {when}",
+  health_all_good: "Semuanya tampak benar",
   health_junk_deleted: "Dihapus: {count}.",
   health_junk_some_failed: "Dihapus: {done}. Tidak bisa dihapus: {failed}.",
   // Clean up: space no file uses

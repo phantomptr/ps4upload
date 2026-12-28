@@ -6302,6 +6302,8 @@ const ptBR: Translations = {
   health_junk_total: "Arquivos: {count} · {size}",
   health_junk_delete: "Excluir",
   health_junk_none: "Nada para limpar.",
+  health_last_check: "Última verificação: {when}",
+  health_all_good: "Está tudo certo",
   health_junk_deleted: "Apagados: {count}.",
   health_junk_some_failed: "Apagados: {done}. Não puderam ser apagados: {failed}.",
   // Clean up: space no file uses

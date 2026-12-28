@@ -6302,6 +6302,8 @@ const vi: Translations = {
   health_junk_total: "Số tệp: {count} · {size}",
   health_junk_delete: "Xóa chúng",
   health_junk_none: "Không có gì để dọn.",
+  health_last_check: "Lần kiểm tra gần nhất: {when}",
+  health_all_good: "Mọi thứ đều ổn",
   health_junk_deleted: "Đã xóa: {count}.",
   health_junk_some_failed: "Đã xóa: {done}. Không xóa được: {failed}.",
   // Clean up: space no file uses

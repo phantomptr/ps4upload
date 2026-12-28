@@ -6302,6 +6302,8 @@ const ar: Translations = {
   health_junk_total: "الملفات: {count} · {size}",
   health_junk_delete: "احذفها",
   health_junk_none: "لا يوجد ما يستدعي التنظيف.",
+  health_last_check: "آخر فحص: {when}",
+  health_all_good: "يبدو كل شيء على ما يرام",
   health_junk_deleted: "حُذف: {count}.",
   health_junk_some_failed: "حُذف: {done}. تعذّر حذف: {failed}.",
   // Clean up: space no file uses

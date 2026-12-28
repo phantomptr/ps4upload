@@ -6302,6 +6302,8 @@ const ko: Translations = {
   health_junk_total: "파일: {count} · {size}",
   health_junk_delete: "삭제",
   health_junk_none: "정리할 항목이 없습니다.",
+  health_last_check: "마지막 점검: {when}",
+  health_all_good: "모두 정상입니다",
   health_junk_deleted: "삭제됨: {count}개.",
   health_junk_some_failed: "삭제됨: {done}개. 삭제하지 못함: {failed}개.",
   // Clean up: space no file uses

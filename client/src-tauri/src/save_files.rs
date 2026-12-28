@@ -88,7 +88,7 @@ fn save_new(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(format!("write {}: {e}", path.display())),
         };
-        if let Err(e) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+        if let Err(e) = file.write_all(bytes).and_then(|()| ps4upload_engine::sync_file(&file)) {
             drop(file);
             let _ = std::fs::remove_file(&path);
             return Err(format!("write {}: {e}", path.display()));

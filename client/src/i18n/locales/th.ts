@@ -6302,6 +6302,8 @@ const th: Translations = {
   health_junk_total: "ไฟล์: {count} · {size}",
   health_junk_delete: "ลบไฟล์เหล่านี้",
   health_junk_none: "ไม่มีอะไรต้องล้าง",
+  health_last_check: "การตรวจสอบล่าสุด: {when}",
+  health_all_good: "ทุกอย่างดูเรียบร้อยดี",
   health_junk_deleted: "ลบแล้ว: {count}",
   health_junk_some_failed: "ลบแล้ว: {done} ลบไม่ได้: {failed}",
   // Clean up: space no file uses

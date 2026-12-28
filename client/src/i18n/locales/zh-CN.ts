@@ -6302,6 +6302,8 @@ const zhCN: Translations = {
   health_junk_total: "文件：{count} · {size}",
   health_junk_delete: "删除它们",
   health_junk_none: "没有需要清理的内容。",
+  health_last_check: "上次检查：{when}",
+  health_all_good: "一切正常",
   health_junk_deleted: "已删除：{count} 个。",
   health_junk_some_failed: "已删除：{done} 个。无法删除：{failed} 个。",
   // Clean up: space no file uses

@@ -6302,6 +6302,8 @@ const tr: Translations = {
   health_junk_total: "Dosya: {count} · {size}",
   health_junk_delete: "Bunları sil",
   health_junk_none: "Temizlenecek bir şey yok.",
+  health_last_check: "Son kontrol: {when}",
+  health_all_good: "Her şey yolunda görünüyor",
   health_junk_deleted: "Silindi: {count}.",
   health_junk_some_failed: "Silindi: {done}. Silinemedi: {failed}.",
   // Clean up: space no file uses
