@@ -26,6 +26,10 @@ use super::{api, path, Entry, RemoteError, RemoteFile, WalkBounds};
 /// next read.
 const READ: usize = 4 << 20;
 
+/// Files up to this size are opened by their listing's word ([`super::RemoteFs::open_listed`]). The
+/// bigger ones do not notice one more question.
+const SMALL_FILE: u64 = 1 << 20;
+
 /// The server could not be read: it is away, or the file is.
 pub const SERVER: &str = "source_server";
 
@@ -132,30 +136,30 @@ impl Source for Shared {
         let s = &self.0;
         let at = s.full(rel);
         let epoch = s.now();
-        let file = s.block(epoch, async {
-            s.remote
-                .pool
-                .with_fs(&s.remote.store, &s.connection, |fs| {
-                    let at = at.clone();
-                    async move { fs.open(&at).await }
-                })
-                .await
-        })?;
-        // The upload sends as many bytes as were listed: a file that is another size now (it
-        // changed, or the server listed something else, as for a link) would arrive cut short
-        // and count as done.
         let listed = s
             .sizes
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get(rel)
             .copied();
+        let small = listed.filter(|n| (1..=SMALL_FILE).contains(n));
+        let file = s.block(epoch, async {
+            s.remote
+                .pool
+                .with_fs(&s.remote.store, &s.connection, |fs| {
+                    let at = at.clone();
+                    async move {
+                        match small {
+                            Some(size) => fs.open_listed(&at, size).await,
+                            None => fs.open(&at).await,
+                        }
+                    }
+                })
+                .await
+        })?;
         if let Some(listed) = listed.filter(|n| *n != file.size()) {
-            let m = format!(
-                "{rel} is {} bytes, but the server listed it as {listed}: it changed, try again",
-                file.size()
-            );
-            return Err(s.note(SERVER, m));
+            let e = super::not_as_listed(rel, file.size(), listed);
+            return Err(s.note(SERVER, e.to_string()));
         }
         let file = pool::retrying(
             s.remote.pool.clone(),
@@ -373,6 +377,23 @@ pub async fn send(
     })
 }
 
+/// The folder `root` of a saved source, as an upload reads it.
+#[cfg(test)]
+pub(super) fn source(remote: Arc<Remote>, connection: String, root: &str) -> Arc<dyn Source> {
+    Arc::new(Shared(Arc::new(Server {
+        remote,
+        connection,
+        root: root.into(),
+        smb: false,
+        rt: Handle::current(),
+        epoch: watch::Sender::new(0),
+        cancel: Arc::default(),
+        bounds: Mutex::default(),
+        fault: Mutex::default(),
+        sizes: Mutex::default(),
+    })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -392,20 +413,8 @@ mod tests {
             .unwrap()
             .conn
             .id;
-        let server = Arc::new(Server {
-            remote,
-            connection,
-            root: "/g".into(),
-            smb: false,
-            rt: Handle::current(),
-            epoch: watch::Sender::new(0),
-            cancel: Arc::default(),
-            bounds: Mutex::default(),
-            fault: Mutex::default(),
-            sizes: Mutex::default(),
-        });
+        let source = source(remote, connection, "/g");
         tokio::task::spawn_blocking(move || {
-            let source = Shared(server);
             let mut f = source.open("big.bin").unwrap();
             let mut buf = vec![0u8; 700_001];
             let mut got = Vec::new();

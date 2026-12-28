@@ -204,6 +204,34 @@ impl WebdavFs {
         }
     }
 
+    fn file(&self, path: &str, size: u64, listed: Option<Self>) -> Arc<dyn RemoteFile> {
+        Arc::new(WebdavFile {
+            fs: Arc::new(WebdavInner {
+                agent: self.agent.clone(),
+                base: self.base.clone(),
+                host: self.host.clone(),
+                auth: Arc::clone(&self.auth),
+            }),
+            path: normal(path),
+            size,
+            listed,
+        })
+    }
+
+    /// The size the server gives a file it was asked about by name.
+    async fn size_of(&self, path: &str) -> Result<u64, RemoteError> {
+        let item = self.item(path).await?;
+        if item.is_dir {
+            return Err(RemoteError::NotFound(format!("{path} is a folder")));
+        }
+        // Read as an empty file, it would be copied as one and count as done.
+        item.size.ok_or_else(|| {
+            RemoteError::Unsupported(format!(
+                "the server does not say how big {path} is, so it can't be copied from here"
+            ))
+        })
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{}", self.base, encode_path(path))
     }
@@ -731,6 +759,9 @@ struct WebdavFile {
     fs: Arc<WebdavInner>,
     path: String,
     size: u64,
+    /// Set when `size` is the folder listing's. The answer to a read says how long the file is; this
+    /// asks, for a server whose answer does not.
+    listed: Option<WebdavFs>,
 }
 
 /// What a file handle needs from the session (cloned out so handles outlive the listing).
@@ -777,7 +808,7 @@ impl RemoteFile for WebdavFile {
         let end = offset + len - 1;
         let inner = Arc::clone(&self.fs);
         let url = format!("{}{}", inner.base, encode_path(&self.path));
-        tokio::task::spawn_blocking(move || {
+        let (bytes, whole) = tokio::task::spawn_blocking(move || {
             let send = |url: &str, signed: bool| {
                 let mut req = inner
                     .agent
@@ -822,16 +853,21 @@ impl RemoteFile for WebdavFile {
                 let same_origin = next.starts_with(&format!("{}/", inner.base));
                 resp = send(&next, same_origin)?;
             }
-            match resp.status().as_u16() {
+            // Of a packed answer they would be the packed file's.
+            let plain = !resp.headers().contains_key("content-encoding");
+            let whole = match resp.status().as_u16() {
                 206 => {
                     let range = resp
                         .headers()
                         .get("content-range")
                         .and_then(|v| v.to_str().ok());
                     partial_answers(range, offset, &inner.host)?;
+                    range
+                        .and_then(parse_content_range)
+                        .and_then(|(_, total)| total)
                 }
                 // The server ignored the range: usable only from the start, and only up to len.
-                200 if offset == 0 => {}
+                200 if offset == 0 => resp.body().content_length(),
                 200 => {
                     return Err(RemoteError::Io(format!(
                         "{} does not support ranged reads (HTTP 200 for a Range request)",
@@ -846,7 +882,7 @@ impl RemoteFile for WebdavFile {
                         inner.host
                     )))
                 }
-            }
+            };
             // Read exactly the bytes asked for; a 200 body (whole file) is cut at `len`.
             use std::io::Read;
             let mut buf = Vec::with_capacity(len as usize);
@@ -855,10 +891,20 @@ impl RemoteFile for WebdavFile {
                 .take(len)
                 .read_to_end(&mut buf)
                 .map_err(|e| RemoteError::Io(format!("{}: {e}", inner.host)))?;
-            Ok(buf)
+            Ok((buf, whole.filter(|_| plain)))
         })
         .await
-        .map_err(|e| RemoteError::Io(format!("{e}")))?
+        .map_err(|e| RemoteError::Io(format!("{e}")))??;
+        if let Some(fs) = &self.listed {
+            let now = match whole {
+                Some(n) => n,
+                None => fs.size_of(&self.path).await?,
+            };
+            if now != self.size {
+                return Err(super::not_as_listed(&self.path, now, self.size));
+            }
+        }
+        Ok(bytes)
     }
 }
 
@@ -901,26 +947,20 @@ impl RemoteFs for WebdavFs {
     }
 
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError> {
-        let item = self.item(path).await?;
-        if item.is_dir {
-            return Err(RemoteError::NotFound(format!("{path} is a folder")));
-        }
-        // Read as an empty file, it would be copied as one and count as done.
-        let size = item.size.ok_or_else(|| {
-            RemoteError::Unsupported(format!(
-                "the server does not say how big {path} is, so it can't be copied from here"
-            ))
-        })?;
-        Ok(Arc::new(WebdavFile {
-            fs: Arc::new(WebdavInner {
-                agent: self.agent.clone(),
-                base: self.base.clone(),
-                host: self.host.clone(),
-                auth: Arc::clone(&self.auth),
-            }),
-            path: normal(path),
-            size,
-        }))
+        Ok(self.file(path, self.size_of(path).await?, None))
+    }
+
+    async fn open_listed(&self, path: &str, size: u64) -> Result<Arc<dyn RemoteFile>, RemoteError> {
+        let ask = Self {
+            agent: self.agent.clone(),
+            dav: self.dav.clone(),
+            base: self.base.clone(),
+            host: self.host.clone(),
+            auth: Arc::clone(&self.auth),
+            pages: Default::default(),
+            unsized_in: Default::default(),
+        };
+        Ok(self.file(path, size, Some(ask)))
     }
 
     async fn walk_until(
@@ -1428,6 +1468,15 @@ mod tests {
         assert_eq!(f.read_at(10, 5).await.unwrap(), data[10..15]);
         assert_eq!(f.read_at(995, 50).await.unwrap(), data[995..]);
         assert!(f.read_at(1000, 5).await.unwrap().is_empty());
+        // By the size its folder listed: what the answer to the read says decides.
+        let f = fs.open_listed("/d/a b.bin", 1000).await.unwrap();
+        assert_eq!(f.read_at(0, 1000).await.unwrap(), data);
+        for wrong in [999, 1001] {
+            let f = fs.open_listed("/d/a b.bin", wrong).await.unwrap();
+            let e = f.read_at(0, wrong).await.unwrap_err();
+            let says = format!("is 1000 bytes, but the server listed it as {wrong}");
+            assert!(e.to_string().contains(&says), "{e}");
+        }
         let walked = fs.walk("/d", 10).await.unwrap();
         assert!(walked.iter().any(|(p, _)| p == "a b.bin"));
         // A file goes up from the disk, a piece at a time, with its length said first.
@@ -1551,6 +1600,7 @@ mod tests {
             fs: Arc::clone(&inner),
             path: path.to_string(),
             size: 4,
+            listed: None,
         };
         // On the same server: followed, and signed.
         assert_eq!(file("/d/same").read_at(0, 4).await.unwrap(), b"DATA");
