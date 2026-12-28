@@ -74,6 +74,7 @@
 # 16) The home screen widget (Ps4Widget.kt, Ps4Status.kt, android/res/*/ps4_widget*.xml): the saved
 #     PS4s, whether they are on and what they play, and a running upload or install. The page hands
 #     it their names and addresses (PS4UploadWidget, client/src/lib/androidWidget.ts).
+# 17) A check that the FileProvider Screenshots & Clips › Share uses is there.
 #
 # A WebView renderer crash is handled in wry's generated RustWebViewClient, which this script
 # cannot patch (it is written during the Rust build): see client/.cargo/config.toml.
@@ -1538,5 +1539,15 @@ idx = src.rstrip().rfind("}")
 src = src[:idx] + method + src[idx:]
 open(path, "w", encoding="utf-8").write(src)
 PY
+
+# --- (17) the FileProvider that shares screenshots and clips --------------
+# Share gives the other app an address under the template's FileProvider (src-tauri share_sheet.rs
+# `provider_uri`). Only checked: with another authority or path name the share sheet would open and
+# every app in it would find nothing.
+if ! grep -q 'android:authorities="${applicationId}.fileprovider"' "$manifest" ||
+  ! grep -q '<cache-path name="my_cache_images" path="." />' "$xmldir/file_paths.xml"; then
+  echo "::error::the project's FileProvider is not the one share_sheet.rs builds addresses for" >&2
+  exit 1
+fi
 
 echo "android post-init patches applied"

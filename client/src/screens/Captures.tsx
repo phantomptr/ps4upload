@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Download, Film, Image as ImageIcon, ImageOff, Images, Loader2, RefreshCw, Share2, Square, SquareCheck, Trash2, Usb, Video } from "lucide-react";
@@ -29,6 +29,7 @@ import {
   stepIndex,
   type CaptureSort,
 } from "../lib/captures";
+import { canShareCaptures, shareCapture } from "../lib/captureShare";
 import { downloadBlob, downloadToPath, isDesktopApp, pickSaveFolder, pickSavePath, canShowInFolder, showInFolder } from "../lib/desktop";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
@@ -670,6 +671,9 @@ function CaptureViewer({
   const at = Math.max(0, list.findIndex((c) => c.path === path));
   const cap = list[at];
   const [broken, setBroken] = useState(false);
+  /** A share on its way to the phone's share sheet (percent of it here), or why it failed. */
+  const [share, setShare] = useState<{ pct: number } | { error: string } | null>(null);
+  const sharing = useRef<AbortController | null>(null);
   const go = useCallback(
     (step: number) => {
       const i = stepIndex(at, step, list.length);
@@ -678,6 +682,30 @@ function CaptureViewer({
     [at, list, onMove],
   );
   useEffect(() => setBroken(false), [path]);
+  useEffect(() => {
+    setShare(null);
+    // Another capture on show, or the viewer closed: what was on its way is not wanted any more.
+    return () => sharing.current?.abort();
+  }, [path]);
+  const shareOut = async (c: Capture) => {
+    const stop = new AbortController();
+    sharing.current = stop;
+    setShare({ pct: 0 });
+    logAction("captures: share from the phone");
+    try {
+      await shareCapture(
+        captureFileUrl(addr, c.path, true),
+        c.name,
+        (done) => {
+          if (!stop.signal.aborted) setShare({ pct: percent(done, c.size) });
+        },
+        stop.signal,
+      );
+      if (!stop.signal.aborted) setShare(null);
+    } catch (e) {
+      if (!stop.signal.aborted) setShare({ error: errorText(tr, e) });
+    }
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -697,10 +725,21 @@ function CaptureViewer({
     <Dialog title={cap.name} onClose={onClose} wide>
       <div className="flex flex-col gap-3" data-testid="capture-viewer">
         <div className="flex max-h-[70dvh] items-center justify-center overflow-hidden rounded-[var(--radius-card)] bg-black">
-          {cap.kind === "video" ? (
-            <video key={cap.path} src={captureFileUrl(addr, cap.path)} controls className="max-h-[70dvh] w-full" />
-          ) : broken ? (
-            <ImageOff className="m-10 h-10 w-10 text-[var(--color-muted)]" aria-hidden />
+          {broken ? (
+            <p role="alert" className="flex flex-col items-center gap-3 p-8 text-center text-sm text-white">
+              <ImageOff className="h-10 w-10" aria-hidden />
+              {tr(cap.kind === "video" ? "captures_clip_unplayable" : "files_preview_broken")}
+            </p>
+          ) : cap.kind === "video" ? (
+            // playsInline: an iPhone would take the whole screen.
+            <video
+              key={cap.path}
+              src={captureFileUrl(addr, cap.path)}
+              controls
+              playsInline
+              className="max-h-[70dvh] w-full"
+              onError={() => setBroken(true)}
+            />
           ) : (
             <img
               key={cap.path}
@@ -716,6 +755,7 @@ function CaptureViewer({
           {" · "}
           {tr("captures_viewer_position", { n: at + 1, total: list.length })}
         </p>
+        {share && "error" in share && <ErrorCard words={share.error} onDismiss={() => setShare(null)} />}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
             <Button onClick={() => go(-1)} disabled={list.length < 2} aria-label={tr("captures_previous")}>
@@ -727,12 +767,24 @@ function CaptureViewer({
               <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
             </Button>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {canShareCaptures() && (
+              <Button
+                onClick={() => void shareOut(cap)}
+                loading={!!share && "pct" in share}
+                leftIcon={<Share2 className="h-4 w-4" aria-hidden />}
+                data-testid="capture-share"
+              >
+                {tr("share_go")}
+                {share && "pct" in share && <span dir="ltr">{`${Math.round(share.pct)}%`}</span>}
+              </Button>
+            )}
             <Button onClick={() => onDownload(cap)} disabled={busy}>
               <Download className="h-4 w-4" aria-hidden />
               {tr("download")}
             </Button>
-            <Button variant="ghost" onClick={onClose}>
+            {/* A phone has the window's own X, and no room for a second one. */}
+            <Button variant="ghost" onClick={onClose} className="phone:hidden">
               {tr("close")}
             </Button>
           </div>

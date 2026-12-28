@@ -57,6 +57,19 @@ async fn captures_are_listed_read_and_kept_for_thumbnails() {
     assert!(head.contains("attachment; filename=\"a.jpg\""), "{head}");
     assert_eq!(bytes, data(70_000));
 
+    // To look at in the page: the same file under its own type, not as a download.
+    for (path, kind) in [
+        ("photo/Game%20One/a.jpg", "image/jpeg"),
+        ("video/Game%20One/clip.mp4", "video/mp4"),
+    ] {
+        let url = format!("/api/ps4/captures/file?addr=127.0.0.1&path=/user/av_contents/{path}");
+        let (code, head, _) = raw(a, "GET", &url, b"").await;
+        assert_eq!(code, 200, "{head}");
+        assert!(head.contains(&format!("content-type: {kind}")), "{head}");
+        assert!(head.contains("content-disposition: inline"), "{head}");
+        assert!(head.contains("accept-ranges: bytes"), "{head}");
+    }
+
     // A thumbnail: the picture, kept on this computer.
     let thumb =
         "/api/ps4/captures/thumb?addr=127.0.0.1&path=/user/av_contents/photo/Game%20One/a.jpg";

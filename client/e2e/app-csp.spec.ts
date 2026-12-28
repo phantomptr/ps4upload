@@ -2,6 +2,7 @@
 // playwright.config.ts; fixtures/serve-webui.mjs APP_CSP=1). The other tests run without one, so
 // code the apps refuse would pass them and fail only in the apps.
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 
@@ -46,6 +47,20 @@ test("the app starts under the apps' policy and nothing it does is refused", asy
   expect(refused).toEqual([]);
   // A video clip plays from the engine, and so does a picture.
   for (const what of ["media-src", "img-src"]) expect(CSP).toMatch(new RegExp(`${what}[^;]* http://127\\.0\\.0\\.1:19310`));
+  // The phone and desktop apps' engine is at another address than their page. Answered here.
+  const clip = readFileSync(fileURLToPath(new URL("./fixtures/clip.webm", import.meta.url)));
+  await page.route("http://127.0.0.1:29555/**", (route) => route.fulfill({ contentType: "video/webm", body: clip }));
+  const width = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const v = document.createElement("video");
+        v.onloadedmetadata = () => resolve(v.videoWidth);
+        v.onerror = () => resolve(-1);
+        v.src = "http://127.0.0.1:29555/api/ps4/captures/file?path=clip.mp4";
+      }),
+  );
+  expect(width).toBe(64);
+  expect(refused).toEqual([]);
   // Nothing wider: text is never run as code.
   expect(CSP).not.toContain("'unsafe-eval'");
   // And the policy really applies: an inline script is refused.

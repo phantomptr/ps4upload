@@ -61,6 +61,7 @@ async function open(page: Page, consoles = [TEST_PS4, OTHER]) {
   await mockEngine(page, (path, req) => {
     if (path === "/api/ps4/match") return { body: MATCH };
     if (path === "/api/collection/library") return { body: OWN };
+    if (path === "/api/ps4/users") return { body: { users: [{ slot: 1, user_id: 0x10000009, name: "Sam", state: { account_id: "00000000000000aa" }, activated: false }] } };
     if (path === "/api/transfers") return { body: { transfers: ["t1", "t2"].map((id) => ({ id, addr: OTHER.addr, src: "/x", dest: "/y", state: "done" })) } };
     if (path === "/api/ps4/install/preflight") return { body: { free: 60e9, need: 5e9, ok: true, items: [{ path: "/pc/Amber Dunes.pkg", ok: true, checks: [{ check: "space", state: "ok" }] }] } };
     if (req.method() === "POST" && (path === "/api/queue" || path.startsWith("/api/ps4/match/"))) {
@@ -113,6 +114,7 @@ test("lists what the other PS4 lacks and copies only what is picked", async ({ p
   // Saves: the missing slot goes over; a game never saved there goes on the drive.
   const saves = pane.getByTestId("match-saves");
   await expect(saves.getByText("No user on Bedroom has the same account: Guest")).toBeVisible();
+  await expect(saves.getByTestId("save-not-activated")).toHaveText(/^Sam · This user isn't activated/);
   await saves.getByRole("button", { name: "Copy saves (1)" }).click();
   await expect(saves.getByText("Saves copied to Bedroom: 1")).toBeVisible({ timeout: 15_000 });
   await saves.getByRole("button", { name: "Put on the USB drive (1)" }).click();

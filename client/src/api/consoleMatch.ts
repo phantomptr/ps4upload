@@ -41,7 +41,8 @@ export interface MatchResult {
   /** The USB drives plugged into the other PS4. */
   usb: string[];
   games: MatchGame[];
-  users: { user: string; name: string; toName: string | null }[];
+  /** `toUser`: the folder of the user with the same account on the other PS4. */
+  users: { user: string; name: string; toUser: string | null; toName: string | null }[];
   saves: MatchSave[];
 }
 
@@ -75,7 +76,8 @@ export function parseMatch(v: unknown): MatchResult {
     }),
     users: list(o.users).map((x) => {
       const u = obj(x);
-      return { user: text(u.user), name: text(u.name) || text(u.user), toName: u.to_user ? text(u.to_name) || text(u.to_user) : null };
+      const toUser = text(u.to_user) || null;
+      return { user: text(u.user), name: text(u.name) || text(u.user), toUser, toName: toUser && (text(u.to_name) || toUser) };
     }),
     saves: list(o.saves).map((x) => {
       const s = obj(x);
