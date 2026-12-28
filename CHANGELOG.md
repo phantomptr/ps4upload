@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Share a screenshot or clip straight from the Android app.** Open it in **Screenshots & Clips** and press
+  **Share** to send it to another app on your phone. Not tried on a phone or with a real PS4 yet.
+- **A clip that can't be played now says so.** You see a message that tells you to download it, instead of a
+  black box.
+- **Save Data tells you when a save goes to a user who isn't activated.** The save may show as damaged on the
+  PS4 until you activate that user in **Accounts**. We have this from one report about a PS5 and didn't check
+  it on a real PS4.
+- **Saves take less room on a phone.** The buttons of a save share one line, so more games fit on the screen.
+  Long game names are also cut at the right end in Arabic and Persian.
 - **Minion on the PS4: Saves shows all backups of a game.** Only the newest 8 were listed, and older ones
   could not be put back or deleted there. Each game now has its own page with every backup and the drive it
   is on, and it fits a phone screen. Naming a backup is on that page too. Needs the new helper. Not tested on
