@@ -2646,7 +2646,7 @@ const vi: Translations = {
   account_id_b64_label: "cho Remote Play",
   users_account_id_placeholder: "Để trống để tạo ID ngẫu nhiên mới",
   users_replace: "Thay ID tài khoản mà người dùng này đã có",
-  users_replace_hint: "Chỉ dành cho ID bạn tự đặt trước đó: ID gốc của tài khoản PSN sẽ ngừng hoạt động nếu bạn thay nó.",
+  users_replace_hint: "Chỉ dành cho ID bạn tự đặt trước đó: ID gốc của tài khoản PSN sẽ ngừng hoạt động nếu bạn thay nó. Trò chơi và video đã mua bằng ID đó cũng có thể ngừng hoạt động.",
   users_untested: "Chưa thử trên PS4.",
   users_activated_done: "{name} đã được kích hoạt với ID tài khoản {id}. Hãy khởi động lại PS4 nếu Remote Play chưa thấy người dùng này.",
   users_backups_title: "Bản sao lưu tài khoản",

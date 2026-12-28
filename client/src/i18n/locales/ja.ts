@@ -2646,7 +2646,7 @@ const ja: Translations = {
   account_id_b64_label: "リモートプレイ用",
   users_account_id_placeholder: "空欄なら新しいランダムな ID",
   users_replace: "このユーザーがすでに持っているアカウント ID を置き換える",
-  users_replace_hint: "自分で以前設定したアカウント ID の場合だけ: PSN アカウント本来の ID は置き換えると使えなくなります。",
+  users_replace_hint: "自分で以前設定したアカウント ID の場合だけ: PSN アカウント本来の ID は置き換えると使えなくなります。その ID で購入したゲームやビデオも使えなくなることがあります。",
   users_untested: "まだ PS4 では試していません。",
   users_activated_done: "{name} をアカウント ID {id} でアクティベートしました。リモートプレイにまだ表示されない場合は PS4 を再起動してください。",
   users_backups_title: "アカウントのバックアップ",

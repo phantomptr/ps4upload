@@ -2646,7 +2646,7 @@ const ko: Translations = {
   account_id_b64_label: "리모트 플레이용",
   users_account_id_placeholder: "비워 두면 새 무작위 ID",
   users_replace: "이 사용자가 이미 가진 계정 ID 교체",
-  users_replace_hint: "직접 설정했던 계정 ID에만 사용하세요. PSN 계정 본래의 ID는 교체하면 더 이상 작동하지 않습니다.",
+  users_replace_hint: "직접 설정했던 계정 ID에만 사용하세요. PSN 계정 본래의 ID는 교체하면 더 이상 작동하지 않습니다. 그 ID로 구매한 게임과 비디오도 작동하지 않을 수 있습니다.",
   users_untested: "아직 PS4에서 시험하지 않았습니다.",
   users_activated_done: "{name}이(가) 계정 ID {id}(으)로 활성화되었습니다. 리모트 플레이에 아직 보이지 않으면 PS4를 다시 시작하세요.",
   users_backups_title: "계정 백업",

@@ -2646,7 +2646,7 @@ const zhCN: Translations = {
   account_id_b64_label: "用于遥控游戏",
   users_account_id_placeholder: "留空则生成新的随机 ID",
   users_replace: "替换该用户已有的账号 ID",
-  users_replace_hint: "仅限你之前自己设置的账号 ID：PSN 账号本身的 ID 被替换后将无法使用。",
+  users_replace_hint: "仅限你之前自己设置的账号 ID：PSN 账号本身的 ID 被替换后将无法使用。用它购买的游戏和视频也可能无法使用。",
   users_untested: "尚未在 PS4 上试过。",
   users_activated_done: "{name} 已用账号 ID {id} 激活。如果遥控游戏还看不到它，请重启 PS4。",
   users_backups_title: "账号备份",

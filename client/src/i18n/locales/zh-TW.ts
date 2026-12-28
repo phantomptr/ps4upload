@@ -2646,7 +2646,7 @@ const zhTW: Translations = {
   account_id_b64_label: "用於遙控遊玩",
   users_account_id_placeholder: "留空則產生新的隨機 ID",
   users_replace: "取代該使用者已有的帳號 ID",
-  users_replace_hint: "僅限你之前自行設定的帳號 ID：PSN 帳號本身的 ID 被取代後將無法使用。",
+  users_replace_hint: "僅限你之前自行設定的帳號 ID：PSN 帳號本身的 ID 被取代後將無法使用。用它購買的遊戲和影片也可能無法使用。",
   users_untested: "尚未在 PS4 上試過。",
   users_activated_done: "{name} 已用帳號 ID {id} 啟用。如果遙控遊玩還看不到它，請重新啟動 PS4。",
   users_backups_title: "帳號備份",

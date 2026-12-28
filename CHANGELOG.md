@@ -11,6 +11,8 @@ What's new in PS4Upload, written for humans.
   can't work, and a PS4 saved with it goes back to port 9021.
 - **"The PS4 stopped answering" no longer appears because of one missed answer.** Right after a helper
   send, nothing on the PS4 may answer for 20 seconds before the app says so. Not tested on a real PS4 yet.
+- **Replacing a user's account ID now also says that games and videos bought with the old ID can stop
+  working.** PS4Upload never changes an account by itself.
 - **Cheats from newer cheat files find the right place in the game.** Such a file describes a place in a
   new way, and PS4Upload took a part of it for something else, so the cheat could not be turned on. Today
   that is one file, for Blasphemous 2 (CUSA44317) version 01.05. Not tested on a real PS4 yet.

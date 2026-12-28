@@ -2646,7 +2646,7 @@ const hi: Translations = {
   account_id_b64_label: "रिमोट प्ले के लिए",
   users_account_id_placeholder: "नई रैंडम ID के लिए खाली छोड़ें",
   users_replace: "इस यूज़र की मौजूदा अकाउंट ID बदलें",
-  users_replace_hint: "सिर्फ़ उस अकाउंट ID के लिए जो आपने पहले खुद सेट की थी: PSN अकाउंट की अपनी ID बदलने पर काम करना बंद कर देती है।",
+  users_replace_hint: "सिर्फ़ उस अकाउंट ID के लिए जो आपने पहले खुद सेट की थी: PSN अकाउंट की अपनी ID बदलने पर काम करना बंद कर देती है। उससे खरीदे गए गेम और वीडियो भी काम करना बंद कर सकते हैं।",
   users_untested: "अभी PS4 पर आज़माया नहीं गया।",
   users_activated_done: "{name} अकाउंट ID {id} के साथ एक्टिवेट हो गया। अगर Remote Play इसे अभी नहीं देख रहा, तो PS4 रीस्टार्ट करें।",
   users_backups_title: "अकाउंट बैकअप",

@@ -2646,7 +2646,7 @@ const id: Translations = {
   account_id_b64_label: "untuk Remote Play",
   users_account_id_placeholder: "Biarkan kosong untuk ID acak baru",
   users_replace: "Ganti ID akun yang sudah dimiliki pengguna ini",
-  users_replace_hint: "Hanya untuk ID akun yang Anda atur sebelumnya: ID asli akun PSN berhenti berfungsi jika Anda menggantinya.",
+  users_replace_hint: "Hanya untuk ID akun yang Anda atur sebelumnya: ID asli akun PSN berhenti berfungsi jika Anda menggantinya. Game dan video yang dibeli dengannya juga bisa berhenti berfungsi.",
   users_untested: "Belum dicoba di PS4.",
   users_activated_done: "{name} aktif dengan ID akun {id}. Mulai ulang PS4 jika Remote Play belum melihatnya.",
   users_backups_title: "Cadangan akun",

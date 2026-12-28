@@ -2646,7 +2646,7 @@ const es: Translations = {
   account_id_b64_label: "para Remote Play",
   users_account_id_placeholder: "Déjalo vacío para uno nuevo al azar",
   users_replace: "Reemplazar el ID de cuenta que ya tiene este usuario",
-  users_replace_hint: "Solo para un ID de cuenta que pusiste tú antes: el ID propio de una cuenta de PSN deja de funcionar si lo reemplazas.",
+  users_replace_hint: "Solo para un ID de cuenta que pusiste tú antes: el ID propio de una cuenta de PSN deja de funcionar si lo reemplazas. Los juegos y vídeos comprados con él también pueden dejar de funcionar.",
   users_untested: "Aún no se ha probado en una PS4.",
   users_activated_done: "{name} está activado con el ID de cuenta {id}. Reinicia la PS4 si Remote Play todavía no lo ve.",
   users_backups_title: "Copias de las cuentas",

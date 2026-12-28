@@ -2646,7 +2646,7 @@ const tr: Translations = {
   account_id_b64_label: "Remote Play için",
   users_account_id_placeholder: "Yeni rastgele bir kimlik için boş bırakın",
   users_replace: "Bu kullanıcının mevcut hesap kimliğini değiştir",
-  users_replace_hint: "Yalnızca daha önce kendiniz ayarladığınız bir kimlik için: bir PSN hesabının kendi kimliği değiştirilirse çalışmaz.",
+  users_replace_hint: "Yalnızca daha önce kendiniz ayarladığınız bir kimlik için: bir PSN hesabının kendi kimliği değiştirilirse çalışmaz. Onunla satın alınan oyunlar ve videolar da çalışmayabilir.",
   users_untested: "Henüz bir PS4'te denenmedi.",
   users_activated_done: "{name}, {id} hesap kimliğiyle etkinleştirildi. Remote Play onu henüz görmüyorsa PS4'ü yeniden başlatın.",
   users_backups_title: "Hesap yedekleri",

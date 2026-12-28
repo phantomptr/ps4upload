@@ -2646,7 +2646,7 @@ const ptBR: Translations = {
   account_id_b64_label: "para a Reprodução Remota",
   users_account_id_placeholder: "Deixe vazio para um novo aleatório",
   users_replace: "Substituir o ID de conta que este usuário já tem",
-  users_replace_hint: "Só para um ID de conta que você definiu antes: o ID próprio de uma conta PSN para de funcionar se você o substituir.",
+  users_replace_hint: "Só para um ID de conta que você definiu antes: o ID próprio de uma conta PSN para de funcionar se você o substituir. Jogos e vídeos comprados com ele também podem parar de funcionar.",
   users_untested: "Ainda não testado em um PS4.",
   users_activated_done: "{name} está ativado com o ID de conta {id}. Reinicie o PS4 se a Reprodução Remota ainda não o vir.",
   users_backups_title: "Backups das contas",

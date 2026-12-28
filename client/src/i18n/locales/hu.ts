@@ -2646,7 +2646,7 @@ const hu: Translations = {
   account_id_b64_label: "Remote Playhez",
   users_account_id_placeholder: "Hagyd üresen egy új, véletlenszerűhöz",
   users_replace: "A felhasználó meglévő fiókazonosítójának cseréje",
-  users_replace_hint: "Csak korábban általad beállított azonosítóhoz: egy PSN-fiók saját azonosítója nem működik tovább, ha lecseréled.",
+  users_replace_hint: "Csak korábban általad beállított azonosítóhoz: egy PSN-fiók saját azonosítója nem működik tovább, ha lecseréled. A vele vásárolt játékok és videók is leállhatnak.",
   users_untested: "PS4-en még nincs kipróbálva.",
   users_activated_done: "{name} aktiválva, fiókazonosító: {id}. Indítsd újra a PS4-et, ha a Remote Play még nem látja.",
   users_backups_title: "Fiókmentések",

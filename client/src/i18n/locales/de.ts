@@ -2646,7 +2646,7 @@ const de: Translations = {
   account_id_b64_label: "für Remote Play",
   users_account_id_placeholder: "Leer lassen für eine neue zufällige ID",
   users_replace: "Die Konto-ID ersetzen, die dieser Benutzer schon hat",
-  users_replace_hint: "Nur für eine Konto-ID, die du selbst gesetzt hast: Die eigene ID eines PSN-Kontos funktioniert nicht mehr, wenn du sie ersetzt.",
+  users_replace_hint: "Nur für eine Konto-ID, die du selbst gesetzt hast: Die eigene ID eines PSN-Kontos funktioniert nicht mehr, wenn du sie ersetzt. Auch damit gekaufte Spiele und Videos können dann nicht mehr funktionieren.",
   users_untested: "Noch nicht auf einer PS4 ausprobiert.",
   users_activated_done: "{name} ist mit der Konto-ID {id} aktiviert. Starte die PS4 neu, falls Remote Play den Benutzer noch nicht sieht.",
   users_backups_title: "Konto-Sicherungen",

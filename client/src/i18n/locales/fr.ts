@@ -2646,7 +2646,7 @@ const fr: Translations = {
   account_id_b64_label: "pour Remote Play",
   users_account_id_placeholder: "Laisser vide pour un nouveau au hasard",
   users_replace: "Remplacer l’identifiant de compte que cet utilisateur a déjà",
-  users_replace_hint: "Uniquement pour un identifiant que vous avez défini vous-même : l’identifiant propre d’un compte PSN cesse de fonctionner si vous le remplacez.",
+  users_replace_hint: "Uniquement pour un identifiant que vous avez défini vous-même : l’identifiant propre d’un compte PSN cesse de fonctionner si vous le remplacez. Les jeux et vidéos achetés avec lui peuvent aussi cesser de fonctionner.",
   users_untested: "Pas encore essayé sur une PS4.",
   users_activated_done: "{name} est activé avec l’identifiant de compte {id}. Redémarrez la PS4 si Remote Play ne le voit pas encore.",
   users_backups_title: "Copies des comptes",
