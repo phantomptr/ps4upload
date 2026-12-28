@@ -6,6 +6,13 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Cheats from newer cheat files find the right place in the game.** Such a file describes a place in a
+  new way, and PS4Upload took a part of it for something else, so the cheat could not be turned on. Today
+  that is one file, for Blasphemous 2 (CUSA44317) version 01.05. Not tested on a real PS4 yet.
+- **iPhone and iPad: the app keeps asking for the controller while you play.** It asked only when Remote
+  Play opened or the stream started, which can be too early after the app was started again. The log now
+  says which controllers it sees. Not tested on a real iPad yet.
+
 ## 14.0.14
 
 - **You can set a game's play time yourself.** PS4Upload only counts what it sees running, so hours from

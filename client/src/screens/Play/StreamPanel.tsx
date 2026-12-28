@@ -73,6 +73,7 @@ import {
   setWindowFullscreen,
   unlockOrientation,
   useMedia,
+  watchControllers,
 } from "./immersive";
 import { MicBarButton } from "./MicControl";
 import { fitName, PlayMenu, VolumeSlider } from "./PlayMenu";
@@ -109,7 +110,7 @@ import { GamePanel } from "./game/GamePanel";
 import { useRunningGame } from "./game/runningGame";
 import { ALL_GAMES, rpControls, useGameControlsStore } from "../../state/gameControls";
 import { phoneMotionAvailable, reopenMotionControllers, setPhoneMotion } from "../../lib/rpMotion";
-import { justEnded } from "../../state/remotePlay";
+import { justEnded, rpGamepads } from "../../state/remotePlay";
 
 import { mouseMoved } from "../../lib/gameControls";
 import { captureDelta, isCaptured, releaseCapture, requestCapture, subscribeCapture } from "../../lib/pointerCapture";
@@ -599,6 +600,7 @@ export function StreamPanel({
   // show and whenever a stream starts here.
   useEffect(() => {
     void focusForControllers();
+    return running ? watchControllers(rpGamepads) : undefined;
   }, [running]);
   // iOS and the Mac app: the PS button goes to the console during a stream, not to the system's
   // Games overlay. A controller paired later gets the same.
