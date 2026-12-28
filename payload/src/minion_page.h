@@ -29,6 +29,7 @@ typedef struct {
     char token[33];   /* the token this session's forms carry */
     int app;          /* shown in the PS4Upload Minion app's own window (cookie minionapp) */
     int answered;     /* a response was written */
+    char keep[320];   /* a whole "Set-Cookie: ...\r\n" line of the screen's own, sent with the answer; "" none */
 } mpg_t;
 
 /* The screens, in the order the top bar lists them. */
