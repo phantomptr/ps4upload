@@ -6,6 +6,30 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **You can set a game's play time yourself.** PS4Upload only counts what it sees running, so hours from
+  before were missing. Press **Edit** next to the play time on the game's page and type the total. New
+  play is added to it, and one press goes back to what was counted. Nothing changes on the PS4. Not
+  tested on a real PS4 yet.
+- **Play time is the same on every device that uses the same PS4Upload,** for example two browsers with
+  the Docker version. Each one only showed what it had seen itself.
+- **A computer you rename shows its new name on the PS4 within seconds.** The PS4 often kept the old name
+  until the app had something else to tell it. Not tested on a real PS4 yet.
+- **Properties of a folder in Files shows its size at once if it was measured before.** You had to press
+  **Measure** again.
+- **Save backups work into a network share on a Mac.** They could fail with "Operation not supported",
+  although every byte was written. The same is fixed for packages you make and files copied into a share.
+  Not tested with a real Mac share.
+- **Health Check keeps its last result.** With the PS4 off, or after a crash, you still see what needed
+  attention and when it was checked.
+- **Files on a phone shows more at once.** The rows are one flat list with larger icons and the date on
+  the right, and the bottom bar is lower on every page.
+- **The PS4Upload logo can't turn into a question mark on a Mac.** It's part of the app now instead of a
+  file that has to load.
+- **The log says where the signal to wake a PS4 went,** also without detailed logs. That helps to find
+  out why a PS4 stays asleep.
+
+## 14.0.12
+
 - **A download from the PS4 goes on after the PS4 went silent.** The app keeps the part it has, waits
   up to half an hour for the PS4 to answer again, and then gets only the rest. Before, it gave up
   after two minutes and threw the part away. A folder, which comes as a zip, still starts over.

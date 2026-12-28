@@ -1,3 +1,4 @@
+import { AppLogo } from "../components/AppLogo";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
@@ -206,7 +207,7 @@ function Sidebar() {
           title={tr("about")}
           className={`flex min-w-0 items-center gap-3 rounded-full ${collapsed ? "justify-center" : "flex-1"}`}
         >
-          <img src="./logo-square.png" alt="" className={`shrink-0 rounded-[22%] ${collapsed ? "h-[34px] w-[34px]" : "h-[38px] w-[38px]"}`} />
+          <AppLogo className={`shrink-0 rounded-[22%] ${collapsed ? "h-[34px] w-[34px]" : "h-[38px] w-[38px]"}`} />
           {!collapsed && (
             <span className="min-w-0">
               <span className="block truncate text-[1.25rem] leading-tight font-semibold tracking-[-0.02em]">PS4Upload</span>
@@ -317,7 +318,7 @@ function PhoneNav() {
     <nav
       aria-label={tr("nav_label")}
       data-bottom-nav
-      className="glass-float elev-2 fixed inset-x-3 bottom-[calc(var(--safe-bottom)_+_0.6rem)] z-40 flex h-16 items-stretch justify-around gap-0.5 rounded-full p-1.5 md:hidden"
+      className="glass-float elev-2 fixed inset-x-3 bottom-[calc(var(--safe-bottom)_+_var(--nav-bar-gap))] z-40 flex h-(--nav-bar-h) items-stretch justify-around gap-0.5 rounded-full p-1 md:hidden"
     >
       {[...items, { to: MORE_ROUTE, key: "nav_more", icon: LayoutGrid }].map((item) => {
         const Icon = item.icon;

@@ -886,6 +886,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/ps4/play-history", get(play_history::get))
         .route("/api/ps4/play-history/reset", post(play_history::reset))
+        .route("/api/ps4/play-history/total", post(play_history::set_total))
         .route("/api/ps4/power", post(api::power))
         .route("/api/ps4/power/tick", post(api::power_tick))
         .route("/api/ps4/power/wake-login", post(wake_login::wake_login))

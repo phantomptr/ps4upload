@@ -777,7 +777,7 @@ fn copy_file(
         *done += n as u64;
         progress(*done, total);
     }
-    dst.sync_all().map_err(|e| io(to, e))?;
+    ps4upload_fpkg::durable::sync_all(&dst).map_err(|e| io(to, e))?;
     drop(dst);
     let _ = std::fs::set_permissions(to, src_meta.permissions());
     let on_disk = std::fs::metadata(to).map_err(|e| io(to, e))?.len();

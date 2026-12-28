@@ -599,8 +599,17 @@ async fn the_play_time_is_what_the_engine_saw() {
     let (code, v) = req(a, "GET", history, b"").await;
     assert_eq!(
         (code, v),
-        (200, json!({"titles": [], "since": null, "hours": []}))
+        (
+            200,
+            json!({"titles": [], "kept": false, "since": null, "hours": []})
+        )
     );
+    let total = "/api/ps4/play-history/total";
+    let set = |secs: serde_json::Value| {
+        body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "secs": secs}))
+    };
+    let (code, v) = req(a, "POST", total, &set(json!(5))).await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("not_seen")));
     let started = std::time::Instant::now();
     // Three devices at once, for a while.
     for _ in 0..12 {
@@ -621,6 +630,24 @@ async fn the_play_time_is_what_the_engine_saw() {
     assert!(hour["secs"]["CUSA00001"].is_u64() && v["since"].is_u64());
     let last_year = format!("{history}&to=1700000000");
     assert_eq!(req(a, "GET", &last_year, b"").await.1["titles"], json!([]));
+    // The whole time set by hand, and back to what was counted.
+    let (_, v) = req(a, "GET", history, b"").await;
+    assert_eq!(
+        (&v["kept"], &v["titles"][0]["chosen"]),
+        (&json!(true), &json!(false))
+    );
+    let (code, v) = req(a, "POST", total, &set(json!(360_000))).await;
+    assert_eq!((code, &v["chosen"]), (200, &json!(true)), "{v}");
+    let (_, v) = req(a, "GET", history, b"").await;
+    assert!(v["titles"][0]["total_secs"].as_u64().unwrap() >= 360_000);
+    assert!(v["titles"][0]["secs"].as_u64().unwrap() < 360_000);
+    let (code, v) = req(a, "POST", total, &set(json!(null))).await;
+    assert_eq!((code, &v["chosen"]), (200, &json!(false)), "{v}");
+    assert!(v["total_secs"].as_u64().unwrap() < 360_000);
+    let bad_id = body(json!({"addr": "127.0.0.1", "title_id": "../x"}));
+    assert_eq!(req(a, "POST", total, &bad_id).await.0, 400);
+    let too_long = set(json!(360_000_001));
+    assert_eq!(req(a, "POST", total, &too_long).await.0, 400);
     let (code, _) = req(
         a,
         "POST",

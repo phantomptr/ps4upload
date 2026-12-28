@@ -128,6 +128,30 @@ test("Health sets the clock in one click, and deletes leftover files only after 
   expect(errors).toEqual([]);
 });
 
+test("Health keeps what the last check found for when the PS4 does not answer", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let up = true;
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/status" && !up) return { body: { ok: false } };
+    if (path === "/api/ps4/health/junk") return { body: { findings: [], total_bytes: 0 } };
+    return undefined;
+  });
+  await openScreen(page, "/connection?tab=health", "Health Check");
+  await expect(page.getByTestId("health-fix-clock")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem("ps4upload.health.last.v1"))).toContain("health_clock_ahead");
+  const last = page.locator("section", { has: page.getByRole("heading", { name: /^Last check: / }) });
+  await expect(last).toHaveCount(0);
+
+  up = false;
+  await page.reload();
+  await expect(last.getByTestId("health-check-clock")).toBeVisible();
+  // Nothing in it acts on a PS4 that is not there.
+  await expect(last.getByRole("button")).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/health.png` });
+  expect(errors).toEqual([]);
+});
+
 test("Clean up finds space no file uses on a USB drive", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

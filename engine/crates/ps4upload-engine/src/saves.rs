@@ -295,7 +295,7 @@ pub(crate) async fn copy_file(
         if off == size && (now.size, now.mtime) == (size, mtime) {
             // On the disk, not only handed to the system: a power cut must not leave a backup
             // that looks whole.
-            file.sync_all().await.map_err(here)?;
+            on_disk(&file).await.map_err(here)?;
             return Ok(Some(off));
         }
         drop(file);
@@ -586,8 +586,22 @@ async fn write_backup(
     file.write_all(&manifest)
         .await
         .map_err(|e| backup_io(&path, e))?;
-    file.sync_all().await.map_err(|e| backup_io(&path, e))?;
+    on_disk(&file).await.map_err(|e| backup_io(&path, e))?;
     Ok((files, bytes))
+}
+
+/// `file` flushed to the disk, also where the backup folder is a network share: a Mac says "not
+/// supported" there, with every byte written (`durable`).
+pub(crate) async fn on_disk(file: &tokio::fs::File) -> std::io::Result<()> {
+    match file.sync_all().await {
+        Err(e) if ps4upload_fpkg::durable::cannot_flush(&e) => {
+            let file = file.try_clone().await?.into_std().await;
+            tokio::task::spawn_blocking(move || ps4upload_fpkg::durable::sync_all(&file))
+                .await
+                .map_err(std::io::Error::other)?
+        }
+        done => done,
+    }
 }
 
 #[derive(Deserialize)]

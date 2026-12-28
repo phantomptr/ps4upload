@@ -43,8 +43,9 @@ export function playPeriods(now = new Date()): PlayPeriod[] {
 
 /** Null when nothing was counted in that period. `names`: for the games the engine has none for. */
 export function playCard(h: PlayHistory, period: PlayPeriod, names: ReadonlyMap<string, string> = new Map(), rows = 5): PlayCard | null {
-  const played = h.titles
-    .filter((t) => t.secs >= MIN_SECS)
+  const all = period === "all";
+  const titles = h.titles.map((t) => ({ ...t, secs: all ? t.total : t.secs })).filter((t) => t.secs >= MIN_SECS);
+  const played = titles
     .map((t) => ({ titleId: t.titleId, name: t.name?.trim() || names.get(t.titleId) || t.titleId, secs: t.secs }))
     .sort((a, b) => b.secs - a.secs || a.name.localeCompare(b.name));
   if (played.length === 0) return null;
@@ -53,7 +54,8 @@ export function playCard(h: PlayHistory, period: PlayPeriod, names: ReadonlyMap<
     secs: played.reduce((n, t) => n + t.secs, 0),
     games: played.length,
     top: played.slice(0, rows).map((t) => ({ ...t, share: t.secs / played[0].secs })),
-    since: h.since !== null && (from === undefined || h.since > from) ? h.since : null,
+    // A time set by hand is from before anything was counted.
+    since: !(all && titles.some((t) => t.chosen)) && h.since !== null && (from === undefined || h.since > from) ? h.since : null,
   };
 }
 

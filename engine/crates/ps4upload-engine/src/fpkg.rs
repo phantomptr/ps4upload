@@ -1573,7 +1573,7 @@ fn make(
         },
         &job.cancel,
     )?;
-    file.sync_all()?;
+    ps4upload_fpkg::durable::sync_all(&file)?;
     drop(file);
     tree.release();
     job.stage.store(Stage::Verify as u8, Ordering::Relaxed);

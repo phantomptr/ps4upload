@@ -88,7 +88,7 @@ export function PhoneRunningPill() {
   return (
     <Link
       to="/tasks"
-      className="glass-bar fixed inset-x-6 bottom-[calc(5.25rem+var(--safe-bottom))] z-20 flex items-center gap-2 rounded-full border border-[var(--glass-edge)] px-4 py-2 text-sm shadow-[var(--shadow-2)] md:hidden"
+      className="glass-bar fixed inset-x-6 bottom-[calc(var(--safe-bottom)_+_var(--nav-bar-gap)_+_var(--nav-bar-h)_+_0.5rem)] z-20 flex items-center gap-2 rounded-full border border-[var(--glass-edge)] px-4 py-2 text-sm shadow-[var(--shadow-2)] md:hidden"
     >
       <ActivityIcon className="h-4 w-4 shrink-0 text-[var(--color-accent-bright)]" aria-hidden />
       <span className="min-w-0 flex-1 truncate">

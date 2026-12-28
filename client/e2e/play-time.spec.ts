@@ -70,3 +70,60 @@ test("nothing counted yet is said, and a play time that can't be read can be tri
   await expect(play.getByText("Nothing was counted in this time yet.")).toBeVisible();
   await expect(page.getByTestId("play-time-save")).toBeDisabled();
 });
+
+test("a game's play time can be set by hand, and put back to what was counted", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/icon|Failed to load resource/);
+  await seedConsole(page);
+  const title = { title_id: "CUSA00002", name: "Kart night", secs: 3600, total_secs: 3600, chosen: false };
+  const sets: unknown[] = [];
+  const game = {
+    title_id: "CUSA00002",
+    name: "Kart night",
+    state: "installed",
+    installed: { version: "01.00", location: "internal", size: 30e9, add_ons: 0 },
+    newest_version: null,
+    copies: [],
+    add_ons: [],
+    missing_add_ons: 0,
+    size: 0,
+    reclaimable: 0,
+    install_next: [],
+    install_next_size: 0,
+    ps4: true,
+  };
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA00002") return { body: game };
+    if (path === "/api/ps4/play-history") return { body: { titles: [title], kept: true, since: 1_798_000_000, hours: [] } };
+    if (path !== "/api/ps4/play-history/total") return undefined;
+    const b = req.postDataJSON() as { title_id: string; secs: number | null };
+    sets.push([b.title_id, b.secs]);
+    Object.assign(title, { total_secs: b.secs ?? title.secs, chosen: b.secs !== null });
+    return { body: { title_id: b.title_id, total_secs: title.total_secs, chosen: title.chosen } };
+  });
+  await page.goto("/#/games/CUSA00002");
+  const played = page.getByTestId("game-played");
+  await expect(played).toContainText("Played 1h 0m");
+  await page.getByTestId("game-played-edit").click();
+  const edit = page.getByTestId("play-time-edit");
+  await expect(edit.getByLabel("Hours")).toHaveValue("1");
+  await edit.getByLabel("Minutes").fill("75");
+  await expect(edit.getByRole("button", { name: "Save" })).toBeDisabled();
+  await edit.getByLabel("Hours").fill("250");
+  await edit.getByLabel("Minutes").fill("30");
+  // Over the whole page, not inside the game's header, which cut it off.
+  const box = await page.getByRole("dialog").locator("xpath=ancestor-or-self::*[contains(@class,'fixed')][1]").boundingBox();
+  expect(box).toMatchObject({ x: 0, y: 0, ...page.viewportSize() });
+  await page.screenshot({ path: "../output/playwright/play-time-edit.png" });
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  await expect(played).toContainText("Played 250h 30m");
+  await page.getByTestId("game-played-edit").click();
+  await edit.getByRole("button", { name: "Use what PS4Upload counted (1h 0m)" }).click();
+  await expect(played).toContainText("Played 1h 0m");
+  expect(sets).toEqual([
+    ["CUSA00002", 901_800],
+    ["CUSA00002", null],
+  ]);
+  expect(errors).toEqual([]);
+});

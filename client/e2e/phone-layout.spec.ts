@@ -100,6 +100,37 @@ for (const lang of ["de", "ru", "hu", "pl", "fr"]) {
   });
 }
 
+test("Files is one flat list: rows a finger can press, each with its date, clear of the low bottom bar", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const entries = [
+    { name: "a-folder", kind: "dir", size: 0, mtime: 1765000000 },
+    { name: "A-long-name-that-needs-two-lines-CUSA12345-A0100-V0100.pkg", kind: "file", size: 4096, mtime: 1765000000 },
+    ...Array.from({ length: 30 }, (_, i) => ({ name: `file-${i}.bin`, kind: "file", size: 2048, mtime: 1765000000 })),
+  ];
+  await mockEngine(page, (path) => (path === "/api/ps4/fs/list" ? { body: { path: "/data", entries, more: false } } : undefined));
+  await page.goto("/#/files?path=%2Fdata");
+  const rows = shown(page).locator("[data-files-rows] > li");
+  await expect(rows).toHaveCount(entries.length);
+  const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await rows.nth(i).boundingBox())!));
+  for (const [i, b] of boxes.entries()) {
+    expect(b.height, `row ${i}`).toBeGreaterThanOrEqual(48);
+    if (i) expect(b.y - (boxes[i - 1].y + boxes[i - 1].height), `gap before row ${i}`).toBeLessThan(1);
+    await expect(rows.nth(i).locator('[data-testid="files-row-date"]:visible')).toHaveCount(1);
+  }
+  expect(boxes[2].height).toBeLessThanOrEqual(56);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/files.png` });
+  // The last row stops above the bar, which is low.
+  await rows.last().scrollIntoViewIfNeeded();
+  await shown(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  const bar = (await page.locator("[data-bottom-nav]").boundingBox())!;
+  expect(bar.height).toBeLessThanOrEqual(60);
+  const end = (await rows.last().boundingBox())!;
+  expect(end.y + end.height).toBeLessThanOrEqual(bar.y);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
 test("a dialog's buttons are not under the bottom bar", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

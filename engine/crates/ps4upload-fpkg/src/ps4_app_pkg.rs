@@ -144,7 +144,7 @@ pub fn build(folder: &Path, out: &Path, time: Option<i64>) -> Result<(Written, P
             &mut |_, _, _| {},
             &cancel,
         )?;
-        file.sync_all()?;
+        crate::durable::sync_all(&file)?;
         drop(file);
         ps4_pkg_write::read_back(&partial, &written, &mut |_, _| {}, &cancel)?;
         Ok(written)

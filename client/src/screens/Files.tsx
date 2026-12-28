@@ -1597,12 +1597,16 @@ function Browser({
         {listing.state === "ok" && entries.length > 0 && (
           // What a row shows goes by the list's own width (@container), not the window's: beside
           // the sidebar in a narrow window the list is as narrow as a phone's.
-          <ul className="@container flex flex-col gap-1.5">
+          <ul className="@container flex flex-col gap-1.5 phone:gap-0" data-files-rows="">
             {entries.map((e) => {
               const full = join(path, e.name);
               const Icon = e.kind === "dir" ? Folder : e.kind === "link" ? Link2 : FileIcon;
               const opens = e.kind !== "file";
               const isPicked = selectedHere.has(e.name);
+              // A phone's row ends with when it was changed: under the name beside the size, or
+              // beside the name where there is no size to give (a folder never measured).
+              const sized = e.kind === "file" || (e.kind === "dir" && !!folderSizes.of(e.name));
+              const day = e.mtime ? formatDate(e.mtime * 1000, "date", lang) : "";
               return (
                 <li
                   key={e.name}
@@ -1615,9 +1619,11 @@ function Browser({
                   }}
                   className={clsx(
                     "flex items-center gap-3 rounded-[var(--radius-card)] border px-3 py-2 sm:px-4",
+                    // A phone has one flat list, a line between the rows, as low as a finger allows.
+                    "phone:min-h-12 phone:rounded-none phone:border-x-0 phone:border-t-0 phone:px-1 phone:py-1",
                     isPicked
                       ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
-                      : "border-[var(--glass-edge)] bg-[var(--color-surface-raised)] hover:bg-[var(--color-float)]",
+                      : "border-[var(--glass-edge)] bg-[var(--color-surface-raised)] hover:bg-[var(--color-float)] phone:bg-transparent",
                   )}
                 >
                   <input
@@ -1630,7 +1636,7 @@ function Browser({
                   />
                   <Icon
                     className={clsx(
-                      "h-5 w-5 shrink-0",
+                      "h-5 w-5 shrink-0 phone:h-7 phone:w-7 phone:stroke-[1.5]",
                       e.kind === "dir" ? "text-[var(--color-accent-bright)]" : "text-[var(--color-muted)]",
                     )}
                     aria-hidden
@@ -1652,10 +1658,16 @@ function Browser({
                         {e.name}
                       </span>
                     )}
-                    <span className="block text-xs text-[var(--color-muted)] @md:hidden">
-                      {sizeText(e)}
+                    <span className={clsx("flex items-center gap-2 text-xs text-[var(--color-muted)] @md:hidden", !sized && "phone:hidden")}>
+                      <span>{sizeText(e)}</span>
+                      {day && <span className="ms-auto hidden phone:inline" data-testid="files-row-date">{day}</span>}
                     </span>
                   </div>
+                  {day && !sized && (
+                    <span className="hidden shrink-0 text-xs text-[var(--color-muted)] phone:inline @md:hidden" data-testid="files-row-date">
+                      {day}
+                    </span>
+                  )}
                   <span className="w-24 shrink-0 text-end text-xs text-[var(--color-muted)] @max-md:hidden" dir="ltr">
                     {sizeText(e)}
                   </span>
@@ -1830,7 +1842,7 @@ function Browser({
           }}
         />
       )}
-      {ask?.kind === "props" && <PropertiesDialog dir={path} entry={ask.entry} lang={lang} addr={addr} onClose={() => setAsk(null)} />}
+      {ask?.kind === "props" && <PropertiesDialog dir={path} entry={ask.entry} known={folderSizes.of(ask.entry.name)} lang={lang} addr={addr} onClose={() => setAsk(null)} />}
       {ask?.kind === "unzip" && (
         <UnzipDialog
           addr={addr}

@@ -515,10 +515,7 @@ fn other_ways(to: SocketAddr) -> Vec<Ipv4Addr> {
     let SocketAddr::V4(dst) = to else {
         return Vec::new();
     };
-    let usual = UdpSocket::bind("0.0.0.0:0")
-        .and_then(|s| s.connect(to).and_then(|()| s.local_addr()))
-        .map(|a| a.ip())
-        .ok();
+    let usual = usual_way(to);
     let mut out: Vec<Ipv4Addr> = Vec::new();
     for i in if_addrs::get_if_addrs().unwrap_or_default() {
         if let if_addrs::IfAddr::V4(v4) = &i.addr {
@@ -532,6 +529,14 @@ fn other_ways(to: SocketAddr) -> Vec<Ipv4Addr> {
         }
     }
     out
+}
+
+/// The address the system sends to `to` from.
+fn usual_way(to: SocketAddr) -> Option<std::net::IpAddr> {
+    UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect(to).and_then(|()| s.local_addr()))
+        .map(|a| a.ip())
+        .ok()
 }
 
 /// `dst` is another device in the network of `ip`/`mask`.
@@ -551,7 +556,21 @@ fn send_wake(packet: Vec<u8>, addr: SocketAddr, gap: Duration) -> Result<()> {
         let mut sent = Err(anyhow!("no way"));
         for s in ways {
             match s.send_to(&packet, addr) {
-                Ok(_) => sent = Ok(()),
+                Ok(_) => {
+                    // Once per way, in every log: a PS4 that stays asleep is often one this
+                    // computer sends to from the wrong network.
+                    if n == 1 {
+                        let from = s
+                            .local_addr()
+                            .ok()
+                            .map(|a| a.ip())
+                            .filter(|ip| !ip.is_unspecified())
+                            .or_else(|| usual_way(addr))
+                            .map_or_else(|| "?".into(), |ip| ip.to_string());
+                        crate::clog!(Info, "wake", "ddp: WAKEUP sent to {addr} from {from}");
+                    }
+                    sent = Ok(());
+                }
                 Err(e) => {
                     let from = s.local_addr().map(|a| a.to_string()).unwrap_or_default();
                     crate::clog!(Debug, "wake", "ddp: {addr}: WAKEUP {n} from {from}: {e}");

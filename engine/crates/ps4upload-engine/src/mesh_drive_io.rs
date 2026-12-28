@@ -389,7 +389,7 @@ pub mod fs_ops {
         let mut f = std::io::BufWriter::new(std::fs::File::create(to)?);
         read_whole(addr, path, cancel, |b| Ok(f.write_all(b)?))?;
         f.flush()?;
-        f.get_ref().sync_all()?;
+        ps4upload_fpkg::durable::sync_all(f.get_ref())?;
         Ok(())
     }
 

@@ -1282,6 +1282,30 @@ test("a folder's Properties can measure its size on the PS4", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test("Properties of a folder that was measured before says its size at once", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "games", kind: "dir", size: 0, mtime: 1765000000 }], more: false } };
+    if (path === "/api/ps4/folder-sizes")
+      return {
+        body: {
+          dir: "/data",
+          self: null,
+          children: { games: { bytes: 5_000_000_000, files: 12, measured_at_ms: 1765000000000, source: "measured", partial: false } },
+          queue: { rev: 1, running: null, queued: [], last_error: null, keep_fresh: false },
+        },
+      };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for games" }).click();
+  await page.getByRole("menuitem", { name: "Properties" }).click();
+  await expect(page.getByTestId("folder-size")).toContainText("in 12 files");
+  expect(errors).toEqual([]);
+});
+
 test("a payload playlist is made, put in order and kept", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

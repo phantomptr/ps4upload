@@ -9,7 +9,8 @@ import { useNavigate } from "react-router";
 import { Gamepad2 } from "lucide-react";
 import { listGames, type Game } from "../api/engine";
 import { LARGEST_UNPLAYED_LINK } from "../lib/gamesTab";
-import { usePlayTime, type Played } from "../state/playTime";
+import { usePlayed } from "../state/keptPlay";
+import type { Played } from "../state/playTime";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { Callout } from "./Callout";
@@ -22,7 +23,7 @@ export function notPlayed(games: readonly Game[], played: Record<string, Played>
 export function NotPlayedCard({ addr }: { addr: string }) {
   const tr = useTr();
   const navigate = useNavigate();
-  const played = usePlayTime((s) => s.byConsole[addr]);
+  const played = usePlayed(addr);
   const [games, setGames] = useState<Game[] | null>(null);
   useEffect(() => {
     let gone = false;

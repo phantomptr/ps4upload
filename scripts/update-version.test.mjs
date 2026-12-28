@@ -36,6 +36,7 @@ function tree(v, { changelog = "# Changelog\n\n## Unreleased\n\n- Something.\n" 
   put("client/src-tauri/Cargo.toml", `[package]\nname = "d"\nversion = "${v}"\n\n[dependencies]\ntauri = { version = "2" }\n`);
   put("engine/Cargo.toml", `[workspace]\nmembers = []\n\n[workspace.package]\nedition = "2021"\nversion = "${v}"\n\n[workspace.dependencies]\nserde = "1.0"\n`);
   put("engine/Cargo.lock", lock(v));
+  put("engine/fuzz/Cargo.lock", lock(v));
   put("client/src-tauri/Cargo.lock", lock(v));
   if (changelog !== null) put("CHANGELOG.md", changelog);
   return root;
@@ -57,6 +58,7 @@ test("a bump writes every file and leaves registry crates alone", () => {
   assert.equal(JSON.parse(read("client/src-tauri/tauri.conf.json")).version, "../package.json");
   assert.match(read("engine/Cargo.lock"), /name = "anyhow"\nversion = "1.0.99"/);
   assert.match(read("engine/Cargo.lock"), /name = "ps4upload-core"\nversion = "0.2.0"/);
+  assert.match(read("engine/fuzz/Cargo.lock"), /name = "ps4upload-core"\nversion = "0.2.0"/);
   assert.match(read("client/src-tauri/Cargo.toml"), /tauri = \{ version = "2" \}/);
 });
 
@@ -96,7 +98,7 @@ test("lock: counts stale local crates", () => {
 
 test("lock: vendored third-party crates keep their own version", () => {
   const vendored = (name, v) => `[[package]]\nname = "${name}"\nversion = "${v}"\n`;
-  const raw = lock("0.0.2") + "\n" + vendored("unrar", "0.5.8") + "\n" + vendored("sevenz-rust2", "0.23.0");
+  const raw = lock("0.0.2") + "\n" + vendored("unrar", "0.5.8") + "\n" + vendored("sevenz-rust2", "0.23.0") + "\n" + vendored("ps4upload-fuzz", "0.0.0");
   const r = lockLocalCrates(raw, "0.0.2");
   assert.equal(r.stale, 0);
   assert.equal(r.patched, raw);

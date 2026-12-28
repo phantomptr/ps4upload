@@ -3,7 +3,7 @@
  * what to do about it), and the check of the network between this computer and the PS4 with a
  * speed test.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CheckCircle2, CircleDashed, Loader2, RefreshCw, Stethoscope, Trash2, TriangleAlert, Wrench, XCircle } from "lucide-react";
 import {
@@ -22,6 +22,7 @@ import { Dialog } from "../components/Dialog";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { useFormatDate } from "../lib/formatDate";
 import { NetworkCard } from "../components/NetworkCard";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { LOW_SPACE_BYTES, NEARLY_FULL_PCT, driveRows } from "../lib/drives";
@@ -31,6 +32,7 @@ import { helperState, useConsoleStatus } from "../lib/useConsoleStatus";
 import { useEngineVersion } from "../lib/useEngineVersion";
 import type { SavedConsole } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { keepHealth, keptHealth, keptProblems, type KeptHealth } from "../state/keptHealth";
 import { useSelectedConsole } from "../state/selectedConsole";
 
 export default function Health() {
@@ -81,6 +83,13 @@ function HealthView({ ps4 }: { ps4: SavedConsole }) {
     clockOffsetS: clock.value,
     junk: junk.value === undefined ? undefined : junk.value && { count: junk.value.files.length, size: formatBytes(junk.value.totalBytes) },
   });
+
+  // Kept once whole, for when the PS4 is off or has crashed: until it answers again, the page shows
+  // what this check said and when.
+  const said = JSON.stringify(checks);
+  useEffect(() => keepHealth(ps4.addr, JSON.parse(said) as HealthCheck[]), [ps4.addr, said]);
+  const away = status.state !== "checking" && !helper.up;
+  const last = useMemo(() => (away ? keptHealth(ps4.addr) : null), [away, ps4.addr]);
 
   const onFix = async (action: HealthFixAction) => {
     setNote(null);
@@ -135,6 +144,7 @@ function HealthView({ ps4 }: { ps4: SavedConsole }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      {last && <LastCheck kept={last} />}
       <Card
         className="lg:col-span-2"
         icon={Stethoscope}
@@ -172,6 +182,26 @@ function HealthView({ ps4 }: { ps4: SavedConsole }) {
         <NetworkCard addr={ps4.addr} ready={reads} />
       </div>
     </div>
+  );
+}
+
+/** The last whole check, while the PS4 does not answer: what needed attention then. */
+function LastCheck({ kept }: { kept: KeptHealth }) {
+  const tr = useTr();
+  const formatDate = useFormatDate();
+  const problems = keptProblems(kept);
+  return (
+    <Card className="lg:col-span-2" title={tr("health_last_check", { when: formatDate(kept.at) })}>
+      {problems.length === 0 ? (
+        <p className="text-sm">{tr("health_all_good")}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-[var(--color-border)]">
+          {problems.map((c) => (
+            <CheckRow key={c.id} check={c} busy={false} onFix={() => undefined} />
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

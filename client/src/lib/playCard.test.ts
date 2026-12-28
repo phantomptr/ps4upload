@@ -5,13 +5,15 @@ import { periodRange, playCard, playDays, playPeriods } from "./playCard";
 
 const NOW = new Date(2026, 11, 23, 20, 0);
 const at = (...d: [number, number, number, number]) => new Date(...d).getTime();
+const counted = (titleId: string, secs: number, name?: string) => ({ titleId, name, secs, total: secs, chosen: false });
 const h: PlayHistory = {
+  canSet: true,
   since: at(2026, 11, 20, 9),
   titles: [
-    { titleId: "CUSA00002", name: "Kart night", secs: 7200 },
-    { titleId: "CUSA00001", name: "A long adventure", secs: 36_000 },
-    { titleId: "CUSA00003", secs: 3600 },
-    { titleId: "CUSA00004", name: "Opened once", secs: 20 },
+    counted("CUSA00002", 7200, "Kart night"),
+    counted("CUSA00001", 36_000, "A long adventure"),
+    counted("CUSA00003", 3600),
+    counted("CUSA00004", 20, "Opened once"),
   ],
   hours: [
     { at: at(2026, 11, 21, 23), secs: { CUSA00001: 3600 } },
@@ -29,12 +31,19 @@ describe("the play time card", () => {
     expect(c.top[1].share).toBeCloseTo(0.2);
     expect(playCard(h, "all", undefined, 2)?.top).toHaveLength(2);
     expect(playCard(h, "all")?.top[2].name).toBe("CUSA00003");
-    expect(playCard({ titles: [], since: null, hours: [] }, "all")).toBeNull();
+    expect(playCard({ titles: [], canSet: false, since: null, hours: [] }, "all")).toBeNull();
   });
 
   it("says since when only for a period that began before the counting", () => {
     expect(playCard(h, 2026)?.since).toBe(h.since);
     expect(playCard(h, 2027)?.since).toBeNull();
+  });
+
+  it("has the whole time set by hand under all time, and only what was counted in a year", () => {
+    const set = { ...counted("CUSA00005", 0, "Before all this"), total: 360_000, chosen: true };
+    const c = playCard({ ...h, titles: [...h.titles, set] }, "all")!;
+    expect([c.top[0].name, c.secs, c.since]).toEqual(["Before all this", 406_800, null]);
+    expect(playCard({ ...h, titles: [...h.titles, set] }, 2026)?.top[0].name).toBe("A long adventure");
   });
 
   it("asks for this device's own years, and offers last year only while it is fresh", () => {

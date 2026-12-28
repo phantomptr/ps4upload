@@ -3,6 +3,7 @@
  * notifications and the theme switch. On a phone: the PS4 on show and the way to another
  * (layout/ConsoleSwitcher; the app's name until there is one), reload and notifications.
  */
+import { AppLogo } from "../components/AppLogo";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { ArrowLeft, ArrowRight, Moon, Plus, RotateCw, Search, Sun } from "lucide-react";
@@ -182,7 +183,7 @@ export function PhoneTopBar() {
           <ConsoleSwitcherBar />
         ) : (
           <>
-            <img src="./logo-square.png" alt="" className="h-7 w-7 shrink-0 rounded-lg" />
+            <AppLogo className="h-7 w-7 shrink-0 rounded-lg" />
             <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-[-0.02em]">PS4Upload</span>
           </>
         )}
