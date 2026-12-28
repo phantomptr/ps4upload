@@ -89,9 +89,42 @@ typedef struct {
 /* 1 while a backup, put-back or delete runs. Never waits. */
 int ms_busy(void);
 
-/* The whole backups of `tid` on every place there is, newest first (by number, then by name): how many,
- * at most max. */
-int ms_list(const char *tid, ms_entry_t *out, int max);
+/* The whole backups of `tid` on every place there is, newest first (by number, then by name): how many
+ * are in out, at most max (the newest ones). *total (may be NULL): how many there are. */
+int ms_list(const char *tid, ms_entry_t *out, int max, int *total);
+
+/* One game of the Saves screen. */
+typedef struct {
+    char tid[10];
+    uint64_t size;
+    uint32_t users; /* bit i: the i-th user */
+    char name[128]; /* the game's title, else its saves' title, else the title id */
+    int installed;
+    int pinned;
+    int backups;     /* how many, once read */
+    ms_entry_t last; /* the newest, when there is one */
+} ms_title_t;
+
+enum { MS_SORT_LAST, MS_SORT_NAME, MS_SORT_ID, MS_SORT_SIZE };
+/* The pinned games first, then: the one backed up last first (by the PS4's clock; those without a
+ * backup after them, A to Z), A to Z, by title id, or the largest first. */
+void ms_sort(ms_title_t *t, int n, int sort);
+
+/* The pinned games, as the browser keeps them (a cookie): title ids with a '.' between them. Few
+ * enough that the whole Cookie header stays far below what mh_req_t takes: a longer one is dropped,
+ * and the page's session with it. */
+#define MS_PINS_MAX 20
+#define MS_PINS_TEXT (MS_PINS_MAX * 10) /* the text, with its end */
+typedef struct {
+    int n;
+    char tid[MS_PINS_MAX][10];
+} ms_pins_t;
+/* Reads what is a title id, each once; anything else is left out. */
+void ms_pins_read(const char *text, ms_pins_t *p);
+void ms_pins_text(const ms_pins_t *p, char out[MS_PINS_TEXT]);
+int ms_pinned(const ms_pins_t *p, const char *tid);
+/* Pins or unpins: 0, or -1 (MS_PINS_MAX are pinned already, or not a title id). */
+int ms_pin(ms_pins_t *p, const char *tid, int on);
 
 /* Backs up title `tid`'s saves (every user that has some), named `label` (NULL or "": none), where
  * ms_where() says: MS_OK, MS_NOTHING (no saves),

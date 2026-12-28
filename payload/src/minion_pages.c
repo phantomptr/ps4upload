@@ -260,6 +260,7 @@ void mp_send(mpg_t *pg, int status, const char *ctype, const void *body, size_t 
     if (pg->new_sid)
         mb_printf(&h, "Set-Cookie: " SID_COOKIE "=%s; Path=/; HttpOnly; SameSite=Strict\r\n", pg->sid);
     if (pg->app) mb_put(&h, "Set-Cookie: " APP_COOKIE "=1; Path=/; HttpOnly; SameSite=Strict\r\n");
+    mb_put(&h, pg->keep);
     if (extra) mb_put(&h, extra);
     mb_put(&h, "\r\n");
     if (!h.bad) {

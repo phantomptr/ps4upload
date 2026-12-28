@@ -147,7 +147,7 @@ static void test_places_names_delete(void) {
     CHECK((size_t)snprintf(p, sizeof p, "%s/" TID "/%s/" UA, root, r.stamp) < sizeof p);
     CHECK(has(p, "sdimg_SAVE0", "image-1"));
 
-    n = ms_list(TID, e, 8);
+    n = ms_list(TID, e, 8, NULL);
     CHECK(n == 2);
     CHECK(n == 2 && !strcmp(e[0].label, "Chapter 2") && e[0].at == 1 && e[0].seq == 2);
     CHECK(n == 2 && !strcmp(e[1].label, "Chapter 1") && e[1].at == 0 && e[1].seq == 1);
@@ -156,7 +156,7 @@ static void test_places_names_delete(void) {
     put(ua, "sdimg_SAVE0", "image-2");
     sleep(1);
     CHECK(ms_restore(TID, 1, e[0].stamp, &r) == MS_OK && has(ua, "sdimg_SAVE0", "image-1"));
-    n = ms_list(TID, e, 8);
+    n = ms_list(TID, e, 8, NULL);
     CHECK(n == 3 && e[0].at == 0 && strlen(e[0].stamp) > 15 && e[0].seq == 3);
 
     /* delete: only a backup that is there */
@@ -164,12 +164,12 @@ static void test_places_names_delete(void) {
     CHECK(ms_delete(TID, 2, e[0].stamp, &r) == MS_ERR);
     CHECK(ms_delete(TID, 1, e[0].stamp, &r) == MS_ERR); /* not on that drive */
     CHECK(ms_delete(TID, 0, e[0].stamp, &r) == MS_OK);
-    CHECK(ms_list(TID, e, 8) == 2);
+    CHECK(ms_list(TID, e, 8, NULL) == 2);
 
     /* the drive is gone: back to this PS4, its backups are not listed */
     snprintf(p, sizeof p, "rm -rf '%s'", MS_USB_ROOT);
     if (system(p) != 0) fails++;
-    CHECK(ms_where() == 0 && ms_list(TID, e, 8) == 1 && e[0].at == 0);
+    CHECK(ms_where() == 0 && ms_list(TID, e, 8, NULL) == 1 && e[0].at == 0);
 }
 
 /* A backup that was cut off is neither listed nor put back, and the next one sweeps it; a folder
@@ -196,7 +196,7 @@ static void test_cut_off(void) {
     snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s/" UA, OLD);
     mkdirs(p);
     put(p, "sdimg_SAVE0", "old");
-    CHECK(ms_list(TID, e, 8) == 0);
+    CHECK(ms_list(TID, e, 8, NULL) == 0);
     CHECK(ms_restore(TID, 0, CUT, &r) == MS_ERR && strstr(r.why, "cut off"));
     CHECK(ms_restore(TID, 0, OLD, &r) == MS_ERR && strstr(r.why, "cut off"));
     CHECK(has(ua, "sdimg_SAVE0", "image-now") && has(ua, "SAVE0.bin", "key-now"));
@@ -205,13 +205,13 @@ static void test_cut_off(void) {
     CHECK(stat(p, &st) != 0);
     snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s", OLD);
     CHECK(stat(p, &st) == 0);
-    CHECK(ms_list(TID, e, 8) == 1 && !strcmp(e[0].stamp, r.stamp));
+    CHECK(ms_list(TID, e, 8, NULL) == 1 && !strcmp(e[0].stamp, r.stamp));
     snprintf(p, sizeof p, MS_BACKUPS "/" TID "/%s", r.stamp);
     CHECK(has(p, "backup.json", NULL) && !has(p, "partial.tmp", NULL));
     /* a whole one that still has the mark (cut off before it went) is whole */
     put(p, "partial.tmp", "");
     sleep(1);
-    CHECK(ms_backup(TID, NULL, &r) == MS_OK && ms_list(TID, e, 8) == 2);
+    CHECK(ms_backup(TID, NULL, &r) == MS_OK && ms_list(TID, e, 8, NULL) == 2);
 
     /* The helper stops at each point of a put-back in turn: a save is all old or all new. */
     put(ua, "sdimg_SAVE1", "image-now");
@@ -239,11 +239,11 @@ static void test_cut_off(void) {
     }
     CHECK(rc == MS_OK && i > 10 && r.files == 4);
     /* a stopped backup leaves nothing */
-    i = ms_list(TID, e, 8);
+    i = ms_list(TID, e, 8, NULL);
     ms_test_stop_after = 3;
     CHECK(ms_backup(TID, NULL, &r) == MS_ERR && strstr(r.why, "stopping"));
     ms_test_stop_after = -1;
-    CHECK(ms_list(TID, e, 8) == i);
+    CHECK(ms_list(TID, e, 8, NULL) == i);
     snprintf(tdir, sizeof tdir, MS_BACKUPS "/" TID);
     CHECK(count_prefix(tdir, "2") == i + 1); /* and the unmarked folder */
     (void)unlink(MS_HOME "/" UA "/savedata/" TID "/sdimg_SAVE1");
@@ -296,6 +296,97 @@ static void test_save_title(void) {
     mkdirs(meta);
     put(meta, "x.sfo", "not an sfo");
     CHECK(ms_save_title("CUSA07777", out, sizeof out) == 0 && out[0] == 0);
+}
+
+/* 30 backups of one game on two drives: all of them are listed, or the newest and how many there are. */
+static void test_many(void) {
+    char p[1024];
+    ms_entry_t e[40];
+    int i, n, total = -1, usb = 0;
+    snprintf(p, sizeof p, "rm -rf '%s' '%s'", MS_BACKUPS, MS_USB_ROOT);
+    if (system(p) != 0) fails++;
+    for (i = 0; i < 30; i++) {
+        char dir[1024], js[64];
+        if (i % 4 == 3) snprintf(dir, sizeof dir, MS_USB_FMT MS_USB_DIR "/" TID "/202612%02d-120000", 0, i + 1);
+        else snprintf(dir, sizeof dir, MS_BACKUPS "/" TID "/202612%02d-120000", i + 1);
+        mkdirs(dir);
+        snprintf(js, sizeof js, "{\"seq\":%d,\"files\":2}", i + 1);
+        put(dir, "backup.json", js);
+    }
+    mkdirs(MS_BACKUPS "/" TID "/20261231-120000"); /* cut off: neither listed nor counted */
+    n = ms_list(TID, e, 40, &total);
+    CHECK(n == 30 && total == 30);
+    for (i = 0; i < n; i++) {
+        CHECK(e[i].seq == 30 - i);
+        usb += e[i].at == 1;
+    }
+    CHECK(usb == 7);
+    CHECK(ms_list(TID, e, 8, &total) == 8 && total == 30 && e[0].seq == 30 && e[7].seq == 23);
+    CHECK(ms_list(TID, e, 1, &total) == 1 && total == 30 && e[0].seq == 30);
+    CHECK(ms_list("CUSA99999", e, 8, &total) == 0 && total == 0);
+}
+
+static void title(ms_title_t *t, const char *tid, const char *name, uint64_t size, const char *last, int pinned) {
+    memset(t, 0, sizeof *t);
+    snprintf(t->tid, sizeof t->tid, "%s", tid);
+    snprintf(t->name, sizeof t->name, "%s", name);
+    snprintf(t->last.stamp, sizeof t->last.stamp, "%s", last);
+    t->size = size;
+    t->pinned = pinned;
+}
+
+/* The title ids' last digits in the order `sort` gives. */
+static const char *order(int sort, int pin4) {
+    static char out[8];
+    ms_title_t t[5];
+    int i;
+    title(&t[0], "CUSA00001", "Zelos", 5, "20261203-100000", 0);
+    title(&t[1], "CUSA00002", "astro", 9, "", 0);
+    title(&t[2], "CUSA00003", "Moss", 7, "20261203-090000" MS_BEFORE, 0);
+    title(&t[3], "CUSA00004", "Nioh", 1, "20250101-000000", pin4);
+    title(&t[4], "CUSA00005", "Bound", 9, "", pin4);
+    ms_sort(t, 5, sort);
+    for (i = 0; i < 5; i++) out[i] = t[i].tid[8];
+    out[5] = 0;
+    return out;
+}
+
+static void test_order_and_pins(void) {
+    char text[MS_PINS_TEXT], tid[10], longer[600] = "";
+    ms_pins_t p;
+    int i;
+    CHECK(!strcmp(order(MS_SORT_LAST, 0), "13425"));
+    CHECK(!strcmp(order(MS_SORT_NAME, 0), "25341"));
+    CHECK(!strcmp(order(MS_SORT_ID, 0), "12345"));
+    CHECK(!strcmp(order(MS_SORT_SIZE, 0), "25314"));
+    /* the pinned ones on top, in the same order among themselves */
+    CHECK(!strcmp(order(MS_SORT_LAST, 1), "45132"));
+    CHECK(!strcmp(order(MS_SORT_NAME, 1), "54231"));
+    CHECK(!strcmp(order(MS_SORT_ID, 1), "45123"));
+    CHECK(!strcmp(order(MS_SORT_SIZE, 1), "54231"));
+
+    /* what a browser sends is not trusted */
+    ms_pins_read("CUSA00001.../../x.CUSA0000.CUSA000022.cusa00003.CUSA00001..CUSA00004", &p);
+    ms_pins_text(&p, text);
+    CHECK(p.n == 2 && !strcmp(text, "CUSA00001.CUSA00004"));
+    CHECK(ms_pinned(&p, "CUSA00004") && !ms_pinned(&p, "CUSA00002"));
+    CHECK(ms_pin(&p, "CUSA00001", 0) == 0 && ms_pin(&p, "CUSA00001", 0) == 0 && ms_pin(&p, "x\r\ny", 1) == -1);
+    ms_pins_text(&p, text);
+    CHECK(!strcmp(text, "CUSA00004"));
+    ms_pins_read("", &p);
+    ms_pins_text(&p, text);
+    CHECK(p.n == 0 && !text[0]);
+    /* the most there can be: the text is exactly full, one more is refused, a longer list is cut */
+    for (i = 0; i < MS_PINS_MAX; i++) {
+        snprintf(tid, sizeof tid, "CUSA%05d", i);
+        CHECK(ms_pin(&p, tid, 1) == 0);
+    }
+    CHECK(ms_pin(&p, "CUSA99999", 1) == -1 && ms_pin(&p, "CUSA00000", 1) == 0 && p.n == MS_PINS_MAX);
+    ms_pins_text(&p, text);
+    CHECK(strlen(text) == MS_PINS_TEXT - 1);
+    for (i = 0; i < 50; i++) snprintf(longer + i * 10, sizeof longer - (size_t)i * 10, "CUSA%05d.", i);
+    ms_pins_read(longer, &p);
+    CHECK(p.n == MS_PINS_MAX);
 }
 
 int main(void) {
@@ -424,6 +515,8 @@ int main(void) {
     test_cut_off();
     test_places_names_delete();
     test_save_title();
+    test_many();
+    test_order_and_pins();
     snprintf(p, sizeof p, "rm -rf '%s' '%s' '%s' '%s'", MS_HOME, MS_BACKUPS, MS_USB_ROOT, MS_WHERE_FILE);
     if (system(p) != 0) fails++;
     if (fails) {
