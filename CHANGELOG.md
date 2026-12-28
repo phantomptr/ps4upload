@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.14
 
 - **You can set a game's play time yourself.** PS4Upload only counts what it sees running, so hours from
   before were missing. Press **Edit** next to the play time on the game's page and type the total. New
