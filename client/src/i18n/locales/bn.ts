@@ -1383,6 +1383,7 @@ const bn: Translations = {
   captures_previous: "আগের",
   captures_next: "পরের",
   captures_viewer_position: "{total}-এর মধ্যে {n}",
+  captures_clip_unplayable: "এই ক্লিপটি এখানে চালানো যাচ্ছে না। অন্য অ্যাপে দেখতে এটি ডাউনলোড করুন।",
   captures_on_usb: "USB ড্রাইভে",
   nav_disk_usage: "কী জায়গা নিচ্ছে?",
   du_intro: "PS4 বা USB ড্রাইভে কী জায়গা নিচ্ছে, ফোল্ডার ধরে ধরে, সবচেয়ে বড়টি আগে।",

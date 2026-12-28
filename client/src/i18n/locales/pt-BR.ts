@@ -1383,6 +1383,7 @@ const ptBR: Translations = {
   captures_previous: "Anterior",
   captures_next: "Próximo",
   captures_viewer_position: "{n} de {total}",
+  captures_clip_unplayable: "Este clipe não pode ser reproduzido aqui. Baixe-o para assistir em outro aplicativo.",
   captures_on_usb: "Em uma unidade USB",
   nav_disk_usage: "O que ocupa espaço?",
   du_intro: "O que ocupa espaço no PS4 ou em um pendrive USB, pasta por pasta, da maior para a menor.",

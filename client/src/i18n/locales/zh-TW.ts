@@ -1383,6 +1383,7 @@ const zhTW: Translations = {
   captures_previous: "上一個",
   captures_next: "下一個",
   captures_viewer_position: "第 {n} 個，共 {total} 個",
+  captures_clip_unplayable: "此片段無法在這裡播放。請下載後用其他應用程式觀看。",
   captures_on_usb: "在 USB 磁碟機上",
   nav_disk_usage: "什麼佔用了空間？",
   du_intro: "依資料夾由大到小顯示 PS4 或 USB 磁碟機上的空間都被什麼佔用。",

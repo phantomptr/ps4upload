@@ -1383,6 +1383,7 @@ const vi: Translations = {
   captures_previous: "Trước",
   captures_next: "Tiếp",
   captures_viewer_position: "{n} / {total}",
+  captures_clip_unplayable: "Không thể phát clip này ở đây. Hãy tải xuống để xem trong ứng dụng khác.",
   captures_on_usb: "Trên ổ USB",
   nav_disk_usage: "Thứ gì chiếm dung lượng?",
   du_intro: "Cái gì chiếm dung lượng trên PS4 hoặc ổ USB, theo từng thư mục, lớn nhất trước.",

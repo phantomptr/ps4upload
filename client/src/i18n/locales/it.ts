@@ -1383,6 +1383,7 @@ const it: Translations = {
   captures_previous: "Precedente",
   captures_next: "Successivo",
   captures_viewer_position: "{n} di {total}",
+  captures_clip_unplayable: "Questa clip non può essere riprodotta qui. Scaricala per guardarla in un'altra app.",
   captures_on_usb: "Su un'unità USB",
   nav_disk_usage: "Cosa occupa spazio?",
   du_intro: "Cosa occupa spazio sulla PS4 o su un'unità USB, cartella per cartella, dalla più grande.",

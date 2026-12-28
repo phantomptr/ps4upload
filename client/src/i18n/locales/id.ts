@@ -1383,6 +1383,7 @@ const id: Translations = {
   captures_previous: "Sebelumnya",
   captures_next: "Berikutnya",
   captures_viewer_position: "{n} dari {total}",
+  captures_clip_unplayable: "Klip ini tidak bisa diputar di sini. Unduh untuk menontonnya di aplikasi lain.",
   captures_on_usb: "Di drive USB",
   nav_disk_usage: "Apa yang memakan ruang?",
   du_intro: "Apa yang memakan ruang di PS4 atau drive USB, folder demi folder, dari yang terbesar.",

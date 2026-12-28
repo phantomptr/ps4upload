@@ -1383,6 +1383,7 @@ const hu: Translations = {
   captures_previous: "Előző",
   captures_next: "Következő",
   captures_viewer_position: "{n} / {total}",
+  captures_clip_unplayable: "Ez a klip itt nem játszható le. Töltsd le, hogy egy másik alkalmazásban megnézhesd.",
   captures_on_usb: "USB-meghajtón",
   nav_disk_usage: "Mi foglal helyet?",
   du_intro: "Mi foglalja a helyet a PS4-en vagy egy USB-meghajtón, mappánként, a legnagyobbtól kezdve.",

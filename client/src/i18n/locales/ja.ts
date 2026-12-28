@@ -1383,6 +1383,7 @@ const ja: Translations = {
   captures_previous: "前へ",
   captures_next: "次へ",
   captures_viewer_position: "{n} / {total}",
+  captures_clip_unplayable: "このクリップはここでは再生できません。ダウンロードすると別のアプリで見られます。",
   captures_on_usb: "USBドライブ上",
   nav_disk_usage: "何が容量を使っている？",
   du_intro: "PS4 または USB ドライブの容量を、フォルダーごとに大きい順に表示します。",

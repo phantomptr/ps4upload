@@ -1383,6 +1383,7 @@ const fa: Translations = {
   captures_previous: "قبلی",
   captures_next: "بعدی",
   captures_viewer_position: "{n} از {total}",
+  captures_clip_unplayable: "این کلیپ اینجا پخش نمی‌شود. برای تماشا در برنامه‌ای دیگر آن را دانلود کنید.",
   captures_on_usb: "روی درایو USB",
   nav_disk_usage: "چه چیزی فضا گرفته؟",
   du_intro: "چه چیزی فضای PS4 یا درایو USB را اشغال کرده، پوشه به پوشه و از بزرگ‌ترین.",

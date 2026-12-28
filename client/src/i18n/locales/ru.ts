@@ -1383,6 +1383,7 @@ const ru: Translations = {
   captures_previous: "Назад",
   captures_next: "Далее",
   captures_viewer_position: "{n} из {total}",
+  captures_clip_unplayable: "Этот клип нельзя воспроизвести здесь. Скачайте его, чтобы посмотреть в другом приложении.",
   captures_on_usb: "На USB-накопителе",
   nav_disk_usage: "Что занимает место?",
   du_intro: "Что занимает место на PS4 или USB-накопителе, папка за папкой, от самых больших.",

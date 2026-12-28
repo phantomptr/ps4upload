@@ -1383,6 +1383,7 @@ const ar: Translations = {
   captures_previous: "السابق",
   captures_next: "التالي",
   captures_viewer_position: "{n} من {total}",
+  captures_clip_unplayable: "لا يمكن تشغيل هذا المقطع هنا. نزّله لتشاهده في تطبيق آخر.",
   captures_on_usb: "على محرك USB",
   nav_disk_usage: "ما الذي يشغل المساحة؟",
   du_intro: "ما الذي يشغل المساحة على PS4 أو محرك USB، مجلدًا بعد مجلد، من الأكبر إلى الأصغر.",

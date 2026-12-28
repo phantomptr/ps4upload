@@ -1383,6 +1383,7 @@ const th: Translations = {
   captures_previous: "ก่อนหน้า",
   captures_next: "ถัดไป",
   captures_viewer_position: "{n} จาก {total}",
+  captures_clip_unplayable: "เล่นคลิปนี้ที่นี่ไม่ได้ ดาวน์โหลดเพื่อดูในแอปอื่น",
   captures_on_usb: "บนไดรฟ์ USB",
   nav_disk_usage: "อะไรกินพื้นที่?",
   du_intro: "อะไรใช้พื้นที่บน PS4 หรือไดรฟ์ USB ดูทีละโฟลเดอร์ เรียงจากใหญ่สุด",

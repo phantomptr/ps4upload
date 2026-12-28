@@ -1383,6 +1383,7 @@ const tr: Translations = {
   captures_previous: "Önceki",
   captures_next: "Sonraki",
   captures_viewer_position: "{n} / {total}",
+  captures_clip_unplayable: "Bu klip burada oynatılamıyor. Başka bir uygulamada izlemek için indirin.",
   captures_on_usb: "USB sürücüde",
   nav_disk_usage: "Yeri ne kaplıyor?",
   du_intro: "PS4'te veya bir USB sürücüde yeri neyin kapladığı, klasör klasör, en büyük başta.",

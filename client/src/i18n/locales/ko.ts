@@ -1383,6 +1383,7 @@ const ko: Translations = {
   captures_previous: "이전",
   captures_next: "다음",
   captures_viewer_position: "{total} 중 {n}",
+  captures_clip_unplayable: "이 클립은 여기서 재생할 수 없습니다. 다운로드하면 다른 앱에서 볼 수 있습니다.",
   captures_on_usb: "USB 드라이브에 있음",
   nav_disk_usage: "무엇이 공간을 차지하나요?",
   du_intro: "PS4나 USB 드라이브에서 무엇이 공간을 차지하는지 폴더별로, 큰 순서대로 보여 줍니다.",

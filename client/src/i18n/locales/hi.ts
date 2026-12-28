@@ -1383,6 +1383,7 @@ const hi: Translations = {
   captures_previous: "पिछला",
   captures_next: "अगला",
   captures_viewer_position: "{total} में से {n}",
+  captures_clip_unplayable: "यह क्लिप यहाँ नहीं चल सकती। इसे किसी दूसरे ऐप में देखने के लिए डाउनलोड करें।",
   captures_on_usb: "USB ड्राइव पर",
   nav_disk_usage: "क्या जगह ले रहा है?",
   du_intro: "PS4 या USB ड्राइव पर जगह कौन घेर रहा है, फ़ोल्डर के हिसाब से, सबसे बड़ा पहले।",

@@ -1383,6 +1383,7 @@ const zhCN: Translations = {
   captures_previous: "上一个",
   captures_next: "下一个",
   captures_viewer_position: "第 {n} 个，共 {total} 个",
+  captures_clip_unplayable: "此片段无法在这里播放。请下载后用其他应用观看。",
   captures_on_usb: "在 USB 驱动器上",
   nav_disk_usage: "什么占用了空间？",
   du_intro: "按文件夹从大到小显示 PS4 或 USB 驱动器上的空间都被什么占用。",
