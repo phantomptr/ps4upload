@@ -61,7 +61,7 @@ import { useHiddenGamesStore } from "../../state/hiddenGames";
 import { useInstallQueue } from "../../state/installQueue";
 import { useLangStore, useTr } from "../../state/lang";
 import { usePackageBuilds } from "../../state/packageBuilds";
-import { usePlayTime } from "../../state/playTime";
+import { usePlayed } from "../../state/keptPlay";
 import { pushNotice } from "../../state/toasts";
 import { useRunningGame } from "../Play/game/runningGame";
 import { GameCard, activityText, type GameActions, type GameActivity } from "./Card";
@@ -245,9 +245,9 @@ export function GamesGrid({ addr }: { addr?: string }) {
   const runtime = useConsoleRuntime(addr);
   const firmware = runtime.light === "up" ? runtime.status?.firmware : undefined;
   const runningId = useRunningGame(addr && runtime.light === "up" ? addr : null);
-  const played = usePlayTime((s) => (addr ? s.byConsole[addr] : undefined));
-  const playSec = useCallback((id: string) => played?.[id]?.seconds, [played]);
-  const lastPlayed = useCallback((id: string) => played?.[id]?.lastSeen, [played]);
+  const played = usePlayed(addr);
+  const playSec = useCallback((id: string) => played[id]?.seconds, [played]);
+  const lastPlayed = useCallback((id: string) => played[id]?.lastSeen, [played]);
 
   // The games the cheat repositories have something for: read once, when there are games.
   const askCheats = !!addr && (installedGames?.length ?? 0) > 0;

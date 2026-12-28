@@ -22,6 +22,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
@@ -63,6 +64,8 @@ pub(crate) const REMOTE_PLAY: &str = "Remote Play";
 #[derive(Default)]
 struct ConsoleState {
     hello_at: Option<Instant>,
+    /// It lists this device by a name from before a rename.
+    old_name: bool,
     /// Per window: when it last spoke, and its items.
     clients: HashMap<String, (Instant, Vec<Value>)>,
     /// What the PS4 last accepted from us.
@@ -221,9 +224,11 @@ pub async fn me_set(State(st): State<AppState>, Json(req): Json<MeSet>) -> Respo
             format!("the name could not be kept: {e}"),
         );
     }
-    // Every PS4 hears the new name on our next call.
+    // Every PS4 hears the new name: [`refresh`] says it, or our next call. A hello on its way still
+    // says the old one: it must not count as this one ([`said`]).
+    NAMED.fetch_add(1, Ordering::SeqCst);
     for c in consoles().values_mut() {
-        c.hello_at = None;
+        c.old_name |= c.hello_at.take().is_some();
     }
     Json(me_json(&st)).into_response()
 }
@@ -279,14 +284,25 @@ async fn text(
     Ok(Some(v))
 }
 
+/// How often this device got a new name.
+static NAMED: AtomicU64 = AtomicU64::new(0);
+
+/// The PS4 heard our hello, made when we had been named `named` times. Renamed since: it knows the
+/// old name, so hello is said again. Called with the PS4s locked, as the rename clears them.
+fn said(s: &mut ConsoleState, named: u64) {
+    let now = NAMED.load(Ordering::SeqCst) == named;
+    s.hello_at = now.then(Instant::now);
+    s.old_name = !now;
+    // A restarted helper forgot our presence: send it again.
+    s.pushed = None;
+}
+
 async fn hello(c: &Client, data_dir: Option<&Path>, addr: &str) -> Result<(), Fail> {
+    let named = NAMED.load(Ordering::SeqCst);
     let body = hello_body(data_dir, crate::play_app::listen_port());
     text(c, addr, gen::METHOD_MESH_HELLO, &body, CALL_TIMEOUT).await?;
     let mut map = consoles();
-    let s = map.entry(key(addr)).or_default();
-    s.hello_at = Some(Instant::now());
-    // A restarted helper forgot our presence: send it again.
-    s.pushed = None;
+    said(map.entry(key(addr)).or_default(), named);
     Ok(())
 }
 
@@ -433,6 +449,19 @@ async fn push_presence(st: &AppState, addr: &str) -> Result<(), Fail> {
     Ok(())
 }
 
+/// Brings one PS4 up to date: our name when that changed, and what it shows of us. A PS4 that is
+/// not connected is not called for a new name: every new session says hello by itself.
+async fn refresh(st: &AppState, addr: &str) -> Result<(), Fail> {
+    if consoles().get(addr).is_some_and(|c| c.old_name) {
+        let Some(c) = &st.client else { return Ok(()) };
+        if !c.is_connected(addr).await {
+            return Ok(());
+        }
+        hello(c, st.data_dir.as_deref(), addr).await?;
+    }
+    push_presence(st, addr).await
+}
+
 /// The engine's own part, once it serves: a hello on every new session, and what each PS4 shows
 /// of this engine kept current. Nothing is sent unless it changed.
 pub(crate) fn spawn(st: AppState) {
@@ -456,7 +485,7 @@ pub(crate) fn spawn(st: AppState) {
             tokio::time::sleep(PRESENCE_TICK).await;
             let greeted: Vec<String> = consoles()
                 .iter()
-                .filter(|(_, c)| c.hello_at.is_some())
+                .filter(|(_, c)| c.hello_at.is_some() || c.old_name)
                 .map(|(a, _)| a.clone())
                 .collect();
             for addr in greeted {
@@ -464,7 +493,7 @@ pub(crate) fn spawn(st: AppState) {
                 if wait_until.get(&addr).is_some_and(|t| now < *t) {
                     continue;
                 }
-                if push_presence(&st, &addr).await.is_ok() {
+                if refresh(&st, &addr).await.is_ok() {
                     wait_until.remove(&addr);
                 } else {
                     wait_until.insert(addr, now + PRESENCE_RETRY);
@@ -899,6 +928,56 @@ mod tests {
         assert_eq!(clean_name(&"x".repeat(300)), "x".repeat(63));
         assert_eq!(clean_name(&"é".repeat(35)), "é".repeat(31));
         assert_eq!(clean_name("tab\there\u{7f}"), "tab here ");
+    }
+
+    /// Renamed while a hello with the old name was on its way: that hello must not count.
+    #[test]
+    fn a_hello_from_before_a_rename_is_said_again() {
+        let mut c = ConsoleState::default();
+        said(&mut c, NAMED.load(Ordering::SeqCst));
+        assert!(c.hello_at.is_some() && !c.old_name);
+        let before = NAMED.fetch_add(1, Ordering::SeqCst);
+        said(&mut c, before);
+        assert!(c.hello_at.is_none() && c.old_name);
+    }
+
+    /// The PS4 hears a new name with nothing else to tell it, and one that is not connected is
+    /// left alone until it is.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_connected_ps4_hears_a_new_name_by_itself() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.with_devices(Some("Mac"));
+        let mut st = crate::tests::state(Some(node.client.clone()));
+        let dir = node.scratch().join("engine");
+        std::fs::create_dir_all(&dir).unwrap();
+        st.data_dir = Some(dir);
+        let addr = "127.0.0.1";
+        let names = || -> Vec<String> {
+            let calls = node.mesh_calls();
+            let names = calls.iter().filter_map(|c| c["name"].as_str());
+            names.map(String::from).collect()
+        };
+        hello(&node.client, st.data_dir.as_deref(), addr)
+            .await
+            .ok()
+            .unwrap();
+        assert!(refresh(&st, addr).await.is_ok());
+        let told = names().len();
+        let rename = |name: &str| {
+            let b = serde_json::from_value(json!({ "name": name })).unwrap();
+            me_set(State(st.clone()), Json(b))
+        };
+        assert_eq!(rename("Attic PC").await.status(), StatusCode::OK);
+        assert!(refresh(&st, addr).await.is_ok());
+        assert_eq!(names()[told..], ["Attic PC"]);
+        // Said once.
+        assert!(refresh(&st, addr).await.is_ok());
+        assert_eq!(names().len(), told + 1);
+        node.client.forget(addr).await;
+        assert_eq!(rename("Cellar PC").await.status(), StatusCode::OK);
+        assert!(refresh(&st, addr).await.is_ok());
+        assert_eq!(names().len(), told + 1);
+        assert!(consoles()[addr].old_name);
     }
 
     #[test]

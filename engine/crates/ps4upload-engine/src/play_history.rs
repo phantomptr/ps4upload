@@ -1,5 +1,5 @@
-//! How long each game was played, hour by hour: `GET /api/ps4/play-history` and
-//! `POST /api/ps4/play-history/reset`.
+//! How long each game was played, hour by hour: `GET /api/ps4/play-history`,
+//! `POST /api/ps4/play-history/total` and `POST /api/ps4/play-history/reset`.
 //!
 //! Nothing this project knows of on a PS4 says how long a game was played, so the engine counts it
 //! from what it sees anyway: every answer to "what runs on this PS4" that passes through it (an
@@ -13,6 +13,10 @@
 //! - The time between looks comes from a clock that only runs forward. The computer's date only
 //!   says which hour it goes to: a date that is changed moves nothing already counted, and adds
 //!   nothing.
+//!
+//! - A game's whole time can be set by hand: what was played before anyone counted. What is counted
+//!   from then on is added to it. The hours stay as they were counted, so a time set by hand is
+//!   never play of this year.
 //!
 //! Kept per PS4 (its own id, not its address) in `play-history.json` in the data folder.
 
@@ -41,6 +45,8 @@ const HOURS_SHOWN: u32 = 32 * 24;
 /// 2026-12-01: a date before this is a clock that was never set (a small computer without a
 /// battery starts in 1970).
 const CLOCK_SET: u64 = 1_796_083_200;
+/// The longest time that can be set by hand.
+const TOTAL_MAX: u64 = 100_000 * HOUR;
 
 /// Milliseconds by game.
 type Played = BTreeMap<String, u64>;
@@ -53,6 +59,14 @@ struct Title {
     app: bool,
 }
 
+/// A game's whole time as the user set it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Chosen {
+    secs: u64,
+    /// What was counted by then: only what came after is added.
+    counted_ms: u64,
+}
+
 /// One PS4's.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Console {
@@ -62,6 +76,24 @@ struct Console {
     /// Hour (since 1970, UTC) → what was played in it.
     #[serde(default)]
     hours: BTreeMap<u32, Played>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    chosen: BTreeMap<String, Chosen>,
+}
+
+impl Console {
+    fn counted_ms(&self, title_id: &str) -> u64 {
+        let of = self.hours.values().filter_map(|p| p.get(title_id));
+        of.fold(0, |sum, ms| sum.saturating_add(*ms))
+    }
+
+    /// The whole time of a game, in seconds: as counted, or as set and what was counted since.
+    fn total_secs(&self, title_id: &str) -> u64 {
+        let counted = self.counted_ms(title_id);
+        match self.chosen.get(title_id) {
+            Some(c) => c.secs + counted.saturating_sub(c.counted_ms) / 1000,
+            None => counted / 1000,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -210,18 +242,51 @@ impl PlayHistory {
         crate::settings_store::write_atomic(f, &bytes)
     }
 
-    /// How long `title_id` was played on `ps4`, as far as it was counted; None under a minute.
+    /// How long `title_id` was played on `ps4`, as far as it was counted or as it was set; None
+    /// under a minute.
     pub(crate) fn total_secs(&self, ps4: &str, title_id: &str) -> Option<u64> {
         let inner = self.lock();
         let c = inner.kept.consoles.get(ps4)?;
-        let ms: u64 = c.hours.values().filter_map(|p| p.get(title_id)).sum();
-        Some(ms / 1000).filter(|s| *s >= 60)
+        Some(c.total_secs(title_id)).filter(|s| *s >= 60)
     }
 
+    /// The PS4 last seen at `host`; None when none was. One nothing was counted on yet is empty.
     fn of_host(&self, host: &str) -> Option<Console> {
         let inner = self.lock();
         let ps4 = inner.kept.at.get(host)?;
-        inner.kept.consoles.get(ps4).cloned()
+        Some(inner.kept.consoles.get(ps4).cloned().unwrap_or_default())
+    }
+
+    /// Sets the whole time of a game on the PS4 at `host`; None: what was counted. False when that
+    /// PS4 was never looked at, so it is not known which one it is.
+    fn choose(
+        &self,
+        host: &str,
+        title_id: &str,
+        secs: Option<u64>,
+        title: Option<Title>,
+    ) -> std::io::Result<bool> {
+        {
+            let mut inner = self.lock();
+            let Some(ps4) = inner.kept.at.get(host).cloned() else {
+                return Ok(false);
+            };
+            let c = inner.kept.consoles.entry(ps4).or_default();
+            match secs {
+                Some(secs) => {
+                    let counted_ms = c.counted_ms(title_id);
+                    let set = Chosen { secs, counted_ms };
+                    c.chosen.insert(title_id.to_string(), set);
+                    if let Some(t) = title {
+                        c.titles.entry(title_id.to_string()).or_insert(t);
+                    }
+                }
+                None => {
+                    c.chosen.remove(title_id);
+                }
+            }
+        }
+        self.try_save().map(|()| true)
     }
 
     fn forget(&self, host: &str) -> std::io::Result<()> {
@@ -284,9 +349,12 @@ pub struct HistoryQuery {
     to: Option<u64>,
 }
 
-/// `GET /api/ps4/play-history?addr=[&from=&to=]` → `{titles:[{title_id, name, secs}], since,
-/// hours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on that PS4 while
-/// PS4Upload was looking, in the time asked about (Unix seconds, whole hours; left out: all of it).
+/// `GET /api/ps4/play-history?addr=[&from=&to=]` → `{titles:[{title_id, name, secs, total_secs,
+/// chosen}], kept, since, hours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on
+/// that PS4 while PS4Upload was looking, in the time asked about (Unix seconds, whole hours; left
+/// out: all of it). `total_secs` is the game's whole time whatever was asked about: as counted, or
+/// as `POST /api/ps4/play-history/total` set it (`chosen`) with what was counted since; a game that
+/// was only set has `secs` 0. `kept`: this PS4 is known, so a time can be set.
 /// `since` is the first hour anything was counted (null: nothing yet), `hours` the last 32 days
 /// hour by hour, whatever was asked about. `name` is null when it is not known. Apps that are not
 /// games are left out. Kept on this computer: the PS4 is not asked, and can be off.
@@ -294,18 +362,32 @@ pub async fn get(State(st): State<AppState>, Query(q): Query<HistoryQuery>) -> R
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
     };
-    let c = st.play.of_host(&host_key(&addr)).unwrap_or_default();
+    let seen = st.play.of_host(&host_key(&addr));
+    let kept = seen.is_some();
+    let c = seen.unwrap_or_default();
     let known = |id: &str| {
         c.titles.get(id).cloned().or_else(|| {
             let (name, app) = st.games.name_of(&addr, id)?;
             Some(Title { name, app })
         })
     };
-    let titles: Vec<_> = between(&c, q.from, q.to)
+    let mut played = between(&c, q.from, q.to);
+    for id in c.chosen.keys() {
+        played.entry(id.clone()).or_default();
+    }
+    let titles: Vec<_> = played
         .into_iter()
         .map(|(id, ms)| (known(&id), id, ms))
         .filter(|(t, _, _)| !t.as_ref().is_some_and(|t| t.app))
-        .map(|(t, id, ms)| json!({ "title_id": id, "name": t.map(|t| t.name), "secs": ms / 1000 }))
+        .map(|(t, id, ms)| {
+            json!({
+                "total_secs": c.total_secs(&id),
+                "chosen": c.chosen.contains_key(&id),
+                "title_id": id,
+                "name": t.map(|t| t.name),
+                "secs": ms / 1000,
+            })
+        })
         .collect();
     let now = u32::try_from(crate::logs::now_ms() / 1000 / HOUR).unwrap_or(u32::MAX);
     let hours: Vec<_> = c
@@ -321,7 +403,65 @@ pub async fn get(State(st): State<AppState>, Query(q): Query<HistoryQuery>) -> R
         })
         .collect();
     let since = c.hours.keys().next().map(|h| u64::from(*h) * HOUR);
-    Json(json!({ "titles": titles, "since": since, "hours": hours })).into_response()
+    Json(json!({ "titles": titles, "kept": kept, "since": since, "hours": hours })).into_response()
+}
+
+#[derive(Deserialize)]
+pub struct TotalBody {
+    #[serde(alias = "host", alias = "console")]
+    addr: Option<String>,
+    #[serde(default)]
+    title_id: String,
+    /// The game's whole time; null: what was counted.
+    secs: Option<u64>,
+}
+
+/// `POST /api/ps4/play-history/total {addr, title_id, secs}` → `{title_id, total_secs, chosen}`:
+/// sets how long a game was played on that PS4 altogether, for what was played before PS4Upload
+/// counted; what is counted from now on is added. `secs` null: what was counted again. 409
+/// `not_seen`: this engine never saw what runs on that PS4. Nothing on the PS4 changes.
+pub async fn set_total(State(st): State<AppState>, Json(b): Json<TotalBody>) -> Response {
+    use axum::http::StatusCode;
+    let Some(addr) = need_addr(b.addr) else {
+        return missing_addr();
+    };
+    let id = b.title_id;
+    if !crate::games::title_id_ok(&id) || b.secs.is_some_and(|s| s > TOTAL_MAX) {
+        return crate::api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "a title ID like CUSA00001, and at most 100,000 hours",
+        );
+    }
+    let title = st.games.name_of(&addr, &id);
+    let title = title.map(|(name, app)| Title { name, app });
+    let play = Arc::clone(&st.play);
+    let done = tokio::task::spawn_blocking(move || {
+        let host = host_key(&addr);
+        let known = play.choose(&host, &id, b.secs, title)?;
+        let c = play.of_host(&host).filter(|_| known);
+        Ok::<_, std::io::Error>(c.map(|c| {
+            json!({
+                "total_secs": c.total_secs(&id),
+                "chosen": c.chosen.contains_key(&id),
+                "title_id": id,
+            })
+        }))
+    })
+    .await;
+    match done.map_err(std::io::Error::other).and_then(|r| r) {
+        Ok(Some(v)) => Json(v).into_response(),
+        Ok(None) => crate::api_err(
+            StatusCode::CONFLICT,
+            "not_seen",
+            "this PS4 was not seen yet: connect to it first",
+        ),
+        Err(e) => crate::api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("{FILE}: {e}"),
+        ),
+    }
 }
 
 #[derive(Deserialize)]
@@ -331,7 +471,7 @@ pub struct ResetBody {
 }
 
 /// `POST /api/ps4/play-history/reset {addr}` → `{ok:true}`: forgets how long the games on that PS4
-/// were played. Nothing on the PS4 changes.
+/// were played, also what was set by hand. Nothing on the PS4 changes.
 pub async fn reset(State(st): State<AppState>, Json(b): Json<ResetBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -527,6 +667,38 @@ mod tests {
     }
 
     #[test]
+    fn a_time_set_by_hand_grows_with_what_is_counted_after_it() {
+        let dir = crate::test_tmp::temp_path(format!("ps4up-chosen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let h = PlayHistory::from_data_dir(Some(&dir));
+        let (id, never) = ("CUSA00001", "CUSA00002");
+        // Nobody looked at that PS4 yet: it is not known which one it is.
+        assert!(!h.choose("10.0.0.2", id, Some(5), None).unwrap());
+        let w = watch(&h);
+        w.at(0, &[id]);
+        w.at(120, &[id]);
+        assert!(h.choose("10.0.0.2", id, Some(360_000), None).unwrap());
+        assert_eq!(h.total_secs("ps4", id), Some(360_000));
+        w.at(180, &[id]);
+        assert_eq!(h.total_secs("ps4", id), Some(360_060));
+        // Less than was counted, and a game that was never seen running.
+        h.choose("10.0.0.2", id, Some(60), None).unwrap();
+        h.choose("10.0.0.2", never, Some(7200), None).unwrap();
+        w.at(240, &[id]);
+        h.save();
+        let h = PlayHistory::from_data_dir(Some(&dir));
+        assert_eq!(h.total_secs("ps4", id), Some(120));
+        assert_eq!(h.total_secs("ps4", never), Some(7200));
+        // The hours are what was counted: nothing set by hand is in them.
+        assert_eq!(all(&h), Played::from([(id.into(), 240_000)]));
+        h.choose("10.0.0.2", id, None, None).unwrap();
+        assert_eq!(h.total_secs("ps4", id), Some(240));
+        h.forget("10.0.0.2").unwrap();
+        assert_eq!(h.total_secs("ps4", never), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_ps4_keeps_its_time_when_its_address_changes() {
         let h = PlayHistory::default();
         let start = Instant::now();
@@ -575,8 +747,8 @@ mod tests {
         assert_eq!(
             v["titles"],
             json!([
-                {"title_id": "CUSA00001", "name": "The Game", "secs": 120},
-                {"title_id": "CUSA00003", "name": null, "secs": 120},
+                {"title_id": "CUSA00001", "name": "The Game", "secs": 120, "total_secs": 120, "chosen": false},
+                {"title_id": "CUSA00003", "name": null, "secs": 120, "total_secs": 120, "chosen": false},
             ])
         );
         let secs = json!({"CUSA00001": 120, "CUSA00003": 120});

@@ -4717,10 +4717,22 @@ export async function listProcesses(addr: string, opts?: RequestOptions): Promis
   return list.map(parseProcess).filter((p): p is Ps4Process => p !== null);
 }
 
+export interface PlayedTitle {
+  titleId: string;
+  name?: string;
+  secs: number;
+  /** The game's whole time, whatever was asked about: as counted, or as set and what came after. */
+  total: number;
+  /** The whole time was set by hand. */
+  chosen: boolean;
+}
+
 /** How long the games on a PS4 were played, as far as the engine saw it (not the PS4's own count). */
 export interface PlayHistory {
-  /** In the time asked about. */
-  titles: { titleId: string; name?: string; secs: number }[];
+  /** `secs`: in the time asked about; 0 for a game whose whole time was only set by hand. */
+  titles: PlayedTitle[];
+  /** The engine knows this PS4, so a game's whole time can be set. False with an older engine. */
+  canSet: boolean;
   /** When the first of it was counted (ms); null: nothing yet. */
   since: number | null;
   /** The last 32 days hour by hour: when the hour began (ms), and seconds by game. */
@@ -4740,8 +4752,12 @@ export async function playHistory(
   return {
     titles: list(json.titles).flatMap((t) => {
       const titleId = str(t, "title_id");
-      return titleId ? [{ titleId, name: str(t, "name") || undefined, secs: num(t.secs) }] : [];
+      if (!titleId) return [];
+      const secs = num(t.secs);
+      const total = typeof t.total_secs === "number" ? t.total_secs : secs;
+      return [{ titleId, name: str(t, "name") || undefined, secs, total, chosen: t.chosen === true }];
     }),
+    canSet: json.kept === true,
     since: typeof json.since === "number" ? json.since * 1000 : null,
     hours: list(json.hours).map((h) => ({
       at: num(h.at) * 1000,
@@ -4750,7 +4766,18 @@ export async function playHistory(
   };
 }
 
-/** Forgets the play time the engine counted for this PS4. */
+/** Sets a game's whole play time on this PS4 (seconds); null: what was counted again. Answers the new total. */
+export async function setPlayTotal(
+  addr: string,
+  titleId: string,
+  secs: number | null,
+  opts?: RequestOptions,
+): Promise<{ total: number; chosen: boolean }> {
+  const json = obj(await request("/api/ps4/play-history/total", { method: "POST", json: { addr, title_id: titleId, secs }, ...opts }));
+  return { total: num(json.total_secs), chosen: json.chosen === true };
+}
+
+/** Forgets the play time the engine counted for this PS4, and what was set by hand. */
 export async function resetPlayHistory(addr: string, opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/play-history/reset", { method: "POST", json: { addr }, ...opts });
 }

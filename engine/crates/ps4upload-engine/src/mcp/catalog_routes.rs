@@ -476,6 +476,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/ps4/peripheral"),
     ("GET", "/api/ps4/play-history"),
     ("POST", "/api/ps4/play-history/reset"),
+    ("POST", "/api/ps4/play-history/total"),
     ("POST", "/api/ps4/power"),
     ("GET", "/api/ps4/power/telemetry"),
     ("POST", "/api/ps4/power/tick"),

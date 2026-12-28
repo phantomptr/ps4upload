@@ -294,3 +294,28 @@ test("the two lines an engine that cannot start leaves are logs", () => {
   assert.equal(assess({ body: FORM({ zip: logs }), labels: ["bug"] }).enough, true);
   assert.equal(assess({ body: FORM({ zip: "the ps4upload-engine does not start" }), labels: ["bug"] }).enough, false);
 });
+
+test("a report that names the calls, files and values is evidence without a picture", () => {
+  const body = [
+    "### Summary",
+    "`GET /api/ps4/icon` returns a truncated `image/png` when `icon0.png` is larger than 2 MiB. The body stops at exactly 2,097,152 bytes, so the picture cannot be decoded and the cover stays blank. The same happens in the app and in the browser, every time.",
+    "### Environment",
+    "- PS4Upload v14.0.8, Windows app, PS4 firmware 9.00",
+    "### Reproduction",
+    "1. `/user/appmeta/CUSA00001/icon0.png` is a valid picture of 2,741,306 bytes with a complete end.",
+    "2. `GET /api/ps4/icon?title_id=CUSA00001` returns 200 with 2,097,152 bytes, cut off before the end.",
+    "### Root cause",
+    "In `lib.rs`, the icon route reads each candidate once, and the read succeeds with only the first part of the file.",
+  ].join("\n");
+  assert.deepEqual(assess({ body, labels: [] }).missing, []);
+  // A few code words alone are not.
+  const short = "It says `error` in 14.0.8 when I press the button in Files and nothing else happens on the PS4 or here.";
+  assert.deepEqual(assess({ body: short, labels: [] }).missing, ["evidence"]);
+});
+
+test("a wish written without a form is not a bug report", () => {
+  const wish = "## Overview\nThe touchpad is a great start. I'd love to see it grow into a dashboard of its own. This proposal has the ideas in detail.";
+  assert.equal(assess({ body: wish, labels: [] }).check, false);
+  // The bug form with the same words stays a bug report.
+  assert.equal(assess({ body: FORM({ what: "I'd love to use it, but the copy stops at 40% each time and the app says the PS4 went away." }), labels: [] }).check, true);
+});

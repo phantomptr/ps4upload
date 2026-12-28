@@ -6,6 +6,17 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **You can set a game's play time yourself.** PS4Upload only counts what it sees running, so hours from
+  before were missing. Press **Edit** next to the play time on the game's page and type the total. New
+  play is added to it, and one press goes back to what was counted. Nothing changes on the PS4. Not
+  tested on a real PS4 yet.
+- **Play time is the same on every device that uses the same PS4Upload,** for example two browsers with
+  the Docker version. Each one only showed what it had seen itself.
+- **A computer you rename shows its new name on the PS4 within seconds.** The PS4 often kept the old name
+  until the app had something else to tell it. Not tested on a real PS4 yet.
+- **Properties of a folder in Files shows its size at once if it was measured before.** You had to press
+  **Measure** again.
+
 ## 14.0.12
 
 - **A download from the PS4 goes on after the PS4 went silent.** The app keeps the part it has, waits

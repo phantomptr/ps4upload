@@ -469,6 +469,11 @@ impl Client {
         Ok(s)
     }
 
+    /// Whether a session with `console` is open now. Asks nothing of the console.
+    pub async fn is_connected(&self, console: &str) -> bool {
+        self.open_session(&host_of(console)).await.is_some()
+    }
+
     /// `f` hears the host of every session opened from now on. It runs on the task that opened
     /// the session, so it must not block.
     pub fn on_session(&self, f: impl Fn(&str) + Send + Sync + 'static) {

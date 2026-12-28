@@ -15,6 +15,7 @@ import { formatDate } from "../../lib/formatDate";
 import { gamePageLink } from "../../lib/gamesTab";
 import { playedFor } from "../../lib/playedFor";
 import { useHiddenGamesStore } from "../../state/hiddenGames";
+import { forgetKeptPlay, usePlayed } from "../../state/keptPlay";
 import { useLangStore, useTr } from "../../state/lang";
 import { recentlyPlayed, usePlayTime } from "../../state/playTime";
 
@@ -23,7 +24,7 @@ const SHOWN = 8;
 export function RecentlyPlayed({ addr, games, runningId }: { addr: string; games: readonly GridGame[]; runningId: string | null }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
-  const list = usePlayTime((s) => s.byConsole[addr]);
+  const list = usePlayed(addr);
   const reset = usePlayTime((s) => s.reset);
   const { confirm, dialog } = useConfirm();
   const hidden = useHiddenGamesStore((s) => s.hidden);
@@ -31,7 +32,7 @@ export function RecentlyPlayed({ addr, games, runningId }: { addr: string; games
   const recent = useMemo(() => {
     const byId = new Map(games.map((g) => [g.titleId, g]));
     const out = new Set(hidden);
-    return recentlyPlayed(list, Object.keys(list ?? {}).length)
+    return recentlyPlayed(list, Object.keys(list).length)
       .filter((r) => r.titleId !== runningId && !out.has(r.titleId.toUpperCase()))
       .slice(0, SHOWN)
       .map((r) => ({ ...r, game: byId.get(r.titleId) }));
@@ -55,7 +56,7 @@ export function RecentlyPlayed({ addr, games, runningId }: { addr: string; games
     if (!yes) return;
     reset(addr);
     // And what the engine counted, for Stats. An older one has none.
-    await resetPlayHistory(addr, { quiet: true }).catch((e: unknown) => logAction(`play time: the engine's was not reset: ${String(e)}`));
+    await resetPlayHistory(addr, { quiet: true }).then(() => forgetKeptPlay(addr)).catch((e: unknown) => logAction(`play time: the engine's was not reset: ${String(e)}`));
   };
   return (
     <section className="flex flex-col gap-2" aria-label={tr("games_recently_played")} data-testid="recently-played">

@@ -1830,7 +1830,7 @@ function Browser({
           }}
         />
       )}
-      {ask?.kind === "props" && <PropertiesDialog dir={path} entry={ask.entry} lang={lang} addr={addr} onClose={() => setAsk(null)} />}
+      {ask?.kind === "props" && <PropertiesDialog dir={path} entry={ask.entry} known={folderSizes.of(ask.entry.name)} lang={lang} addr={addr} onClose={() => setAsk(null)} />}
       {ask?.kind === "unzip" && (
         <UnzipDialog
           addr={addr}

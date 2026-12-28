@@ -7288,6 +7288,32 @@
         },
         "type": "object"
       },
+      "TotalBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          },
+          "secs": {
+            "description": "The game's whole time; null: what was counted.",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UnblockBody": {
         "properties": {
           "addr": {
@@ -29762,7 +29788,7 @@
     },
     "/api/ps4/play-history": {
       "get": {
-        "description": "`GET /api/ps4/play-history?addr=[&from=&to=]` → `{titles:[{title_id, name, secs}], since,\nhours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on that PS4 while\nPS4Upload was looking, in the time asked about (Unix seconds, whole hours; left out: all of it).\n`since` is the first hour anything was counted (null: nothing yet), `hours` the last 32 days\nhour by hour, whatever was asked about. `name` is null when it is not known. Apps that are not\ngames are left out. Kept on this computer: the PS4 is not asked, and can be off.",
+        "description": "`GET /api/ps4/play-history?addr=[&from=&to=]` → `{titles:[{title_id, name, secs, total_secs,\nchosen}], kept, since, hours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on\nthat PS4 while PS4Upload was looking, in the time asked about (Unix seconds, whole hours; left\nout: all of it). `total_secs` is the game's whole time whatever was asked about: as counted, or\nas `POST /api/ps4/play-history/total` set it (`chosen`) with what was counted since; a game that\nwas only set has `secs` 0. `kept`: this PS4 is known, so a time can be set.\n`since` is the first hour anything was counted (null: nothing yet), `hours` the last 32 days\nhour by hour, whatever was asked about. `name` is null when it is not known. Apps that are not\ngames are left out. Kept on this computer: the PS4 is not asked, and can be off.",
         "parameters": [
           {
             "in": "query",
@@ -29818,6 +29844,9 @@
                       },
                       "type": "array"
                     },
+                    "kept": {
+                      "type": "boolean"
+                    },
                     "since": {},
                     "titles": {
                       "items": {
@@ -29862,7 +29891,7 @@
     },
     "/api/ps4/play-history/reset": {
       "post": {
-        "description": "`POST /api/ps4/play-history/reset {addr}` → `{ok:true}`: forgets how long the games on that PS4\nwere played. Nothing on the PS4 changes.",
+        "description": "`POST /api/ps4/play-history/reset {addr}` → `{ok:true}`: forgets how long the games on that PS4\nwere played, also what was set by hand. Nothing on the PS4 changes.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -29903,6 +29932,75 @@
           }
         },
         "summary": "Forget how long the games on a PS4 were played",
+        "tags": [
+          "games"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/play-history/total": {
+      "post": {
+        "description": "`POST /api/ps4/play-history/total {addr, title_id, secs}` → `{title_id, total_secs, chosen}`:\nsets how long a game was played on that PS4 altogether, for what was played before PS4Upload\ncounted; what is counted from now on is added. `secs` null: what was counted again. 409\n`not_seen`: this engine never saw what runs on that PS4. Nothing on the PS4 changes.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotalBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "chosen": {},
+                    "title_id": {},
+                    "total_secs": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Set how long a game was played on a PS4 altogether",
         "tags": [
           "games"
         ],

@@ -522,9 +522,12 @@ export function PropertiesDialog({
   lang,
   onClose,
   addr,
+  known,
 }: {
   dir: string;
   entry: FsEntry;
+  /** A folder's size when it was measured before. */
+  known?: { bytes: number; files: number; partial: boolean } | null;
   lang: string;
   onClose: () => void;
   /** The PS4: a folder's size can be measured on it. */
@@ -534,7 +537,8 @@ export function PropertiesDialog({
   const full = join(dir, entry.name);
   const [copied, setCopied] = useState(false);
   type Measured = { state: "idle" } | { state: "running"; files: number; bytes: number } | { state: "done"; files: number; bytes: number; partial: boolean } | { state: "failed"; text: string };
-  const [size, setSize] = useState<Measured>({ state: "idle" });
+  const [measured, setSize] = useState<Measured>({ state: "idle" });
+  const size: Measured = measured.state === "idle" && known ? { state: "done", files: known.files, bytes: known.bytes, partial: known.partial } : measured;
   const walk = useRef<string | null>(null);
   useEffect(
     () => () => {

@@ -430,6 +430,7 @@
   "POST /api/ps4/pair": { "summary": "Pair with a helper this engine did not send, by the code on the TV" },
   "POST /api/ps4/payloads/send": { "summary": "Send a payload file from this computer to the PS4's loader (502 loader_closed: nothing answered on the port)" },
   "GET /api/ps4/play-history": { "summary": "How long each game was played on the PS4, as far as this engine saw it" },
+  "POST /api/ps4/play-history/total": { "summary": "Set how long a game was played on a PS4 altogether" },
   "POST /api/ps4/play-history/reset": { "summary": "Forget how long the games on a PS4 were played" },
   "POST /api/ps4/power/tick": { "summary": "Keep the PS4 from resting by itself for now" },
   "POST /api/ps4/power": { "summary": "Rest mode, reboot or power off" },

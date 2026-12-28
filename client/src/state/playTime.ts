@@ -45,6 +45,8 @@ export function addPlay(list: Record<string, Played>, titleId: string, stepMs: n
 export function recentlyPlayed(list: Record<string, Played> | undefined, count = 4): { titleId: string; played: Played }[] {
   return Object.entries(list ?? {})
     .map(([titleId, played]) => ({ titleId, played }))
+    // Known from the engine only (state/keptPlay): nobody saw when.
+    .filter((r) => r.played.lastSeen > 0)
     .sort((a, b) => b.played.lastSeen - a.played.lastSeen)
     .slice(0, count);
 }
