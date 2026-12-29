@@ -1305,6 +1305,46 @@ jobs:
             --out release/latest.json
           cat release/latest.json
 
+      # latest.json.sig: only with it does the app believe a latest.json that does not come from
+      # GitHub (client/src-tauri/src/update_sources.rs). The same key, signer and signed version as
+      # for the .dmg and the zips. GitHub's own latest.json needs no signature, so a release whose
+      # latest.json could not be signed still comes out, with a warning and without the .sig.
+      # Nothing may change latest.json from here on.
+      #
+      # The signer is Tauri's, from the client's lockfile. It is installed without the secret, and
+      # without running any package's install script.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        continue-on-error: true
+        with:
+          node-version: 26
+          check-latest: true
+
+      - name: Install the signer
+        continue-on-error: true
+        timeout-minutes: 5
+        working-directory: client
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # The key comes by env to this step alone, and nothing is printed.
+      - name: Sign latest.json
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          V: ${{ steps.tag.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ ! -s release/latest.json ]; then exit 0; fi
+          cd client
+          npx --no-install tauri signer sign --app-version "$V" ../release/latest.json >/dev/null 2>&1 </dev/null
+
+      - name: Keep latest.json.sig only when the app would take it
+        run: |
+          if ! node scripts/release/check-manifest-signature.mjs release/latest.json release/latest.json.sig; then
+            rm -f release/latest.json.sig
+            echo "::warning::latest.json is not signed: the app can't take this release from a mirror (from GitHub it can)"
+          fi
+
       - name: Checksums
         run: |
           set -euo pipefail
@@ -1337,7 +1377,7 @@ jobs:
           echo "all $(scripts/release/expected-assets.sh "$V" | wc -l) required files present"
           # The phone files are optional: build-android and build-ios are not gates.
           while IFS= read -r name; do
-            if [ ! -s "release/$name" ]; then
+            if [ ! -s "release/$name" ] && [ "$name" != latest.json.sig ]; then
               echo "::warning::no $name in this release (its phone build failed or was skipped; not a gate)"
             fi
           done < <(scripts/release/expected-assets.sh --optional "$V")
