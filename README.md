@@ -103,6 +103,10 @@ their moment, Home Assistant, and Remote Play below firmware 8.00. Every version
 
 ## On a computer (Mac, Windows, Linux)
 
+**Can't reach GitHub well?** The newest version is also on **[SourceForge](https://sourceforge.net/projects/phantomptr/files/PS4Upload/)**: open the folder with
+the highest version number. The files are the same.<br>
+**GitHub 下载慢或打不开？** 最新版本也可以在 **[SourceForge](https://sourceforge.net/projects/phantomptr/files/PS4Upload/)** 下载：打开版本号最大的文件夹即可，文件完全相同。
+
 From the [Releases](https://github.com/phantomptr/ps4upload/releases) page:
 
 | Computer | File |

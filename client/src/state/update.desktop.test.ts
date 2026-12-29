@@ -310,7 +310,7 @@ describe("desktop updates", () => {
     const { useUpdateStore } = await import("./update");
     await useUpdateStore.getState().loadInstallStatus();
     expect(useUpdateStore.getState().oldDownloads).toBe(3);
-    expect(notes.pushNotification).toHaveBeenCalledWith("warning", expect.objectContaining({ link: "/settings" }));
+    expect(notes.pushNotification).toHaveBeenCalledWith("warning", expect.objectContaining({ link: "/settings#updates" }));
     // The launch check finds 10.2.0 again: no download, no install, no quit.
     vi.mocked(api.updateCheck).mockResolvedValue(result("10.2.0"));
     await useUpdateStore.getState().checkNow();

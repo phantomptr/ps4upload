@@ -32,7 +32,7 @@ export const useWebUpdateStore = create<WebUpdateState>((set, get) => ({
       set({ update: u, state: "done" });
       if (u.newer && u.latest && safeGetItem(NOTIFIED_KEY) !== u.latest) {
         safeSetItem(NOTIFIED_KEY, u.latest);
-        pushNotification("info", { titleKey: "update_available_button", vars: { version: u.latest }, link: "/settings" });
+        pushNotification("info", { titleKey: "update_available_button", vars: { version: u.latest }, link: "/settings#updates" });
       }
     } catch {
       set({ state: "error" });

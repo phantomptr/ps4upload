@@ -19,6 +19,7 @@ What's new in PS4Upload, written for humans.
 - **You can choose where updates come from:** **Settings > Updates > Update from**: Automatic, GitHub or
   SourceForge. From SourceForge the app only takes updates with our signature, and it checks every file before
   it installs it. Pre-releases still come from GitHub only.
+- **Update messages open the update settings directly,** no longer the top of Settings.
 - **A new upload can't end up in the unfinished folder of another one** that is just being closed. This was seen
   only on a pretend console, never on a real PS4. Needs the new helper. Not tested on a real PS4 yet.
 - **The Android app is about half as big to download.** Its main part wasn't compressed. Android unpacks it when it

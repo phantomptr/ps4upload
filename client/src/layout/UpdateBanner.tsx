@@ -62,7 +62,7 @@ export function UpdateBannerView({ banner }: { banner: UpdateBannerModel }) {
       if (await confirmInstall()) await s.download();
     } else if (p.kind !== "downloading") {
       void s.checkNow();
-      navigate("/settings");
+      navigate("/settings#updates");
     }
   };
   const notes = "result" in phase && phase.result.latest_version === banner.version ? phase.result.notes : null;
@@ -88,7 +88,7 @@ export function UpdateBannerView({ banner }: { banner: UpdateBannerModel }) {
       {banner.more > 0 && (
         <button
           type="button"
-          onClick={() => navigate("/settings")}
+          onClick={() => navigate("/settings#updates")}
           className="shrink-0 rounded-full bg-[var(--color-surface-3)] px-2 py-0.5 text-xs font-semibold tabular-nums"
           aria-label={tr("update_banner_more", { count: banner.more })}
           data-testid="update-banner-more"
@@ -102,9 +102,9 @@ export function UpdateBannerView({ banner }: { banner: UpdateBannerModel }) {
         type="button"
         className={`${quiet} max-[360px]:hidden`}
         onClick={() => {
-          if (failed) navigate("/settings");
+          if (failed) navigate("/settings#updates");
           else if (!tauri || notes !== null) setDetails(true);
-          else navigate("/settings");
+          else navigate("/settings#updates");
         }}
       >
         {tr("update_toast_details")}

@@ -206,7 +206,7 @@ function notifyUpdate(result: UpdateCheck, ready: boolean) {
     titleKey: ready ? "update_notif_ready_title" : "update_available_button",
     bodyKey: ready ? "update_notif_ready_body" : undefined,
     vars: { version: ver, ver },
-    link: "/settings",
+    link: "/settings#updates",
   });
   if (useSettings.getState().systemNotify && !appIsForeground()) {
     void sendOsNotification(
@@ -566,7 +566,7 @@ export const useUpdateStore = create<UpdateStore>((set, get) => {
         await new Promise((r) => setTimeout(r, IDLE_RECHECK_MS));
       }
       if (!wanted()) return;
-      pushNotification("info", { titleKey: "update_autoinstall_now", vars: { ver: phase.result.latest_version }, link: "/settings" });
+      pushNotification("info", { titleKey: "update_autoinstall_now", vars: { ver: phase.result.latest_version }, link: "/settings#updates" });
       await get().install();
     } finally {
       autoInstallRunning = false;
@@ -612,7 +612,7 @@ export const useUpdateStore = create<UpdateStore>((set, get) => {
               titleKey: "update_install_failed_title",
               bodyKey: "update_install_failed_body",
               vars: { version: last.version },
-              link: "/settings",
+              link: "/settings#updates",
             });
           }
         } catch {
@@ -993,7 +993,7 @@ function trayClosedHint() {
   if (!ver) return;
   safeSetItem(TRAY_HINT_KEY, ver);
   const foreground = appIsForeground();
-  pushNotification("info", { titleKey: "update_tray_hint_title", bodyKey: "update_tray_hint_body", vars: { ver }, link: "/settings" });
+  pushNotification("info", { titleKey: "update_tray_hint_title", bodyKey: "update_tray_hint_body", vars: { ver }, link: "/settings#updates" });
   if (foreground || useSettings.getState().systemNotify) {
     void sendOsNotification(tr("update_tray_hint_title", { ver }), tr("update_tray_hint_body"));
   }
