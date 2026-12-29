@@ -92,7 +92,7 @@ test("Update from: the choice stays, goes with the next check, and Settings says
     update_can_self_install: false,
     update_old_downloads: { count: 0, bytes: 0 },
   });
-  await openScreen(page, "/changelog", "What's new");
+  await openScreen(page, "/changelog", "Help");
   const from = page.getByLabel("Update from");
   await expect(from).toHaveValue("auto");
   await expect(page.getByTestId("update-source")).toHaveText("From GitHub", { timeout: 15_000 });
