@@ -89,6 +89,8 @@ async function play(page: Page, view: WebView): Promise<number[]> {
   await expect(stage).toHaveAttribute("data-full", /.+/);
   await stage.click({ position: { x: 40, y: 300 } });
   await expect.poll(() => locked(page)).toBe(true);
+  // The app knows it too, not only the browser: the event comes a moment after the lock.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __seen: { keep: boolean } }).__seen.keep)).toBe(true);
   return pads;
 }
 
@@ -97,7 +99,6 @@ const full = (page: Page) => page.getByTestId("rp-stage").getAttribute("data-ful
 
 test("the app keeps Esc for the game: Circle, the mouse stays, holding it leaves", async ({ page }) => {
   const pads = await play(page, "app_keeps_esc");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __seen: { keep: boolean } }).__seen.keep)).toBe(true);
   await page.keyboard.press("Escape", { delay: 60 });
   await expect.poll(() => pads.some((b) => (b & CIRCLE) !== 0)).toBe(true);
   await expect.poll(() => pads.at(-1)).toBe(0);
