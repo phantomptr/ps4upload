@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.15
 
 - **Folders with many small files copy faster from a server to the PS4.** In our tests with a slow network, a
   Windows share (SMB) gave about 4 times as many files a second, NFS 5 times, SFTP twice and WebDAV 1.5
