@@ -6,6 +6,9 @@
 //! `plugins.updater.pubkey` in tauri.conf.json, where Tauri's bundler reads it too. The checksum
 //! in latest.json only says that a file arrived whole: whoever could change latest.json could
 //! change both, but not sign, nor pass an old release off as a new one.
+//!
+//! publish.yml signs latest.json itself with the same key and in the same way (latest.json.sig),
+//! for a latest.json that does not come from GitHub (`update_sources`).
 
 use std::io::Read;
 use std::path::Path;
@@ -18,7 +21,11 @@ use crate::shell_error::coded;
 const CONFIG: &str = include_str!("../tauri.conf.json");
 
 /// Our public key as Tauri writes it: base64 of a minisign public key file.
-fn pubkey() -> String {
+pub(crate) fn pubkey() -> String {
+    #[cfg(feature = "update-test")]
+    if let Ok(key) = std::env::var("PS4UPLOAD_TEST_UPDATE_KEY") {
+        return key;
+    }
     serde_json::from_str::<serde_json::Value>(CONFIG)
         .ok()
         .and_then(|c| {
@@ -37,6 +44,36 @@ pub(crate) fn check(path: &Path, signature: &str, version: &str) -> Result<(), S
 }
 
 fn check_with(pubkey: &str, path: &Path, signature: &str, version: &str) -> Result<(), String> {
+    let disk = |e: std::io::Error| {
+        coded(
+            "update_disk",
+            serde_json::json!({ "detail": format!("{}: {e}", path.display()) }),
+        )
+    };
+    let mut file = std::fs::File::open(path).map_err(disk)?;
+    check_bytes_of(pubkey, &mut file, signature, version, &disk)
+}
+
+/// As [`check`], for a `latest.json` in memory: `signature` is what `latest.json.sig` holds, and
+/// must be one of these exact bytes by `pubkey` for `version`.
+pub(crate) fn check_manifest(
+    pubkey: &str,
+    mut manifest: &[u8],
+    signature: &str,
+    version: &str,
+) -> Result<(), String> {
+    check_bytes_of(pubkey, &mut manifest, signature, version, &|e| {
+        e.to_string()
+    })
+}
+
+fn check_bytes_of(
+    pubkey: &str,
+    signed: &mut dyn Read,
+    signature: &str,
+    version: &str,
+    disk: &dyn Fn(std::io::Error) -> String,
+) -> Result<(), String> {
     let bad = |detail: String| {
         coded(
             "update_bad_signature",
@@ -52,16 +89,9 @@ fn check_with(pubkey: &str, path: &Path, signature: &str, version: &str) -> Resu
     let mut verifier = key
         .verify_stream(&signature)
         .map_err(|e| bad(e.to_string()))?;
-    let disk = |e: std::io::Error| {
-        coded(
-            "update_disk",
-            serde_json::json!({ "detail": format!("{}: {e}", path.display()) }),
-        )
-    };
-    let mut file = std::fs::File::open(path).map_err(disk)?;
     let mut buf = vec![0u8; 1 << 20];
     loop {
-        let n = file.read(&mut buf).map_err(disk)?;
+        let n = signed.read(&mut buf).map_err(disk)?;
         if n == 0 {
             break;
         }

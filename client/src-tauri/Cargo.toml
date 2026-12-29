@@ -111,6 +111,11 @@ webview2-com = "0.39"
 
 [features]
 default = []
+# For trying the updater against a stand-in server, never for a release: the mirror's address and the
+# public key can then come from the environment (src/update_sources.rs, `for_a_test`; RELEASING.md).
+# Without it the app has no code that reads them. scripts/release/update-test.test.mjs keeps it out
+# of the workflows.
+update-test = []
 
 # Dev builds: line tables are enough for a backtrace; dependencies carry no debug info, which is
 # most of what the linker chews through on every rebuild.

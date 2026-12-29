@@ -12,6 +12,11 @@
 # do not fail the check. Files on the release that neither list names are printed and left alone.
 # publish.yml's verify job runs this with --deep after every release.
 #
+# latest.json.sig (from 14.0.18 on) is expected, but its absence is only a warning: GitHub's own
+# latest.json needs no signature, and without one the app just can't use this release from a mirror.
+# --deep checks it with the app's public key when it is there (check-manifest-signature.mjs), and a
+# wrong one is a failure.
+#
 # --deep downloads SHA256SUMS, latest.json and the helper ELF (all small): latest.json must be for
 # this version with a signed file for each computer (Mac, Windows, Linux; x64 and arm64), both for
 # the app and for copies up to 0.0.8, SHA256SUMS must name every
@@ -86,6 +91,8 @@ while IFS= read -r name; do
   size="$(awk -F'\t' -v n="$name" '$1 == n { print $2 }' <<<"$assets")"
   if [[ -z "$size" && "$name" == altstore.json ]] && (( promote )); then
     echo "FAIL  missing: $name (a promoted release without it is a 404 for every iPhone source user)"; fail=1
+  elif [[ -z "$size" && "$name" == latest.json.sig ]]; then
+    echo "warn  no $name: the app can't take this release from a mirror (signing it failed, or it is from before 14.0.18)"
   elif [[ -z "$size" ]]; then
     echo "note  no $name (optional: that build failed or was skipped)"
   elif [[ "$size" == 0 ]]; then
@@ -153,6 +160,14 @@ if (( deep )) && (( ! fail )); then
       echo "ok    latest.json is for $version and signs every computer"
     else
       echo "FAIL  latest.json is not for $version, or lacks a signed file for a computer"; fail=1
+    fi
+    if grep -qxF latest.json.sig <<<"$present_optional"; then
+      if gh release download "$tag" --dir "$work" --pattern latest.json.sig >/dev/null 2>&1 \
+          && said="$(node "$here/check-manifest-signature.mjs" "$work/latest.json" "$work/latest.json.sig" 2>&1)"; then
+        echo "ok    $said"
+      else
+        echo "FAIL  latest.json.sig: ${said:-could not be downloaded}"; fail=1
+      fi
     fi
     while IFS= read -r name; do
       [[ -n "$name" && "$name" != SHA256SUMS ]] || continue

@@ -23,8 +23,9 @@ async function fakeApp(page: Page, answers: Record<string, unknown>) {
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
       transformCallback: () => 1,
       convertFileSrc: (p: string) => p,
-      invoke: (cmd: string) => {
+      invoke: (cmd: string, args?: { source?: string }) => {
         asked.push(cmd);
+        if (cmd.startsWith("update_") && args?.source) asked.push(`${cmd} from ${args.source}`);
         if (!(cmd in over)) return Promise.resolve(null);
         const v = over[cmd] as { __reject?: string };
         return v && v.__reject ? Promise.reject(new Error(v.__reject)) : Promise.resolve(v);
@@ -80,6 +81,43 @@ test("a copy that can't install by itself offers Download, and a failure says wh
   await expect(page.getByText("doesn't match this release's checksum", { exact: false })).toBeVisible();
   await row.getByRole("button", { name: "Skip this version" }).click();
   await expect(row).toHaveCount(0);
+});
+
+test("Update from: the choice stays, goes with the next check, and Settings says where it came from", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, idleEngine);
+  await fakeApp(page, {
+    update_check: { ...check, source: "github" },
+    update_mirrors: ["sourceforge"],
+    update_can_self_install: false,
+    update_old_downloads: { count: 0, bytes: 0 },
+  });
+  await openScreen(page, "/changelog", "Help");
+  const from = page.getByLabel("Update from");
+  await expect(from).toHaveValue("auto");
+  await expect(page.getByTestId("update-source")).toHaveText("From GitHub", { timeout: 15_000 });
+  await from.selectOption({ label: "SourceForge" });
+  await page.getByRole("button", { name: "Check for updates" }).last().click();
+  await expect.poll(() => asked(page)).toContain("update_check from sourceforge");
+  await expect(page.getByTestId("update-source")).toContainText("From GitHub: SourceForge doesn't have this version");
+  await page.reload();
+  await expect(from).toHaveValue("sourceforge");
+});
+
+test("the search finds Update from by the places' names, in the palette and in Settings", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, idleEngine);
+  await fakeApp(page, { update_check: check, update_mirrors: ["sourceforge"], update_can_self_install: false });
+  await openScreen(page, "/home", "Home");
+  for (const word of ["sourceforge", "github", "镜像"]) {
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog").getByRole("combobox").fill(word);
+    await page.getByRole("option", { name: "Update from" }).click();
+    await expect(page).toHaveURL(/#\/settings#updates$/);
+  }
+  await expect(page.getByLabel("Update from")).toBeVisible();
+  await page.getByLabel("Search settings").fill("sourceforge");
+  await expect(page.getByLabel("Update from")).toBeVisible();
 });
 
 test("a failed install says so on every screen, with Try again", async ({ page }) => {

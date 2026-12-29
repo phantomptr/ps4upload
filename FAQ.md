@@ -414,6 +414,19 @@ restarts. On an Android phone, press **Install the update** too: the app downloa
 asks you to confirm. On an iPhone, get the new `.ipa` from the release page and install it over
 this one. With Docker, pull the new image.
 
+In some networks github.com doesn't answer. After 8 seconds the app then asks GitHub's other address,
+api.github.com, and a download that breaks off goes on from there. If that doesn't answer either, the
+app goes on to SourceForge. Only full releases are there, not pre-releases.
+
+You can also choose it yourself: **Settings › Updates › Update from**: Automatic, GitHub or
+SourceForge. The one you choose is asked first. From SourceForge the app only takes updates that carry
+our signature, and it checks every file before it installs it. If GitHub has a newer version than
+SourceForge, you get that one. To download by hand:
+https://sourceforge.net/projects/phantomptr/files/PS4Upload/ (the same files as on GitHub).
+
+On an iPhone the app can still tell you about a new version this way, but its download link goes to
+GitHub.
+
 ## Can I start a game from the app?
 
 Launching and closing games is turned off. It can crash the PS4; turn it on in **Settings ›

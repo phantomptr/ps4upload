@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
+import { minisignKey } from "./minisign-for-tests.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const V = "0.0.9";
@@ -30,6 +31,11 @@ execFileSync("python3", [
   "-I", path.join(here, "gen-updater-manifest.py"), "--release-dir", files, "--sig-dir", sigs, "--version", V,
   "--tag", `v${V}`, "--repo", "phantomptr/ps4upload", "--out", path.join(files, "latest.json"),
 ]);
+const signer = minisignKey();
+const sig = path.join(files, "latest.json.sig");
+writeFileSync(sig, signer.sign(readFileSync(path.join(files, "latest.json")), V));
+const conf = path.join(work, "tauri.conf.json");
+writeFileSync(conf, JSON.stringify({ plugins: { updater: { pubkey: signer.pubkey } } }));
 const elf = `ps4upload-${V}.elf`;
 const elfSum = execFileSync("shasum", ["-a", "256", path.join(files, elf)], { encoding: "utf8" }).split(" ")[0];
 writeFileSync(path.join(files, "SHA256SUMS"), [...required, ...optional].map((n) => `${n === elf ? elfSum : "0"}  ${n}\n`).join(""));
@@ -42,7 +48,12 @@ writeFileSync(
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
   "release view") cat "$GH_VIEW" ;;
-  "release download") cp "$GH_FILES"/{SHA256SUMS,latest.json,${elf}} "$5" ;;
+  "release download")
+    dir="$5"
+    while [ $# -gt 0 ]; do
+      if [ "$1" = --pattern ]; then cp "$GH_FILES/$2" "$dir" || exit 1; fi
+      shift
+    done ;;
   "repo view") echo phantomptr/ps4upload ;;
   "api "*) echo v0.0.8 ;;
 esac
@@ -62,7 +73,7 @@ function verify(flag, without = [], linuxApp = 190 * 1024 * 1024) {
   writeFileSync(log, "");
   const r = spawnSync(path.join(here, "verify-release.sh"), [`v${V}`, ...(flag ? [flag] : [])], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GH_LOG: log, GH_VIEW: view, GH_FILES: files },
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GH_LOG: log, GH_VIEW: view, GH_FILES: files, TAURI_CONF: conf },
   });
   return { code: r.status, out: r.stdout + r.stderr, gh: readFileSync(log, "utf8") };
 }
@@ -94,6 +105,22 @@ test("a promotion that fails a deep check promotes nothing", () => {
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /FAIL {2}latest\.json/);
   assert.doesNotMatch(r.gh, /release edit/);
+});
+
+test("latest.json.sig may be missing, but a wrong one is not promoted", () => {
+  assert.match(verify("--promote").out, /ok {4}latest\.json\.sig is ours/);
+
+  const without = verify("--promote", ["latest.json.sig"]);
+  assert.equal(without.code, 0, without.out);
+  assert.match(without.out, /warn {2}no latest\.json\.sig/);
+
+  const good = readFileSync(sig, "utf8");
+  writeFileSync(sig, signer.sign("another file", V));
+  const wrong = verify("--promote");
+  writeFileSync(sig, good);
+  assert.equal(wrong.code, 1, wrong.out);
+  assert.match(wrong.out, /FAIL {2}latest\.json\.sig: .*not a signature of this file/);
+  assert.doesNotMatch(wrong.gh, /release edit/);
 });
 
 test("a missing Android app stays a note", () => {
