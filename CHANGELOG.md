@@ -8,8 +8,9 @@ What's new in PS4Upload, written for humans.
 
 - **Remote Play shows its picture on a PlayStation Portal,** and on other Android devices whose own web
   view can't decode it. The app uses the device's video chip there. Screenshots, clips and picture filters
-  aren't available in that case. You install the normal Android app, which needs an unlocked Portal. The
-  same way works in PS5Upload on a real Portal. Not tried with a PS4 yet.
+  aren't available in that case. You install the normal Android app, which needs an unlocked Portal. In
+  a friend's game the picture may still be missing there. A PS5Upload user confirmed that the same way works
+  on a real Portal. We haven't tried it on one ourselves, or with a PS4.
 - **PlayStation Portal: the on-screen controller stays away,** because the Portal has its own controls. You
   can still switch it on in **Play**. In a friend's game, a button offers it if the Portal's controls aren't
   found.
