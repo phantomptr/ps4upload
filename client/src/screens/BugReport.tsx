@@ -26,6 +26,7 @@ import { canShowInFolder, showInFolder } from "../lib/desktop";
 import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { keepKeyboardShut } from "../lib/keepKeyboardShut";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 
@@ -48,6 +49,9 @@ export default function BugReport() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revealError, setRevealError] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+  // Each time the page opens (a kept screen runs this again when it comes back).
+  useEffect(() => (page.current ? keepKeyboardShut(page.current) : undefined), []);
 
   const create = async () => {
     setBusy(true);
@@ -78,7 +82,7 @@ export default function BugReport() {
   };
 
   return (
-    <div className="app-page flex flex-col gap-4">
+    <div ref={page} className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_bug_report")} description={tr("bug_report_intro")} help="logs" />
 
       <Card title={tr("bug_where_title")} icon={Send}>
