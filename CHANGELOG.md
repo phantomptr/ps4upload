@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Remote Play shows its picture on a PlayStation Portal,** and on other Android devices whose own web
+  view can't decode it. The app uses the device's video chip there. Screenshots, clips and picture filters
+  aren't available in that case. You install the normal Android app, which needs an unlocked Portal. The
+  same way works in PS5Upload on a real Portal. Not tried with a PS4 yet.
+- **PlayStation Portal: the on-screen controller stays away,** because the Portal has its own controls. You
+  can still switch it on in **Play**. In a friend's game, a button offers it if the Portal's controls aren't
+  found.
+- **Bug Report no longer opens the keyboard by itself on a touch screen.** It opens when you tap a text
+  field.
+
+## 14.0.15
+
 - **Folders with many small files copy faster from a server to the PS4.** In our tests with a slow network, a
   Windows share (SMB) gave about 4 times as many files a second, NFS 5 times, SFTP twice and WebDAV 1.5
   times. Some FTP servers answer sooner too. Not tested on a real PS4 yet.
