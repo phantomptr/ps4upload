@@ -7,6 +7,8 @@
  *                    Downloads, which then opens) and checks it
  *   updateInstall()  installs it and starts the new version
  */
+import { updateSource } from "../lib/updateSource";
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(command, args);
@@ -25,6 +27,9 @@ export interface UpdateCheck {
   download_filename: string;
   /** Lowercase hex SHA-256 the release publishes for the file. */
   sha256?: string;
+  /** The place that answered: "github" or a mirror's id (`updateMirrors`). Absent in a result
+   *  cached by an older build. */
+  source?: string;
 }
 
 export interface UpdateDownload {
@@ -43,6 +48,8 @@ export const UPDATE_DOWNLOAD_PROGRESS_EVENT = "update-download-progress";
 
 /** How far an update download is, in bytes (`total` 0 until the server says). */
 export interface UpdateDownloadProgress {
+  /** Where the bytes come from now, as in `UpdateCheck.source`. */
+  source?: string;
   received: number;
   total: number;
 }
@@ -60,17 +67,25 @@ export interface LastInstall {
   pending?: boolean;
 }
 
-export const updateCheck = (channel: UpdateChannel) => call<UpdateCheck>("update_check", { channel });
+export const updateCheck = (channel: UpdateChannel) => call<UpdateCheck>("update_check", { channel, source: updateSource() });
+
+/** The mirrors this app can update from besides GitHub ("Update from" in Settings). */
+export const updateMirrors = () => call<string[]>("update_mirrors");
 
 export const updateDownload = (url: string, filename: string, sha256?: string) =>
-  call<UpdateDownload>("update_download", { url, filename, sha256: sha256 || null });
+  call<UpdateDownload>("update_download", { url, filename, sha256: sha256 || null, source: updateSource() });
 
 /** Stops the running download, which then rejects with `update_cancelled`. */
 export const updateDownloadCancel = () => call<boolean>("update_download_cancel");
 
 /** Android: the APK into the app's cache, checked (progress on `update-apk-progress`). */
 export const updateDownloadApk = (url: string, filename: string, sha256?: string) =>
-  call<{ path: string; bytes: number; verified: boolean }>("update_download_apk", { url, filename, sha256: sha256 || null });
+  call<{ path: string; bytes: number; verified: boolean }>("update_download_apk", {
+    url,
+    filename,
+    sha256: sha256 || null,
+    source: updateSource(),
+  });
 
 /** Installs a downloaded update and restarts into it; a rejection means nothing changed. */
 export const updateInstall = (path: string, version?: string) =>

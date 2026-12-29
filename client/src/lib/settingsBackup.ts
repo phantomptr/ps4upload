@@ -104,6 +104,8 @@ export const BACKUP_KEYS: readonly string[] = [
   // Since 0.0.16: a file made before does not know them, so one without them says nothing.
   "ps4upload.console_settings.v1",
   "ps4upload.payloads.playlists.v2",
+  // Since 14.0.18, the same.
+  "ps4upload.update.source",
 ];
 
 /** What a file of `format` knew of: not in it, at its default when it was made. */
