@@ -22,6 +22,10 @@ const CONFIG: &str = include_str!("../tauri.conf.json");
 
 /// Our public key as Tauri writes it: base64 of a minisign public key file.
 pub(crate) fn pubkey() -> String {
+    #[cfg(feature = "update-test")]
+    if let Ok(key) = std::env::var("PS4UPLOAD_TEST_UPDATE_KEY") {
+        return key;
+    }
     serde_json::from_str::<serde_json::Value>(CONFIG)
         .ok()
         .and_then(|c| {

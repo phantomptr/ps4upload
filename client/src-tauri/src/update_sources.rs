@@ -133,9 +133,27 @@ pub(crate) fn sources() -> &'static Sources {
             "https://github.com/phantomptr/ps4upload",
             "https://api.github.com/repos/phantomptr/ps4upload",
         ),
+        #[cfg(not(feature = "update-test"))]
         mirrors: MIRRORS,
+        #[cfg(feature = "update-test")]
+        mirrors: for_a_test().unwrap_or(MIRRORS),
         key: crate::update_signature::pubkey(),
     })
+}
+
+/// A build with the feature `update-test` (no release has it): the mirror at
+/// `PS4UPLOAD_TEST_MIRROR` stands in for the real one, with everything else as it is.
+#[cfg(feature = "update-test")]
+fn for_a_test() -> Option<&'static [Mirror]> {
+    let base = std::env::var("PS4UPLOAD_TEST_MIRROR").ok()?;
+    let host = reqwest::Url::parse(&base).ok()?.host_str()?.to_owned();
+    let host: &'static str = Box::leak(host.into_boxed_str());
+    let base = base.trim_end_matches('/').to_owned();
+    Some(Box::leak(Box::new([Mirror {
+        id: MIRRORS[0].id,
+        base: Box::leak(base.into_boxed_str()),
+        hosts: Box::leak(Box::new([host])),
+    }])))
 }
 
 impl Sources {
@@ -1240,6 +1258,47 @@ mod tests {
         assert!(check(&ours, None).await.is_err());
     }
 
+    /// A release is being copied: the new latest.json.sig is there, latest.json is still the old
+    /// one (or the other way round). No answer for now, said only in the log.
+    #[tokio::test]
+    async fn a_mirror_between_two_uploads_did_not_answer_and_the_next_check_works() {
+        for (manifest, signature) in [(OLD, LATEST_SIG), (LATEST, OLD_SIG)] {
+            let complete = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let now = complete.clone();
+            let (mirror, _) = serve(Box::new(move |path, start, _| {
+                let done = now.load(std::sync::atomic::Ordering::SeqCst);
+                Some(match path {
+                    "/PS4Upload/latest.json" => file(if done { LATEST } else { manifest }, start),
+                    "/PS4Upload/latest.json.sig" => {
+                        file(if done { LATEST_SIG } else { signature }.as_bytes(), start)
+                    }
+                    _ => not_found(),
+                })
+            }));
+            let lines = Seen::default();
+            let log = |line: &str| lines.lock().unwrap().push(line.to_string());
+            // Chosen, and GitHub answers: its release, and no error.
+            let up = with_mirror(GitHub::at(&web().0, &nobody()), &mirror);
+            let got = newest_manifest(&up, false, CHOSEN, CURRENT, &log).await;
+            assert_eq!(got.unwrap().source, GITHUB);
+            let said = paths(&lines);
+            assert_eq!(said.len(), 1);
+            assert!(said[0].starts_with("sourceforge not used: "), "{said:?}");
+            assert!(said[0].contains("update_bad_signature"), "{said:?}");
+            // GitHub is out too: the same as with no mirror at all, not a word about signatures.
+            let out = with_mirror(GitHub::at(&nobody(), &nobody()), &mirror);
+            let e = newest_manifest(&out, false, None, CURRENT, &log).await;
+            let e = e.unwrap_err();
+            assert!(e.contains("update_network"), "{e}");
+            assert!(!e.contains("signature"), "{e}");
+            assert!(paths(&lines).iter().any(|l| l.contains("bad_signature")));
+            // The copy is complete: the same app, the next check.
+            complete.store(true, std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(check(&up, CHOSEN).await, found("9.9.9", "sourceforge"));
+            assert_eq!(check(&out, None).await, found("9.9.9", "sourceforge"));
+        }
+    }
+
     /// An old manifest carries a good signature for its version. GitHub's newer one wins, now and
     /// for the rest of the run; and an app newer than the manifest learns nothing from it.
     #[tokio::test]
@@ -1397,6 +1456,22 @@ mod tests {
         ] {
             assert!(!allows(other), "{other}");
         }
+    }
+
+    #[cfg(feature = "update-test")]
+    #[test]
+    fn a_test_build_takes_its_mirror_from_the_environment() {
+        std::env::set_var("PS4UPLOAD_TEST_MIRROR", "http://127.0.0.1:8000/PS4Upload/");
+        let mirror = for_a_test().unwrap()[0];
+        std::env::remove_var("PS4UPLOAD_TEST_MIRROR");
+        assert_eq!(
+            mirror.manifest_url(),
+            "http://127.0.0.1:8000/PS4Upload/latest.json"
+        );
+        let allows = |url: &str| mirror.allows(&reqwest::Url::parse(url).unwrap());
+        assert!(allows(&mirror.file_url("9.9.9", NAME)));
+        assert!(!allows("http://127.0.0.2:8000/x"));
+        assert!(for_a_test().is_none());
     }
 
     #[tokio::test]

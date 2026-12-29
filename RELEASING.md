@@ -336,6 +336,22 @@ from GitHub alone. **Settings › Updates › Update from** can put the mirror f
   release's files in place first and `latest.json` with its signature last, and only for a promoted
   release.
 
+To try an update against a stand-in server, build with the feature `update-test`. Only such a build
+reads `PS4UPLOAD_TEST_MIRROR` (a base address, `http://` too) and `PS4UPLOAD_TEST_UPDATE_KEY` (the
+content of a `.pub` file) when it starts; `scripts/release/update-test.test.mjs` keeps the feature out
+of the workflows. `--config` gives the build an older version without touching `VERSION`:
+
+```bash
+cd client && npx tauri signer generate --ci -p "" -w /somewhere/test.key
+npx tauri build --features update-test --config '{"version":"14.0.1"}' --config src-tauri/tauri.release.conf.json
+PS4UPLOAD_TEST_MIRROR=http://127.0.0.1:8000/PS4Upload \
+  PS4UPLOAD_TEST_UPDATE_KEY="$(cat /somewhere/test.key.pub)" <the built app>
+```
+
+The server's `latest.json.sig` and the file signatures in its `latest.json` have to be made with the
+test key, and for the version `latest.json` names. The new version it installs should be a test build
+too if the next step is another update from there. Do not install or give away such a build.
+
 To replace the key (only if it leaked or was lost: every installed copy keeps trusting the old
 public key until people install a version with the new one by hand):
 
