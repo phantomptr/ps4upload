@@ -8,6 +8,12 @@
 //! android-postinit-patch.sh), which checks the app's id and signing key and opens
 //! Android's own "Update?" dialog through a PackageInstaller session.
 //!
+//! latest.json carries no signature of ours for an APK (the computers' files have one), so what
+//! makes its SHA-256 trustworthy is where latest.json comes from: GitHub over TLS as ever, or a
+//! mirror whose whole latest.json we signed (`update_sources::signed_manifest`). The APK itself may
+//! then come from either. Android has the last word: it refuses an APK that is not signed with the
+//! key of the installed app.
+//!
 //! The command builds on every platform (its checks are tested on the host),
 //! but only the Android page calls it.
 
@@ -157,6 +163,8 @@ fn looks_like_apk(path: &std::path::Path) -> bool {
 
 #[derive(Serialize, Clone)]
 struct Progress {
+    /// The place it comes from: "github" or a mirror's id.
+    source: &'static str,
     received: u64,
     /// 0 when the server did not say.
     total: u64,
@@ -177,13 +185,14 @@ pub struct ApkDownload {
 /// SHA-256 latest.json published for it (`updates::offered_sha256`); `sha256`, the
 /// page's copy of that hash, is not what counts. A mismatch deletes the file and
 /// fails. A download that was cut off carries on where it stopped (`update_fetch`,
-/// which is the desktop's path too).
+/// which is the desktop's path too). `source` is the person's choice, as in `update_check`.
 #[tauri::command]
 pub async fn update_download_apk(
     app: AppHandle,
     url: String,
     filename: String,
     sha256: Option<String>,
+    source: Option<String>,
 ) -> Result<ApkDownload, String> {
     if !crate::updates::is_allowed_download_url(&url) {
         return Err(coded(
@@ -221,20 +230,24 @@ pub async fn update_download_apk(
         }
     }
 
-    let client = crate::update_fetch::client()?;
     let part = dir.join(part_name(&filename));
     let progress_app = app.clone();
-    let mut report = move |received: u64, total: u64| {
-        let _ = progress_app.emit(PROGRESS_EVENT, Progress { received, total });
+    let mut report = move |source: &'static str, received: u64, total: u64| {
+        let progress = Progress {
+            source,
+            received,
+            total,
+        };
+        let _ = progress_app.emit(PROGRESS_EVENT, progress);
     };
     let done = crate::update_fetch::download_verified(
-        &client,
-        &url,
+        crate::updates::routes_of_offer(&url, source.as_deref())?,
         &part,
         APK_MAX_BYTES,
         Some(&expected),
         active.cancel_signal(),
         &mut report,
+        &crate::update_files::source_log(&app),
     )
     .await?;
 

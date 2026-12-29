@@ -88,6 +88,7 @@ mod update_android;
 mod update_fetch;
 mod update_files;
 mod update_signature;
+mod update_sources;
 mod updates;
 mod user_config;
 // The window opens at the size and place it was left (desktop only).
@@ -170,6 +171,7 @@ macro_rules! commands {
             user_config::user_config_path_resolved,
             updates::update_check,
             updates::update_download,
+            update_sources::update_mirrors,
             update_fetch::update_download_cancel,
             self_install::update_install,
             self_install::update_install_on_quit,
