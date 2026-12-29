@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 
 import { gamepadsOf } from "../../lib/nativePad";
+import { isPlayStationPortal } from "../../lib/platform";
 import { IDLE_PAD, PadButton, touchAt, type PadState } from "../../lib/remotePlayStream";
 import { useTr } from "../../state/lang";
 import { rpInput } from "../../state/rpInput";
@@ -9,7 +10,8 @@ import { TOUCHPAD_HOLD_MS, TOUCHPAD_TAP_MS, type TapFinger, tapEnded, tapMove, t
 import { controllerScale, deckIsShort, stickDoubleTap, thumbOffset, touchOpacity, type TouchSize } from "./touchLook";
 
 /** True when the on-screen controller should show: set on, or (auto) a touch screen with no
- *  controller connected. A controller connecting hides it, as PS Remote Play does. */
+ *  controller connected. A controller connecting hides it, as PS Remote Play does. Never by itself
+ *  on a PlayStation Portal: its own controls play, but show up as a controller only later. */
 export function useTouchFirst(mode: "auto" | "on" | "off"): boolean {
   const coarse = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
   const padConnected = () =>
@@ -26,7 +28,7 @@ export function useTouchFirst(mode: "auto" | "on" | "off"): boolean {
   }, []);
   if (mode === "on") return true;
   if (mode === "off") return false;
-  return state.coarse && !state.pad;
+  return state.coarse && !state.pad && !isPlayStationPortal();
 }
 
 /** The middle of the part of the screen clear of the system's insets: with an iPhone Duo's column
