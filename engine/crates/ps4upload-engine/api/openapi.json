@@ -34170,7 +34170,21 @@
     },
     "/api/ps4/saves/auto/runs": {
       "get": {
-        "description": "`GET /api/ps4/saves/auto/runs` → `{run, summary, history:[summary…], now}`: the last run whole\nand the last runs in short, newest first.",
+        "description": "`GET /api/ps4/saves/auto/runs` → `{run, summary, history:[summary…], now}`: the last run whole\nand the last runs in short, newest first. With `?brief=1` only `{host, summary, now}` of a run\nthat runs, else of the last one, for a look every few seconds.",
+        "parameters": [
+          {
+            "description": "`1`: only the last run, in short.",
+            "in": "query",
+            "name": "brief",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

@@ -109,6 +109,8 @@ export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
 export interface ActivityEntry {
   id: string;
   kind: ActivityKind;
+  /** The engine's own run this entry shows while it runs (state/backupRunning.ts). */
+  engineRun?: string;
   /** What it was about: a file name, a game, a PS4's name. */
   label: string;
   /** A second line: a folder, a port. */
@@ -238,6 +240,8 @@ export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
     const e = v as Partial<ActivityEntry>;
     if (typeof e.id !== "string" || !isKind(e.kind) || !isOutcome(e.outcome)) continue;
     if (typeof e.startedAt !== "number") continue;
+    // Shown while the engine runs it: asked for again, not remembered.
+    if (e.engineRun && e.outcome === "running") continue;
     const entry: ActivityEntry = {
       ...(e as ActivityEntry),
       label: typeof e.label === "string" ? e.label : "",

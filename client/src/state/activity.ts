@@ -21,7 +21,7 @@ const POLL_MS = 1500;
 /** Failed checks in a row (about 3 minutes) before a followed upload counts as lost. */
 const MAX_POLL_FAILURES = 120;
 
-type Extras = Partial<Pick<ActivityEntry, "detail" | "addr" | "fromAddr" | "bytes" | "totalBytes" | "transfers" | "queueItem">>;
+type Extras = Partial<Pick<ActivityEntry, "detail" | "addr" | "fromAddr" | "bytes" | "totalBytes" | "transfers" | "queueItem" | "engineRun">>;
 type EndExtras = Partial<Pick<ActivityEntry, "error" | "errorKey" | "bytes" | "totalBytes" | "detail">>;
 
 /** Told about every entry that ends (state/toasts.ts turns some into a message). */
@@ -40,6 +40,8 @@ interface ActivityState {
   /** Progress of a running entry (kept in memory; written with the next start or end). */
   update: (id: string, patch: Partial<Pick<ActivityEntry, "bytes" | "totalBytes" | "detail">>) => void;
   finish: (id: string, outcome: Exclude<ActivityOutcome, "running">, extras?: EndExtras) => void;
+  /** Takes an entry off the list, without an end of its own. */
+  drop: (id: string) => void;
   /** Removes finished entries (only those `which` picks, when given). Running ones stay. */
   clear: (which?: (e: ActivityEntry) => boolean) => void;
   /** Takes the running entries off the list. Their jobs go on. */
@@ -95,6 +97,14 @@ export const useActivity = create<ActivityState>((set, get) => ({
         // A listener's failure is never the job's.
       }
     }
+  },
+  drop: (id) => {
+    const entries = get().entries.filter((e) => e.id !== id);
+    stoppers.delete(id);
+    const stoppable = { ...get().stoppable };
+    delete stoppable[id];
+    persist(entries);
+    set({ entries, stoppable });
   },
   clear: (which) => {
     const entries = get().entries.filter((e) => e.outcome === "running" || (which ? !which(e) : false));
