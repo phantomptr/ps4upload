@@ -1544,6 +1544,7 @@ PY
 # Share gives the other app an address under the template's FileProvider (src-tauri share_sheet.rs
 # `provider_uri`). Only checked: with another authority or path name the share sheet would open and
 # every app in it would find nothing.
+# shellcheck disable=SC2016 # Gradle's own placeholder, as it stands in the file
 if ! grep -q 'android:authorities="${applicationId}.fileprovider"' "$manifest" ||
   ! grep -q '<cache-path name="my_cache_images" path="." />' "$xmldir/file_paths.xml"; then
   echo "::error::the project's FileProvider is not the one share_sheet.rs builds addresses for" >&2
