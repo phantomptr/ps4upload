@@ -113,3 +113,37 @@ test("a report that could not be made is shown in plain words, and the draft sta
   await expect(page.getByLabel("What happened?")).toHaveValue("Keep me");
   expect(errors).toEqual([]);
 });
+
+// On a PlayStation Portal the keyboard came up as the page opened. Nothing in the page asks for it;
+// a field the device puts the cursor in by itself gives it back, and a touch still types.
+for (const touch of [true, false]) {
+  test.describe(touch ? "a touch screen" : "a computer", () => {
+    test.use({ viewport: { width: 960, height: 540 }, hasTouch: touch, isMobile: touch });
+
+    test(touch ? "Bug Report opens without the keyboard" : "Bug Report leaves the cursor alone", async ({ page }) => {
+      await mockEngine(page);
+      // The device's part: the first text field takes the cursor as soon as it is there.
+      await page.addInitScript(() => {
+        const seen = new MutationObserver(() => {
+          const el = document.querySelector<HTMLElement>("main textarea");
+          if (!el) return;
+          seen.disconnect();
+          setTimeout(() => {
+            el.focus();
+            document.documentElement.dataset.tried = "1";
+          }, 200);
+        });
+        seen.observe(document, { childList: true, subtree: true });
+      });
+      await openScreen(page, "/bug-report", "Bug Report");
+      await expect(page.locator("html[data-tried]")).toHaveCount(1);
+      const what = page.getByLabel("What happened?");
+      if (!touch) return expect(what).toBeFocused();
+      await expect(what).not.toBeFocused();
+      await what.tap();
+      await expect(what).toBeFocused();
+      await page.keyboard.type("It froze");
+      await expect(what).toHaveValue("It froze");
+    });
+  });
+}

@@ -54,6 +54,8 @@ updates:
       # 3.6 adds aws-lc next to ring: a second TLS library, over a minute of C in every build.
       - dependency-name: "ureq"
         versions: [">=3.6.0"]
+      # Only together with str0m, which uses the same one: alone it is a second DTLS library beside it.
+      - dependency-name: "dimpl"
     groups:
       engine:
         patterns: ["*"]

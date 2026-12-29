@@ -2335,7 +2335,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-apidoc"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2345,7 +2345,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "ava1",
  "bzip2",
@@ -2364,7 +2364,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -2374,7 +2374,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ctest"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "ava1",
  "blake3",
@@ -2387,7 +2387,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2454,7 +2454,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "aes",
  "flate2",
@@ -2469,7 +2469,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-hub"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2484,7 +2484,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2504,14 +2504,14 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-tailnet"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "ps4upload-tests"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "ava1",
  "ps4upload-ava1",
@@ -2523,7 +2523,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-unrar"
-version = "14.0.14"
+version = "14.0.15"
 dependencies = [
  "serde",
  "serde_json",
@@ -3416,22 +3416,23 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "ea02127266918ef4da7ab8c4599b7fbd21e7bc6627fc2454b9834b3a17cfb7c6"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "8affb847cf9e2042115052c2c7103652ebffd3a83225849e2434b0266e7a0e1f"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "unicode-ident",
 ]
 
 [[package]]

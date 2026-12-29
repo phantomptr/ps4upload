@@ -75,6 +75,8 @@
 #     PS4s, whether they are on and what they play, and a running upload or install. The page hands
 #     it their names and addresses (PS4UploadWidget, client/src/lib/androidWidget.ts).
 # 17) A check that the FileProvider Screenshots & Clips › Share uses is there.
+# 18) Remote Play decoded by the device itself where the WebView has no H.264, as on a PlayStation
+#     Portal (NativeVideo.kt, PS4UploadVideo, client/src/lib/androidVideo.ts).
 #
 # A WebView renderer crash is handled in wry's generated RustWebViewClient, which this script
 # cannot patch (it is written during the Rust build): see client/.cargo/config.toml.
@@ -176,7 +178,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 8\n"
+REV = "// ps4upload-patch-rev: 9\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -1550,5 +1552,35 @@ if ! grep -q 'android:authorities="${applicationId}.fileprovider"' "$manifest" |
   echo "::error::the project's FileProvider is not the one share_sheet.rs builds addresses for" >&2
   exit 1
 fi
+
+# --- (18) Remote Play decoded by the device itself ------------------------
+# A WebView without Google's codecs (the PlayStation Portal's, a plain AOSP one) has no H.264, so
+# the page cannot decode the stream though the device can. NativeVideo.kt decodes it with MediaCodec
+# onto a surface BEHIND the WebView; the page is see-through where the picture is
+# (client/src/lib/androidVideo.ts) and keeps everything else. Used only where the WebView can't.
+cp "$root/scripts/release/android/NativeVideo.kt" "$(dirname "$mainactivity")/NativeVideo.kt"
+python3 - "$mainactivity" <<'PY'
+import sys
+path = sys.argv[1]
+src = open(path, encoding="utf-8").read()
+if "PS4UploadVideo" in src:
+    print("MainActivity.kt already exposes PS4UploadVideo, skipping")
+    sys.exit(0)
+anchor = "    super.onWebViewCreate(webView)\n"
+gone = "  override fun onDestroy() {\n"
+theme = "          webView.setBackgroundColor(c)\n"
+if anchor not in src or src.count(gone) != 1 or src.count(theme) != 1 or "private fun windowColor()" not in src:
+    sys.exit("::error::onWebViewCreate, onDestroy, PS4UploadTheme or windowColor not found in MainActivity.kt (steps 3 and 12 must run first)")
+src = src.replace(anchor, anchor + '''    // Remote Play decoded by the device itself, behind the page (NativeVideo.kt).
+    nativeVideo = NativeVideo(this, webView) { windowColor() }.also { webView.addJavascriptInterface(it, "PS4UploadVideo") }
+''', 1)
+# The page stays see-through while a picture shows behind it, whatever colour its theme takes.
+src = src.replace(theme, "          if (nativeVideo?.showing != true) webView.setBackgroundColor(c)\n")
+src = src.replace(gone, gone + "    nativeVideo?.destroy()\n    nativeVideo = null\n", 1)
+brace = src.index("{", src.index("class MainActivity"))
+src = src[:brace + 1] + "\n  // Remote Play decoded by the device itself (NativeVideo.kt).\n  private var nativeVideo: NativeVideo? = null\n" + src[brace + 1:]
+open(path, "w", encoding="utf-8").write(src)
+print("patched MainActivity.kt to expose PS4UploadVideo")
+PY
 
 echo "android post-init patches applied"

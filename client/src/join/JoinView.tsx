@@ -18,6 +18,7 @@ import { isTesla, noteTried, teslaFullscreen, teslaTripWanted } from "./tesla";
 import { TeslaSteps, useTeslaFull } from "./TeslaFull";
 import { tvNavActive } from "../lib/tvNav";
 import { gamepadsOf } from "../lib/nativePad";
+import { isPlayStationPortal } from "../lib/platform";
 import { isWeak8BitDo, padPlatform, type PadKind } from "../lib/padMappings";
 import { padKind } from "../lib/padProfiles";
 import { EightBitDoHint } from "../screens/Play/PadHint";
@@ -609,6 +610,7 @@ export function JoinView({
   lanUrl = null,
   hubDown = false,
   roomExtras = null,
+  onScreenAlways = false,
   ownPs4 = null,
 }: {
   session: JoinSession;
@@ -626,6 +628,8 @@ export function JoinView({
   onAgainWith?: (o: { name?: string; password?: string }) => void;
   /** Play Rooms: the room strip, chat and voice drawn over the game (RoomOverlay), or null. */
   roomExtras?: React.ReactNode;
+  /** The app's Play setting "On-screen controller" is Always: it shows on a PlayStation Portal too. */
+  onScreenAlways?: boolean;
   /** The person plays their own PS4 from another device: its name, instead of who they play as. */
   ownPs4?: string | null;
   /** Full screen on or off; the page asks the browser, the app its window. */
@@ -646,6 +650,8 @@ export function JoinView({
   // Watching (no seat): no controller of any kind, here or on the screen.
   const viewer = snap.viewer;
   const pad = usePadReady(!viewer);
+  // The on-screen controller asked for on a device that has its own controls (offerPad).
+  const [padAsked, setPadAsked] = useState(false);
   const [checking, setChecking] = useState(false);
   useEffect(() => {
     if (viewer) setChecking(false);
@@ -1093,7 +1099,11 @@ export function JoinView({
   const delay = snap.rttMs ?? status?.rttMs ?? null;
   const tone = toneOfTier(snap.tier ?? tierOfMs(delay));
   const coarse = coarsePointer();
-  const showTouch = live && !viewer && !reconnecting && !pad.ready && coarse && (!inApp || full);
+  // A PlayStation Portal has its own controls: no on-screen controller by itself. Where they are not
+  // reported the guest would have nothing to play with, so there the hint offers it.
+  const onScreenPad = coarse && (!isPlayStationPortal() || onScreenAlways || padAsked);
+  const offerPad = coarse && !onScreenPad && !pad.ready;
+  const showTouch = live && !viewer && !reconnecting && !pad.ready && onScreenPad && (!inApp || full);
   const showGuide = !viewer && !owner && showsGuide({ player, guided, movedOff, reconnecting });
   const onSeat = !viewer && (player === STREAM_SEAT || owner);
   // Seated in the profile the host chose: nothing to pick on the TV.
@@ -1499,7 +1509,7 @@ export function JoinView({
         {/* (Not under "Remember this computer?", which lies at the same place.) */}
         {!showTouch && !reconnecting && !viewer && !(ownPs4 && roomExtras) && (
           <div
-            className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-2xl bg-black/70 px-3 py-1.5 text-xs transition-opacity duration-300 ${fade}`}
+            className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-2xl bg-black/70 px-3 py-1.5 text-xs transition-opacity duration-300 ${offerPad ? "" : fade}`}
             data-testid="join-pad"
           >
             <Gamepad2 size={14} style={{ color: pad.pressed ? `rgb(${light[0]},${light[1]},${light[2]})` : undefined }} />
@@ -1525,7 +1535,7 @@ export function JoinView({
                   )}
                 </span>
               )
-              : coarse && inApp && !full
+              : onScreenPad && inApp && !full
                 ? tr("join_full_to_play", undefined, "Tap full screen to play with the on-screen controller.")
                 : (
                   <span className="flex flex-col">
@@ -1533,6 +1543,20 @@ export function JoinView({
                     <span className="text-white/60" data-testid="join-pad-keys">
                       {tr("join_pad_keys", undefined, "Or use the keyboard: WASD move, arrows D-pad, Enter ✕, Backspace ○, Q □, E △, Tab Options, H PS.")}
                     </span>
+                    {offerPad && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPadAsked(true);
+                          // In the app the controller is over the full-screen picture only.
+                          if (inApp && !full) void toggleFull();
+                        }}
+                        className="mt-1.5 min-h-11 self-start rounded-full bg-white px-3 font-medium text-black"
+                        data-testid="join-pad-on-screen"
+                      >
+                        {tr("rp_touch_show", undefined, "Show the on-screen controller")}
+                      </button>
+                    )}
                   </span>
                 )}
             {/* A TV's remote has no pointer: Back is how the buttons come (#926). */}
