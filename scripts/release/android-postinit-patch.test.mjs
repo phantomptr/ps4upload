@@ -473,3 +473,18 @@ test("a project that was never initialised is refused", () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the native code is compressed in the APK, once", () => {
+  const [root, , done] = project();
+  try {
+    const file = join(root, "client/src-tauri/gen/android/app/build.gradle.kts");
+    writeFileSync(file, "android {\n}\n");
+    patch(root);
+    patch(root);
+    const text = readFileSync(file, "utf8");
+    assert.ok(text.startsWith("android {\n}\n"));
+    assert.equal(text.match(/useLegacyPackaging = true/g)?.length, 1);
+  } finally {
+    done();
+  }
+});

@@ -157,6 +157,20 @@ If macOS says the app **is damaged**, open Terminal and run this once, then open
 xattr -dr com.apple.quarantine /Applications/PS4Upload.app
 ```
 
+## Windows: the setup says "Failed to install WebView2"
+
+Windows doesn't have WebView2 yet, and the setup couldn't download or install it from Microsoft. The
+usual reasons are no internet, a firewall, VPN or proxy that blocks Microsoft's download, or a Windows
+that is too old.
+
+1. Open <https://developer.microsoft.com/microsoft-edge/webview2/>, and under **Evergreen Standalone
+   Installer** download the file for your PC (**x64** for most). It needs no internet while it installs,
+   so you can also bring it over on a USB stick.
+2. Run it, restart Windows, then start the PS4Upload setup again.
+
+Windows 7, 8 and 8.1 can't run the current WebView2. Use Windows 10 or 11, or run PS4Upload in Docker on
+another computer and open its web page in a browser.
+
 ## Windows says "Windows protected your PC"
 
 That is SmartScreen: it warns about apps it does not know yet, such as ones not signed with a

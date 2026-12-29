@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -92,6 +93,19 @@ def dump(apk: Path) -> str:
     )
 
 
+def native_code(apk: Path, tree: str) -> list[str]:
+    """The native library is most of the app: compressed, the download is half as big. Android unpacks
+    it at install only when the manifest says so."""
+    with zipfile.ZipFile(apk) as z:
+        libs = [i for i in z.infolist() if re.fullmatch(r"lib/[^/]+/[^/]+\.so", i.filename)]
+    bad = [f"{i.filename} is not compressed" for i in libs if i.compress_type == zipfile.ZIP_STORED]
+    if not libs:
+        bad.append("no native library")
+    elif len(bad) < len(libs) and not re.search(r"extractNativeLibs\([^)]*\)=(true|0xffffffff)", tree):
+        bad.append("the native library is compressed, but the manifest has no extractNativeLibs=true: the app would not start")
+    return bad
+
+
 def self_test() -> None:
     """The checker itself, on a small manifest in aapt2's format."""
     a = "http://schemas.android.com/apk/res/android:"
@@ -133,6 +147,21 @@ def self_test() -> None:
     # Backup on is as bad as no attribute.
     tree = good.replace("allowBackup(0x01010280)=false", "allowBackup(0x01010280)=true")
     assert any(p.startswith("allowBackup is not false") for p in problems(tree)), problems(tree)
+    with tempfile.TemporaryDirectory() as d:
+        apk = Path(d) / "a.apk"
+        yes = f"{a}extractNativeLibs(0x010104ea)=true"
+        for method, manifest, expected in (
+            (zipfile.ZIP_DEFLATED, yes, []),
+            (zipfile.ZIP_STORED, yes, ["lib/arm64-v8a/libx.so is not compressed"]),
+            (zipfile.ZIP_DEFLATED, "", ["the native library is compressed, but"]),
+        ):
+            with zipfile.ZipFile(apk, "w", method) as z:
+                z.writestr("lib/arm64-v8a/libx.so", b"x" * 100)
+            got = native_code(apk, manifest)
+            assert len(got) == len(expected) and all(g.startswith(e) for g, e in zip(got, expected)), got
+        with zipfile.ZipFile(apk, "w"):
+            pass
+        assert native_code(apk, yes) == ["no native library"]
     print("verify-android-apk self-test ok")
 
 
@@ -152,7 +181,8 @@ def main() -> None:
     failed = False
     for name in args:
         apk = Path(name)
-        bad = problems(dump(apk))
+        tree = dump(apk)
+        bad = problems(tree) + native_code(apk, tree)
         if not has_renderer_crash_handler(apk):
             bad.append("no onRenderProcessGone: a web view crash would take the app down")
         for b in bad:
