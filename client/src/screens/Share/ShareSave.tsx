@@ -15,6 +15,7 @@ export function ShareSave({ addr, titleId, name, disabled }: { addr: string; tit
         disabled={disabled}
         aria-label={tr("share_title_of", { name })}
         title={tr("share_with_friend")}
+        className="phone:px-3!"
         data-testid="save-share"
       >
         <Share2 className="h-4 w-4" aria-hidden />

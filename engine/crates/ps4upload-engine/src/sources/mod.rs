@@ -13,9 +13,14 @@ pub mod api;
 pub(crate) mod contract;
 pub mod fetch;
 pub mod ftp_fs;
+// Only these can ask for an acknowledgement now.
+#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
+mod ftp_read_tests;
 pub mod hints;
 pub mod host_key;
 mod http_digest;
+#[cfg(test)]
+mod many_files_tests;
 pub(crate) mod name_bytes;
 pub mod nfs_fs;
 pub mod path;
@@ -168,6 +173,17 @@ pub trait RemoteFs: Send + Sync {
     fn forget_unread(&self, _path: &str) {}
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError>;
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError>;
+    /// [`Self::open`] for a file a listing just gave `size` bytes to, without a question of its
+    /// own about that first where the protocol can tell while it reads: for a small file that
+    /// question takes as long as the read. The first read then checks it, and ends with
+    /// [`not_as_listed`] when the file is another size.
+    async fn open_listed(
+        &self,
+        path: &str,
+        _size: u64,
+    ) -> Result<Arc<dyn RemoteFile>, RemoteError> {
+        self.open(path).await
+    }
     /// Whether a file opened on this session is still open and has connections of it.
     fn in_use(&self) -> bool {
         false
@@ -300,6 +316,15 @@ pub(crate) fn listed_whole(fs: &dyn RemoteFs, path: &str, below: bool) -> Result
              or SFTP"
         ))),
     }
+}
+
+/// A file that is not the size its folder listed: it changed, or the server listed something else, as
+/// for a link. The upload sends as many bytes as were listed, so it would arrive cut short and count
+/// as done. Not worth another try, so not an [`RemoteError::Io`].
+pub(crate) fn not_as_listed(path: &str, now: u64, listed: u64) -> RemoteError {
+    RemoteError::Unsupported(format!(
+        "{path} is {now} bytes, but the server listed it as {listed}: it changed, try again"
+    ))
 }
 
 /// What a walk ends with when told to stop.

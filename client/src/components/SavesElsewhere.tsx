@@ -28,6 +28,7 @@ import {
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { notActivatedOf } from "../lib/saveActivation";
 import { convertTargets, saveUserName } from "../lib/saves";
 import { errorWords, followTransfers, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
@@ -35,17 +36,18 @@ import { useTr } from "../state/lang";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { ErrorCard } from "./ErrorCard";
+import { NotActivatedNote } from "./NotActivatedNote";
 import { useConfirm } from "./ConfirmDialog";
 
 type Note = { ok: boolean; text: string } | null;
 
-function useGamesWithSaves(addr: string) {
-  const [ids, setIds] = useState<string[]>([]);
+function useSaves(addr: string): { titles: SaveTitle[]; games: string[] } {
+  const [titles, setTitles] = useState<SaveTitle[]>([]);
   useEffect(() => {
     let gone = false;
     listSaves(addr, { quiet: true }).then(
       (t) => {
-        if (!gone) setIds([...new Set(t.map((x) => x.titleId))].sort());
+        if (!gone) setTitles(t);
       },
       () => undefined,
     );
@@ -53,12 +55,32 @@ function useGamesWithSaves(addr: string) {
       gone = true;
     };
   }, [addr]);
-  return ids;
+  return { titles, games: useMemo(() => [...new Set(titles.map((x) => x.titleId))].sort(), [titles]) };
+}
+
+/** The users of a PS4 (null: none to ask), for who is activated there; none while not known. */
+function useUsers(addr: string | null): Ps4User[] {
+  const [read, setRead] = useState<{ addr: string; users: Ps4User[] } | null>(null);
+  useEffect(() => {
+    if (!addr) return;
+    let gone = false;
+    listUsers(addr, { quiet: true }).then(
+      (users) => {
+        if (!gone) setRead({ addr, users });
+      },
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [addr]);
+  return useMemo(() => (read && read.addr === addr ? read.users : []), [read, addr]);
 }
 
 export function SavesUsbCard({ addr }: { addr: string }) {
   const tr = useTr();
-  const games = useGamesWithSaves(addr);
+  const { games } = useSaves(addr);
+  const users = useUsers(addr);
   const [drives, setDrives] = useState<{ usb: string; sets: UsbSaveSet[] }[] | null>(null);
   const [busy, setBusy] = useState<string>("");
   const [note, setNote] = useState<Note>(null);
@@ -233,6 +255,7 @@ export function SavesUsbCard({ addr }: { addr: string }) {
             </div>
           ))
         )}
+        <NotActivatedNote users={notActivatedOf(users, (drives ?? []).flatMap((d) => d.sets.map((s) => s.account)))} />
         {usb && games.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -306,17 +329,22 @@ export function SavesCopyCard({ addr }: { addr: string }) {
   const tr = useTr();
   const consoles = useConsolesStore((s) => s.consoles);
   const others = useMemo(() => consoles.filter((c) => c.addr !== addr), [consoles, addr]);
-  const games = useGamesWithSaves(addr);
+  const { titles, games } = useSaves(addr);
   const [game, setGame] = useState("");
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const { confirm, dialog } = useConfirm();
-  if (others.length === 0 || games.length === 0) return null;
-  const pick = games.includes(game) ? game : games[0];
   // Never a PS4 removed from the list since it was picked.
   const other = others.find((o) => o.addr === to) ?? others[0];
+  const here = useUsers(other && games.length > 0 ? addr : null);
+  const there = useUsers(other && games.length > 0 ? other.addr : null);
+  if (!other || games.length === 0) return null;
+  const pick = games.includes(game) ? game : games[0];
   const target = other.addr;
+  // Each user's saves go to the user with the same account there.
+  const owners = new Set(titles.filter((t) => t.titleId === pick).map((t) => parseInt(t.user, 16)));
+  const accounts = here.flatMap((u) => (u.accountId && owners.has(u.userId >>> 0) ? [u.accountId] : []));
 
   const copy = async () => {
     const name = other.name || target;
@@ -379,6 +407,7 @@ export function SavesCopyCard({ addr }: { addr: string }) {
             {tr("saves_copy_go")}
           </Button>
         </div>
+        <NotActivatedNote users={notActivatedOf(there, accounts)} />
         {note &&
           (note.ok ? (
             <p role="status" className="error-text text-[var(--color-good)]">

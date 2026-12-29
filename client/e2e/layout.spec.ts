@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { mockEngine, openScreen, seedConsole, VERSION } from "./fixtures/engine";
 
@@ -35,6 +36,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     await seedConsole(page);
     await mockEngine(page);
+    // A clip that plays: one that doesn't has a message in the video's place.
+    const path = fileURLToPath(new URL("./fixtures/clip.webm", import.meta.url));
+    await page.route((u) => u.pathname === "/api/ps4/captures/file", (route) => route.fulfill({ contentType: "video/webm", path }));
     await openScreen(page, "/captures", "Screenshots & Clips");
 
     await page.getByRole("tab", { name: "Video clips" }).click();

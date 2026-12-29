@@ -70,6 +70,8 @@ mod quit_signals;
 mod save_files;
 mod save_photos;
 mod self_install;
+// A PS4 screenshot or clip to Android's share sheet.
+mod share_sheet;
 mod shell_error;
 // Full screen on phones, and controllers on iOS and the Mac.
 mod system_bars;
@@ -149,6 +151,9 @@ macro_rules! commands {
             pip_window::pip_set_shape,
             save_files::save_binary_file,
             save_photos::save_to_photos,
+            share_sheet::share_sheet_new,
+            share_sheet::share_sheet_open,
+            share_sheet::share_sheet_discard,
             system_bars::android_system_ui,
             system_bars::focus_webview,
             system_bars::hold_controller_home,
@@ -367,6 +372,8 @@ pub fn run() {
                 picked_files::sweep(_app.handle(), engine_mobile::data_dir());
                 #[cfg(target_os = "android")]
                 update_android::sweep(_app.handle());
+                #[cfg(target_os = "android")]
+                share_sheet::sweep(_app.handle());
             }
             #[cfg(desktop)]
             {

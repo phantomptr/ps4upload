@@ -1451,6 +1451,8 @@ test("Saves lists a USB drive's saves and restores one", async ({ page }) => {
           ],
         },
       };
+    // The user those saves belong to has the account, but was never activated.
+    if (path === "/api/ps4/users") return { body: { users: [{ slot: 1, user_id: 0x10000001, name: "Ann", state: { account_id: "1234567890ABCDEF" }, activated: false }] } };
     if (path === "/api/ps4/saves/usb/import") {
       imported.push(req.postDataJSON());
       return { body: { ok: true, title_id: "CUSA33878", safety_backup: "/x", transfers: [], users: ["10000001"], skipped: [] } };
@@ -1460,6 +1462,7 @@ test("Saves lists a USB drive's saves and restores one", async ({ page }) => {
   await openScreen(page, "/saves", "Save Data");
   const usb = page.getByTestId("saves-usb");
   await expect(usb.getByText("CUSA33878")).toBeVisible();
+  await expect(usb.getByTestId("save-not-activated")).toContainText("Ann · This user isn't activated");
   await usb.getByRole("button", { name: "Restore" }).click();
   // It replaces the saves on the PS4: it asks first, and Cancel does nothing.
   const ask = page.getByRole("alertdialog", { name: "Restore saves" });

@@ -11,7 +11,7 @@ import { logAction } from "../lib/appLog";
 import { autoAction, FRESH, onLight, type Watch } from "../lib/bringUp";
 import { errorText, helperSendError } from "../lib/errorText";
 import { ELF_LOADER_PORT, usePayloadsStore } from "../lib/payloads";
-import { mayAutoSend } from "../lib/playlists";
+import { mayAutoSend, stepPort } from "../lib/playlists";
 import { stillBusy } from "../lib/restAfterJobs";
 import { isTauriEnv } from "../lib/tauriEnv";
 import { compareVersions } from "../lib/version";
@@ -136,7 +136,7 @@ async function tryNow(addr: string, what: "bring-up" | "helper"): Promise<void> 
   const playlist = what === "bring-up" ? bringUpPlaylist(addr) : undefined;
   for (const s of playlist?.steps.filter((x) => mayAutoSend(x.path, [])) ?? []) {
     try {
-      await sendPayloadFile(addr, s.path, s.port ?? port, { quiet: true });
+      await sendPayloadFile(addr, s.path, stepPort(s, port), { quiet: true });
       note({ delivered: true });
     } catch {
       // The first one refused: no loader yet, nothing was sent. Later ones: as its playlist says.

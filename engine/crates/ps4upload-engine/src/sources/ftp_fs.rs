@@ -433,6 +433,16 @@ pub(super) async fn certificate_fingerprint(addr: &str) -> Result<String, Remote
 /// clear and ask for it.
 const IMPLICIT_FTPS_PORT: u16 = 990;
 
+/// Has the acknowledgement of what `ftp` was last told sent now. The end of a read says nothing more
+/// to the server, so it was put off for 40 ms, and a server that holds its next answer until then
+/// took that long over every file. Linux and Android only: no other system has a way to ask.
+async fn acknowledge(ftp: &Ftp) {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let _ = ftp.get_ref().await.set_quickack(true);
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let _ = ftp;
+}
+
 /// A signed-in session, with what a data connection made by hand needs on FTPS ([`closing_words`]):
 /// the control connection's own TLS settings, which hold the session a server wants resumed.
 struct SignedIn {
@@ -1382,7 +1392,13 @@ impl RemoteFile for FtpFile {
                     ftp.resume_transfer(at)
                         .await
                         .map_err(|e| map_err(host, e))?;
-                    ftp.retr_as_stream(path).await.map_err(|e| map_err(host, e))
+                    let stream = ftp
+                        .retr_as_stream(path)
+                        .await
+                        .map_err(|e| map_err(host, e))?;
+                    // Or the server's "done" waits for this one's acknowledgement.
+                    acknowledge(ftp).await;
+                    Ok(stream)
                 })
                 .await?
             }

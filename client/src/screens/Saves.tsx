@@ -35,6 +35,7 @@ import { Callout, EmptyState, ErrorCard, RateFigures } from "../components";
 import { Card, PageHeader } from "../components/Card";
 import { CutOffNotice } from "../components/CutOffNotice";
 import { Dialog } from "../components/Dialog";
+import { NotActivatedNote } from "../components/NotActivatedNote";
 import { ProgressBar } from "../components/ProgressBar";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { AutoBackupCard } from "../components/AutoBackupCard";
@@ -45,6 +46,7 @@ import { canPickFolder, isDesktopApp, pickSaveFolder, canShowInFolder, showInFol
 import { errorText, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
+import { notActivatedIn } from "../lib/saveActivation";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import {
   filterSaves,
@@ -579,7 +581,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
           </label>
           {owners.length > 1 && (
             <select
-              className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm"
+              className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm phone:min-w-0 phone:flex-1 phone:basis-24"
               value={user}
               onChange={(e) => setUser(e.target.value)}
               aria-label={tr("cbackup_step_users")}
@@ -593,7 +595,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
             </select>
           )}
           <select
-            className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm"
+            className="min-h-10 rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] px-3 text-sm phone:min-w-0 phone:flex-1 phone:basis-24"
             value={order}
             onChange={(e) => {
               const o = e.target.value as SaveOrder;
@@ -659,6 +661,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
             const from = ask.from ?? backups.find((b) => b.folder === folder);
             return from && madeElsewhere(from, addr, ps4IdAt(backups, addr)) ? madeOnLabel(from, consoles) : null;
           }}
+          notActivated={notActivatedIn(users, ask.users)}
           userName={userName}
           onCancel={() => setAsk(null)}
           onConfirm={(folder) => void restore(ask.titleId, folder)}
@@ -671,6 +674,9 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
     </>
   );
 }
+
+/** A save's buttons on a phone share its width: words only, on one line. */
+const PHONE_ACTION = "phone:flex-auto phone:px-2!";
 
 function SaveRow({
   addr,
@@ -699,16 +705,17 @@ function SaveRow({
   const tr = useTr();
   const name = game?.name ?? group.titleId;
   const lang = useLangStore((s) => s.lang);
-  const changed = (s: number) => tr("saves_changed", { when: formatDate(s * 1000, "datetime", lang) });
+  const changed = (s: number, what: "date" | "datetime" = "datetime") => tr("saves_changed", { when: formatDate(s * 1000, what, lang) });
   const multiUser = new Set(group.saves.map((s) => s.user)).size > 1;
   return (
-    <li className="flex flex-col gap-2 py-3">
-      {/* The buttons go under the name where they do not fit beside it (a phone), instead of
-          squeezing it to one letter a line. */}
+    <li className="flex flex-col gap-2 py-3 phone:gap-1 phone:py-2" data-testid="save-row">
+      {/* The buttons go under the name where they do not fit beside it, instead of squeezing it to
+          one letter a line. On a phone they share one line there, under the icon too. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <TitleIcon addr={addr} titleId={group.titleId} name={name} />
         <div className="min-w-0 flex-[1_1_10rem]">
-          <p className="truncate text-sm font-medium" title={name}>
+          {/* plaintext: a long Latin name is cut at its end in Arabic and Persian too. */}
+          <p className="truncate text-sm font-medium [unicode-bidi:plaintext] rtl:text-right" title={name}>
             {name}
           </p>
           <p className="text-xs text-[var(--color-muted)]">
@@ -719,7 +726,14 @@ function SaveRow({
             {tr("saves_number", { count: group.saves.length })}
             {" · "}
             <span dir="ltr">{formatBytes(group.size)}</span>
-            {group.changed !== undefined && <> · {changed(group.changed)}</>}
+            {group.changed !== undefined && (
+              <>
+                {" · "}
+                {/* A phone has no room for the time: Show the saves has it. */}
+                <span className="phone:hidden">{changed(group.changed)}</span>
+                <span className="roomy:hidden">{changed(group.changed, "date")}</span>
+              </>
+            )}
           </p>
           {backedUp !== undefined && (
             <p className="text-xs text-[var(--color-muted)]" data-testid="save-backed-up">
@@ -727,28 +741,28 @@ function SaveRow({
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={onBackUp} disabled={disabled}>
-          {row?.state === "working" ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <HardDriveDownload className="h-4 w-4" aria-hidden />
-          )}
-          {row?.state === "working"
-            ? tr("saves_backing_up")
-            : tr("saves_backup")}
-        </Button>
-        <Button onClick={onRestore} disabled={disabled} title={tr("versions_open_hint")}>
-          {row?.state === "restoring" ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <ArchiveRestore className="h-4 w-4" aria-hidden />
-          )}
-          {row?.state === "restoring"
-            ? tr("saves_restoring")
-            : tr("saves_restore")}
-        </Button>
-        <ShareSave addr={addr} titleId={group.titleId} name={name} disabled={disabled} />
+        <div className="flex flex-wrap items-center gap-2 phone:w-full phone:flex-nowrap" data-save-actions>
+          <Button onClick={onBackUp} disabled={disabled} className={PHONE_ACTION}>
+            {row?.state === "working" ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+            ) : (
+              <HardDriveDownload className="h-4 w-4 phone:hidden" aria-hidden />
+            )}
+            {row?.state === "working"
+              ? tr("saves_backing_up")
+              : tr("saves_backup")}
+          </Button>
+          <Button onClick={onRestore} disabled={disabled} title={tr("versions_open_hint")} className={PHONE_ACTION}>
+            {row?.state === "restoring" ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+            ) : (
+              <ArchiveRestore className="h-4 w-4 phone:hidden" aria-hidden />
+            )}
+            {row?.state === "restoring"
+              ? tr("saves_restoring")
+              : tr("saves_restore")}
+          </Button>
+          <ShareSave addr={addr} titleId={group.titleId} name={name} disabled={disabled} />
         </div>
       </div>
 
@@ -907,6 +921,7 @@ function RestoreDialog({
   ask,
   ps4,
   otherPs4,
+  notActivated,
   userName,
   onCancel,
   onConfirm,
@@ -916,6 +931,8 @@ function RestoreDialog({
   ps4: string;
   /** The PS4 the backup in this folder was made on, when it is not that one; else null. */
   otherPs4: (folder: string) => string | null;
+  /** Those of `ask.users` who are not activated. */
+  notActivated: Ps4User[];
   /** A user folder as the person knows it. */
   userName: (folder: string) => string;
   onCancel: () => void;
@@ -949,6 +966,8 @@ function RestoreDialog({
             {tr("saves_restore_other_body", { other, ps4 })}
           </Callout>
         )}
+        {/* A user's own backup goes back as it was: said only of saves made elsewhere. */}
+        {other && <NotActivatedNote users={notActivated} />}
         <Callout tone="warn" title={tr("saves_restore_replaced")}>
           {tr("saves_restore_close_game")}
         </Callout>

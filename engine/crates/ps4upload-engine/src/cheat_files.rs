@@ -168,6 +168,11 @@ fn json(text: &str) -> Result<Vec<Cheat>, &'static str> {
                 for e in m["memory"].as_array().into_iter().flatten() {
                     let module = if e["absolute"] == true {
                         None
+                    } else if e.get("sectionOffset").is_some() {
+                        // Newer files also name the memory section a place lies in: "section" is
+                        // that one's number, not a module's, and "offset" counts from the start
+                        // of the game.
+                        Some(0)
                     } else {
                         let n = match &e["section"] {
                             Value::Null => 0,
@@ -413,6 +418,19 @@ mod tests {
         assert!(parse("json", b"{").is_err());
         assert!(parse("json", b"{}").is_err());
         assert!(parse("xml", b"").is_err());
+    }
+
+    #[test]
+    fn a_memory_section_is_not_a_module() {
+        let f = br#"{"mods":[{"name":"a","memory":[
+            {"offset":"8501B000","on":"83","off":"00","sectionName":"Il2CppUserAssemblies.prx",
+             "sectionProtection":5,"logicalOffset":"4D5B000","section":16,"sectionOffset":"4D5B000"},
+            {"offset":"4D5B000","on":"83","off":"00","section":16}]}]}"#;
+        let c = parse("json", f).unwrap();
+        let l = c[0].bytes.as_ref().unwrap();
+        assert_eq!((l[0].module, l[0].offset), (Some(0), 0x8501_b000));
+        // Without it, the section still is a module.
+        assert_eq!((l[1].module, l[1].offset), (Some(16), 0x4d5_b000));
     }
 
     #[test]

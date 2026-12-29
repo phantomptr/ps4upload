@@ -96,6 +96,8 @@ pub enum Code {
     UnknownFormat,
     ERead,
     EReference,
+    /// Packed with a dictionary over 4 GB, which UnRAR does not unpack.
+    LargeDict,
     /// Any other UnRAR code.
     Other,
     /// The helper program is missing, could not start, died, or broke protocol.
@@ -112,6 +114,7 @@ impl Code {
             "UnknownFormat" => Self::UnknownFormat,
             "ERead" => Self::ERead,
             "EReference" => Self::EReference,
+            "LargeDict" => Self::LargeDict,
             _ => Self::Other,
         }
     }

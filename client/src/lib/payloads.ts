@@ -52,9 +52,20 @@ export function validPort(n: unknown): n is number {
   return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 65535;
 }
 
+/** The PS4's own file server (FTP): it takes the connection and drops a payload half-way ("broken
+ *  pipe"), so it is never a port to send to. */
+export function isFtpPort(n: unknown): boolean {
+  return n === 2121 || n === 21;
+}
+
+/** A port a payload may go to. One saved before this was asked is dropped: 9021 counts again. */
+export function validLoaderPort(n: unknown): n is number {
+  return validPort(n) && !isFtpPort(n);
+}
+
 /** A port the helper may go to. */
 export function validHelperPort(n: unknown): n is number {
-  return validPort(n) && n !== GOLDHEN_PORT;
+  return validLoaderPort(n) && n !== GOLDHEN_PORT;
 }
 
 /** Which of the port choices `port` is. */
@@ -100,7 +111,7 @@ export function parseStored(raw: string | null): PayloadsStored {
     const portsOf = (v: unknown, ok: (n: unknown) => n is number): Record<string, number> =>
       Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).filter((e): e is [string, number] => ok(e[1])));
     // Before 0.0.36 one port was for both: one the person typed goes on for the helper too.
-    return { recent, ports: portsOf(p.ports, validPort), helperPorts: portsOf(p.helperPorts ?? p.ports, validHelperPort), said: parseSaid(p.said) };
+    return { recent, ports: portsOf(p.ports, validLoaderPort), helperPorts: portsOf(p.helperPorts ?? p.ports, validHelperPort), said: parseSaid(p.said) };
   } catch {
     return empty;
   }
@@ -153,7 +164,7 @@ export const usePayloadsStore = create<PayloadsState>((set, get) => ({
   ...parseStored(safeGetItem(PAYLOADS_STORAGE_KEY)),
   portFor: (addr) => get().ports[addr] ?? ELF_LOADER_PORT,
   setPort: (addr, port) => {
-    if (!validPort(port)) return;
+    if (!validLoaderPort(port)) return;
     const ports = { ...get().ports, [addr]: port };
     save({ ...get(), ports });
     set({ ports });

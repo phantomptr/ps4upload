@@ -289,7 +289,7 @@ host-test:
 
 # Minion's pages on this computer (harness/minion_harness.c: a program to look at, not a test): every screen with the PS4's own calls
 # stood in for, network shares and HTTPS left out, at http://127.0.0.1:9133/ for a desktop browser.
-MINION_HARNESS_SRCS := $(filter-out src/minion_smb.c,$(MINION_SRCS)) src/path_policy.c src/pkg_header.c src/pkg_parts.c src/apps_json.c
+MINION_HARNESS_SRCS := $(filter-out src/minion_smb.c,$(MINION_SRCS)) src/path_policy.c src/pkg_header.c src/pkg_parts.c src/apps_json.c src/wake.c
 minion-harness:
 	@mkdir -p $(B)/harness
 	$(HOST_CC) -Wall -Wextra -Werror -g -D_DARWIN_C_SOURCE -D_DEFAULT_SOURCE -DMINION_SMB_HOST_TEST -DNET_FETCH_HOST_TEST -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(MONO_DIR) -o $(B)/harness/minion_harness harness/minion_harness.c $(MINION_HARNESS_SRCS) src/minion_smb.c src/plog.c $(MINION_GEN) $(MONO_DIR)/monocypher.c -lpthread

@@ -41,6 +41,7 @@ describe("match another PS4", () => {
     ]);
     expect(RESULT.usb).toEqual(["/mnt/usb0"]);
     expect(RESULT.users.map((u) => u.toName)).toEqual(["Sam", null]);
+    expect(RESULT.users.map((u) => u.toUser)).toEqual(["10000009", null]);
     expect(savesOf(RESULT, "copy")).toHaveLength(1);
     // A state this app doesn't know is never one it copies.
     expect(savesOf(RESULT, "no_user")).toHaveLength(1);

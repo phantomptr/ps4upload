@@ -4,16 +4,17 @@
  * saves go one after another through the engine. Nothing there is replaced. What can't be copied is
  * listed to install again, from the person's own copies where the Collection has the whole game.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { GitCompareArrows, Send } from "lucide-react";
 import { getCollection, type CollectionTitle } from "../api/collection";
 import { compareConsoles, type MatchGame, type MatchResult, type MatchSave } from "../api/consoleMatch";
-import { addToQueue, preflightInstall } from "../api/engine";
+import { addToQueue, listUsers, preflightInstall, type Ps4User } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { ownCopy, partLabel, roomFor, saveKey, savesOf, whyKey } from "../lib/consoleMatch";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
+import { notActivatedIn } from "../lib/saveActivation";
 import { useOnChange } from "../lib/useOnChange";
 import { useConsolesStore, type SavedConsole } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
@@ -24,6 +25,7 @@ import { Callout } from "./Callout";
 import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
 import { ErrorCard, SuccessCard, WarningCard } from "./ErrorCard";
+import { NotActivatedNote } from "./NotActivatedNote";
 import { ProgressBar } from "./ProgressBar";
 import { Select } from "./Select";
 
@@ -352,6 +354,22 @@ function Saves({ from, to, found }: { from: SavedConsole; to: SavedConsole; foun
   const lost = new Set(savesOf(found, "no_user").map((s) => s.user));
   const running = !!run && !run.over;
   const usb = found.usb[0];
+  // Only for who is activated there: without an answer nothing is said about that.
+  const [users, setUsers] = useState<Ps4User[]>([]);
+  useEffect(() => {
+    let gone = false;
+    listUsers(to.addr, { quiet: true }).then(
+      (u) => {
+        if (!gone) setUsers(u);
+      },
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [to.addr]);
+  const going = new Set([...ready, ...first].map((s) => s.user));
+  const into = found.users.flatMap((u) => (u.toUser && going.has(u.user) ? [u.toUser] : []));
 
   const copyAll = (todo: MatchSave[], drive?: string) => {
     setBefore(copied);
@@ -382,6 +400,7 @@ function Saves({ from, to, found }: { from: SavedConsole; to: SavedConsole; foun
             title={tr("match_no_user", { name, users: found.users.filter((u) => lost.has(u.user)).map((u) => u.name).join(", ") })}
           />
         )}
+        <NotActivatedNote users={notActivatedIn(users, into)} />
         {ready.length === 0 && first.length === 0 && lost.size === 0 && !run && <p>{tr("match_saves_none")}</p>}
         {ready.length > 0 && !running && (
           <>

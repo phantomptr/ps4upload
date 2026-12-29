@@ -6,6 +6,49 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Folders with many small files copy faster from a server to the PS4.** In our tests with a slow network, a
+  Windows share (SMB) gave about 4 times as many files a second, NFS 5 times, SFTP twice and WebDAV 1.5
+  times. Some FTP servers answer sooner too. Not tested on a real PS4 yet.
+- **SFTP: uploads from a slow server no longer end with "Timeout".** Below about 400 KB/s they often failed.
+  Now only 30 seconds without anything from the server end them, and nothing is sent twice. Tested with a
+  real SFTP server at 150 KB/s. Not tested on a real PS4 yet.
+- **RAR archives with a password that has letters like ä or é open now.** The right password was called wrong.
+  A wrong password for an older RAR with hidden file names is now called that, not a damaged archive, and
+  an archive that needs a dictionary over 4 GB gets a clear message.
+- **WebDAV: no more "redirected to another server" for a server's own address.** It came up with some servers on
+  the standard ports 80 and 443, such as Apache on a NAS.
+- **Share a screenshot or clip straight from the Android app.** Open it in **Screenshots & Clips** and press
+  **Share** to send it to another app on your phone. Not tried on a phone or with a real PS4 yet.
+- **A clip that can't be played now says so.** You see a message that tells you to download it, instead of a
+  black box.
+- **Save Data tells you when a save goes to a user who isn't activated.** The save may show as damaged on the
+  PS4 until you activate that user in **Accounts**. We have this from one report about a PS5 and didn't check
+  it on a real PS4.
+- **Saves take less room on a phone.** The buttons of a save share one line, so more games fit on the screen.
+  Long game names are also cut at the right end in Arabic and Persian.
+- **Minion on the PS4: Saves shows all backups of a game.** Only the newest 8 were listed, and older ones
+  could not be put back or deleted there. Each game now has its own page with every backup and the drive it
+  is on, and it fits a phone screen. Naming a backup is on that page too. Needs the new helper. Not tested on
+  a real PS4 yet.
+- **Minion on the PS4: the game you backed up last comes first in Saves, and you can pin games to the top.**
+  You can still sort by name, title ID or size. Your browser remembers the order and up to 20 pinned games.
+  Needs the new helper. Not tested on a real PS4 yet.
+- **The app no longer sends anything to the PS4's file server by mistake.** Somebody had set the loader
+  port to 2121, which is FTP, and the helper send ended with "Broken pipe". The app now says why that port
+  can't work, and a PS4 saved with it goes back to port 9021.
+- **"The PS4 stopped answering" no longer appears because of one missed answer.** Right after a helper
+  send, nothing on the PS4 may answer for 20 seconds before the app says so. Not tested on a real PS4 yet.
+- **Replacing a user's account ID now also says that games and videos bought with the old ID can stop
+  working.** PS4Upload never changes an account by itself.
+- **Cheats from newer cheat files find the right place in the game.** Such a file describes a place in a
+  new way, and PS4Upload took a part of it for something else, so the cheat could not be turned on. Today
+  that is one file, for Blasphemous 2 (CUSA44317) version 01.05. Not tested on a real PS4 yet.
+- **iPhone and iPad: the app keeps asking for the controller while you play.** It asked only when Remote
+  Play opened or the stream started, which can be too early after the app was started again. The log now
+  says which controllers it sees. Not tested on a real iPad yet.
+
+## 14.0.14
+
 - **You can set a game's play time yourself.** PS4Upload only counts what it sees running, so hours from
   before were missing. Press **Edit** next to the play time on the game's page and type the total. New
   play is added to it, and one press goes back to what was counted. Nothing changes on the PS4. Not
