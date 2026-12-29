@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 14.0.16
+
 - **Remote Play shows its picture on a PlayStation Portal,** and on other Android devices whose own web
   view can't decode it. The app uses the device's video chip there. Screenshots, clips and picture filters
   aren't available in that case. You install the normal Android app, which needs an unlocked Portal. In
