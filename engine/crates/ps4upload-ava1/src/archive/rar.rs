@@ -95,6 +95,11 @@ fn map_err(path: &Path, e: RarError) -> io::Error {
              program is missing)",
         ),
         Code::Helper => io::Error::other(e.message),
+        Code::LargeDict => fault(
+            UNSUPPORTED,
+            "this .rar was packed with a dictionary over 4 GB, which PS4Upload cannot unpack: \
+             extract it on the computer first",
+        ),
         Code::ERead => io::Error::other(format!("reading the .rar failed: {}", e.message)),
         _ => {
             if let Some(next) = missing_part(path, &|p| p.exists()) {

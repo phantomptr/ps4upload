@@ -9,6 +9,12 @@ What's new in PS4Upload, written for humans.
 - **Folders with many small files copy faster from a server to the PS4.** In our tests with a slow network, a
   Windows share (SMB) gave about 4 times as many files a second, NFS 5 times, SFTP twice and WebDAV 1.5
   times. Some FTP servers answer sooner too. Not tested on a real PS4 yet.
+- **SFTP: uploads from a slow server no longer end with "Timeout".** Below about 400 KB/s they often failed.
+  Now only 30 seconds without anything from the server end them, and nothing is sent twice. Tested with a
+  real SFTP server at 150 KB/s. Not tested on a real PS4 yet.
+- **RAR archives with a password that has letters like ä or é open now.** The right password was called wrong.
+  A wrong password for an older RAR with hidden file names is now called that, not a damaged archive, and
+  an archive that needs a dictionary over 4 GB gets a clear message.
 - **WebDAV: no more "redirected to another server" for a server's own address.** It came up with some servers on
   the standard ports 80 and 443, such as Apache on a NAS.
 - **Share a screenshot or clip straight from the Android app.** Open it in **Screenshots & Clips** and press
