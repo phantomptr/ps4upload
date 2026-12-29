@@ -142,7 +142,7 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 8\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 9\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(if \(savedInstanceState == null\) ShareIntake\.handle\(this, intent\)\n {4})?(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
@@ -400,6 +400,30 @@ test("a TV can install the app, lists it with its banner, and the page can ask w
   }
 });
 
+test("a stream the WebView cannot decode is shown by the device itself", () => {
+  const [root, p, done] = project();
+  try {
+    patch(root);
+    const kt = readFileSync(p.activity, "utf8");
+    const video = readFileSync(join(dirname(p.activity), "NativeVideo.kt"), "utf8");
+    assert.equal(video, readFileSync(join(here, "android/NativeVideo.kt"), "utf8"));
+    assert.equal(count(kt, 'webView.addJavascriptInterface(it, "PS4UploadVideo")'), 1);
+    assert.equal(count(kt, "private var nativeVideo: NativeVideo? = null"), 1);
+    // It ends with the activity, and a theme change leaves the page see-through while it shows.
+    assert.match(kt, /override fun onDestroy\(\) \{\n {4}nativeVideo\?\.destroy\(\)/);
+    assert.equal(count(kt, "if (nativeVideo?.showing != true) webView.setBackgroundColor(c)"), 1);
+    // The page and the app: the bridge's calls (client/src/lib/androidVideo.ts).
+    const page = readFileSync(join(repo, "client/src/lib/androidVideo.ts"), "utf8");
+    assert.match(page, /PS4UploadVideo\?: AndroidVideoBridge/);
+    for (const fn of ["supported", "open", "feed", "poll", "place", "black", "close"]) {
+      assert.match(video, new RegExp(`@JavascriptInterface\\n {2}fun ${fn}\\(`), fn);
+      assert.match(page, new RegExp(`\\n {2}${fn}\\(`), fn);
+    }
+  } finally {
+    done();
+  }
+});
+
 test("the PS4Upload icons replace the placeholder, and Gradle leaves no daemon", () => {
   const [root, p, done] = project();
   try {
@@ -430,7 +454,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 8", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 9", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {
