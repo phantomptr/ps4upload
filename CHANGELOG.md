@@ -13,6 +13,8 @@ What's new in PS4Upload, written for humans.
   shows after Esc, press any key or click the picture. Not tried on a real Windows PC yet.
 - **PlayStation Portal: a friend's game shows its picture too.** It uses the device's video chip, like your own
   Remote Play does since 14.0.16. Tried in a browser that pretends to be a Portal, not on a real one yet.
+- **A new upload can't end up in the unfinished folder of another one** that is just being closed. This was seen
+  only on a pretend console, never on a real PS4. Needs the new helper. Not tested on a real PS4 yet.
 - **The Android app is about half as big to download.** Its main part wasn't compressed. Android unpacks it when it
   installs the app, so the installed app takes more room than before. PS5Upload tried the same as an update on a
   phone emulator.
