@@ -150,6 +150,7 @@ macro_rules! commands {
             pip_window::pip_set_on_top,
             pip_window::pip_set_shape,
             save_files::save_binary_file,
+            save_files::sync_file,
             save_photos::save_to_photos,
             share_sheet::share_sheet_new,
             share_sheet::share_sheet_open,

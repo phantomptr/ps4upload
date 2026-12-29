@@ -7,13 +7,24 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
     return {
       write: async (b: Uint8Array) => {
         const n = Math.min(b.length, disk.perWrite, disk.room - disk.files[path].length);
-        disk.files[path].push(...b.subarray(0, n));
+        // A big piece only counts.
+        if (n > 100_000) disk.files[path].length += n;
+        else disk.files[path].push(...b.subarray(0, n));
         return n;
       },
       close: async () => undefined,
     };
   },
   remove: async (path: string) => void delete disk.files[path],
+}));
+
+const secured = vi.hoisted(() => ({ at: [] as number[], fails: "" }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: async (cmd: string, a: { path: string }) => {
+    if (cmd !== "sync_file") throw new Error(cmd);
+    if (secured.fails) throw new Error(secured.fails);
+    secured.at.push(disk.files[a.path].length);
+  },
 }));
 
 import { canPickFolder, canShowInFolder, downloadToPath } from "./desktop";
@@ -74,6 +85,7 @@ describe("a download to a file", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     Object.assign(disk, { files: {}, room: Infinity, perWrite: Infinity });
+    Object.assign(secured, { at: [], fails: "" });
   });
 
   it("is written whole when the disk takes it in parts", async () => {
@@ -81,6 +93,30 @@ describe("a download to a file", () => {
     disk.perWrite = 2;
     expect(await get()).toBe(5);
     expect(disk.files["/out/a.bin"]).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("is secured on the drive before it counts as done, and on the way when it is big", async () => {
+    answer([1, 2, 3]);
+    await get();
+    expect(secured.at).toEqual([3]);
+    secured.at = [];
+    const MB = 1024 * 1024;
+    let left = 150;
+    vi.stubGlobal("fetch", async () => {
+      const body = new ReadableStream({
+        pull: (c) => (left-- > 0 ? c.enqueue(new Uint8Array(MB)) : c.close()),
+      });
+      return new Response(body, { headers: { "Content-Length": String(150 * MB) } });
+    });
+    expect(await get()).toBe(150 * MB);
+    expect(secured.at.map((n) => n / MB)).toEqual([64, 128, 150]);
+  });
+
+  it("is not called done when the drive could not keep it", async () => {
+    answer([1, 2, 3]);
+    secured.fails = "saving /out/a.bin: Input/output error";
+    await expect(get()).rejects.toThrow("Input/output error");
+    expect(disk.files).toEqual({});
   });
 
   it("leaves no file when the disk is full, or not all of it came", async () => {

@@ -31,6 +31,54 @@ pub async fn save_binary_file(
     .map_err(|e| format!("save_binary_file join: {e}"))?
 }
 
+/// Has the drive really keep what the page wrote to `path` (a download, `lib/desktop.ts`). It writes
+/// nothing. A file that cannot be opened here, as an address from a phone's file window, is left to
+/// the system.
+#[tauri::command]
+pub async fn sync_file(path: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(
+        move || match std::fs::OpenOptions::new().write(true).open(&path) {
+            Ok(f) => flush_to_drive(&f).map_err(|e| format!("saving {path}: {e}")),
+            Err(_) => Ok(()),
+        },
+    )
+    .await
+    .map_err(|e| format!("sync_file join: {e}"))?
+}
+
+/// `File::sync_all`; a network share or a drive that knows no such thing is no failure (a Mac asks
+/// for more than a share can do, and gets the plain one there).
+fn flush_to_drive(f: &std::fs::File) -> std::io::Result<()> {
+    let known = |e: &std::io::Error| {
+        #[cfg(unix)]
+        let odd = matches!(
+            e.raw_os_error(),
+            Some(n) if [libc::ENOTSUP, libc::EOPNOTSUPP, libc::EINVAL, libc::ENOTTY].contains(&n)
+        );
+        #[cfg(not(unix))]
+        let odd = false;
+        !odd && e.kind() != std::io::ErrorKind::Unsupported
+    };
+    let done = f.sync_all();
+    #[cfg(target_os = "macos")]
+    let done = match done {
+        Err(e) if !known(&e) => {
+            use std::os::fd::AsRawFd;
+            // SAFETY: the descriptor is open for as long as `f` is borrowed.
+            if unsafe { libc::fsync(f.as_raw_fd()) } == 0 {
+                Ok(())
+            } else {
+                Err(std::io::Error::last_os_error())
+            }
+        }
+        other => other,
+    };
+    match done {
+        Err(e) if !known(&e) => Ok(()),
+        other => other,
+    }
+}
+
 /// Where the app puts a file it saves without asking.
 fn captures_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     #[cfg(target_os = "android")]
@@ -176,6 +224,18 @@ mod android {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_is_secured_and_what_is_no_file_is_left_alone() {
+        let p = crate::test_tmp::temp_path(format!("ps4upload-sync-{}", std::process::id()));
+        std::fs::write(&p, b"whole").unwrap();
+        let sync = |p: String| tauri::async_runtime::block_on(sync_file(p));
+        assert_eq!(sync(p.display().to_string()), Ok(()));
+        assert_eq!(std::fs::read(&p).unwrap(), b"whole");
+        std::fs::remove_file(&p).unwrap();
+        assert_eq!(sync(p.display().to_string()), Ok(()));
+        assert!(!p.exists(), "it makes no file");
+    }
 
     #[test]
     fn a_taken_name_gets_a_number_and_nothing_is_written_over() {

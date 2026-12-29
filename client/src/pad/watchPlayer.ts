@@ -55,6 +55,21 @@ export function edgeAction(lag: number, end: number, latency: Latency | Edge): {
   return { seekTo: null, rate: 1 };
 }
 
+/** The device's own decoder, for a web view that has no H.264 (the PlayStation Portal's). The app
+ *  gives it (lib/androidVideo.ts, screens/Play/JoinAFriend): the guest pages in a browser carry
+ *  none of it. Its pictures are on the screen behind the page when they are reported. */
+export interface DeviceVideo {
+  decoder(init: VideoDecoderInit, size: { width: number; height: number; fps: number }): VideoDecoder;
+  chunk(type: EncodedVideoChunkType, timestamp: number, data: Uint8Array): EncodedVideoChunk;
+  /** Keeps the picture where the canvas is, and the page see-through there. */
+  window(canvas: HTMLElement, shape: () => number): { start(): void; stop(): void };
+}
+let deviceVideo: DeviceVideo | null = null;
+/** From now on new players use `d` (null: the web view's own decoder again). */
+export function setDeviceVideo(d: DeviceVideo | null): void {
+  deviceVideo = d;
+}
+
 /** WebCodecs exists only on a secure page (https or localhost); the watch link is plain http
  *  on the LAN, so phones go through Media Source Extensions instead (MsePlayer). */
 export function makeWatchPlayer(
@@ -63,7 +78,7 @@ export function makeWatchPlayer(
   latency: Latency = "watch",
   onNeedKey?: () => void,
 ): WatchPlayer | MsePlayer {
-  return typeof VideoDecoder !== "undefined"
+  return typeof VideoDecoder !== "undefined" || deviceVideo
     ? new WatchPlayer(onProblem, latency, onNeedKey)
     : new MsePlayer(onProblem, latency, onNeedKey);
 }
@@ -246,7 +261,7 @@ export class PictureStats {
   codec = "";
 
   constructor(
-    private readonly decoder: "webcodecs" | "mse",
+    private readonly decoder: "webcodecs" | "mse" | "device",
     private readonly now: () => number = () => performance.now(),
   ) {}
 
@@ -341,7 +356,11 @@ export class WatchPlayer {
   private mse: MsePlayer | null = null;
   /** WebCodecs failures since the start, while no picture was ever drawn. */
   private failsNoPicture = 0;
-  private ctx = this.canvas.getContext("2d", { alpha: false });
+  /** The device decodes and shows the picture itself; the canvas then only holds its place, and
+   *  stays without a context, which would paint it black. */
+  private readonly device = deviceVideo;
+  private place: { start(): void; stop(): void } | null = null;
+  private ctx = this.device ? null : this.canvas.getContext("2d", { alpha: false });
   private hevc = false;
   private header: Uint8Array | null = null;
   /** The visible picture the stream's SPS describes, to put right a decoder that reports a
@@ -357,7 +376,7 @@ export class WatchPlayer {
   private stopped = false;
   private sawKey = false;
   private keyAsk: KeyAsker;
-  private readonly ownStats = new PictureStats("webcodecs");
+  private readonly ownStats = new PictureStats(this.device ? "device" : "webcodecs");
   /** What the picture did (a Play Together guest reports it to the host): the media player's once
    *  it took over, so the host's log says which one played. */
   get stats(): PictureStats {
@@ -423,7 +442,8 @@ export class WatchPlayer {
   /** WebCodecs failed (a decode error, or a configure that threw). True when that was one too many
    *  with no picture ever drawn and the picture went to the media player: nothing to rebuild. */
   private decodeFailed(): boolean {
-    if (this.mse || this.ownStats.frames > 0) return false;
+    // There is no other decoder to go on to where the device has to do it.
+    if (this.mse || this.device || this.ownStats.frames > 0) return false;
     if (++this.failsNoPicture < WEBCODECS_FAILS_BEFORE_MSE || !mediaSourceCtor()) return false;
     const mse = new MsePlayer(this.onProblem, this.latency, this.onNeedKey);
     mse.setHevc(this.hevc);
@@ -566,9 +586,9 @@ export class WatchPlayer {
       } catch {
         // Already closed.
       }
-      const v = new VideoDecoder({
+      const init: VideoDecoderInit = {
         output: (decoded) => {
-          const frame = this.realVisible(decoded);
+          const frame = this.device ? decoded : this.realVisible(decoded);
           const c = this.canvas;
           if (c.width !== frame.displayWidth || c.height !== frame.displayHeight) {
             c.width = frame.displayWidth;
@@ -588,7 +608,8 @@ export class WatchPlayer {
           this.onProblem("decode");
           if (!this.decodeFailed()) this.rebuild();
         },
-      });
+      };
+      const v = this.device ? this.deviceDecoder(this.device, init) : new VideoDecoder(init);
       const cfg: VideoDecoderConfig = { codec, optimizeForLatency: true };
       if (description) cfg.description = description;
       if (this.software) cfg.hardwareAcceleration = "prefer-software";
@@ -603,6 +624,15 @@ export class WatchPlayer {
     } finally {
       this.opening = false;
     }
+  }
+
+  private deviceDecoder(device: DeviceVideo, init: VideoDecoderInit): VideoDecoder {
+    const size = this.spsRect ?? { w: 1280, h: 720 };
+    if (!this.place) {
+      this.place = device.window(this.canvas, () => (this.spsRect ? this.spsRect.w / this.spsRect.h : 16 / 9));
+      this.place.start();
+    }
+    return device.decoder(init, { width: size.w, height: size.h, fps: 60 });
   }
 
   /** The frame with the stream's own visible picture where the decoder reported a smaller one:
@@ -675,7 +705,7 @@ export class WatchPlayer {
     }
     this.sawKey = true;
     let data = au;
-    if (!this.hevc) data = lengthPrefixed(au, false, true);
+    if (!this.hevc && !this.device) data = lengthPrefixed(au, false, true);
     else if (key && this.header) {
       data = new Uint8Array(this.header.length + au.length);
       data.set(this.header, 0);
@@ -683,7 +713,8 @@ export class WatchPlayer {
     }
     this.ts += 16_667;
     this.ownStats.decoding();
-    v.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: this.ts, data }));
+    const type = key ? "key" : "delta";
+    v.decode(this.device ? this.device.chunk(type, this.ts, data) : new EncodedVideoChunk({ type, timestamp: this.ts, data }));
   }
 
   private openAudio(header: Uint8Array): void {
@@ -779,6 +810,7 @@ export class WatchPlayer {
     } catch {
       // Already closed.
     }
+    this.place?.stop();
     this.mse?.stop();
     this.audioGen++;
     this.pipe?.reset();

@@ -9,6 +9,7 @@
  * A phone's file window shows every file (it knows no .pkg or .elf
  * type to filter by); the screens and the engine check what was picked.
  */
+import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { open as openFile, remove as removeFile, type FileHandle } from "@tauri-apps/plugin-fs";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -154,6 +155,16 @@ async function writeAll(file: Pick<FileHandle, "write">, buf: Uint8Array): Promi
   }
 }
 
+/** How much of a download may still be only in the computer's memory. */
+const SECURE_EVERY = 64 * 1024 * 1024;
+
+/** Has the drive really keep what was written to `path`: until then a power cut, or a USB drive
+ *  pulled out, takes a file that was called done. An address from a phone's file window is no path
+ *  the app could do that for. */
+async function secure(path: string): Promise<void> {
+  if (!path.startsWith("content:")) await invoke("sync_file", { path });
+}
+
 /** Takes away what a write that failed left at `path`. Where the app may not delete (a phone's
  *  file window gives an address, not a file of ours), it is emptied instead. */
 async function dropPartial(path: string): Promise<void> {
@@ -171,6 +182,7 @@ async function writeNew<T>(path: string, write: (file: FileHandle) => Promise<T>
   let whole = false;
   try {
     const out = await write(file);
+    await secure(path);
     whole = true;
     return out;
   } finally {
@@ -203,7 +215,7 @@ export async function downloadToPath(
   let answer = await startDownload(url, signal);
   for (let files = 1; ; files++) {
     const from = answer;
-    const got = await writeNew(path, (file) => fill(file, url, from, files === MAX_FILES, onProgress, onWaiting, signal));
+    const got = await writeNew(path, (file) => fill(file, path, url, from, files === MAX_FILES, onProgress, onWaiting, signal));
     if (typeof got === "number") return got;
     answer = got;
   }
@@ -213,6 +225,7 @@ export async function downloadToPath(
  *  with the new file when the PS4 has another one there now. */
 async function fill(
   file: FileHandle,
+  path: string,
   url: string,
   first: Answer,
   lastFile: boolean,
@@ -224,11 +237,18 @@ async function fill(
   let done = 0;
   let heard = Date.now();
   let res = first.res;
+  let secured = 0;
   for (;;) {
-    const broke = await pour(res, file, (bytes) => {
+    // Secured on the way too: all of it at the end can take a slow drive minutes, with the bar
+    // full. A drive that fails then has the disk's own words, like a write that fails.
+    const broke = await pour(res, file, async (bytes) => {
       done += bytes;
       heard = Date.now();
       onProgress(done, total);
+      if (done - secured < SECURE_EVERY) return;
+      await secure(path);
+      secured = done;
+      heard = Date.now();
     });
     if (signal?.aborted) throw broke ?? signal.reason;
     if (!broke && (!total || done === total)) return done;
@@ -252,13 +272,13 @@ async function fill(
 }
 
 /** Writes an answer's bytes: null at its end, or what broke it off (what the disk says is thrown). */
-async function pour(res: Response, file: FileHandle, wrote: (bytes: number) => void): Promise<Error | null> {
+async function pour(res: Response, file: FileHandle, wrote: (bytes: number) => Promise<void>): Promise<Error | null> {
   const asError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
   if (!res.body) {
     const buf = await res.arrayBuffer().then((b) => new Uint8Array(b), asError);
     if (buf instanceof Error) return buf;
     await writeAll(file, buf);
-    wrote(buf.length);
+    await wrote(buf.length);
     return null;
   }
   // Network pieces are small; gather them into WRITE_CHUNK before each write (fewer IPC calls).
@@ -276,7 +296,7 @@ async function pour(res: Response, file: FileHandle, wrote: (bytes: number) => v
     pending = [];
     pendingBytes = 0;
     await writeAll(file, buf);
-    wrote(buf.length);
+    await wrote(buf.length);
   };
   for (;;) {
     const piece = await reader.read().catch(asError);
