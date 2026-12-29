@@ -26,7 +26,8 @@ import { t } from "../../i18n";
 import { UpdateRow } from "../../layout/UpdateToast";
 import { linuxGraphicsPossible } from "../../lib/linuxGraphics";
 import { engineUrlSettable } from "../../lib/engineUrl";
-import { isMobile } from "../../lib/platform";
+import { isIOS, isMobile } from "../../lib/platform";
+import { UPDATE_FROM_WORDS } from "../../lib/updateSource";
 import { settingsMatches } from "../../lib/settingsSearch";
 import { isTauriEnv } from "../../lib/tauriEnv";
 import { useConsolesStore, type SavedConsole } from "../../state/consoles";
@@ -51,6 +52,8 @@ interface Entry {
   id: string;
   titleKey: string;
   words?: string[];
+  /** Titles of settings inside it, by key. */
+  alsoKeys?: string[];
   /** The whole width. */
   full?: boolean;
   badge?: ReactNode;
@@ -103,7 +106,7 @@ export default function Settings() {
             .map((g) => ({
               ...g,
               entries: g.entries.filter((e) =>
-                settingsMatches(query, [tr(e.titleKey), t("en", e.titleKey), tr(g.titleKey), tr(`settings_tab_${g.tab}`), ...(e.words ?? [])]),
+                settingsMatches(query, [tr(e.titleKey), t("en", e.titleKey), tr(g.titleKey), tr(`settings_tab_${g.tab}`), ...(e.words ?? []), ...(e.alsoKeys ?? []).map((k) => tr(k))]),
               ),
             }))
             .filter((g) => g.entries.length > 0)
@@ -337,7 +340,7 @@ function appGroups(several: boolean): Group[] {
       id: "updates",
       tab: "app",
       titleKey: "update_title",
-      entries: [{ id: "updates", titleKey: "update_title", words: ["update", "version", "release"], full: true, node: <AppUpdates /> }],
+      entries: [{ id: "updates", titleKey: "update_title", words: ["update", "version", "release", ...(tauri && !isIOS() ? UPDATE_FROM_WORDS : [])], alsoKeys: ["update_from_label"], full: true, node: <AppUpdates /> }],
     },
     {
       id: "data",

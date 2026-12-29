@@ -9,6 +9,9 @@ const KEY = "ps4upload.update.source";
 /** GitHub first, then the others. */
 export const AUTOMATIC = "auto";
 
+/** What the setting is searched by, besides its name. */
+export const UPDATE_FROM_WORDS = ["sourceforge", "github", "mirror", "镜像", "鏡像", "download source"];
+
 /** The names people know the places by. The id is shown for one that is missing here. */
 const NAMES: Record<string, string> = { github: "GitHub", sourceforge: "SourceForge" };
 

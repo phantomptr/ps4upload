@@ -104,6 +104,22 @@ test("Update from: the choice stays, goes with the next check, and Settings says
   await expect(from).toHaveValue("sourceforge");
 });
 
+test("the search finds Update from by the places' names, in the palette and in Settings", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, idleEngine);
+  await fakeApp(page, { update_check: check, update_mirrors: ["sourceforge"], update_can_self_install: false });
+  await openScreen(page, "/home", "Home");
+  for (const word of ["sourceforge", "github", "镜像"]) {
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog").getByRole("combobox").fill(word);
+    await page.getByRole("option", { name: "Update from" }).click();
+    await expect(page).toHaveURL(/#\/settings#updates$/);
+  }
+  await expect(page.getByLabel("Update from")).toBeVisible();
+  await page.getByLabel("Search settings").fill("sourceforge");
+  await expect(page.getByLabel("Update from")).toBeVisible();
+});
+
 test("a failed install says so on every screen, with Try again", async ({ page }) => {
   await seedConsole(page);
   await mockEngine(page, idleEngine);
