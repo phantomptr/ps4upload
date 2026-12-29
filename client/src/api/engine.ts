@@ -4144,6 +4144,13 @@ export async function backupRuns(opts?: RequestOptions): Promise<BackupRunsView>
   };
 }
 
+/** The last run in short, running or not. An engine before 14.0.17 answers with the whole view. */
+export async function lastBackupRun(opts?: RequestOptions): Promise<{ host: string; summary: BackupRunSummary } | null> {
+  const o = obj(await request("/api/ps4/saves/auto/runs?brief=1", { quiet: true, ...opts }));
+  if (!o.summary || typeof o.summary !== "object") return null;
+  return { host: str(o, "host") || str(obj(o.run), "host") || "", summary: o.summary as BackupRunSummary };
+}
+
 /** Stops the passes running now, after the game they are on. */
 export async function cancelBackupRuns(opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/saves/auto/runs/cancel", { method: "POST", json: {}, ...opts });

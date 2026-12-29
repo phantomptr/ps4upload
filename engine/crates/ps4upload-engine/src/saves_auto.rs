@@ -1198,6 +1198,20 @@ impl AutoBackup {
         })
     }
 
+    /// `{host, summary, now}` of a run that runs, else of the last one (nulls before the first).
+    pub fn last_run_json(&self) -> Value {
+        let last = {
+            let s = self.lock();
+            let running = s.runs.iter().rev().find(|r| r.state == "running");
+            running.or(s.runs.last()).cloned()
+        };
+        json!({
+            "host": last.as_ref().map(|r| r.host.clone()),
+            "summary": last.as_ref().map(saves_extra::Run::summary),
+            "now": crate::logs::now_ms(),
+        })
+    }
+
     /// Asks every running pass to stop after the game it is on. Whether one was running.
     pub fn cancel_all(&self) -> bool {
         let cancels = self.cancels.lock().unwrap_or_else(|e| e.into_inner());
@@ -2245,6 +2259,23 @@ mod tests {
             fingerprint(&["u/sdimg_A:11:5".into(), "u/A.bin:96:5".into()])
         );
         assert_eq!(a.len(), 16);
+    }
+
+    #[test]
+    fn the_run_in_short_is_the_one_that_runs() {
+        let a = AutoBackup::default();
+        assert_eq!(a.last_run_json()["summary"], Value::Null);
+        let one = a.run_start("192.0.2.10", "auto");
+        let two = a.run_start("192.0.2.11", "auto");
+        a.run_end(&two, "done", None);
+        let v = a.last_run_json();
+        assert_eq!(v["host"], "192.0.2.10");
+        assert_eq!(v["summary"]["state"], "running");
+        a.run_end(&one, "done", None);
+        let v = a.last_run_json();
+        assert_eq!(v["host"], "192.0.2.11");
+        assert_eq!(v["summary"]["state"], "done");
+        assert!(v.get("run").is_none() && v.get("history").is_none());
     }
 
     #[test]

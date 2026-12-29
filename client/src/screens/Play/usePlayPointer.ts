@@ -1,7 +1,9 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { isCaptured, releaseCapture, subscribeCapture } from "../../lib/pointerCapture";
+import { isCaptured, onBrowserUnlock, releaseCapture, requestCapture, subscribeCapture } from "../../lib/pointerCapture";
+import { keepEscFor } from "../../lib/escKeeper";
 import { useGameControlsStore } from "../../state/gameControls";
+import { docFullscreen } from "./immersive";
 
 /** The mouse captured on the picture: whether it is, and giving it back. */
 export interface PlayPointer {
@@ -13,13 +15,61 @@ export interface PlayPointer {
   release: (reason: string) => void;
 }
 
-export function usePlayPointer(stage: RefObject<HTMLElement | null>, playing: boolean): PlayPointer {
+/** `full`: the picture fills the screen. `onLockTaken`: the web view ended the lock itself there (Esc). */
+export function usePlayPointer(
+  stage: RefObject<HTMLElement | null>,
+  playing: boolean,
+  full: boolean,
+  onLockTaken: () => void,
+): PlayPointer {
   const [captured, setCaptured] = useState(false);
   useEffect(() => {
     const look = () => setCaptured(isCaptured(stage.current));
     look();
     return subscribeCapture(look);
   }, [stage]);
+  const now = useRef({ full, onLockTaken });
+  useEffect(() => {
+    now.current = { full, onLockTaken };
+  });
+  // The Windows app keeps Esc from the web view meanwhile, which would end the lock.
+  useEffect(() => {
+    const el = stage.current;
+    return full && captured && el ? keepEscFor(el) : undefined;
+  }, [full, captured, stage]);
+  // Elsewhere the lock is gone after Esc where the picture fills the screen without the browser's own
+  // full screen. The mouse is taken again with the next key or click: a new lock needs one, and right
+  // after Esc it is refused.
+  const taken = useRef(false);
+  useEffect(
+    () =>
+      onBrowserUnlock((el) => {
+        if (el !== stage.current || !el.isConnected || !now.current.full || docFullscreen() || !document.hasFocus()) return false;
+        taken.current = true;
+        now.current.onLockTaken();
+        return true;
+      }),
+    [stage],
+  );
+  useEffect(() => {
+    if (captured || !full || !playing) {
+      taken.current = false;
+      return;
+    }
+    const again = (e: KeyboardEvent) => {
+      const el = stage.current;
+      if (!taken.current || !el || !el.contains(document.activeElement)) return;
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code === "Escape") return;
+      requestCapture(el);
+    };
+    const gone = () => void (taken.current = false);
+    document.addEventListener("keydown", again, true);
+    window.addEventListener("blur", gone);
+    return () => {
+      document.removeEventListener("keydown", again, true);
+      window.removeEventListener("blur", gone);
+    };
+  }, [captured, full, playing, stage]);
   const aim = useGameControlsStore((s) => (s.title ? !!s.byTitle[s.title]?.mouse : false));
   return { captured, locked: captured, captureHint: playing && aim && !captured, release: releaseCapture };
 }

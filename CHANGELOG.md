@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A running automatic save backup shows among the running tasks,** with its progress and a Stop. Before, the
+  app said nothing about it until it was over, so with Docker you could restart in the middle of one.
+- **Esc in full screen reaches the game, and the mouse stays with it.** With the mouse captured, the first Esc
+  only took the mouse away. Now a quick Esc is Circle, and holding it leaves full screen. If the mouse pointer
+  shows after Esc, press any key or click the picture. Not tried on a real Windows PC yet.
 - **PlayStation Portal: a friend's game shows its picture too.** It uses the device's video chip, like your own
   Remote Play does since 14.0.16. Tried in a browser that pretends to be a Portal, not on a real one yet.
 - **A finished download is really on the drive.** Before, a power cut or a USB drive pulled out right after "done"

@@ -1007,9 +1007,25 @@ pub fn outcome(it: &RunItem) -> &'static str {
 }
 
 /// `GET /api/ps4/saves/auto/runs` → `{run, summary, history:[summary…], now}`: the last run whole
-/// and the last runs in short, newest first.
-pub async fn runs_view(State(st): State<AppState>) -> Response {
-    Json(st.saves_auto.runs_json()).into_response()
+/// and the last runs in short, newest first. With `?brief=1` only `{host, summary, now}` of a run
+/// that runs, else of the last one, for a look every few seconds.
+pub async fn runs_view(
+    State(st): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<RunsQuery>,
+) -> Response {
+    Json(if q.brief.as_deref() == Some("1") {
+        st.saves_auto.last_run_json()
+    } else {
+        st.saves_auto.runs_json()
+    })
+    .into_response()
+}
+
+#[derive(Deserialize, Default)]
+pub struct RunsQuery {
+    /// `1`: only the last run, in short.
+    #[serde(default)]
+    brief: Option<String>,
 }
 
 /// `POST /api/ps4/saves/auto/runs/cancel` → `{cancelled}`: the passes running now stop after the

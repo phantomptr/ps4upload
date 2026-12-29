@@ -117,6 +117,7 @@ import { captureDelta, isCaptured, releaseCapture, requestCapture, subscribeCapt
 import { useKbmStore } from "../../state/kbm";
 import { installCaptureSafety } from "../../lib/captureSafety";
 import { usePlayPointer } from "./usePlayPointer";
+import { ESC_HOLD_MS, FullScreenEsc, type EscPress } from "../../lib/fullScreenEsc";
 import { keysFor } from "../../lib/remotePlayStream";
 import { homeMayBeTaken, platformName, PS_GLYPH } from "../../lib/psButton";
 import { gamepadsOf } from "../../lib/nativePad";
@@ -193,8 +194,6 @@ const PICTURE_SIDE = "min(env(safe-area-inset-left), env(safe-area-inset-right))
 /** Set once the browser advice was dismissed. */
 const BROWSER_ADVICE_KEY = "ps4upload.rp_browser_advice_dismissed";
 
-/** How long Esc is held in full screen to leave it (a shorter press is the game's button). */
-const ESC_HOLD_MS = 700;
 /** How long a quick Esc press holds its button down on the console. */
 const ESC_TAP_MS = 80;
 /** After a switch into or out of full screen, how long the Mac's window animation is given before
@@ -636,7 +635,8 @@ export function StreamPanel({
   const setControlsTitle = useGameControlsStore((s) => s.setTitle);
   useEffect(() => setControlsTitle(runningGame ?? ALL_GAMES), [runningGame, setControlsTitle]);
   // The mouse captured on the picture (mouse aim, or the pointer hidden while playing).
-  const kbm = usePlayPointer(stage, playing);
+  const fullEsc = useRef<FullScreenEsc | null>(null);
+  const kbm = usePlayPointer(stage, playing, full, () => fullEsc.current?.lockTaken());
   // The release key (Settings › Controls › Shortcuts): the keyboard and mouse back to this
   // computer, every key and button they hold on the PS4 let go, the keys back to the app.
   /** Counts the releases: the picture never takes the keys back on its own after one. */
@@ -1046,15 +1046,39 @@ export function StreamPanel({
 
   // Esc in full screen: a quick press is its button (Circle), held it leaves full screen. Its
   // button is sent on release, so holding to leave never presses Circle in the game.
-  const escHold = useRef<{ timer: number; left: boolean } | null>(null);
-  const dropEscHold = useCallback(() => {
-    if (escHold.current) window.clearTimeout(escHold.current.timer);
-    escHold.current = null;
+  const onEsc = (p: EscPress, held: boolean) => {
+    // Not a key for the game: a press leaves full screen, as everywhere else.
+    const leave = held || !running || !useRemotePlayStore.getState().keymap.Escape;
+    log.info(
+      "remote-play",
+      `Esc in full screen${held ? ", held" : ""}: ${p.taken ? "taken by the web view" : "seen by the page"}; the picture ` +
+        `${p.captured ? "had" : "did not have"} the mouse; ${leave ? "left full screen" : "sent to the PS4"}`,
+    );
+    if (held) kbm.release("esc_held_full_screen");
+    if (leave) return exitFull();
+    rpInput.held.add("Escape");
+    stream?.sendPad();
+    window.setTimeout(() => {
+      rpInput.held.delete("Escape");
+      stream?.sendPad();
+    }, ESC_TAP_MS);
+  };
+  // As this render sees them: a hold ends later than the press.
+  const escAction = useRef(onEsc);
+  useEffect(() => {
+    escAction.current = onEsc;
+  });
+  useEffect(() => {
+    const esc = new FullScreenEsc({ quick: (p) => escAction.current(p, false), held: (p) => escAction.current(p, true) });
+    fullEsc.current = esc;
+    return () => {
+      esc.reset();
+      fullEsc.current = null;
+    };
   }, []);
   useEffect(() => {
-    if (!full) dropEscHold();
-  }, [full, dropEscHold]);
-  useEffect(() => dropEscHold, [dropEscHold]);
+    if (!full) fullEsc.current?.reset();
+  }, [full]);
   // Esc held while the picture has the mouse (not in full screen, where holding it leaves full
   // screen): the mouse is given back. The browser does this for its own lock; the desktop app's
   // grab has no other way out but switching apps. The key itself still goes to the game.
@@ -1086,33 +1110,8 @@ export function StreamPanel({
       }
       if (e.code === "Escape" && full && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
-        if (down) {
-          if (e.repeat || escHold.current) return;
-          const hold = {
-            left: false,
-            timer: window.setTimeout(() => {
-              hold.left = true;
-              kbm.release("esc_held_full_screen");
-              exitFull();
-            }, ESC_HOLD_MS),
-          };
-          escHold.current = hold;
-          return;
-        }
-        const hold = escHold.current;
-        dropEscHold();
-        if (!hold || hold.left) return;
-        // Not a key for the game: a press leaves full screen, as everywhere else.
-        if (!running || !useRemotePlayStore.getState().keymap.Escape) {
-          exitFull();
-          return;
-        }
-        rpInput.held.add("Escape");
-        stream?.sendPad();
-        window.setTimeout(() => {
-          rpInput.held.delete("Escape");
-          stream?.sendPad();
-        }, ESC_TAP_MS);
+        if (down) fullEsc.current?.down(kbm.captured, e.repeat);
+        else fullEsc.current?.up();
         return;
       }
       // The room voice's push-to-talk key is not a controller button while it is held to talk.
@@ -1126,7 +1125,7 @@ export function StreamPanel({
       else rpInput.held.delete(e.code);
       stream?.sendPad();
     },
-    [full, exitFull, stream, running, dropEscHold, dropEscRelease, kbm, kbmKeys],
+    [full, stream, running, dropEscRelease, kbm, kbmKeys],
   );
 
   /** The mouse is working the touch pad now (prefs.mouseTouchpad). */

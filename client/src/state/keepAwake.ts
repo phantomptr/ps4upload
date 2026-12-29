@@ -18,9 +18,11 @@ import { useSettings } from "./settings";
 
 type Tr = (key: string, vars?: Record<string, string | number>) => string;
 
-/** What runs now in a person's words, or null when nothing does. */
+/** What runs now in a person's words, or null when nothing does. A run of the engine's own does not
+ *  count: the computer the engine is on stays awake for it by itself (keep_awake.rs), and a phone
+ *  that only looks on need not. */
 export function runningWords(entries: readonly ActivityEntry[], t: Tr): string | null {
-  const running = entries.find((e) => e.outcome === "running");
+  const running = entries.find((e) => e.outcome === "running" && !e.engineRun);
   return running ? [t(`activity_kind_${running.kind}`), running.label].filter(Boolean).join(": ") : null;
 }
 
