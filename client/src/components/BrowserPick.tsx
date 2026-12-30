@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { FilePlus, FolderInput, X } from "lucide-react";
-import { NoRoomError, SendCancelled, stageGroups } from "../lib/browserUpload";
+import { NoRoomError, SendCancelled, stageGroups, type KeepWhole } from "../lib/browserUpload";
 import { canPickFolder, droppedEntries, groupDropped, type Picked } from "../lib/droppedFiles";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -31,13 +31,13 @@ export interface BrowserPickOptions {
   /** Offer a folder too. */
   folder?: boolean;
   /** What arrived whole stays when the rest does not; else it is all or nothing. */
-  keepWhole?: boolean;
+  keepWhole?: KeepWhole;
   /** The engine's own paths. `part`: a failure or a cancel kept the rest back. */
   onStaged: (paths: string[], part: boolean) => void;
 }
 
 /** Picking files from this device, for a screen with its own buttons (Files' toolbar). */
-export function useBrowserPick({ accept, folder = false, keepWhole = false, onStaged }: BrowserPickOptions): BrowserPicker {
+export function useBrowserPick({ accept, folder = false, keepWhole, onStaged }: BrowserPickOptions): BrowserPicker {
   const tr = useTr();
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);

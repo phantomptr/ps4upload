@@ -56,7 +56,7 @@ describe("sending files to the engine", () => {
 
   it("sends nothing to an engine without the room", async () => {
     const e = engine({ room: 5 });
-    const r = await stageGroups(mix(), { keepWhole: true }, e.deps);
+    const r = await stageGroups(mix(), { keepWhole: "always" }, e.deps);
     expect(r.error).toMatchObject({ need: 10, free: 5 });
     expect([r.paths, e.sent, e.removed]).toEqual([[], [], []]);
   });
@@ -65,7 +65,7 @@ describe("sending files to the engine", () => {
     for (const how of ["fail", "cancel"]) {
       const stop = new AbortController();
       const e = engine(how === "fail" ? { failOn: "bad.bin" } : { cancelOn: "bad.bin", stop });
-      const r = await stageGroups(mix(), { keepWhole: true, signal: stop.signal }, e.deps);
+      const r = await stageGroups(mix(), { keepWhole: "always", signal: stop.signal }, e.deps);
       expect(r.paths).toEqual(["/up/u0/a.part1.rar", "/up/u0/a.part2.rar", "/up/u1/Done"]);
       expect(r.error instanceof SendCancelled).toBe(how === "cancel");
       expect(e.removed).toEqual(["u2"]);
@@ -74,11 +74,22 @@ describe("sending files to the engine", () => {
 
   it("keeps the loose files before the one that failed, and nothing when there were none", async () => {
     const e = engine({ failOn: "a.part2.rar" });
-    expect((await stageGroups(mix(), { keepWhole: true }, e.deps)).paths).toEqual(["/up/u0/a.part1.rar"]);
+    expect((await stageGroups(mix(), { keepWhole: "always" }, e.deps)).paths).toEqual(["/up/u0/a.part1.rar"]);
     expect(e.removed).toEqual([]);
     const none = engine({ failOn: "a.part1.rar" });
-    expect((await stageGroups(mix(), { keepWhole: true }, none.deps)).paths).toEqual([]);
+    expect((await stageGroups(mix(), { keepWhole: "always" }, none.deps)).paths).toEqual([]);
     expect(none.removed).toEqual(["u0"]);
+  });
+
+  it("on_failure: a failure keeps what arrived whole, a cancel nothing", async () => {
+    const fails = engine({ failOn: "bad.bin" });
+    expect((await stageGroups(mix(), { keepWhole: "on_failure" }, fails.deps)).paths).toHaveLength(3);
+    expect(fails.removed).toEqual(["u2"]);
+    const stop = new AbortController();
+    const stopped = engine({ cancelOn: "bad.bin", stop });
+    const r = await stageGroups(mix(), { keepWhole: "on_failure", signal: stop.signal }, stopped.deps);
+    expect(r.paths).toEqual([]);
+    expect(stopped.removed).toEqual(["u0", "u1", "u2"]);
   });
 
   it("is all or nothing when asked for no part of it", async () => {

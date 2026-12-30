@@ -102,7 +102,7 @@ export default function Send() {
   const [arrived, setArrived] = useState<Arrived[]>([]);
   const picker = useBrowserPick({
     folder: true,
-    keepWhole: true,
+    keepWhole: "always",
     onStaged: (paths, part) => setArrived((prev) => [...prev, { paths, part }]),
   });
   const dropOver = usePageDrop(page, picker, !isDesktopApp() && !!ps4);

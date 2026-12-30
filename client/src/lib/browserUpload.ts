@@ -91,9 +91,12 @@ export interface StageOptions {
   signal?: AbortSignal;
   /** How far it got (0..1). */
   onProgress?: (fraction: number) => void;
-  /** On a failure or a cancel, keep what arrived whole; else all of it is removed. */
-  keepWhole?: boolean;
+  /** What to keep of what arrived whole when the rest does not; else all of it is removed. */
+  keepWhole?: KeepWhole;
 }
+
+/** `always`, or `on_failure`: not when the person stops it, who then wants none of it. */
+export type KeepWhole = "always" | "on_failure";
 
 export interface StageResult {
   /** The engine's own paths: a loose file's, or a folder's. */
@@ -117,7 +120,7 @@ interface Upload {
  */
 export async function stageGroups(
   groups: readonly File[][],
-  { signal, onProgress, keepWhole = false }: StageOptions = {},
+  { signal, onProgress, keepWhole }: StageOptions = {},
   deps: StageDeps = { send, remove: removeUpload },
 ): Promise<StageResult> {
   const total = groups.flat().reduce((n, f) => n + f.size, 0);
@@ -181,9 +184,10 @@ export async function stageGroups(
     onProgress?.(1);
     return { paths: uploads.flatMap((u) => u.paths), error: null };
   } catch (error) {
-    const gone = uploads.filter((u) => !keepWhole || u.paths.length === 0);
+    const keep = keepWhole === "always" || (keepWhole === "on_failure" && !(error instanceof SendCancelled));
+    const gone = uploads.filter((u) => !keep || u.paths.length === 0);
     await Promise.allSettled(gone.map((u) => deps.remove(u.id)));
-    return { paths: keepWhole ? uploads.flatMap((u) => u.paths) : [], error };
+    return { paths: keep ? uploads.flatMap((u) => u.paths) : [], error };
   }
 }
 

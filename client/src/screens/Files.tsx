@@ -569,7 +569,7 @@ function Browser({
   }, [desktop, shown, upload]);
 
   // In a browser: picked with its own file window or dropped on the page, sent to the engine first.
-  const picker = useBrowserPick({ folder: true, onStaged: (paths) => void upload(paths) });
+  const picker = useBrowserPick({ folder: true, keepWhole: "on_failure", onStaged: (paths) => void upload(paths) });
   const pageDrop = desktop
     ? {}
     : {
