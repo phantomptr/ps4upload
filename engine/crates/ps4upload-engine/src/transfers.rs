@@ -498,6 +498,9 @@ impl Transfers {
             .filter(|i| {
                 !i.queued
                     && !i.void
+                    // Its look at the PS4 before each run is a piece of this run of the engine: sent
+                    // without it, it would go over what was put there since.
+                    && i.guard.is_none()
                     && !into_saves(&i.view.dest)
                     && !matches!(i.view.state, State::Done | State::Cancelled)
             })
@@ -2150,6 +2153,33 @@ mod tests {
         }
         let kept: Vec<_> = t.to_keep().transfers.into_iter().map(|k| k.dest).collect();
         assert_eq!(kept, ["/data/pkg"]);
+    }
+
+    /// A save copied to a USB drive goes there only while nothing is there yet. That look does not
+    /// outlive the engine, so neither does the copy: resumed, it would go over a newer save.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_transfer_with_a_look_before_it_is_not_kept_over_a_restart() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let src = node.local_file("sdimg_A", b"a save");
+        let t = Arc::new(Transfers::default());
+        let guard: Guard = Arc::new(|| {
+            Box::pin(async {
+                Err(ps4upload_ava1::UploadError {
+                    reason: "exists",
+                    message: "a save is there".into(),
+                    source: None,
+                })
+            })
+        });
+        let usb = "/mnt/usb0/PS4/SAVEDATA/1/CUSA00001".to_string();
+        let (c, to) = (node.client.clone(), node.console());
+        let id = t.add_guarded(c, to, src.clone(), usb.clone(), None, guard);
+        until(&t, &id.unwrap(), |v| v.state == State::Failed).await;
+        assert_eq!(t.to_keep().transfers, []);
+        // Any other upload to that drive is kept as before.
+        let (c, to) = (node.client.clone(), node.console());
+        t.add_job(c, to, src, usb, None, true).unwrap();
+        assert_eq!(t.to_keep().transfers.len(), 1);
     }
 
     #[test]
