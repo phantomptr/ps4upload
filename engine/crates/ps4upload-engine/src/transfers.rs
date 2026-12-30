@@ -1107,6 +1107,11 @@ impl Transfers {
                         i.view.paused_by = Some(PausedBy::User);
                     }
                 }
+                // Stopping already, because the person cancelled or paused it: an upload sent now
+                // does not turn that into a pause that ends by itself.
+                State::Running
+                    if i.pausing == Some(PausedBy::User)
+                        || (i.pausing.is_none() && i.cancel.load(Ordering::Relaxed)) => {}
                 State::Running => {
                     i.pausing = Some(why);
                     i.cancel.store(true, Ordering::Relaxed);
@@ -1485,56 +1490,34 @@ impl Transfers {
             }
         };
         let changed = progress.changed_files.lock().unwrap().clone();
-        let pausing = {
-            let mut items = self.items();
-            items
-                .iter_mut()
-                .find(|i| i.view.id == id && i.run == run)
-                .and_then(|i| {
-                    i.set_changed(changed.clone());
-                    i.pausing.take()
-                })
-        };
-        self.update(id, run, |v| {
-            fill(v, &progress);
-            v.speed_bps = 0;
-            v.written_bps = 0;
-            v.bottleneck = None;
-            v.stalled = false;
-            v.stalled_s = 0;
-            match &result {
-                Ok(up) => {
-                    v.state = State::Done;
-                    v.bytes_done = up.bytes;
-                    v.bytes_total = up.bytes;
-                    v.files_done = u64::from(up.files);
-                    v.files_total = u64::from(up.files);
-                    v.placed = Some(up.dest.clone());
-                    v.send_now = false;
-                }
-                Err(e) if e.reason == "cancelled" => match pausing {
-                    Some(why) => {
-                        v.state = State::Paused;
-                        v.paused_by = Some(why);
-                    }
-                    None => {
-                        v.state = State::Cancelled;
-                        v.send_now = false;
-                    }
-                },
-                Err(e) => {
-                    v.state = State::Failed;
-                    v.error = Some(e.message.clone());
-                    v.reason = Some(e.reason);
-                    v.send_now = false;
-                }
-            }
-        });
         let auto_resume = self.settings().auto_resume;
-        // A transfer sent now that ended no longer goes ahead.
-        {
+        let (result, pausing) = {
+            // One lock for all of it: a Cancel or a Pause comes before this end or after it.
             let mut items = self.items();
+            // Its last try can end with an error of its own after someone stopped it. It is
+            // stopped all the same: as failed it would go on by itself later.
+            let result = result.map_err(|e| {
+                if cancel.load(Ordering::Relaxed) && e.reason != "cancelled" {
+                    ps4upload_core::clog!(
+                        Info,
+                        "transfer",
+                        "{id} was stopped; its last try: {} ({})",
+                        e.message,
+                        e.reason
+                    );
+                    ps4upload_ava1::UploadError {
+                        reason: "cancelled",
+                        ..e
+                    }
+                } else {
+                    e
+                }
+            });
+            let mut pausing = None;
             if let Some(i) = items.iter_mut().find(|i| i.view.id == id && i.run == run) {
+                i.set_changed(changed.clone());
+                pausing = i.pausing.take();
+                show_end(&mut i.view, &progress, &result, pausing);
                 let gone = matches!(&result, Err(e) if went_away(e.reason));
                 let had = i.view.bytes_done;
                 if had > i.came_back.1 {
@@ -1547,11 +1530,13 @@ impl Transfers {
                     && !into_saves(&i.view.dest)
                     && had > 0
                     && i.came_back.0 < COMES_BACK;
+                // A transfer sent now that ended no longer goes ahead.
                 if i.view.state.ended() {
                     i.send_now_at = None;
                 }
             }
-        }
+            (result, pausing)
+        };
         let (blocks, files) = (
             progress.damaged_blocks.load(Ordering::Relaxed),
             progress.files_restarted.load(Ordering::Relaxed),
@@ -1592,6 +1577,48 @@ impl Transfers {
             Err(e) => {
                 ps4upload_core::clog!(Warn, "transfer", "{id} ended: {} ({})", e.message, e.reason)
             }
+        }
+    }
+}
+
+/// Writes how a run ended into its view.
+fn show_end(
+    v: &mut View,
+    progress: &Progress,
+    result: &Result<ps4upload_ava1::Uploaded, ps4upload_ava1::UploadError>,
+    pausing: Option<PausedBy>,
+) {
+    fill(v, progress);
+    v.speed_bps = 0;
+    v.written_bps = 0;
+    v.bottleneck = None;
+    v.stalled = false;
+    v.stalled_s = 0;
+    match result {
+        Ok(up) => {
+            v.state = State::Done;
+            v.bytes_done = up.bytes;
+            v.bytes_total = up.bytes;
+            v.files_done = u64::from(up.files);
+            v.files_total = u64::from(up.files);
+            v.placed = Some(up.dest.clone());
+            v.send_now = false;
+        }
+        Err(e) if e.reason == "cancelled" => match pausing {
+            Some(why) => {
+                v.state = State::Paused;
+                v.paused_by = Some(why);
+            }
+            None => {
+                v.state = State::Cancelled;
+                v.send_now = false;
+            }
+        },
+        Err(e) => {
+            v.state = State::Failed;
+            v.error = Some(e.message.clone());
+            v.reason = Some(e.reason);
+            v.send_now = false;
         }
     }
 }
@@ -1986,6 +2013,73 @@ mod tests {
         fn server_add(p: &str) {
             install_global(&[(p, b"x")]);
         }
+    }
+
+    /// A look before the first byte that says it began, waits until it is let go, and answers
+    /// `end`: it holds a transfer at the moment a test is about.
+    fn held_until(
+        go: &Arc<tokio::sync::Semaphore>,
+        began: &Arc<AtomicBool>,
+        end: Result<(), ps4upload_ava1::UploadError>,
+    ) -> Guard {
+        let (go, began) = (go.clone(), began.clone());
+        Arc::new(move || {
+            let (go, began, end) = (go.clone(), began.clone(), end.clone());
+            Box::pin(async move {
+                began.store(true, Ordering::SeqCst);
+                drop(go.acquire().await.unwrap());
+                end
+            })
+        })
+    }
+
+    /// Someone cancels or pauses the running upload, and before it has stopped another one is sent
+    /// now: the first stays cancelled or paused, whatever its last try ended with.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn send_now_does_not_undo_a_cancel_or_a_pause() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let (a, b) = (
+            node.local_file("a.bin", b"first"),
+            node.local_file("b.bin", b"second"),
+        );
+        let lost = || ps4upload_ava1::UploadError {
+            reason: ps4upload_ava1::client::UNREACHABLE,
+            message: "the PS4 stopped answering".into(),
+            source: None,
+        };
+        for (cancel, end) in [
+            (true, Ok(())),
+            (false, Ok(())),
+            (true, Err(lost())),
+            (false, Err(lost())),
+        ] {
+            let t = Arc::new(Transfers::default());
+            let (go, began) = (Arc::new(tokio::sync::Semaphore::new(0)), Arc::default());
+            let guard = held_until(&go, &began, end.clone());
+            let (c, to) = (node.client.clone(), node.console());
+            let first = t
+                .add_guarded(c, to, a.clone(), "/data".into(), None, guard)
+                .unwrap();
+            let (c, to) = (node.client.clone(), node.console());
+            let second = t.add(c, to, b.clone(), "/data".into()).unwrap();
+            until(&t, &first, |_| began.load(Ordering::SeqCst)).await;
+            let want = if cancel {
+                assert_eq!(t.cancel(&first), Change::Ok);
+                (State::Cancelled, None)
+            } else {
+                assert_eq!(t.pause(&first), Change::Ok);
+                (State::Paused, Some(PausedBy::User))
+            };
+            assert_eq!(t.send_now(&second), Change::Ok);
+            go.add_permits(1);
+            until(&t, &second, |v| v.state == State::Done).await;
+            // A moment for what would put it back in line.
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let v = t.get(&first).unwrap();
+            assert_eq!((v.state, v.paused_by), want, "{end:?}: {v:?}");
+            assert!(t.come_back_ids().is_empty());
+        }
+        assert_eq!(node.file("/data/a.bin"), None);
     }
 
     #[tokio::test(flavor = "multi_thread")]
